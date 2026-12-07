@@ -1,0 +1,22 @@
+{
+  "$schema": "https://turborepo.com/schema.json",
+  "ui": "stream",
+  "tasks": {
+    "dev": {
+      "cache": false,
+      "persistent": true,
+      "passThroughEnv": [
+        "PORT",
+        "FRONTEND_URL",
+        "JWT_SECRET",
+        "OPENROUTER_*",
+        "TRAINING_WORKER_ENABLED",
+        "EMAIL_ENABLED",
+        "SMTP_*",
+        "NEXT_PUBLIC_*",
+        "NEXTAUTH_*",
+        "NEXT_BUILD_DIR"
+      ]
+    }
+  }
+}

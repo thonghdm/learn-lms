@@ -160,29 +160,26 @@ Thay các secret mẫu bằng giá trị riêng. Không commit file chứa thôn
 ### Cài dependencies và database
 
 ```powershell
-cd backend
-pnpm install
-pnpm exec prisma generate
-pnpm run db:migrate
-
-cd ../frontend
 pnpm install
 ```
 
-### Khởi động
+Prisma client được tạo tự động sau khi cài đặt. Dependencies của cả hai ứng dụng dùng chung workspace và lockfile ở thư mục gốc.
 
-Mở hai terminal tại thư mục gốc dự án:
+### Chạy đồng thời frontend và backend
 
-```powershell
-# Terminal 1: backend
-cd backend
-pnpm start:dev
-```
+Chạy tại thư mục gốc:
 
 ```powershell
-# Terminal 2: frontend
-cd frontend
 pnpm dev
+```
+
+Turborepo chạy Next.js và NestJS song song, hiển thị log của từng ứng dụng và giữ hot reload. Backend áp dụng migration trước khi khởi động. Nhấn `Ctrl+C` để dừng cả hai. Trên Windows, nếu Turbo vẫn chờ tắt task, nhấn `Ctrl+C` thêm một lần để buộc dừng.
+
+Để chạy riêng từng ứng dụng:
+
+```powershell
+pnpm dev:fe
+pnpm dev:be
 ```
 
 | Dịch vụ | Địa chỉ local |

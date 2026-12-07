@@ -34,3 +34,5 @@ Kiểm thử migration cần Python 3. Không commit `.env`, database, khóa bí
 - `pnpm preview:organizations`: chạy workspace tạm với các tài khoản `demo.*` và email `@example.test`; chỉ phục vụ preview local.
 
 Giấy phép của source nằm tại [LICENSE](../LICENSE).
+
+Tại thư mục gốc, chạy `pnpm dev` để khởi động cả hai ứng dụng; dùng `pnpm dev:be` hoặc `pnpm dev:fe` để chạy riêng.

@@ -1,0 +1,16 @@
+packages:
+  - frontend
+  - backend
+
+enablePrePostScripts: true
+
+onlyBuiltDependencies:
+  - '@prisma/client'
+  - '@prisma/engines'
+  - bcrypt
+  - prisma
+  - sharp
+
+ignoredBuiltDependencies:
+  - '@parcel/watcher'
+  - '@scarf/scarf'

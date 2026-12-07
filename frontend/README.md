@@ -28,3 +28,5 @@ pnpm build
 Script `pnpm screenshots:readme demo.learner` tạo ảnh từ dữ liệu tài khoản đã tồn tại. Chỉ dùng tài khoản demo và xem lại tên, email, chứng chỉ trong ảnh trước khi chia sẻ. Thư mục ảnh sinh ra và các file session được loại khỏi Git.
 
 Giấy phép của source nằm tại [LICENSE](../LICENSE).
+
+Tại thư mục gốc, chạy `pnpm dev` để khởi động cả hai ứng dụng; dùng `pnpm dev:be` hoặc `pnpm dev:fe` để chạy riêng.
