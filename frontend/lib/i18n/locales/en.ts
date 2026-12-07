@@ -1340,6 +1340,23 @@ export const en: Messages = {
       forceDeleteConfirm: "Force delete question",
       forceDeleteBlocked:
         "Cannot delete this question because a published graded assessment would drop below its passing score.",
+      selectedCount: (count) => `${count} question(s) selected`,
+      selectAllPage: "Select all questions on this page",
+      selectRow: (prompt) => `Select question: ${prompt}`,
+      clearSelection: "Clear selection",
+      bulkAdjustTags: "Adjust tags",
+      bulkTagsTitle: (count) => `Adjust tags for ${count} question(s)`,
+      bulkTagsHint:
+        "Choose the tags to apply across all currently selected questions.",
+      bulkTagsSuccess: (count) => `Updated tags for ${count} question(s).`,
+      bulkDelete: "Bulk delete",
+      bulkDeleteTitle: (count) => `Delete ${count} selected question(s)?`,
+      bulkDeleteHint:
+        "Unused questions will be permanently deleted. Questions currently referenced by an assessment will be skipped.",
+      bulkDeleteSuccess: (deleted, skipped) =>
+        skipped > 0
+          ? `Deleted ${deleted} question(s) · Skipped ${skipped} in-use question(s).`
+          : `Deleted ${deleted} question(s) successfully.`,
       modal: {
         createTitle: "Add question",
         editTitle: "Edit question",

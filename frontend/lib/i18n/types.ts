@@ -1206,6 +1206,18 @@ export interface AssessmentsMessages {
     forceDeleteHint: string;
     forceDeleteConfirm: string;
     forceDeleteBlocked: string;
+    selectedCount: (count: number) => string;
+    selectAllPage: string;
+    selectRow: (prompt: string) => string;
+    clearSelection: string;
+    bulkAdjustTags: string;
+    bulkTagsTitle: (count: number) => string;
+    bulkTagsHint: string;
+    bulkTagsSuccess: (count: number) => string;
+    bulkDelete: string;
+    bulkDeleteTitle: (count: number) => string;
+    bulkDeleteHint: string;
+    bulkDeleteSuccess: (deleted: number, skipped: number) => string;
     modal: {
       createTitle: string;
       editTitle: string;
@@ -1474,6 +1486,18 @@ export interface AssessmentsMessages {
     forceDeleteHint: string;
     forceDeleteConfirm: string;
     forceDeleteBlocked: string;
+    selectedCount: (count: number) => string;
+    selectAllPage: string;
+    selectRow: (prompt: string) => string;
+    clearSelection: string;
+    bulkAdjustTags: string;
+    bulkTagsTitle: (count: number) => string;
+    bulkTagsHint: string;
+    bulkTagsSuccess: (count: number) => string;
+    bulkDelete: string;
+    bulkDeleteTitle: (count: number) => string;
+    bulkDeleteHint: string;
+    bulkDeleteSuccess: (deleted: number, skipped: number) => string;
     modal: {
       createTitle: string;
       editTitle: string;

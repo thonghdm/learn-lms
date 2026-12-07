@@ -1336,6 +1336,23 @@ export const vi: Messages = {
       forceDeleteConfirm: "Buộc xóa câu hỏi",
       forceDeleteBlocked:
         "Không thể xóa câu hỏi vì sẽ làm tổng điểm của một bài kiểm tra đã xuất bản thấp hơn điểm đạt.",
+      selectedCount: (count) => `Đã chọn ${count} câu hỏi`,
+      selectAllPage: "Chọn tất cả câu hỏi trên trang này",
+      selectRow: (prompt) => `Chọn câu hỏi: ${prompt}`,
+      clearSelection: "Bỏ chọn",
+      bulkAdjustTags: "Điều chỉnh thẻ",
+      bulkTagsTitle: (count) => `Điều chỉnh thẻ cho ${count} câu hỏi`,
+      bulkTagsHint:
+        "Chọn danh sách thẻ mới sẽ áp dụng cho tất cả các câu hỏi đang chọn.",
+      bulkTagsSuccess: (count) => `Đã cập nhật thẻ cho ${count} câu hỏi.`,
+      bulkDelete: "Xóa hàng loạt",
+      bulkDeleteTitle: (count) => `Xóa ${count} câu hỏi đã chọn?`,
+      bulkDeleteHint:
+        "Các câu hỏi chưa gắn vào bài kiểm tra sẽ bị xóa vĩnh viễn. Câu hỏi đang được sử dụng trong bài kiểm tra sẽ được giữ nguyên.",
+      bulkDeleteSuccess: (deleted, skipped) =>
+        skipped > 0
+          ? `Đã xóa ${deleted} câu hỏi · Bỏ qua ${skipped} câu hỏi đang dùng trong bài kiểm tra.`
+          : `Đã xóa thành công ${deleted} câu hỏi.`,
       modal: {
         createTitle: "Thêm câu hỏi mới",
         editTitle: "Chỉnh sửa câu hỏi",

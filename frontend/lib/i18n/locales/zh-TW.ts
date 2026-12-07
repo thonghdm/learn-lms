@@ -1276,6 +1276,22 @@ export const zhTW: Messages = {
       forceDeleteConfirm: "強制刪除題目",
       forceDeleteBlocked:
         "無法刪除此題目，因為移除後會使已發布的計分測驗總分低於及格分數。",
+      selectedCount: (count) => `已選擇 ${count} 題`,
+      selectAllPage: "選取本頁所有題目",
+      selectRow: (prompt) => `選取題目：${prompt}`,
+      clearSelection: "取消選取",
+      bulkAdjustTags: "調整標籤",
+      bulkTagsTitle: (count) => `調整 ${count} 題的標籤`,
+      bulkTagsHint: "選擇要套用至所選題目的標籤清單。",
+      bulkTagsSuccess: (count) => `已更新 ${count} 題的標籤。`,
+      bulkDelete: "批次刪除",
+      bulkDeleteTitle: (count) => `確定刪除已選取的 ${count} 題？`,
+      bulkDeleteHint:
+        "未加入測驗的題目將永久刪除；已在測驗中使用的題目將自動略過。",
+      bulkDeleteSuccess: (deleted, skipped) =>
+        skipped > 0
+          ? `已刪除 ${deleted} 題 · 略過 ${skipped} 題（測驗使用中）。`
+          : `已成功刪除 ${deleted} 題。`,
       modal: {
         createTitle: "新增題目",
         editTitle: "編輯題目",

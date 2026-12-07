@@ -1,6 +1,7 @@
 "use client";
 import { useId, useRef, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   ArrowLeft,
   CheckCircle2,
@@ -36,6 +37,7 @@ import {
   type QuestionImportCommitResult,
   type QuestionImportPreview,
 } from "@/types/admin-assessments";
+import { QuestionTypeBadge } from "./QuestionTypeBadge";
 
 function isSupportedFile(file: File): boolean {
   const lower = file.name.toLowerCase();
@@ -48,6 +50,7 @@ function extractFilename(disposition: string | undefined, fallback: string) {
 }
 
 export function QuestionImportClient() {
+  const router = useRouter();
   const { t, locale, intlTag } = useLocale();
   const p = t.assessments.importPage;
   const id = useId();
@@ -183,9 +186,17 @@ export function QuestionImportClient() {
         data = res.data;
       }
       setCommitResult(data);
+      setPreview(null);
+      setSelectedFile(null);
+      setCsvText("");
       toast.success(
         p.resultSummary(data.imported, data.skippedDuplicates, data.failed),
       );
+      if (data.imported > 0) {
+        router.push("/admin/assessments?tab=questions");
+      } else {
+        window.scrollTo({ top: 0, behavior: "smooth" });
+      }
     } catch (error) {
       toast.error(enterpriseError(error, t));
     } finally {
@@ -509,13 +520,17 @@ export function QuestionImportClient() {
                         )}
                       </TableCell>
                       <TableCell className="whitespace-nowrap">
-                        {row.data?.type
-                          ? t.assessments.questionTypes[row.data.type]
-                          : t.common.admin.none}
+                        {row.data?.type ? (
+                          <QuestionTypeBadge type={row.data.type} />
+                        ) : (
+                          <span className="text-xs text-muted-foreground">
+                            —
+                          </span>
+                        )}
                       </TableCell>
                       <TableCell className="max-w-sm">
                         <p className="line-clamp-2 text-sm">
-                          {row.data?.prompt ?? t.common.admin.none}
+                          {row.data?.prompt ?? "—"}
                         </p>
                       </TableCell>
                       <TableCell className="whitespace-nowrap tabular-nums">
@@ -528,12 +543,16 @@ export function QuestionImportClient() {
                             : row.data.correctIndices
                                 .map((idx) => String.fromCharCode(65 + idx))
                                 .join(", ")
-                          : t.common.admin.none}
+                          : "—"}
                       </TableCell>
-                      <TableCell className="max-w-xs text-xs text-destructive">
-                        {row.errors.length
-                          ? row.errors.join("; ")
-                          : t.common.admin.none}
+                      <TableCell className="max-w-xs text-xs">
+                        {row.errors.length ? (
+                          <span className="text-destructive">
+                            {row.errors.join("; ")}
+                          </span>
+                        ) : (
+                          <span className="text-muted-foreground">—</span>
+                        )}
                       </TableCell>
                     </TableRow>
                   );
