@@ -1,0 +1,63 @@
+import {
+  Injectable,
+  Logger,
+  OnModuleDestroy,
+  OnModuleInit,
+} from '@nestjs/common';
+import { RbacService } from '../../rbac/rbac.service';
+
+@Injectable()
+export class LeaveDateService implements OnModuleInit, OnModuleDestroy {
+  private timer?: NodeJS.Timeout;
+  private running = false;
+  private readonly logger = new Logger(LeaveDateService.name);
+  constructor(private readonly rbac: RbacService) {}
+
+  onModuleInit() {
+    if (process.env.ENTERPRISE_USER_WORKER_ENABLED === 'false') return;
+    this.timer = setInterval(() => void this.suspendDeparted(), 60000);
+    this.timer.unref();
+    void this.suspendDeparted();
+  }
+  onModuleDestroy() {
+    if (this.timer) clearInterval(this.timer);
+  }
+
+  async suspendDeparted() {
+    if (this.running) return;
+    this.running = true;
+    try {
+      await this.rbac.mutate(async (db) => {
+        const users = await db.user.findMany({
+          where: { active: true, leaveDate: { lte: new Date() } },
+          include: { userRoles: { include: { role: true } } },
+          orderBy: { id: 'asc' },
+        });
+        let admins = await db.user.count({
+          where: {
+            active: true,
+            OR: [
+              { role: 'admin' },
+              { userRoles: { some: { role: { isSystemAdmin: true } } } },
+            ],
+          },
+        });
+        for (const user of users) {
+          const admin =
+            user.role === 'admin' ||
+            user.userRoles.some((link) => link.role.isSystemAdmin);
+          if (admin && admins <= 1) continue;
+          await db.user.update({
+            where: { id: user.id },
+            data: { active: false },
+          });
+          if (admin) admins--;
+        }
+      });
+    } catch (error) {
+      this.logger.error('Leave-date suspension failed', error);
+    } finally {
+      this.running = false;
+    }
+  }
+}

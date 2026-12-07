@@ -13,6 +13,7 @@ const { resolve } = require('path');
 require('dotenv').config({ path: resolve(__dirname, '../.env') });
 const { PrismaClient } = require('@prisma/client');
 const bcrypt = require('bcrypt');
+const { seedEnterprise } = require('./seed-enterprise.cjs');
 
 const db = new PrismaClient();
 const DAY = 86400000;
@@ -650,6 +651,8 @@ async function main() {
       },
     });
   }
+
+  await seedEnterprise(db, USERS);
 
   // 5. Seed Teams & Team Members
   const teamEng = await db.team.upsert({

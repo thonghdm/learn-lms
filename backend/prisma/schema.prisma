@@ -22,6 +22,75 @@ model User {
   enrollments    Enrollment[]
   courses        Course[]        @relation("AuthoredCourses")
   videoProgress  VideoProgress[]
+  employeeCode String? @unique
+  jobTitle String?
+  phone String?
+  hireDate DateTime?
+  birthDate DateTime?
+  leaveDate DateTime?
+  contentLanguage String @default("ALL")
+  mbtiType String?
+  canAccessConsole Boolean @default(false)
+  active Boolean @default(true)
+  notes String?
+  orgUnitId String?
+  orgUnit OrgUnit? @relation("OrgUnitMembers", fields: [orgUnitId], references: [id], onDelete: SetNull)
+  managedOrgUnits OrgUnit[] @relation("OrgUnitManager")
+  userRoles UserRole[]
+}
+
+enum OrgUnitType {
+  DEPARTMENT
+  BRANCH
+}
+
+model OrgUnit {
+  id String @id @default(uuid())
+  code String @unique
+  nameI18n Json
+  type OrgUnitType @default(DEPARTMENT)
+  parentId String?
+  parent OrgUnit? @relation("OrgUnitTree", fields: [parentId], references: [id], onDelete: Restrict)
+  children OrgUnit[] @relation("OrgUnitTree")
+  address String?
+  phone String?
+  active Boolean @default(true)
+  sortOrder Int @default(0)
+  managerUserId String?
+  manager User? @relation("OrgUnitManager", fields: [managerUserId], references: [id], onDelete: SetNull)
+  users User[] @relation("OrgUnitMembers")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  @@index([parentId, sortOrder])
+  @@index([managerUserId])
+}
+
+model Role {
+  id String @id @default(uuid())
+  code String @unique
+  nameI18n Json
+  level Int
+  isSystemAdmin Boolean @default(false)
+  isDefault Boolean @default(false)
+  permissions Json
+  userRoles UserRole[]
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model UserRole {
+  userId String
+  roleId String
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  role Role @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  @@id([userId, roleId])
+  @@index([roleId])
+}
+
+model TenantConfig {
+  id String @id @default("default")
+  maxActiveUsers Int @default(100)
+  updatedAt DateTime @updatedAt
 }
 
 enum CourseStatus {

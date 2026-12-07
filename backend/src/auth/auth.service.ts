@@ -12,7 +12,7 @@ export class AuthService {
       where: { username },
     });
 
-    if (user && (await bcrypt.compare(password, user.password))) {
+    if (user?.active && (await bcrypt.compare(password, user.password))) {
       const { ...result } = user;
       return result;
     }
@@ -59,6 +59,11 @@ export class AuthService {
     // Hash password
     const hashedPassword = await bcrypt.hash(userData.password, 10);
 
+    const [defaultRole, hq] = await Promise.all([
+      this.prisma.role.findFirst({ where: { isDefault: true }, select: { id: true } }),
+      this.prisma.orgUnit.findUnique({ where: { code: 'HQ' }, select: { id: true } }),
+    ]);
+
     // Create new user
     const newUser = await this.prisma.user.create({
       data: {
@@ -67,6 +72,10 @@ export class AuthService {
         password: hashedPassword,
         firstName: userData.firstName,
         lastName: userData.lastName,
+        orgUnitId: hq?.id,
+        ...(defaultRole
+          ? { userRoles: { create: { roleId: defaultRole.id } } }
+          : {}),
         memberships: { create: { organizationId: 'default-academic', role: 'learner' } },
       },
     });

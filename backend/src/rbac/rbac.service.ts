@@ -1,0 +1,118 @@
+import {
+  BadRequestException,
+  ConflictException,
+  ForbiddenException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
+import { Prisma } from '@prisma/client';
+import { PrismaService } from '../prisma/prisma.service';
+import { RbacAction, RbacModuleKey } from './rbac.constants';
+export type Db = Prisma.TransactionClient;
+export const roleInclude = { userRoles: { include: { role: true } } } as const;
+export type Actor = Prisma.UserGetPayload<{ include: typeof roleInclude }>;
+export const isAdmin = (user: Actor) =>
+  user.role === 'admin' ||
+  user.userRoles.some((link) => link.role.isSystemAdmin);
+export const highestLevel = (user: Actor) =>
+  isAdmin(user)
+    ? 1
+    : Math.min(
+        ...user.userRoles.map((link) => link.role.level),
+        Number.MAX_SAFE_INTEGER,
+      );
+export const hasPermission = (
+  user: Actor,
+  module: RbacModuleKey,
+  action: RbacAction,
+) =>
+  user.active &&
+  (isAdmin(user) ||
+    (user.canAccessConsole &&
+      user.userRoles.some(
+        ({ role }) => role.permissions?.[module]?.[action] === true,
+      )));
+export const quotaWhere: Prisma.UserWhereInput = {
+  active: true,
+  role: { not: 'admin' },
+  userRoles: { none: { role: { isSystemAdmin: true } } },
+};
+
+@Injectable()
+export class RbacService {
+  constructor(private readonly db: PrismaService) {}
+  async user(id: string, db: Db = this.db): Promise<Actor> {
+    const user = await db.user.findUnique({
+      where: { id },
+      include: roleInclude,
+    });
+    if (!user) throw new NotFoundException('User not found');
+    return user;
+  }
+  async isSystemAdmin(id: string) {
+    return isAdmin(await this.user(id));
+  }
+  async getUserHighestRoleLevel(id: string) {
+    return highestLevel(await this.user(id));
+  }
+  assertBelow(actor: Actor, level: number) {
+    if (!isAdmin(actor) && highestLevel(actor) >= level)
+      throw new ForbiddenException('Target must have a lower role level');
+  }
+  async checkQuota(db: Db) {
+    const config = await db.tenantConfig.findUniqueOrThrow({
+      where: { id: 'default' },
+    });
+    if ((await db.user.count({ where: quotaWhere })) >= config.maxActiveUsers)
+      throw new ConflictException('Active user quota reached');
+  }
+  // Serialize quota, hierarchy, tree and default-role changes using the tenant row.
+  async mutate<T>(work: (db: Db) => Promise<T>): Promise<T> {
+    try {
+      return await this.db.$transaction(
+        async (db) => {
+          await db.$queryRaw`SELECT "id" FROM "TenantConfig" WHERE "id" = 'default' FOR UPDATE`;
+          return work(db);
+        },
+        { timeout: 20000 },
+      );
+    } catch (error) {
+      if (error instanceof Prisma.PrismaClientKnownRequestError) {
+        if (error.code === 'P2002')
+          throw new ConflictException('Unique value already in use');
+        if (error.code === 'P2003')
+          throw new ConflictException(
+            'Record is referenced or relation does not exist',
+          );
+        if (error.code === 'P2025')
+          throw new NotFoundException('Record not found');
+      }
+      throw error;
+    }
+  }
+  async assignableRoles(
+    db: Db,
+    actor: Actor,
+    ids?: string[],
+    legacyRole?: string,
+  ) {
+    const roles =
+      ids === undefined
+        ? await db.role.findMany({
+            where:
+              legacyRole === 'admin'
+                ? { isSystemAdmin: true }
+                : { isDefault: true },
+          })
+        : await db.role.findMany({ where: { id: { in: ids } } });
+    if (!roles.length || (ids && roles.length !== new Set(ids).size))
+      throw new BadRequestException('Valid roleIds are required');
+    for (const role of roles) this.assertBelow(actor, role.level);
+    if (
+      (legacyRole === 'admin' || roles.some((role) => role.isSystemAdmin)) &&
+      !isAdmin(actor)
+    )
+      throw new ForbiddenException('System Admin required');
+    return roles;
+  }
+}

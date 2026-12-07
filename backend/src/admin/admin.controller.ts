@@ -1,4 +1,21 @@
-import { Controller, Get, Post, Body, Patch, Param, Delete, Query, UseGuards } from '@nestjs/common';
+import {
+  Controller,
+  Get,
+  Post,
+  Body,
+  Patch,
+  Param,
+  Delete,
+  Query,
+  UseGuards,
+  Req,
+  Header,
+} from '@nestjs/common';
+import { EnterpriseUsersService } from './enterprise-users/enterprise-users.service';
+import { UsersQueryDto, UserStatusDto } from './enterprise-users/user.dto';
+import { ImportDto } from './import.dto';
+import { PermissionsGuard } from '../rbac/permissions.guard';
+import { RequirePermission } from '../rbac/permissions.decorator';
 import { AdminService } from './admin.service';
 import { CreateUserDto } from '../users/dto/create-user.dto';
 import { UpdateUserDto } from '../users/dto/update-user.dto';
@@ -9,14 +26,14 @@ import { UpdateLessonDto } from '../lessons/dto/update-lesson.dto';
 import { AdminCoursesQueryDto } from './dto/admin-courses-query.dto';
 import { UpdateCourseStatusDto } from './dto/update-course-status.dto';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
-import RolesGuard from '../auth/guards/roles.guard';
-import Roles from '../auth/decorators/roles.decorator';
 
 @Controller('admin')
-@UseGuards(JwtAuthGuard, RolesGuard)
-@Roles('admin')
+@UseGuards(JwtAuthGuard, PermissionsGuard)
 export class AdminController {
-  constructor(private readonly adminService: AdminService) {}
+  constructor(
+    private readonly adminService: AdminService,
+    private readonly users: EnterpriseUsersService,
+  ) {}
 
   @Get('dashboard')
   getDashboardStats() {
@@ -24,23 +41,63 @@ export class AdminController {
   }
 
   @Get('users')
-  getAllUsers() {
-    return this.adminService.getAllUsers();
+  @RequirePermission('employee', 'view')
+  getAllUsers(@Query() query: UsersQueryDto) {
+    return this.users.list(query);
   }
 
   @Post('users')
-  createUser(@Body() createUserDto: CreateUserDto) {
-    return this.adminService.createUser(createUserDto);
+  @RequirePermission('employee', 'create')
+  createUser(@Req() req, @Body() createUserDto: CreateUserDto) {
+    return this.users.create(req.user.id, createUserDto);
   }
 
   @Patch('users/:id')
-  updateUser(@Param('id') id: string, @Body() updateData: UpdateUserDto) {
-    return this.adminService.updateUser(id, updateData);
+  @RequirePermission('employee', 'update')
+  updateUser(
+    @Req() req,
+    @Param('id') id: string,
+    @Body() updateData: UpdateUserDto,
+  ) {
+    return this.users.update(req.user.id, id, updateData);
   }
 
   @Delete('users/:id')
-  deleteUser(@Param('id') id: string) {
-    return this.adminService.deleteUser(id);
+  @RequirePermission('employee', 'delete')
+  deleteUser(@Req() req, @Param('id') id: string) {
+    return this.users.remove(req.user.id, id);
+  }
+
+  @Get('users/export.csv')
+  @RequirePermission('employee', 'view')
+  @Header('Content-Type', 'text/csv; charset=utf-8')
+  @Header('Content-Disposition', 'attachment; filename="users.csv"')
+  exportUsers(@Query() query: UsersQueryDto) {
+    return this.users.export(query);
+  }
+
+  @Get('users/:id')
+  @RequirePermission('employee', 'view')
+  getUser(@Param('id') id: string) {
+    return this.users.profile(id);
+  }
+
+  @Post('users/import')
+  @RequirePermission('employee', 'create')
+  importUsers(@Req() req, @Body() dto: ImportDto) {
+    return this.users.import(req.user.id, dto);
+  }
+
+  @Patch('users/:id/status')
+  @RequirePermission('employee', 'update')
+  userStatus(@Req() req, @Param('id') id: string, @Body() dto: UserStatusDto) {
+    return this.users.update(req.user.id, id, dto);
+  }
+
+  @Post('users/:id/transfer-admin')
+  @RequirePermission('employee', 'update')
+  transferAdmin(@Req() req, @Param('id') id: string) {
+    return this.users.transferAdmin(req.user.id, id);
   }
 
   @Get('courses')
@@ -64,7 +121,10 @@ export class AdminController {
   }
 
   @Patch('courses/:id/status')
-  updateCourseStatus(@Param('id') id: string, @Body() dto: UpdateCourseStatusDto) {
+  updateCourseStatus(
+    @Param('id') id: string,
+    @Body() dto: UpdateCourseStatusDto,
+  ) {
     return this.adminService.updateCourseStatus(id, dto.status);
   }
 

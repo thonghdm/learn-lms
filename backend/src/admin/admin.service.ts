@@ -6,12 +6,10 @@ import {
 } from '@nestjs/common';
 import { CourseStatus, Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
-import { CreateUserDto } from '../users/dto/create-user.dto';
 import { CreateCourseDto } from '../courses/dto/create-course.dto';
 import { UpdateCourseDto } from '../courses/dto/update-course.dto';
 import { CreateLessonDto } from '../lessons/dto/create-lesson.dto';
 import { AdminCourseSort, AdminCoursesQueryDto } from './dto/admin-courses-query.dto';
-import * as bcrypt from 'bcrypt';
 
 const COURSE_AUTHOR_SELECT = {
   id: true,
@@ -61,89 +59,6 @@ function resolveCourseOrderBy(sort?: AdminCourseSort): Prisma.CourseOrderByWithR
 @Injectable()
 export class AdminService {
   constructor(private prisma: PrismaService) {}
-
-  async getAllUsers() {
-    return this.prisma.user.findMany({
-      select: {
-        id: true,
-        username: true,
-        email: true,
-        firstName: true,
-        lastName: true,
-        role: true,
-        createdAt: true,
-        updatedAt: true,
-      },
-    });
-  }
-
-  async createUser(createUserDto: CreateUserDto) {
-    const { email, password, role, username } = createUserDto;
-
-    // Check if user already exists
-    const userExists = await this.prisma.user.findFirst({
-      where: {
-        OR: [
-          { email },
-          { username },
-        ],
-      },
-    });
-
-    if (userExists) {
-      throw new BadRequestException(
-        'User with this email or username already exists',
-      );
-    }
-
-    const hashedPassword = await bcrypt.hash(password, 10);
-    const user = await this.prisma.user.create({
-      data: {
-        email,
-        password: hashedPassword,
-        role: role || 'student',
-        memberships: { create: { organizationId: 'default-academic', role: role === 'admin' ? 'admin' : role === 'instructor' ? 'instructor' : 'learner' } },
-        username,
-      },
-    });
-
-    // Remove password from response
-    const { password: _, ...result } = user;
-    return result;
-  }
-
-  async updateUser(id: string, updateData: any) {
-    const user = await this.prisma.user.findUnique({
-      where: { id },
-    });
-
-    if (!user) {
-      throw new NotFoundException('User not found');
-    }
-
-    if (updateData.password) {
-      updateData.password = await bcrypt.hash(updateData.password, 10);
-    }
-
-    return this.prisma.user.update({
-      where: { id },
-      data: updateData,
-    });
-  }
-
-  async deleteUser(id: string): Promise<void> {
-    const user = await this.prisma.user.findUnique({
-      where: { id },
-    });
-
-    if (!user) {
-      throw new NotFoundException('User not found');
-    }
-
-    await this.prisma.user.delete({
-      where: { id },
-    });
-  }
 
   private formatAdminCourse<
     T extends {
