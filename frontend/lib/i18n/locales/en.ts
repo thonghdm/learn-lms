@@ -747,4 +747,174 @@ export const en: Messages = {
       deleteFailed: "Could not delete course.",
     },
   },
+  aiWizard: {
+    page: {
+      eyebrow: "AI Course Generator",
+      title: "AI Course Wizard",
+      description:
+        "Generate a structured outline, lesson content, glossaries, and quiz questions with AI, or edit every step manually.",
+    },
+    steps: {
+      ariaLabel: "AI course wizard steps",
+      source: "1. Source Input",
+      outline: "2. Chapter Outline",
+      content: "3. Content Prompt",
+      quiz: "4. Quiz Generation",
+      finalize: "5. Review & Create",
+    },
+    banners: {
+      costNotice: "Using this AI feature may incur additional costs.",
+      unconfiguredTitle: "AI generation is not configured",
+      unconfiguredDescription:
+        "Set OPENROUTER_API_KEY on the server to enable AI generation buttons. You can still author, edit, and finalize your course manually across all 5 steps.",
+      statusError:
+        "Could not check AI service status. Manual course authoring remains available.",
+      modelBadge: (model) => `AI model: ${model}`,
+      usageSummary: (tokens, points) =>
+        `Session usage: ${tokens} tokens (${points} pts)`,
+    },
+    source: {
+      heading: "Course source & configuration",
+      topicLabel: "Course topic",
+      topicPlaceholder:
+        "e.g. Store Operations Standard & Customer Escalation Handling",
+      sourceTextLabel: "Source reference text",
+      sourceTextPlaceholder:
+        "Paste SOPs, handbooks, training notes, or key points for AI to structure...",
+      charCounter: (current, max) => `${current} / ${max}`,
+      referenceMediaLabel: "Reference documents (TXT, CSV, DOCX, PDF)",
+      referenceMediaHint: (count, max) =>
+        `Attach up to ${max} files from the media library (${count}/${max} selected).`,
+      addMedia: "Add reference file",
+      mediaPickerTitle: "Select reference document",
+      removeMedia: (name) => `Remove ${name}`,
+      mediaLimitReached: (max) =>
+        `You can attach at most ${max} reference files.`,
+      mediaDuplicate: "This file is already attached.",
+      difficultyLabel: "Difficulty",
+      difficulties: {
+        BEGINNER: "Beginner",
+        INTERMEDIATE: "Intermediate",
+        ADVANCED: "Advanced",
+      },
+      primaryLanguageLabel: "Primary language",
+      additionalLanguagesLabel: "Additional languages",
+      additionalLanguagesHint: (max) =>
+        `Optional. Select up to ${max} additional target languages.`,
+      chapterCountLabel: "Target chapter count",
+      chapterCountHint: "Between 1 and 12 chapters.",
+      generateOutline: "Generate Outline with AI",
+      generatingOutline: "Generating outline…",
+      continueManually: "Continue Manually",
+    },
+    outline: {
+      heading: "Review & edit chapter outline",
+      courseTitleLabel: "Course title",
+      courseTitlePlaceholder: "Enter course title",
+      courseDescriptionLabel: "Course description",
+      courseDescriptionPlaceholder:
+        "Summarize learning objectives and intended audience...",
+      chaptersHeading: (count) => `Chapters (${count})`,
+      chapterIndex: (index) => `Chapter ${index}`,
+      chapterTitleLabel: "Chapter title",
+      chapterSummaryLabel: "Summary",
+      estimatedMinutesLabel: "Estimated minutes",
+      addChapter: "Add chapter",
+      removeChapter: "Remove chapter",
+      emptyChapters: "No chapters yet. Add at least one chapter to continue.",
+      regenerateOutline: "Regenerate Outline",
+      regeneratingOutline: "Regenerating…",
+      next: "Next: Content Prompt",
+    },
+    content: {
+      heading: "Generate & edit chapter content",
+      promptSectionTitle: "AI writing instructions",
+      stylePromptLabel: "Style & tone prompt",
+      stylePromptPlaceholder:
+        "e.g. Practical workplace tone with real examples, step-by-step checklists, and key takeaways...",
+      detailLevelLabel: "Detail level",
+      detailLevels: {
+        CONCISE: "Concise",
+        STANDARD: "Standard",
+        DETAILED: "Detailed",
+      },
+      generateContent: "Generate Content with AI",
+      generatingContent: "Generating content…",
+      chaptersHeading: (count) => `Chapter content (${count})`,
+      chapterDescriptionLabel: "Short description",
+      chapterContentLabel: "Lesson content",
+      chapterContentPlaceholder:
+        "Write or generate the full lesson content for this chapter...",
+      minReadMinutesLabel: "Minimum read time (minutes)",
+      glossaryCount: (count) => `${count} terms`,
+      contentLength: (chars) => `${chars} chars`,
+      missingContentBadge: "Content needed",
+      readyBadge: "Ready",
+      next: "Next: Quiz Generation",
+    },
+    quiz: {
+      heading: "Generate & edit quiz questions",
+      subtitle:
+        "Optionally generate multiple-choice questions from your chapter content or author them manually.",
+      questionCountLabel: "Question count",
+      questionCountHint: "Between 3 and 15 questions.",
+      generateQuiz: "Generate Quiz with AI",
+      generatingQuiz: "Generating quiz…",
+      addQuestion: "Add question",
+      removeQuestion: "Remove question",
+      questionIndex: (index) => `Question ${index}`,
+      questionTextLabel: "Question prompt",
+      questionTextPlaceholder: "Enter the question...",
+      optionsLabel: "Answer options (select the correct answer)",
+      optionPlaceholder: (label) => `Option ${label}`,
+      correctAnswerAria: (label) => `Mark option ${label} as correct`,
+      explanationLabel: "Explanation",
+      explanationPlaceholder:
+        "Briefly explain why the selected option is correct...",
+      emptyTitle: "No quiz questions yet",
+      emptyDescription:
+        "Generate questions with AI, add questions manually, or skip this step to create the course without a quiz.",
+      skipOrNext: (count) =>
+        count > 0 ? "Next: Review & Create" : "Skip & Continue",
+    },
+    finalize: {
+      heading: "Review & create course",
+      summaryChapters: "Chapters",
+      summaryQuestions: "Quiz questions",
+      summaryUsage: "AI usage",
+      usageDetail: (tokens, points) => `${tokens} tokens · ${points} pts`,
+      noAiUsage: "Manual creation (0 tokens)",
+      courseSummaryTitle: "Course summary",
+      settingsHeading: "Publishing & metadata",
+      statusLabel: "Course status",
+      createCourse: "Create Course",
+      creatingCourse: "Creating course…",
+    },
+    validation: {
+      topicRequired:
+        "Please enter a course topic before generating an outline.",
+      courseTitleRequired: "Please enter a course title.",
+      courseDescriptionRequired: "Please enter a course description.",
+      chapterRequired: "Add at least one chapter with a title.",
+      chapterTitleRequired: "Every chapter must have a title.",
+      chapterContentRequired:
+        "Please fill in lesson content for every chapter before continuing.",
+      quizInvalid:
+        "Every quiz question must include a prompt and non-empty answer options.",
+    },
+    errors: {
+      aiUnavailable:
+        "AI generation is not configured on the server (missing OPENROUTER_API_KEY).",
+      rateLimited:
+        "AI service is currently busy. Please wait a moment and try again.",
+      generationFailed:
+        "AI generation failed. You can retry or continue editing manually.",
+    },
+    toasts: {
+      outlineGenerated: "Course outline generated.",
+      contentGenerated: "Chapter content generated.",
+      quizGenerated: (count) => `Generated ${count} quiz questions.`,
+      created: (title) => `Created course “${title}”`,
+    },
+  },
 };

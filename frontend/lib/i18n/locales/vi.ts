@@ -749,4 +749,171 @@ export const vi: Messages = {
       deleteFailed: "Không thể xóa khóa học.",
     },
   },
+  aiWizard: {
+    page: {
+      eyebrow: "Trình tạo khóa học AI",
+      title: "Tạo khóa học bằng AI",
+      description:
+        "Khởi tạo dàn ý chương, nội dung bài học, bảng thuật ngữ và câu hỏi kiểm tra tự động hoặc chỉnh sửa thủ công ở từng bước.",
+    },
+    steps: {
+      ariaLabel: "Các bước tạo khóa học bằng AI",
+      source: "1. Nhập nguồn",
+      outline: "2. Dàn ý chương",
+      content: "3. Câu lệnh nội dung",
+      quiz: "4. Tạo bài kiểm tra",
+      finalize: "5. Kết quả tạo",
+    },
+    banners: {
+      costNotice: "Sử dụng tính năng AI này có thể phát sinh thêm chi phí.",
+      unconfiguredTitle: "Tính năng tạo tự động bằng AI chưa được cấu hình",
+      unconfiguredDescription:
+        "Cần cấu hình biến môi trường OPENROUTER_API_KEY trên máy chủ để sử dụng các nút tạo bằng AI. Bạn vẫn có thể nhập, chỉnh sửa thủ công qua đủ 5 bước và tạo khóa học bình thường.",
+      statusError:
+        "Không thể kiểm tra trạng thái dịch vụ AI. Bạn vẫn có thể tiếp tục tạo khóa học thủ công.",
+      modelBadge: (model) => `Mô hình AI: ${model}`,
+      usageSummary: (tokens, points) =>
+        `Tiêu thụ phiên này: ${tokens} token (${points} điểm)`,
+    },
+    source: {
+      heading: "Nguồn dữ liệu & cấu hình khóa học",
+      topicLabel: "Chủ đề khóa học",
+      topicPlaceholder:
+        "Ví dụ: Quy trình vận hành cửa hàng chuẩn và xử lý tình huống",
+      sourceTextLabel: "Nội dung tài liệu nguồn",
+      sourceTextPlaceholder:
+        "Dán quy trình SOP, tài liệu đào tạo, ghi chú chuyên môn hoặc các ý chính để AI tổng hợp...",
+      charCounter: (current, max) => `${current} / ${max}`,
+      referenceMediaLabel: "Tệp tài liệu tham khảo (TXT, CSV, DOCX, PDF)",
+      referenceMediaHint: (count, max) =>
+        `Đính kèm tối đa ${max} tệp từ thư viện phương tiện (đã chọn ${count}/${max}).`,
+      addMedia: "Chọn tệp tham khảo",
+      mediaPickerTitle: "Chọn tài liệu tham khảo",
+      removeMedia: (name) => `Gỡ tệp ${name}`,
+      mediaLimitReached: (max) =>
+        `Chỉ được đính kèm tối đa ${max} tệp tham khảo.`,
+      mediaDuplicate: "Tệp này đã được đính kèm.",
+      difficultyLabel: "Độ khó",
+      difficulties: {
+        BEGINNER: "Cơ bản",
+        INTERMEDIATE: "Trung cấp",
+        ADVANCED: "Nâng cao",
+      },
+      primaryLanguageLabel: "Ngôn ngữ chính",
+      additionalLanguagesLabel: "Ngôn ngữ bổ sung",
+      additionalLanguagesHint: (max) =>
+        `Tùy chọn. Chọn tối đa ${max} ngôn ngữ hỗ trợ thêm.`,
+      chapterCountLabel: "Số chương dự kiến",
+      chapterCountHint: "Từ 1 đến 12 chương.",
+      generateOutline: "Tạo dàn ý bằng AI",
+      generatingOutline: "Đang tạo dàn ý…",
+      continueManually: "Tiếp tục thủ công",
+    },
+    outline: {
+      heading: "Xem lại & chỉnh sửa dàn ý khóa học",
+      courseTitleLabel: "Tên khóa học",
+      courseTitlePlaceholder: "Nhập tên khóa học",
+      courseDescriptionLabel: "Mô tả khóa học",
+      courseDescriptionPlaceholder:
+        "Tóm tắt mục tiêu đào tạo và đối tượng học viên...",
+      chaptersHeading: (count) => `Danh sách chương (${count})`,
+      chapterIndex: (index) => `Chương ${index}`,
+      chapterTitleLabel: "Tiêu đề chương",
+      chapterSummaryLabel: "Tóm tắt nội dung",
+      estimatedMinutesLabel: "Thời lượng dự kiến (phút)",
+      addChapter: "Thêm chương",
+      removeChapter: "Xóa chương",
+      emptyChapters:
+        "Chưa có chương nào. Hãy thêm ít nhất một chương để tiếp tục.",
+      regenerateOutline: "Tạo lại dàn ý",
+      regeneratingOutline: "Đang tạo lại…",
+      next: "Tiếp theo: Câu lệnh nội dung",
+    },
+    content: {
+      heading: "Tạo & biên tập nội dung chương",
+      promptSectionTitle: "Yêu cầu biên soạn cho AI",
+      stylePromptLabel: "Phong cách & chỉ dẫn viết nội dung",
+      stylePromptPlaceholder:
+        "Ví dụ: Giọng văn thực tế, có ví dụ tình huống tại cửa hàng, checklist từng bước và tóm tắt cuối chương...",
+      detailLevelLabel: "Mức độ chi tiết",
+      detailLevels: {
+        CONCISE: "Ngắn gọn",
+        STANDARD: "Tiêu chuẩn",
+        DETAILED: "Chi tiết chuyên sâu",
+      },
+      generateContent: "Tạo nội dung bằng AI",
+      generatingContent: "Đang tạo nội dung…",
+      chaptersHeading: (count) => `Nội dung từng chương (${count})`,
+      chapterDescriptionLabel: "Mô tả ngắn của chương",
+      chapterContentLabel: "Nội dung bài học",
+      chapterContentPlaceholder:
+        "Nhập hoặc tạo nội dung chi tiết cho chương...",
+      minReadMinutesLabel: "Thời gian đọc tối thiểu (phút)",
+      glossaryCount: (count) => `${count} thuật ngữ`,
+      contentLength: (chars) => `${chars} ký tự`,
+      missingContentBadge: "Chưa có nội dung",
+      readyBadge: "Sẵn sàng",
+      next: "Tiếp theo: Tạo bài kiểm tra",
+    },
+    quiz: {
+      heading: "Tạo & chỉnh sửa bài kiểm tra",
+      subtitle:
+        "Tùy chọn tạo tự động hoặc soạn thủ công câu hỏi trắc nghiệm từ nội dung các chương.",
+      questionCountLabel: "Số lượng câu hỏi",
+      questionCountHint: "Từ 3 đến 15 câu hỏi.",
+      generateQuiz: "Tạo câu hỏi bằng AI",
+      generatingQuiz: "Đang tạo câu hỏi…",
+      addQuestion: "Thêm câu hỏi",
+      removeQuestion: "Xóa câu hỏi",
+      questionIndex: (index) => `Câu hỏi ${index}`,
+      questionTextLabel: "Nội dung câu hỏi",
+      questionTextPlaceholder: "Nhập câu hỏi trắc nghiệm...",
+      optionsLabel: "Các phương án trả lời (chọn đáp án đúng)",
+      optionPlaceholder: (label) => `Phương án ${label}`,
+      correctAnswerAria: (label) => `Chọn phương án ${label} là đáp án đúng`,
+      explanationLabel: "Giải thích đáp án",
+      explanationPlaceholder: "Giải thích ngắn gọn vì sao đáp án này đúng...",
+      emptyTitle: "Chưa có câu hỏi kiểm tra nào",
+      emptyDescription:
+        "Bạn có thể tạo câu hỏi bằng AI, thêm câu hỏi thủ công hoặc bỏ qua bước này nếu chưa cần bài kiểm tra.",
+      skipOrNext: (count) =>
+        count > 0 ? "Tiếp theo: Kết quả tạo" : "Bỏ qua & tiếp tục",
+    },
+    finalize: {
+      heading: "Xác nhận & khởi tạo khóa học",
+      summaryChapters: "Số chương",
+      summaryQuestions: "Câu hỏi kiểm tra",
+      summaryUsage: "Mức tiêu thụ AI",
+      usageDetail: (tokens, points) => `${tokens} token · ${points} điểm`,
+      noAiUsage: "Tạo thủ công (0 token)",
+      courseSummaryTitle: "Tóm tắt khóa học",
+      settingsHeading: "Cấu hình xuất bản & phân loại",
+      statusLabel: "Trạng thái khóa học",
+      createCourse: "Tạo khóa học",
+      creatingCourse: "Đang tạo khóa học…",
+    },
+    validation: {
+      topicRequired: "Vui lòng nhập chủ đề khóa học trước khi tạo dàn ý.",
+      courseTitleRequired: "Vui lòng nhập tên khóa học.",
+      courseDescriptionRequired: "Vui lòng nhập mô tả khóa học.",
+      chapterRequired: "Cần ít nhất một chương có tiêu đề.",
+      chapterTitleRequired: "Mỗi chương đều phải có tiêu đề.",
+      chapterContentRequired:
+        "Vui lòng nhập nội dung bài học cho tất cả các chương trước khi tiếp tục.",
+      quizInvalid:
+        "Mỗi câu hỏi kiểm tra cần có nội dung câu hỏi và đầy đủ các phương án trả lời.",
+    },
+    errors: {
+      aiUnavailable: "Chưa cấu hình khóa AI (OPENROUTER_API_KEY) trên máy chủ.",
+      rateLimited: "Dịch vụ AI đang bận. Vui lòng chờ giây lát rồi thử lại.",
+      generationFailed:
+        "Không thể tạo nội dung bằng AI. Bạn có thể thử lại hoặc tiếp tục chỉnh sửa thủ công.",
+    },
+    toasts: {
+      outlineGenerated: "Đã tạo dàn ý khóa học bằng AI.",
+      contentGenerated: "Đã tạo nội dung chi tiết cho các chương.",
+      quizGenerated: (count) => `Đã tạo ${count} câu hỏi kiểm tra.`,
+      created: (title) => `Đã tạo khóa học “${title}”`,
+    },
+  },
 };

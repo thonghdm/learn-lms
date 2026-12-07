@@ -448,6 +448,7 @@ export interface MediaMessages {
 }
 
 export interface Messages {
+  aiWizard: AiWizardMessages;
   enrollmentRequests: EnrollmentRequestsMessages;
   courseAssignments: CourseAssignmentsMessages;
   programs: ProgramsMessages;
@@ -691,4 +692,151 @@ export interface EnrollmentRequestsMessages {
   rejectTitle: string;
   reviewHint: string;
   statuses: Record<"PENDING" | "APPROVED" | "REJECTED", string>;
+}
+
+export interface AiWizardMessages {
+  page: {
+    eyebrow: string;
+    title: string;
+    description: string;
+  };
+  steps: {
+    ariaLabel: string;
+    source: string;
+    outline: string;
+    content: string;
+    quiz: string;
+    finalize: string;
+  };
+  banners: {
+    costNotice: string;
+    unconfiguredTitle: string;
+    unconfiguredDescription: string;
+    statusError: string;
+    modelBadge: (model: string) => string;
+    usageSummary: (tokens: string, points: string) => string;
+  };
+  source: {
+    heading: string;
+    topicLabel: string;
+    topicPlaceholder: string;
+    sourceTextLabel: string;
+    sourceTextPlaceholder: string;
+    charCounter: (current: string, max: string) => string;
+    referenceMediaLabel: string;
+    referenceMediaHint: (count: number, max: number) => string;
+    addMedia: string;
+    mediaPickerTitle: string;
+    removeMedia: (name: string) => string;
+    mediaLimitReached: (max: number) => string;
+    mediaDuplicate: string;
+    difficultyLabel: string;
+    difficulties: Record<
+      import("@/types/admin-ai-wizard").AiWizardDifficulty,
+      string
+    >;
+    primaryLanguageLabel: string;
+    additionalLanguagesLabel: string;
+    additionalLanguagesHint: (max: number) => string;
+    chapterCountLabel: string;
+    chapterCountHint: string;
+    generateOutline: string;
+    generatingOutline: string;
+    continueManually: string;
+  };
+  outline: {
+    heading: string;
+    courseTitleLabel: string;
+    courseTitlePlaceholder: string;
+    courseDescriptionLabel: string;
+    courseDescriptionPlaceholder: string;
+    chaptersHeading: (count: number) => string;
+    chapterIndex: (index: number) => string;
+    chapterTitleLabel: string;
+    chapterSummaryLabel: string;
+    estimatedMinutesLabel: string;
+    addChapter: string;
+    removeChapter: string;
+    emptyChapters: string;
+    regenerateOutline: string;
+    regeneratingOutline: string;
+    next: string;
+  };
+  content: {
+    heading: string;
+    promptSectionTitle: string;
+    stylePromptLabel: string;
+    stylePromptPlaceholder: string;
+    detailLevelLabel: string;
+    detailLevels: Record<
+      import("@/types/admin-ai-wizard").AiWizardDetailLevel,
+      string
+    >;
+    generateContent: string;
+    generatingContent: string;
+    chaptersHeading: (count: number) => string;
+    chapterDescriptionLabel: string;
+    chapterContentLabel: string;
+    chapterContentPlaceholder: string;
+    minReadMinutesLabel: string;
+    glossaryCount: (count: number) => string;
+    contentLength: (chars: string) => string;
+    missingContentBadge: string;
+    readyBadge: string;
+    next: string;
+  };
+  quiz: {
+    heading: string;
+    subtitle: string;
+    questionCountLabel: string;
+    questionCountHint: string;
+    generateQuiz: string;
+    generatingQuiz: string;
+    addQuestion: string;
+    removeQuestion: string;
+    questionIndex: (index: number) => string;
+    questionTextLabel: string;
+    questionTextPlaceholder: string;
+    optionsLabel: string;
+    optionPlaceholder: (label: string) => string;
+    correctAnswerAria: (label: string) => string;
+    explanationLabel: string;
+    explanationPlaceholder: string;
+    emptyTitle: string;
+    emptyDescription: string;
+    skipOrNext: (count: number) => string;
+  };
+  finalize: {
+    heading: string;
+    summaryChapters: string;
+    summaryQuestions: string;
+    summaryUsage: string;
+    usageDetail: (tokens: string, points: string) => string;
+    noAiUsage: string;
+    courseSummaryTitle: string;
+    settingsHeading: string;
+    statusLabel: string;
+    createCourse: string;
+    creatingCourse: string;
+  };
+  validation: {
+    topicRequired: string;
+    courseTitleRequired: string;
+    courseDescriptionRequired: string;
+    chapterRequired: string;
+    chapterTitleRequired: string;
+    chapterContentRequired: string;
+    quizInvalid: string;
+  };
+  errors: {
+    aiUnavailable: string;
+    rateLimited: string;
+    generationFailed: string;
+  };
+  toasts: {
+    outlineGenerated: string;
+    contentGenerated: string;
+    quizGenerated: (count: number) => string;
+    created: (title: string) => string;
+  };
 }
