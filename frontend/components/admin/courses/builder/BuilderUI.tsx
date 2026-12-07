@@ -1,6 +1,5 @@
 "use client";
 import { useId, useState, type ReactNode } from "react";
-import { ArrowDown, ArrowUp } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -32,43 +31,6 @@ export function FormActions({
       {children}
       <Button type="submit" disabled={busy}>
         {busy ? t.common.admin.saving : t.common.admin.save}
-      </Button>
-    </div>
-  );
-}
-export function ReorderButtons({
-  first,
-  last,
-  disabled,
-  onMove,
-}: {
-  first: boolean;
-  last: boolean;
-  disabled?: boolean;
-  onMove: (delta: number) => void;
-}) {
-  const { t } = useLocale();
-  return (
-    <div className="flex shrink-0 gap-1">
-      <Button
-        type="button"
-        size="icon-sm"
-        variant="outline"
-        disabled={disabled || first}
-        aria-label={t.common.admin.up}
-        onClick={() => onMove(-1)}
-      >
-        <ArrowUp aria-hidden />
-      </Button>
-      <Button
-        type="button"
-        size="icon-sm"
-        variant="outline"
-        disabled={disabled || last}
-        aria-label={t.common.admin.down}
-        onClick={() => onMove(1)}
-      >
-        <ArrowDown aria-hidden />
       </Button>
     </div>
   );

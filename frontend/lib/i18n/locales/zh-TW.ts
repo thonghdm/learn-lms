@@ -139,7 +139,7 @@ export const zhTW: Messages = {
     allTags: "所有標籤",
     allLanguages: "所有語言",
     learnerOrder: "學員顯示順序",
-    orderHint: "使用上下按鈕調整學員看到的課程順序。",
+    orderHint: "拖曳 ⋮⋮ 圖示調整學員看到的課程順序。",
     manual: "手動建立課程",
     aiWizard: "AI 課程精靈",
     aiRoadmap: "AI 課程精靈將於 3C 階段提供。目前可先手動建立課程。",

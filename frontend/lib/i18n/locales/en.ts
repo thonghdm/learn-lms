@@ -140,7 +140,7 @@ export const en: Messages = {
     allTags: "All tags",
     allLanguages: "All languages",
     learnerOrder: "Learner order",
-    orderHint: "Use the up and down buttons to order courses for learners.",
+    orderHint: "Drag and drop the ⋮⋮ handle to order courses for learners.",
     manual: "Manual course",
     aiWizard: "AI course wizard",
     aiRoadmap:

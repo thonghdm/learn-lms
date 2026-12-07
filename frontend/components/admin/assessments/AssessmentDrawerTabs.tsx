@@ -13,7 +13,8 @@ import {
   EnterpriseState,
 } from "@/components/admin/shared/EnterpriseUI";
 import { resolveMultiLang } from "@/components/admin/shared/MultiLangInput";
-import { ReorderButtons } from "@/components/admin/courses/builder/BuilderUI";
+import { AdminSortableList } from "@/components/admin/shared/AdminSortable";
+import { QuestionTypeBadge } from "./QuestionTypeBadge";
 import { useAdminResource } from "@/hooks/useAdminResource";
 import { moveItem } from "@/lib/admin-course-builder";
 import { enterpriseError, userName } from "@/lib/admin-enterprise";
@@ -144,24 +145,25 @@ export function DrawerQuestionsTab({
           </p>
         </div>
       ) : (
-        <ul className="space-y-2.5">
-          {items.map((item, index) => {
+        <AdminSortableList
+          items={items}
+          getKey={(item) => item.questionId}
+          disabled={busy}
+          getLabel={(item) => item.question.prompt}
+          onReorder={(from, to) =>
+            setItems((prev) => moveItem(prev, from, to))
+          }
+          itemClassName="flex flex-wrap items-center gap-3 rounded-xl border bg-card p-3"
+          renderItem={(item, _index, { handle }) => {
             const ptsId = `assess-q-pts-${item.questionId}`;
             return (
-              <li
-                key={item.questionId}
-                className="flex flex-wrap items-center gap-3 rounded-xl border bg-card p-3"
-              >
-                <Badge variant="secondary" className="shrink-0 tabular-nums">
-                  #{index + 1}
-                </Badge>
-                <div className="min-w-44 flex-1 space-y-1">
+              <>
+                {handle}
+                <div className="min-w-44 flex-1 space-y-1.5">
                   <p className="line-clamp-2 text-sm font-medium">
                     {item.question.prompt}
                   </p>
-                  <span className="text-xs text-muted-foreground">
-                    {t.assessments.questionTypes[item.question.type]}
-                  </span>
+                  <QuestionTypeBadge type={item.question.type} />
                 </div>
                 <div className="flex items-center gap-2">
                   <Label
@@ -196,14 +198,6 @@ export function DrawerQuestionsTab({
                     }}
                   />
                 </div>
-                <ReorderButtons
-                  first={index === 0}
-                  last={index === items.length - 1}
-                  disabled={busy}
-                  onMove={(delta) =>
-                    setItems((prev) => moveItem(prev, index, index + delta))
-                  }
-                />
                 <Button
                   type="button"
                   size="icon-sm"
@@ -217,12 +211,12 @@ export function DrawerQuestionsTab({
                     )
                   }
                 >
-                  <Trash2 aria-hidden="true" />
+                  <Trash2 aria-hidden="true" className="size-4" />
                 </Button>
-              </li>
+              </>
             );
-          })}
-        </ul>
+          }}
+        />
       )}
 
       <div className="flex justify-end border-t pt-4">

@@ -1,14 +1,11 @@
 "use client";
 import { useCallback, useState } from "react";
-import {
-  GripVertical,
-  ListPlus,
-  Paperclip,
-  Pencil,
-  Plus,
-  Trash2,
-} from "lucide-react";
+import { ListPlus, Paperclip, Pencil, Plus, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import {
+  DragHandleBadge,
+  useDragReorder,
+} from "@/components/admin/shared/AdminSortable";
 import { ConfirmActionDialog } from "@/components/admin/shared/ConfirmActionDialog";
 import { useBuilderMutation } from "@/hooks/useCourseBuilder";
 import { moveItem } from "@/lib/admin-course-builder";
@@ -49,8 +46,6 @@ export function ChaptersTab({
   const [dirty, setDirty] = useState(false);
   const [pending, setPending] = useState<(() => void) | null>(null);
   const [deleting, setDeleting] = useState<Chapter | null>(null);
-  const [dragIndex, setDragIndex] = useState<number | null>(null);
-  const [dropIndex, setDropIndex] = useState<number | null>(null);
   const { busy, run } = useBuilderMutation();
 
   const selectedIndex = course.lessons.findIndex((item) => item.id === selectedId);
@@ -91,6 +86,11 @@ export function ChaptersTab({
       onSaved();
     }
   };
+
+  const { getDragProps } = useDragReorder({
+    onReorder: commitReorder,
+    disabled: busy || dirty || course.lessons.length <= 1,
+  });
 
   const editorKey = chapter
     ? `${chapter.id}-${chapter.updatedAt}`
@@ -136,9 +136,10 @@ export function ChaptersTab({
             <ol className="space-y-1">
               {course.lessons.map((item, index) => {
                 const isSelected = selectedId === item.id;
-                const isDragging = dragIndex === index;
-                const isDropTarget =
-                  dropIndex === index && dragIndex !== null && dragIndex !== index;
+                const { dragProps, isDragging, isDropTarget } = getDragProps(
+                  index,
+                  { dataId: item.id },
+                );
                 const hours = Math.floor(item.minReadMinutes / 60);
                 const minutes = item.minReadMinutes % 60;
                 const summary = item.description
@@ -150,32 +151,7 @@ export function ChaptersTab({
                 return (
                   <li key={item.id}>
                     <div
-                      draggable={canReorder}
-                      onDragStart={(e) => {
-                        if (!canReorder) return;
-                        setDragIndex(index);
-                        e.dataTransfer.effectAllowed = "move";
-                        e.dataTransfer.setData("text/plain", item.id);
-                      }}
-                      onDragOver={(e) => {
-                        if (dragIndex === null || dragIndex === index) return;
-                        e.preventDefault();
-                        e.dataTransfer.dropEffect = "move";
-                        if (dropIndex !== index) setDropIndex(index);
-                      }}
-                      onDrop={async (e) => {
-                        e.preventDefault();
-                        const from = dragIndex;
-                        setDragIndex(null);
-                        setDropIndex(null);
-                        if (from !== null && from !== index) {
-                          await commitReorder(from, index);
-                        }
-                      }}
-                      onDragEnd={() => {
-                        setDragIndex(null);
-                        setDropIndex(null);
-                      }}
+                      {...dragProps}
                       className={cn(
                         "group flex items-start gap-3 rounded-xl border bg-card p-3.5 transition-all",
                         isSelected
@@ -185,31 +161,15 @@ export function ChaptersTab({
                         isDropTarget && "border-t-2 border-t-primary",
                       )}
                     >
-                      <div className="flex shrink-0 items-center gap-2 pt-0.5">
-                        <button
-                          type="button"
-                          disabled={!canReorder}
-                          aria-label={b.dragHandleLabel(item.title)}
-                          onKeyDown={(e) => {
-                            if (e.key === "ArrowUp" && index > 0) {
-                              e.preventDefault();
-                              void commitReorder(index, index - 1);
-                            } else if (
-                              e.key === "ArrowDown" &&
-                              index < course.lessons.length - 1
-                            ) {
-                              e.preventDefault();
-                              void commitReorder(index, index + 1);
-                            }
-                          }}
-                          className="inline-flex size-6 cursor-grab items-center justify-center rounded text-muted-foreground/60 transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring active:cursor-grabbing disabled:cursor-default disabled:opacity-40"
-                        >
-                          <GripVertical aria-hidden="true" className="size-4" />
-                        </button>
-                        <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-primary/10 text-xs font-semibold text-primary tabular-nums">
-                          {index + 1}
-                        </span>
-                      </div>
+                      <DragHandleBadge
+                        index={index}
+                        disabled={!canReorder}
+                        label={b.dragHandleLabel(item.title)}
+                        onMoveDelta={(delta) =>
+                          void commitReorder(index, index + delta)
+                        }
+                        className="pt-0.5"
+                      />
 
                       <button
                         type="button"

@@ -140,7 +140,7 @@ export const vi: Messages = {
     allTags: "Tất cả thẻ",
     allLanguages: "Tất cả ngôn ngữ",
     learnerOrder: "Thứ tự cho học viên",
-    orderHint: "Dùng nút lên/xuống để sắp xếp khóa học hiển thị cho học viên.",
+    orderHint: "Kéo thả biểu tượng ⋮⋮ để sắp xếp thứ tự khóa học hiển thị cho học viên.",
     manual: "Tạo khóa học thủ công",
     aiWizard: "Trình tạo khóa học AI",
     aiRoadmap:

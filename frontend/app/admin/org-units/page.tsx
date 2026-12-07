@@ -35,10 +35,15 @@ export default function OrgUnitsPage() {
     resource.reload();
     all.reload();
   };
-  const reorder = async (unit: OrgUnit, direction: 'up' | 'down') => {
+  const reorder = async (unit: OrgUnit, delta: number) => {
+    const steps = Math.abs(delta);
+    if (!steps) return;
+    const direction = delta < 0 ? 'up' : 'down';
     setBusy(true);
     try {
-      await api.patch(`/admin/org-units/${unit.id}/reorder`, { direction });
+      for (let i = 0; i < steps; i++) {
+        await api.patch(`/admin/org-units/${unit.id}/reorder`, { direction });
+      }
       reload();
     } catch (error) {
       toast.error(enterpriseError(error, t));
@@ -82,7 +87,7 @@ export default function OrgUnitsPage() {
           busy={busy}
           onEdit={setEditing}
           onDelete={setDeleting}
-          onReorder={(unit, direction) => void reorder(unit, direction)}
+          onReorder={(unit, delta) => void reorder(unit, delta)}
         />
       </EnterpriseState>
       {editing ? (

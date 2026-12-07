@@ -1,13 +1,12 @@
 "use client";
 import { useId } from "react";
 import { Plus, RefreshCw, Trash2 } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
+import { AdminSortableList } from "@/components/admin/shared/AdminSortable";
 import { TextField } from "@/components/admin/shared/EnterpriseUI";
 import {
   panelClass,
-  ReorderButtons,
   TextAreaField,
 } from "@/components/admin/courses/builder/BuilderUI";
 import { moveItem } from "@/lib/admin-course-builder";
@@ -112,44 +111,36 @@ export function OutlineStep({
               {o.emptyChapters}
             </p>
           ) : (
-            <div className="space-y-3">
-              {chapters.map((chapter, index) => (
-                <article
-                  key={chapter.clientId}
-                  className="space-y-3 rounded-xl border bg-muted/30 p-4"
-                >
+            <AdminSortableList
+              items={chapters}
+              getKey={(chapter) => chapter.clientId}
+              disabled={busy}
+              getLabel={(chapter) => chapter.title || o.chapterTitleLabel}
+              onReorder={(from, to) =>
+                onChaptersChange(moveItem(chapters, from, to))
+              }
+              className="space-y-3"
+              itemClassName="space-y-3 rounded-xl border bg-muted/30 p-4"
+              renderItem={(chapter, _index, { handle }) => (
+                <>
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <Badge variant="secondary">
-                      {o.chapterIndex(index + 1)}
-                    </Badge>
-                    <div className="flex items-center gap-1.5">
-                      <ReorderButtons
-                        first={index === 0}
-                        last={index === chapters.length - 1}
-                        disabled={busy}
-                        onMove={(delta) =>
-                          onChaptersChange(
-                            moveItem(chapters, index, index + delta),
-                          )
-                        }
-                      />
-                      <Button
-                        type="button"
-                        size="icon-sm"
-                        variant="ghost"
-                        className="text-destructive hover:bg-destructive-soft hover:text-destructive"
-                        aria-label={o.removeChapter}
-                        onClick={() =>
-                          onChaptersChange(
-                            chapters.filter(
-                              (item) => item.clientId !== chapter.clientId,
-                            ),
-                          )
-                        }
-                      >
-                        <Trash2 aria-hidden="true" />
-                      </Button>
-                    </div>
+                    {handle}
+                    <Button
+                      type="button"
+                      size="icon-sm"
+                      variant="ghost"
+                      className="text-destructive hover:bg-destructive-soft hover:text-destructive"
+                      aria-label={o.removeChapter}
+                      onClick={() =>
+                        onChaptersChange(
+                          chapters.filter(
+                            (item) => item.clientId !== chapter.clientId,
+                          ),
+                        )
+                      }
+                    >
+                      <Trash2 aria-hidden="true" className="size-4" />
+                    </Button>
                   </div>
 
                   <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_11rem]">
@@ -195,9 +186,9 @@ export function OutlineStep({
                       })
                     }
                   />
-                </article>
-              ))}
-            </div>
+                </>
+              )}
+            />
           )}
         </div>
       </fieldset>

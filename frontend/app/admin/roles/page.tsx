@@ -1,9 +1,13 @@
 'use client';
 import { useState } from 'react';
 import Link from 'next/link';
-import { ArrowDown, ArrowUp, LockKeyhole, Plus } from 'lucide-react';
+import { LockKeyhole, Plus } from 'lucide-react';
 import { toast } from 'sonner';
 import { AdminPageHeader } from '@/components/admin/admin-ui';
+import {
+  DragHandleBadge,
+  useDragReorder,
+} from '@/components/admin/shared/AdminSortable';
 import { ConfirmActionDialog } from '@/components/admin/shared/ConfirmActionDialog';
 import { EnterpriseState } from '@/components/admin/shared/EnterpriseUI';
 import { resolveMultiLang } from '@/components/admin/shared/MultiLangInput';
@@ -18,8 +22,10 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import { useAdminResource } from '@/hooks/useAdminResource';
+import { moveItem } from '@/lib/admin-course-builder';
 import { useLocale } from '@/lib/i18n/use-locale';
 import { enterpriseError } from '@/lib/admin-enterprise';
+import { cn } from '@/lib/utils';
 import api from '@/lib/api';
 import type { EnterpriseRole, RolesResponse } from '@/types/admin-org-rbac';
 
@@ -29,18 +35,29 @@ export default function RolesPage() {
     d = t.roles;
   const resource = useAdminResource<RolesResponse>('/admin/roles');
   const roles = resource.data?.items ?? [];
-  const [action, setAction] = useState<{ role: EnterpriseRole; type: 'delete' | 'default' } | null>(
-    null,
-  );
+  const movable = roles.filter((role) => !role.isSystemAdmin);
+  const [action, setAction] = useState<{
+    role: EnterpriseRole;
+    type: 'delete' | 'default';
+  } | null>(null);
   const [busy, setBusy] = useState(false);
-  const reorder = async (index: number, direction: number) => {
-    const movable = roles.filter(role => !role.isSystemAdmin);
-    const next = index + direction;
-    if (!movable[next]) return;
-    [movable[index], movable[next]] = [movable[next], movable[index]];
+
+  const reorderMovable = async (fromIndex: number, toIndex: number) => {
+    if (
+      busy ||
+      fromIndex === toIndex ||
+      fromIndex < 0 ||
+      toIndex < 0 ||
+      toIndex >= movable.length
+    ) {
+      return;
+    }
+    const next = moveItem(movable, fromIndex, toIndex);
     setBusy(true);
     try {
-      await api.patch('/admin/roles/reorder', { orderedIds: movable.map(role => role.id) });
+      await api.patch('/admin/roles/reorder', {
+        orderedIds: next.map((role) => role.id),
+      });
       resource.reload();
     } catch (cause) {
       toast.error(enterpriseError(cause, t));
@@ -48,14 +65,20 @@ export default function RolesPage() {
       setBusy(false);
     }
   };
+
+  const { getDragProps } = useDragReorder({
+    onReorder: reorderMovable,
+    disabled: busy || movable.length <= 1,
+  });
+
   return (
-    <div className='space-y-5'>
+    <div className="space-y-5">
       <AdminPageHeader
         title={d.title}
         description={d.description}
         action={
           <Button asChild>
-            <Link href='/admin/roles/new'>
+            <Link href="/admin/roles/new">
               <Plus aria-hidden />
               {d.add}
             </Link>
@@ -68,71 +91,78 @@ export default function RolesPage() {
         empty={!roles.length}
         retry={resource.reload}
       >
-        <div className='overflow-hidden rounded-xl border bg-card'>
+        <div className="overflow-hidden rounded-xl border bg-card">
           <Table>
-            <TableHeader className='bg-muted/40'>
+            <TableHeader className="bg-muted/40">
               <TableRow>
-                {[d.level, d.name, d.userCount, d.default, c.actions].map(label => (
-                  <TableHead key={label}>{label}</TableHead>
-                ))}
+                {[d.level, d.name, d.userCount, d.default, c.actions].map(
+                  (label) => (
+                    <TableHead key={label}>{label}</TableHead>
+                  ),
+                )}
               </TableRow>
             </TableHeader>
             <TableBody>
-              {roles.map(role => {
-                const index = roles
-                  .filter(item => !item.isSystemAdmin)
-                  .findIndex(item => item.id === role.id);
+              {roles.map((role) => {
+                const movableIndex = movable.findIndex(
+                  (item) => item.id === role.id,
+                );
+                const isMovable = !role.isSystemAdmin && movableIndex >= 0;
+                const drag = isMovable
+                  ? getDragProps(movableIndex, { dataId: role.id })
+                  : null;
+
                 return (
-                  <TableRow key={role.id}>
+                  <TableRow
+                    key={role.id}
+                    {...(drag ? drag.dragProps : {})}
+                    className={cn(
+                      drag?.isDragging && 'opacity-50',
+                      drag?.isDropTarget && 'border-t-2 border-t-primary',
+                    )}
+                  >
                     <TableCell>
-                      <div className='flex items-center gap-2'>
-                        <span className='w-6 font-semibold tabular-nums'>
-                          {role.level.toLocaleString(intlTag)}
-                        </span>
+                      <div className="flex items-center gap-2">
                         {role.isSystemAdmin ? (
-                          <LockKeyhole className='size-4 text-purple-600' aria-label={d.locked} />
+                          <>
+                            <span className="inline-flex size-6 items-center justify-center">
+                              <LockKeyhole
+                                className="size-4 text-purple-600"
+                                aria-label={d.locked}
+                              />
+                            </span>
+                            <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-purple-500/12 text-xs font-semibold text-purple-600 tabular-nums dark:text-purple-300">
+                              {role.level.toLocaleString(intlTag)}
+                            </span>
+                          </>
                         ) : (
-                          <div className='flex gap-1'>
-                            <Button
-                              size='icon-sm'
-                              variant='outline'
-                              className='rounded-full'
-                              disabled={busy || index === 0}
-                              aria-label={`${c.up}: ${resolveMultiLang(role.nameI18n, locale)}`}
-                              onClick={() => void reorder(index, -1)}
-                            >
-                              <ArrowUp aria-hidden />
-                            </Button>
-                            <Button
-                              size='icon-sm'
-                              variant='outline'
-                              className='rounded-full'
-                              disabled={
-                                busy ||
-                                index === roles.filter(item => !item.isSystemAdmin).length - 1
-                              }
-                              aria-label={`${c.down}: ${resolveMultiLang(role.nameI18n, locale)}`}
-                              onClick={() => void reorder(index, 1)}
-                            >
-                              <ArrowDown aria-hidden />
-                            </Button>
-                          </div>
+                          <DragHandleBadge
+                            index={role.level - 1}
+                            disabled={busy || movable.length <= 1}
+                            label={resolveMultiLang(role.nameI18n, locale)}
+                            onMoveDelta={(delta) =>
+                              void reorderMovable(
+                                movableIndex,
+                                movableIndex + delta,
+                              )
+                            }
+                          />
                         )}
                       </div>
                     </TableCell>
-                    <TableCell className='font-medium'>
+                    <TableCell className="font-medium">
                       {resolveMultiLang(role.nameI18n, locale)}
                     </TableCell>
-                    <TableCell className='tabular-nums'>
+                    <TableCell className="tabular-nums">
                       {(role.userCount ?? 0).toLocaleString(intlTag)}
                     </TableCell>
                     <TableCell>
                       {role.isDefault ? (
-                        <Badge variant='info'>{d.default}</Badge>
+                        <Badge variant="info">{d.default}</Badge>
                       ) : !role.isSystemAdmin ? (
                         <Button
-                          size='sm'
-                          variant='ghost'
+                          size="sm"
+                          variant="ghost"
                           disabled={busy}
                           onClick={() => setAction({ role, type: 'default' })}
                         >
@@ -141,15 +171,18 @@ export default function RolesPage() {
                       ) : null}
                     </TableCell>
                     <TableCell>
-                      <div className='flex justify-end gap-2'>
-                        <Button asChild variant='outline' size='sm'>
+                      <div className="flex justify-end gap-2">
+                        <Button asChild variant="outline" size="sm">
                           <Link href={`/admin/roles/${role.id}`}>{c.edit}</Link>
                         </Button>
                         <Button
-                          size='sm'
-                          variant='ghost'
+                          size="sm"
+                          variant="ghost"
                           disabled={
-                            busy || role.isSystemAdmin || role.isDefault || Boolean(role.userCount)
+                            busy ||
+                            role.isSystemAdmin ||
+                            role.isDefault ||
+                            Boolean(role.userCount)
                           }
                           onClick={() => setAction({ role, type: 'delete' })}
                         >
@@ -164,10 +197,10 @@ export default function RolesPage() {
           </Table>
         </div>
       </EnterpriseState>
-      <p className='text-sm text-muted-foreground'>{d.hierarchyHint}</p>
+      <p className="text-sm text-muted-foreground">{d.hierarchyHint}</p>
       <ConfirmActionDialog
         open={Boolean(action)}
-        onOpenChange={open => !open && setAction(null)}
+        onOpenChange={(open) => !open && setAction(null)}
         title={action?.type === 'delete' ? d.deleteTitle : d.defaultTitle}
         description={`${action ? resolveMultiLang(action.role.nameI18n, locale) : ''}. ${action?.type === 'delete' ? d.deleteHint : d.defaultHint}`}
         destructive={action?.type === 'delete'}
@@ -176,8 +209,10 @@ export default function RolesPage() {
         onConfirm={async () => {
           if (!action) return;
           try {
-            if (action.type === 'delete') await api.delete(`/admin/roles/${action.role.id}`);
-            else await api.patch(`/admin/roles/${action.role.id}/set-default`, {});
+            if (action.type === 'delete')
+              await api.delete(`/admin/roles/${action.role.id}`);
+            else
+              await api.patch(`/admin/roles/${action.role.id}/set-default`, {});
             toast.success(c.saved);
             resource.reload();
           } catch (cause) {
