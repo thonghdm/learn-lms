@@ -1100,10 +1100,20 @@ export interface AssessmentsMessages {
       language: string;
       visibility: string;
       scoring: string;
+      questions: string;
+      passScore: string;
       courses: string;
       status: string;
+      createdAt: string;
+      updatedAt: string;
       actions: string;
     };
+    linkedBadge: (count: number) => string;
+    byCourseVisibility: string;
+    expandLinks: string;
+    collapseLinks: string;
+    placementShort: Record<"PRE_COURSE" | "CHAPTER" | "POST_COURSE", string>;
+    manageAssignments: string;
     scoringSummary: (
       questions: number,
       totalPoints: string,
@@ -1380,10 +1390,20 @@ export interface AssessmentsMessages {
       language: string;
       visibility: string;
       scoring: string;
+      questions: string;
+      passScore: string;
       courses: string;
       status: string;
+      createdAt: string;
+      updatedAt: string;
       actions: string;
     };
+    linkedBadge: (count: number) => string;
+    byCourseVisibility: string;
+    expandLinks: string;
+    collapseLinks: string;
+    placementShort: Record<"PRE_COURSE" | "CHAPTER" | "POST_COURSE", string>;
+    manageAssignments: string;
     scoringSummary: (
       questions: number,
       totalPoints: string,

@@ -97,6 +97,7 @@ export interface Assessment {
   questionCount: number;
   totalPoints: number;
   linkedCourseCount: number;
+  courseLinks?: CourseAssessmentLink[];
   assignmentCount: number;
   createdAt: string;
   updatedAt: string;

@@ -1169,12 +1169,26 @@ export const zhTW: Messages = {
       columns: {
         title: "測驗名稱",
         language: "語言",
-        visibility: "可見範圍",
+        visibility: "顯示方式",
         scoring: "題數與配分",
+        questions: "題數",
+        passScore: "及格分",
         courses: "關聯課程",
         status: "狀態",
+        createdAt: "建立日期",
+        updatedAt: "最近更新",
         actions: "操作",
       },
+      linkedBadge: (count) => `關聯 ${count}`,
+      byCourseVisibility: "依課程",
+      expandLinks: "展開關聯清單",
+      collapseLinks: "收合關聯清單",
+      placementShort: {
+        PRE_COURSE: "課前測驗",
+        CHAPTER: "章節關卡",
+        POST_COURSE: "課後測驗",
+      },
+      manageAssignments: "指派測驗",
       scoringSummary: (questions, totalPoints, passScore, graded) =>
         graded
           ? `${questions} 題 · 總分 ${totalPoints} · 及格 ${passScore}`

@@ -1221,14 +1221,28 @@ export const en: Messages = {
       allVisibilities: "All visibilities",
       createButton: "Create Assessment",
       columns: {
-        title: "Assessment",
+        title: "Assessment name",
         language: "Language",
         visibility: "Visibility",
         scoring: "Questions & scoring",
+        questions: "Questions",
+        passScore: "Pass score",
         courses: "Linked courses",
         status: "Status",
+        createdAt: "Created",
+        updatedAt: "Last updated",
         actions: "Actions",
       },
+      linkedBadge: (count) => `Linked ${count}`,
+      byCourseVisibility: "Course-linked",
+      expandLinks: "Expand linked courses",
+      collapseLinks: "Collapse linked courses",
+      placementShort: {
+        PRE_COURSE: "Pre-course",
+        CHAPTER: "Chapter gate",
+        POST_COURSE: "Post-course",
+      },
+      manageAssignments: "Manage assignments",
       scoringSummary: (questions, totalPoints, passScore, graded) =>
         graded
           ? `${questions} Qs · Total ${totalPoints} pts · Pass ${passScore} pts`

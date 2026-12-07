@@ -1220,14 +1220,28 @@ export const vi: Messages = {
       allVisibilities: "Tất cả phạm vi hiển thị",
       createButton: "Tạo bài kiểm tra",
       columns: {
-        title: "Bài kiểm tra",
+        title: "Tên bài kiểm tra",
         language: "Ngôn ngữ",
-        visibility: "Phạm vi",
+        visibility: "Hiển thị",
         scoring: "Câu hỏi & điểm",
+        questions: "Số câu hỏi",
+        passScore: "Điểm đạt",
         courses: "Khóa học liên kết",
         status: "Trạng thái",
+        createdAt: "Ngày tạo",
+        updatedAt: "Cập nhật gần nhất",
         actions: "Thao tác",
       },
+      linkedBadge: (count) => `Liên kết ${count}`,
+      byCourseVisibility: "Theo khóa học",
+      expandLinks: "Mở rộng danh sách liên kết",
+      collapseLinks: "Thu gọn danh sách liên kết",
+      placementShort: {
+        PRE_COURSE: "Đầu khóa",
+        CHAPTER: "Cổng chương",
+        POST_COURSE: "Cuối khóa",
+      },
+      manageAssignments: "Phân công bài kiểm tra",
       scoringSummary: (questions, totalPoints, passScore, graded) =>
         graded
           ? `${questions} câu · Tổng ${totalPoints} đ · Đạt ${passScore} đ`
