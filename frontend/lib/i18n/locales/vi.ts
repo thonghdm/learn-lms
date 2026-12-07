@@ -223,7 +223,8 @@ export const vi: Messages = {
     minReadTimeLabel: "Thời gian đọc tối thiểu",
     hourUnit: "giờ",
     minuteUnit: "phút",
-    minReadSummary: (hours, minutes) => `Tối thiểu ${hours} giờ ${minutes} phút`,
+    minReadSummary: (hours, minutes) =>
+      `Tối thiểu ${hours} giờ ${minutes} phút`,
     videoThresholdLabel: "Ngưỡng hoàn thành video",
     videoThresholdHint:
       "Chỉ áp dụng cho chương có video; chương tự động hoàn thành khi tiến độ xem đạt phần trăm này. Để trống mặc định 100% (phải xem hết).",
@@ -262,7 +263,7 @@ export const vi: Messages = {
       step1:
         'Trước tiên tải video, PDF... lên "Thư viện / Khóa học / khóa này / Tài liệu" (tệp đính kèm để trong "Đính kèm"). Đặt tên tệp trùng tiêu đề chương là tiện nhất.',
       step2:
-        "Tải mẫu và điền danh sách chương (tiêu đề chương bắt buộc); nếu tệp trong thư mục \"Tài liệu\" trùng tên với tiêu đề chương, hệ thống sẽ tự động khớp.",
+        'Tải mẫu và điền danh sách chương (tiêu đề chương bắt buộc); nếu tệp trong thư mục "Tài liệu" trùng tên với tiêu đề chương, hệ thống sẽ tự động khớp.',
       step3:
         "Tải CSV/XLSX lên để xem trước kết quả khớp tệp; chỉ sau khi xác nhận mới tạo chương và gắn tài liệu. Có dòng lỗi thì không ghi gì cả.",
       downloadTemplate: "Tải mẫu",
@@ -419,13 +420,13 @@ export const vi: Messages = {
   },
   tags: {
     title: "Quản lý thẻ",
-    description: "Phân loại nội dung bằng thẻ đa ngôn ngữ.",
-    add: "Thêm thẻ",
+    description: "Phân loại nội dung bằng thẻ.",
+    add: "Thêm thẻ mới",
     createTitle: "Tạo thẻ mới",
     editTitle: "Chỉnh sửa thẻ",
     name: "Tên thẻ",
     languages: "Ngôn ngữ đã điền",
-    search: "Tìm tên thẻ bằng mọi ngôn ngữ",
+    search: "Tìm tên thẻ...",
     usage: "Tình hình sử dụng",
     courses: "Khóa học",
     questions: "Câu hỏi",
@@ -434,6 +435,7 @@ export const vi: Messages = {
     deleteTitle: "Xóa thẻ?",
     deleteHint: "Các liên kết thẻ sẽ bị gỡ; nội dung khóa học vẫn được giữ.",
     duplicate: "Tên thẻ đã tồn tại. Hãy chọn tên khác.",
+    totalCount: (count) => `Tổng cộng ${count} thẻ phân loại khóa học`,
   },
   media: {
     title: "Thư viện media",

@@ -420,12 +420,12 @@ export const en: Messages = {
   tags: {
     title: "Tags",
     description: "Organize content with multilingual tags.",
-    add: "Add tag",
+    add: "Add new tag",
     createTitle: "Create tag",
     editTitle: "Edit tag",
     name: "Tag name",
     languages: "Filled languages",
-    search: "Search tag names in any language",
+    search: "Search tag name...",
     usage: "Usage",
     courses: "Courses",
     questions: "Questions",
@@ -434,6 +434,7 @@ export const en: Messages = {
     deleteTitle: "Delete tag?",
     deleteHint: "Tag links will be removed; course content is preserved.",
     duplicate: "This tag name already exists. Choose another name.",
+    totalCount: (count) => `Total ${count} course classification tag(s)`,
   },
   media: {
     title: "Media library",

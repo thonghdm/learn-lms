@@ -1,8 +1,7 @@
 "use client";
 import { useState } from "react";
-import { Plus } from "lucide-react";
+import { Plus, Search } from "lucide-react";
 import { toast } from "sonner";
-import { AdminPageHeader } from "@/components/admin/admin-ui";
 import { TagModal } from "@/components/admin/tags/TagModal";
 import { TagTable } from "@/components/admin/tags/TagTable";
 import { ConfirmActionDialog } from "@/components/admin/shared/ConfirmActionDialog";
@@ -32,28 +31,46 @@ export default function TagsPage() {
   const resource = useAdminResource<TagsResponse>(
     `/admin/tags?${new URLSearchParams({ search: query, page: String(page), pageSize: String(pageSize) })}`,
   );
+  const total = resource.data?.pagination.total ?? 0;
+
   return (
     <div className="space-y-5">
-      <AdminPageHeader
-        title={d.title}
-        description={d.description}
-        action={
-          <Button onClick={() => setEditing("new")}>
-            <Plus aria-hidden />
-            {d.add}
-          </Button>
-        }
-      />
-      <Input
-        className="max-w-md"
-        value={search}
-        placeholder={d.search}
-        aria-label={d.search}
-        onChange={(event) => {
-          setSearch(event.target.value);
-          setPage(1);
-        }}
-      />
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <div className="space-y-1">
+          <h1 className="text-xl font-bold tracking-tight text-foreground sm:text-2xl">
+            {d.title}
+          </h1>
+          <p className="text-sm text-muted-foreground tabular-nums">
+            {resource.data ? d.totalCount(total) : d.description}
+          </p>
+        </div>
+        <Button
+          onClick={() => setEditing("new")}
+          className="h-10 rounded-xl px-4 font-medium"
+        >
+          <Plus aria-hidden="true" className="size-4" />
+          {d.add}
+        </Button>
+      </div>
+
+      <div className="relative max-w-xs">
+        <Search
+          aria-hidden="true"
+          className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
+        />
+        <Input
+          type="search"
+          className="h-10 rounded-xl bg-card pl-9"
+          value={search}
+          placeholder={d.search}
+          aria-label={d.search}
+          onChange={(event) => {
+            setSearch(event.target.value);
+            setPage(1);
+          }}
+        />
+      </div>
+
       <EnterpriseState
         loading={resource.loading}
         error={resource.error}
@@ -66,6 +83,7 @@ export default function TagsPage() {
           onDelete={setDeleting}
         />
       </EnterpriseState>
+
       {resource.data ? (
         <EnterprisePagination
           pagination={resource.data.pagination}
@@ -76,6 +94,7 @@ export default function TagsPage() {
           }}
         />
       ) : null}
+
       {editing ? (
         <TagModal
           tag={editing === "new" ? undefined : editing}
@@ -83,6 +102,7 @@ export default function TagsPage() {
           onSaved={resource.reload}
         />
       ) : null}
+
       <ConfirmActionDialog
         open={Boolean(deleting)}
         onOpenChange={(open) => !open && setDeleting(null)}

@@ -383,6 +383,7 @@ export interface TagsMessages {
   deleteTitle: string;
   deleteHint: string;
   duplicate: string;
+  totalCount: (count: number) => string;
 }
 
 export interface MediaMessages {

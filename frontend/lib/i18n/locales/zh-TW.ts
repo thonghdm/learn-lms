@@ -409,7 +409,7 @@ export const zhTW: Messages = {
     editTitle: "編輯標籤",
     name: "標籤名稱",
     languages: "已填語言",
-    search: "搜尋所有語言的標籤名稱",
+    search: "搜尋標籤名稱…",
     usage: "使用情形",
     courses: "課程",
     questions: "題目",
@@ -418,6 +418,7 @@ export const zhTW: Messages = {
     deleteTitle: "刪除標籤？",
     deleteHint: "將移除標籤關聯，但保留課程內容。",
     duplicate: "標籤名稱已存在，請使用其他名稱。",
+    totalCount: (count) => `共 ${count} 個課程分類標籤`,
   },
   media: {
     title: "媒體庫",
