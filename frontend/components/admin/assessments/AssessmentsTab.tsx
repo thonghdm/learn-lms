@@ -23,7 +23,7 @@ import {
 } from "@/components/admin/shared/EnterpriseUI";
 import { useAdminResource, useDebouncedValue } from "@/hooks/useAdminResource";
 import { useListPage } from "@/hooks/useCourseBuilder";
-import { courseStatuses, languageOptions } from "@/lib/admin-course-builder";
+import { courseStatuses } from "@/lib/admin-course-builder";
 import { enterpriseError } from "@/lib/admin-enterprise";
 import api from "@/lib/api";
 import { useLocale } from "@/lib/i18n/use-locale";
@@ -45,7 +45,6 @@ export function AssessmentsTab({
   const search = useDebouncedValue(list.search);
   const [status, setStatus] = useState("ALL");
   const [visibility, setVisibility] = useState("ALL");
-  const [language, setLanguage] = useState("ALL");
   const [drawerId, setDrawerId] = useState<string | "new" | null>(null);
   const [deleting, setDeleting] = useState<Assessment | null>(null);
 
@@ -55,7 +54,6 @@ export function AssessmentsTab({
     search,
     status,
     visibility,
-    language,
   });
   const resource = useAdminResource<AssessmentsPageResponse>(
     `/admin/assessments?${params}`,
@@ -106,19 +104,6 @@ export function AssessmentsTab({
             })),
           ]}
         />
-        <EnterpriseSelect
-          aria-label={l.columns.language}
-          className="w-40"
-          value={language}
-          onValueChange={(value) => {
-            setLanguage(value);
-            list.setPage(1);
-          }}
-          options={[
-            { value: "ALL", label: t.courseBuilder.allLanguages },
-            ...languageOptions(t.common.multiLang),
-          ]}
-        />
         <Button onClick={() => setDrawerId("new")}>
           <Plus aria-hidden="true" />
           {l.createButton}
@@ -138,7 +123,6 @@ export function AssessmentsTab({
                 <TableHeader>
                   <TableRow>
                     <TableHead>{l.columns.title}</TableHead>
-                    <TableHead>{l.columns.language}</TableHead>
                     <TableHead>{l.columns.visibility}</TableHead>
                     <TableHead>{l.columns.scoring}</TableHead>
                     <TableHead>{l.columns.courses}</TableHead>
@@ -158,9 +142,6 @@ export function AssessmentsTab({
                             {item.description}
                           </p>
                         ) : null}
-                      </TableCell>
-                      <TableCell className="whitespace-nowrap">
-                        {t.common.multiLang[item.language]}
                       </TableCell>
                       <TableCell className="whitespace-nowrap">
                         <Badge

@@ -24,7 +24,7 @@ import {
   TextAreaField,
 } from "@/components/admin/courses/builder/BuilderUI";
 import { useAdminResource } from "@/hooks/useAdminResource";
-import { courseStatuses, languageOptions } from "@/lib/admin-course-builder";
+import { courseStatuses } from "@/lib/admin-course-builder";
 import { enterpriseError } from "@/lib/admin-enterprise";
 import api from "@/lib/api";
 import { useLocale } from "@/lib/i18n/use-locale";
@@ -147,15 +147,7 @@ function BasicSettingsForm({
           onChange={(e) => setForm({ ...form, description: e.target.value })}
         />
 
-        <div className="grid gap-4 sm:grid-cols-3">
-          <EnterpriseSelect
-            label={b.languageLabel}
-            value={form.language}
-            onValueChange={(next) =>
-              setForm({ ...form, language: next as AiWizardLanguage })
-            }
-            options={languageOptions(t.common.multiLang)}
-          />
+        <div className="grid gap-4 sm:grid-cols-2">
           <EnterpriseSelect
             label={b.visibilityLabel}
             value={form.visibility}

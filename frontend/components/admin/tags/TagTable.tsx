@@ -2,7 +2,6 @@
 import { Fragment, useState } from "react";
 import { ChevronDown, ChevronRight, Pencil, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
 import {
   Table,
   TableBody,
@@ -33,7 +32,7 @@ export function TagTable({
       <Table>
         <TableHeader className="bg-muted/40">
           <TableRow>
-            {[d.name, d.languages, d.usage, c.actions].map((label) => (
+            {[d.name, d.usage, c.actions].map((label) => (
               <TableHead key={label}>{label}</TableHead>
             ))}
           </TableRow>
@@ -76,17 +75,6 @@ export function TagTable({
                       </span>
                     </div>
                   </TableCell>
-                  <TableCell>
-                    <div className="flex flex-wrap gap-1">
-                      {(["vi", "zh-TW", "en"] as const)
-                        .filter((key) => tag.nameI18n[key]?.trim())
-                        .map((key) => (
-                          <Badge variant="secondary" key={key}>
-                            {t.common.multiLang[key]}
-                          </Badge>
-                        ))}
-                    </div>
-                  </TableCell>
                   <TableCell className="whitespace-nowrap text-muted-foreground">
                     {d.courses}: {tag.courseCount.toLocaleString(intlTag)} ·{" "}
                     {d.questions}: {tag.questionCount.toLocaleString(intlTag)}
@@ -116,7 +104,7 @@ export function TagTable({
                 </TableRow>
                 {open ? (
                   <TableRow id={`tag-usage-${tag.id}`} className="bg-muted/30">
-                    <TableCell colSpan={4}>
+                    <TableCell colSpan={3}>
                       <div className="flex flex-wrap gap-4 px-10 py-2 text-sm">
                         <span>
                           {d.courses}:{" "}

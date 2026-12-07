@@ -22,13 +22,9 @@ import {
 import { resolveMultiLang } from "@/components/admin/shared/MultiLangInput";
 import { useAdminResource } from "@/hooks/useAdminResource";
 import { useCourseOptions } from "@/hooks/useCourseBuilder";
-import { languageOptions } from "@/lib/admin-course-builder";
 import api from "@/lib/api";
 import { useLocale } from "@/lib/i18n/use-locale";
-import type {
-  AiWizardLanguage,
-  AiWizardStatusResponse,
-} from "@/types/admin-ai-wizard";
+import type { AiWizardStatusResponse } from "@/types/admin-ai-wizard";
 import {
   QUESTION_TYPES,
   type GenerateQuestionsPayload,
@@ -51,7 +47,6 @@ export function AiQuestionGeneratorTab() {
   const [topic, setTopic] = useState("");
   const [count, setCount] = useState(5);
   const [type, setType] = useState<string>("ANY");
-  const [language, setLanguage] = useState<AiWizardLanguage>(locale);
   const [tagIds, setTagIds] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<GenerateQuestionsResponse | null>(null);
@@ -74,7 +69,7 @@ export function AiQuestionGeneratorTab() {
       const payload: GenerateQuestionsPayload = {
         topic: topic.trim(),
         count,
-        language,
+        language: "vi",
         ...(type !== "ANY" ? { type: type as QuestionType } : {}),
         ...(tagIds.length ? { tagIds } : {}),
       };
@@ -121,7 +116,7 @@ export function AiQuestionGeneratorTab() {
             onChange={(e) => setTopic(e.target.value)}
           />
 
-          <div className="grid gap-4 sm:grid-cols-3">
+          <div className="grid gap-4 sm:grid-cols-2">
             <div className="space-y-1">
               <TextField
                 id={`${id}-count`}
@@ -149,13 +144,6 @@ export function AiQuestionGeneratorTab() {
                   label: t.assessments.questionTypes[value],
                 })),
               ]}
-            />
-
-            <EnterpriseSelect
-              label={g.languageLabel}
-              value={language}
-              onValueChange={(next) => setLanguage(next as AiWizardLanguage)}
-              options={languageOptions(t.common.multiLang)}
             />
           </div>
 
@@ -215,9 +203,6 @@ export function AiQuestionGeneratorTab() {
                   <Badge variant="outline">
                     {t.assessments.questionTypes[question.type]}
                   </Badge>
-                  <span className="text-xs text-muted-foreground">
-                    {t.common.multiLang[question.language]}
-                  </span>
                 </div>
                 <p className="font-medium">{question.prompt}</p>
                 <ul className="grid gap-2 sm:grid-cols-2">

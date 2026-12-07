@@ -35,7 +35,6 @@ const emptyForm = {
   title: "",
   code: "",
   description: "",
-  price: 0,
   instructorId: "",
   status: "DRAFT" as CourseStatus,
   imageUrl: "",
@@ -60,7 +59,7 @@ export function CreateCourseModal({
     const { name, value } = e.target;
     setFormData((prev) => ({
       ...prev,
-      [name]: name === "price" ? (value === "" ? 0 : parseFloat(value)) : value,
+      [name]: value,
     }));
     if (errors[name]) setErrors((prev) => ({ ...prev, [name]: "" }));
   };
@@ -79,10 +78,6 @@ export function CreateCourseModal({
       newErrors.description = dict.modal.validation.descriptionRequired;
     else if (description.length < 10)
       newErrors.description = dict.modal.validation.descriptionMin;
-
-    if (Number.isNaN(formData.price) || formData.price < 0) {
-      newErrors.price = dict.modal.validation.priceMin;
-    }
 
     if (!formData.instructorId)
       newErrors.instructorId = dict.modal.validation.instructorRequired;
@@ -115,7 +110,7 @@ export function CreateCourseModal({
         title: formData.title.trim(),
         code: formData.code.trim() || undefined,
         description: formData.description.trim(),
-        price: formData.price || 0,
+        price: 0,
         instructorId: formData.instructorId,
         status: formData.status,
         isPublished: formData.status === "PUBLISHED",
@@ -237,48 +232,28 @@ export function CreateCourseModal({
             </Field>
 
             <Field
-              id="create-course-price"
-              label={dict.modal.fields.price}
-              hint={dict.modal.fields.priceHint}
-              error={errors.price}
+              id="create-course-status"
+              label={dict.modal.fields.status}
+              hint={dict.modal.fields.statusHints[formData.status]}
             >
               {(props) => (
-                <Input
+                <SelectField
                   {...props}
-                  name="price"
-                  type="number"
-                  inputMode="decimal"
-                  step="0.01"
-                  min="0"
-                  value={formData.price}
-                  onChange={handleChange}
+                  value={formData.status}
+                  onValueChange={(val) =>
+                    setFormData((prev) => ({
+                      ...prev,
+                      status: val as CourseStatus,
+                    }))
+                  }
+                  options={[
+                    { value: "DRAFT", label: dict.status.DRAFT },
+                    { value: "PUBLISHED", label: dict.status.PUBLISHED },
+                  ]}
                 />
               )}
             </Field>
           </div>
-
-          <Field
-            id="create-course-status"
-            label={dict.modal.fields.status}
-            hint={dict.modal.fields.statusHints[formData.status]}
-          >
-            {(props) => (
-              <SelectField
-                {...props}
-                value={formData.status}
-                onValueChange={(val) =>
-                  setFormData((prev) => ({
-                    ...prev,
-                    status: val as CourseStatus,
-                  }))
-                }
-                options={[
-                  { value: "DRAFT", label: dict.status.DRAFT },
-                  { value: "PUBLISHED", label: dict.status.PUBLISHED },
-                ]}
-              />
-            )}
-          </Field>
 
           <Field
             id="create-course-imageUrl"

@@ -61,18 +61,6 @@ export function UserBasicFields({
           />
         ))}
         <EnterpriseSelect
-          label={d.contentLanguage}
-          value={value.contentLanguage}
-          onValueChange={next => change('contentLanguage', next as UserDraft['contentLanguage'])}
-          options={[
-            { value: 'ALL', label: d.allLanguages },
-            ...(['vi', 'zh-TW', 'en'] as const).map(key => ({
-              value: key,
-              label: t.common.multiLang[key],
-            })),
-          ]}
-        />
-        <EnterpriseSelect
           label={d.mbtiType}
           value={value.mbtiType}
           onValueChange={next => change('mbtiType', next)}

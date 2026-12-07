@@ -1,6 +1,5 @@
 "use client";
 import { useLocale } from "@/lib/i18n/use-locale";
-import type { Locale } from "@/lib/i18n/types";
 import { resolveMultiLang } from "@/components/admin/shared/MultiLangInput";
 import { Badge } from "@/components/ui/badge";
 
@@ -120,9 +119,6 @@ export function CourseTable({
           <TableHeader className="bg-muted/40">
             <TableRow>
               <TableHead>{dict.table.columns.course}</TableHead>
-              <TableHead className="hidden md:table-cell">
-                {b.language}
-              </TableHead>
               <TableHead className="hidden lg:table-cell">{b.tags}</TableHead>
               <TableHead className="hidden xl:table-cell">
                 {b.creationMethod}
@@ -199,11 +195,6 @@ export function CourseTable({
                     </div>
                   </TableCell>
 
-                  <TableCell className="hidden md:table-cell">
-                    {t.common.multiLang[
-                      (course.primaryLanguage ?? "vi") as Locale
-                    ] ?? course.primaryLanguage}
-                  </TableCell>
                   <TableCell className="hidden max-w-48 lg:table-cell">
                     <div className="flex flex-wrap gap-1">
                       {course.tags?.map((tag) => (

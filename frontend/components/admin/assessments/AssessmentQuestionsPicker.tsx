@@ -141,7 +141,6 @@ export function AssessmentQuestionsPicker({
                         <Badge variant="secondary" className="text-[11px]">
                           {t.assessments.questionTypes[question.type]}
                         </Badge>
-                        <span>{t.common.multiLang[question.language]}</span>
                         {alreadyIn ? (
                           <Badge variant="outline" className="text-[11px]">
                             {qm.alreadyAdded}

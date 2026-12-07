@@ -13,7 +13,6 @@ import { useBuilderMutation, useDirtyForm } from "@/hooks/useCourseBuilder";
 import {
   deliveryModes,
   enrollmentModes,
-  languageOptions,
   settingsFor,
 } from "@/lib/admin-course-builder";
 import { IMAGE_URL_REGEX } from "@/lib/admin-media";
@@ -93,13 +92,7 @@ export default function NewCoursePage() {
           <p className="rounded-lg border bg-muted/40 p-3 text-sm">
             {b.immutableHint}
           </p>
-          <div className="grid gap-4 sm:grid-cols-2">
-            <EnterpriseSelect
-              label={b.language}
-              value={value.primaryLanguage}
-              onValueChange={(v) => setValue({ ...value, primaryLanguage: v })}
-              options={languageOptions(t.common.multiLang)}
-            />
+          <div className="max-w-md">
             <EnterpriseSelect
               label={b.enrollmentMode}
               value={value.enrollmentMode}

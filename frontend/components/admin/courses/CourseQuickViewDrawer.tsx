@@ -32,11 +32,6 @@ import { AdminCourseDetail, AdminCourseItem } from "@/types";
 import { CourseStatusBadge } from "./CourseStatusBadge";
 import { CourseThumbnail } from "./CourseThumbnail";
 
-const currency = new Intl.NumberFormat("en-US", {
-  style: "currency",
-  currency: "USD",
-});
-
 function formatDateTime(iso: string, intlTag: string): string {
   return new Intl.DateTimeFormat(intlTag, {
     year: "numeric",
@@ -132,18 +127,6 @@ export function CourseQuickViewDrawer({
                     {dict.drawer.metadata.instructor}
                   </p>
                   <p className="font-medium text-foreground">{authorName}</p>
-                </div>
-
-                <div className="space-y-1">
-                  <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                    <Tag aria-hidden="true" className="size-3.5" />
-                    {dict.drawer.metadata.price}
-                  </p>
-                  <p className="font-medium tabular-nums text-foreground">
-                    {active.price > 0
-                      ? currency.format(active.price)
-                      : dict.table.free}
-                  </p>
                 </div>
 
                 <div className="space-y-1">

@@ -24,7 +24,6 @@ import {
 import { resolveMultiLang } from "@/components/admin/shared/MultiLangInput";
 import { useAdminResource, useDebouncedValue } from "@/hooks/useAdminResource";
 import { useCourseOptions, useListPage } from "@/hooks/useCourseBuilder";
-import { languageOptions } from "@/lib/admin-course-builder";
 import { enterpriseError } from "@/lib/admin-enterprise";
 import api from "@/lib/api";
 import { useLocale } from "@/lib/i18n/use-locale";
@@ -48,7 +47,6 @@ export function QuestionBankTab() {
   const list = useListPage();
   const search = useDebouncedValue(list.search);
   const [type, setType] = useState("ALL");
-  const [language, setLanguage] = useState("ALL");
   const [tagId, setTagId] = useState("ALL");
   const [editing, setEditing] = useState<Question | "new" | null>(null);
   const [deleting, setDeleting] = useState<Question | null>(null);
@@ -61,7 +59,6 @@ export function QuestionBankTab() {
     pageSize: String(list.pageSize),
     search,
     type,
-    language,
     tagId,
   });
   const resource = useAdminResource<QuestionsPageResponse>(
@@ -101,19 +98,6 @@ export function QuestionBankTab() {
               value,
               label: t.assessments.questionTypes[value],
             })),
-          ]}
-        />
-        <EnterpriseSelect
-          aria-label={b.columns.language}
-          className="w-40"
-          value={language}
-          onValueChange={(value) => {
-            setLanguage(value);
-            list.setPage(1);
-          }}
-          options={[
-            { value: "ALL", label: t.courseBuilder.allLanguages },
-            ...languageOptions(t.common.multiLang),
           ]}
         />
         <EnterpriseSelect
@@ -160,7 +144,6 @@ export function QuestionBankTab() {
                     <TableHead>{b.columns.prompt}</TableHead>
                     <TableHead>{b.columns.type}</TableHead>
                     <TableHead>{b.columns.answers}</TableHead>
-                    <TableHead>{b.columns.language}</TableHead>
                     <TableHead>{b.columns.tags}</TableHead>
                     <TableHead>{b.columns.usage}</TableHead>
                     <TableHead className="text-right">
@@ -186,9 +169,6 @@ export function QuestionBankTab() {
                           formatCorrectLetters(question.correctIndices),
                           question.options.length,
                         )}
-                      </TableCell>
-                      <TableCell className="whitespace-nowrap">
-                        {t.common.multiLang[question.language]}
                       </TableCell>
                       <TableCell className="max-w-48">
                         <div className="flex flex-wrap gap-1">

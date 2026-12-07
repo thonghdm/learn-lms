@@ -50,7 +50,6 @@ export function EditCourseModal({
     title: course.title,
     code: course.code || "",
     description: course.description || "",
-    price: course.price,
     instructorId: course.author?.id || course.authorId || "",
     status: course.status,
     imageUrl: course.imageUrl || "",
@@ -64,7 +63,6 @@ export function EditCourseModal({
       title: course.title,
       code: course.code || "",
       description: course.description || "",
-      price: course.price,
       instructorId: course.author?.id || course.authorId || "",
       status: course.status,
       imageUrl: course.imageUrl || "",
@@ -79,7 +77,7 @@ export function EditCourseModal({
     const { name, value } = e.target;
     setFormData((prev) => ({
       ...prev,
-      [name]: name === "price" ? (value === "" ? 0 : parseFloat(value)) : value,
+      [name]: value,
     }));
     if (errors[name]) setErrors((prev) => ({ ...prev, [name]: "" }));
   };
@@ -98,10 +96,6 @@ export function EditCourseModal({
       newErrors.description = dict.modal.validation.descriptionRequired;
     else if (description.length < 10)
       newErrors.description = dict.modal.validation.descriptionMin;
-
-    if (Number.isNaN(formData.price) || formData.price < 0) {
-      newErrors.price = dict.modal.validation.priceMin;
-    }
 
     if (!formData.instructorId)
       newErrors.instructorId = dict.modal.validation.instructorRequired;
@@ -134,7 +128,7 @@ export function EditCourseModal({
         title: formData.title.trim(),
         code: formData.code.trim(),
         description: formData.description.trim(),
-        price: formData.price || 0,
+        price: 0,
         instructorId: formData.instructorId,
         status: formData.status,
         isPublished: formData.status === "PUBLISHED",
@@ -247,49 +241,29 @@ export function EditCourseModal({
             </Field>
 
             <Field
-              id="edit-course-price"
-              label={dict.modal.fields.price}
-              hint={dict.modal.fields.priceHint}
-              error={errors.price}
+              id="edit-course-status"
+              label={dict.modal.fields.status}
+              hint={dict.modal.fields.statusHints[formData.status]}
             >
               {(props) => (
-                <Input
+                <SelectField
                   {...props}
-                  name="price"
-                  type="number"
-                  inputMode="decimal"
-                  step="0.01"
-                  min="0"
-                  value={formData.price}
-                  onChange={handleChange}
+                  value={formData.status}
+                  onValueChange={(val) =>
+                    setFormData((prev) => ({
+                      ...prev,
+                      status: val as CourseStatus,
+                    }))
+                  }
+                  options={[
+                    { value: "DRAFT", label: dict.status.DRAFT },
+                    { value: "PUBLISHED", label: dict.status.PUBLISHED },
+                    { value: "ARCHIVED", label: dict.status.ARCHIVED },
+                  ]}
                 />
               )}
             </Field>
           </div>
-
-          <Field
-            id="edit-course-status"
-            label={dict.modal.fields.status}
-            hint={dict.modal.fields.statusHints[formData.status]}
-          >
-            {(props) => (
-              <SelectField
-                {...props}
-                value={formData.status}
-                onValueChange={(val) =>
-                  setFormData((prev) => ({
-                    ...prev,
-                    status: val as CourseStatus,
-                  }))
-                }
-                options={[
-                  { value: "DRAFT", label: dict.status.DRAFT },
-                  { value: "PUBLISHED", label: dict.status.PUBLISHED },
-                  { value: "ARCHIVED", label: dict.status.ARCHIVED },
-                ]}
-              />
-            )}
-          </Field>
 
           <Field
             id="edit-course-imageUrl"

@@ -11,7 +11,6 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import { EnterpriseSelect } from "@/components/admin/shared/EnterpriseUI";
 import { resolveMultiLang } from "@/components/admin/shared/MultiLangInput";
 import {
   FormActions,
@@ -20,11 +19,9 @@ import {
   TextAreaField,
 } from "@/components/admin/courses/builder/BuilderUI";
 import { useCourseOptions } from "@/hooks/useCourseBuilder";
-import { languageOptions } from "@/lib/admin-course-builder";
 import { enterpriseError } from "@/lib/admin-enterprise";
 import api from "@/lib/api";
 import { useLocale } from "@/lib/i18n/use-locale";
-import type { AiWizardLanguage } from "@/types/admin-ai-wizard";
 import {
   QUESTION_TYPES,
   type Question,
@@ -62,9 +59,6 @@ export function QuestionFormModal({
     question?.correctIndices.length ? [...question.correctIndices] : [0],
   );
   const [explanation, setExplanation] = useState(question?.explanation ?? "");
-  const [language, setLanguage] = useState<AiWizardLanguage>(
-    question?.language ?? locale,
-  );
   const [tagIds, setTagIds] = useState<string[]>(
     question?.tags.map((tag) => tag.id) ?? [],
   );
@@ -143,7 +137,7 @@ export function QuestionFormModal({
       options: cleanOptions,
       correctIndices,
       explanation: explanation.trim() || null,
-      language,
+      language: question?.language ?? "vi",
       tagIds,
     };
 
@@ -308,13 +302,6 @@ export function QuestionFormModal({
               placeholder={m.explanationPlaceholder}
               value={explanation}
               onChange={(e) => setExplanation(e.target.value)}
-            />
-
-            <EnterpriseSelect
-              label={m.languageLabel}
-              value={language}
-              onValueChange={(next) => setLanguage(next as AiWizardLanguage)}
-              options={languageOptions(t.common.multiLang)}
             />
 
             <OptionsState resource={tags}>

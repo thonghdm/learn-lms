@@ -12,7 +12,6 @@ import { useCourseOptions } from "@/hooks/useCourseBuilder";
 import {
   courseStatuses,
   enrollmentModes,
-  languageOptions,
 } from "@/lib/admin-course-builder";
 import { userName } from "@/lib/admin-enterprise";
 import { useLocale } from "@/lib/i18n/use-locale";
@@ -74,34 +73,22 @@ export function CourseSettingsFields({
         value={value.description}
         onChange={(e) => set("description", e.target.value)}
       />
-      <div className="grid gap-4 sm:grid-cols-2">
-        <TextField
-          id={`${id}-price`}
-          label={fields.price}
-          type="number"
-          min={0}
-          step="0.01"
+      <OptionsState resource={users}>
+        <EnterpriseSelect
+          label={fields.instructor}
           required
-          value={value.price}
-          onChange={(e) => set("price", Number(e.target.value))}
+          searchable
+          value={value.instructorId}
+          onValueChange={(v) => set("instructorId", v)}
+          options={users.data.map((user) => ({
+            value: user.id,
+            label: userName(user),
+          }))}
         />
-        <OptionsState resource={users}>
-          <EnterpriseSelect
-            label={fields.instructor}
-            required
-            searchable
-            value={value.instructorId}
-            onValueChange={(v) => set("instructorId", v)}
-            options={users.data.map((user) => ({
-              value: user.id,
-              label: userName(user),
-            }))}
-          />
-        </OptionsState>
-      </div>
+      </OptionsState>
       {!creation ? (
         <>
-          <div className="grid gap-4 sm:grid-cols-3">
+          <div className="grid gap-4 sm:grid-cols-2">
             <EnterpriseSelect
               label={t.common.admin.status}
               value={value.status}
@@ -126,12 +113,6 @@ export function CourseSettingsFields({
                 value: mode,
                 label: b.enrollment[mode],
               }))}
-            />
-            <EnterpriseSelect
-              label={b.language}
-              value={value.primaryLanguage}
-              onValueChange={(v) => set("primaryLanguage", v)}
-              options={languageOptions(t.common.multiLang)}
             />
           </div>
           <ToggleField

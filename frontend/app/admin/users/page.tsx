@@ -28,7 +28,7 @@ export default function UsersPage() {
     d = t.users;
   const [search, setSearch] = useState('');
   const debounced = useDebouncedValue(search);
-  const [filters, setFilters] = useState({ orgUnitId: '', status: 'ALL', contentLanguage: '' });
+  const [filters, setFilters] = useState({ orgUnitId: '', status: 'ALL' });
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
   const [creating, setCreating] = useState(false);
@@ -101,7 +101,7 @@ export default function UsersPage() {
             {c.importCsv}
           </Button>
         </div>
-        <div className='grid gap-3 sm:grid-cols-3'>
+        <div className='grid gap-3 sm:grid-cols-2'>
           <EnterpriseSelect
             label={d.orgUnit}
             value={filters.orgUnitId}
@@ -123,19 +123,6 @@ export default function UsersPage() {
               { value: 'ALL', label: c.all },
               { value: 'ACTIVE', label: c.active },
               { value: 'SUSPENDED', label: c.inactive },
-            ]}
-          />
-          <EnterpriseSelect
-            label={d.contentLanguage}
-            value={filters.contentLanguage}
-            onValueChange={value => filter('contentLanguage', value)}
-            options={[
-              { value: '', label: c.all },
-              { value: 'ALL', label: d.allLanguages },
-              ...(['vi', 'zh-TW', 'en'] as const).map(key => ({
-                value: key,
-                label: t.common.multiLang[key],
-              })),
             ]}
           />
         </div>

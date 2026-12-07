@@ -3,7 +3,6 @@ import { EnterpriseSelect } from "@/components/admin/shared/EnterpriseUI";
 import { resolveMultiLang } from "@/components/admin/shared/MultiLangInput";
 import { useCourseOptions } from "@/hooks/useCourseBuilder";
 import { useAdminResource } from "@/hooks/useAdminResource";
-import { languageOptions } from "@/lib/admin-course-builder";
 import { enterpriseError } from "@/lib/admin-enterprise";
 import { LearnerOrderModal } from "./LearnerOrderModal";
 import type { Tag } from "@/types/admin-tags-media";
@@ -53,7 +52,6 @@ export function CourseListTab() {
     | "ALL"
     | CourseStatus;
   const tagId = searchParams.get("tagId") ?? "";
-  const primaryLanguage = searchParams.get("primaryLanguage") ?? "";
   const tags = useCourseOptions<Tag>("/admin/tags");
   const [orderOpen, setOrderOpen] = useState(false);
   const instructorId = searchParams.get("instructorId") ?? "";
@@ -127,7 +125,6 @@ export function CourseListTab() {
   if (status !== "ALL") params.set("status", status);
   if (instructorId) params.set("instructorId", instructorId);
   if (tagId) params.set("tagId", tagId);
-  if (primaryLanguage) params.set("primaryLanguage", primaryLanguage);
   const resource = useAdminResource<AdminCoursesPaginatedResponse>(
     `/admin/courses?${params}`,
   );
@@ -168,7 +165,6 @@ export function CourseListTab() {
         status !== "ALL" ||
         instructorId ||
         tagId ||
-        primaryLanguage ||
         sort !== "updated_desc",
       ),
     [
@@ -178,7 +174,6 @@ export function CourseListTab() {
       instructorId,
       sort,
       tagId,
-      primaryLanguage,
     ],
   );
 
@@ -257,17 +252,6 @@ export function CourseListTab() {
               value: tag.id,
               label: resolveMultiLang(tag.nameI18n, locale),
             })),
-          ]}
-        />
-        <EnterpriseSelect
-          aria-label={t.courseBuilder.language}
-          value={primaryLanguage}
-          onValueChange={(value) =>
-            updateQueryParams({ primaryLanguage: value }, true)
-          }
-          options={[
-            { value: "", label: t.courseBuilder.allLanguages },
-            ...languageOptions(t.common.multiLang),
           ]}
         />
         <Button

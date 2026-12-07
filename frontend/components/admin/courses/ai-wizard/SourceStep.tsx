@@ -3,7 +3,6 @@ import { useId, useState } from "react";
 import { FileText, Paperclip, Sparkles, X } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
 import { Spinner } from "@/components/ui/spinner";
 import { Textarea } from "@/components/ui/textarea";
@@ -13,12 +12,10 @@ import {
   TextField,
 } from "@/components/admin/shared/EnterpriseUI";
 import { panelClass } from "@/components/admin/courses/builder/BuilderUI";
-import { languageOptions } from "@/lib/admin-course-builder";
 import { useLocale } from "@/lib/i18n/use-locale";
 import {
   AI_WIZARD_DIFFICULTIES,
   AI_WIZARD_DOCUMENT_MIMES,
-  AI_WIZARD_MAX_ADDITIONAL_LANGUAGES,
   AI_WIZARD_MAX_CHAPTERS,
   AI_WIZARD_MAX_MEDIA,
   AI_WIZARD_MAX_SOURCE_CHARS,
@@ -60,10 +57,6 @@ export function SourceStep({
   const [pickerOpen, setPickerOpen] = useState(false);
 
   const formatNum = (n: number) => new Intl.NumberFormat(intlTag).format(n);
-  const allLangs = languageOptions(t.common.multiLang);
-  const additionalChoices = allLangs.filter(
-    (item) => item.value !== value.primaryLanguage,
-  );
 
   const handleSelectMedia = (asset: MediaAsset) => {
     if (value.referenceMedia.some((item) => item.id === asset.id)) {
@@ -77,26 +70,6 @@ export function SourceStep({
     onChange({
       ...value,
       referenceMedia: [...value.referenceMedia, asset],
-    });
-  };
-
-  const toggleAdditionalLang = (lang: AiWizardLanguage, checked: boolean) => {
-    if (checked) {
-      if (value.additionalLanguages.includes(lang)) return;
-      if (
-        value.additionalLanguages.length >= AI_WIZARD_MAX_ADDITIONAL_LANGUAGES
-      ) {
-        return;
-      }
-      onChange({
-        ...value,
-        additionalLanguages: [...value.additionalLanguages, lang],
-      });
-      return;
-    }
-    onChange({
-      ...value,
-      additionalLanguages: value.additionalLanguages.filter((l) => l !== lang),
     });
   };
 
@@ -199,7 +172,7 @@ export function SourceStep({
           ) : null}
         </div>
 
-        <div className="grid gap-4 sm:grid-cols-3">
+        <div className="grid gap-4 sm:grid-cols-2">
           <EnterpriseSelect
             label={s.difficultyLabel}
             value={value.difficulty}
@@ -210,21 +183,6 @@ export function SourceStep({
               value: level,
               label: s.difficulties[level],
             }))}
-          />
-          <EnterpriseSelect
-            label={s.primaryLanguageLabel}
-            value={value.primaryLanguage}
-            onValueChange={(next) => {
-              const nextLang = next as AiWizardLanguage;
-              onChange({
-                ...value,
-                primaryLanguage: nextLang,
-                additionalLanguages: value.additionalLanguages.filter(
-                  (item) => item !== nextLang,
-                ),
-              });
-            }}
-            options={allLangs}
           />
           <div className="space-y-1">
             <TextField
@@ -251,40 +209,6 @@ export function SourceStep({
             </p>
           </div>
         </div>
-
-        <fieldset className="space-y-2 rounded-xl border p-4">
-          <legend className="px-1 text-sm font-medium">
-            {s.additionalLanguagesLabel}
-          </legend>
-          <p className="text-xs text-muted-foreground">
-            {s.additionalLanguagesHint(AI_WIZARD_MAX_ADDITIONAL_LANGUAGES)}
-          </p>
-          <div className="flex flex-wrap gap-4 pt-1">
-            {additionalChoices.map((lang) => {
-              const checked = value.additionalLanguages.includes(lang.value);
-              const boxId = `${id}-lang-${lang.value}`;
-              return (
-                <div key={lang.value} className="flex items-center gap-2">
-                  <Checkbox
-                    id={boxId}
-                    checked={checked}
-                    disabled={
-                      !checked &&
-                      value.additionalLanguages.length >=
-                        AI_WIZARD_MAX_ADDITIONAL_LANGUAGES
-                    }
-                    onCheckedChange={(state) =>
-                      toggleAdditionalLang(lang.value, state === true)
-                    }
-                  />
-                  <Label htmlFor={boxId} className="cursor-pointer font-normal">
-                    {lang.label}
-                  </Label>
-                </div>
-              );
-            })}
-          </div>
-        </fieldset>
       </fieldset>
 
       <div className="flex flex-wrap items-center justify-end gap-3 border-t pt-4">
