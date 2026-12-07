@@ -39,6 +39,11 @@ export class AssessmentsController {
   list(@Query() query: AssessmentsQueryDto) {
     return this.service.list(query);
   }
+  @Get('course-options')
+  @RequirePermission('quiz', 'view')
+  courseOptions() {
+    return this.service.courseOptions();
+  }
   @Get(':id')
   @RequirePermission('quiz', 'view')
   async detail(@Req() req, @Param('id') id: string) {

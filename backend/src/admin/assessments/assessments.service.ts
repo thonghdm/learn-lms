@@ -38,6 +38,20 @@ export class AssessmentsService {
     private readonly rbac: RbacService,
     private readonly assignments: AssessmentAssignmentsService,
   ) {}
+  async courseOptions() {
+    return this.db.course.findMany({
+      where: { organizationId: academic },
+      orderBy: [{ title: 'asc' }, { id: 'asc' }],
+      select: {
+        id: true,
+        title: true,
+        lessons: {
+          orderBy: [{ order: 'asc' }, { id: 'asc' }],
+          select: { id: true, title: true, order: true },
+        },
+      },
+    });
+  }
   async list(query: AssessmentsQueryDto) {
     const { page, pageSize, status, visibility, language } = query,
       search = query.search?.trim();

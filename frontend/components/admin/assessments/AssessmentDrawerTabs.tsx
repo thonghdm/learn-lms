@@ -28,11 +28,13 @@ import {
   type CourseLinkPayload,
   type Question,
 } from "@/types/admin-assessments";
-import type {
-  CourseBuilderDetail,
-  CourseBuilderItem,
-} from "@/types/admin-course-builder";
 import { AssessmentQuestionsPicker } from "./AssessmentQuestionsPicker";
+
+interface CourseLinkOption {
+  id: string;
+  title: string;
+  lessons: { id: string; title: string; order: number }[];
+}
 
 interface DraftQuestionItem {
   questionId: string;
@@ -266,17 +268,17 @@ export function DrawerCourseLinksTab({
 }) {
   const { t } = useLocale();
   const lm = t.assessments.drawer.links;
-  const courses = useAdminResource<CourseBuilderItem[]>("/admin/courses");
+  const courses = useAdminResource<CourseLinkOption[]>(
+    "/admin/assessments/course-options",
+  );
   const [courseId, setCourseId] = useState("");
   const [placement, setPlacement] =
     useState<AssessmentPlacement>("POST_COURSE");
   const [chapterId, setChapterId] = useState("");
   const [busy, setBusy] = useState(false);
 
-  const courseDetail = useAdminResource<CourseBuilderDetail>(
-    placement === "CHAPTER" && courseId ? `/admin/courses/${courseId}` : null,
-  );
-  const chapters = courseDetail.data?.lessons ?? [];
+  const selectedCourse = (courses.data ?? []).find((c) => c.id === courseId);
+  const chapters = selectedCourse?.lessons ?? [];
 
   const handleAdd = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -373,23 +375,18 @@ export function DrawerCourseLinksTab({
           </div>
 
           {placement === "CHAPTER" && courseId ? (
-            <EnterpriseState
-              loading={courseDetail.loading}
-              error={courseDetail.error}
-              retry={courseDetail.reload}
-            >
-              <EnterpriseSelect
-                label={lm.chapterLabel}
-                required
-                value={chapterId}
-                onValueChange={setChapterId}
-                emptyMessage={lm.noChapters}
-                options={chapters.map((chapter) => ({
-                  value: chapter.id,
-                  label: chapter.title,
-                }))}
-              />
-            </EnterpriseState>
+            <EnterpriseSelect
+              label={lm.chapterLabel}
+              searchable
+              required
+              value={chapterId}
+              onValueChange={setChapterId}
+              emptyMessage={lm.noChapters}
+              options={chapters.map((chapter, idx) => ({
+                value: chapter.id,
+                label: `${idx + 1}. ${chapter.title}`,
+              }))}
+            />
           ) : null}
 
           <div>
