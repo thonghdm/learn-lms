@@ -1,5 +1,5 @@
 import { CourseBuilderService } from './courses/course-builder.service';
-import { RbacService } from '../rbac/rbac.service';
+import { Db, RbacService } from '../rbac/rbac.service';
 import {
   contentSnapshot,
   validateTags,
@@ -377,6 +377,13 @@ export class AdminService {
           isPublished,
           course.status,
         );
+        if (
+          nextStatus === CourseStatus.PUBLISHED &&
+          course.status !== CourseStatus.PUBLISHED &&
+          course.deliveryMode === 'ONLINE'
+        ) {
+          await this.assertNoEmptyChaptersForPublish(db, id);
+        }
         data.status = nextStatus;
         data.isPublic = nextStatus === CourseStatus.PUBLISHED;
         if (nextStatus === CourseStatus.PUBLISHED && !course.publishedAt)
@@ -398,6 +405,38 @@ export class AdminService {
     });
   }
 
+  private async assertNoEmptyChaptersForPublish(db: Db, courseId: string) {
+    const lessons = await db.lesson.findMany({
+      where: { courseId },
+      select: {
+        title: true,
+        content: true,
+        videoUrl: true,
+        primaryMediaId: true,
+      },
+      orderBy: [{ order: 'asc' }, { id: 'asc' }],
+    });
+    const emptyTitles = lessons
+      .filter((lesson) => {
+        if (lesson.primaryMediaId || lesson.videoUrl?.trim()) return false;
+        const plain = (lesson.content ?? '')
+          .replace(/<[^>]+>/g, ' ')
+          .replace(/&nbsp;/gi, ' ')
+          .trim();
+        return plain.length === 0;
+      })
+      .map((lesson) => lesson.title);
+
+    if (emptyTitles.length > 0) {
+      const sample = emptyTitles.slice(0, 3).join(', ');
+      const suffix =
+        emptyTitles.length > 3 ? ` (+${emptyTitles.length - 3})` : '';
+      throw new BadRequestException(
+        `Không thể xuất bản: có ${emptyTitles.length} chương chưa có tài liệu hoặc nội dung (${sample}${suffix}).`,
+      );
+    }
+  }
+
   async updateCourseStatus(id: string, status: CourseStatus) {
     return this.rbac.mutate(async (db) => {
       const course = await db.course.findFirst({
@@ -406,6 +445,14 @@ export class AdminService {
 
       if (!course) {
         throw new NotFoundException('Course not found');
+      }
+
+      if (
+        status === CourseStatus.PUBLISHED &&
+        course.status !== CourseStatus.PUBLISHED &&
+        course.deliveryMode === 'ONLINE'
+      ) {
+        await this.assertNoEmptyChaptersForPublish(db, id);
       }
 
       const updated = await db.course.update({

@@ -83,6 +83,48 @@ export interface ChapterPayload {
   primaryMediaId: string | null;
   attachmentMediaIds: string[];
 }
+export interface CourseMediaFolders {
+  coursesFolderId: string;
+  courseFolderId: string;
+  materialsFolderId: string;
+  attachmentsFolderId: string;
+  courseFolderName: string;
+  pathLabel: string;
+}
+export interface ChapterImportMediaMatch {
+  id: string;
+  originalName: string;
+  mimeType: string;
+}
+export interface ChapterImportPreviewRow {
+  rowNumber: number;
+  title: string;
+  description: string;
+  minReadMinutes: number;
+  videoCompletionPercent: number;
+  content: string;
+  primaryMediaInput: string;
+  primaryMediaMatchMode: "explicit" | "auto" | "none";
+  primaryMedia: ChapterImportMediaMatch | null;
+  attachmentInputs: string[];
+  attachments: ChapterImportMediaMatch[];
+  errors: string[];
+  valid: boolean;
+}
+export interface ChapterImportPreview {
+  filename: string;
+  folders: CourseMediaFolders;
+  summary: {
+    total: number;
+    valid: number;
+    errors: number;
+    autoMatched: number;
+    explicitMatched: number;
+    unmatchedMaterial: number;
+  };
+  canCommit: boolean;
+  rows: ChapterImportPreviewRow[];
+}
 export interface ProgramCourse {
   courseId: string;
   order: number;

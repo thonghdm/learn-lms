@@ -13,16 +13,21 @@ import type { MediaAsset } from "@/types/admin-tags-media";
 export interface MediaPickerModalProps {
   open: boolean;
   onClose: () => void;
-  onSelect: (asset: MediaAsset) => void;
+  onSelect?: (asset: MediaAsset) => void;
   accept?: string[];
+  initialFolderId?: string | null;
   title?: string;
+  description?: string;
 }
+
 export function MediaPickerModal({
   open,
   onClose,
   onSelect,
   accept,
+  initialFolderId = null,
   title,
+  description,
 }: MediaPickerModalProps) {
   const { t } = useLocale();
   return (
@@ -33,15 +38,23 @@ export function MediaPickerModal({
       >
         <DialogHeader>
           <DialogTitle>{title ?? t.media.pickerTitle}</DialogTitle>
-          <DialogDescription>{t.media.pickerHint}</DialogDescription>
+          <DialogDescription>
+            {description ?? t.media.pickerHint}
+          </DialogDescription>
         </DialogHeader>
         {open ? (
           <MediaBrowser
+            key={initialFolderId ?? "root"}
             accept={accept}
-            onSelect={(asset) => {
-              onSelect(asset);
-              onClose();
-            }}
+            initialFolderId={initialFolderId}
+            onSelect={
+              onSelect
+                ? (asset) => {
+                    onSelect(asset);
+                    onClose();
+                  }
+                : undefined
+            }
           />
         ) : null}
       </DialogContent>

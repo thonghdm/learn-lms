@@ -255,6 +255,53 @@ export const vi: Messages = {
       pdf: "PDF",
       audio: "Âm thanh",
     },
+    batchImport: {
+      title: "Thêm nhiều chương",
+      subtitle:
+        "Tải lên CSV hoặc XLSX để tạo nhiều chương cùng lúc. Dựng khung trước, gắn tài liệu ngay hoặc từng chương sau; hệ thống kiểm tra chương chưa có nội dung trước khi xuất bản.",
+      step1:
+        'Trước tiên tải video, PDF... lên "Thư viện / Khóa học / khóa này / Tài liệu" (tệp đính kèm để trong "Đính kèm"). Đặt tên tệp trùng tiêu đề chương là tiện nhất.',
+      step2:
+        "Tải mẫu và điền: tiêu đề chương bắt buộc; để trống cột tài liệu thì hệ thống tự tìm tệp cùng tên với tiêu đề.",
+      step3:
+        "Tải CSV/XLSX lên để xem trước kết quả khớp tệp; chỉ sau khi xác nhận mới tạo chương và gắn tài liệu. Có dòng lỗi thì không ghi gì cả.",
+      downloadTemplate: "Tải mẫu",
+      downloadingTemplate: "Đang tải mẫu...",
+      uploadToLibrary: "Tải tệp lên thư viện",
+      openingLibrary: "Đang mở thư viện...",
+      libraryModalTitle: "Tải tệp lên thư viện khóa học",
+      libraryModalHint: (path) =>
+        `Tải tài liệu chính vào thư mục "Tài liệu" và tệp đính kèm vào "Đính kèm" (${path}).`,
+      dropzoneTitle: "Nhấp hoặc kéo tệp CSV/XLSX vào đây",
+      dropzoneHint:
+        "Mỗi dòng một chương; cột tài liệu và đính kèm chỉ điền tên tệp",
+      analyzing: "Đang phân tích và khớp tệp...",
+      invalidFileType: "Chỉ hỗ trợ tệp định dạng CSV hoặc XLSX.",
+      fileTooLarge: "Kích thước tệp không được vượt quá 10 MB.",
+      chooseAnotherFile: "Chọn tệp khác",
+      recheckMatches: "Khớp lại tệp",
+      errorBanner: (count) =>
+        `Có ${count} dòng lỗi — hệ thống sẽ không ghi chương nào. Vui lòng sửa tệp hoặc tải tệp còn thiếu lên thư viện rồi thử lại.`,
+      readyBanner: (count) =>
+        `Sẵn sàng tạo ${count} chương. Kiểm tra kết quả khớp tệp bên dưới trước khi xác nhận.`,
+      statTotal: (count) => `Tổng: ${count}`,
+      statValid: (count) => `Hợp lệ: ${count}`,
+      statAutoMatched: (count) => `Tự khớp tệp: ${count}`,
+      statErrors: (count) => `Lỗi: ${count}`,
+      colRow: "Dòng",
+      colTitle: "Tiêu đề chương",
+      colReadTime: "Đọc tối thiểu",
+      colMaterial: "Tài liệu khóa học",
+      colAttachments: "Tệp đính kèm",
+      colStatus: "Trạng thái",
+      autoMatchedTag: "Tự khớp",
+      matchedTag: "Khớp tên",
+      noMaterialTag: "Chưa gắn tài liệu",
+      validStatus: "Hợp lệ",
+      confirmCreate: (count) => `Xác nhận tạo ${count} chương`,
+      creating: "Đang tạo chương...",
+      createdSuccess: (count) => `Đã tạo thành công ${count} chương mới.`,
+    },
     needsAnalysis: "Cần phân tích",
     analyzed: "Đã phân tích",
     analyze: "Phân tích toàn khóa học",

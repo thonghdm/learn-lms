@@ -255,6 +255,53 @@ export const en: Messages = {
       pdf: "PDF",
       audio: "Audio",
     },
+    batchImport: {
+      title: "Add multiple chapters",
+      subtitle:
+        "Upload a CSV or XLSX file to create multiple chapters at once. Build the outline first and attach materials now or per chapter later; the system checks for empty chapters before publishing.",
+      step1:
+        'First upload videos, PDFs, etc. to "Library / Courses / this course / Materials" (place attachments in "Attachments"). Naming files to match chapter titles is the fastest way.',
+      step2:
+        "Download and fill the template: chapter title is required; leave the material column blank to automatically match a file with the same name as the title.",
+      step3:
+        "Upload CSV/XLSX to preview file matching results; chapters and materials are only created after confirmation. If any row has an error, nothing is written.",
+      downloadTemplate: "Download template",
+      downloadingTemplate: "Downloading...",
+      uploadToLibrary: "Upload files to library",
+      openingLibrary: "Opening library...",
+      libraryModalTitle: "Upload files to course library",
+      libraryModalHint: (path) =>
+        `Upload primary materials into "Tài liệu" and attachments into "Đính kèm" (${path}).`,
+      dropzoneTitle: "Click or drag a CSV/XLSX file here",
+      dropzoneHint:
+        "One chapter per row; enter file names only for material and attachment columns",
+      analyzing: "Analyzing spreadsheet and matching files...",
+      invalidFileType: "Only CSV or XLSX files are supported.",
+      fileTooLarge: "File size cannot exceed 10 MB.",
+      chooseAnotherFile: "Choose another file",
+      recheckMatches: "Re-match files",
+      errorBanner: (count) =>
+        `${count} row(s) have errors — nothing will be written. Fix the spreadsheet or upload missing files to the library and try again.`,
+      readyBanner: (count) =>
+        `Ready to create ${count} chapter(s). Review matched files below before confirming.`,
+      statTotal: (count) => `Total: ${count}`,
+      statValid: (count) => `Valid: ${count}`,
+      statAutoMatched: (count) => `Auto-matched: ${count}`,
+      statErrors: (count) => `Errors: ${count}`,
+      colRow: "Row",
+      colTitle: "Chapter title",
+      colReadTime: "Min read",
+      colMaterial: "Course material",
+      colAttachments: "Attachments",
+      colStatus: "Status",
+      autoMatchedTag: "Auto-matched",
+      matchedTag: "Matched",
+      noMaterialTag: "No material yet",
+      validStatus: "Valid",
+      confirmCreate: (count) => `Confirm & create ${count} chapter(s)`,
+      creating: "Creating chapters...",
+      createdSuccess: (count) => `Created ${count} chapter(s) successfully.`,
+    },
     needsAnalysis: "Needs analysis",
     analyzed: "Analyzed",
     analyze: "Analyze whole course",

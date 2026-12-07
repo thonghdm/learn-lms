@@ -7,13 +7,22 @@ import {
   Patch,
   Post,
   Put,
+  Query,
   Req,
+  Res,
+  UploadedFile,
   UseGuards,
+  UseInterceptors,
 } from '@nestjs/common';
+import { FileInterceptor } from '@nestjs/platform-express';
+import type { Response } from 'express';
 import { JwtAuthGuard } from '../../auth/jwt-auth.guard';
 import { PermissionsGuard } from '../../rbac/permissions.guard';
 import { RequirePermission } from '../../rbac/permissions.decorator';
+import type { StorageFile } from '../../media-storage/media-storage.service';
+import { ChapterImportService } from './chapter-import.service';
 import { CourseBuilderService } from './course-builder.service';
+import { MAX_SPREADSHEET_BYTES } from './spreadsheet.helpers';
 import {
   CreateChapterDto,
   UpdateChapterDto,
@@ -23,7 +32,10 @@ import {
 @Controller('admin/courses')
 @UseGuards(JwtAuthGuard, PermissionsGuard)
 export class CourseBuilderController {
-  constructor(private readonly service: CourseBuilderService) {}
+  constructor(
+    private readonly service: CourseBuilderService,
+    private readonly chapterImport: ChapterImportService,
+  ) {}
   @Put('learner-order')
   @RequirePermission('course', 'update')
   order(@Body() dto: OrderedIdsDto) {
@@ -52,6 +64,42 @@ export class CourseBuilderController {
   @RequirePermission('course', 'update')
   reorder(@Param('id') id: string, @Body() dto: OrderedIdsDto) {
     return this.service.reorder(id, dto.orderedIds);
+  }
+  @Get(':id/chapters/import/template')
+  @RequirePermission('course', 'update')
+  importTemplate(@Query('locale') locale: string | undefined, @Res() res: Response) {
+    const file = this.chapterImport.template(locale);
+    res.setHeader('Content-Type', file.mimeType);
+    res.setHeader(
+      'Content-Disposition',
+      `attachment; filename="${file.filename}"`,
+    );
+    res.send(file.buffer);
+  }
+  @Post(':id/chapters/import/folders')
+  @RequirePermission('course', 'update')
+  importFolders(@Param('id') id: string) {
+    return this.chapterImport.ensureCourseMediaFolders(id);
+  }
+  @Post(':id/chapters/import/preview')
+  @RequirePermission('course', 'update')
+  @UseInterceptors(
+    FileInterceptor('file', {
+      limits: { fileSize: MAX_SPREADSHEET_BYTES, files: 1 },
+    }),
+  )
+  importPreview(@Param('id') id: string, @UploadedFile() file: StorageFile) {
+    return this.chapterImport.preview(id, file);
+  }
+  @Post(':id/chapters/import/commit')
+  @RequirePermission('course', 'update')
+  @UseInterceptors(
+    FileInterceptor('file', {
+      limits: { fileSize: MAX_SPREADSHEET_BYTES, files: 1 },
+    }),
+  )
+  importCommit(@Param('id') id: string, @UploadedFile() file: StorageFile) {
+    return this.chapterImport.commit(id, file);
   }
   @Post(':id/vectorize')
   @RequirePermission('course', 'update')

@@ -43,15 +43,17 @@ import {
 
 export function MediaBrowser({
   accept,
+  initialFolderId = null,
   onSelect,
 }: {
   accept?: string[];
+  initialFolderId?: string | null;
   onSelect?: (asset: MediaAsset) => void;
 }) {
   const { t, intlTag } = useLocale();
   const d = t.media,
     c = t.common.admin;
-  const [folderId, setFolderId] = useState<string | null>(null);
+  const [folderId, setFolderId] = useState<string | null>(initialFolderId);
   const [search, setSearch] = useState("");
   const query = useDebouncedValue(search);
   const [category, setCategory] = useState("");
