@@ -2,7 +2,7 @@
 import { useAdminResource } from "@/hooks/useAdminResource";
 import { useLocale } from "@/lib/i18n/use-locale";
 import { enterpriseError } from "@/lib/admin-enterprise";
-import { stripHtmlToText } from "@/lib/html-text";
+import { SafeRichText } from "@/components/ui/safe-rich-text";
 
 import Link from "next/link";
 import {
@@ -114,10 +114,11 @@ export function CourseQuickViewDrawer({
                 <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
                   {dict.drawer.descriptionHeading}
                 </h3>
-                <p className="whitespace-pre-line text-sm leading-relaxed text-foreground/90">
-                  {stripHtmlToText(active.description) ||
-                    dict.drawer.noDescription}
-                </p>
+                <SafeRichText
+                  html={active.description}
+                  fallback={dict.drawer.noDescription}
+                  className="text-foreground/90"
+                />
               </section>
 
               <Separator />

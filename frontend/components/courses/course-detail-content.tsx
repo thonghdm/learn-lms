@@ -23,6 +23,7 @@ import { Badge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Spinner } from '@/components/ui/spinner';
 import { EmptyState } from '@/components/ui/empty-state';
+import { SafeRichText } from '@/components/ui/safe-rich-text';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { enrollInCourse, checkEnrollmentStatus } from '@/lib/api';
 import { CourseCover } from '@/components/courses/course-cover';
@@ -149,9 +150,11 @@ export default function CourseDetailContent({ course }: { course: Course }) {
               <div className='space-y-8'>
                 <section>
                   <h2 className='text-lg font-semibold text-foreground'>About this course</h2>
-                  <p className='mt-3 whitespace-pre-line leading-7 text-muted-foreground'>
-                    {course.description || 'The instructor hasn’t added a description for this course yet.'}
-                  </p>
+                  <SafeRichText
+                    html={course.description}
+                    fallback='The instructor hasn’t added a description for this course yet.'
+                    className='mt-3 text-muted-foreground'
+                  />
                 </section>
                 <section className='surface p-6'>
                   <h2 className='text-lg font-semibold text-foreground'>What you&apos;ll learn</h2>

@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { ArrowRight, BookOpen, User, Users } from 'lucide-react';
 import { CourseCover } from '@/components/courses/course-cover';
 import { Skeleton } from '@/components/ui/skeleton';
+import { stripHtmlToText } from '@/lib/html-text';
 
 export interface CourseSummary {
   imageUrl?: string | null;
@@ -43,7 +44,7 @@ export function CourseCard({
           </Link>
         </Heading>
         <p className="line-clamp-3 flex-1 text-sm leading-6 text-muted-foreground">
-          {course.description || 'Learn from practical lessons and structured exercises.'}
+          {stripHtmlToText(course.description) || 'Learn from practical lessons and structured exercises.'}
         </p>
         <div className="mt-2 flex items-center justify-between gap-3 border-t pt-4 text-xs text-muted-foreground">
           <span className="inline-flex min-w-0 items-center gap-1.5">

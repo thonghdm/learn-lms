@@ -1,6 +1,7 @@
 import { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { fetchCourseById } from '@/lib/api';
+import { stripHtmlToText } from '@/lib/html-text';
 import CourseDetailContent from '@/components/courses/course-detail-content';
 import { Footer } from '@/components/layout/footer';
 import { MainNav } from '@/components/layout/main-nav';
@@ -18,7 +19,8 @@ export async function generateMetadata({
     return {
       title: course.title,
       description:
-        course.description || "Join this course on Let's Learn platform",
+        stripHtmlToText(course.description) ||
+        "Join this course on Let's Learn platform",
     };
   } catch {
     return {

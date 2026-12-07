@@ -299,14 +299,17 @@
   --destructive-soft: #450a0a;
 }
 
-/* Shared TipTap Rich Text Editor typography (Light & Dark semantic tokens) */
-.admin-rich-editor .tiptap {
+/* Shared TipTap Rich Text Editor & SafeRichText typography (Light & Dark semantic tokens) */
+.admin-rich-editor .tiptap,
+.admin-rich-content {
   outline: none;
   font-size: 0.875rem;
   line-height: 1.65;
   color: var(--foreground);
+  word-break: break-word;
 }
-.admin-rich-editor .tiptap > * + * {
+.admin-rich-editor .tiptap > * + *,
+.admin-rich-content > * + * {
   margin-top: 0.5rem;
 }
 .admin-rich-editor .tiptap p.is-editor-empty:first-child::before {
@@ -316,34 +319,41 @@
   pointer-events: none;
   color: var(--muted-foreground);
 }
-.admin-rich-editor .tiptap h2 {
+.admin-rich-editor .tiptap h2,
+.admin-rich-content h2 {
   font-size: 1.125rem;
   font-weight: 600;
   line-height: 1.4;
 }
-.admin-rich-editor .tiptap h3 {
+.admin-rich-editor .tiptap h3,
+.admin-rich-content h3 {
   font-size: 1rem;
   font-weight: 600;
   line-height: 1.45;
 }
-.admin-rich-editor .tiptap ul {
+.admin-rich-editor .tiptap ul,
+.admin-rich-content ul {
   list-style-type: disc;
   padding-left: 1.35rem;
 }
-.admin-rich-editor .tiptap ol {
+.admin-rich-editor .tiptap ol,
+.admin-rich-content ol {
   list-style-type: decimal;
   padding-left: 1.35rem;
 }
-.admin-rich-editor .tiptap li + li {
+.admin-rich-editor .tiptap li + li,
+.admin-rich-content li + li {
   margin-top: 0.2rem;
 }
-.admin-rich-editor .tiptap blockquote {
+.admin-rich-editor .tiptap blockquote,
+.admin-rich-content blockquote {
   border-left: 3px solid var(--primary);
   padding-left: 0.85rem;
   color: var(--muted-foreground);
   font-style: italic;
 }
-.admin-rich-editor .tiptap a {
+.admin-rich-editor .tiptap a,
+.admin-rich-content a {
   color: var(--primary);
   text-decoration: underline;
   text-underline-offset: 2px;

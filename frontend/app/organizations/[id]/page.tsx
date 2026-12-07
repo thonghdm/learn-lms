@@ -23,6 +23,7 @@ import {
   Users,
 } from 'lucide-react';
 import { MainNav } from '@/components/layout/main-nav';
+import { stripHtmlToText } from '@/lib/html-text';
 import { Badge, type BadgeProps } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { EmptyState } from '@/components/ui/empty-state';
@@ -464,9 +465,9 @@ export default function OrganizationPage({ params }: { params: Promise<{ id: str
                           <article className={`${panel} flex h-full flex-col`}>
                             <div className='space-y-2'>
                               <h3 className='text-lg font-semibold'>{course.title}</h3>
-                              {course.description && (
+                              {stripHtmlToText(course.description) && (
                                 <p className='line-clamp-3 text-sm leading-6 text-muted-foreground'>
-                                  {course.description}
+                                  {stripHtmlToText(course.description)}
                                 </p>
                               )}
                             </div>
