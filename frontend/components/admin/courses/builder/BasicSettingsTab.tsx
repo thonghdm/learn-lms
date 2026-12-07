@@ -1,7 +1,9 @@
 "use client";
-import { Badge } from "@/components/ui/badge";
 import { useState } from "react";
+import { Check } from "lucide-react";
 import { toast } from "sonner";
+import { Button } from "@/components/ui/button";
+import { Spinner } from "@/components/ui/spinner";
 import api from "@/lib/api";
 import { settingsFor, hasUnsavedChanges } from "@/lib/admin-course-builder";
 import { IMAGE_URL_REGEX } from "@/lib/admin-media";
@@ -9,24 +11,28 @@ import { useLocale } from "@/lib/i18n/use-locale";
 import { useBuilderMutation, useDirtyForm } from "@/hooks/useCourseBuilder";
 import type { CourseBuilderDetail } from "@/types/admin-course-builder";
 import { CourseSettingsFields } from "./CourseSettingsFields";
-import { FormActions, panelClass } from "./BuilderUI";
+
 export function BasicSettingsTab({
   course,
   onSaved,
+  onClose,
   onDirtyChange,
 }: {
   course: CourseBuilderDetail;
   onSaved: () => void;
+  onClose: () => void;
   onDirtyChange: (dirty: boolean) => void;
 }) {
   const { t } = useLocale();
+  const b = t.courseBuilder;
   const [initial] = useState(() => settingsFor(course));
   const [value, setValue] = useState(initial);
   const { busy, run } = useBuilderMutation();
   useDirtyForm(hasUnsavedChanges(initial, value), onDirtyChange);
+
   return (
     <form
-      className={`${panelClass} space-y-5`}
+      className="mx-auto max-w-3xl space-y-6 rounded-2xl border bg-card p-6 shadow-xs sm:p-8"
       onSubmit={async (e) => {
         e.preventDefault();
         if (value.imageUrl && !IMAGE_URL_REGEX.test(value.imageUrl)) {
@@ -37,15 +43,31 @@ export function BasicSettingsTab({
           onSaved();
       }}
     >
-      <p className="text-sm text-muted-foreground">
-        <Badge variant="secondary">
-          {t.courseBuilder.delivery[course.deliveryMode]}
-        </Badge>{" "}
-        {t.courseBuilder.immutableHint}
-      </p>
-      <fieldset disabled={busy} className="space-y-5">
-        <CourseSettingsFields value={value} onChange={setValue} />
-        <FormActions busy={busy} />
+      <h2 className="text-lg font-semibold tracking-tight text-foreground">
+        {b.basicInfoTitle}
+      </h2>
+
+      <fieldset disabled={busy} className="space-y-6">
+        <CourseSettingsFields
+          value={value}
+          onChange={setValue}
+          deliveryMode={course.deliveryMode}
+        />
+
+        <div className="flex flex-wrap items-center justify-end gap-2.5 border-t pt-5">
+          <Button
+            type="button"
+            variant="outline"
+            disabled={busy}
+            onClick={onClose}
+          >
+            {t.common.admin.close}
+          </Button>
+          <Button type="submit" disabled={busy}>
+            {busy ? <Spinner /> : <Check aria-hidden="true" className="size-4" />}
+            {busy ? t.common.admin.saving : b.saveChanges}
+          </Button>
+        </div>
       </fieldset>
     </form>
   );

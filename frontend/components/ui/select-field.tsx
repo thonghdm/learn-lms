@@ -305,7 +305,7 @@ function SearchableSelect({
       </PopoverTrigger>
       <PopoverContent
         aria-label="Choose an option"
-        className="w-(--radix-popover-trigger-width) min-w-56 max-w-[calc(100vw-1rem)] overflow-hidden"
+        className="w-(--radix-popover-trigger-width) min-w-56 max-w-[calc(100vw-1rem)] overflow-hidden rounded-xl"
       >
         <div className="flex items-center gap-2 border-b px-3">
           <SearchIcon aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
@@ -347,7 +347,7 @@ function SearchableSelect({
               className={cn(
                 selectItemClass,
                 index === active && "bg-accent text-accent-foreground",
-                option.value === value && "font-medium",
+                option.value === value && "bg-primary/10 font-medium text-primary",
                 option.disabled && "pointer-events-none opacity-50"
               )}
             >

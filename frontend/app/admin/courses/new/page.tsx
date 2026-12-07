@@ -32,7 +32,7 @@ export default function NewCoursePage() {
   const { busy, run } = useBuilderMutation();
   useDirtyForm(Boolean(value.title || value.description));
   return (
-    <div className="space-y-5">
+    <div className="mx-auto max-w-3xl space-y-5">
       <Button asChild variant="ghost">
         <Link href="/admin/courses">{b.backToCourses}</Link>
       </Button>

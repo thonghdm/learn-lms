@@ -124,11 +124,12 @@ export default function CourseBuilderPage() {
                   </TabsTrigger>
                 ))}
               </TabsList>
-              <TabsContent value="basic">
+              <TabsContent value="basic" className="pt-6">
                 <BasicSettingsTab
                   key={course.updatedAt}
                   course={course}
                   onSaved={saved}
+                  onClose={() => leave(() => router.push("/admin/courses"))}
                   onDirtyChange={setDirty}
                 />
               </TabsContent>

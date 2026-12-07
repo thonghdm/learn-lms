@@ -1,57 +1,191 @@
 "use client";
-import { useState } from "react";
-import { Images } from "lucide-react";
-import { Input, type InputProps } from "@/components/ui/input";
+import { useRef, useState } from "react";
+import { ImagePlus, Images, Trash2, Upload } from "lucide-react";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { CourseThumbnail } from "@/components/admin/courses/CourseThumbnail";
+import { Spinner } from "@/components/ui/spinner";
+import type { InputProps } from "@/components/ui/input";
 import { MediaPickerModal } from "./MediaPickerModal";
 import { useLocale } from "@/lib/i18n/use-locale";
-import { IMAGE_URL_REGEX } from "@/lib/admin-media";
+import {
+  IMAGE_URL_REGEX,
+  MAX_UPLOAD_BYTES,
+  mediaError,
+  mediaUrl,
+} from "@/lib/admin-media";
+import api from "@/lib/api";
+import type { MediaAsset } from "@/types/admin-tags-media";
+import { cn } from "@/lib/utils";
+
+const IMAGE_ACCEPT = "image/png,image/jpeg,image/webp,image/gif";
 
 export function CourseCoverInput({
+  id,
   value,
   onValueChange,
-  ...props
+  disabled,
+  className,
 }: Omit<InputProps, "value" | "onChange"> & {
   value: string;
   onValueChange: (value: string) => void;
 }) {
   const { t } = useLocale();
-  const [open, setOpen] = useState(false);
+  const m = t.media;
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const [pickerOpen, setPickerOpen] = useState(false);
+  const [uploading, setUploading] = useState(false);
+  const [dragging, setDragging] = useState(false);
+  const [failedSrc, setFailedSrc] = useState<string | null>(null);
+
+  const trimmed = value.trim();
+  const hasValidUrl = Boolean(trimmed) && IMAGE_URL_REGEX.test(trimmed);
+  const resolvedSrc = hasValidUrl ? mediaUrl(trimmed) : "";
+  const showPreview = Boolean(resolvedSrc && failedSrc !== resolvedSrc);
+  const busy = Boolean(disabled || uploading);
+
+  const uploadFile = async (file: File) => {
+    if (busy) return;
+    if (!file.type.startsWith("image/")) {
+      toast.error(m.invalidUpload);
+      return;
+    }
+    if (file.size > MAX_UPLOAD_BYTES) {
+      toast.error(m.tooLarge);
+      return;
+    }
+    const body = new FormData();
+    body.append("file", file);
+    setUploading(true);
+    try {
+      const response = await api.post<MediaAsset>("/admin/media/upload", body, {
+        headers: { "Content-Type": undefined },
+      });
+      setFailedSrc(null);
+      onValueChange(response.data.url);
+      toast.success(m.uploaded);
+    } catch (error) {
+      toast.error(mediaError(error, t));
+    } finally {
+      setUploading(false);
+      if (fileInputRef.current) fileInputRef.current.value = "";
+    }
+  };
+
   return (
-    <div className="space-y-3">
-      <div className="flex flex-wrap gap-2">
-        <Input
-          {...props}
-          value={value}
-          onChange={(event) => onValueChange(event.target.value)}
-          className="min-w-40 flex-1"
-        />
-        <Button
-          type="button"
-          variant="outline"
-          disabled={props.disabled}
-          onClick={() => setOpen(true)}
+    <div className={cn("space-y-2", className)}>
+      <input
+        ref={fileInputRef}
+        id={id}
+        type="file"
+        accept={IMAGE_ACCEPT}
+        disabled={busy}
+        className="sr-only"
+        onChange={(event) => {
+          const file = event.target.files?.[0];
+          if (file) void uploadFile(file);
+        }}
+      />
+
+      {showPreview ? (
+        <div className="group relative aspect-video w-full overflow-hidden rounded-xl border bg-muted/30">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src={resolvedSrc}
+            alt={m.coverPreview}
+            onError={() => setFailedSrc(resolvedSrc)}
+            className="size-full object-cover"
+          />
+          <div className="absolute right-3 bottom-3 flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => setPickerOpen(true)}
+              className="inline-flex items-center gap-1.5 rounded-lg bg-foreground/80 px-3 py-1.5 text-xs font-medium text-background shadow-sm backdrop-blur-sm transition-colors hover:bg-foreground/95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
+            >
+              <ImagePlus aria-hidden="true" className="size-3.5" />
+              {m.changeCover}
+            </button>
+            <button
+              type="button"
+              disabled={busy}
+              aria-label={m.removeCover}
+              title={m.removeCover}
+              onClick={() => {
+                setFailedSrc(null);
+                onValueChange("");
+              }}
+              className="inline-flex items-center gap-1.5 rounded-lg bg-destructive/90 px-3 py-1.5 text-xs font-medium text-destructive-foreground shadow-sm backdrop-blur-sm transition-colors hover:bg-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
+            >
+              <Trash2 aria-hidden="true" className="size-3.5" />
+              {m.removeCover}
+            </button>
+          </div>
+        </div>
+      ) : (
+        <div
+          onDragOver={(event) => {
+            event.preventDefault();
+            if (!busy) setDragging(true);
+          }}
+          onDragLeave={() => setDragging(false)}
+          onDrop={(event) => {
+            event.preventDefault();
+            setDragging(false);
+            const file = event.dataTransfer.files?.[0];
+            if (file) void uploadFile(file);
+          }}
+          className={cn(
+            "flex aspect-video w-full flex-col items-center justify-center gap-3 rounded-xl border-2 border-dashed px-6 py-8 text-center transition-colors",
+            dragging
+              ? "border-primary bg-primary/5"
+              : "border-border/80 bg-muted/25 hover:border-primary/40 hover:bg-muted/40",
+            busy && "opacity-60",
+          )}
         >
-          <Images aria-hidden />
-          {t.media.pickerTitle}
-        </Button>
-      </div>
-      {value && IMAGE_URL_REGEX.test(value) ? (
-        <CourseThumbnail
-          src={value}
-          alt={t.media.coverPreview}
-          size="lg"
-          className="max-w-sm"
-        />
-      ) : null}
+          <div className="flex size-12 items-center justify-center rounded-full bg-card text-primary shadow-xs ring-1 ring-border/70">
+            {uploading ? (
+              <Spinner className="size-5" />
+            ) : (
+              <ImagePlus aria-hidden="true" className="size-5" />
+            )}
+          </div>
+          <p className="max-w-sm text-sm font-medium text-foreground">
+            {uploading ? m.uploadingImage : m.dropImageTitle}
+          </p>
+          <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
+            <Button
+              type="button"
+              size="sm"
+              disabled={busy}
+              onClick={() => fileInputRef.current?.click()}
+            >
+              <Upload aria-hidden="true" className="size-3.5" />
+              {m.uploadImage}
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              disabled={busy}
+              onClick={() => setPickerOpen(true)}
+            >
+              <Images aria-hidden="true" className="size-3.5" />
+              {m.pickerTitle}
+            </Button>
+          </div>
+        </div>
+      )}
+
+      <p className="text-xs text-muted-foreground">{m.coverRecommendHint}</p>
+
       <MediaPickerModal
-        open={open}
-        onClose={() => setOpen(false)}
+        open={pickerOpen}
+        onClose={() => setPickerOpen(false)}
         accept={["image/*"]}
         onSelect={(asset) => {
+          setFailedSrc(null);
           onValueChange(asset.url);
-          setOpen(false);
+          setPickerOpen(false);
         }}
       />
     </div>
