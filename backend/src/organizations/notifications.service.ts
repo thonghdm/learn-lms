@@ -43,6 +43,15 @@ export class NotificationsService implements OnModuleInit, OnModuleDestroy {
     }
   }
   private async eligible(row: Notification) {
+    if (row.kind === 'announcement' && row.organizationId === 'default-academic') {
+      const settings = await this.db.notificationSettings.findUnique({ where: { id: 'default' } });
+      const member = row.userId && await this.db.membership.findUnique({
+        where: { organizationId_userId: { organizationId: 'default-academic', userId: row.userId } },
+        include: { user: true },
+      });
+      return settings?.announcementPublished !== false && !!member?.active && member.user.active;
+    }
+
     if (row.invitationId) {
       const invitation = await this.db.invitation.findUnique({ where: { id: row.invitationId } });
       return !!invitation && !invitation.acceptedAt && invitation.expiresAt > new Date();

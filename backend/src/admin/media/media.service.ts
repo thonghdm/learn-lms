@@ -52,7 +52,28 @@ export class MediaService {
       }),
       db.learningProgram.count({ where: { coverUrl: { endsWith: url } } }),
     ]);
-    return courses > 0 || lessons > 0 || programs > 0;
+    const [settings, templates] = await Promise.all([
+      db.siteSettings.count({
+        where: {
+          OR: [
+            'logoUrl',
+            'defaultCourseCoverUrl',
+            'defaultProgramCoverUrl',
+            'watermarkImageUrl',
+          ].map((field) => ({ [field]: { endsWith: url } })),
+        },
+      }),
+      db.certificateTemplate.count({
+        where: { backgroundUrl: { endsWith: url } },
+      }),
+    ]);
+    return (
+      courses > 0 ||
+      lessons > 0 ||
+      programs > 0 ||
+      settings > 0 ||
+      templates > 0
+    );
   }
   private async usedAssetIds(assets: MediaAsset[]) {
     if (!assets.length) return new Set<string>();
@@ -73,7 +94,20 @@ export class MediaService {
         select: { coverUrl: true },
       }),
     ]);
+    const [settings, templates] = await Promise.all([
+      this.db.siteSettings.findMany(),
+      this.db.certificateTemplate.findMany({ select: { backgroundUrl: true } }),
+    ]);
     const refs = [
+      ...settings.flatMap((s) =>
+        [
+          s.logoUrl,
+          s.defaultCourseCoverUrl,
+          s.defaultProgramCoverUrl,
+          s.watermarkImageUrl,
+        ].filter((v): v is string => typeof v === 'string'),
+      ),
+      ...templates.map((t) => t.backgroundUrl ?? ''),
       ...courses.map((c) => c.imageUrl ?? ''),
       ...lessons.map((l) => l.videoUrl ?? ''),
       ...programs.map((p) => p.coverUrl ?? ''),
@@ -259,7 +293,7 @@ export class MediaService {
     return this.rbac.mutate(async (db) => {
       const asset = await this.get(id, db);
       // The legacy course/lesson APIs store string URLs; table locks protect the usage check from concurrent writes.
-      await db.$executeRaw`LOCK TABLE "Course", "Lesson", "LearningProgram" IN SHARE MODE`;
+      await db.$executeRaw`LOCK TABLE "Course", "Lesson", "LearningProgram", "SiteSettings", "CertificateTemplate" IN SHARE MODE`;
       if (
         expiredOnly &&
         (!asset.scheduledDeleteAt || asset.scheduledDeleteAt > new Date())

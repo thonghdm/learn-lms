@@ -4,6 +4,11 @@ import {
 } from './postgres-test-db';
 
 const EXPECTED_TABLES = [
+  'SiteSettings',
+  'NotificationSettings',
+  'CertificateTemplate',
+  'SurveyTemplate',
+  'Announcement',
   'Question',
   'QuestionTag',
   'Assessment',

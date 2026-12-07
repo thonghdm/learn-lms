@@ -431,6 +431,10 @@ model QuizAttempt {
 }
 
 model Certificate {
+  approvalStatus CertificateApprovalStatus @default(APPROVED)
+  approvedById String?
+  reviewedAt DateTime?
+  reviewNote String?
   id String @id @default(uuid())
   organizationId String
   organization Organization @relation(fields: [organizationId], references: [id])
@@ -674,4 +678,105 @@ model AssessmentAttempt {
   passed Boolean
   submittedAt DateTime @default(now())
   @@index([assessmentId, userId])
+}
+
+enum WatermarkStyle {
+  DIAGONAL_TILE
+  CENTER
+  IMAGE
+}
+
+enum WatermarkOpacity {
+  LIGHT
+  MEDIUM
+  DARK
+}
+
+enum TemplateStatus {
+  ACTIVE
+  ARCHIVED
+}
+
+enum CertificateApprovalStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+enum AnnouncementTargetType {
+  ALL
+  CUSTOM
+}
+
+enum AnnouncementStatus {
+  DRAFT
+  PUBLISHED
+}
+
+model SiteSettings {
+ id String @id @default("default")
+ siteName String @default("Let's Learn LMS")
+ companySubdomain String?
+ showLogo Boolean @default(true)
+ logoUrl String?
+ defaultCourseCoverUrl String?
+ defaultProgramCoverUrl String?
+ mbtiEnabled Boolean @default(true)
+ videoIdleTimeoutSeconds Int @default(900)
+ watermarkEnabled Boolean @default(false)
+ watermarkStyle WatermarkStyle @default(DIAGONAL_TILE)
+ watermarkOpacity WatermarkOpacity @default(MEDIUM)
+ watermarkFields Json @default("[\"employeeCode\",\"fullName\",\"viewDate\"]")
+ watermarkCustomText String?
+ watermarkImageUrl String?
+ autoIssueCertificates Boolean @default(true)
+ updatedAt DateTime @updatedAt
+}
+model NotificationSettings {
+ id String @id @default("default")
+ courseExpiring Boolean @default(true)
+ certificateExpiring Boolean @default(true)
+ announcementPublished Boolean @default(true)
+ homeworkRejected Boolean @default(true)
+ enrollmentPending Boolean @default(true)
+ enrollmentApproved Boolean @default(true)
+ enrollmentRejected Boolean @default(true)
+ courseReminderDaysBefore Int @default(3)
+ certReminderDaysBefore Int @default(30)
+ bccContactEmailEnabled Boolean @default(false)
+ notificationEmails Json @default("[]")
+ updatedAt DateTime @updatedAt
+}
+model CertificateTemplate {
+ id String @id @default(uuid())
+ nameI18n Json
+ isDefault Boolean @default(false)
+ status TemplateStatus @default(ACTIVE)
+ backgroundUrl String?
+ configJson Json @default("{}")
+ createdAt DateTime @default(now())
+ updatedAt DateTime @updatedAt
+}
+model SurveyTemplate {
+ id String @id @default(uuid())
+ nameI18n Json
+ isDefault Boolean @default(false)
+ status TemplateStatus @default(ACTIVE)
+ questionsJson Json @default("[]")
+ createdAt DateTime @default(now())
+ updatedAt DateTime @updatedAt
+}
+model Announcement {
+ id String @id @default(uuid())
+ title String
+ contentHtml String
+ targetType AnnouncementTargetType @default(ALL)
+ targetOrgUnitIds Json @default("[]")
+ targetRoleIds Json @default("[]")
+ targetUserIds Json @default("[]")
+ status AnnouncementStatus @default(DRAFT)
+ publishedAt DateTime?
+ createdById String?
+ createdAt DateTime @default(now())
+ updatedAt DateTime @updatedAt
 }

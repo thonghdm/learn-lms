@@ -1,3 +1,17 @@
+import { AnnouncementsService } from './announcements/announcements.service';
+import { CertificatesAdminService } from './certificates/certificates-admin.service';
+import { TemplatesService } from './certificates/templates.service';
+import { NotificationSettingsService } from './settings/notification-settings.service';
+import { SiteSettingsService } from './settings/site-settings.service';
+import { AnnouncementsController } from './announcements/announcements.controller';
+import { CertificatesAdminController } from './certificates/certificates-admin.controller';
+import { SurveysAdminTemplatesController } from './certificates/survey-templates.controller';
+import { CertificatesAdminTemplatesController } from './certificates/certificate-templates.controller';
+import { NotificationSettingsController } from './settings/notification-settings.controller';
+import {
+  SiteSettingsController,
+  PublicSiteSettingsController,
+} from './settings/site-settings.controller';
 import { AiModule } from '../ai/ai.module';
 import { AssessmentsModule } from './assessments/assessments.module';
 import { AiWizardController } from './courses/ai-wizard.controller';
@@ -43,6 +57,13 @@ import { MediaCleanupWorker } from './media/media-cleanup.worker';
     AiModule,
   ],
   controllers: [
+    SiteSettingsController,
+    PublicSiteSettingsController,
+    NotificationSettingsController,
+    CertificatesAdminTemplatesController,
+    SurveysAdminTemplatesController,
+    CertificatesAdminController,
+    AnnouncementsController,
     AiWizardController,
     CourseBuilderController,
     ProgramsController,
@@ -56,6 +77,11 @@ import { MediaCleanupWorker } from './media/media-cleanup.worker';
     MediaAssetsController,
   ],
   providers: [
+    SiteSettingsService,
+    NotificationSettingsService,
+    TemplatesService,
+    CertificatesAdminService,
+    AnnouncementsService,
     AiCourseWizardService,
     CourseBuilderService,
     ProgramsService,

@@ -1,0 +1,157 @@
+import {
+  ConflictException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
+import { Prisma } from '@prisma/client';
+import { PrismaService } from '../../prisma/prisma.service';
+import { Db, RbacService } from '../../rbac/rbac.service';
+import { validateName } from '../roles/roles.service';
+import {
+  CertificateTemplateDto,
+  SurveyTemplateDto,
+  UpdateCertificateTemplateDto,
+  UpdateSurveyTemplateDto,
+} from './template.dto';
+
+type Kind = 'certificate' | 'survey';
+@Injectable()
+export class TemplatesService {
+  constructor(
+    private readonly db: PrismaService,
+    private readonly rbac: RbacService,
+  ) {}
+  async list(kind: Kind) {
+    if (kind === 'certificate')
+      return this.db.certificateTemplate.findMany({
+        orderBy: [{ isDefault: 'desc' }, { createdAt: 'desc' }],
+      });
+    return this.db.surveyTemplate.findMany({
+      orderBy: [{ isDefault: 'desc' }, { createdAt: 'desc' }],
+    });
+  }
+  private async get(kind: Kind, id: string, db: Db) {
+    const item =
+      kind === 'certificate'
+        ? await db.certificateTemplate.findUnique({ where: { id } })
+        : await db.surveyTemplate.findUnique({ where: { id } });
+    if (!item) throw new NotFoundException('Template not found');
+    return item;
+  }
+  create(kind: Kind, dto: CertificateTemplateDto | SurveyTemplateDto) {
+    const nameI18n = validateName(dto.nameI18n);
+    return this.rbac.mutate(async (db) => {
+      if (kind === 'certificate') {
+        const c = dto as CertificateTemplateDto;
+        return db.certificateTemplate.create({
+          data: {
+            nameI18n,
+            backgroundUrl: c.backgroundUrl,
+            configJson: c.configJson as Prisma.InputJsonValue,
+          },
+        });
+      }
+      return db.surveyTemplate.create({
+        data: {
+          nameI18n,
+          questionsJson: (dto as SurveyTemplateDto)
+            .questionsJson as Prisma.InputJsonValue,
+        },
+      });
+    });
+  }
+  update(
+    kind: Kind,
+    id: string,
+    dto: UpdateCertificateTemplateDto | UpdateSurveyTemplateDto,
+  ) {
+    const nameI18n =
+      dto.nameI18n === undefined ? undefined : validateName(dto.nameI18n);
+    return this.rbac.mutate(async (db) => {
+      await this.get(kind, id, db);
+      if (kind === 'certificate') {
+        const c = dto as UpdateCertificateTemplateDto;
+        return db.certificateTemplate.update({
+          where: { id },
+          data: {
+            nameI18n,
+            backgroundUrl: c.backgroundUrl,
+            configJson: c.configJson as Prisma.InputJsonValue,
+          },
+        });
+      }
+      return db.surveyTemplate.update({
+        where: { id },
+        data: {
+          nameI18n,
+          questionsJson: (dto as UpdateSurveyTemplateDto)
+            .questionsJson as Prisma.InputJsonValue,
+        },
+      });
+    });
+  }
+  setDefault(kind: Kind, id: string) {
+    return this.rbac.mutate(async (db) => {
+      const item = await this.get(kind, id, db);
+      if (item.status !== 'ACTIVE')
+        throw new ConflictException('Archived template cannot be default');
+      if (kind === 'certificate') {
+        await db.certificateTemplate.updateMany({
+          where: { isDefault: true },
+          data: { isDefault: false },
+        });
+        return db.certificateTemplate.update({
+          where: { id },
+          data: { isDefault: true },
+        });
+      }
+      await db.surveyTemplate.updateMany({
+        where: { isDefault: true },
+        data: { isDefault: false },
+      });
+      return db.surveyTemplate.update({
+        where: { id },
+        data: { isDefault: true },
+      });
+    });
+  }
+  archive(kind: Kind, id: string) {
+    return this.rbac.mutate(async (db) => {
+      if ((await this.get(kind, id, db)).isDefault)
+        throw new ConflictException('Default template cannot be archived');
+      if (kind === 'certificate')
+        return db.certificateTemplate.update({
+          where: { id },
+          data: { status: 'ARCHIVED' },
+        });
+      return db.surveyTemplate.update({
+        where: { id },
+        data: { status: 'ARCHIVED' },
+      });
+    });
+  }
+  remove(kind: Kind, id: string) {
+    return this.rbac.mutate(async (db) => {
+      if ((await this.get(kind, id, db)).isDefault)
+        throw new ConflictException('Default template cannot be deleted');
+      const referenced = await db.course.count({
+        where:
+          kind === 'certificate'
+            ? { certificateTemplateId: id }
+            : { surveyTemplateId: id },
+      });
+      const programs =
+        kind === 'certificate'
+          ? await db.learningProgram.count({
+              where: { certificateTemplateId: id },
+            })
+          : 0;
+      if (referenced || programs)
+        throw new ConflictException('Template is in use');
+      if (kind === 'certificate')
+        await db.certificateTemplate.delete({ where: { id } });
+      else await db.surveyTemplate.delete({ where: { id } });
+      return { deleted: true };
+    });
+  }
+}

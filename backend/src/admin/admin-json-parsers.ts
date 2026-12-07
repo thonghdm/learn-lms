@@ -18,5 +18,14 @@ export function registerAdminJsonParsers(app: NestExpressApplication) {
       /^\/admin\/courses\/ai-wizard\/(?:outline|generate-content|generate-quiz|finalize)\/?$/i,
     ),
   });
+  app.useBodyParser('json', {
+    limit: '2mb',
+    type: (req: Request) =>
+      ['POST', 'PATCH'].includes(req.method) &&
+      /^\/admin\/(?:announcements|settings|notification-settings|certificates|surveys)(?:\/|$)/i.test(
+        req.path,
+      ) &&
+      !!req.is('application/json'),
+  });
   app.useBodyParser('json');
 }
