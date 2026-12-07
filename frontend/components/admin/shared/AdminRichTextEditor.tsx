@@ -1,31 +1,46 @@
 "use client";
-import { useEffect, useId, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { EditorContent, useEditor } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
+import Image from "@tiptap/extension-image";
 import Placeholder from "@tiptap/extension-placeholder";
 import {
   Bold,
+  FolderOpen,
   Heading2,
   Heading3,
+  ImagePlus,
   Italic,
   Link2,
   List,
   ListOrdered,
+  Loader2,
   Quote,
   Redo2,
   RemoveFormatting,
   Strikethrough,
   Underline as UnderlineIcon,
   Undo2,
+  Upload,
   X,
 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { MediaPickerModal } from "@/components/admin/media/MediaPickerModal";
+import {
+  MAX_UPLOAD_BYTES,
+  mediaError,
+  mediaUrl,
+} from "@/lib/admin-media";
+import api from "@/lib/api";
 import { useLocale } from "@/lib/i18n/use-locale";
 import { stripHtmlToText, toEditorHtml } from "@/lib/html-text";
 import { cn } from "@/lib/utils";
+import type { MediaAsset } from "@/types/admin-tags-media";
+
+const IMAGE_ACCEPT = ["image/jpeg", "image/png", "image/webp", "image/gif"];
 
 function safeHref(raw: string): string | null {
   const trimmed = raw.trim();
@@ -71,7 +86,12 @@ export function AdminRichTextEditor({
   const tb = t.announcementsAdmin.modal.toolbar;
   const [linkOpen, setLinkOpen] = useState(false);
   const [linkUrl, setLinkUrl] = useState("");
+  const [imageBarOpen, setImageBarOpen] = useState(false);
+  const [libraryOpen, setLibraryOpen] = useState(false);
+  const [uploadingImage, setUploadingImage] = useState(false);
+  const imageInputRef = useRef<HTMLInputElement>(null);
   const lastEmittedRef = useRef(value);
+  const uploadHandlerRef = useRef<(file: File) => Promise<void>>(async () => {});
 
   const editor = useEditor({
     extensions: [
@@ -86,6 +106,10 @@ export function AdminRichTextEditor({
           },
         },
       }),
+      Image.configure({
+        inline: false,
+        allowBase64: false,
+      }),
       Placeholder.configure({
         placeholder: placeholder ?? "",
       }),
@@ -93,12 +117,85 @@ export function AdminRichTextEditor({
     content: toEditorHtml(value),
     editable: !disabled,
     immediatelyRender: false,
+    editorProps: {
+      handlePaste: (_view, event) => {
+        if (disabled) return false;
+        const files = Array.from(event.clipboardData?.files ?? []).filter((f) =>
+          f.type.startsWith("image/"),
+        );
+        if (!files.length) return false;
+        event.preventDefault();
+        void uploadHandlerRef.current(files[0]);
+        return true;
+      },
+      handleDrop: (_view, event, _slice, moved) => {
+        if (disabled || moved) return false;
+        const files = Array.from(event.dataTransfer?.files ?? []).filter((f) =>
+          f.type.startsWith("image/"),
+        );
+        if (!files.length) return false;
+        event.preventDefault();
+        void uploadHandlerRef.current(files[0]);
+        return true;
+      },
+    },
     onUpdate: ({ editor: instance }) => {
       const next = instance.isEmpty ? "" : instance.getHTML();
       lastEmittedRef.current = next;
       onChange(next);
     },
   });
+
+  const insertImageAsset = useCallback(
+    (asset: MediaAsset) => {
+      if (!editor) return;
+      editor
+        .chain()
+        .focus()
+        .setImage({
+          src: mediaUrl(asset.url),
+          alt: asset.originalName,
+        })
+        .run();
+      setImageBarOpen(false);
+    },
+    [editor],
+  );
+
+  const uploadImageFile = useCallback(
+    async (file: File) => {
+      if (!editor || disabled) return;
+      if (!IMAGE_ACCEPT.includes(file.type.toLowerCase())) {
+        toast.error(t.media.invalidUpload);
+        return;
+      }
+      if (file.size > MAX_UPLOAD_BYTES) {
+        toast.error(t.media.tooLarge);
+        return;
+      }
+      setUploadingImage(true);
+      try {
+        const form = new FormData();
+        form.append("file", file);
+        const { data } = await api.post<MediaAsset>(
+          "/admin/media/upload",
+          form,
+          { headers: { "Content-Type": "multipart/form-data" } },
+        );
+        insertImageAsset(data);
+        toast.success(t.media.uploaded);
+      } catch (err) {
+        toast.error(mediaError(err, t));
+      } finally {
+        setUploadingImage(false);
+      }
+    },
+    [disabled, editor, insertImageAsset, t],
+  );
+
+  useEffect(() => {
+    uploadHandlerRef.current = uploadImageFile;
+  }, [uploadImageFile]);
 
   useEffect(() => {
     if (!editor) return;
@@ -123,9 +220,16 @@ export function AdminRichTextEditor({
 
   const openLinkBar = () => {
     if (!editor) return;
+    setImageBarOpen(false);
     const prev = editor.getAttributes("link").href as string | undefined;
     setLinkUrl(prev ?? "");
     setLinkOpen((open) => !open);
+  };
+
+  const toggleImageBar = () => {
+    if (!editor) return;
+    setLinkOpen(false);
+    setImageBarOpen((open) => !open);
   };
 
   const applyLink = () => {
@@ -153,7 +257,8 @@ export function AdminRichTextEditor({
   const toolbarBtnClass = (active: boolean) =>
     cn(
       "inline-flex size-7 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-40",
-      active && "bg-primary/15 text-primary hover:bg-primary/20 hover:text-primary",
+      active &&
+        "bg-primary/15 text-primary hover:bg-primary/20 hover:text-primary",
     );
 
   return (
@@ -172,6 +277,18 @@ export function AdminRichTextEditor({
           ) : null}
         </Label>
       </div>
+
+      <input
+        ref={imageInputRef}
+        type="file"
+        accept={IMAGE_ACCEPT.join(",")}
+        className="sr-only"
+        onChange={(e) => {
+          const picked = e.target.files?.[0];
+          e.target.value = "";
+          if (picked) void uploadImageFile(picked);
+        }}
+      />
 
       <div
         className={cn(
@@ -281,7 +398,9 @@ export function AdminRichTextEditor({
             title={tb.numberedList}
             aria-pressed={editor?.isActive("orderedList") ?? false}
             onClick={() => editor?.chain().focus().toggleOrderedList().run()}
-            className={toolbarBtnClass(Boolean(editor?.isActive("orderedList")))}
+            className={toolbarBtnClass(
+              Boolean(editor?.isActive("orderedList")),
+            )}
           >
             <ListOrdered aria-hidden="true" className="size-3.5" />
           </button>
@@ -311,6 +430,21 @@ export function AdminRichTextEditor({
             )}
           >
             <Link2 aria-hidden="true" className="size-3.5" />
+          </button>
+          <button
+            type="button"
+            disabled={disabled || !editor || uploadingImage}
+            aria-label={tb.image}
+            title={tb.image}
+            aria-pressed={imageBarOpen}
+            onClick={toggleImageBar}
+            className={toolbarBtnClass(imageBarOpen)}
+          >
+            {uploadingImage ? (
+              <Loader2 aria-hidden="true" className="size-3.5 animate-spin" />
+            ) : (
+              <ImagePlus aria-hidden="true" className="size-3.5" />
+            )}
           </button>
 
           <span aria-hidden="true" className="mx-1 h-4 w-px bg-border" />
@@ -383,6 +517,52 @@ export function AdminRichTextEditor({
           </div>
         ) : null}
 
+        {imageBarOpen ? (
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b bg-muted/20 px-3 py-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                disabled={disabled || uploadingImage}
+                onClick={() => imageInputRef.current?.click()}
+                className="h-8 rounded-lg bg-card text-xs"
+              >
+                {uploadingImage ? (
+                  <Loader2
+                    aria-hidden="true"
+                    className="size-3.5 animate-spin"
+                  />
+                ) : (
+                  <Upload aria-hidden="true" className="size-3.5" />
+                )}
+                {uploadingImage ? tb.imageUploading : tb.imageUpload}
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                disabled={disabled || uploadingImage}
+                onClick={() => setLibraryOpen(true)}
+                className="h-8 rounded-lg bg-card text-xs"
+              >
+                <FolderOpen aria-hidden="true" className="size-3.5" />
+                {tb.imageFromLibrary}
+              </Button>
+            </div>
+            <Button
+              type="button"
+              size="icon-sm"
+              variant="ghost"
+              className="size-7"
+              aria-label={t.common.admin.close}
+              onClick={() => setImageBarOpen(false)}
+            >
+              <X aria-hidden="true" className="size-3.5" />
+            </Button>
+          </div>
+        ) : null}
+
         <div
           id={id}
           onClick={(e) => {
@@ -416,6 +596,14 @@ export function AdminRichTextEditor({
 
       {hint ? <p className="text-xs text-muted-foreground">{hint}</p> : null}
       {error ? <p className="text-xs text-destructive">{error}</p> : null}
+
+      <MediaPickerModal
+        open={libraryOpen}
+        accept={["image/*"]}
+        title={tb.imageFromLibrary}
+        onClose={() => setLibraryOpen(false)}
+        onSelect={insertImageAsset}
+      />
     </div>
   );
 }

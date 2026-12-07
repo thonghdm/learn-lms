@@ -14,7 +14,12 @@ const ALLOWED_TAGS = new Set([
   "li",
   "blockquote",
   "a",
+  "img",
 ]);
+
+function isSafeImageSrc(src: string): boolean {
+  return /^(?:https?:\/\/[^\s<>"]+|\/(?:media|images)\/[^\s<>"]+)$/i.test(src);
+}
 
 function escapeHtml(text: string): string {
   return text
@@ -54,7 +59,7 @@ export function toEditorHtml(input: string | null | undefined): string {
   const trimmed = input.trim();
   if (!trimmed) return "";
   if (
-    /<\/?(p|div|h[1-6]|ul|ol|li|blockquote|strong|em|u|br|a)\b/i.test(trimmed)
+    /<\/?(p|div|h[1-6]|ul|ol|li|blockquote|strong|em|u|br|a|img)\b/i.test(trimmed)
   ) {
     return input;
   }
@@ -84,8 +89,20 @@ export function sanitizeRichHtml(input: string | null | undefined): string {
     (_full, slash: string, rawTag: string, rawAttrs: string) => {
       const tag = rawTag.toLowerCase();
       if (!ALLOWED_TAGS.has(tag)) return "";
-      if (slash) return tag === "br" ? "" : `</${tag}>`;
+      if (slash) return tag === "br" || tag === "img" ? "" : `</${tag}>`;
       if (tag === "br") return "<br />";
+      if (tag === "img") {
+        const srcMatch = rawAttrs.match(
+          /\bsrc\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>`]+))/i,
+        );
+        const src = (srcMatch?.[1] ?? srcMatch?.[2] ?? srcMatch?.[3] ?? "").trim();
+        if (!isSafeImageSrc(src)) return "";
+        const altMatch = rawAttrs.match(
+          /\balt\s*=\s*(?:"([^"]*)"|'([^']*)')/i,
+        );
+        const alt = (altMatch?.[1] ?? altMatch?.[2] ?? "").trim();
+        return `<img src="${escapeHtml(src)}" alt="${escapeHtml(alt)}" loading="lazy" />`;
+      }
       if (tag === "a") {
         const hrefMatch = rawAttrs.match(
           /\bhref\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>`]+))/i,

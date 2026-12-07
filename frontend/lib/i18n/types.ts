@@ -1785,6 +1785,10 @@ export interface AnnouncementsAdminMessages {
       numberedList: string;
       quote: string;
       link: string;
+      image: string;
+      imageUpload: string;
+      imageFromLibrary: string;
+      imageUploading: string;
       undo: string;
       redo: string;
       clearFormat: string;
