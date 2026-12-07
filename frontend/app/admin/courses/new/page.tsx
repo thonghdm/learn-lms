@@ -14,6 +14,7 @@ import { useBuilderMutation, useDirtyForm } from "@/hooks/useCourseBuilder";
 import {
   deliveryModes,
   enrollmentModes,
+  generateCourseCode,
   settingsFor,
 } from "@/lib/admin-course-builder";
 import { IMAGE_URL_REGEX } from "@/lib/admin-media";
@@ -133,9 +134,7 @@ export default function NewCoursePage() {
               toast.error(t.courses.modal.validation.imageUrlInvalid);
               return;
             }
-            const autoCode =
-              value.code.trim() ||
-              `CRS-${Math.random().toString(36).slice(2, 8).toUpperCase()}`;
+            const autoCode = value.code.trim() || generateCourseCode();
             await run(async () => {
               const response = await api.post<CourseBuilderItem>(
                 "/admin/courses",

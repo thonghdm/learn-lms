@@ -16,6 +16,7 @@ import {
   tabTriggerClass,
 } from "@/components/admin/courses/builder/BuilderUI";
 import { useAdminResource } from "@/hooks/useAdminResource";
+import { displayCourseCode } from "@/lib/admin-course-builder";
 import { useLocale } from "@/lib/i18n/use-locale";
 import type { CourseBuilderDetail } from "@/types/admin-course-builder";
 
@@ -67,8 +68,8 @@ export default function CourseBuilderPage() {
           <ArrowLeft aria-hidden="true" className="size-3.5" />
           {b.backToCourses}
         </Link>
-        <span className="rounded-md bg-muted/70 px-2.5 py-1 font-mono text-[11px] text-muted-foreground">
-          {b.courseIdLabel}: {id}
+        <span className="rounded-md bg-muted/70 px-2.5 py-1 font-mono text-[11px] font-medium text-muted-foreground">
+          {b.courseIdLabel}: {displayCourseCode(course?.code, id)}
         </span>
       </div>
 

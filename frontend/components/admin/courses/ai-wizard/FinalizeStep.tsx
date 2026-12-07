@@ -5,10 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Spinner } from "@/components/ui/spinner";
 import { CourseCoverInput } from "@/components/admin/media/CourseCoverInput";
-import {
-  EnterpriseSelect,
-  TextField,
-} from "@/components/admin/shared/EnterpriseUI";
+import { EnterpriseSelect } from "@/components/admin/shared/EnterpriseUI";
 import { resolveMultiLang } from "@/components/admin/shared/MultiLangInput";
 import {
   MultiPicker,
@@ -135,20 +132,7 @@ export function FinalizeStep({
           <p className="text-xs text-muted-foreground">{fields.imageUrlHint}</p>
         </div>
 
-        <div className="grid gap-4 sm:grid-cols-3">
-          <div className="space-y-1">
-            <TextField
-              id={`${id}-code`}
-              label={fields.code}
-              maxLength={50}
-              pattern="[A-Za-z0-9._-]*"
-              placeholder={fields.codePlaceholder}
-              value={value.code}
-              onChange={(e) => onChange({ ...value, code: e.target.value })}
-            />
-            <p className="text-xs text-muted-foreground">{fields.codeHint}</p>
-          </div>
-
+        <div className="grid gap-4 sm:grid-cols-2">
           <EnterpriseSelect
             label={f.statusLabel}
             value={value.status}

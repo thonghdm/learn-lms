@@ -149,7 +149,7 @@ export const en: Messages = {
     detailTitle: "Course details",
     detailSubtitle:
       "Edit basic settings, chapters & materials, and assessment configuration for this course",
-    courseIdLabel: "Course ID",
+    courseIdLabel: "Course code",
     basicInfoTitle: "Basic course information",
     publishStatus: "Publication status",
     enrollmentHint:

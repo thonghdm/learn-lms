@@ -1,5 +1,6 @@
 "use client";
 import { useAdminResource } from "@/hooks/useAdminResource";
+import { displayCourseCode } from "@/lib/admin-course-builder";
 import { useLocale } from "@/lib/i18n/use-locale";
 import { enterpriseError } from "@/lib/admin-enterprise";
 import { SafeRichText } from "@/components/ui/safe-rich-text";
@@ -81,10 +82,10 @@ export function CourseQuickViewDrawer({
             {active ? (
               <CourseStatusBadge status={active.status} dict={dict} />
             ) : null}
-            {active?.code ? (
+            {active ? (
               <span className="inline-flex items-center gap-1 rounded-md border bg-muted/50 px-2 py-0.5 font-mono text-xs text-muted-foreground">
                 <Tag aria-hidden="true" className="size-3" />
-                {active.code}
+                {displayCourseCode(active.code, active.id)}
               </span>
             ) : null}
           </div>

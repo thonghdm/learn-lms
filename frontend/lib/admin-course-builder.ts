@@ -88,4 +88,15 @@ export function languageOptions(labels: Record<Locale, string>) {
 export function hasUnsavedChanges(before: unknown, after: unknown) {
   return JSON.stringify(before) !== JSON.stringify(after);
 }
+export function generateCourseCode(): string {
+  return `CRS-${Math.random().toString(36).slice(2, 8).toUpperCase()}`;
+}
+export function displayCourseCode(
+  code: string | null | undefined,
+  id: string,
+): string {
+  const clean = code?.trim();
+  if (clean) return clean;
+  return `CRS-${id.replace(/-/g, "").slice(0, 6).toUpperCase()}`;
+}
 export type NamedChoice = { id: string; nameI18n: MultiLangValue };

@@ -8,6 +8,7 @@ import { AdminPageHeader } from "@/components/admin/admin-ui";
 import { ConfirmActionDialog } from "@/components/admin/shared/ConfirmActionDialog";
 import { useAdminResource } from "@/hooks/useAdminResource";
 import { useDirtyForm } from "@/hooks/useCourseBuilder";
+import { generateCourseCode } from "@/lib/admin-course-builder";
 import { IMAGE_URL_REGEX } from "@/lib/admin-media";
 import api from "@/lib/api";
 import { useLocale } from "@/lib/i18n/use-locale";
@@ -418,7 +419,7 @@ export function AiCourseWizard() {
     try {
       const payload: AiWizardFinalizeRequest = {
         title: title.trim(),
-        code: finalize.code.trim() || undefined,
+        code: finalize.code.trim() || generateCourseCode(),
         description: description.trim(),
         imageUrl: finalize.imageUrl.trim() || undefined,
         primaryLanguage: source.primaryLanguage,

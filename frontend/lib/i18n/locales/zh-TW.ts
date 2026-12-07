@@ -146,7 +146,7 @@ export const zhTW: Messages = {
     basic: "基本設定",
     detailTitle: "課程詳情",
     detailSubtitle: "編輯課程的基本設定、章節與教材，以及測驗設定",
-    courseIdLabel: "課程 ID",
+    courseIdLabel: "課程代碼",
     basicInfoTitle: "課程基本資訊",
     publishStatus: "發布狀態",
     enrollmentHint: "控制課程是否顯示於報名中心，以及學員的報名方式。",
