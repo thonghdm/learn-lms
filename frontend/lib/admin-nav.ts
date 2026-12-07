@@ -33,7 +33,7 @@ export const ADMIN_NAV_ITEMS: AdminNavItemDef[] = [
     key: 'email-logs',
     href: '/admin/email-logs',
     phase: 6,
-    implemented: false,
+    implemented: true,
   },
   {
     key: 'certificates',

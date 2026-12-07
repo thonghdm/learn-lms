@@ -1,5 +1,265 @@
-import { AdminModuleRoadmap } from '@/components/admin/shared/AdminModuleRoadmap';
-
-export default function EmailLogsRoadmapPage() {
-  return <AdminModuleRoadmap moduleKey='email-logs' phase={6} />;
+"use client";
+import { useState } from "react";
+import { isAxiosError } from "axios";
+import { toast } from "sonner";
+import { AdminPageHeader } from "@/components/admin/admin-ui";
+import {
+  EnterprisePagination,
+  EnterpriseSelect,
+  EnterpriseState,
+} from "@/components/admin/shared/EnterpriseUI";
+import {
+  Metric,
+  ExportButton,
+  type CopyKey,
+} from "@/components/admin/overview/OverviewPrimitives";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { useAdminResource } from "@/hooks/useAdminResource";
+import { useLocale } from "@/lib/i18n/use-locale";
+import { enterpriseError } from "@/lib/admin-enterprise";
+import api from "@/lib/api";
+import type { EmailLogsResponse, EmailLog } from "@/types/admin-overview-logs";
+const initial = {
+  startDate: "",
+  endDate: "",
+  kind: "",
+  status: "",
+  deliveryStatus: "",
+  recipient: "",
+};
+export default function AdminEmailLogsPage() {
+  const { t, intlTag } = useLocale(),
+    d = t.overviewLogs;
+  const [draft, setDraft] = useState(initial),
+    [filters, setFilters] = useState(initial);
+  const [page, setPage] = useState(1),
+    [pageSize, setSize] = useState(20),
+    [busy, setBusy] = useState<string | null>(null);
+  const filterParams = new URLSearchParams(filters);
+  for (const [key, value] of [...filterParams])
+    if (!value) filterParams.delete(key);
+  const params = new URLSearchParams(filterParams);
+  params.set("page", String(page));
+  params.set("pageSize", String(pageSize));
+  const resource = useAdminResource<EmailLogsResponse>(
+    "/admin/email-logs?" + params.toString(),
+  );
+  async function retry(row: EmailLog) {
+    if (busy) return;
+    setBusy(row.id);
+    try {
+      await api.post(
+        "/admin/email-logs/" + encodeURIComponent(row.id) + "/retry",
+      );
+      toast.success(d.retrySuccess);
+      resource.reload();
+    } catch (e) {
+      toast.error(
+        isAxiosError(e) && e.response?.status === 409
+          ? d.retryConflict
+          : enterpriseError(e, t),
+      );
+      resource.reload();
+    } finally {
+      setBusy(null);
+    }
+  }
+  const update = (key: keyof typeof initial, v: string) =>
+    setDraft((old) => ({ ...old, [key]: v }));
+  return (
+    <div className="space-y-5">
+      <AdminPageHeader
+        title={d.emailTitle}
+        action={
+          <div className="flex gap-2">
+            <Button variant="outline" onClick={resource.reload}>
+              {d.refresh}
+            </Button>
+            <ExportButton
+              url={"/admin/email-logs/export.csv?" + filterParams.toString()}
+              filename="email-logs.csv"
+            />
+          </div>
+        }
+      />
+      <p className="rounded-lg border border-primary/25 bg-primary/5 p-4 text-sm leading-6">
+        {d.emailHint}
+      </p>
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          setPage(1);
+          setFilters({ ...draft });
+        }}
+        className="surface grid gap-4 p-5 sm:grid-cols-2 lg:grid-cols-3"
+      >
+        {(["startDate", "endDate", "kind", "recipient"] as const).map((key) => (
+          <div className="space-y-2" key={key}>
+            <Label htmlFor={"email-" + key}>{d[key]}</Label>
+            <Input
+              id={"email-" + key}
+              type={key.endsWith("Date") ? "date" : "text"}
+              max={key === "startDate" ? draft.endDate || undefined : undefined}
+              min={key === "endDate" ? draft.startDate || undefined : undefined}
+              value={draft[key]}
+              onChange={(e) => update(key, e.target.value)}
+            />
+          </div>
+        ))}
+        {(["status", "deliveryStatus"] as const).map((key) => (
+          <div className="space-y-2" key={key}>
+            <Label htmlFor={"email-" + key}>{d[key]}</Label>
+            <EnterpriseSelect
+              id={"email-" + key}
+              aria-label={d[key]}
+              value={draft[key] || "ALL"}
+              onValueChange={(v) => update(key, v === "ALL" ? "" : v)}
+              options={[
+                { value: "ALL", label: d.all },
+                ...(key === "status"
+                  ? [
+                      "pending",
+                      "sending",
+                      "sent",
+                      "failed",
+                      "cancelled",
+                      "disabled",
+                    ]
+                  : ["delivered", "bounced", "complained"]
+                ).map((v) => ({ value: v, label: d[v as CopyKey] })),
+              ]}
+            />
+          </div>
+        ))}
+        <div className="flex gap-2 sm:col-span-2 lg:col-span-3">
+          <Button type="submit">{d.apply}</Button>
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => {
+              setDraft(initial);
+              setFilters(initial);
+              setPage(1);
+            }}
+          >
+            {d.clear}
+          </Button>
+        </div>
+      </form>
+      <EnterpriseState
+        loading={resource.loading}
+        error={resource.error}
+        retry={resource.reload}
+      >
+        {resource.data && (
+          <>
+            <dl className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+              {(["sent", "failed", "delivered", "bounced"] as const).map(
+                (k) => (
+                  <Metric
+                    key={k}
+                    label={d[k]}
+                    value={resource.data!.summary[k]}
+                  />
+                ),
+              )}
+            </dl>
+            <div className="surface overflow-x-auto p-4">
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    {(
+                      [
+                        "recipient",
+                        "subject",
+                        "kind",
+                        "status",
+                        "deliveryStatus",
+                        "smtpResponse",
+                        "attempts",
+                        "createdAt",
+                        "retry",
+                      ] as const
+                    ).map((k) => (
+                      <TableHead key={k} className="whitespace-nowrap">
+                        {d[k]}
+                      </TableHead>
+                    ))}
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {resource.data.items.map((row) => (
+                    <TableRow key={row.id}>
+                      <TableCell>{row.recipient}</TableCell>
+                      <TableCell className="min-w-40">{row.subject}</TableCell>
+                      <TableCell>{row.kind}</TableCell>
+                      <TableCell>
+                        <Badge variant="outline">
+                          {d[row.emailStatus] ?? d.unknown}
+                        </Badge>
+                      </TableCell>
+                      <TableCell>
+                        <Badge variant="outline">
+                          {row.deliveryStatus
+                            ? d[row.deliveryStatus]
+                            : d.unknown}
+                        </Badge>
+                      </TableCell>
+                      <TableCell className="max-w-80 whitespace-pre-wrap break-words">
+                        {row.smtpResponse || row.lastError || d.unknown}
+                      </TableCell>
+                      <TableCell>{row.attempts}</TableCell>
+                      <TableCell className="whitespace-nowrap">
+                        {new Date(row.createdAt).toLocaleString(intlTag)}
+                      </TableCell>
+                      <TableCell>
+                        {["failed", "cancelled"].includes(row.emailStatus) && (
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            disabled={busy !== null}
+                            aria-busy={busy === row.id}
+                            onClick={() => void retry(row)}
+                          >
+                            {d.retry}
+                          </Button>
+                        )}
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+              {!resource.data.items.length && (
+                <p
+                  role="status"
+                  className="py-8 text-center text-muted-foreground"
+                >
+                  {d.noData}
+                </p>
+              )}
+              <EnterprisePagination
+                pagination={resource.data.pagination}
+                onPage={setPage}
+                onSize={(v) => {
+                  setSize(v);
+                  setPage(1);
+                }}
+              />
+            </div>
+          </>
+        )}
+      </EnterpriseState>
+    </div>
+  );
 }

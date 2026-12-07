@@ -20,13 +20,17 @@ export default function AdminLayout({
   const pathname = usePathname();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const enterpriseModule = pathname.match(
-    /^\/admin\/(users|org-units|roles|tags|media|courses|programs|assessments|settings|notification-settings|certificates|announcements)(?:\/|$)/,
+    /^\/admin\/(users|org-units|roles|tags|media|courses|programs|assessments|settings|notification-settings|certificates|announcements|audit-logs|email-logs)(?:\/|$)/,
   )?.[1];
   const probeUrl =
-    user && user.role !== "admin" && enterpriseModule
-      ? enterpriseModule === "certificates"
-        ? "/admin/certificates/settings"
-        : `/admin/${enterpriseModule}${["users", "courses"].includes(enterpriseModule) ? "?paginated=true&pageSize=1" : ["org-units", "programs", "assessments", "announcements"].includes(enterpriseModule) ? "?pageSize=1" : ""}`
+    user && user.role !== "admin" && (enterpriseModule || pathname === "/admin")
+      ? pathname === "/admin"
+        ? "/admin/overview/summary"
+        : ["audit-logs", "email-logs"].includes(enterpriseModule ?? "")
+          ? `/admin/${enterpriseModule}?pageSize=1`
+          : enterpriseModule === "certificates"
+            ? "/admin/certificates/settings"
+            : `/admin/${enterpriseModule}${["users", "courses"].includes(enterpriseModule ?? "") ? "?paginated=true&pageSize=1" : ["org-units", "programs", "assessments", "announcements"].includes(enterpriseModule ?? "") ? "?pageSize=1" : ""}`
       : null;
   const access = useAdminResource<unknown>(probeUrl);
   const allowed =
