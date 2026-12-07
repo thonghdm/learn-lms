@@ -37,3 +37,7 @@ lerna-debug.log*
 #DB
 dev.db
 dev.db.backup-*
+
+# Admin email-log API source
+!src/admin/logs/
+!src/admin/logs/*.ts

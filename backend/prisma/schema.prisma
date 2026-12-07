@@ -300,6 +300,7 @@ model Enrollment {
 }
 
 model VideoProgress {
+  viewCount Int @default(1)
   id         String   @id @default(uuid())
   userId     String
   lessonId   String
@@ -451,6 +452,9 @@ model Certificate {
 }
 
 model Notification {
+  smtpResponse String?
+  deliveryStatus String?
+  @@index([organizationId, createdAt])
   id String @id @default(uuid())
   organizationId String
   organization Organization @relation(fields: [organizationId], references: [id])

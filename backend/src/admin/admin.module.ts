@@ -1,3 +1,8 @@
+import { AdminLogsService } from './logs/admin-logs.service';
+import { AdminLogsController } from './logs/admin-logs.controller';
+import { ReportDataService } from './overview/report-data.service';
+import { AdminOverviewService } from './overview/admin-overview.service';
+import { AdminOverviewController } from './overview/admin-overview.controller';
 import { AnnouncementsService } from './announcements/announcements.service';
 import { CertificatesAdminService } from './certificates/certificates-admin.service';
 import { TemplatesService } from './certificates/templates.service';
@@ -57,6 +62,8 @@ import { MediaCleanupWorker } from './media/media-cleanup.worker';
     AiModule,
   ],
   controllers: [
+    AdminOverviewController,
+    AdminLogsController,
     SiteSettingsController,
     PublicSiteSettingsController,
     NotificationSettingsController,
@@ -77,6 +84,9 @@ import { MediaCleanupWorker } from './media/media-cleanup.worker';
     MediaAssetsController,
   ],
   providers: [
+    AdminOverviewService,
+    ReportDataService,
+    AdminLogsService,
     SiteSettingsService,
     NotificationSettingsService,
     TemplatesService,

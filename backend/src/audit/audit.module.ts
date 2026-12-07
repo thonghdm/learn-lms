@@ -1,3 +1,5 @@
+import { RbacService } from '../rbac/rbac.service';
+import { PermissionsGuard } from '../rbac/permissions.guard';
 import { Global, Module } from '@nestjs/common';
 import { PrismaModule } from '../prisma/prisma.module';
 import { AuditController } from './audit.controller';
@@ -8,7 +10,7 @@ import { AuditService } from './audit.service';
 @Module({
   imports: [PrismaModule],
   controllers: [AuditController],
-  providers: [AuditService, AuditInterceptor],
+  providers: [AuditService, AuditInterceptor, RbacService, PermissionsGuard],
   exports: [AuditService, AuditInterceptor],
 })
 export class AuditModule {}

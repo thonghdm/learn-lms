@@ -1,7 +1,7 @@
 import { Controller, Get, Header, Query, UseGuards } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
-import Roles from '../auth/decorators/roles.decorator';
-import RolesGuard from '../auth/guards/roles.guard';
+import { RequirePermission } from '../rbac/permissions.decorator';
+import { PermissionsGuard } from '../rbac/permissions.guard';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { AuditService } from './audit.service';
 import { AuditLogsQueryDto } from './dto/audit-logs-query.dto';
@@ -9,8 +9,8 @@ import { AuditLogsQueryDto } from './dto/audit-logs-query.dto';
 @ApiTags('Admin Audit Logs')
 @ApiBearerAuth()
 @Controller('admin/audit-logs')
-@UseGuards(JwtAuthGuard, RolesGuard)
-@Roles('admin')
+@UseGuards(JwtAuthGuard, PermissionsGuard)
+@RequirePermission('audit_log', 'view')
 export class AuditController {
   constructor(private readonly auditService: AuditService) {}
 

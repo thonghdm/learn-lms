@@ -1,3 +1,4 @@
+import { sanitizeSmtpResponse } from './smtp-response';
 import { Injectable, Logger, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Prisma, Notification } from '@prisma/client';
@@ -83,8 +84,8 @@ export class NotificationsService implements OnModuleInit, OnModuleDestroy {
             this.transport = nodemailer.createTransport({ host: this.config.get('SMTP_HOST'), port, secure: port === 465, requireTLS: this.config.get('SMTP_REQUIRE_TLS') !== 'false', auth: this.config.get('SMTP_USER') ? { user: this.config.get('SMTP_USER'), pass: this.config.get('SMTP_PASSWORD') } : undefined, connectionTimeout: 10000, greetingTimeout: 10000, socketTimeout: 15000, disableFileAccess: true, disableUrlAccess: true });
             await this.transport.verify();
           }
-          await this.transport.sendMail({ from: this.config.get('SMTP_FROM'), to: row.recipient, subject: row.subject, text: row.message, messageId: `<${row.id}@lets-learn.notifications>` });
-          await this.db.notification.update({ where: { id: row.id }, data: { emailStatus: 'sent', lockedAt: null, lastError: null } });
+          const info = await this.transport.sendMail({ from: this.config.get('SMTP_FROM'), to: row.recipient, subject: row.subject, text: row.message, messageId: `<${row.id}@lets-learn.notifications>` });
+          await this.db.notification.update({ where: { id: row.id }, data: { emailStatus: 'sent', lockedAt: null, lastError: null, smtpResponse: sanitizeSmtpResponse(info.response, [this.config.get('SMTP_PASSWORD'), this.config.get('SMTP_USER')]), deliveryStatus: 'delivered' } });
         } catch (error) {
           this.transport = undefined;
           const attempts = row.attempts + 1;
