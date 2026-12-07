@@ -143,6 +143,7 @@ model Course {
   createdAt      DateTime        @default(now())
   updatedAt      DateTime        @updatedAt
   lessons        Lesson[]
+  assessmentLinks CourseAssessmentLink[]
   enrollments    Enrollment[]
   videoProgress  VideoProgress[]
 
@@ -150,6 +151,7 @@ model Course {
 }
 
 model Lesson {
+  assessmentLinks CourseAssessmentLink[]
   description String?
   minReadMinutes Int @default(0)
   videoCompletionPercent Int @default(100)
@@ -501,6 +503,7 @@ model AuditLog {
 }
 
 model Tag {
+  questionTags QuestionTag[]
   id String @id @default(uuid())
   nameI18n Json
   courseTags CourseTag[]
@@ -555,4 +558,120 @@ model MediaAsset {
   @@index([folderId, createdAt])
   @@index([category])
   @@index([scheduledDeleteAt])
+}
+enum QuestionType {
+  SINGLE_CHOICE
+  MULTIPLE_CHOICE
+  BOOLEAN
+}
+enum AssessmentVisibility {
+  PUBLIC
+  ASSIGNED_ONLY
+}
+enum AnswerRevealRule {
+  ALWAYS
+  AFTER_PASS
+  AFTER_PERFECT
+  NEVER
+}
+enum AssessmentPlacement {
+  PRE_COURSE
+  CHAPTER
+  POST_COURSE
+}
+model Question {
+  id String @id @default(uuid())
+  type QuestionType
+  prompt String
+  optionsJson Json
+  correctIndicesJson Json
+  explanation String?
+  language String @default("vi")
+  createdById String?
+  questionTags QuestionTag[]
+  assessmentQuestions AssessmentQuestion[]
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  @@index([language, type])
+}
+model QuestionTag {
+  questionId String
+  tagId String
+  question Question @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  tag Tag @relation(fields: [tagId], references: [id], onDelete: Cascade)
+  @@id([questionId, tagId])
+  @@index([tagId])
+}
+model Assessment {
+  id String @id @default(uuid())
+  title String
+  description String?
+  language String @default("vi")
+  status CourseStatus @default(DRAFT)
+  visibility AssessmentVisibility @default(PUBLIC)
+  timeLimitEnabled Boolean @default(false)
+  timeLimitMinutes Int?
+  graded Boolean @default(true)
+  passScore Float @default(60)
+  answerRevealRule AnswerRevealRule @default(AFTER_PASS)
+  allowRetake Boolean @default(true)
+  createdById String?
+  questions AssessmentQuestion[]
+  courseLinks CourseAssessmentLink[]
+  assignments AssessmentAssignment[]
+  attempts AssessmentAttempt[]
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  @@index([status, createdAt])
+}
+model AssessmentQuestion {
+  assessmentId String
+  questionId String
+  assessment Assessment @relation(fields: [assessmentId], references: [id], onDelete: Cascade)
+  question Question @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  points Float @default(10)
+  order Int @default(0)
+  @@id([assessmentId, questionId])
+  @@index([questionId])
+}
+model CourseAssessmentLink {
+  id String @id @default(uuid())
+  assessmentId String
+  courseId String
+  chapterId String?
+  placement AssessmentPlacement
+  order Int @default(0)
+  createdAt DateTime @default(now())
+  assessment Assessment @relation(fields: [assessmentId], references: [id], onDelete: Cascade)
+  course Course @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  chapter Lesson? @relation(fields: [chapterId], references: [id], onDelete: Cascade)
+  @@index([assessmentId])
+  @@index([courseId])
+  @@index([chapterId])
+}
+model AssessmentAssignment {
+  id String @id @default(uuid())
+  assessmentId String
+  assessment Assessment @relation(fields: [assessmentId], references: [id], onDelete: Cascade)
+  targetType AssignmentTargetType
+  orgUnitIds Json @default("[]")
+  roleIds Json @default("[]")
+  userIds Json @default("[]")
+  dueAt DateTime?
+  note String?
+  createdById String?
+  createdAt DateTime @default(now())
+  @@index([assessmentId])
+}
+model AssessmentAttempt {
+  id String @id @default(uuid())
+  assessmentId String
+  assessment Assessment @relation(fields: [assessmentId], references: [id], onDelete: Restrict)
+  userId String
+  answersJson Json
+  score Float
+  maxScore Float
+  passed Boolean
+  submittedAt DateTime @default(now())
+  @@index([assessmentId, userId])
 }

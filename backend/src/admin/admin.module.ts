@@ -1,3 +1,7 @@
+import { AiModule } from '../ai/ai.module';
+import { AssessmentsModule } from './assessments/assessments.module';
+import { AiWizardController } from './courses/ai-wizard.controller';
+import { AiCourseWizardService } from '../ai/ai-course-wizard.service';
 import { CourseBuilderController } from './courses/course-builder.controller';
 import { CourseBuilderService } from './courses/course-builder.service';
 import { ProgramsController } from './programs/programs.controller';
@@ -31,8 +35,15 @@ import { MediaFoldersService } from './media/media-folders.service';
 import { MediaCleanupWorker } from './media/media-cleanup.worker';
 
 @Module({
-  imports: [PrismaModule, AuthModule, MediaStorageModule],
+  imports: [
+    PrismaModule,
+    AuthModule,
+    MediaStorageModule,
+    AssessmentsModule,
+    AiModule,
+  ],
   controllers: [
+    AiWizardController,
     CourseBuilderController,
     ProgramsController,
     AssignmentsController,
@@ -45,6 +56,7 @@ import { MediaCleanupWorker } from './media/media-cleanup.worker';
     MediaAssetsController,
   ],
   providers: [
+    AiCourseWizardService,
     CourseBuilderService,
     ProgramsService,
     AssignmentsService,

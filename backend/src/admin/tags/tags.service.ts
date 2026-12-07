@@ -5,12 +5,22 @@ import { Db, RbacService } from '../../rbac/rbac.service';
 import { validateName } from '../roles/roles.service';
 import { TagsQueryDto } from './dto/tag.dto';
 
-const usage = { _count: { select: { courseTags: true } } } as const;
+const usage = {
+  _count: { select: { courseTags: true, questionTags: true } },
+} as const;
 const normalize = (name: string) =>
   name.normalize('NFKC').trim().replace(/\s+/g, ' ').toLowerCase();
-const serialize = <T extends { _count: { courseTags: number } }>(tag: T) => {
+const serialize = <
+  T extends { _count: { courseTags: number; questionTags: number } },
+>(
+  tag: T,
+) => {
   const { _count, ...fields } = tag;
-  return { ...fields, courseCount: _count.courseTags, questionCount: 0 };
+  return {
+    ...fields,
+    courseCount: _count.courseTags,
+    questionCount: _count.questionTags,
+  };
 };
 
 @Injectable()

@@ -7,6 +7,7 @@ import {
 import { ConfigService } from '@nestjs/config';
 import { randomUUID } from 'node:crypto';
 import { constants } from 'node:fs';
+import { createReadStream } from 'node:fs';
 import {
   copyFile,
   lstat,
@@ -149,5 +150,49 @@ export class MediaFilesService {
   }
   signedUrl(key: string) {
     return this.b2.signGetObject(key, 3600);
+  }
+  async readUtf8Text(file: StoredAssetFile, maxChars: number): Promise<string> {
+    // Read at most four UTF-8 bytes per requested character, even for large objects.
+    const maxBytes = Math.max(0, maxChars) * 4;
+    if (!maxBytes) return '';
+    let stream: AsyncIterable<Uint8Array>;
+    let cancel: (() => void) | undefined;
+    if (file.storageDriver === 'local') {
+      const input = createReadStream(await this.localFile(file.storageKey), {
+        start: 0,
+        end: maxBytes - 1,
+      });
+      stream = input;
+      cancel = () => input.destroy();
+    } else if (file.storageDriver === 'b2') {
+      const { url } = await this.signedUrl(file.storageKey);
+      const response = await fetch(url, {
+        signal: AbortSignal.timeout(30000),
+        headers: { Range: `bytes=0-${maxBytes - 1}` },
+      });
+      if (!response.ok || !response.body)
+        throw new ServiceUnavailableException('Cannot read source object');
+      stream = response.body;
+    } else throw new BadRequestException('Unsupported storage driver');
+    const decoder = new TextDecoder('utf-8', { fatal: true });
+    let text = '',
+      bytes = 0;
+    try {
+      for await (const chunk of stream) {
+        const bounded = chunk.subarray(0, maxBytes - bytes);
+        bytes += bounded.length;
+        text += decoder.decode(bounded, { stream: true });
+        if (text.includes('\0')) return '';
+        if (text.length >= maxChars || bytes >= maxBytes)
+          return text.slice(0, maxChars);
+      }
+      text += decoder.decode();
+      return text.includes('\0') ? '' : text.slice(0, maxChars);
+    } catch (error) {
+      if (error instanceof TypeError) return ''; // Invalid UTF-8: binary input.
+      throw error;
+    } finally {
+      cancel?.();
+    }
   }
 }
