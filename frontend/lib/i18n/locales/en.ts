@@ -1615,6 +1615,9 @@ export const en: Messages = {
         numberedList: "Numbered list",
         quote: "Blockquote",
         link: "Insert link",
+        undo: "Undo",
+        redo: "Redo",
+        clearFormat: "Clear formatting",
       },
       linkPrompt: "Enter link URL (https://...)",
       safeHtmlHint:

@@ -1,6 +1,6 @@
 'use client';
 import { Checkbox } from '@/components/ui/checkbox';
-import { Label } from '@/components/ui/label';
+import { AdminTextarea } from '@/components/admin/shared/AdminTextarea';
 import { EnterpriseSelect, TextField, ToggleField } from '@/components/admin/shared/EnterpriseUI';
 import { resolveMultiLang } from '@/components/admin/shared/MultiLangInput';
 import { useLocale } from '@/lib/i18n/use-locale';
@@ -105,17 +105,14 @@ export function UserBasicFields({
           onChange={next => change('active', next)}
         />
       </div>
-      <div className='space-y-2'>
-        <Label htmlFor='user-notes'>{d.notes}</Label>
-        <textarea
-          id='user-notes'
-          value={value.notes}
-          rows={3}
-          maxLength={10000}
-          onChange={e => change('notes', e.target.value)}
-          className='w-full rounded-lg border bg-background p-3 text-sm focus-visible:outline-2 focus-visible:outline-primary'
-        />
-      </div>
+      <AdminTextarea
+        id='user-notes'
+        label={d.notes}
+        value={value.notes}
+        rows={3}
+        maxLength={10000}
+        onChange={e => change('notes', e.target.value)}
+      />
     </div>
   );
 }

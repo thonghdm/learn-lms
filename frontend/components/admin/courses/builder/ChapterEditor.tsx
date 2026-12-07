@@ -8,6 +8,7 @@ import { TextField } from "@/components/admin/shared/EnterpriseUI";
 import type { Chapter, ChapterPayload } from "@/types/admin-course-builder";
 import { ChapterMediaFields } from "./ChapterMediaFields";
 import { GlossaryEditor } from "./GlossaryEditor";
+import { AdminRichTextEditor } from "@/components/admin/shared/AdminRichTextEditor";
 import { FormActions, panelClass, TextAreaField } from "./BuilderUI";
 export function ChapterEditor({
   courseId,
@@ -140,11 +141,13 @@ export function ChapterEditor({
             );
           }}
         />
-        <TextAreaField
+        <AdminRichTextEditor
+          id="chapter-content"
           label={b.content}
-          rows={12}
+          disabled={busy}
+          editorClassName="min-h-48 max-h-96"
           value={value.content}
-          onChange={(e) => set("content", e.target.value)}
+          onChange={(html) => set("content", html)}
         />
         <FormActions busy={busy} />
       </fieldset>

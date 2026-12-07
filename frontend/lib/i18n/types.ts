@@ -1701,6 +1701,9 @@ export interface AnnouncementsAdminMessages {
       numberedList: string;
       quote: string;
       link: string;
+      undo: string;
+      redo: string;
+      clearFormat: string;
     };
     linkPrompt: string;
     safeHtmlHint: string;

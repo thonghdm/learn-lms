@@ -2,6 +2,7 @@
 import { useAdminResource } from "@/hooks/useAdminResource";
 import { useLocale } from "@/lib/i18n/use-locale";
 import { enterpriseError } from "@/lib/admin-enterprise";
+import { stripHtmlToText } from "@/lib/html-text";
 
 import Link from "next/link";
 import {
@@ -114,7 +115,8 @@ export function CourseQuickViewDrawer({
                   {dict.drawer.descriptionHeading}
                 </h3>
                 <p className="whitespace-pre-line text-sm leading-relaxed text-foreground/90">
-                  {active.description || dict.drawer.noDescription}
+                  {stripHtmlToText(active.description) ||
+                    dict.drawer.noDescription}
                 </p>
               </section>
 

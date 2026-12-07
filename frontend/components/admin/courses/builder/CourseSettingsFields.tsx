@@ -3,6 +3,7 @@ import { useId, useState } from "react";
 import { X } from "lucide-react";
 import { toast } from "sonner";
 import { CourseCoverInput } from "@/components/admin/media/CourseCoverInput";
+import { AdminRichTextEditor } from "@/components/admin/shared/AdminRichTextEditor";
 import {
   EnterpriseSelect,
   TextField,
@@ -27,7 +28,6 @@ import type {
   SurveyTemplate,
 } from "@/types/admin-settings";
 import type { Tag } from "@/types/admin-tags-media";
-import { TextAreaField } from "./BuilderUI";
 
 const DEFAULT_TEMPLATE_VALUE = "__ORG_DEFAULT__";
 
@@ -129,13 +129,13 @@ export function CourseSettingsFields({
         onChange={(e) => set("title", e.target.value)}
       />
 
-      <TextAreaField
+      <AdminRichTextEditor
+        id={`${id}-description`}
         label={fields.description}
         required
-        rows={4}
         placeholder={fields.descriptionPlaceholder}
         value={value.description}
-        onChange={(e) => set("description", e.target.value)}
+        onChange={(html) => set("description", html)}
       />
 
       {!creation ? (

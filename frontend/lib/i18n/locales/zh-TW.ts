@@ -1538,6 +1538,9 @@ export const zhTW: Messages = {
         numberedList: "編號清單",
         quote: "引用",
         link: "插入連結",
+        undo: "復原",
+        redo: "重做",
+        clearFormat: "清除格式",
       },
       linkPrompt: "請輸入網址（https://...）",
       safeHtmlHint:

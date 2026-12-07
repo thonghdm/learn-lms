@@ -7,6 +7,7 @@ import { Spinner } from "@/components/ui/spinner";
 import api from "@/lib/api";
 import { settingsFor, hasUnsavedChanges } from "@/lib/admin-course-builder";
 import { IMAGE_URL_REGEX } from "@/lib/admin-media";
+import { stripHtmlToText } from "@/lib/html-text";
 import { useLocale } from "@/lib/i18n/use-locale";
 import { useBuilderMutation, useDirtyForm } from "@/hooks/useCourseBuilder";
 import type { CourseBuilderDetail } from "@/types/admin-course-builder";
@@ -35,6 +36,10 @@ export function BasicSettingsTab({
       className="mx-auto max-w-3xl space-y-6 rounded-2xl border bg-card p-6 shadow-xs sm:p-8"
       onSubmit={async (e) => {
         e.preventDefault();
+        if (!value.title.trim() || !stripHtmlToText(value.description)) {
+          toast.error(t.common.admin.required);
+          return;
+        }
         if (value.imageUrl && !IMAGE_URL_REGEX.test(value.imageUrl)) {
           toast.error(t.courses.modal.validation.imageUrlInvalid);
           return;

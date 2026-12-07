@@ -1,11 +1,14 @@
 "use client";
-import { useId, useState, type ComponentProps, type ReactNode } from "react";
+import { useId, useState, type ReactNode } from "react";
 import { ArrowDown, ArrowUp } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/textarea";
 import { Checkbox } from "@/components/ui/checkbox";
+import {
+  AdminTextarea,
+  type AdminTextareaProps,
+} from "@/components/admin/shared/AdminTextarea";
 import { EnterpriseState } from "@/components/admin/shared/EnterpriseUI";
 import { useLocale } from "@/lib/i18n/use-locale";
 export const panelClass = "rounded-xl border bg-card p-4 sm:p-6";
@@ -13,17 +16,8 @@ export const tabListClass =
   "h-auto w-full justify-start overflow-x-auto rounded-none border-b bg-transparent p-0";
 export const tabTriggerClass =
   "flex-none rounded-none border-0 border-b-2 border-transparent px-4 py-3 text-muted-foreground data-[state=active]:border-primary data-[state=active]:bg-transparent data-[state=active]:text-primary data-[state=active]:shadow-none dark:data-[state=active]:bg-transparent";
-export function TextAreaField({
-  label,
-  ...props
-}: ComponentProps<typeof Textarea> & { label: string }) {
-  const id = useId();
-  return (
-    <div className="space-y-2">
-      <Label htmlFor={id}>{label}</Label>
-      <Textarea id={id} {...props} />
-    </div>
-  );
+export function TextAreaField(props: AdminTextareaProps) {
+  return <AdminTextarea {...props} />;
 }
 export function FormActions({
   busy,

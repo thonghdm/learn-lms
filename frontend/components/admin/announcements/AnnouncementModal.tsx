@@ -1,16 +1,6 @@
 "use client";
-import { useId, useRef, useState } from "react";
-import {
-  Bold,
-  Heading2,
-  Italic,
-  Link2,
-  List,
-  ListOrdered,
-  Quote,
-  Send,
-  Underline,
-} from "lucide-react";
+import { useId, useState } from "react";
+import { Send } from "lucide-react";
 import { isAxiosError } from "axios";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -22,16 +12,15 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { Spinner } from "@/components/ui/spinner";
-import { Textarea } from "@/components/ui/textarea";
 import {
   AssignmentTargetsPicker,
   type AssignmentTargetsSelection,
 } from "@/components/admin/courses/AssignmentTargetsPicker";
+import { AdminRichTextEditor } from "@/components/admin/shared/AdminRichTextEditor";
 import { TextField } from "@/components/admin/shared/EnterpriseUI";
 import { enterpriseError } from "@/lib/admin-enterprise";
+import { stripHtmlToText } from "@/lib/html-text";
 import api from "@/lib/api";
 import { useLocale } from "@/lib/i18n/use-locale";
 import {
@@ -40,13 +29,6 @@ import {
   type AnnouncementPayload,
   type AnnouncementTargetType,
 } from "@/types/admin-settings";
-
-function safeHref(raw: string): string | null {
-  const trimmed = raw.trim();
-  if (!trimmed) return null;
-  if (/^https?:\/\/[^\s<>"]+$/i.test(trimmed)) return trimmed;
-  return null;
-}
 
 export function AnnouncementModal({
   announcement,
@@ -57,11 +39,10 @@ export function AnnouncementModal({
   onClose: () => void;
   onSaved: () => void;
 }) {
-  const { t, intlTag } = useLocale();
+  const { t } = useLocale();
   const a = t.announcementsAdmin;
   const m = a.modal;
   const id = useId();
-  const contentRef = useRef<HTMLTextAreaElement>(null);
 
   const [title, setTitle] = useState(announcement?.title ?? "");
   const [contentHtml, setContentHtml] = useState(
@@ -82,53 +63,17 @@ export function AnnouncementModal({
       ? announcement.targetUserIds
       : [],
   });
-  const [linkOpen, setLinkOpen] = useState(false);
-  const [linkUrl, setLinkUrl] = useState("");
   const [busyMode, setBusyMode] = useState<"draft" | "publish" | null>(null);
 
   const busy = busyMode !== null;
-  const formatNum = (n: number) => new Intl.NumberFormat(intlTag).format(n);
-
-  const wrapSelection = (before: string, after: string) => {
-    const el = contentRef.current;
-    if (!el) {
-      setContentHtml((prev) =>
-        `${prev}${before}${after}`.slice(0, ANNOUNCEMENT_MAX_HTML),
-      );
-      return;
-    }
-    const start = el.selectionStart ?? contentHtml.length;
-    const end = el.selectionEnd ?? contentHtml.length;
-    const selected = contentHtml.slice(start, end);
-    const next = `${contentHtml.slice(0, start)}${before}${selected}${after}${contentHtml.slice(end)}`.slice(
-      0,
-      ANNOUNCEMENT_MAX_HTML,
-    );
-    setContentHtml(next);
-    requestAnimationFrame(() => {
-      el.focus();
-      const cursor = Math.min(
-        next.length,
-        start + before.length + selected.length,
-      );
-      el.setSelectionRange(cursor, cursor);
-    });
-  };
-
-  const insertLink = () => {
-    const href = safeHref(linkUrl);
-    if (!href) {
-      toast.error(t.common.admin.invalid);
-      return;
-    }
-    wrapSelection(`<a href="${href}">`, "</a>");
-    setLinkUrl("");
-    setLinkOpen(false);
-  };
 
   const submit = async (publishNow: boolean) => {
-    if (!title.trim() || !contentHtml.trim()) {
+    if (!title.trim() || !stripHtmlToText(contentHtml)) {
       toast.error(t.common.admin.required);
+      return;
+    }
+    if (contentHtml.length > ANNOUNCEMENT_MAX_HTML) {
+      toast.error(t.common.admin.invalid);
       return;
     }
     if (
@@ -171,51 +116,6 @@ export function AnnouncementModal({
     }
   };
 
-  const toolbarButtons = [
-    {
-      label: m.toolbar.bold,
-      Icon: Bold,
-      before: "<strong>",
-      after: "</strong>",
-    },
-    {
-      label: m.toolbar.italic,
-      Icon: Italic,
-      before: "<em>",
-      after: "</em>",
-    },
-    {
-      label: m.toolbar.underline,
-      Icon: Underline,
-      before: "<u>",
-      after: "</u>",
-    },
-    {
-      label: m.toolbar.heading,
-      Icon: Heading2,
-      before: "<h2>",
-      after: "</h2>",
-    },
-    {
-      label: m.toolbar.bulletList,
-      Icon: List,
-      before: "<ul>\n  <li>",
-      after: "</li>\n</ul>",
-    },
-    {
-      label: m.toolbar.numberedList,
-      Icon: ListOrdered,
-      before: "<ol>\n  <li>",
-      after: "</li>\n</ol>",
-    },
-    {
-      label: m.toolbar.quote,
-      Icon: Quote,
-      before: "<blockquote>",
-      after: "</blockquote>",
-    },
-  ];
-
   return (
     <Dialog open onOpenChange={(open) => !open && !busy && onClose()}>
       <DialogContent
@@ -240,88 +140,19 @@ export function AnnouncementModal({
             onChange={(e) => setTitle(e.target.value)}
           />
 
-          <div className="space-y-2">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <Label htmlFor={`${id}-content`}>{m.contentLabel}</Label>
-              <span className="text-xs tabular-nums text-muted-foreground">
-                {m.charCounter(
-                  formatNum(contentHtml.length),
-                  formatNum(ANNOUNCEMENT_MAX_HTML),
-                )}
-              </span>
-            </div>
-
-            <div className="overflow-hidden rounded-xl border bg-card">
-              <div
-                role="toolbar"
-                aria-label={m.contentLabel}
-                className="flex flex-wrap items-center gap-1 border-b bg-muted/40 p-1.5"
-              >
-                {toolbarButtons.map(({ label, Icon, before, after }) => (
-                  <Button
-                    key={label}
-                    type="button"
-                    size="icon-sm"
-                    variant="ghost"
-                    aria-label={label}
-                    title={label}
-                    onClick={() => wrapSelection(before, after)}
-                  >
-                    <Icon aria-hidden="true" className="size-4" />
-                  </Button>
-                ))}
-                <Button
-                  type="button"
-                  size="icon-sm"
-                  variant={linkOpen ? "secondary" : "ghost"}
-                  aria-label={m.toolbar.link}
-                  title={m.toolbar.link}
-                  onClick={() => setLinkOpen((prev) => !prev)}
-                >
-                  <Link2 aria-hidden="true" className="size-4" />
-                </Button>
-              </div>
-
-              {linkOpen ? (
-                <div className="flex flex-wrap items-center gap-2 border-b bg-muted/20 px-3 py-2">
-                  <Input
-                    type="url"
-                    className="min-w-48 flex-1"
-                    aria-label={m.linkPrompt}
-                    placeholder={m.linkPrompt}
-                    value={linkUrl}
-                    onChange={(e) => setLinkUrl(e.target.value)}
-                    onKeyDown={(e) => {
-                      if (e.key === "Enter") {
-                        e.preventDefault();
-                        insertLink();
-                      }
-                    }}
-                  />
-                  <Button type="button" size="sm" onClick={insertLink}>
-                    {t.common.admin.confirm}
-                  </Button>
-                </div>
-              ) : null}
-
-              <Textarea
-                ref={contentRef}
-                id={`${id}-content`}
-                rows={8}
-                maxLength={ANNOUNCEMENT_MAX_HTML}
-                placeholder={m.contentPlaceholder}
-                value={contentHtml}
-                onChange={(e) =>
-                  setContentHtml(
-                    e.target.value.slice(0, ANNOUNCEMENT_MAX_HTML),
-                  )
-                }
-                className="rounded-none border-0 shadow-none focus-visible:ring-0"
-              />
-            </div>
-
-            <p className="text-xs text-muted-foreground">{m.safeHtmlHint}</p>
-          </div>
+          <AdminRichTextEditor
+            id={`${id}-content`}
+            label={m.contentLabel}
+            required
+            disabled={busy}
+            placeholder={m.contentPlaceholder}
+            hint={m.safeHtmlHint}
+            maxLength={ANNOUNCEMENT_MAX_HTML}
+            countMode="html"
+            editorClassName="min-h-44 max-h-72"
+            value={contentHtml}
+            onChange={setContentHtml}
+          />
 
           <div className="space-y-3">
             <p className="text-sm font-medium">{m.audienceLabel}</p>

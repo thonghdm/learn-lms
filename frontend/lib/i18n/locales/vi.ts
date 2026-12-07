@@ -1617,6 +1617,9 @@ export const vi: Messages = {
         numberedList: "Danh sách số",
         quote: "Trích dẫn",
         link: "Chèn liên kết",
+        undo: "Hoàn tác",
+        redo: "Làm lại",
+        clearFormat: "Xóa định dạng",
       },
       linkPrompt: "Nhập đường dẫn URL (https://...)",
       safeHtmlHint:

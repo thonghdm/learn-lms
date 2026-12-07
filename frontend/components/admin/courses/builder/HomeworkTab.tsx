@@ -19,11 +19,11 @@ import type {
   CourseBuilderDetail,
   HomeworkSettings,
 } from "@/types/admin-course-builder";
+import { AdminRichTextEditor } from "@/components/admin/shared/AdminRichTextEditor";
 import {
   FormActions,
   MultiPicker,
   panelClass,
-  TextAreaField,
 } from "./BuilderUI";
 export function HomeworkTab({
   course,
@@ -78,10 +78,12 @@ export function HomeworkTab({
           checked={value.homeworkEnabled}
           onChange={(v) => set("homeworkEnabled", v)}
         />
-        <TextAreaField
+        <AdminRichTextEditor
+          id="homework-prompt"
           label={b.homeworkPrompt}
+          disabled={busy}
           value={value.homeworkPrompt ?? ""}
-          onChange={(e) => set("homeworkPrompt", e.target.value)}
+          onChange={(html) => set("homeworkPrompt", html)}
         />
         <div className="grid gap-4 sm:grid-cols-2">
           <TextField

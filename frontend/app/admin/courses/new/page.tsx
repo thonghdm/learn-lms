@@ -17,6 +17,7 @@ import {
   settingsFor,
 } from "@/lib/admin-course-builder";
 import { IMAGE_URL_REGEX } from "@/lib/admin-media";
+import { stripHtmlToText } from "@/lib/html-text";
 import api from "@/lib/api";
 import { useLocale } from "@/lib/i18n/use-locale";
 import type {
@@ -122,7 +123,7 @@ export default function NewCoursePage() {
             const instructorId = value.instructorId || user?.id || "";
             if (
               !value.title.trim() ||
-              !value.description.trim() ||
+              !stripHtmlToText(value.description) ||
               !instructorId
             ) {
               toast.error(t.common.admin.required);

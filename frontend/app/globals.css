@@ -298,3 +298,53 @@
   --destructive: #ef4444;
   --destructive-soft: #450a0a;
 }
+
+/* Shared TipTap Rich Text Editor typography (Light & Dark semantic tokens) */
+.admin-rich-editor .tiptap {
+  outline: none;
+  font-size: 0.875rem;
+  line-height: 1.65;
+  color: var(--foreground);
+}
+.admin-rich-editor .tiptap > * + * {
+  margin-top: 0.5rem;
+}
+.admin-rich-editor .tiptap p.is-editor-empty:first-child::before {
+  content: attr(data-placeholder);
+  float: left;
+  height: 0;
+  pointer-events: none;
+  color: var(--muted-foreground);
+}
+.admin-rich-editor .tiptap h2 {
+  font-size: 1.125rem;
+  font-weight: 600;
+  line-height: 1.4;
+}
+.admin-rich-editor .tiptap h3 {
+  font-size: 1rem;
+  font-weight: 600;
+  line-height: 1.45;
+}
+.admin-rich-editor .tiptap ul {
+  list-style-type: disc;
+  padding-left: 1.35rem;
+}
+.admin-rich-editor .tiptap ol {
+  list-style-type: decimal;
+  padding-left: 1.35rem;
+}
+.admin-rich-editor .tiptap li + li {
+  margin-top: 0.2rem;
+}
+.admin-rich-editor .tiptap blockquote {
+  border-left: 3px solid var(--primary);
+  padding-left: 0.85rem;
+  color: var(--muted-foreground);
+  font-style: italic;
+}
+.admin-rich-editor .tiptap a {
+  color: var(--primary);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
