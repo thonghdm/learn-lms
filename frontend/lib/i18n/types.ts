@@ -448,6 +448,7 @@ export interface MediaMessages {
 }
 
 export interface Messages {
+  assessments: AssessmentsMessages;
   aiWizard: AiWizardMessages;
   enrollmentRequests: EnrollmentRequestsMessages;
   courseAssignments: CourseAssignmentsMessages;
@@ -838,5 +839,516 @@ export interface AiWizardMessages {
     contentGenerated: string;
     quizGenerated: (count: number) => string;
     created: (title: string) => string;
+  };
+}
+
+export interface AssessmentsMessages {
+  page: {
+    eyebrow: string;
+    title: string;
+    description: string;
+  };
+  tabs: Record<import("@/types/admin-assessments").AssessmentTabKey, string>;
+  visibilities: Record<
+    import("@/types/admin-assessments").AssessmentVisibility,
+    string
+  >;
+  revealRules: Record<
+    import("@/types/admin-assessments").AnswerRevealRule,
+    { label: string; description: string }
+  >;
+  placements: Record<
+    import("@/types/admin-assessments").AssessmentPlacement,
+    string
+  >;
+  questionTypes: Record<
+    import("@/types/admin-assessments").QuestionType,
+    string
+  >;
+  list: {
+    searchPlaceholder: string;
+    allStatuses: string;
+    allVisibilities: string;
+    createButton: string;
+    columns: {
+      title: string;
+      language: string;
+      visibility: string;
+      scoring: string;
+      courses: string;
+      status: string;
+      actions: string;
+    };
+    scoringSummary: (
+      questions: number,
+      totalPoints: string,
+      passScore: string,
+      graded: boolean,
+    ) => string;
+    ungradedLabel: string;
+    linkedCoursesCount: (count: number) => string;
+    deleteTitle: (title: string) => string;
+    deleteHint: string;
+    hasAttemptsError: string;
+  };
+  drawer: {
+    createTitle: string;
+    createDescription: string;
+    editTitle: string;
+    editDescription: string;
+    tabs: {
+      basic: string;
+      questions: string;
+      links: string;
+      assignments: string;
+    };
+    saveRequiredHint: string;
+    basic: {
+      titleLabel: string;
+      titlePlaceholder: string;
+      descriptionLabel: string;
+      descriptionPlaceholder: string;
+      languageLabel: string;
+      timeLimitLabel: string;
+      timeLimitMinutesLabel: string;
+      gradedLabel: string;
+      passScoreLabel: string;
+      passScoreWarning: (totalPoints: string, passScore: string) => string;
+      revealRuleLabel: string;
+      allowRetakeLabel: string;
+      visibilityLabel: string;
+      statusLabel: string;
+      publishBlockedHint: string;
+      saveBasic: string;
+      createAndContinue: string;
+    };
+    questions: {
+      summaryPill: (
+        count: number,
+        totalPoints: string,
+        passScore: string,
+      ) => string;
+      addFromBank: string;
+      pointsLabel: string;
+      removeQuestion: string;
+      emptyTitle: string;
+      emptyDescription: string;
+      saveQuestions: string;
+      pickerTitle: string;
+      pickerDescription: string;
+      pickerSearch: string;
+      pickerSelected: (count: number) => string;
+      pickerAddSelected: (count: number) => string;
+      alreadyAdded: string;
+    };
+    links: {
+      courseLabel: string;
+      placementLabel: string;
+      chapterLabel: string;
+      noChapters: string;
+      addLink: string;
+      linkedHeading: (count: number) => string;
+      removeLink: string;
+      emptyHint: string;
+      duplicateLink: string;
+      chapterRequired: string;
+    };
+    assignments: {
+      heading: (count: number) => string;
+      emptyHint: string;
+      manageButton: string;
+    };
+  };
+  bank: {
+    searchPlaceholder: string;
+    allTypes: string;
+    importCsv: string;
+    addQuestion: string;
+    columns: {
+      prompt: string;
+      type: string;
+      answers: string;
+      language: string;
+      tags: string;
+      usage: string;
+      actions: string;
+    };
+    answersSummary: (correct: string, total: number) => string;
+    usageCount: (count: number) => string;
+    deleteTitle: string;
+    deleteHint: string;
+    forceDeleteTitle: string;
+    forceDeleteHint: string;
+    forceDeleteConfirm: string;
+    forceDeleteBlocked: string;
+    modal: {
+      createTitle: string;
+      editTitle: string;
+      description: string;
+      typeLabel: string;
+      promptLabel: string;
+      promptPlaceholder: string;
+      optionsLabel: string;
+      singleHint: string;
+      multipleHint: string;
+      booleanHint: string;
+      optionPlaceholder: (label: string) => string;
+      markCorrectAria: (label: string) => string;
+      removeOptionAria: (label: string) => string;
+      addOption: string;
+      explanationLabel: string;
+      explanationPlaceholder: string;
+      languageLabel: string;
+      tagsLabel: string;
+      defaultTrue: string;
+      defaultFalse: string;
+      validationPrompt: string;
+      validationOptions: string;
+      validationDistinct: string;
+      validationCorrectSingle: string;
+      validationCorrectMultiple: string;
+    };
+  };
+  aiGen: {
+    heading: string;
+    description: string;
+    topicLabel: string;
+    topicPlaceholder: string;
+    countLabel: string;
+    countHint: string;
+    typeLabel: string;
+    anyType: string;
+    languageLabel: string;
+    tagsLabel: string;
+    generateButton: string;
+    generating: string;
+    resultHeading: (count: number) => string;
+    savedNotice: string;
+    usageNotice: (tokens: string, points: string) => string;
+    topicRequired: string;
+  };
+  assignments: {
+    selectAssessmentLabel: string;
+    selectAssessmentHint: string;
+    noAssessments: string;
+    assignButton: string;
+    createTitle: string;
+    createDescription: string;
+    columns: {
+      target: string;
+      matchedUsers: string;
+      dueAt: string;
+      note: string;
+      actions: string;
+    };
+    groupHint: string;
+    individualHint: string;
+    deleteTitle: string;
+    deleteHint: string;
+    emptyHint: string;
+  };
+  importPage: {
+    backToBank: string;
+    eyebrow: string;
+    title: string;
+    description: string;
+    warningTitle: string;
+    warningDescription: string;
+    downloadTemplate: string;
+    downloadingTemplate: string;
+    uploadHeading: string;
+    dropzoneTitle: string;
+    dropzoneHint: string;
+    chooseFile: string;
+    selectedFile: (name: string) => string;
+    clearFile: string;
+    pasteLabel: string;
+    pastePlaceholder: string;
+    skipDuplicatesLabel: string;
+    previewButton: string;
+    previewing: string;
+    fileTooLarge: string;
+    csvRequired: string;
+    summary: {
+      total: string;
+      valid: string;
+      duplicates: string;
+      errors: string;
+    };
+    table: {
+      row: string;
+      status: string;
+      type: string;
+      prompt: string;
+      answers: string;
+      issues: string;
+      valid: string;
+      duplicate: string;
+      invalid: string;
+    };
+    confirmImport: (count: number) => string;
+    importing: string;
+    resultTitle: string;
+    resultSummary: (
+      imported: number,
+      skipped: number,
+      failed: number,
+    ) => string;
+    returnToBank: string;
+  };
+}
+
+export interface AssessmentsMessages {
+  page: {
+    eyebrow: string;
+    title: string;
+    description: string;
+  };
+  tabs: Record<
+    import("@/types/admin-assessments").AssessmentTabKey,
+    string
+  >;
+  visibilities: Record<
+    import("@/types/admin-assessments").AssessmentVisibility,
+    string
+  >;
+  revealRules: Record<
+    import("@/types/admin-assessments").AnswerRevealRule,
+    { label: string; description: string }
+  >;
+  placements: Record<
+    import("@/types/admin-assessments").AssessmentPlacement,
+    string
+  >;
+  questionTypes: Record<
+    import("@/types/admin-assessments").QuestionType,
+    string
+  >;
+  list: {
+    searchPlaceholder: string;
+    allStatuses: string;
+    allVisibilities: string;
+    createButton: string;
+    columns: {
+      title: string;
+      language: string;
+      visibility: string;
+      scoring: string;
+      courses: string;
+      status: string;
+      actions: string;
+    };
+    scoringSummary: (
+      questions: number,
+      totalPoints: string,
+      passScore: string,
+      graded: boolean,
+    ) => string;
+    ungradedLabel: string;
+    linkedCoursesCount: (count: number) => string;
+    deleteTitle: (title: string) => string;
+    deleteHint: string;
+    hasAttemptsError: string;
+  };
+  drawer: {
+    createTitle: string;
+    createDescription: string;
+    editTitle: string;
+    editDescription: string;
+    tabs: {
+      basic: string;
+      questions: string;
+      links: string;
+      assignments: string;
+    };
+    saveRequiredHint: string;
+    basic: {
+      titleLabel: string;
+      titlePlaceholder: string;
+      descriptionLabel: string;
+      descriptionPlaceholder: string;
+      languageLabel: string;
+      timeLimitLabel: string;
+      timeLimitMinutesLabel: string;
+      gradedLabel: string;
+      passScoreLabel: string;
+      passScoreWarning: (totalPoints: string, passScore: string) => string;
+      revealRuleLabel: string;
+      allowRetakeLabel: string;
+      visibilityLabel: string;
+      statusLabel: string;
+      publishBlockedHint: string;
+      saveBasic: string;
+      createAndContinue: string;
+    };
+    questions: {
+      summaryPill: (
+        count: number,
+        totalPoints: string,
+        passScore: string,
+      ) => string;
+      addFromBank: string;
+      pointsLabel: string;
+      removeQuestion: string;
+      emptyTitle: string;
+      emptyDescription: string;
+      saveQuestions: string;
+      pickerTitle: string;
+      pickerDescription: string;
+      pickerSearch: string;
+      pickerSelected: (count: number) => string;
+      pickerAddSelected: (count: number) => string;
+      alreadyAdded: string;
+    };
+    links: {
+      courseLabel: string;
+      placementLabel: string;
+      chapterLabel: string;
+      noChapters: string;
+      addLink: string;
+      linkedHeading: (count: number) => string;
+      removeLink: string;
+      emptyHint: string;
+      duplicateLink: string;
+      chapterRequired: string;
+    };
+    assignments: {
+      heading: (count: number) => string;
+      emptyHint: string;
+      manageButton: string;
+    };
+  };
+  bank: {
+    searchPlaceholder: string;
+    allTypes: string;
+    importCsv: string;
+    addQuestion: string;
+    columns: {
+      prompt: string;
+      type: string;
+      answers: string;
+      language: string;
+      tags: string;
+      usage: string;
+      actions: string;
+    };
+    answersSummary: (correct: string, total: number) => string;
+    usageCount: (count: number) => string;
+    deleteTitle: string;
+    deleteHint: string;
+    forceDeleteTitle: string;
+    forceDeleteHint: string;
+    forceDeleteConfirm: string;
+    forceDeleteBlocked: string;
+    modal: {
+      createTitle: string;
+      editTitle: string;
+      description: string;
+      typeLabel: string;
+      promptLabel: string;
+      promptPlaceholder: string;
+      optionsLabel: string;
+      singleHint: string;
+      multipleHint: string;
+      booleanHint: string;
+      optionPlaceholder: (label: string) => string;
+      markCorrectAria: (label: string) => string;
+      removeOptionAria: (label: string) => string;
+      addOption: string;
+      explanationLabel: string;
+      explanationPlaceholder: string;
+      languageLabel: string;
+      tagsLabel: string;
+      defaultTrue: string;
+      defaultFalse: string;
+      validationPrompt: string;
+      validationOptions: string;
+      validationDistinct: string;
+      validationCorrectSingle: string;
+      validationCorrectMultiple: string;
+    };
+  };
+  aiGen: {
+    heading: string;
+    description: string;
+    topicLabel: string;
+    topicPlaceholder: string;
+    countLabel: string;
+    countHint: string;
+    typeLabel: string;
+    anyType: string;
+    languageLabel: string;
+    tagsLabel: string;
+    generateButton: string;
+    generating: string;
+    resultHeading: (count: number) => string;
+    savedNotice: string;
+    usageNotice: (tokens: string, points: string) => string;
+    topicRequired: string;
+  };
+  assignments: {
+    selectAssessmentLabel: string;
+    selectAssessmentHint: string;
+    noAssessments: string;
+    assignButton: string;
+    createTitle: string;
+    createDescription: string;
+    columns: {
+      target: string;
+      matchedUsers: string;
+      dueAt: string;
+      note: string;
+      actions: string;
+    };
+    groupHint: string;
+    individualHint: string;
+    deleteTitle: string;
+    deleteHint: string;
+    emptyHint: string;
+  };
+  importPage: {
+    backToBank: string;
+    eyebrow: string;
+    title: string;
+    description: string;
+    warningTitle: string;
+    warningDescription: string;
+    downloadTemplate: string;
+    downloadingTemplate: string;
+    uploadHeading: string;
+    dropzoneTitle: string;
+    dropzoneHint: string;
+    chooseFile: string;
+    selectedFile: (name: string) => string;
+    clearFile: string;
+    pasteLabel: string;
+    pastePlaceholder: string;
+    skipDuplicatesLabel: string;
+    previewButton: string;
+    previewing: string;
+    fileTooLarge: string;
+    csvRequired: string;
+    summary: {
+      total: string;
+      valid: string;
+      duplicates: string;
+      errors: string;
+    };
+    table: {
+      row: string;
+      status: string;
+      type: string;
+      prompt: string;
+      answers: string;
+      issues: string;
+      valid: string;
+      duplicate: string;
+      invalid: string;
+    };
+    confirmImport: (count: number) => string;
+    importing: string;
+    resultTitle: string;
+    resultSummary: (imported: number, skipped: number, failed: number) => string;
+    returnToBank: string;
   };
 }

@@ -14,7 +14,7 @@ export const ADMIN_NAV_ITEMS: AdminNavItemDef[] = [
     key: 'assessments',
     href: '/admin/assessments',
     phase: 4,
-    implemented: false,
+    implemented: true,
   },
   { key: 'tags', href: '/admin/tags', phase: 2, implemented: true },
   { key: 'media', href: '/admin/media', phase: 2, implemented: true },

@@ -12,25 +12,37 @@ import type {
   RolesResponse,
 } from "@/types/admin-org-rbac";
 import { MultiPicker } from "./builder/BuilderUI";
-export function AssignmentTargetsPicker({
+export type AssignmentTargetsSelection = Pick<
+  AssignmentPayload,
+  "targetType" | "orgUnitIds" | "roleIds" | "userIds"
+>;
+
+export function AssignmentTargetsPicker<T extends AssignmentTargetsSelection>({
   value,
   onChange,
+  exclusiveGroup = false,
+  hint,
 }: {
-  value: AssignmentPayload;
-  onChange: (value: AssignmentPayload) => void;
+  value: T;
+  onChange: (value: T) => void;
+  exclusiveGroup?: boolean;
+  hint?: string;
 }) {
   const { t, locale } = useLocale();
   const a = t.courseAssignments;
   const group = value.targetType === "GROUP";
+  const showUsers = !exclusiveGroup || !group;
   const units = useAdminResource<OrgUnitsResponse>(
     group ? "/admin/org-units?pageSize=1" : null,
   );
   const roles = useAdminResource<RolesResponse>(group ? "/admin/roles" : null);
-  const users = useCourseOptions<EnterpriseUser>("/admin/users?paginated=true");
+  const users = useCourseOptions<EnterpriseUser>(
+    showUsers ? "/admin/users?paginated=true" : null,
+  );
   return (
     <div className="space-y-4">
       <p className="rounded-lg border bg-info-soft p-3 text-sm text-info">
-        {a.unionHint}
+        {hint ?? a.unionHint}
       </p>
       {group ? (
         <div className="grid gap-4 sm:grid-cols-2">
@@ -66,20 +78,22 @@ export function AssignmentTargetsPicker({
           </EnterpriseState>
         </div>
       ) : null}
-      <EnterpriseState
-        loading={users.loading}
-        error={users.error}
-        retry={users.reload}
-      >
-        <MultiPicker
-          label={a.users}
-          value={value.userIds}
-          onChange={(ids) => onChange({ ...value, userIds: ids })}
-          options={users.data
-            .filter((user) => user.active)
-            .map((user) => ({ value: user.id, label: userName(user) }))}
-        />
-      </EnterpriseState>
+      {showUsers ? (
+        <EnterpriseState
+          loading={users.loading}
+          error={users.error}
+          retry={users.reload}
+        >
+          <MultiPicker
+            label={a.users}
+            value={value.userIds}
+            onChange={(ids) => onChange({ ...value, userIds: ids })}
+            options={users.data
+              .filter((user) => user.active)
+              .map((user) => ({ value: user.id, label: userName(user) }))}
+          />
+        </EnterpriseState>
+      ) : null}
     </div>
   );
 }
