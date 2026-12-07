@@ -151,6 +151,8 @@ Các biến backend nằm trong `backend/.env`:
 | `FRONTEND_URL=http://localhost:3000` | Origin CORS và địa chỉ gốc của link mời |
 | `JWT_SECRET` | Secret ký JWT của backend |
 | `DATABASE_URL` | Chuỗi kết nối PostgreSQL (`postgresql://postgres:postgres@localhost:5432/lets_learn?schema=public`) |
+| `AUTO_MIGRATE=true` | Tự động chạy `prisma migrate deploy` khi backend khởi động (mặc định bật; đặt `false` để tắt) |
+| `AUTO_MIGRATE_RETRIES=5` | Số lần tự thử lại khi DB mới khởi động trong Docker/CI-CD (mỗi lần cách `AUTO_MIGRATE_RETRY_DELAY_MS`, mặc định `2000`ms) |
 | `TEST_DATABASE_URL` | Tùy chọn cho E2E test (mặc định dùng `DATABASE_URL` với schema tạm tách biệt) |
 | `OPENROUTER_API_KEY` | API key tùy chọn cho study coach |
 | `OPENROUTER_MODEL=openrouter/auto` | Model gửi tới OpenRouter |
@@ -193,7 +195,7 @@ pnpm dev:be
 | Swagger | http://localhost:3001/api |
 | Health check | http://localhost:3001/health |
 
-Các lệnh start của backend tự áp dụng migration trước khi chạy và dừng nếu migration lỗi. Sau khi sửa schema, generate lại Prisma client và khởi động lại backend.
+Khi `AUTO_MIGRATE=true` (mặc định), backend tự động gọi `runAutoMigrations()` trước khi khởi tạo NestJS app (áp dụng cho cả `pnpm dev`, `pnpm start:prod`, `node dist/main`, Docker hay CI/CD) và dừng ngay nếu migration lỗi. Đặt `AUTO_MIGRATE=false` nếu muốn tắt tự động migrate trên các replica phụ hoặc tách riêng bước migrate trong pipeline CI/CD. Sau khi sửa schema, generate lại Prisma client và khởi động lại backend.
 
 ## Tạo quản trị viên và dữ liệu mẫu
 

@@ -11,9 +11,10 @@ Yêu cầu Node.js 24 và pnpm. Tạo `.env` từ `.env.example` nếu chưa có
 ```powershell
 pnpm install
 pnpm exec prisma generate
-pnpm run db:migrate
 pnpm start:dev
 ```
+
+Mặc định cờ `AUTO_MIGRATE=true` sẽ tự chạy `prisma migrate deploy` mỗi khi backend khởi động (kể cả khi chạy trực tiếp `node dist/main` trong Docker/CI-CD). Đặt `AUTO_MIGRATE=false` nếu muốn tắt và chạy thủ công bằng `pnpm run db:migrate`.
 
 API mặc định: http://localhost:3001. Swagger: http://localhost:3001/api.
 

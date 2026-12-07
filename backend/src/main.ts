@@ -2,8 +2,11 @@ import { NestFactory } from '@nestjs/core';
 import { AppModule } from './app.module';
 import { ValidationPipe } from '@nestjs/common';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
+import { runAutoMigrations } from './prisma/auto-migrate';
 
 async function bootstrap() {
+  await runAutoMigrations();
+
   const app = await NestFactory.create(AppModule);
   
   // Configure CORS for frontend communication
