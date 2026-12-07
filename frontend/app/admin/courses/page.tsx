@@ -2,7 +2,7 @@
 
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
-import { BookOpen, Languages, Plus, RotateCcw, SearchX } from 'lucide-react';
+import { BookOpen, Plus, RotateCcw, SearchX } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { EmptyState } from '@/components/ui/empty-state';
@@ -15,8 +15,6 @@ import { CoursePagination } from '@/components/admin/courses/CoursePagination';
 import { CourseQuickViewDrawer } from '@/components/admin/courses/CourseQuickViewDrawer';
 import { CourseToolbar } from '@/components/admin/courses/CourseToolbar';
 import api from '@/lib/api';
-import { adminCoursesDictionary } from '@/lib/i18n/admin-courses';
-import { SUPPORTED_LOCALES } from '@/lib/i18n/types';
 import { useLocale } from '@/lib/i18n/use-locale';
 import {
   AdminCourseItem,
@@ -41,8 +39,8 @@ function CoursesManagementContent() {
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
-  const { locale, setLocale, intlTag } = useLocale();
-  const dict = adminCoursesDictionary[locale];
+  const { intlTag, t } = useLocale();
+  const dict = t.courses;
 
   // Parse canonical state from URL query parameters
   const urlSearch = searchParams.get('search') ?? '';
@@ -261,35 +259,10 @@ function CoursesManagementContent() {
   };
 
   const headerActions = (
-    <div className='flex items-center gap-2'>
-      <div
-        role='group'
-        aria-label={dict.page.languageLabel}
-        className='inline-flex items-center rounded-lg border bg-card p-0.5 text-xs'
-      >
-        <Languages aria-hidden='true' className='ml-1.5 mr-1 size-3.5 text-muted-foreground' />
-        {SUPPORTED_LOCALES.map(item => (
-          <button
-            key={item.value}
-            type='button'
-            onClick={() => setLocale(item.value)}
-            aria-pressed={locale === item.value}
-            className={`rounded-md px-2 py-1 font-medium transition-colors ${
-              locale === item.value
-                ? 'bg-primary text-primary-foreground'
-                : 'text-muted-foreground hover:text-foreground'
-            }`}
-          >
-            {item.shortLabel}
-          </button>
-        ))}
-      </div>
-
-      <Button onClick={() => setIsCreateModalOpen(true)}>
-        <Plus aria-hidden='true' />
-        {dict.page.createButton}
-      </Button>
-    </div>
+    <Button onClick={() => setIsCreateModalOpen(true)}>
+      <Plus aria-hidden='true' />
+      {dict.page.createButton}
+    </Button>
   );
 
   return (
@@ -411,9 +384,14 @@ function CoursesManagementContent() {
   );
 }
 
+function CoursesLoadingFallback() {
+  const { t } = useLocale();
+  return <TableSkeleton label={t.courses.table.loadingLabel} columns={6} />;
+}
+
 export default function CoursesManagement() {
   return (
-    <Suspense fallback={<TableSkeleton label='Loading courses' columns={6} />}>
+    <Suspense fallback={<CoursesLoadingFallback />}>
       <CoursesManagementContent />
     </Suspense>
   );

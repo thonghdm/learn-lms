@@ -1,7 +1,7 @@
 'use client';
 
 import { Badge } from '@/components/ui/badge';
-import { AdminCoursesDictionary } from '@/lib/i18n/admin-courses';
+import { AdminCoursesMessages } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
 import { CourseStatus } from '@/types';
 
@@ -20,7 +20,7 @@ export function CourseStatusBadge({
   className,
 }: {
   status: CourseStatus;
-  dict: AdminCoursesDictionary;
+  dict: AdminCoursesMessages;
   className?: string;
 }) {
   const style = STATUS_STYLE[status] ?? STATUS_STYLE.DRAFT;

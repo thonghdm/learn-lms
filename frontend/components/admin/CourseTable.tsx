@@ -40,7 +40,7 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
-import { AdminCoursesDictionary } from '@/lib/i18n/admin-courses';
+import { AdminCoursesMessages } from '@/lib/i18n';
 import { truncateText } from '@/lib/utils';
 import { AdminCourseItem, CourseStatus } from '@/types';
 import { TableSurface } from './admin-ui';
@@ -49,7 +49,7 @@ import { CourseThumbnail } from './courses/CourseThumbnail';
 
 interface CourseTableProps {
   courses: AdminCourseItem[];
-  dict: AdminCoursesDictionary;
+  dict: AdminCoursesMessages;
   intlTag: string;
   busyCourseId: string | null;
   onView: (course: AdminCourseItem) => void;

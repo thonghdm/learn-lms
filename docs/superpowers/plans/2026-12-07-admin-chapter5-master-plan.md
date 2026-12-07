@@ -32,6 +32,58 @@
 
 ---
 
+## Visual Design System & Pixel-Exact UI Specification (Derived from Figures 5.1–5.34)
+
+Every implementing AI MUST follow these exact visual tokens and screen layouts so the redesigned Admin Console matches the Word screenshots 100%:
+
+### Design Tokens & Visual Language
+- **Canvas & Surfaces:** Light slate canvas (`#F8FAFC` / `bg-slate-50`), pure white cards (`#FFFFFF` / `bg-white`), crisp 1px borders (`#E2E8F0` / `border-slate-200`), border radius `rounded-xl` (12px) for cards/tables and `rounded-lg` (8px) for inputs/buttons.
+- **Primary Brand Accent:** Corporate Ocean Blue (`#1976D2` / `#1D7AD9`, hover `#1565C0`) for primary CTAs (`+ Tạo khóa học`, `+ Thêm bài kiểm tra`, `+ Thêm đơn vị`, `Lưu cài đặt`), active tab bottom underlines (`2px`), active pagination button, and ON switch track.
+- **Status & Semantic Pills (Restrained Pastel Style):**
+  - Published / Active / Delivered / Success: `bg-emerald-50 text-emerald-700 border-emerald-100` with leading `6px` emerald dot `●`
+  - Course-linked / Pending / Warning: `bg-amber-50 text-amber-700 border-amber-200`
+  - Assigned-only / Manual / Language tag (`Tiếng Việt`, `中文`) / Untested MBTI: `bg-slate-100 text-slate-600`
+  - Single-choice / Linked-course pill (`Liên kết N`) / Active Sub-Nav pill: `bg-sky-50 text-sky-700`
+  - Multiple-choice / System Admin role chip: `bg-purple-50 text-purple-700`
+  - Header Role Badge (`★ Quản trị viên`): compact rounded gold/amber pill (`bg-amber-600 text-white text-[11px]`) next to the user's display name.
+- **Tables & Pagination:** Soft header bar (`bg-slate-50/80 text-xs font-medium text-slate-500`), single-line truncation with tooltips on long titles, circular outline icon action buttons (`size-8 rounded-full border border-slate-200`) where shown in screenshots, and unified footer bar (`Mỗi trang [10 / trang ▾] · 1-10 trên N` on left; `← [1] [2] [3] ... →` on right).
+- **Info & Warning Banners:**
+  - Info notice (Site Settings, Media 7-day delete): `bg-sky-50 border border-sky-200 text-sky-800 rounded-xl px-4 py-2.5 text-sm`
+  - Warning notice (Unvectorized chapters, `totalPoints < passScore`, Email delivery note): `bg-amber-50 border border-amber-200 text-amber-800 rounded-xl px-4 py-2.5 text-sm`
+  - Danger / Quota exceeded alert (100/100 user quota, Bulk import warning): `bg-rose-50 border border-rose-200 text-rose-700 rounded-xl px-4 py-3 text-sm`
+
+### Screen-by-Screen Exact UI Fidelity Checklist
+- **5.1 Admin Overview (`/admin` — `Hình 5.1`–`5.2`):**
+  - Eyebrow `TOÀN CÔNG TY · X NHÂN VIÊN · Y ĐƠN VỊ`, heading `Bảng tổng quan`.
+  - Stacked white cards in exact vertical order:
+    1. `Mức dùng AI Token` (`1 điểm = 10,000 tokens` badge + `Xem chi tiết >`) with 3 inner light-gray cards (`Mức dùng tenant` semicircle gauge, `Thành phần hạn mức` donut, `Xu hướng sử dụng 7 ngày` line chart).
+    2. `Dung lượng thư viện media` (total GB + limit text + 4-color stacked horizontal bar + 2×2 legend: `Thư viện media / tệp khóa học`, `Chuyển mã video`, `Bài tập & chữ ký`, `Tệp xuất`).
+    3. `Thời lượng xem video` (total minutes + period range + 3 inline counters: `Video`, `Âm thanh`, `Đang xem`).
+    4. 3-column Security row (`Đăng nhập thất bại 24h`, `Nguồn đăng nhập thất bại 24h (IP)`, `Hoạt động ghi 7d`), each with top-right link `Nhật ký thao tác →`.
+    5. `Báo cáo học tập` card with 5 underline tabs (`Tiến độ xem`, `Thống kê bài kiểm tra`, `Thống kê theo đơn vị`, `Thống kê xem`, `Mức độ hài lòng sau khóa học`). Inside `Tiến độ xem`: top light-gray KPI box (`Tỷ lệ hoàn thành đào tạo X%` + `Cần xem / Đã hoàn thành / Chưa hoàn thành`), 2-row filter bar (`Theo khóa học | Theo chương` segmented switch, `Tất cả đơn vị`, `Tất cả khóa học`, `Chọn khóa học trước`, `Tất cả hình thức`, `Đang làm`, `Tất cả trạng thái`, `Tất cả đăng ký`, search input, `⬇ Xuất tiến độ xem`), 12-column progress table with horizontal green/blue `%` bars.
+    6. Bottom 2-column grid: Left `Ảnh chụp cơ cấu tổ chức` (`PHÂN BỐ VAI TRÒ` + `ĐƠN VỊ` horizontal bars + 5 bottom totals `Tổng nhân viên`, `Đơn vị`, `Vai trò`, `Đang làm việc`, `Đã đình chỉ`); Right `Người dùng hoạt động` (`Ngày | Tuần | Tháng` switcher + bar chart).
+- **5.2 Course Management (`/admin/courses*` — `Hình 5.3`–`5.11`):**
+  - `/admin/courses` (`Hình 5.3`, `5.5`): 5 underline sub-tabs (`Danh sách khóa học`, `Danh sách chương trình`, `Phân công khóa học`, `Phân công chương trình`, `Đơn đăng ký`); `[+ Tạo khóa học]` dropdown with 2 rich items (`Khóa học do AI tạo` + subtitle, `Tạo khóa học thủ công` + subtitle); filter bar (`Tìm tên khóa học, thẻ, chương...`, `Thẻ`, `Ngôn ngữ`, `Trạng thái`, right button `⇅ Thứ tự cho học viên`); table columns: `[checkbox]`, `Tên khóa học` (with small people icon for OFFLINE courses), `Ngôn ngữ`, `Thẻ khóa học`, `Số chương`, `Phương thức tạo` (`Tạo thủ công` / `Tạo bằng AI`), `Trạng thái`, `Ngày xuất bản`, `Cập nhật gần nhất`, `Thao tác` (**3 circular icon buttons**: `👁` Quick View Modal, `✎` Edit page `/admin/courses/[id]`, `⋮` More menu).
+  - Quick View Modal (`Hình 5.4`): Centered dialog with full-bleed Ocean Blue header banner (`#1976D2`) containing status pill, followed by title, 3-column summary (`Chương`, `Ngày xuất bản`, `Cập nhật gần nhất`), `Giới thiệu khóa học`, `Chương khóa học` list, footer `Đóng` + `✎ Chỉnh sửa khóa học`.
+  - Course Detail Editor (`/admin/courses/[id]` — `Hình 5.8`–`5.11`): Top breadcrumb `← Quay lại danh sách khóa học` + right monospace `ID khóa học: <uuid>`; 5 tabs: `Cài đặt cơ bản`, **`Cài đặt chương & tài liệu` (for `ONLINE`) OR `Quản lý buổi học` (for `OFFLINE`)**, `Cài đặt bài kiểm tra`, `Bài tập`, `Mức sử dụng AI`.
+- **5.3 Assessments & Question Bank (`/admin/assessments*` — `Hình 5.12`–`5.20`):**
+  - Header buttons: `↻ Làm mới` + `+ Thêm bài kiểm tra`; 4 underline tabs (`Bài kiểm tra`, `Ngân hàng câu hỏi`, `Tạo câu hỏi bằng AI`, `Phân công bài kiểm tra`).
+  - Table rows (`Hình 5.12`): expandable `▸` chevron + blue `Liên kết N` pill + language pill, right actions `✎` (opens 4-tab right-side Edit Drawer) + `⋮`.
+  - `Phân công bài kiểm tra` (`Hình 5.17`): 2-column Master-Detail layout — left card list `Bài kiểm tra hạn chế`, right panel with `Theo nhóm | Cá nhân`, unit search + toggle `Hiện đơn vị 0 người (Đã ẩn X đơn vị 0 người)` + `Mở rộng tất cả / Thu gọn tất cả`, 3-column Role selector cards with live headcounts, Deadline + Note + top-right `✓ Phân công (N)` button.
+- **5.4 Media & Tags (`/admin/media`, `/admin/tags` — `Hình 5.21`–`5.22`):**
+  - Media explorer (`Hình 5.21`): blue 7-day auto-delete notice banner, top icon toolbar (`←`, `→`, `↻`, new folder, upload, delete, copy, cut, paste, preview) + list/grid view toggle, `S3 · Thư viện phương tiện` path bar, lock icon on system folders, blue `Đang dùng` badge on referenced files.
+  - Tags (`Hình 5.22`): expandable accordion rows showing `Tình hình sử dụng: [Khóa học N] [Câu hỏi M]`, modal `Thêm thẻ mới` with `MultiLangInput`.
+- **5.5 Org Units & Enterprise Accounts (`/admin/org-units`, `/admin/users*` — `Hình 5.23`–`5.26`):**
+  - Org Units (`Hình 5.23`): clicking `▸` expands inline employee list with in-place unit reassignment; row actions: `↑`, `↓`, `✎`, `🗑`; top-right `↑ Nhập` + `+ Thêm đơn vị`.
+  - Users (`Hình 5.25`–`5.26`): red quota alert card when full (`Đã dùng 100 / giới hạn 100`), MBTI E/I ratio bar (`Đã kiểm tra X · Chưa kiểm tra Y`), 3 filters (`Đơn vị trực thuộc`, `Trạng thái tài khoản`, `Ngôn ngữ nội dung`), row actions: stacked pill buttons `Chỉnh sửa` + `Đình chỉ` / `Kích hoạt`; Edit page `/admin/users/[id]` includes `Quyền vào Bảng điều khiển (Bật/Tắt)`, `Ngày nghỉ việc`, status toggle cards (`● Đã kích hoạt | ○ Đã đình chỉ`), read-only username + new password card, and `Chuyển giao Admin` card.
+- **5.6 RBAC Matrix (`/admin/roles*` — `Hình 5.27`–`5.28`):**
+  - 6 ordered rows with lock icon on Level 1 (`Quản trị hệ thống`) and drag grip `⋮⋮` on Levels 2–6; `Vai trò mặc định` blue pill on default role + `Đặt làm mặc định` button on other non-admin roles; footnote explaining hierarchy & default-role rules.
+- **5.7 Settings, Notification Rules, Audit/Email Logs, Certs & Announcements (`Hình 5.29`–`5.34`):**
+  - Site Settings (`Hình 5.29`): blue scope notice banner, 2-column cards, subdomain input with dedicated `Thay đổi` button, live Watermark preview box below watermark controls.
+  - Email Logs (`Hình 5.32`): yellow info banner explaining `"Đã gửi"` vs `"Kết quả gửi đến"`, 4 KPI tiles (`Đã gửi`, `Thất bại`, `Đã gửi đến`, `Trả lại / báo cáo`), monospace SMTP response code (`250 2.0.0 OK ...`).
+
+---
+
 ## Codebase Audit & Gap Analysis (Current State vs Chapter 5)
 
 | Area | Current State in `lets-learn-lms` | Gap to Chapter 5 Spec |
@@ -128,11 +180,11 @@ flowchart TD
   - `AdminPagination({ page, pageSize, total, totalPages, onPageChange, onPageSizeChange, pageSizeOptions })` reusable across all 14 admin pages.
   - `adminShellDictionary: Record<Locale, AdminShellDictionary>` containing all Tier 1 workspace names, Tier 2 14-module labels, common buttons, and error strings.
 
-- [ ] **Step 1:** Create `frontend/components/ui/switch.tsx` (accessible `role="switch"` button using Tailwind semantic tokens, zero new npm packages).
-- [ ] **Step 2:** Create `frontend/components/admin/shared/MultiLangInput.tsx` matching Figure `5.22` (primary field + expandable secondary locales with filled count badge `Đã điền X/3` / `已填 X/3`).
-- [ ] **Step 3:** Create `frontend/components/admin/shared/AdminPagination.tsx` and `ConfirmActionDialog.tsx` (generalizing `CoursePagination` and `CourseTable` confirmation dialog for reuse across all modules).
-- [ ] **Step 4:** Create `frontend/lib/i18n/admin-shell.ts` with complete `vi` and `zh-TW` entries for all 14 admin nav items, workspace switcher, and common actions.
-- [ ] **Step 5:** Verify `tsc --noEmit` in `frontend/` and `pnpm --filter lets-learn-web-frontend lint` pass with 0 errors.
+- [x] **Step 1:** Create `frontend/components/ui/switch.tsx` (accessible `role="switch"` button using Tailwind semantic tokens, zero new npm packages).
+- [x] **Step 2:** Create `frontend/components/admin/shared/MultiLangInput.tsx` matching Figure `5.22` (primary field + expandable secondary locales with filled count badge `Đã điền X/3` / `已填 X/3`).
+- [x] **Step 3:** Create `frontend/components/admin/shared/AdminPagination.tsx` and `ConfirmActionDialog.tsx` (generalizing `CoursePagination` and `CourseTable` confirmation dialog for reuse across all modules).
+- [x] **Step 4:** Create `frontend/lib/i18n/admin-shell.ts` with complete `vi` and `zh-TW` entries for all 14 admin nav items, workspace switcher, and common actions.
+- [x] **Step 5:** Verify `tsc --noEmit` in `frontend/` and `pnpm --filter lets-learn-web-frontend lint` pass with 0 errors.
 
 ### Task 2: Redesign Admin Layout Shell (Two-Tier Top Header + 14-Tab Sub-Nav)
 
@@ -146,10 +198,10 @@ flowchart TD
 - Consumes: `useLocale()`, `adminShellDictionary`, `useAuth()`.
 - Produces: `AdminLayout` rendering Tier 1 `AdminTopHeader` (sticky `h-14`) + Tier 2 `AdminSubNav` (sticky `top-14 h-12`, horizontally scrollable with chevron scroll controls on desktop and drawer on mobile) + centered `max-w-7xl` content container matching Figures `5.1`–`5.34`.
 
-- [ ] **Step 1:** Implement `AdminTopHeader.tsx` with Brand Logo/Title, 3 Workspace tabs (`Trung tâm học tập`, `Trung tâm nhóm`, `Bảng điều khiển`), Language selector dropdown (`Tiếng Việt` / `繁體中文`), Notification bell button, and User profile badge (`Name`, gold role pill, `Unit · Title`, sign-out menu).
-- [ ] **Step 2:** Implement `AdminSubNav.tsx` rendering all 14 navigation tabs with active blue pill highlight (`bg-primary/10 text-primary`), keyboard navigation, horizontal overflow scroll buttons, and mobile drawer menu.
-- [ ] **Step 3:** Update `frontend/app/admin/layout.tsx` to replace the legacy `w-64` left `Sidebar` with `AdminTopHeader` + `AdminSubNav` while preserving auth/role gating (`user.role === 'admin'` or `canAccessConsole` once Phase 1 lands).
-- [ ] **Step 4:** Run `pnpm --filter lets-learn-web-frontend build` and confirm `/admin`, `/admin/courses`, `/admin/users`, `/admin/lessons` render cleanly with 0 errors.
+- [x] **Step 1:** Implement `AdminTopHeader.tsx` with Brand Logo/Title, 3 Workspace tabs (`Trung tâm học tập`, `Trung tâm nhóm`, `Bảng điều khiển`), Language selector dropdown (`Tiếng Việt` / `繁體中文`), Notification bell button, and User profile badge (`Name`, gold role pill, `Unit · Title`, sign-out menu).
+- [x] **Step 2:** Implement `AdminSubNav.tsx` rendering all 14 navigation tabs with active blue pill highlight (`bg-primary/10 text-primary`), keyboard navigation, horizontal overflow scroll buttons, and mobile drawer menu.
+- [x] **Step 3:** Update `frontend/app/admin/layout.tsx` to replace the legacy `w-64` left `Sidebar` with `AdminTopHeader` + `AdminSubNav` while preserving auth/role gating (`user.role === 'admin'` or `canAccessConsole` once Phase 1 lands).
+- [x] **Step 4:** Run `pnpm --filter lets-learn-web-frontend build` and confirm `/admin`, `/admin/courses`, `/admin/users`, `/admin/lessons` render cleanly with 0 errors.
 
 ### Task 3: Audit Log Schema, Service & Automatic HTTP Audit Interceptor
 
@@ -167,11 +219,11 @@ flowchart TD
 - Prisma `AuditLog`: `id`, `actorId?`, `actorEmail?`, `action` (e.g. `COURSE.CREATE`, `USER.UPDATE`, `AUTH.LOGIN_FAILED`), `resourceType` (`Course`, `Employee`, `Role`, `OrgUnit`, ...), `resourceId?`, `resourceName?`, `source` (`HTTP` | `ANONYMOUS` | `SYSTEM`), `httpMethod?`, `path?`, `ipAddress?`, `status` (`SUCCESS` | `FAILED`), `errorMessage?`, `metadataJson?`, `createdAt`. Index on `[createdAt]`, `[actorEmail]`, `[resourceType, createdAt]`, `[action, status, createdAt]`.
 - Produces: `AuditService.record(entry)` and `AuditService.query(filterDto)`.
 
-- [ ] **Step 1:** Add `AuditLog` model to `backend/prisma/schema.prisma` and create migration via `prisma migrate diff`. Run `pnpm db:generate` and `pnpm db:migrate`.
-- [ ] **Step 2:** Implement `AuditService.record()` (never throws into request path; catches and logs DB failures) and `AuditService.query()` (date range, `action`, `status`, `actorEmail`, `source`, `resourceType`, `resourceName`, global `search` defaulting to last 7 days when `startDate` omitted — matching Figure `5.31` hint text).
-- [ ] **Step 3:** Implement `AuditInterceptor` capturing all non-GET `/admin/*` requests + auth login attempts, extracting client IP (`x-forwarded-for` / `req.ip`), HTTP method, status (`SUCCESS` / `FAILED`), and resource metadata.
-- [ ] **Step 4:** Write `backend/test/audit-logs.e2e-spec.ts` asserting write requests create `SUCCESS` rows and invalid login creates `ANONYMOUS` + `FAILED` rows with IP.
-- [ ] **Step 5:** Verify `pnpm --filter lets-learn build`, `tsc --noEmit`, and live isolated-schema API test.
+- [x] **Step 1:** Add `AuditLog` model to `backend/prisma/schema.prisma` and create migration via `prisma migrate diff`. Run `pnpm db:generate` and `pnpm db:migrate`.
+- [x] **Step 2:** Implement `AuditService.record()` (never throws into request path; catches and logs DB failures) and `AuditService.query()` (date range, `action`, `status`, `actorEmail`, `source`, `resourceType`, `resourceName`, global `search` defaulting to last 7 days when `startDate` omitted — matching Figure `5.31` hint text).
+- [x] **Step 3:** Implement `AuditInterceptor` capturing all non-GET `/admin/*` requests + auth login attempts, extracting client IP (`x-forwarded-for` / `req.ip`), HTTP method, status (`SUCCESS` / `FAILED`), and resource metadata.
+- [x] **Step 4:** Write `backend/test/audit-logs.e2e-spec.ts` asserting write requests create `SUCCESS` rows and invalid login creates `ANONYMOUS` + `FAILED` rows with IP.
+- [x] **Step 5:** Verify `pnpm --filter lets-learn build`, `tsc --noEmit`, and live isolated-schema API test.
 
 ---
 

@@ -230,4 +230,71 @@
   .link {
     @apply font-medium text-primary underline-offset-4 hover:underline;
   }
+
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
+
+  .no-scrollbar {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
+  }
+}
+
+/* Enterprise Admin Console Theme (Chapter 5 spec: Ocean Blue #1976D2 + Slate #F8FAFC) */
+.admin-console-theme {
+  --background: #f8fafc;
+  --foreground: #0f172a;
+  --card: #ffffff;
+  --card-foreground: #0f172a;
+  --popover: #ffffff;
+  --popover-foreground: #0f172a;
+  --primary: #1976d2;
+  --primary-foreground: #ffffff;
+  --secondary: #f1f5f9;
+  --secondary-foreground: #334155;
+  --muted: #f1f5f9;
+  --muted-foreground: #64748b;
+  --accent: #eff6ff;
+  --accent-foreground: #1565c0;
+  --border: #e2e8f0;
+  --input: #cbd5e1;
+  --ring: #1976d2;
+  --success: #15803d;
+  --success-soft: #ecfdf5;
+  --warning: #b45309;
+  --warning-soft: #fffbeb;
+  --info: #0369a1;
+  --info-soft: #f0f9ff;
+  --destructive: #dc2626;
+  --destructive-soft: #fef2f2;
+  --shadow-color: 222 47% 11%;
+}
+
+.dark .admin-console-theme {
+  --background: #0b1120;
+  --foreground: #f1f5f9;
+  --card: #111827;
+  --card-foreground: #f1f5f9;
+  --popover: #111827;
+  --popover-foreground: #f1f5f9;
+  --primary: #3b82f6;
+  --primary-foreground: #ffffff;
+  --secondary: #1e293b;
+  --secondary-foreground: #e2e8f0;
+  --muted: #1e293b;
+  --muted-foreground: #94a3b8;
+  --accent: #172554;
+  --accent-foreground: #93c5fd;
+  --border: #1e293b;
+  --input: #334155;
+  --ring: #3b82f6;
+  --success: #22c55e;
+  --success-soft: #052e16;
+  --warning: #f59e0b;
+  --warning-soft: #451a03;
+  --info: #38bdf8;
+  --info-soft: #082f49;
+  --destructive: #ef4444;
+  --destructive-soft: #450a0a;
 }

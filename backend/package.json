@@ -32,6 +32,8 @@
     "preview:organizations": "pnpm run build && node scripts/preview-organizations.cjs"
   },
   "dependencies": {
+    "@aws-sdk/client-s3": "3.907.0",
+    "@aws-sdk/s3-request-presigner": "3.907.0",
     "@nestjs/common": "^12.6.0",
     "@nestjs/config": "^12.1.1",
     "@nestjs/core": "^12.6.0",

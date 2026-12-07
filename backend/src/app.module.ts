@@ -14,6 +14,9 @@ import { ProgressModule } from './progress/progress.module';
 import { AdminModule } from './admin/admin.module';
 import { PrismaModule } from './prisma/prisma.module';
 import { AiModule } from './ai/ai.module';
+import { AuditModule } from './audit/audit.module';
+import { AuditInterceptor } from './audit/audit.interceptor';
+import { MediaStorageModule } from './media-storage/media-storage.module';
 
 @Module({
   imports: [
@@ -21,6 +24,7 @@ import { AiModule } from './ai/ai.module';
       isGlobal: true,
     }),
     PrismaModule,
+    AuditModule,
     OrganizationsModule,
     UsersModule,
     CoursesModule,
@@ -30,8 +34,13 @@ import { AiModule } from './ai/ai.module';
     ProgressModule,
     AdminModule,
     AiModule,
+    MediaStorageModule,
   ],
   controllers: [AppController],
-  providers: [AppService, { provide: APP_INTERCEPTOR, useClass: LegacyAccessInterceptor }],
+  providers: [
+    AppService,
+    { provide: APP_INTERCEPTOR, useClass: LegacyAccessInterceptor },
+    { provide: APP_INTERCEPTOR, useClass: AuditInterceptor },
+  ],
 })
 export class AppModule {}

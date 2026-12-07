@@ -3,7 +3,7 @@
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { SelectField } from '@/components/ui/select-field';
-import { AdminCoursesDictionary } from '@/lib/i18n/admin-courses';
+import { AdminCoursesMessages } from '@/lib/i18n';
 
 export function CoursePagination({
   page,
@@ -20,7 +20,7 @@ export function CoursePagination({
   totalPages: number;
   onPageChange: (nextPage: number) => void;
   onPageSizeChange: (nextPageSize: number) => void;
-  dict: AdminCoursesDictionary;
+  dict: AdminCoursesMessages;
 }) {
   const from = total === 0 ? 0 : (page - 1) * pageSize + 1;
   const to = Math.min(total, page * pageSize);

@@ -4,11 +4,11 @@ import { RotateCcw, Search, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { SelectField } from '@/components/ui/select-field';
-import { AdminCoursesDictionary } from '@/lib/i18n/admin-courses';
+import { AdminCoursesMessages } from '@/lib/i18n';
 import { AdminCourseSort, AdminInstructor, CourseStatus } from '@/types';
 
 export interface CourseToolbarProps {
-  dict: AdminCoursesDictionary;
+  dict: AdminCoursesMessages;
   searchInput: string;
   onSearchInputChange: (value: string) => void;
   status: 'ALL' | CourseStatus;

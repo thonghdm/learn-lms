@@ -1,8 +1,283 @@
-export type Locale = 'vi' | 'zh-TW';
+import { CourseStatus } from '@/types';
+
+export type Locale = 'vi' | 'zh-TW' | 'en';
 
 export const DEFAULT_LOCALE: Locale = 'vi';
 
-export const SUPPORTED_LOCALES: { value: Locale; label: string; shortLabel: string; intlTag: string }[] = [
+export const SUPPORTED_LOCALES: {
+  value: Locale;
+  label: string;
+  shortLabel: string;
+  intlTag: string;
+}[] = [
   { value: 'vi', label: 'Tiếng Việt', shortLabel: 'VI', intlTag: 'vi-VN' },
   { value: 'zh-TW', label: '繁體中文', shortLabel: '繁中', intlTag: 'zh-TW' },
+  { value: 'en', label: 'English', shortLabel: 'EN', intlTag: 'en-US' },
 ];
+
+export type AdminModuleKey =
+  | 'dashboard'
+  | 'courses'
+  | 'assessments'
+  | 'tags'
+  | 'media'
+  | 'users'
+  | 'org-units'
+  | 'roles'
+  | 'settings'
+  | 'notification-settings'
+  | 'audit-logs'
+  | 'email-logs'
+  | 'certificates'
+  | 'announcements';
+
+export interface AdminCoursesMessages {
+  page: {
+    eyebrow: string;
+    title: string;
+    description: string;
+    createButton: string;
+    languageLabel: string;
+  };
+  toolbar: {
+    searchPlaceholder: string;
+    searchAriaLabel: string;
+    clearSearch: string;
+    statusFilterLabel: string;
+    statusAll: string;
+    instructorFilterLabel: string;
+    instructorAll: string;
+    sortLabel: string;
+    sortOptions: {
+      updated_desc: string;
+      created_desc: string;
+      title_asc: string;
+      title_desc: string;
+    };
+    resetFilters: string;
+  };
+  status: Record<CourseStatus, string>;
+  table: {
+    caption: (count: number) => string;
+    columns: {
+      course: string;
+      code: string;
+      content: string;
+      status: string;
+      updatedAt: string;
+      actions: string;
+    };
+    noCode: string;
+    unassignedInstructor: string;
+    lessonsCount: (count: number) => string;
+    learnersCount: (count: number) => string;
+    free: string;
+    loadingLabel: string;
+  };
+  actions: {
+    menuAriaLabel: (title: string) => string;
+    viewDetails: string;
+    edit: string;
+    duplicate: string;
+    publish: string;
+    moveToDraft: string;
+    archive: string;
+    restoreDraft: string;
+    delete: string;
+    deleteDisabledHint: string;
+  };
+  confirmations: {
+    archiveTitle: (title: string) => string;
+    archiveDescription: string;
+    archiveConfirm: string;
+    archiving: string;
+    deleteTitle: (title: string) => string;
+    deleteDescription: string;
+    deleteConfirm: string;
+    deleting: string;
+    cancel: string;
+  };
+  drawer: {
+    titleFallback: string;
+    subtitle: string;
+    loading: string;
+    loadError: string;
+    retry: string;
+    descriptionHeading: string;
+    noDescription: string;
+    metadata: {
+      code: string;
+      instructor: string;
+      price: string;
+      lessons: string;
+      learners: string;
+      createdAt: string;
+      updatedAt: string;
+    };
+    lessonsHeading: (count: number) => string;
+    noLessons: string;
+    lessonVideo: string;
+    lessonText: string;
+    manageLessonsButton: string;
+    editButton: string;
+    closeButton: string;
+  };
+  modal: {
+    createTitle: string;
+    createDescription: string;
+    createSubmit: string;
+    creating: string;
+    editTitle: string;
+    editDescription: string;
+    editSubmit: string;
+    saving: string;
+    cancel: string;
+    fields: {
+      title: string;
+      titlePlaceholder: string;
+      code: string;
+      codePlaceholder: string;
+      codeHint: string;
+      description: string;
+      descriptionPlaceholder: string;
+      price: string;
+      priceHint: string;
+      instructor: string;
+      instructorPlaceholder: string;
+      noInstructors: string;
+      imageUrl: string;
+      imageUrlPlaceholder: string;
+      imageUrlHint: string;
+      status: string;
+      statusHints: Record<CourseStatus, string>;
+    };
+    validation: {
+      titleRequired: string;
+      titleMin: string;
+      descriptionRequired: string;
+      descriptionMin: string;
+      priceMin: string;
+      instructorRequired: string;
+      codeInvalid: string;
+      imageUrlInvalid: string;
+    };
+  };
+  pagination: {
+    summary: (from: number, to: number, total: number) => string;
+    rowsPerPage: string;
+    previous: string;
+    next: string;
+    pageOf: (page: number, totalPages: number) => string;
+  };
+  states: {
+    emptyTitle: string;
+    emptyDescription: string;
+    noResultsTitle: string;
+    noResultsDescription: string;
+    errorTitle: string;
+    loadFailed: string;
+    instructorsLoadFailed: string;
+  };
+  toasts: {
+    created: (title: string) => string;
+    createFailed: string;
+    updated: string;
+    updateFailed: string;
+    duplicated: (title: string) => string;
+    duplicateFailed: string;
+    statusUpdated: (statusLabel: string) => string;
+    statusUpdateFailed: string;
+    deleted: string;
+    deleteFailed: string;
+  };
+}
+
+export interface Messages {
+  common: {
+    loadingAdmin: string;
+    workspacesLabel: string;
+    perPageOption: (count: number) => string;
+    multiLang: {
+      vi: string;
+      'zh-TW': string;
+      en: string;
+      otherLanguages: string;
+      filledCount: (filled: number, total: number) => string;
+      defaultHint: string;
+    };
+  };
+  shell: {
+    brandName: string;
+    workspaces: {
+      learning: string;
+      group: string;
+      console: string;
+    };
+    nav: Record<AdminModuleKey, string>;
+    header: {
+      openMenu: string;
+      closeMenu: string;
+      language: string;
+      notifications: string;
+      roleAdmin: string;
+      headquarters: string;
+      profile: string;
+      signOut: string;
+      scrollLeft: string;
+      scrollRight: string;
+    };
+    roadmap: {
+      badge: (phase: number) => string;
+      description: string;
+      backToDashboard: string;
+      goToCourses: string;
+    };
+  };
+  auditLogs: {
+    title: string;
+    description: string;
+    refresh: string;
+    exportCsv: string;
+    filters: {
+      startDate: string;
+      endDate: string;
+      action: string;
+      actionAll: string;
+      status: string;
+      statusAll: string;
+      statusSuccess: string;
+      statusFailed: string;
+      actorEmail: string;
+      actorEmailPlaceholder: string;
+      source: string;
+      sourceAll: string;
+      resourceType: string;
+      resourceTypePlaceholder: string;
+      resourceName: string;
+      resourceNamePlaceholder: string;
+      search: string;
+      searchPlaceholder: string;
+      searchHint: string;
+      clear: string;
+      apply: string;
+    };
+    table: {
+      time: string;
+      actor: string;
+      action: string;
+      resource: string;
+      source: string;
+      ip: string;
+      status: string;
+      empty: string;
+      loading: string;
+      errorTitle: string;
+      loadFailed: string;
+      rowsPerPage: string;
+      summary: (from: number, to: number, total: number) => string;
+      previous: string;
+      next: string;
+    };
+  };
+  courses: AdminCoursesMessages;
+}

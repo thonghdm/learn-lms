@@ -2,16 +2,18 @@
 
 import { useEffect, useState } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
-import { Sidebar } from '@/components/admin/Sidebar';
-import { Header } from '@/components/admin/Header';
-import { useAuth } from '@/hooks/useAuth';
+import { AdminSubNav } from '@/components/admin/AdminSubNav';
+import { AdminTopHeader } from '@/components/admin/AdminTopHeader';
 import { LoadingRegion, Skeleton } from '@/components/ui/skeleton';
+import { useAuth } from '@/hooks/useAuth';
+import { useLocale } from '@/lib/i18n/use-locale';
 
 export default function AdminLayout({ children }: { children: React.ReactNode }) {
   const { user, isLoading } = useAuth();
+  const { t } = useLocale();
   const router = useRouter();
   const pathname = usePathname();
-  const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   useEffect(() => {
     if (!isLoading && (!user || user.role !== 'admin')) {
@@ -19,35 +21,31 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
     }
   }, [user, isLoading, router]);
 
-  // Close the mobile drawer on navigation.
-  useEffect(() => setSidebarOpen(false), [pathname]);
-
   useEffect(() => {
-    if (!sidebarOpen) return;
-    const onKey = (event: KeyboardEvent) => event.key === 'Escape' && setSidebarOpen(false);
-    document.addEventListener('keydown', onKey);
-    return () => document.removeEventListener('keydown', onKey);
-  }, [sidebarOpen]);
+    setMobileMenuOpen(false);
+  }, [pathname]);
 
   if (isLoading) {
     return (
-      <LoadingRegion label='Loading admin' className='min-h-screen bg-background'>
-        <div className='flex h-16 items-center border-b px-4'>
-          <Skeleton className='h-6 w-40' />
+      <LoadingRegion
+        label={t.common.loadingAdmin}
+        className='admin-console-theme min-h-screen bg-background'
+      >
+        <div className='flex h-14 items-center justify-between border-b bg-card px-6'>
+          <Skeleton className='h-6 w-44' />
+          <Skeleton className='h-8 w-36' />
         </div>
-        <div className='flex'>
-          <div className='hidden w-64 space-y-2 border-r p-4 lg:block'>
+        <div className='hidden h-12 items-center gap-3 border-b bg-card px-6 lg:flex'>
+          {Array.from({ length: 8 }).map((_, i) => (
+            <Skeleton key={i} className='h-6 w-24' />
+          ))}
+        </div>
+        <div className='mx-auto max-w-7xl space-y-6 px-4 py-8 sm:px-6 lg:px-8'>
+          <Skeleton className='h-8 w-56' />
+          <div className='grid gap-4 sm:grid-cols-2 lg:grid-cols-4'>
             {Array.from({ length: 4 }).map((_, i) => (
-              <Skeleton key={i} className='h-9 w-full' />
+              <Skeleton key={i} className='h-28 rounded-xl' />
             ))}
-          </div>
-          <div className='flex-1 space-y-6 p-6'>
-            <Skeleton className='h-8 w-56' />
-            <div className='grid gap-4 sm:grid-cols-2 lg:grid-cols-4'>
-              {Array.from({ length: 4 }).map((_, i) => (
-                <Skeleton key={i} className='h-28' />
-              ))}
-            </div>
           </div>
         </div>
       </LoadingRegion>
@@ -59,11 +57,17 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
   }
 
   return (
-    <div className='min-h-screen w-full bg-background'>
-      <Header sidebarOpen={sidebarOpen} toggleSidebar={() => setSidebarOpen((open) => !open)} />
-      <Sidebar isOpen={sidebarOpen} onClose={() => setSidebarOpen(false)} />
-      <main id='main-content' className='px-4 pb-12 pt-24 sm:px-6 lg:ml-64 lg:px-8'>
-        <div className='mx-auto w-full max-w-7xl'>{children}</div>
+    <div className='admin-console-theme min-h-screen w-full bg-background text-foreground'>
+      <AdminTopHeader
+        mobileMenuOpen={mobileMenuOpen}
+        onToggleMobileMenu={() => setMobileMenuOpen(open => !open)}
+      />
+      <AdminSubNav
+        mobileMenuOpen={mobileMenuOpen}
+        onCloseMobileMenu={() => setMobileMenuOpen(false)}
+      />
+      <main id='main-content' className='mx-auto w-full max-w-7xl px-4 py-6 sm:px-6 lg:px-8'>
+        {children}
       </main>
     </div>
   );

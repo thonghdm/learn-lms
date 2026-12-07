@@ -252,3 +252,37 @@ model Notification {
   createdAt DateTime @default(now())
   @@index([emailStatus, nextAttemptAt])
 }
+
+enum AuditSource {
+  HTTP
+  ANONYMOUS
+  SYSTEM
+}
+
+enum AuditStatus {
+  SUCCESS
+  FAILED
+}
+
+model AuditLog {
+  id           String      @id @default(uuid())
+  actorId      String?
+  actorEmail   String?
+  action       String
+  resourceType String
+  resourceId   String?
+  resourceName String?
+  source       AuditSource @default(HTTP)
+  httpMethod   String?
+  path         String?
+  ipAddress    String?
+  status       AuditStatus @default(SUCCESS)
+  errorMessage String?
+  metadataJson Json?
+  createdAt    DateTime    @default(now())
+
+  @@index([createdAt])
+  @@index([actorEmail])
+  @@index([resourceType, createdAt])
+  @@index([action, status, createdAt])
+}

@@ -14,7 +14,7 @@ import { Input } from '@/components/ui/input';
 import { Spinner } from '@/components/ui/spinner';
 import { SelectField } from '@/components/ui/select-field';
 import { Textarea } from '@/components/ui/textarea';
-import { AdminCoursesDictionary } from '@/lib/i18n/admin-courses';
+import { AdminCoursesMessages } from '@/lib/i18n';
 import { AdminCourseItem, AdminInstructor, CourseStatus, UpdateCourseData } from '@/types';
 import { Field, FormAlert } from './admin-ui';
 
@@ -24,7 +24,7 @@ interface EditCourseModalProps {
   isOpen: boolean;
   onClose: () => void;
   onSubmit: (data: UpdateCourseData) => Promise<void>;
-  dict: AdminCoursesDictionary;
+  dict: AdminCoursesMessages;
 }
 
 const CODE_REGEX = /^[A-Za-z0-9._-]+$/;

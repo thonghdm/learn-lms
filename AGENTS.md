@@ -17,10 +17,11 @@ Working rules for Antigravity, Codex, and any coding agent operating in this rep
 - **Auto-migration:** `backend/src/prisma/auto-migrate.ts` runs `prisma migrate deploy` in `bootstrap()` before `NestFactory.create(AppModule)` when `AUTO_MIGRATE=true` (default).
 - **Isolated testing:** Run database tests against temporary PostgreSQL schemas (`?schema=e2e_<random>`) via `backend/test/postgres-test-db.ts` and drop them with `DROP SCHEMA ... CASCADE` on teardown.
 
-## Frontend & Bilingual UI (`vi` / `zh-TW`)
+## Frontend & Multilingual UI (`vi` / `zh-TW` / `en`)
 
-- **Design system:** Reuse existing Radix primitives and components under `frontend/components/ui/` and `frontend/components/admin/`. Keep enterprise admin views restrained, responsive, keyboard-accessible, and free of placeholder/non-functional controls.
-- **Internationalization:** Place all new UI labels, validation messages, dialogs, toasts, and empty/error states in `frontend/lib/i18n/` with complete `vi` (Vietnamese) and `zh-TW` (Traditional Chinese) entries.
+- **Lean, clean, readable code:** Keep files, components, and functions small, single-responsibility, and easy to read. Prefer early returns, direct composition, and shared primitives over over-abstraction or duplicated boilerplate.
+- **Design system:** Reuse existing Radix primitives and components under `frontend/components/ui/` and `frontend/components/admin/` (and shared helpers in `frontend/components/admin/shared/`). Keep enterprise admin views restrained, responsive, keyboard-accessible, and free of placeholder/non-functional controls.
+- **Zero hardcoded UI text (per-locale i18n):** Never hardcode user-facing copy (labels, placeholders, `aria-label`s, options, validation errors, dialogs, toasts, loading/empty states) inside `.tsx` components. Add typed keys to `frontend/lib/i18n/types.ts` and provide complete translations in separate per-locale files: `frontend/lib/i18n/locales/vi.ts`, `frontend/lib/i18n/locales/zh-TW.ts`, and `frontend/lib/i18n/locales/en.ts`, consumed via `const { t } = useLocale()`.
 - **Cover image URLs:** Support both `https://` URLs and local `/images/...` paths in frontend validation, backend DTOs, and interceptors.
 
 ## Engineering Workflow

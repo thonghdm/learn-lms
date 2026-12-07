@@ -26,7 +26,7 @@ import {
 } from '@/components/ui/sheet';
 import { Skeleton } from '@/components/ui/skeleton';
 import { getErrorMessage } from '@/components/admin/admin-ui';
-import { AdminCoursesDictionary } from '@/lib/i18n/admin-courses';
+import { AdminCoursesMessages } from '@/lib/i18n';
 import api from '@/lib/api';
 import { AdminCourseDetail, AdminCourseItem } from '@/types';
 import { CourseStatusBadge } from './CourseStatusBadge';
@@ -58,7 +58,7 @@ export function CourseQuickViewDrawer({
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onEdit: (course: AdminCourseItem) => void;
-  dict: AdminCoursesDictionary;
+  dict: AdminCoursesMessages;
   intlTag: string;
 }) {
   const [detail, setDetail] = useState<AdminCourseDetail | null>(null);
