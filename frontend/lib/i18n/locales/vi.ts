@@ -1269,24 +1269,40 @@ export const vi: Messages = {
       },
       saveRequiredHint:
         "Hãy lưu thiết lập cơ bản để tạo bài kiểm tra trước khi cấu hình mục này.",
+      backToBasicButton: "Quay lại Thiết lập cơ bản",
       basic: {
         titleLabel: "Tên bài kiểm tra",
         titlePlaceholder: "Ví dụ: Đánh giá kiến thức vận hành cửa hàng",
         descriptionLabel: "Mô tả",
-        descriptionPlaceholder: "Hướng dẫn làm bài và mục tiêu đánh giá...",
+        descriptionOptional: "(không bắt buộc)",
+        descriptionPlaceholder: "Mô tả ngắn gọn mục đích của bài kiểm tra này",
         languageLabel: "Ngôn ngữ",
         timeLimitLabel: "Giới hạn thời gian làm bài",
+        timeLimitHint:
+          "Khi bật, việc làm bài có giới hạn thời gian, hết giờ tự động nộp",
         timeLimitMinutesLabel: "Thời gian làm bài (phút)",
-        gradedLabel: "Tính điểm & xét đạt",
-        passScoreLabel: "Điểm đạt tối thiểu",
+        gradedLabel: "Tính điểm bài kiểm tra",
+        gradedHint:
+          "Bài kiểm tra được tính điểm; đạt điểm đạt mới được coi là vượt qua",
+        passScoreLabel: "Điểm đạt",
+        passScoreHelper: (totalPoints) =>
+          `Tổng điểm hiện tại: ${totalPoints} (cộng điểm các câu hỏi). Điểm đạt không được lớn hơn tổng điểm.`,
         passScoreWarning: (totalPoints, passScore) =>
           `Tổng điểm câu hỏi hiện tại (${totalPoints}) nhỏ hơn điểm đạt (${passScore}). Hãy thêm câu hỏi, tăng điểm hoặc giảm điểm đạt trước khi xuất bản.`,
         revealRuleLabel: "Quy tắc hiển thị đáp án",
-        allowRetakeLabel: "Cho phép làm lại bài kiểm tra",
+        allowRetakeLabel: "Cho phép làm lại",
+        allowRetakeHint: "Khi tắt, chỉ được làm một lần",
+        assignedOnlyLabel: "Chỉ người được phân công mới thấy",
+        assignedOnlyOffHint: "Không hạn chế; toàn công ty đều thấy",
+        assignedOnlyOnHint:
+          "Chỉ nhân viên được phân công mới thấy bài kiểm tra này",
+        courseLinkedVisibilityNotice:
+          'Bài kiểm tra này đã gắn với khóa học nên khả năng hiển thị theo quyền truy cập khóa học — chỉ học viên có quyền vào khóa đó mới thấy trong Trung tâm kiểm tra. Công tắc "Chỉ người được phân công mới thấy" ở trên sẽ không có tác dụng.',
+        draftToggleLabel: "Bản nháp (tạm chưa công khai cho học viên)",
         visibilityLabel: "Phạm vi truy cập",
         statusLabel: "Trạng thái",
         publishBlockedHint: "Cần tổng điểm câu hỏi ≥ điểm đạt để xuất bản.",
-        saveBasic: "Lưu thiết lập",
+        saveBasic: "Lưu",
         createAndContinue: "Tạo & tiếp tục",
       },
       questions: {
@@ -1308,8 +1324,10 @@ export const vi: Messages = {
         alreadyAdded: "Đã có trong bài",
       },
       links: {
-        courseLabel: "Khóa học",
-        placementLabel: "Vị trí đặt bài kiểm tra",
+        intro:
+          "Liên kết bài kiểm tra này với khóa học và thiết lập thời điểm (trước / chương / sau). Thêm hoặc xóa có hiệu lực ngay.",
+        courseLabel: "Liên kết khóa học",
+        placementLabel: "Thời điểm liên kết",
         chapterLabel: "Chương áp dụng",
         noChapters: "Khóa học này chưa có chương nào",
         addLink: "Thêm liên kết",
@@ -1321,9 +1339,13 @@ export const vi: Messages = {
           "Vui lòng chọn chương khi đặt ở vị trí bài kiểm tra chương.",
       },
       assignments: {
-        heading: (count) => `Danh sách phân công (${count})`,
-        emptyHint: "Chưa có phân công nào cho bài kiểm tra này.",
-        manageButton: "Quản lý phân công",
+        intro:
+          'Danh sách này hiển thị nhân viên hiện được phân công bài kiểm tra này qua "Phân công bài kiểm tra". Để thêm hoặc điều chỉnh, vui lòng vào trang "Phân công bài kiểm tra" trong Quản lý bài kiểm tra.',
+        publicWarning:
+          'Hiện chưa bật "Chỉ người được phân công mới thấy", toàn công ty đều thấy.',
+        heading: (count) => `Phân công hiện tại (${count})`,
+        emptyHint: "Chưa có nhân viên được phân công",
+        manageButton: "Mở Phân công bài kiểm tra",
       },
     },
     bank: {

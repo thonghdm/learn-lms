@@ -1138,19 +1138,30 @@ export interface AssessmentsMessages {
       assignments: string;
     };
     saveRequiredHint: string;
+    backToBasicButton: string;
     basic: {
       titleLabel: string;
       titlePlaceholder: string;
       descriptionLabel: string;
+      descriptionOptional: string;
       descriptionPlaceholder: string;
       languageLabel: string;
       timeLimitLabel: string;
+      timeLimitHint: string;
       timeLimitMinutesLabel: string;
       gradedLabel: string;
+      gradedHint: string;
       passScoreLabel: string;
+      passScoreHelper: (totalPoints: string) => string;
       passScoreWarning: (totalPoints: string, passScore: string) => string;
       revealRuleLabel: string;
       allowRetakeLabel: string;
+      allowRetakeHint: string;
+      assignedOnlyLabel: string;
+      assignedOnlyOffHint: string;
+      assignedOnlyOnHint: string;
+      courseLinkedVisibilityNotice: string;
+      draftToggleLabel: string;
       visibilityLabel: string;
       statusLabel: string;
       publishBlockedHint: string;
@@ -1177,6 +1188,7 @@ export interface AssessmentsMessages {
       alreadyAdded: string;
     };
     links: {
+      intro: string;
       courseLabel: string;
       placementLabel: string;
       chapterLabel: string;
@@ -1189,6 +1201,8 @@ export interface AssessmentsMessages {
       chapterRequired: string;
     };
     assignments: {
+      intro: string;
+      publicWarning: string;
       heading: (count: number) => string;
       emptyHint: string;
       manageButton: string;
@@ -1428,19 +1442,30 @@ export interface AssessmentsMessages {
       assignments: string;
     };
     saveRequiredHint: string;
+    backToBasicButton: string;
     basic: {
       titleLabel: string;
       titlePlaceholder: string;
       descriptionLabel: string;
+      descriptionOptional: string;
       descriptionPlaceholder: string;
       languageLabel: string;
       timeLimitLabel: string;
+      timeLimitHint: string;
       timeLimitMinutesLabel: string;
       gradedLabel: string;
+      gradedHint: string;
       passScoreLabel: string;
+      passScoreHelper: (totalPoints: string) => string;
       passScoreWarning: (totalPoints: string, passScore: string) => string;
       revealRuleLabel: string;
       allowRetakeLabel: string;
+      allowRetakeHint: string;
+      assignedOnlyLabel: string;
+      assignedOnlyOffHint: string;
+      assignedOnlyOnHint: string;
+      courseLinkedVisibilityNotice: string;
+      draftToggleLabel: string;
       visibilityLabel: string;
       statusLabel: string;
       publishBlockedHint: string;
@@ -1467,6 +1492,7 @@ export interface AssessmentsMessages {
       alreadyAdded: string;
     };
     links: {
+      intro: string;
       courseLabel: string;
       placementLabel: string;
       chapterLabel: string;
@@ -1479,6 +1505,8 @@ export interface AssessmentsMessages {
       chapterRequired: string;
     };
     assignments: {
+      intro: string;
+      publicWarning: string;
       heading: (count: number) => string;
       emptyHint: string;
       manageButton: string;

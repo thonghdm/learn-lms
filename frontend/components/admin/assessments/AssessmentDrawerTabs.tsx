@@ -1,6 +1,6 @@
 "use client";
 import { useMemo, useState } from "react";
-import { AlertTriangle, ArrowUpRight, Link2, Plus, Trash2 } from "lucide-react";
+import { AlertTriangle, ArrowUpRight, Plus, Trash2 } from "lucide-react";
 import { isAxiosError } from "axios";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
@@ -19,6 +19,7 @@ import { moveItem } from "@/lib/admin-course-builder";
 import { enterpriseError, userName } from "@/lib/admin-enterprise";
 import api from "@/lib/api";
 import { useLocale } from "@/lib/i18n/use-locale";
+import { cn } from "@/lib/utils";
 import {
   ASSESSMENT_PLACEMENTS,
   type AssessmentDetail,
@@ -329,33 +330,34 @@ export function DrawerCourseLinksTab({
 
   return (
     <div className="space-y-5">
-      <form
-        onSubmit={handleAdd}
-        className="space-y-4 rounded-xl border bg-muted/30 p-4"
-      >
-        <fieldset disabled={busy} className="space-y-4">
-          <EnterpriseState
-            loading={courses.loading}
-            error={courses.error}
-            retry={courses.reload}
-          >
-            <EnterpriseSelect
-              label={lm.courseLabel}
-              searchable
-              required
-              value={courseId}
-              onValueChange={(next) => {
-                setCourseId(next);
-                setChapterId("");
-              }}
-              options={(courses.data ?? []).map((course) => ({
-                value: course.id,
-                label: course.title,
-              }))}
-            />
-          </EnterpriseState>
+      <p className="text-sm leading-relaxed text-muted-foreground">
+        {lm.intro}
+      </p>
 
+      <form onSubmit={handleAdd} className="space-y-4">
+        <fieldset disabled={busy} className="space-y-4">
           <div className="grid gap-4 sm:grid-cols-2">
+            <EnterpriseState
+              loading={courses.loading}
+              error={courses.error}
+              retry={courses.reload}
+            >
+              <EnterpriseSelect
+                label={lm.courseLabel}
+                searchable
+                required
+                value={courseId}
+                onValueChange={(next) => {
+                  setCourseId(next);
+                  setChapterId("");
+                }}
+                options={(courses.data ?? []).map((course) => ({
+                  value: course.id,
+                  label: course.title,
+                }))}
+              />
+            </EnterpriseState>
+
             <EnterpriseSelect
               label={lm.placementLabel}
               value={placement}
@@ -368,30 +370,35 @@ export function DrawerCourseLinksTab({
                 label: t.assessments.placements[value],
               }))}
             />
-
-            {placement === "CHAPTER" && courseId ? (
-              <EnterpriseState
-                loading={courseDetail.loading}
-                error={courseDetail.error}
-                retry={courseDetail.reload}
-              >
-                <EnterpriseSelect
-                  label={lm.chapterLabel}
-                  required
-                  value={chapterId}
-                  onValueChange={setChapterId}
-                  emptyMessage={lm.noChapters}
-                  options={chapters.map((chapter) => ({
-                    value: chapter.id,
-                    label: chapter.title,
-                  }))}
-                />
-              </EnterpriseState>
-            ) : null}
           </div>
 
-          <div className="flex justify-end">
-            <Button type="submit" disabled={busy || !courseId}>
+          {placement === "CHAPTER" && courseId ? (
+            <EnterpriseState
+              loading={courseDetail.loading}
+              error={courseDetail.error}
+              retry={courseDetail.reload}
+            >
+              <EnterpriseSelect
+                label={lm.chapterLabel}
+                required
+                value={chapterId}
+                onValueChange={setChapterId}
+                emptyMessage={lm.noChapters}
+                options={chapters.map((chapter) => ({
+                  value: chapter.id,
+                  label: chapter.title,
+                }))}
+              />
+            </EnterpriseState>
+          ) : null}
+
+          <div>
+            <Button
+              type="submit"
+              variant="outline"
+              disabled={busy || !courseId}
+              className="rounded-xl text-primary hover:border-primary/40 hover:bg-primary/5 hover:text-primary"
+            >
               {busy ? <Spinner /> : <Plus aria-hidden="true" />}
               {lm.addLink}
             </Button>
@@ -400,7 +407,7 @@ export function DrawerCourseLinksTab({
       </form>
 
       <div className="space-y-2.5">
-        <h3 className="text-sm font-semibold">
+        <h3 className="text-sm font-semibold text-foreground">
           {lm.linkedHeading(assessment.courseLinks.length)}
         </h3>
         {assessment.courseLinks.length === 0 ? (
@@ -412,37 +419,41 @@ export function DrawerCourseLinksTab({
             {assessment.courseLinks.map((link) => (
               <li
                 key={link.id}
-                className="flex items-center justify-between gap-3 rounded-xl border bg-card px-4 py-3"
+                className="flex items-center justify-between gap-3 rounded-xl border bg-muted/20 px-4 py-3"
               >
-                <div className="min-w-0 space-y-1">
-                  <div className="flex items-center gap-2">
-                    <Link2
-                      aria-hidden="true"
-                      className="size-4 shrink-0 text-primary"
-                    />
-                    <span className="truncate font-medium">
-                      {link.course.title}
-                    </span>
-                  </div>
-                  <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-                    <Badge variant="secondary">
-                      {t.assessments.placements[link.placement]}
-                    </Badge>
+                <div className="flex min-w-0 flex-wrap items-center gap-2.5 text-sm">
+                  <span
+                    className={cn(
+                      "inline-flex shrink-0 items-center rounded-md border px-2 py-0.5 text-xs font-medium",
+                      link.placement === "CHAPTER"
+                        ? "border-sky-500/20 bg-sky-500/12 text-sky-700 dark:border-sky-400/25 dark:bg-sky-500/20 dark:text-sky-300"
+                        : link.placement === "PRE_COURSE"
+                          ? "border-purple-500/20 bg-purple-500/12 text-purple-700 dark:border-purple-400/25 dark:bg-purple-500/20 dark:text-purple-300"
+                          : "border-emerald-500/20 bg-emerald-500/12 text-emerald-700 dark:border-emerald-400/25 dark:bg-emerald-500/20 dark:text-emerald-300",
+                    )}
+                  >
+                    {t.assessments.list.placementShort[link.placement]}
+                  </span>
+                  <span className="min-w-0 leading-snug text-foreground">
+                    {link.course.title}
                     {link.chapter ? (
-                      <span className="truncate">{link.chapter.title}</span>
+                      <span className="text-muted-foreground">
+                        {" "}
+                        ({link.chapter.title})
+                      </span>
                     ) : null}
-                  </div>
+                  </span>
                 </div>
                 <Button
                   type="button"
                   size="icon-sm"
                   variant="ghost"
                   disabled={busy}
-                  className="text-destructive hover:bg-destructive-soft hover:text-destructive"
+                  className="shrink-0 text-destructive/80 hover:bg-destructive/10 hover:text-destructive"
                   aria-label={lm.removeLink}
                   onClick={() => void handleRemove(link.id)}
                 >
-                  <Trash2 aria-hidden="true" />
+                  <Trash2 aria-hidden="true" className="size-4" />
                 </Button>
               </li>
             ))}
@@ -466,8 +477,25 @@ export function DrawerAssignmentsTab({
 
   return (
     <div className="space-y-4">
+      <p className="text-sm leading-relaxed text-muted-foreground">
+        {am.intro}
+      </p>
+
+      {assessment.visibility !== "ASSIGNED_ONLY" ? (
+        <div
+          role="note"
+          className="flex items-start gap-2.5 rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-xs leading-relaxed text-amber-800 dark:border-amber-400/25 dark:bg-amber-500/15 dark:text-amber-200"
+        >
+          <AlertTriangle
+            aria-hidden="true"
+            className="mt-0.5 size-4 shrink-0"
+          />
+          <span>{am.publicWarning}</span>
+        </div>
+      ) : null}
+
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h3 className="text-sm font-semibold">
+        <h3 className="text-sm font-semibold text-foreground">
           {am.heading(assessment.assignments.length)}
         </h3>
         <Button
@@ -475,6 +503,7 @@ export function DrawerAssignmentsTab({
           variant="outline"
           size="sm"
           onClick={() => onManageAssignments(assessment.id)}
+          className="rounded-xl"
         >
           {am.manageButton}
           <ArrowUpRight aria-hidden="true" />
@@ -482,9 +511,7 @@ export function DrawerAssignmentsTab({
       </div>
 
       {assessment.assignments.length === 0 ? (
-        <p className="rounded-xl border border-dashed bg-muted/30 p-6 text-center text-sm text-muted-foreground">
-          {am.emptyHint}
-        </p>
+        <p className="text-sm text-muted-foreground">{am.emptyHint}</p>
       ) : (
         <ul className="space-y-2.5">
           {assessment.assignments.map((item) => (

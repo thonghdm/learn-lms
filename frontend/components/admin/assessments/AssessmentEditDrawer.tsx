@@ -1,8 +1,10 @@
 "use client";
 import { useId, useState } from "react";
-import { AlertTriangle } from "lucide-react";
+import { AlertTriangle, Check } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import {
   Sheet,
   SheetContent,
@@ -11,32 +13,27 @@ import {
   SheetTitle,
 } from "@/components/ui/sheet";
 import { Spinner } from "@/components/ui/spinner";
+import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
-  EnterpriseSelect,
   EnterpriseState,
   TextField,
-  ToggleField,
 } from "@/components/admin/shared/EnterpriseUI";
 import {
   tabListClass,
   tabTriggerClass,
-  TextAreaField,
 } from "@/components/admin/courses/builder/BuilderUI";
 import { useAdminResource } from "@/hooks/useAdminResource";
-import { courseStatuses } from "@/lib/admin-course-builder";
 import { enterpriseError } from "@/lib/admin-enterprise";
 import api from "@/lib/api";
 import { useLocale } from "@/lib/i18n/use-locale";
-import type { CourseStatus } from "@/types";
+import { cn } from "@/lib/utils";
 import type { AiWizardLanguage } from "@/types/admin-ai-wizard";
 import {
   ANSWER_REVEAL_RULES,
-  ASSESSMENT_VISIBILITIES,
   type AnswerRevealRule,
   type AssessmentDetail,
   type AssessmentFormPayload,
-  type AssessmentVisibility,
 } from "@/types/admin-assessments";
 import {
   DrawerAssignmentsTab,
@@ -63,6 +60,71 @@ function initialBasicForm(
   };
 }
 
+function SwitchRowCard({
+  id,
+  title,
+  hint,
+  checked,
+  onCheckedChange,
+  className,
+}: {
+  id: string;
+  title: string;
+  hint?: string;
+  checked: boolean;
+  onCheckedChange: (checked: boolean) => void;
+  className?: string;
+}) {
+  return (
+    <div
+      className={cn(
+        "flex items-center justify-between gap-4 rounded-xl border bg-muted/30 px-4 py-3.5",
+        className,
+      )}
+    >
+      <div className="min-w-0 space-y-0.5">
+        <Label
+          htmlFor={id}
+          className="cursor-pointer text-sm font-semibold text-foreground"
+        >
+          {title}
+        </Label>
+        {hint ? (
+          <p className="text-xs leading-relaxed text-muted-foreground">
+            {hint}
+          </p>
+        ) : null}
+      </div>
+      <Switch id={id} checked={checked} onCheckedChange={onCheckedChange} />
+    </div>
+  );
+}
+
+function SaveRequiredNotice({
+  message,
+  actionLabel,
+  onBack,
+}: {
+  message: string;
+  actionLabel: string;
+  onBack: () => void;
+}) {
+  return (
+    <div className="space-y-3 rounded-xl border border-dashed bg-muted/25 p-6 text-center">
+      <p className="text-sm text-muted-foreground">{message}</p>
+      <Button
+        type="button"
+        size="sm"
+        variant="outline"
+        onClick={onBack}
+        className="rounded-xl"
+      >
+        {actionLabel}
+      </Button>
+    </div>
+  );
+}
+
 function BasicSettingsForm({
   detail,
   isNew,
@@ -81,6 +143,7 @@ function BasicSettingsForm({
   const [busy, setBusy] = useState(false);
 
   const totalPoints = detail?.totalPoints ?? 0;
+  const hasCourseLinks = (detail?.courseLinks.length ?? 0) > 0;
   const insufficientPoints = form.graded && totalPoints < form.passScore;
   const publishBlocked = insufficientPoints && form.status === "PUBLISHED";
   const formatNum = (n: number) =>
@@ -127,8 +190,8 @@ function BasicSettingsForm({
   };
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-5">
-      <fieldset disabled={busy} className="space-y-5">
+    <form onSubmit={handleSubmit} className="space-y-4">
+      <fieldset disabled={busy} className="space-y-4">
         <TextField
           id={`${id}-title`}
           label={b.titleLabel}
@@ -139,54 +202,48 @@ function BasicSettingsForm({
           onChange={(e) => setForm({ ...form, title: e.target.value })}
         />
 
-        <TextAreaField
-          label={b.descriptionLabel}
-          rows={3}
-          placeholder={b.descriptionPlaceholder}
-          value={form.description ?? ""}
-          onChange={(e) => setForm({ ...form, description: e.target.value })}
-        />
-
-        <div className="grid gap-4 sm:grid-cols-2">
-          <EnterpriseSelect
-            label={b.visibilityLabel}
-            value={form.visibility}
-            onValueChange={(next) =>
-              setForm({ ...form, visibility: next as AssessmentVisibility })
-            }
-            options={ASSESSMENT_VISIBILITIES.map((value) => ({
-              value,
-              label: t.assessments.visibilities[value],
-            }))}
-          />
-          <EnterpriseSelect
-            label={b.statusLabel}
-            value={form.status}
-            onValueChange={(next) =>
-              setForm({ ...form, status: next as CourseStatus })
-            }
-            options={courseStatuses.map((status) => ({
-              value: status,
-              label: t.courses.status[status],
-            }))}
+        <div className="space-y-1.5">
+          <Label htmlFor={`${id}-desc`}>
+            {b.descriptionLabel}{" "}
+            <span className="font-normal text-muted-foreground">
+              {b.descriptionOptional}
+            </span>
+          </Label>
+          <Input
+            id={`${id}-desc`}
+            placeholder={b.descriptionPlaceholder}
+            value={form.description ?? ""}
+            onChange={(e) => setForm({ ...form, description: e.target.value })}
           />
         </div>
 
         <div className="space-y-3 rounded-xl border bg-muted/30 p-4">
-          <ToggleField
-            id={`${id}-time-limit`}
-            label={b.timeLimitLabel}
-            checked={form.timeLimitEnabled}
-            onChange={(checked) =>
-              setForm({
-                ...form,
-                timeLimitEnabled: checked,
-                timeLimitMinutes: checked
-                  ? (form.timeLimitMinutes ?? 30)
-                  : null,
-              })
-            }
-          />
+          <div className="flex items-center justify-between gap-4">
+            <div className="min-w-0 space-y-0.5">
+              <Label
+                htmlFor={`${id}-time-limit`}
+                className="cursor-pointer text-sm font-semibold text-foreground"
+              >
+                {b.timeLimitLabel}
+              </Label>
+              <p className="text-xs leading-relaxed text-muted-foreground">
+                {b.timeLimitHint}
+              </p>
+            </div>
+            <Switch
+              id={`${id}-time-limit`}
+              checked={form.timeLimitEnabled}
+              onCheckedChange={(checked) =>
+                setForm({
+                  ...form,
+                  timeLimitEnabled: checked,
+                  timeLimitMinutes: checked
+                    ? (form.timeLimitMinutes ?? 30)
+                    : null,
+                })
+              }
+            />
+          </div>
           {form.timeLimitEnabled ? (
             <TextField
               id={`${id}-time-minutes`}
@@ -209,35 +266,55 @@ function BasicSettingsForm({
           ) : null}
         </div>
 
-        <div className="space-y-3 rounded-xl border bg-muted/30 p-4">
-          <ToggleField
-            id={`${id}-graded`}
-            label={b.gradedLabel}
-            checked={form.graded}
-            onChange={(checked) => setForm({ ...form, graded: checked })}
-          />
-          {form.graded ? (
-            <TextField
-              id={`${id}-pass-score`}
-              label={b.passScoreLabel}
-              type="number"
-              min={0}
-              max={1000000}
-              step="0.5"
-              required
-              value={form.passScore}
-              onChange={(e) =>
-                setForm({
-                  ...form,
-                  passScore: Math.max(0, Number(e.target.value) || 0),
-                })
-              }
+        <div className="space-y-4 rounded-xl border bg-muted/30 p-4">
+          <div className="flex items-center justify-between gap-4">
+            <div className="min-w-0 space-y-0.5">
+              <Label
+                htmlFor={`${id}-graded`}
+                className="cursor-pointer text-sm font-semibold text-foreground"
+              >
+                {b.gradedLabel}
+              </Label>
+              <p className="text-xs leading-relaxed text-muted-foreground">
+                {b.gradedHint}
+              </p>
+            </div>
+            <Switch
+              id={`${id}-graded`}
+              checked={form.graded}
+              onCheckedChange={(checked) => setForm({ ...form, graded: checked })}
             />
+          </div>
+
+          {form.graded ? (
+            <div className="space-y-1.5">
+              <Label htmlFor={`${id}-pass-score`}>{b.passScoreLabel}</Label>
+              <Input
+                id={`${id}-pass-score`}
+                type="number"
+                min={0}
+                max={1000000}
+                step="0.5"
+                required
+                className="bg-card text-center font-medium tabular-nums"
+                value={form.passScore}
+                onChange={(e) =>
+                  setForm({
+                    ...form,
+                    passScore: Math.max(0, Number(e.target.value) || 0),
+                  })
+                }
+              />
+              <p className="text-xs text-muted-foreground">
+                {b.passScoreHelper(formatNum(totalPoints))}
+              </p>
+            </div>
           ) : null}
+
           {insufficientPoints ? (
             <div
               role="alert"
-              className="flex items-start gap-2.5 rounded-lg border border-warning/30 bg-warning-soft px-3.5 py-2.5 text-sm text-warning"
+              className="flex items-start gap-2.5 rounded-lg border border-warning/30 bg-warning-soft px-3.5 py-2.5 text-xs leading-relaxed text-warning"
             >
               <AlertTriangle
                 aria-hidden="true"
@@ -251,55 +328,105 @@ function BasicSettingsForm({
               </span>
             </div>
           ) : null}
+
+          <fieldset className="space-y-2">
+            <legend className="text-sm font-semibold text-foreground">
+              {b.revealRuleLabel}
+            </legend>
+            <div className="space-y-2">
+              {ANSWER_REVEAL_RULES.map((rule) => {
+                const selected = form.answerRevealRule === rule;
+                const meta = t.assessments.revealRules[rule];
+                return (
+                  <label
+                    key={rule}
+                    className={cn(
+                      "flex cursor-pointer items-center gap-3 rounded-xl border px-3.5 py-3 transition-colors focus-within:ring-2 focus-within:ring-ring",
+                      selected
+                        ? "border-primary bg-primary/8"
+                        : "bg-card hover:bg-muted/40",
+                    )}
+                  >
+                    <input
+                      type="radio"
+                      name={`reveal-${id}`}
+                      value={rule}
+                      checked={selected}
+                      onChange={() =>
+                        setForm({
+                          ...form,
+                          answerRevealRule: rule as AnswerRevealRule,
+                        })
+                      }
+                      className="size-4 shrink-0 accent-primary"
+                    />
+                    <span className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-3 gap-y-0.5">
+                      <span
+                        className={cn(
+                          "w-28 shrink-0 text-sm font-semibold",
+                          selected ? "text-primary" : "text-foreground",
+                        )}
+                      >
+                        {meta.label}
+                      </span>
+                      <span className="text-xs text-muted-foreground">
+                        {meta.description}
+                      </span>
+                    </span>
+                  </label>
+                );
+              })}
+            </div>
+          </fieldset>
+
+          <SwitchRowCard
+            id={`${id}-retake`}
+            title={b.allowRetakeLabel}
+            hint={b.allowRetakeHint}
+            checked={form.allowRetake}
+            onCheckedChange={(checked) =>
+              setForm({ ...form, allowRetake: checked })
+            }
+            className="bg-card"
+          />
         </div>
 
-        <fieldset className="space-y-2.5">
-          <legend className="text-sm font-medium">{b.revealRuleLabel}</legend>
-          <div className="grid gap-2.5 sm:grid-cols-2">
-            {ANSWER_REVEAL_RULES.map((rule) => {
-              const selected = form.answerRevealRule === rule;
-              const meta = t.assessments.revealRules[rule];
-              return (
-                <label
-                  key={rule}
-                  className={`flex cursor-pointer items-start gap-3 rounded-xl border p-3.5 transition-colors focus-within:ring-2 focus-within:ring-ring ${
-                    selected
-                      ? "border-primary bg-primary/5"
-                      : "bg-card hover:bg-muted/40"
-                  }`}
-                >
-                  <input
-                    type="radio"
-                    name={`reveal-${id}`}
-                    value={rule}
-                    checked={selected}
-                    onChange={() =>
-                      setForm({
-                        ...form,
-                        answerRevealRule: rule as AnswerRevealRule,
-                      })
-                    }
-                    className="mt-0.5 size-4 shrink-0 accent-primary"
-                  />
-                  <span className="space-y-0.5">
-                    <span className="block text-sm font-medium">
-                      {meta.label}
-                    </span>
-                    <span className="block text-xs text-muted-foreground">
-                      {meta.description}
-                    </span>
-                  </span>
-                </label>
-              );
-            })}
-          </div>
-        </fieldset>
+        <SwitchRowCard
+          id={`${id}-assigned-only`}
+          title={b.assignedOnlyLabel}
+          hint={
+            form.visibility === "ASSIGNED_ONLY"
+              ? b.assignedOnlyOnHint
+              : b.assignedOnlyOffHint
+          }
+          checked={form.visibility === "ASSIGNED_ONLY"}
+          onCheckedChange={(checked) =>
+            setForm({
+              ...form,
+              visibility: checked ? "ASSIGNED_ONLY" : "PUBLIC",
+            })
+          }
+        />
 
-        <ToggleField
-          id={`${id}-retake`}
-          label={b.allowRetakeLabel}
-          checked={form.allowRetake}
-          onChange={(checked) => setForm({ ...form, allowRetake: checked })}
+        {hasCourseLinks ? (
+          <div
+            role="note"
+            className="rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-xs leading-relaxed text-amber-800 dark:border-amber-400/25 dark:bg-amber-500/15 dark:text-amber-200"
+          >
+            {b.courseLinkedVisibilityNotice}
+          </div>
+        ) : null}
+
+        <SwitchRowCard
+          id={`${id}-draft`}
+          title={b.draftToggleLabel}
+          checked={form.status === "DRAFT"}
+          onCheckedChange={(checked) =>
+            setForm({
+              ...form,
+              status: checked ? "DRAFT" : "PUBLISHED",
+            })
+          }
         />
       </fieldset>
 
@@ -311,8 +438,12 @@ function BasicSettingsForm({
         ) : (
           <span />
         )}
-        <Button type="submit" disabled={busy || publishBlocked}>
-          {busy ? <Spinner /> : null}
+        <Button
+          type="submit"
+          disabled={busy || publishBlocked}
+          className="rounded-xl px-5"
+        >
+          {busy ? <Spinner /> : <Check aria-hidden="true" className="size-4" />}
           {busy
             ? t.common.admin.saving
             : isNew
@@ -357,11 +488,11 @@ export function AssessmentEditDrawer({
     <Sheet open onOpenChange={(open) => !open && onClose()}>
       <SheetContent
         closeLabel={t.common.admin.close}
-        className="admin-console-theme sm:max-w-3xl"
+        className="admin-console-theme sm:max-w-2xl"
       >
         <SheetHeader>
           <SheetTitle>
-            {isNew ? d.createTitle : (detail?.title ?? d.editTitle)}
+            {isNew ? d.createTitle : d.editTitle}
           </SheetTitle>
           <SheetDescription>
             {isNew ? d.createDescription : d.editDescription}
@@ -378,25 +509,13 @@ export function AssessmentEditDrawer({
               <TabsTrigger className={tabTriggerClass} value="basic">
                 {d.tabs.basic}
               </TabsTrigger>
-              <TabsTrigger
-                className={tabTriggerClass}
-                value="questions"
-                disabled={isNew}
-              >
+              <TabsTrigger className={tabTriggerClass} value="questions">
                 {d.tabs.questions}
               </TabsTrigger>
-              <TabsTrigger
-                className={tabTriggerClass}
-                value="links"
-                disabled={isNew}
-              >
+              <TabsTrigger className={tabTriggerClass} value="links">
                 {d.tabs.links}
               </TabsTrigger>
-              <TabsTrigger
-                className={tabTriggerClass}
-                value="assignments"
-                disabled={isNew}
-              >
+              <TabsTrigger className={tabTriggerClass} value="assignments">
                 {d.tabs.assignments}
               </TabsTrigger>
             </TabsList>
@@ -433,9 +552,11 @@ export function AssessmentEditDrawer({
 
               <TabsContent value="questions" className="mt-0">
                 {isNew ? (
-                  <p className="rounded-xl border bg-muted/30 p-6 text-sm text-muted-foreground">
-                    {d.saveRequiredHint}
-                  </p>
+                  <SaveRequiredNotice
+                    message={d.saveRequiredHint}
+                    actionLabel={d.backToBasicButton}
+                    onBack={() => setTab("basic")}
+                  />
                 ) : (
                   <EnterpriseState
                     loading={resource.loading && !detail}
@@ -455,9 +576,11 @@ export function AssessmentEditDrawer({
 
               <TabsContent value="links" className="mt-0">
                 {isNew ? (
-                  <p className="rounded-xl border bg-muted/30 p-6 text-sm text-muted-foreground">
-                    {d.saveRequiredHint}
-                  </p>
+                  <SaveRequiredNotice
+                    message={d.saveRequiredHint}
+                    actionLabel={d.backToBasicButton}
+                    onBack={() => setTab("basic")}
+                  />
                 ) : (
                   <EnterpriseState
                     loading={resource.loading && !detail}
@@ -476,9 +599,11 @@ export function AssessmentEditDrawer({
 
               <TabsContent value="assignments" className="mt-0">
                 {isNew ? (
-                  <p className="rounded-xl border bg-muted/30 p-6 text-sm text-muted-foreground">
-                    {d.saveRequiredHint}
-                  </p>
+                  <SaveRequiredNotice
+                    message={d.saveRequiredHint}
+                    actionLabel={d.backToBasicButton}
+                    onBack={() => setTab("basic")}
+                  />
                 ) : (
                   <EnterpriseState
                     loading={resource.loading && !detail}

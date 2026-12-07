@@ -1270,26 +1270,41 @@ export const en: Messages = {
       },
       saveRequiredHint:
         "Save Basic Settings to create this assessment before configuring this tab.",
+      backToBasicButton: "Back to Basic Settings",
       basic: {
         titleLabel: "Assessment title",
         titlePlaceholder: "e.g. Store Operations Readiness Quiz",
         descriptionLabel: "Description",
-        descriptionPlaceholder:
-          "Describe instructions and what learners will be evaluated on...",
+        descriptionOptional: "(optional)",
+        descriptionPlaceholder: "Briefly describe the purpose of this assessment",
         languageLabel: "Language",
-        timeLimitLabel: "Enable time limit",
+        timeLimitLabel: "Time limit",
+        timeLimitHint:
+          "When enabled, attempts are timed and auto-submitted when time runs out",
         timeLimitMinutesLabel: "Time limit (minutes)",
         gradedLabel: "Graded assessment",
+        gradedHint:
+          "Scores are calculated; learners must reach the passing score to pass",
         passScoreLabel: "Passing score",
+        passScoreHelper: (totalPoints) =>
+          `Current total points: ${totalPoints} (sum of question points). Passing score cannot exceed total points.`,
         passScoreWarning: (totalPoints, passScore) =>
           `Total question points (${totalPoints}) are below the passing score (${passScore}). Add questions, increase question points, or lower the passing score before publishing.`,
         revealRuleLabel: "Answer reveal rule",
         allowRetakeLabel: "Allow retakes",
+        allowRetakeHint: "When turned off, learners only get one attempt",
+        assignedOnlyLabel: "Visible to assigned learners only",
+        assignedOnlyOffHint: "Unrestricted; visible to the entire company",
+        assignedOnlyOnHint:
+          "Only assigned employees can see this assessment",
+        courseLinkedVisibilityNotice:
+          'This assessment is linked to a course, so visibility follows course access — only learners with access to that course see it in the Assessment Center. The "Visible to assigned learners only" toggle above has no effect.',
+        draftToggleLabel: "Draft (temporarily hidden from learners)",
         visibilityLabel: "Visibility",
         statusLabel: "Status",
         publishBlockedHint:
           "Total question points must be at least the passing score to publish.",
-        saveBasic: "Save settings",
+        saveBasic: "Save",
         createAndContinue: "Create & continue",
       },
       questions: {
@@ -1311,8 +1326,10 @@ export const en: Messages = {
         alreadyAdded: "Already added",
       },
       links: {
-        courseLabel: "Course",
-        placementLabel: "Placement",
+        intro:
+          "Link this assessment to courses and choose its placement (pre-course / chapter / post-course). Additions and removals take effect immediately.",
+        courseLabel: "Link course",
+        placementLabel: "Link placement",
         chapterLabel: "Chapter",
         noChapters: "This course has no chapters yet",
         addLink: "Add Link",
@@ -1324,9 +1341,13 @@ export const en: Messages = {
           "Select a chapter when placement is Chapter assessment.",
       },
       assignments: {
+        intro:
+          'This list shows employees currently assigned to this assessment via "Assessment Assignments". To add or edit assignments, open the "Assessment Assignments" tab.',
+        publicWarning:
+          '"Visible to assigned learners only" is off; the entire company can see this assessment.',
         heading: (count) => `Current assignments (${count})`,
-        emptyHint: "No assignments created for this assessment yet.",
-        manageButton: "Manage in Assignments tab",
+        emptyHint: "No employees assigned yet",
+        manageButton: "Open Assessment Assignments",
       },
     },
     bank: {
