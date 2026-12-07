@@ -194,6 +194,67 @@ export const vi: Messages = {
     attachments: "Tệp đính kèm",
     addAttachment: "Thêm tệp đính kèm",
     removeMedia: "Gỡ tài liệu",
+    outlineTitle: "Đề cương chương khóa học",
+    outlineSubtitle:
+      "Thêm chương, tài liệu và thuật ngữ chính để xây dựng cấu trúc khóa học hoàn chỉnh",
+    chaptersCreatedCount: (count) => `Số chương đã tạo: ${count}`,
+    batchAddChapters: "Thêm nhiều chương",
+    batchAddTitle: "Thêm nhiều chương cùng lúc",
+    batchAddHint:
+      "Nhập mỗi tiêu đề chương trên một dòng. Bạn có thể bổ sung tài liệu, thuật ngữ và nội dung chi tiết sau khi tạo.",
+    batchAddPlaceholder:
+      "Chương 1: Giới thiệu tổng quan\nChương 2: Quy trình thao tác chuẩn\nChương 3: Thực hành và kiểm tra",
+    batchAddSubmit: (count) => `Tạo ${count} chương`,
+    batchAddEmptyError: "Vui lòng nhập ít nhất một tiêu đề chương.",
+    batchAddSuccess: (count) => `Đã tạo ${count} chương mới.`,
+    emptyChaptersHint:
+      "Chưa có chương nào. Hãy điền thông tin ở khung bên phải để tạo chương đầu tiên.",
+    dragReorderHint:
+      "Kéo biểu tượng ⋮⋮ để sắp xếp lại chương; đưa chuột vào giữa hai chương để chèn chương mới.",
+    dragHandleLabel: (title) => `Kéo để sắp xếp lại chương: ${title}`,
+    insertHere: "Chèn chương mới tại đây",
+    insertingAt: (position) => `Đang chèn vào vị trí số ${position}`,
+    cancelInsert: "Hủy vị trí chèn",
+    editChapterHeading: "Chỉnh sửa chương",
+    addChapterHeading: "Thêm chương",
+    switchToAdd: "Thêm chương mới",
+    chapterTitlePlaceholder: "Vui lòng nhập tiêu đề chương",
+    chapterDescPlaceholder: "Vui lòng nhập mô tả chương",
+    minReadTimeLabel: "Thời gian đọc tối thiểu",
+    hourUnit: "giờ",
+    minuteUnit: "phút",
+    minReadSummary: (hours, minutes) => `Tối thiểu ${hours} giờ ${minutes} phút`,
+    videoThresholdLabel: "Ngưỡng hoàn thành video",
+    videoThresholdHint:
+      "Chỉ áp dụng cho chương có video; chương tự động hoàn thành khi tiến độ xem đạt phần trăm này. Để trống mặc định 100% (phải xem hết).",
+    keyTerms: "Thuật ngữ chính",
+    keyTermsEnterHint:
+      "Mẹo: nhấn Enter ở hàng cuối để thêm nhanh hàng tiếp theo",
+    termRequiredHint:
+      "Vui lòng nhập thuật ngữ cho các hàng đã điền định nghĩa.",
+    courseMaterial: "Tài liệu khóa học",
+    courseMaterialHint:
+      "PDF/MP4/MP3, chỉ một tệp; có thể dùng cùng nội dung chương",
+    pickMaterialFromLibrary: "Chọn tài liệu từ thư viện",
+    changeMaterial: "Đổi tài liệu",
+    courseAttachments: "Tệp đính kèm khóa học",
+    courseAttachmentsHint:
+      "PDF/Office/hình ảnh/ZIP, cho phép nhiều tệp; không hỗ trợ video",
+    pickAttachmentsFromLibrary: "Chọn tệp đính kèm từ thư viện",
+    chapterContentLabel:
+      "Nội dung chương (soạn thảo trực quan; cần bảng thì hãy tải lên PDF)",
+    chapterContentPlaceholder:
+      "Soạn nội dung chương tại đây. Hỗ trợ tiêu đề, danh sách, in đậm, liên kết...",
+    chapterContentFallbackHint:
+      "Chương này chưa có tệp học liệu nên nội dung chính là học liệu. Học viên phải đạt thời gian đọc tối thiểu và cuộn đến cuối mới hoàn thành.",
+    clearForm: "Xóa trắng",
+    addAndContinue: "Thêm và tiếp tục",
+    chapterTypes: {
+      article: "Bài viết",
+      video: "Video",
+      pdf: "PDF",
+      audio: "Âm thanh",
+    },
     needsAnalysis: "Cần phân tích",
     analyzed: "Đã phân tích",
     analyze: "Phân tích toàn khóa học",
@@ -1612,7 +1673,9 @@ export const vi: Messages = {
         bold: "In đậm",
         italic: "In nghiêng",
         underline: "Gạch chân",
-        heading: "Tiêu đề mục",
+        strike: "Gạch ngang",
+        heading: "Tiêu đề H2",
+        heading3: "Tiêu đề H3",
         bulletList: "Danh sách chấm",
         numberedList: "Danh sách số",
         quote: "Trích dẫn",

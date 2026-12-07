@@ -194,6 +194,67 @@ export const en: Messages = {
     attachments: "Attachments",
     addAttachment: "Add attachment",
     removeMedia: "Remove media",
+    outlineTitle: "Course chapter outline",
+    outlineSubtitle:
+      "Add chapters, learning materials, and key terms to build a complete course structure",
+    chaptersCreatedCount: (count) => `Chapters created: ${count}`,
+    batchAddChapters: "Add multiple chapters",
+    batchAddTitle: "Add multiple chapters",
+    batchAddHint:
+      "Enter one chapter title per line. You can add materials, key terms, and detailed content afterwards.",
+    batchAddPlaceholder:
+      "Chapter 1: Course overview\nChapter 2: Standard operating procedure\nChapter 3: Practice and verification",
+    batchAddSubmit: (count) => `Create ${count} chapters`,
+    batchAddEmptyError: "Please enter at least one chapter title.",
+    batchAddSuccess: (count) => `Created ${count} chapters.`,
+    emptyChaptersHint:
+      "No chapters yet. Fill in the form on the right to create your first chapter.",
+    dragReorderHint:
+      "Drag the ⋮⋮ handle to reorder chapters; hover between two chapters to insert a new one.",
+    dragHandleLabel: (title) => `Drag to reorder chapter: ${title}`,
+    insertHere: "Insert new chapter here",
+    insertingAt: (position) => `Inserting at position #${position}`,
+    cancelInsert: "Cancel insert position",
+    editChapterHeading: "Edit chapter",
+    addChapterHeading: "Add chapter",
+    switchToAdd: "Add new chapter",
+    chapterTitlePlaceholder: "Please enter chapter title",
+    chapterDescPlaceholder: "Please enter chapter description",
+    minReadTimeLabel: "Minimum reading time",
+    hourUnit: "hr",
+    minuteUnit: "min",
+    minReadSummary: (hours, minutes) => `Min ${hours} hr ${minutes} min`,
+    videoThresholdLabel: "Video completion threshold",
+    videoThresholdHint:
+      "Applies only to chapters with video; the chapter auto-completes once watch progress reaches this percentage. Leave blank for 100% (must finish).",
+    keyTerms: "Key terms",
+    keyTermsEnterHint:
+      "Tip: press Enter on the last row to quickly add the next row",
+    termRequiredHint:
+      "Please enter a term for every row that has a definition.",
+    courseMaterial: "Course material",
+    courseMaterialHint:
+      "PDF/MP4/MP3, single file only; can be used alongside chapter content",
+    pickMaterialFromLibrary: "Choose material from library",
+    changeMaterial: "Change material",
+    courseAttachments: "Course attachments",
+    courseAttachmentsHint:
+      "PDF/Office/images/ZIP, multiple files allowed; video not supported",
+    pickAttachmentsFromLibrary: "Choose attachments from library",
+    chapterContentLabel:
+      "Chapter content (visual editor; upload a PDF if you need tables)",
+    chapterContentPlaceholder:
+      "Write chapter content here. Supports headings, lists, bold text, links...",
+    chapterContentFallbackHint:
+      "This chapter has no media file yet, so the rich text content serves as the main material. Learners must meet the minimum reading time and scroll to the end to complete.",
+    clearForm: "Clear",
+    addAndContinue: "Add & continue",
+    chapterTypes: {
+      article: "Article",
+      video: "Video",
+      pdf: "PDF",
+      audio: "Audio",
+    },
     needsAnalysis: "Needs analysis",
     analyzed: "Analyzed",
     analyze: "Analyze whole course",
@@ -1610,7 +1671,9 @@ export const en: Messages = {
         bold: "Bold",
         italic: "Italic",
         underline: "Underline",
-        heading: "Heading",
+        strike: "Strikethrough",
+        heading: "Heading 2",
+        heading3: "Heading 3",
         bulletList: "Bullet list",
         numberedList: "Numbered list",
         quote: "Blockquote",

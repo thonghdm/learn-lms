@@ -6,6 +6,7 @@ import Placeholder from "@tiptap/extension-placeholder";
 import {
   Bold,
   Heading2,
+  Heading3,
   Italic,
   Link2,
   List,
@@ -13,6 +14,7 @@ import {
   Quote,
   Redo2,
   RemoveFormatting,
+  Strikethrough,
   Underline as UnderlineIcon,
   Undo2,
   X,
@@ -169,16 +171,6 @@ export function AdminRichTextEditor({
             </span>
           ) : null}
         </Label>
-        {typeof maxLength === "number" ? (
-          <span
-            className={cn(
-              "text-xs tabular-nums",
-              overLimit ? "font-medium text-destructive" : "text-muted-foreground",
-            )}
-          >
-            {formatNum(currentCount)} / {formatNum(maxLength)}
-          </span>
-        ) : null}
       </div>
 
       <div
@@ -227,6 +219,17 @@ export function AdminRichTextEditor({
           >
             <UnderlineIcon aria-hidden="true" className="size-3.5" />
           </button>
+          <button
+            type="button"
+            disabled={disabled || !editor}
+            aria-label={tb.strike}
+            title={tb.strike}
+            aria-pressed={editor?.isActive("strike") ?? false}
+            onClick={() => editor?.chain().focus().toggleStrike().run()}
+            className={toolbarBtnClass(Boolean(editor?.isActive("strike")))}
+          >
+            <Strikethrough aria-hidden="true" className="size-3.5" />
+          </button>
 
           <span aria-hidden="true" className="mx-1 h-4 w-px bg-border" />
 
@@ -244,6 +247,21 @@ export function AdminRichTextEditor({
             )}
           >
             <Heading2 aria-hidden="true" className="size-3.5" />
+          </button>
+          <button
+            type="button"
+            disabled={disabled || !editor}
+            aria-label={tb.heading3}
+            title={tb.heading3}
+            aria-pressed={editor?.isActive("heading", { level: 3 }) ?? false}
+            onClick={() =>
+              editor?.chain().focus().toggleHeading({ level: 3 }).run()
+            }
+            className={toolbarBtnClass(
+              Boolean(editor?.isActive("heading", { level: 3 })),
+            )}
+          >
+            <Heading3 aria-hidden="true" className="size-3.5" />
           </button>
           <button
             type="button"
@@ -377,6 +395,23 @@ export function AdminRichTextEditor({
         >
           <EditorContent editor={editor} />
         </div>
+        {typeof maxLength === "number" ? (
+          <div className="flex justify-end border-t bg-muted/20 px-3 py-1.5">
+            <span
+              className={cn(
+                "text-[11px] tabular-nums",
+                overLimit
+                  ? "font-medium text-destructive"
+                  : "text-muted-foreground",
+              )}
+            >
+              {t.announcementsAdmin.modal.charCounter(
+                formatNum(currentCount),
+                formatNum(maxLength),
+              )}
+            </span>
+          </div>
+        ) : null}
       </div>
 
       {hint ? <p className="text-xs text-muted-foreground">{hint}</p> : null}
