@@ -1,0 +1,38 @@
+# AGENTS.md — Let's Learn LMS
+
+Working rules for Antigravity, Codex, and any coding agent operating in this repository.
+
+## Domain & Architecture Invariants
+
+- **Workspace isolation:** The platform separates the public catalog (`organizationId = 'default-academic'`) from private multi-tenant `Organization` workspaces. Keep `LegacyAccessInterceptor` enforcing `organizationId: 'default-academic'` on `/admin/courses*` and `/admin/lessons*` so private organization courses remain isolated (`404`).
+- **Course lifecycle:** `Course.status` (`DRAFT` | `PUBLISHED` | `ARCHIVED`) is the source of truth for publication state. Keep `isPublic` synchronized to `status === 'PUBLISHED'` for `'default-academic'` courses. Public learner routes (`GET /courses`) expose only `PUBLISHED` courses.
+- **Data preservation:** Reject hard deletion of courses (`409 Conflict`) when `_count.enrollments > 0 || _count.assignments > 0`; transition to `ARCHIVED` instead.
+- **Admin API compatibility:** `GET /admin/courses` returns `{ items, pagination, counts }` when `paginated=true` (or `page`/`pageSize` is supplied), and returns a plain array when called without pagination params (required by `/admin/lessons`).
+- **UUID identifiers:** Prisma uses `String @id @default(uuid())` everywhere. Use `string` (never `number`) for entity IDs across frontend types and components.
+
+## Database & Migrations
+
+- **PostgreSQL only:** `backend/prisma/schema.prisma` targets PostgreSQL via `env("DATABASE_URL")`. Manage schema changes exclusively through Prisma Migrate (`backend/prisma/migrations/`).
+- **Default workspace invariant:** `'default-academic'` (`Academic Learning`) must exist for auth registration, public courses, enrollments, and progress flows.
+- **Auto-migration:** `backend/src/prisma/auto-migrate.ts` runs `prisma migrate deploy` in `bootstrap()` before `NestFactory.create(AppModule)` when `AUTO_MIGRATE=true` (default).
+- **Isolated testing:** Run database tests against temporary PostgreSQL schemas (`?schema=e2e_<random>`) via `backend/test/postgres-test-db.ts` and drop them with `DROP SCHEMA ... CASCADE` on teardown.
+
+## Frontend & Bilingual UI (`vi` / `zh-TW`)
+
+- **Design system:** Reuse existing Radix primitives and components under `frontend/components/ui/` and `frontend/components/admin/`. Keep enterprise admin views restrained, responsive, keyboard-accessible, and free of placeholder/non-functional controls.
+- **Internationalization:** Place all new UI labels, validation messages, dialogs, toasts, and empty/error states in `frontend/lib/i18n/` with complete `vi` (Vietnamese) and `zh-TW` (Traditional Chinese) entries.
+- **Cover image URLs:** Support both `https://` URLs and local `/images/...` paths in frontend validation, backend DTOs, and interceptors.
+
+## Engineering Workflow
+
+1. **Audit first:** Read the real Prisma schema, DTOs, guards/interceptors, services, and frontend pages before proposing or writing code. Ground every field, route, and permission in actual files.
+2. **Scoped execution:** Implement only the requested module or phase; preserve unrelated modules and existing security checks.
+3. **Verify before reporting done:**
+   - Backend: `pnpm --filter lets-learn build` and `tsc --noEmit` in `backend/`.
+   - Frontend: `pnpm --filter lets-learn-web-frontend lint`, `tsc --noEmit` in `frontend/`, and `pnpm --filter lets-learn-web-frontend build`.
+   - Live API/DB: verify changed endpoints against PostgreSQL (note: Jest 30 + NestJS 12 ESM requires Node `>=24.9` per `.nvmrc`; on Node 22 verify live flows with isolated PostgreSQL schema scripts).
+   - Report exact commands run, pass/fail results, and any unverified gaps honestly.
+
+## Project Skills
+
+- When turning a `.docx` specification or UI screenshots into an implementation plan, load `.agents/skills/docx-visual-spec/SKILL.md`.

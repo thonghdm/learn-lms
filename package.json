@@ -17,6 +17,7 @@
     "db:migrate": "pnpm --filter lets-learn db:migrate",
     "db:migrate:dev": "pnpm --filter lets-learn db:migrate:dev",
     "db:migrate:status": "pnpm --filter lets-learn db:migrate:status",
+    "db:seed": "pnpm --filter lets-learn seed:demo",
     "db:studio": "pnpm --filter lets-learn db:studio",
     "postinstall": "pnpm db:generate"
   },

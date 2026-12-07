@@ -46,21 +46,89 @@ export interface Lesson {
   watchTime?: number;
 }
 
+export type CourseStatus = 'DRAFT' | 'PUBLISHED' | 'ARCHIVED';
+
+export type AdminCourseSort = 'updated_desc' | 'created_desc' | 'title_asc' | 'title_desc';
+
+export interface AdminInstructor {
+  id: string;
+  username: string;
+  email: string;
+  firstName?: string | null;
+  lastName?: string | null;
+}
+
+export interface AdminCourseItem {
+  id: string;
+  code: string | null;
+  title: string;
+  description: string | null;
+  imageUrl: string | null;
+  price: number;
+  status: CourseStatus;
+  isPublic: boolean;
+  isPublished: boolean;
+  canDelete: boolean;
+  authorId: string;
+  author: AdminInstructor;
+  instructor: AdminInstructor;
+  createdAt: string;
+  updatedAt: string;
+  _count: {
+    lessons: number;
+    enrollments: number;
+    assignments: number;
+  };
+}
+
+export interface AdminCourseLessonSummary {
+  id: string;
+  title: string;
+  order: number;
+  videoUrl: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface AdminCourseDetail extends AdminCourseItem {
+  lessons: AdminCourseLessonSummary[];
+}
+
+export interface AdminCoursesPaginatedResponse {
+  items: AdminCourseItem[];
+  pagination: {
+    page: number;
+    pageSize: number;
+    total: number;
+    totalPages: number;
+  };
+  counts: {
+    all: number;
+    published: number;
+    draft: number;
+    archived: number;
+  };
+}
+
 export interface CreateCourseData {
+  code?: string;
   title: string;
   description: string;
   price?: number;
   instructorId: string;
+  status?: CourseStatus;
   isPublished?: boolean;
   imageUrl?: string;
 }
 
 export interface UpdateCourseData {
+  code?: string;
   imageUrl?: string;
   title?: string;
   description?: string;
   price?: number;
-  authorId?: number;
+  instructorId?: string;
+  status?: CourseStatus;
   isPublished?: boolean;
 }
 

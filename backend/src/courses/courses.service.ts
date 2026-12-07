@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { CourseStatus } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 
 @Injectable()
@@ -12,6 +13,8 @@ export class CoursesService {
         imageUrl: data.imageUrl || null,
         description: data.description,
         price: data.price || 0,
+        status: CourseStatus.PUBLISHED,
+        isPublic: true,
         authorId,
       },
       include: {
@@ -27,7 +30,7 @@ export class CoursesService {
 
   async findAll() {
     return this.prisma.course.findMany({
-      where: { organizationId: 'default-academic', isPublic: true },
+      where: { organizationId: 'default-academic', isPublic: true, status: CourseStatus.PUBLISHED },
       include: {
         author: {
           select: {

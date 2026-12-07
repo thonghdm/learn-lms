@@ -24,7 +24,15 @@ model User {
   videoProgress  VideoProgress[]
 }
 
+enum CourseStatus {
+  DRAFT
+  PUBLISHED
+  ARCHIVED
+}
+
 model Course {
+  code           String?         @unique
+  status         CourseStatus    @default(DRAFT)
   imageUrl String?
   organizationId String @default("default-academic")
   organization Organization @relation(fields: [organizationId], references: [id])
@@ -45,6 +53,8 @@ model Course {
   lessons        Lesson[]
   enrollments    Enrollment[]
   videoProgress  VideoProgress[]
+
+  @@index([organizationId, status, updatedAt])
 }
 
 model Lesson {

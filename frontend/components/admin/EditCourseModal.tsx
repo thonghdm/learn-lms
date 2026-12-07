@@ -1,79 +1,34 @@
 'use client';
 
-import { useState } from 'react';
-import { z } from 'zod';
-import { useForm } from 'react-hook-form';
-import { zodResolver } from '@hookform/resolvers/zod';
+import { useEffect, useState } from 'react';
 import {
   Dialog,
   DialogContent,
+  DialogDescription,
+  DialogFooter,
   DialogHeader,
   DialogTitle,
-  DialogFooter,
-  DialogDescription,
 } from '@/components/ui/dialog';
-import { Spinner } from '@/components/ui/spinner';
-import { FormAlert } from './admin-ui';
-import {
-  Form,
-  FormControl,
-  FormField,
-  FormItem,
-  FormLabel,
-  FormMessage,
-  FormDescription,
-} from '@/components/ui/form';
-import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
-import { Textarea } from '@/components/ui/textarea';
+import { Input } from '@/components/ui/input';
+import { Spinner } from '@/components/ui/spinner';
 import { SelectField } from '@/components/ui/select-field';
-import { Checkbox } from '@/components/ui/checkbox';
-
-interface Instructor {
-  id: number;
-  username: string;
-}
-
-interface Course {
-  imageUrl?: string | null;
-  id: number;
-  title: string;
-  description: string;
-  price: number;
-  instructor: {
-    id: number;
-    username: string;
-  };
-  isPublished: boolean;
-  createdAt: string;
-}
+import { Textarea } from '@/components/ui/textarea';
+import { AdminCoursesDictionary } from '@/lib/i18n/admin-courses';
+import { AdminCourseItem, AdminInstructor, CourseStatus, UpdateCourseData } from '@/types';
+import { Field, FormAlert } from './admin-ui';
 
 interface EditCourseModalProps {
-  course: Course;
-  instructors: Instructor[];
+  course: AdminCourseItem;
+  instructors: AdminInstructor[];
   isOpen: boolean;
   onClose: () => void;
-  onSubmit: (data: CourseFormValues) => Promise<void>;
+  onSubmit: (data: UpdateCourseData) => Promise<void>;
+  dict: AdminCoursesDictionary;
 }
 
-const courseFormSchema = z.object({
-  imageUrl: z.union([z.string().url(), z.string().startsWith('/images/'), z.literal('')]).optional(),
-  title: z.string().min(3, {
-    message: 'Title must be at least 3 characters.',
-  }),
-  description: z.string().min(10, {
-    message: 'Description must be at least 10 characters.',
-  }),
-  price: z.coerce.number<number>().min(0, {
-    message: 'Price must be a positive number.',
-  }),
-  instructorId: z.string({
-    error: "Please select an instructor",
-  }),
-  isPublished: z.boolean().default(false),
-});
-
-type CourseFormValues = z.output<typeof courseFormSchema>;
+const CODE_REGEX = /^[A-Za-z0-9._-]+$/;
+const IMAGE_URL_REGEX = /^(https?:\/\/.+|\/images\/.+)$/i;
 
 export function EditCourseModal({
   course,
@@ -81,170 +36,253 @@ export function EditCourseModal({
   isOpen,
   onClose,
   onSubmit,
+  dict,
 }: EditCourseModalProps) {
-  const [isSubmitting, setIsSubmitting] = useState(false);
-  const [submitError, setSubmitError] = useState<string | null>(null);
-
-  const form = useForm<z.input<typeof courseFormSchema>, unknown, CourseFormValues>({
-    resolver: zodResolver(courseFormSchema),
-    defaultValues: {
-      imageUrl: course.imageUrl || '',
-      title: course.title,
-      description: course.description,
-      price: course.price,
-      instructorId: course.instructor?.id ? String(course.instructor.id) : "",
-      isPublished: course.isPublished,
-    },
+  const [formData, setFormData] = useState({
+    title: course.title,
+    code: course.code || '',
+    description: course.description || '',
+    price: course.price,
+    instructorId: course.author?.id || course.authorId || '',
+    status: course.status,
+    imageUrl: course.imageUrl || '',
   });
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  const [submitError, setSubmitError] = useState<string | null>(null);
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
-  const handleSubmit = async (data: CourseFormValues) => {
-    setIsSubmitting(true);
+  useEffect(() => {
+    setFormData({
+      title: course.title,
+      code: course.code || '',
+      description: course.description || '',
+      price: course.price,
+      instructorId: course.author?.id || course.authorId || '',
+      status: course.status,
+      imageUrl: course.imageUrl || '',
+    });
+    setErrors({});
     setSubmitError(null);
+  }, [course]);
+
+  const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
+    const { name, value } = e.target;
+    setFormData(prev => ({
+      ...prev,
+      [name]: name === 'price' ? (value === '' ? 0 : parseFloat(value)) : value,
+    }));
+    if (errors[name]) setErrors(prev => ({ ...prev, [name]: '' }));
+  };
+
+  const validateForm = () => {
+    const newErrors: Record<string, string> = {};
+    const title = formData.title.trim();
+    const description = formData.description.trim();
+    const code = formData.code.trim();
+    const imageUrl = formData.imageUrl.trim();
+
+    if (!title) newErrors.title = dict.modal.validation.titleRequired;
+    else if (title.length < 3) newErrors.title = dict.modal.validation.titleMin;
+
+    if (!description) newErrors.description = dict.modal.validation.descriptionRequired;
+    else if (description.length < 10) newErrors.description = dict.modal.validation.descriptionMin;
+
+    if (Number.isNaN(formData.price) || formData.price < 0) {
+      newErrors.price = dict.modal.validation.priceMin;
+    }
+
+    if (!formData.instructorId) newErrors.instructorId = dict.modal.validation.instructorRequired;
+
+    if (code && !CODE_REGEX.test(code)) newErrors.code = dict.modal.validation.codeInvalid;
+    if (imageUrl && !IMAGE_URL_REGEX.test(imageUrl)) {
+      newErrors.imageUrl = dict.modal.validation.imageUrlInvalid;
+    }
+
+    setErrors(newErrors);
+    return newErrors;
+  };
+
+  const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    if (isSubmitting) return;
+    setSubmitError(null);
+    const firstInvalid = Object.keys(validateForm())[0];
+    if (firstInvalid) {
+      e.currentTarget.querySelector<HTMLElement>(`#edit-course-${firstInvalid}`)?.focus();
+      return;
+    }
+
     try {
-      await onSubmit(data);
+      setIsSubmitting(true);
+      await onSubmit({
+        title: formData.title.trim(),
+        code: formData.code.trim(),
+        description: formData.description.trim(),
+        price: formData.price || 0,
+        instructorId: formData.instructorId,
+        status: formData.status,
+        isPublished: formData.status === 'PUBLISHED',
+        imageUrl: formData.imageUrl.trim(),
+      });
     } catch (error) {
-      setSubmitError(error instanceof Error ? error.message : "We couldn't save changes to this course.");
+      setSubmitError(error instanceof Error ? error.message : dict.toasts.updateFailed);
     } finally {
       setIsSubmitting(false);
     }
   };
 
   return (
-    <Dialog open={isOpen} onOpenChange={(open) => !open && !isSubmitting && onClose()}>
-      <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-lg">
+    <Dialog open={isOpen} onOpenChange={open => !open && !isSubmitting && onClose()}>
+      <DialogContent className='max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-lg'>
         <DialogHeader>
-          <DialogTitle>Edit course</DialogTitle>
-          <DialogDescription>Changes are visible to learners as soon as you save.</DialogDescription>
+          <DialogTitle>{dict.modal.editTitle}</DialogTitle>
+          <DialogDescription>{dict.modal.editDescription}</DialogDescription>
         </DialogHeader>
 
-        <Form {...form}>
-          <form onSubmit={form.handleSubmit(handleSubmit)} className="space-y-4">
-            <FormAlert message={submitError} />
-            <FormField
-              control={form.control}
-              name="title"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Title</FormLabel>
-                  <FormControl>
-                    <Input placeholder="Course title" {...field} />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
+        <form onSubmit={handleSubmit} noValidate className='space-y-4'>
+          <FormAlert message={submitError} />
 
-            <FormField
-              control={form.control}
-              name="description"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Description</FormLabel>
-                  <FormControl>
-                    <Textarea
-                      placeholder="Course description"
-                      className="resize-none"
-                      {...field}
-                    />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
+          <div className='grid gap-4 sm:grid-cols-3'>
+            <Field
+              id='edit-course-title'
+              label={dict.modal.fields.title}
+              error={errors.title}
+              className='space-y-2 sm:col-span-2'
+            >
+              {props => (
+                <Input
+                  {...props}
+                  name='title'
+                  value={formData.title}
+                  onChange={handleChange}
+                  placeholder={dict.modal.fields.titlePlaceholder}
+                />
               )}
-            />
+            </Field>
 
-            <FormField
-              control={form.control}
-              name="price"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Price (USD)</FormLabel>
-                  <FormControl>
-                    <Input
-                      type="number"
-                      min="0"
-                      step="0.01"
-                      placeholder="0.00"
-                      {...field}
-                      value={field.value || ''}
-                    />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
+            <Field id='edit-course-code' label={dict.modal.fields.code} error={errors.code}>
+              {props => (
+                <Input
+                  {...props}
+                  name='code'
+                  value={formData.code}
+                  onChange={handleChange}
+                  placeholder={dict.modal.fields.codePlaceholder}
+                  className='font-mono uppercase'
+                />
               )}
-            />
+            </Field>
+          </div>
 
-            <FormField
-              control={form.control}
-              name="instructorId"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Instructor</FormLabel>
-                  <FormControl>
-                    <SelectField
-                      ref={field.ref}
-                      value={field.value || ''}
-                      onValueChange={field.onChange}
-                      onBlur={field.onBlur}
-                      placeholder='Select an instructor'
-                      emptyMessage='No instructors available'
-                      options={instructors.map((instructor) => ({ value: String(instructor.id), label: instructor.username }))}
-                    />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
+          <Field
+            id='edit-course-description'
+            label={dict.modal.fields.description}
+            error={errors.description}
+          >
+            {props => (
+              <Textarea
+                {...props}
+                name='description'
+                value={formData.description}
+                onChange={handleChange}
+                placeholder={dict.modal.fields.descriptionPlaceholder}
+                rows={4}
+              />
+            )}
+          </Field>
+
+          <div className='grid gap-4 sm:grid-cols-2'>
+            <Field
+              id='edit-course-instructorId'
+              label={dict.modal.fields.instructor}
+              error={errors.instructorId}
+            >
+              {props => (
+                <SelectField
+                  {...props}
+                  value={formData.instructorId}
+                  onValueChange={instructorId => {
+                    setFormData(prev => ({ ...prev, instructorId }));
+                    if (errors.instructorId) setErrors(prev => ({ ...prev, instructorId: '' }));
+                  }}
+                  placeholder={dict.modal.fields.instructorPlaceholder}
+                  emptyMessage={dict.modal.fields.noInstructors}
+                  options={instructors.map(i => ({
+                    value: i.id,
+                    label: [i.firstName, i.lastName].filter(Boolean).join(' ') || i.username,
+                  }))}
+                />
               )}
-            />
+            </Field>
 
-            <FormField
-              control={form.control}
-              name="imageUrl"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Cover image URL</FormLabel>
-                  <FormControl>
-                    <Input placeholder="https://images.unsplash.com/…" {...field} />
-                  </FormControl>
-                  <FormDescription>Optional. A full https:// URL or a path under /images/.</FormDescription>
-                  <FormMessage />
-                </FormItem>
+            <Field
+              id='edit-course-price'
+              label={dict.modal.fields.price}
+              hint={dict.modal.fields.priceHint}
+              error={errors.price}
+            >
+              {props => (
+                <Input
+                  {...props}
+                  name='price'
+                  type='number'
+                  inputMode='decimal'
+                  step='0.01'
+                  min='0'
+                  value={formData.price}
+                  onChange={handleChange}
+                />
               )}
-            />
+            </Field>
+          </div>
 
-            <FormField
-              control={form.control}
-              name="isPublished"
-              render={({ field }) => (
-                <FormItem className="flex flex-row items-start gap-3 space-y-0 rounded-lg border p-4">
-                  <FormControl>
-                    <Checkbox
-                      checked={field.value}
-                      onCheckedChange={field.onChange}
-                    />
-                  </FormControl>
-                  <div className="space-y-1">
-                    <FormLabel>Published</FormLabel>
-                    <FormDescription>Published courses appear in the public catalog.</FormDescription>
-                  </div>
-                </FormItem>
-              )}
-            />
+          <Field
+            id='edit-course-status'
+            label={dict.modal.fields.status}
+            hint={dict.modal.fields.statusHints[formData.status]}
+          >
+            {props => (
+              <SelectField
+                {...props}
+                value={formData.status}
+                onValueChange={val => setFormData(prev => ({ ...prev, status: val as CourseStatus }))}
+                options={[
+                  { value: 'DRAFT', label: dict.status.DRAFT },
+                  { value: 'PUBLISHED', label: dict.status.PUBLISHED },
+                  { value: 'ARCHIVED', label: dict.status.ARCHIVED },
+                ]}
+              />
+            )}
+          </Field>
 
-            <DialogFooter>
-              <Button 
-                type="button" 
-                variant="outline" 
-                onClick={onClose}
-                disabled={isSubmitting}
-              >
-                Cancel
-              </Button>
-              <Button type="submit" disabled={isSubmitting}>
-                {isSubmitting ? <Spinner /> : null}
-                {isSubmitting ? 'Saving…' : 'Save changes'}
-              </Button>
-            </DialogFooter>
-          </form>
-        </Form>
+          <Field
+            id='edit-course-imageUrl'
+            label={dict.modal.fields.imageUrl}
+            hint={dict.modal.fields.imageUrlHint}
+            error={errors.imageUrl}
+          >
+            {props => (
+              <Input
+                {...props}
+                name='imageUrl'
+                type='text'
+                value={formData.imageUrl}
+                onChange={handleChange}
+                placeholder={dict.modal.fields.imageUrlPlaceholder}
+              />
+            )}
+          </Field>
+
+          <DialogFooter className='pt-2'>
+            <Button type='button' variant='outline' onClick={onClose} disabled={isSubmitting}>
+              {dict.modal.cancel}
+            </Button>
+            <Button type='submit' disabled={isSubmitting}>
+              {isSubmitting ? <Spinner /> : null}
+              {isSubmitting ? dict.modal.saving : dict.modal.editSubmit}
+            </Button>
+          </DialogFooter>
+        </form>
       </DialogContent>
     </Dialog>
   );

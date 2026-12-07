@@ -1,28 +1,70 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { IsNotEmpty, IsString, IsNumber, IsOptional, IsUrl } from 'class-validator';
+import { CourseStatus } from '@prisma/client';
+import { Transform, Type } from 'class-transformer';
+import {
+  IsBoolean,
+  IsEnum,
+  IsNotEmpty,
+  IsNumber,
+  IsOptional,
+  IsString,
+  Matches,
+  MaxLength,
+  Min,
+} from 'class-validator';
 
 export class CreateCourseDto {
-  @ApiPropertyOptional({ description: 'Course cover image URL' })
+  @ApiPropertyOptional({ description: 'Optional unique course code', example: 'WEB-101' })
   @IsOptional()
-  @IsUrl()
+  @Transform(({ value }) => (typeof value === 'string' ? value.trim() : value))
+  @IsString()
+  @MaxLength(50)
+  @Matches(/^$|^[A-Za-z0-9._-]+$/, {
+    message: 'Course code may only contain letters, numbers, dots, underscores, and hyphens.',
+  })
+  code?: string;
+
+  @ApiPropertyOptional({ description: 'Course cover image URL (https:// or /images/...)' })
+  @IsOptional()
+  @Transform(({ value }) => (typeof value === 'string' ? value.trim() : value))
+  @IsString()
+  @Matches(/^$|^(https?:\/\/.+|\/images\/.+)$/i, {
+    message: 'Cover image URL must be an http(s) URL or a path under /images/.',
+  })
   imageUrl?: string;
 
   @ApiProperty({ description: 'Course title' })
+  @Transform(({ value }) => (typeof value === 'string' ? value.trim() : value))
   @IsNotEmpty()
   @IsString()
+  @MaxLength(200)
   title: string;
 
-  @ApiPropertyOptional({ description: 'Course description' })
+  @ApiProperty({ description: 'Course description' })
+  @Transform(({ value }) => (typeof value === 'string' ? value.trim() : value))
   @IsNotEmpty()
   @IsString()
   description: string;
 
-  @ApiPropertyOptional({ description: 'Course price', example: 99.99 })
+  @ApiPropertyOptional({ description: 'Course price', example: 0 })
   @IsOptional()
+  @Type(() => Number)
   @IsNumber()
+  @Min(0)
   price?: number;
 
+  @ApiProperty({ description: 'Assigned instructor user ID' })
   @IsNotEmpty()
   @IsString()
   instructorId: string;
+
+  @ApiPropertyOptional({ description: 'Legacy publish flag mapped to CourseStatus' })
+  @IsOptional()
+  @IsBoolean()
+  isPublished?: boolean;
+
+  @ApiPropertyOptional({ enum: CourseStatus, description: 'Course publication status' })
+  @IsOptional()
+  @IsEnum(CourseStatus)
+  status?: CourseStatus;
 }

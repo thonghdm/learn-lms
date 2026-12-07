@@ -1,4 +1,4 @@
-import { Controller, Get, Post, Body, Patch, Param, Delete, UseGuards } from '@nestjs/common';
+import { Controller, Get, Post, Body, Patch, Param, Delete, Query, UseGuards } from '@nestjs/common';
 import { AdminService } from './admin.service';
 import { CreateUserDto } from '../users/dto/create-user.dto';
 import { UpdateUserDto } from '../users/dto/update-user.dto';
@@ -6,6 +6,8 @@ import { CreateCourseDto } from '../courses/dto/create-course.dto';
 import { UpdateCourseDto } from '../courses/dto/update-course.dto';
 import { CreateLessonDto } from '../lessons/dto/create-lesson.dto';
 import { UpdateLessonDto } from '../lessons/dto/update-lesson.dto';
+import { AdminCoursesQueryDto } from './dto/admin-courses-query.dto';
+import { UpdateCourseStatusDto } from './dto/update-course-status.dto';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import RolesGuard from '../auth/guards/roles.guard';
 import Roles from '../auth/decorators/roles.decorator';
@@ -42,8 +44,13 @@ export class AdminController {
   }
 
   @Get('courses')
-  getAllCourses() {
-    return this.adminService.getAllCourses();
+  getAllCourses(@Query() query: AdminCoursesQueryDto) {
+    return this.adminService.getAllCourses(query);
+  }
+
+  @Get('courses/:id')
+  getCourseById(@Param('id') id: string) {
+    return this.adminService.getCourseById(id);
   }
 
   @Post('courses')
@@ -54,6 +61,16 @@ export class AdminController {
   @Patch('courses/:id')
   updateCourse(@Param('id') id: string, @Body() updateData: UpdateCourseDto) {
     return this.adminService.updateCourse(id, updateData);
+  }
+
+  @Patch('courses/:id/status')
+  updateCourseStatus(@Param('id') id: string, @Body() dto: UpdateCourseStatusDto) {
+    return this.adminService.updateCourseStatus(id, dto.status);
+  }
+
+  @Post('courses/:id/duplicate')
+  duplicateCourse(@Param('id') id: string) {
+    return this.adminService.duplicateCourse(id);
   }
 
   @Delete('courses/:id')
