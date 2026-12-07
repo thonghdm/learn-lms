@@ -39,34 +39,62 @@ export class MediaService {
   async inUse(asset: MediaAsset, db: Db = this.db) {
     if (asset.ownerCourseId !== null) return true;
     const url = assetUrl(asset.id);
-    const [courses, lessons] = await Promise.all([
+    const [courses, lessons, programs] = await Promise.all([
       db.course.count({ where: { imageUrl: { endsWith: url } } }),
-      db.lesson.count({ where: { videoUrl: { endsWith: url } } }),
+      db.lesson.count({
+        where: {
+          OR: [
+            { videoUrl: { endsWith: url } },
+            { primaryMediaId: asset.id },
+            { attachmentMediaIds: { array_contains: [asset.id] } },
+          ],
+        },
+      }),
+      db.learningProgram.count({ where: { coverUrl: { endsWith: url } } }),
     ]);
-    return courses > 0 || lessons > 0;
+    return courses > 0 || lessons > 0 || programs > 0;
   }
   private async usedAssetIds(assets: MediaAsset[]) {
     if (!assets.length) return new Set<string>();
-    const [courses, lessons] = await Promise.all([
+    const [courses, lessons, programs] = await Promise.all([
       this.db.course.findMany({
         where: { imageUrl: { contains: '/media/assets/' } },
         select: { imageUrl: true },
       }),
       this.db.lesson.findMany({
-        where: { videoUrl: { contains: '/media/assets/' } },
-        select: { videoUrl: true },
+        select: {
+          videoUrl: true,
+          primaryMediaId: true,
+          attachmentMediaIds: true,
+        },
+      }),
+      this.db.learningProgram.findMany({
+        where: { coverUrl: { contains: '/media/assets/' } },
+        select: { coverUrl: true },
       }),
     ]);
     const refs = [
-      ...courses.map((course) => course.imageUrl ?? ''),
-      ...lessons.map((lesson) => lesson.videoUrl ?? ''),
+      ...courses.map((c) => c.imageUrl ?? ''),
+      ...lessons.map((l) => l.videoUrl ?? ''),
+      ...programs.map((p) => p.coverUrl ?? ''),
     ];
+    const direct = new Set(
+      lessons.flatMap((l) => [
+        l.primaryMediaId,
+        ...(Array.isArray(l.attachmentMediaIds) ? l.attachmentMediaIds : []),
+      ]),
+    );
     return new Set(
       assets
-        .filter((asset) => refs.some((ref) => ref.endsWith(assetUrl(asset.id))))
-        .map((asset) => asset.id),
+        .filter(
+          (a) =>
+            direct.has(a.id) ||
+            refs.some((ref) => ref.endsWith(assetUrl(a.id))),
+        )
+        .map((a) => a.id),
     );
   }
+
   async list(query: MediaQueryDto) {
     const folderId = query.folderId ?? null;
     const currentFolder = folderId
@@ -231,7 +259,7 @@ export class MediaService {
     return this.rbac.mutate(async (db) => {
       const asset = await this.get(id, db);
       // The legacy course/lesson APIs store string URLs; table locks protect the usage check from concurrent writes.
-      await db.$executeRaw`LOCK TABLE "Course", "Lesson" IN SHARE MODE`;
+      await db.$executeRaw`LOCK TABLE "Course", "Lesson", "LearningProgram" IN SHARE MODE`;
       if (
         expiredOnly &&
         (!asset.scheduledDeleteAt || asset.scheduledDeleteAt > new Date())

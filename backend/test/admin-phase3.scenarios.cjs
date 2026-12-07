@@ -1,0 +1,634 @@
+const assert = require('node:assert/strict');
+const { randomUUID } = require('node:crypto');
+const { JwtService } = require('@nestjs/jwt');
+async function verifyPhase3(app, db, secret) {
+  const base = await app.getUrl();
+  const admin = await db.user.create({
+    data: {
+      username: 'p3admin',
+      email: 'p3admin@test.invalid',
+      password: 'hash',
+      role: 'admin',
+      memberships: {
+        create: { organizationId: 'default-academic', role: 'admin' },
+      },
+    },
+  });
+  const jwt = new JwtService({ secret });
+  const token = jwt.sign({ sub: admin.id });
+  let checks = 0;
+  const api = async (method, path, body, expected = 200, bearer = token) => {
+    const res = await fetch(base + path, {
+      method,
+      headers: {
+        ...(bearer ? { Authorization: `Bearer ${bearer}` } : {}),
+        ...(body === undefined ? {} : { 'Content-Type': 'application/json' }),
+      },
+      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+    });
+    const text = await res.text();
+    assert.equal(res.status, expected, `${method} ${path}: ${text}`);
+    checks++;
+    return text ? JSON.parse(text) : undefined;
+  };
+  const member = async (name, fields = {}) =>
+    db.user.create({
+      data: {
+        username: name,
+        email: `${name}@test.invalid`,
+        password: 'hash',
+        memberships: {
+          create: { organizationId: 'default-academic', role: 'learner' },
+        },
+        ...fields,
+      },
+    });
+  const viewer = await member('viewer');
+  const viewerToken = jwt.sign({ sub: viewer.id });
+  await api('GET', '/admin/courses', undefined, 401, null);
+  for (const path of [
+    '/admin/courses',
+    '/admin/programs',
+    '/admin/course-assignments',
+    '/admin/enrollment-requests',
+  ])
+    await api('GET', path, undefined, 403, viewerToken);
+  const tag = await db.tag.create({ data: { nameI18n: { en: 'Builder' } } });
+  const tag2 = await db.tag.create({ data: { nameI18n: { en: 'Second' } } });
+  const courseBody = {
+    title: 'Builder',
+    description: 'Details',
+    instructorId: admin.id,
+    deliveryMode: 'OFFLINE',
+    enrollmentMode: 'APPROVAL_REQUIRED',
+    primaryLanguage: 'en',
+    certificationEnabled: true,
+    certificateTemplateId: 'cert',
+    surveyTemplateId: 'survey',
+    tagIds: [tag.id],
+    imageUrl: '/images/test.png',
+  };
+  const course = await api('POST', '/admin/courses', courseBody, 201);
+  const id = course.id;
+  assert.equal(course.deliveryMode, 'OFFLINE');
+  assert.equal(course.tags[0].id, tag.id);
+  assert.equal(course.certificationEnabled, true);
+  assert.ok(Array.isArray(await api('GET', '/admin/courses')));
+  for (const filter of [
+    `tagId=${tag.id}`,
+    'deliveryMode=OFFLINE',
+    'enrollmentMode=APPROVAL_REQUIRED',
+    'primaryLanguage=en',
+    'creationMethod=MANUAL',
+  ]) {
+    const result = await api('GET', `/admin/courses?paginated=true&${filter}`);
+    assert.ok(result.items.some((c) => c.id === id));
+  }
+  await api('PATCH', `/admin/courses/${id}`, { deliveryMode: 'ONLINE' }, 400);
+  await api(
+    'PATCH',
+    `/admin/courses/${id}`,
+    { tagIds: [randomUUID()], title: 'Must roll back' },
+    400,
+  );
+  assert.equal(
+    (await db.course.findUnique({ where: { id } })).title,
+    'Builder',
+  );
+  const patched = await api('PATCH', `/admin/courses/${id}`, {
+    tagIds: [tag2.id],
+    status: 'PUBLISHED',
+    enrollmentMode: 'PUBLIC',
+  });
+  assert.equal(patched.tags[0].id, tag2.id);
+  assert.equal(patched.isPublic, true);
+  assert.ok(patched.publishedAt);
+  const publishedAt = patched.publishedAt;
+  await api('PATCH', `/admin/courses/${id}/status`, { status: 'DRAFT' });
+  assert.equal(
+    (await api('PATCH', `/admin/courses/${id}/status`, { status: 'PUBLISHED' }))
+      .publishedAt,
+    publishedAt,
+  );
+  await api('PUT', '/admin/courses/learner-order', { orderedIds: [id] });
+  await api(
+    'PUT',
+    '/admin/courses/learner-order',
+    { orderedIds: [id, id] },
+    400,
+  );
+  await api(
+    'POST',
+    `/admin/courses/${id}/chapters`,
+    { title: 'Invalid', videoCompletionPercent: 101 },
+    400,
+  );
+  await api(
+    'POST',
+    `/admin/courses/${id}/chapters`,
+    { title: 'Invalid', primaryMediaId: randomUUID() },
+    400,
+  );
+  const ch = await api(
+    'POST',
+    `/admin/courses/${id}/chapters`,
+    {
+      title: 'Chapter one',
+      description: 'Intro',
+      content: 'Long content',
+      minReadMinutes: 3,
+      videoCompletionPercent: 80,
+      glossaryJson: [{ term: 'Term', definition: 'Meaning' }],
+    },
+    201,
+  );
+  const ch2 = await api(
+    'POST',
+    `/admin/courses/${id}/chapters`,
+    { title: 'Chapter two' },
+    201,
+  );
+  await api(
+    'PUT',
+    `/admin/courses/${id}/chapters/reorder`,
+    { orderedIds: [ch.id] },
+    400,
+  );
+  await api('PUT', `/admin/courses/${id}/chapters/reorder`, {
+    orderedIds: [ch2.id, ch.id],
+  });
+  let detail = await api('GET', `/admin/courses/${id}`);
+  assert.equal(detail.lessons[0].id, ch2.id);
+  assert.equal(detail.unvectorizedCount, 2);
+  assert.equal(detail.quizJson, undefined);
+  const vector = await api('POST', `/admin/courses/${id}/vectorize`, {}, 201);
+  assert.equal(vector.vectorizedCount, 2);
+  assert.ok(vector.totalTokens > 0);
+  assert.equal(vector.points, vector.totalTokens / 10000);
+  assert.equal(
+    (await api('POST', `/admin/courses/${id}/vectorize`, {}, 201))
+      .vectorizedCount,
+    0,
+  );
+  let updated = await api('PATCH', `/admin/courses/${id}/chapters/${ch.id}`, {
+    minReadMinutes: 5,
+  });
+  assert.ok(updated.vectorizedAt);
+  updated = await api('PATCH', `/admin/courses/${id}/chapters/${ch.id}`, {
+    content: 'Changed content',
+  });
+  assert.equal(updated.vectorizedAt, null);
+  assert.notEqual(updated.contentHash, ch.contentHash);
+  assert.equal((await api('GET', `/admin/courses/${id}`)).unvectorizedCount, 1);
+  assert.equal(
+    (await api('POST', `/admin/courses/${id}/vectorize`, {}, 201))
+      .vectorizedCount,
+    1,
+  );
+  const usage = await api('GET', `/admin/courses/${id}/ai-usage`);
+  assert.equal(usage.logs.length, 2);
+  assert.ok(usage.byFeature.VECTORIZE.totalTokens > 0);
+  await api(
+    'PATCH',
+    `/admin/courses/${id}/homework`,
+    { homeworkGraderIds: [randomUUID()] },
+    400,
+  );
+  const hw = await api('PATCH', `/admin/courses/${id}/homework`, {
+    homeworkEnabled: true,
+    homeworkPrompt: 'Submit work',
+    homeworkDueAt: '2027-01-01T00:00:00.000Z',
+    homeworkRequiredForCompletion: true,
+    homeworkAllowResubmitBeforeReview: false,
+    homeworkResubmitDays: 4,
+    homeworkGraderIds: [admin.id],
+  });
+  assert.equal(hw.homeworkPrompt, 'Submit work');
+  assert.deepEqual(hw.homeworkGraderIds, [admin.id]);
+  await api('DELETE', `/admin/courses/${id}/chapters/${ch2.id}`);
+  await api(
+    'PATCH',
+    `/admin/courses/${id}/chapters/${ch2.id}`,
+    { title: 'gone' },
+    404,
+  );
+  const other = await api(
+    'POST',
+    '/admin/courses',
+    { ...courseBody, title: 'Other', tagIds: [] },
+    201,
+  );
+  const program = await api(
+    'POST',
+    '/admin/programs',
+    {
+      code: 'track',
+      title: 'Program',
+      coverUrl: '/images/program.png',
+      courses: [
+        { courseId: other.id, order: 2, isRequired: false },
+        { courseId: id, order: 1 },
+      ],
+    },
+    201,
+  );
+  assert.equal(program.courses[0].courseId, id);
+  assert.equal(program._count.courses, 2);
+  await api(
+    'POST',
+    '/admin/programs',
+    { title: 'Bad', courses: [{ courseId: id }, { courseId: id }] },
+    400,
+  );
+  await api('PATCH', `/admin/programs/${program.id}`, {
+    title: 'Updated program',
+    status: 'PUBLISHED',
+  });
+  assert.equal(
+    (await api('GET', `/admin/programs/${program.id}`)).title,
+    'Updated program',
+  );
+  assert.equal(
+    (await api('GET', '/admin/programs?search=Updated&status=PUBLISHED')).items
+      .length,
+    1,
+  );
+  const parent = await db.orgUnit.create({
+    data: { code: 'P3P', nameI18n: { en: 'Parent' } },
+  });
+  const child = await db.orgUnit.create({
+    data: { code: 'P3C', nameI18n: { en: 'Child' }, parentId: parent.id },
+  });
+  const role = await db.role.create({
+    data: {
+      code: 'P3ROLE',
+      nameI18n: { en: 'Role' },
+      level: 5,
+      permissions: {},
+    },
+  });
+  const u1 = await member('child-user', { orgUnitId: child.id });
+  const u2 = await member('role-user', {
+    userRoles: { create: { roleId: role.id } },
+  });
+  const inactive = await member('inactive', {
+    active: false,
+    orgUnitId: child.id,
+  });
+  await api(
+    'POST',
+    '/admin/course-assignments',
+    {
+      courseId: id,
+      programId: program.id,
+      targetType: 'GROUP',
+      orgUnitIds: [parent.id],
+    },
+    400,
+  );
+  await api(
+    'POST',
+    '/admin/course-assignments',
+    { courseId: id, targetType: 'GROUP', orgUnitIds: [randomUUID()] },
+    400,
+  );
+  const assigned = await api(
+    'POST',
+    '/admin/course-assignments',
+    {
+      programId: program.id,
+      targetType: 'GROUP',
+      orgUnitIds: [parent.id],
+      roleIds: [role.id],
+      userIds: [viewer.id, u1.id],
+      policy: 'AUTO_ENROLL',
+    },
+    201,
+  );
+  assert.equal(assigned.enrolledCount, 6);
+  assert.equal(
+    await db.enrollment.count({ where: { userId: inactive.id } }),
+    0,
+  );
+  assert.equal(await db.enrollment.count(), 6);
+  const rules = await api(
+    'GET',
+    '/admin/course-assignments?type=program&search=Updated',
+  );
+  assert.equal(rules.items[0].matchedUserCount, 3);
+  assert.equal(rules.items[0].targets.orgUnits[0].id, parent.id);
+  await api('DELETE', `/admin/programs/${program.id}`, undefined, 409);
+  await api('DELETE', `/admin/courses/${id}`, undefined, 409);
+  await api('DELETE', `/admin/course-assignments/${assigned.rule.id}`);
+  assert.equal(await db.enrollment.count(), 6);
+  const self = await api(
+    'POST',
+    '/admin/course-assignments',
+    {
+      courseId: id,
+      targetType: 'INDIVIDUAL',
+      userIds: [admin.id],
+      policy: 'SELF_ENROLL',
+    },
+    201,
+  );
+  assert.equal(self.enrolledCount, 0);
+  await api('DELETE', `/admin/course-assignments/${self.rule.id}`);
+  const request = await db.enrollmentRequest.create({
+    data: { userId: admin.id, programId: program.id, reason: 'Please' },
+  });
+  await api('DELETE', `/admin/programs/${program.id}`, undefined, 409);
+  const approved = await api(
+    'POST',
+    `/admin/enrollment-requests/${request.id}/approve`,
+    { reviewNote: 'Yes' },
+    201,
+  );
+  assert.equal(approved.status, 'APPROVED');
+  assert.equal(approved.reviewer.id, admin.id);
+  assert.equal(approved.user.password, undefined);
+  assert.equal(await db.enrollment.count({ where: { userId: admin.id } }), 2);
+  await api(
+    'POST',
+    `/admin/enrollment-requests/${request.id}/approve`,
+    {},
+    409,
+  );
+  await api('POST', `/admin/enrollment-requests/${request.id}/reject`, {}, 409);
+  const rejectedRequest = await db.enrollmentRequest.create({
+    data: { userId: admin.id, courseId: other.id },
+  });
+  const rejected = await api(
+    'POST',
+    `/admin/enrollment-requests/${rejectedRequest.id}/reject`,
+    { reviewNote: 'No' },
+    201,
+  );
+  assert.equal(rejected.status, 'REJECTED');
+  await api(
+    'POST',
+    `/admin/enrollment-requests/${rejectedRequest.id}/reject`,
+    {},
+    409,
+  );
+  assert.equal(
+    (
+      await api(
+        'GET',
+        '/admin/enrollment-requests?status=REJECTED&search=p3admin',
+      )
+    ).items.length,
+    1,
+  );
+  await api('DELETE', `/admin/programs/${program.id}`);
+  assert.equal(
+    (await db.enrollmentRequest.findUnique({ where: { id: request.id } }))
+      .status,
+    'APPROVED',
+  );
+  const organization = await db.organization.create({
+    data: { name: 'Private' },
+  });
+  const privateCourse = await db.course.create({
+    data: {
+      title: 'Private',
+      price: 0,
+      authorId: admin.id,
+      organizationId: organization.id,
+    },
+  });
+  const privateLesson = await db.lesson.create({
+    data: { title: 'Private', order: 0, courseId: privateCourse.id },
+  });
+  for (const [method, suffix, body] of [
+    ['GET', '', undefined],
+    ['PATCH', '', { title: 'Hack' }],
+    ['POST', '/chapters', { title: 'Hack' }],
+    ['PATCH', '/homework', { homeworkEnabled: true }],
+    ['POST', '/vectorize', {}],
+    ['GET', '/ai-usage', undefined],
+    ['PUT', '/chapters/reorder', { orderedIds: [] }],
+  ])
+    await api(method, `/admin/courses/${privateCourse.id}${suffix}`, body, 404);
+  await api(
+    'PATCH',
+    `/admin/lessons/${privateLesson.id}`,
+    { title: 'Hack' },
+    404,
+  );
+  await api(
+    'PATCH',
+    `/admin/lessons/${privateLesson.id}`,
+    { courseId: id },
+    404,
+  );
+  await api(
+    'PUT',
+    '/admin/courses/learner-order',
+    { orderedIds: [id, privateCourse.id] },
+    404,
+  );
+  await api(
+    'POST',
+    '/admin/programs',
+    { title: 'Hack', courses: [{ courseId: privateCourse.id }] },
+    404,
+  );
+  await api(
+    'POST',
+    '/admin/course-assignments',
+    {
+      courseId: privateCourse.id,
+      targetType: 'INDIVIDUAL',
+      userIds: [admin.id],
+    },
+    404,
+  );
+  const privateRequest = await db.enrollmentRequest.create({
+    data: { userId: admin.id, courseId: privateCourse.id },
+  });
+  await api(
+    'POST',
+    `/admin/enrollment-requests/${privateRequest.id}/approve`,
+    {},
+    404,
+  );
+  const delegated = await db.role.create({
+    data: {
+      code: 'P3DELEGATED',
+      nameI18n: { en: 'Editor' },
+      level: 3,
+      permissions: {
+        course: { view: true, update: true },
+        course_homework: { update: false },
+      },
+    },
+  });
+  await db.user.update({
+    where: { id: viewer.id },
+    data: {
+      canAccessConsole: true,
+      userRoles: { create: { roleId: delegated.id } },
+    },
+  });
+  await api(
+    'PATCH',
+    `/admin/courses/${id}`,
+    { title: 'Delegated update' },
+    200,
+    viewerToken,
+  );
+  await api(
+    'PATCH',
+    `/admin/courses/${id}/homework`,
+    { homeworkEnabled: false },
+    403,
+    viewerToken,
+  );
+  const asset = await db.mediaAsset.create({
+    data: {
+      originalName: 'used.txt',
+      storageKey: randomUUID() + '.txt',
+      mimeType: 'text/plain',
+      sizeBytes: 5n,
+    },
+  });
+  await api('PATCH', `/admin/courses/${id}/chapters/${ch.id}`, {
+    primaryMediaId: asset.id,
+  });
+  detail = await api('GET', `/admin/courses/${id}`);
+  assert.equal(detail.lessons[0].primaryMedia.sizeBytes, 5);
+  assert.equal(
+    (await api('GET', '/admin/media')).assets.find((a) => a.id === asset.id)
+      .inUse,
+    true,
+  );
+  await api('DELETE', `/admin/media/assets/${asset.id}`, undefined, 409);
+  await api('PATCH', `/admin/courses/${id}/chapters/${ch.id}`, {
+    primaryMediaId: null,
+    attachmentMediaIds: [asset.id],
+  });
+  await api('DELETE', `/admin/media/assets/${asset.id}`, undefined, 409);
+  await api('PATCH', `/admin/courses/${id}/chapters/${ch.id}`, {
+    attachmentMediaIds: [],
+  });
+  const mediaProgram = await api(
+    'POST',
+    '/admin/programs',
+    { title: 'Media program', coverUrl: `/media/assets/${asset.id}` },
+    201,
+  );
+  await api('DELETE', `/admin/media/assets/${asset.id}`, undefined, 409);
+  assert.equal(
+    (await api('GET', '/admin/media')).assets.find((a) => a.id === asset.id)
+      .inUse,
+    true,
+  );
+  await api('DELETE', `/admin/programs/${mediaProgram.id}`);
+  const concurrentRequest = await db.enrollmentRequest.create({
+    data: { userId: admin.id, courseId: id },
+  });
+  const reviewResponses = await Promise.all(
+    ['approve', 'reject'].map((action) =>
+      fetch(
+        `${base}/admin/enrollment-requests/${concurrentRequest.id}/${action}`,
+        {
+          method: 'POST',
+          headers: {
+            Authorization: `Bearer ${token}`,
+            'Content-Type': 'application/json',
+          },
+          body: '{}',
+        },
+      ),
+    ),
+  );
+  assert.deepEqual(reviewResponses.map((r) => r.status).sort(), [201, 409]);
+  checks++;
+  for (const body of [
+    { title: null },
+    { tagIds: null },
+    { enrollmentMode: null },
+  ])
+    await api('PATCH', `/admin/courses/${id}`, body, 400);
+  await api(
+    'PATCH',
+    `/admin/courses/${id}/chapters/${ch.id}`,
+    { title: null },
+    400,
+  );
+  await api(
+    'PATCH',
+    `/admin/courses/${id}/homework`,
+    { homeworkEnabled: null },
+    400,
+  );
+  const beforeHash = (await db.lesson.findUnique({ where: { id: ch.id } }))
+    .contentHash;
+  const normalized = await api(
+    'PATCH',
+    `/admin/courses/${id}/chapters/${ch.id}`,
+    { content: '  Changed   content  ' },
+  );
+  assert.equal(normalized.contentHash, beforeHash);
+  const description = await api(
+    'PATCH',
+    `/admin/courses/${id}/chapters/${ch.id}`,
+    { description: 'New description' },
+  );
+  assert.notEqual(description.contentHash, beforeHash);
+  assert.equal(description.vectorizedAt, null);
+  const glossary = await api(
+    'PATCH',
+    `/admin/courses/${id}/chapters/${ch.id}`,
+    { glossaryJson: [{ term: 'New', definition: 'Definition' }] },
+  );
+  assert.notEqual(glossary.contentHash, description.contentHash);
+  await api('PATCH', `/admin/courses/${id}`, { tagIds: [] });
+  assert.equal(await db.courseTag.count({ where: { courseId: id } }), 0);
+  await db.enrollment.update({
+    where: { userId_courseId: { userId: u1.id, courseId: id } },
+    data: { progress: 75, status: 'completed' },
+  });
+  const repeat = await api(
+    'POST',
+    '/admin/course-assignments',
+    {
+      courseId: id,
+      targetType: 'INDIVIDUAL',
+      userIds: [u1.id],
+      policy: 'AUTO_ENROLL',
+    },
+    201,
+  );
+  assert.equal(repeat.enrolledCount, 1);
+  assert.equal(
+    (
+      await db.enrollment.findUnique({
+        where: { userId_courseId: { userId: u1.id, courseId: id } },
+      })
+    ).progress,
+    75,
+  );
+  await api('DELETE', `/admin/course-assignments/${repeat.rule.id}`);
+  const replace = await api(
+    'POST',
+    '/admin/programs',
+    { title: 'Replace courses', courses: [{ courseId: id }] },
+    201,
+  );
+  const replaced = await api('PATCH', `/admin/programs/${replace.id}`, {
+    courses: [{ courseId: other.id }],
+  });
+  assert.equal(replaced.courses[0].courseId, other.id);
+  await api('DELETE', `/admin/programs/${replace.id}`);
+  const disposable = await api(
+    'POST',
+    '/admin/programs',
+    { title: 'Disposable' },
+    201,
+  );
+  await api('DELETE', `/admin/programs/${disposable.id}`);
+  return checks;
+}
+module.exports = { verifyPhase3 };

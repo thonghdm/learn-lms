@@ -1,3 +1,12 @@
+import { CourseBuilderController } from './courses/course-builder.controller';
+import { CourseBuilderService } from './courses/course-builder.service';
+import { ProgramsController } from './programs/programs.controller';
+import { ProgramsService } from './programs/programs.service';
+import { AssignmentsController } from './assignments/assignments.controller';
+import { AssignmentsService } from './assignments/assignments.service';
+import { EnrollmentRequestsController } from './assignments/enrollment-requests.controller';
+import { EnrollmentRequestsService } from './assignments/enrollment-requests.service';
+import { EnrollmentTargetsService } from './assignments/enrollment-targets.service';
 import { Module } from '@nestjs/common';
 import { AdminController } from './admin.controller';
 import { AdminService } from './admin.service';
@@ -24,6 +33,10 @@ import { MediaCleanupWorker } from './media/media-cleanup.worker';
 @Module({
   imports: [PrismaModule, AuthModule, MediaStorageModule],
   controllers: [
+    CourseBuilderController,
+    ProgramsController,
+    AssignmentsController,
+    EnrollmentRequestsController,
     AdminController,
     OrgUnitsController,
     RolesController,
@@ -32,6 +45,11 @@ import { MediaCleanupWorker } from './media/media-cleanup.worker';
     MediaAssetsController,
   ],
   providers: [
+    CourseBuilderService,
+    ProgramsService,
+    AssignmentsService,
+    EnrollmentRequestsService,
+    EnrollmentTargetsService,
     AdminService,
     RbacService,
     PermissionsGuard,

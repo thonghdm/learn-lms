@@ -1,3 +1,9 @@
+import { CourseBuilderService } from './courses/course-builder.service';
+import { RbacService } from '../rbac/rbac.service';
+import {
+  contentSnapshot,
+  validateTags,
+} from './courses/course-builder.helpers';
 import {
   Injectable,
   NotFoundException,
@@ -9,7 +15,10 @@ import { PrismaService } from '../prisma/prisma.service';
 import { CreateCourseDto } from '../courses/dto/create-course.dto';
 import { UpdateCourseDto } from '../courses/dto/update-course.dto';
 import { CreateLessonDto } from '../lessons/dto/create-lesson.dto';
-import { AdminCourseSort, AdminCoursesQueryDto } from './dto/admin-courses-query.dto';
+import {
+  AdminCourseSort,
+  AdminCoursesQueryDto,
+} from './dto/admin-courses-query.dto';
 
 const COURSE_AUTHOR_SELECT = {
   id: true,
@@ -20,8 +29,17 @@ const COURSE_AUTHOR_SELECT = {
 } as const;
 
 const ADMIN_COURSE_INCLUDE = {
+  courseTags: { include: { tag: { select: { id: true, nameI18n: true } } } },
   author: { select: COURSE_AUTHOR_SELECT },
-  _count: { select: { lessons: true, enrollments: true, assignments: true } },
+  _count: {
+    select: {
+      lessons: true,
+      enrollments: true,
+      assignments: true,
+      assignmentRules: true,
+      enrollmentRequests: { where: { status: 'PENDING' as const } },
+    },
+  },
 } as const;
 
 function normalizeCourseCode(code?: string | null): string | null {
@@ -42,7 +60,9 @@ function resolveCourseStatus(
   return fallback;
 }
 
-function resolveCourseOrderBy(sort?: AdminCourseSort): Prisma.CourseOrderByWithRelationInput[] {
+function resolveCourseOrderBy(
+  sort?: AdminCourseSort,
+): Prisma.CourseOrderByWithRelationInput[] {
   switch (sort) {
     case 'created_desc':
       return [{ createdAt: 'desc' }, { id: 'asc' }];
@@ -58,27 +78,54 @@ function resolveCourseOrderBy(sort?: AdminCourseSort): Prisma.CourseOrderByWithR
 
 @Injectable()
 export class AdminService {
-  constructor(private prisma: PrismaService) {}
+  constructor(
+    private prisma: PrismaService,
+    private readonly builder: CourseBuilderService,
+    private readonly rbac: RbacService,
+  ) {}
 
   private formatAdminCourse<
     T extends {
       status: CourseStatus;
       isPublic: boolean;
-      author: { id: string; username: string; email: string; firstName: string | null; lastName: string | null };
-      _count?: { lessons: number; enrollments: number; assignments: number };
+      author: {
+        id: string;
+        username: string;
+        email: string;
+        firstName: string | null;
+        lastName: string | null;
+      };
+      courseTags: { tag: { id: string; nameI18n: Prisma.JsonValue } }[];
+      _count?: {
+        lessons: number;
+        enrollments: number;
+        assignments: number;
+        assignmentRules?: number;
+        enrollmentRequests?: number;
+      };
     },
   >(course: T) {
     const enrollments = course._count?.enrollments ?? 0;
     const assignments = course._count?.assignments ?? 0;
+    const assignmentRules = course._count?.assignmentRules ?? 0;
+    const pendingRequests = course._count?.enrollmentRequests ?? 0;
     return {
       ...course,
+      tags: course.courseTags.map((link) => link.tag),
       instructor: course.author,
       isPublished: course.status === CourseStatus.PUBLISHED,
-      canDelete: enrollments === 0 && assignments === 0,
+      canDelete:
+        enrollments === 0 &&
+        assignments === 0 &&
+        assignmentRules === 0 &&
+        pendingRequests === 0,
     };
   }
 
-  private async ensureUniqueCourseCode(code: string | null, excludeId?: string) {
+  private async ensureUniqueCourseCode(
+    code: string | null,
+    excludeId?: string,
+  ) {
     if (!code) return;
     const existing = await this.prisma.course.findFirst({
       where: {
@@ -92,7 +139,9 @@ export class AdminService {
     }
   }
 
-  private async buildDuplicateCourseCode(sourceCode: string | null): Promise<string | null> {
+  private async buildDuplicateCourseCode(
+    sourceCode: string | null,
+  ): Promise<string | null> {
     if (!sourceCode) return null;
     const base = `${sourceCode.slice(0, 40)}-COPY`;
     for (let suffix = 1; suffix <= 99; suffix++) {
@@ -107,7 +156,9 @@ export class AdminService {
   }
 
   async getAllCourses(query: AdminCoursesQueryDto = {}) {
-    const baseWhere: Prisma.CourseWhereInput = { organizationId: 'default-academic' };
+    const baseWhere: Prisma.CourseWhereInput = {
+      organizationId: 'default-academic',
+    };
     const where: Prisma.CourseWhereInput = { ...baseWhere };
 
     if (query.status && query.status !== 'ALL') {
@@ -124,9 +175,20 @@ export class AdminService {
       ];
     }
 
+    for (const key of [
+      'deliveryMode',
+      'enrollmentMode',
+      'creationMethod',
+      'primaryLanguage',
+    ] as const) {
+      if (query[key]) Object.assign(where, { [key]: query[key] });
+    }
+    if (query.tagId) where.courseTags = { some: { tagId: query.tagId } };
     const orderBy = resolveCourseOrderBy(query.sort);
     const shouldPaginate =
-      query.paginated === 'true' || query.page !== undefined || query.pageSize !== undefined;
+      query.paginated === 'true' ||
+      query.page !== undefined ||
+      query.pageSize !== undefined;
 
     if (!shouldPaginate) {
       const courses = await this.prisma.course.findMany({
@@ -137,7 +199,7 @@ export class AdminService {
         },
         orderBy,
       });
-      return courses.map(course => this.formatAdminCourse(course));
+      return courses.map((course) => this.formatAdminCourse(course));
     }
 
     const page = Math.max(1, query.page ?? 1);
@@ -170,7 +232,7 @@ export class AdminService {
     }
 
     return {
-      items: items.map(course => this.formatAdminCourse(course)),
+      items: items.map((course) => this.formatAdminCourse(course)),
       pagination: {
         page,
         pageSize,
@@ -186,17 +248,7 @@ export class AdminService {
       where: { id, organizationId: 'default-academic' },
       include: {
         ...ADMIN_COURSE_INCLUDE,
-        lessons: {
-          orderBy: { order: 'asc' },
-          select: {
-            id: true,
-            title: true,
-            order: true,
-            videoUrl: true,
-            createdAt: true,
-            updatedAt: true,
-          },
-        },
+        lessons: { orderBy: { order: 'asc' } },
       },
     });
 
@@ -204,12 +256,21 @@ export class AdminService {
       throw new NotFoundException('Course not found');
     }
 
-    return this.formatAdminCourse(course);
+    return {
+      ...this.formatAdminCourse(course),
+      ...(await this.builder.detail(id)),
+    };
   }
 
   async createCourse(createCourseDto: CreateCourseDto) {
-    const { instructorId, isPublished, status: requestedStatus, code: rawCode, ...courseData } =
-      createCourseDto;
+    const {
+      instructorId,
+      isPublished,
+      status: requestedStatus,
+      code: rawCode,
+      tagIds,
+      ...courseData
+    } = createCourseDto;
 
     const author = await this.prisma.user.findUnique({
       where: { id: instructorId },
@@ -221,93 +282,147 @@ export class AdminService {
     const code = normalizeCourseCode(rawCode);
     await this.ensureUniqueCourseCode(code);
 
-    const status = resolveCourseStatus(requestedStatus, isPublished, CourseStatus.DRAFT);
-    const course = await this.prisma.course.create({
-      data: {
-        code,
-        status,
-        isPublic: status === CourseStatus.PUBLISHED,
-        organizationId: 'default-academic',
-        title: courseData.title.trim(),
-        imageUrl: courseData.imageUrl?.trim() || null,
-        description: courseData.description.trim(),
-        price: courseData.price ?? 0,
-        authorId: instructorId,
-      },
-      include: ADMIN_COURSE_INCLUDE,
+    const status = resolveCourseStatus(
+      requestedStatus,
+      isPublished,
+      CourseStatus.DRAFT,
+    );
+    const course = await this.rbac.mutate(async (db) => {
+      await validateTags(db, tagIds);
+      return db.course.create({
+        data: {
+          code,
+          deliveryMode: courseData.deliveryMode,
+          enrollmentMode: courseData.enrollmentMode,
+          primaryLanguage: courseData.primaryLanguage,
+          certificationEnabled: courseData.certificationEnabled,
+          certificateTemplateId: courseData.certificateTemplateId,
+          surveyTemplateId: courseData.surveyTemplateId,
+          courseTags: { create: (tagIds ?? []).map((tagId) => ({ tagId })) },
+          publishedAt: status === CourseStatus.PUBLISHED ? new Date() : null,
+          status,
+          isPublic: status === CourseStatus.PUBLISHED,
+          organizationId: 'default-academic',
+          title: courseData.title.trim(),
+          imageUrl: courseData.imageUrl?.trim() || null,
+          description: courseData.description.trim(),
+          price: courseData.price ?? 0,
+          authorId: instructorId,
+        },
+        include: ADMIN_COURSE_INCLUDE,
+      });
     });
 
     return this.formatAdminCourse(course);
   }
 
   async updateCourse(id: string, updateDto: UpdateCourseDto) {
-    const course = await this.prisma.course.findFirst({
-      where: { id, organizationId: 'default-academic' },
-    });
-
-    if (!course) {
-      throw new NotFoundException('Course not found');
-    }
-
-    const { instructorId, isPublished, status: requestedStatus, code: rawCode, imageUrl, ...rest } =
-      updateDto;
-
-    const data: Prisma.CourseUpdateInput = {};
-    if (rest.title !== undefined) data.title = rest.title.trim();
-    if (rest.description !== undefined) data.description = rest.description.trim();
-    if (rest.price !== undefined) data.price = rest.price;
-    if (imageUrl !== undefined) data.imageUrl = imageUrl.trim() || null;
-
-    if (rawCode !== undefined) {
-      const normalizedCode = normalizeCourseCode(rawCode);
-      await this.ensureUniqueCourseCode(normalizedCode, id);
-      data.code = normalizedCode;
-    }
-
-    if (instructorId !== undefined) {
-      const author = await this.prisma.user.findUnique({
-        where: { id: instructorId },
+    return this.rbac.mutate(async (db) => {
+      const course = await db.course.findFirst({
+        where: { id, organizationId: 'default-academic' },
       });
-      if (!author) {
-        throw new NotFoundException('Author not found');
+
+      if (!course) {
+        throw new NotFoundException('Course not found');
       }
-      data.author = { connect: { id: instructorId } };
-    }
 
-    if (requestedStatus !== undefined || isPublished !== undefined) {
-      const nextStatus = resolveCourseStatus(requestedStatus, isPublished, course.status);
-      data.status = nextStatus;
-      data.isPublic = nextStatus === CourseStatus.PUBLISHED;
-    }
+      const {
+        instructorId,
+        isPublished,
+        status: requestedStatus,
+        code: rawCode,
+        imageUrl,
+        tagIds,
+        deliveryMode,
+        ...rest
+      } = updateDto;
 
-    const updated = await this.prisma.course.update({
-      where: { id },
-      data,
-      include: ADMIN_COURSE_INCLUDE,
+      if (deliveryMode !== undefined && deliveryMode !== course.deliveryMode)
+        throw new BadRequestException('deliveryMode is immutable');
+      const data: Prisma.CourseUpdateInput = {};
+      for (const key of [
+        'enrollmentMode',
+        'primaryLanguage',
+        'certificationEnabled',
+        'certificateTemplateId',
+        'surveyTemplateId',
+      ] as const) {
+        if (rest[key] !== undefined) Object.assign(data, { [key]: rest[key] });
+      }
+      if (rest.title !== undefined) data.title = rest.title.trim();
+      if (rest.description !== undefined)
+        data.description = rest.description.trim();
+      if (rest.price !== undefined) data.price = rest.price;
+      if (imageUrl !== undefined) data.imageUrl = imageUrl.trim() || null;
+
+      if (rawCode !== undefined) {
+        const normalizedCode = normalizeCourseCode(rawCode);
+        await this.ensureUniqueCourseCode(normalizedCode, id);
+        data.code = normalizedCode;
+      }
+
+      if (instructorId !== undefined) {
+        const author = await this.prisma.user.findUnique({
+          where: { id: instructorId },
+        });
+        if (!author) {
+          throw new NotFoundException('Author not found');
+        }
+        data.author = { connect: { id: instructorId } };
+      }
+
+      if (requestedStatus !== undefined || isPublished !== undefined) {
+        const nextStatus = resolveCourseStatus(
+          requestedStatus,
+          isPublished,
+          course.status,
+        );
+        data.status = nextStatus;
+        data.isPublic = nextStatus === CourseStatus.PUBLISHED;
+        if (nextStatus === CourseStatus.PUBLISHED && !course.publishedAt)
+          data.publishedAt = new Date();
+      }
+
+      await validateTags(db, tagIds);
+      if (tagIds !== undefined) {
+        await db.courseTag.deleteMany({ where: { courseId: id } });
+        data.courseTags = { create: tagIds.map((tagId) => ({ tagId })) };
+      }
+      const updated = await db.course.update({
+        where: { id },
+        data,
+        include: ADMIN_COURSE_INCLUDE,
+      });
+
+      return this.formatAdminCourse(updated);
     });
-
-    return this.formatAdminCourse(updated);
   }
 
   async updateCourseStatus(id: string, status: CourseStatus) {
-    const course = await this.prisma.course.findFirst({
-      where: { id, organizationId: 'default-academic' },
+    return this.rbac.mutate(async (db) => {
+      const course = await db.course.findFirst({
+        where: { id, organizationId: 'default-academic' },
+      });
+
+      if (!course) {
+        throw new NotFoundException('Course not found');
+      }
+
+      const updated = await db.course.update({
+        where: { id },
+        data: {
+          status,
+          isPublic: status === CourseStatus.PUBLISHED,
+          publishedAt:
+            status === CourseStatus.PUBLISHED && !course.publishedAt
+              ? new Date()
+              : course.publishedAt,
+        },
+        include: ADMIN_COURSE_INCLUDE,
+      });
+
+      return this.formatAdminCourse(updated);
     });
-
-    if (!course) {
-      throw new NotFoundException('Course not found');
-    }
-
-    const updated = await this.prisma.course.update({
-      where: { id },
-      data: {
-        status,
-        isPublic: status === CourseStatus.PUBLISHED,
-      },
-      include: ADMIN_COURSE_INCLUDE,
-    });
-
-    return this.formatAdminCourse(updated);
   }
 
   async duplicateCourse(id: string) {
@@ -324,7 +439,7 @@ export class AdminService {
 
     const copyCode = await this.buildDuplicateCourseCode(source.code);
 
-    const duplicated = await this.prisma.$transaction(async tx => {
+    const duplicated = await this.prisma.$transaction(async (tx) => {
       return tx.course.create({
         data: {
           code: copyCode,
@@ -337,7 +452,7 @@ export class AdminService {
           price: source.price,
           authorId: source.authorId,
           lessons: {
-            create: source.lessons.map(lesson => ({
+            create: source.lessons.map((lesson) => ({
               title: lesson.title,
               content: lesson.content,
               videoUrl: lesson.videoUrl,
@@ -353,27 +468,39 @@ export class AdminService {
   }
 
   async deleteCourse(id: string): Promise<void> {
-    const course = await this.prisma.course.findFirst({
-      where: { id, organizationId: 'default-academic' },
-      include: {
-        _count: {
-          select: { enrollments: true, assignments: true },
+    return this.rbac.mutate(async (db) => {
+      const course = await db.course.findFirst({
+        where: { id, organizationId: 'default-academic' },
+        include: {
+          _count: {
+            select: {
+              enrollments: true,
+              assignments: true,
+              assignmentRules: true,
+              enrollmentRequests: { where: { status: 'PENDING' } },
+            },
+          },
         },
-      },
-    });
+      });
 
-    if (!course) {
-      throw new NotFoundException('Course not found');
-    }
+      if (!course) {
+        throw new NotFoundException('Course not found');
+      }
 
-    if (course._count.enrollments > 0 || course._count.assignments > 0) {
-      throw new ConflictException(
-        'Cannot delete a course that already has learners or training assignments. Archive it instead to preserve learning records.',
-      );
-    }
+      if (
+        course._count.enrollments > 0 ||
+        course._count.assignments > 0 ||
+        course._count.assignmentRules > 0 ||
+        course._count.enrollmentRequests > 0
+      ) {
+        throw new ConflictException(
+          'Cannot delete a course that already has learners or training assignments. Archive it instead to preserve learning records.',
+        );
+      }
 
-    await this.prisma.course.delete({
-      where: { id },
+      await db.course.delete({
+        where: { id },
+      });
     });
   }
 
@@ -443,6 +570,12 @@ export class AdminService {
       }
     }
 
+    const hash = contentSnapshot({ ...lesson, ...updateData }).hash;
+    updateData = {
+      ...updateData,
+      contentHash: hash,
+      ...(hash !== lesson.contentHash ? { vectorizedAt: null } : {}),
+    };
     return this.prisma.lesson.update({
       where: { id },
       data: updateData,

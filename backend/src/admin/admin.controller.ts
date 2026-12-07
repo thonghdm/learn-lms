@@ -101,26 +101,31 @@ export class AdminController {
   }
 
   @Get('courses')
+  @RequirePermission('course', 'view')
   getAllCourses(@Query() query: AdminCoursesQueryDto) {
     return this.adminService.getAllCourses(query);
   }
 
   @Get('courses/:id')
+  @RequirePermission('course', 'view')
   getCourseById(@Param('id') id: string) {
     return this.adminService.getCourseById(id);
   }
 
   @Post('courses')
+  @RequirePermission('course', 'create')
   createCourse(@Body() createCourseDto: CreateCourseDto) {
     return this.adminService.createCourse(createCourseDto);
   }
 
   @Patch('courses/:id')
+  @RequirePermission('course', 'update')
   updateCourse(@Param('id') id: string, @Body() updateData: UpdateCourseDto) {
     return this.adminService.updateCourse(id, updateData);
   }
 
   @Patch('courses/:id/status')
+  @RequirePermission('course', 'update')
   updateCourseStatus(
     @Param('id') id: string,
     @Body() dto: UpdateCourseStatusDto,
@@ -129,11 +134,13 @@ export class AdminController {
   }
 
   @Post('courses/:id/duplicate')
+  @RequirePermission('course', 'create')
   duplicateCourse(@Param('id') id: string) {
     return this.adminService.duplicateCourse(id);
   }
 
   @Delete('courses/:id')
+  @RequirePermission('course', 'delete')
   deleteCourse(@Param('id') id: string) {
     return this.adminService.deleteCourse(id);
   }

@@ -1,0 +1,246 @@
+import {
+  BadRequestException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
+import { PrismaService } from '../../prisma/prisma.service';
+import { Db, RbacService } from '../../rbac/rbac.service';
+import { serializeAsset } from '../media/media.service';
+import {
+  academic,
+  academicCourse,
+  contentSnapshot,
+  json,
+} from './course-builder.helpers';
+import {
+  CreateChapterDto,
+  HomeworkDto,
+  UpdateChapterDto,
+} from './course-builder.dto';
+@Injectable()
+export class CourseBuilderService {
+  constructor(
+    private readonly db: PrismaService,
+    private readonly rbac: RbacService,
+  ) {}
+  async detail(id: string) {
+    await academicCourse(this.db, id);
+    const lessons = await this.db.lesson.findMany({
+      where: { courseId: id },
+      orderBy: [{ order: 'asc' }, { id: 'asc' }],
+    });
+    const ids = lessons
+      .flatMap((l) => [
+        l.primaryMediaId,
+        ...(Array.isArray(l.attachmentMediaIds) ? l.attachmentMediaIds : []),
+      ])
+      .filter((v): v is string => typeof v === 'string');
+    const assets = await this.db.mediaAsset.findMany({
+      where: { id: { in: ids } },
+    });
+    const media = new Map(assets.map((a) => [a.id, serializeAsset(a, true)]));
+    return {
+      lessons: lessons.map((l) => ({
+        ...l,
+        primaryMedia: l.primaryMediaId
+          ? (media.get(l.primaryMediaId) ?? null)
+          : null,
+        attachments: (Array.isArray(l.attachmentMediaIds)
+          ? l.attachmentMediaIds
+          : []
+        )
+          .map((id) => media.get(String(id)))
+          .filter(Boolean),
+      })),
+      unvectorizedCount: lessons.filter(
+        (l) => !l.vectorizedAt || l.contentHash !== contentSnapshot(l).hash,
+      ).length,
+    };
+  }
+  learnerOrder(ids: string[]) {
+    return this.rbac.mutate(async (db) => {
+      if (
+        (await db.course.count({
+          where: { id: { in: ids }, organizationId: academic },
+        })) !== ids.length
+      )
+        throw new NotFoundException('Course not found');
+      for (const [order, id] of ids.entries())
+        await db.course.update({
+          where: { id },
+          data: { learnerDisplayOrder: order },
+        });
+      return { orderedIds: ids };
+    });
+  }
+  private async media(db: Db, dto: UpdateChapterDto) {
+    const ids = [
+      ...new Set(
+        [dto.primaryMediaId, ...(dto.attachmentMediaIds ?? [])].filter(
+          (id): id is string => typeof id === 'string',
+        ),
+      ),
+    ];
+    const assets = await db.mediaAsset.findMany({ where: { id: { in: ids } } });
+    if (assets.length !== ids.length)
+      throw new BadRequestException('Invalid media IDs');
+    return assets;
+  }
+  create(id: string, dto: CreateChapterDto) {
+    return this.rbac.mutate(async (db) => {
+      await academicCourse(db, id);
+      const assets = await this.media(db, dto);
+      if (assets.some((a) => a.ownerCourseId && a.ownerCourseId !== id))
+        throw new BadRequestException('Media belongs to another course');
+      const last = await db.lesson.aggregate({
+        where: { courseId: id },
+        _max: { order: true },
+      });
+      return db.lesson.create({
+        data: {
+          ...dto,
+          glossaryJson:
+            dto.glossaryJson === undefined ? undefined : json(dto.glossaryJson),
+          courseId: id,
+          order: dto.order ?? (last._max.order ?? -1) + 1,
+          contentHash: contentSnapshot(dto).hash,
+        },
+      });
+    });
+  }
+  update(id: string, chapterId: string, dto: UpdateChapterDto) {
+    return this.rbac.mutate(async (db) => {
+      await academicCourse(db, id);
+      const chapter = await db.lesson.findFirst({
+        where: { id: chapterId, courseId: id },
+      });
+      if (!chapter) throw new NotFoundException('Chapter not found');
+      const assets = await this.media(db, dto);
+      if (assets.some((a) => a.ownerCourseId && a.ownerCourseId !== id))
+        throw new BadRequestException('Media belongs to another course');
+      const hash = contentSnapshot({ ...chapter, ...dto }).hash;
+      return db.lesson.update({
+        where: { id: chapterId },
+        data: {
+          ...dto,
+          glossaryJson:
+            dto.glossaryJson === undefined ? undefined : json(dto.glossaryJson),
+          contentHash: hash,
+          ...(hash !== chapter.contentHash ? { vectorizedAt: null } : {}),
+        },
+      });
+    });
+  }
+  remove(id: string, chapterId: string) {
+    return this.rbac.mutate(async (db) => {
+      await academicCourse(db, id);
+      if (
+        !(await db.lesson.findFirst({ where: { id: chapterId, courseId: id } }))
+      )
+        throw new NotFoundException('Chapter not found');
+      await db.lesson.delete({ where: { id: chapterId } });
+      return { deleted: true };
+    });
+  }
+  reorder(id: string, ids: string[]) {
+    return this.rbac.mutate(async (db) => {
+      await academicCourse(db, id);
+      const chapters = await db.lesson.findMany({
+        where: { courseId: id },
+        select: { id: true },
+      });
+      if (
+        chapters.length !== ids.length ||
+        chapters.some((c) => !ids.includes(c.id))
+      )
+        throw new BadRequestException('Supply every chapter exactly once');
+      for (const [order, chapterId] of ids.entries())
+        await db.lesson.update({ where: { id: chapterId }, data: { order } });
+      return { orderedIds: ids };
+    });
+  }
+  vectorize(id: string, userId: string) {
+    return this.rbac.mutate(async (db) => {
+      await academicCourse(db, id);
+      const chapters = await db.lesson.findMany({ where: { courseId: id } });
+      let vectorizedCount = 0,
+        chars = 0;
+      const now = new Date();
+      for (const chapter of chapters) {
+        const snapshot = contentSnapshot(chapter);
+        if (chapter.vectorizedAt && chapter.contentHash === snapshot.hash)
+          continue;
+        await db.lesson.update({
+          where: { id: chapter.id },
+          data: { contentHash: snapshot.hash, vectorizedAt: now },
+        });
+        vectorizedCount++;
+        chars += snapshot.text.length;
+      }
+      const totalTokens = Math.ceil(chars / 4),
+        points = totalTokens / 10000;
+      if (vectorizedCount)
+        await db.aiUsageLog.create({
+          data: {
+            courseId: id,
+            userId,
+            feature: 'VECTORIZE',
+            model: 'local-chunker-v1',
+            promptTokens: totalTokens,
+            totalTokens,
+            points,
+          },
+        });
+      return { vectorizedCount, totalTokens, points };
+    });
+  }
+  homework(id: string, dto: HomeworkDto) {
+    return this.rbac.mutate(async (db) => {
+      await academicCourse(db, id);
+      if (
+        dto.homeworkGraderIds &&
+        (await db.user.count({
+          where: { id: { in: dto.homeworkGraderIds } },
+        })) !== dto.homeworkGraderIds.length
+      )
+        throw new BadRequestException('Invalid homeworkGraderIds');
+      return db.course.update({
+        where: { id },
+        data: {
+          ...dto,
+          homeworkDueAt:
+            dto.homeworkDueAt === undefined
+              ? undefined
+              : dto.homeworkDueAt
+                ? new Date(dto.homeworkDueAt)
+                : null,
+        },
+      });
+    });
+  }
+  async usage(id: string) {
+    await academicCourse(this.db, id);
+    const logs = await this.db.aiUsageLog.findMany({
+      where: { courseId: id },
+      orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
+    });
+    const byFeature: Record<
+      string,
+      { totalTokens: number; totalPoints: number }
+    > = {};
+    for (const log of logs) {
+      const sum = (byFeature[log.feature] ??= {
+        totalTokens: 0,
+        totalPoints: 0,
+      });
+      sum.totalTokens += log.totalTokens;
+      sum.totalPoints += log.points;
+    }
+    return {
+      totalTokens: logs.reduce((n, l) => n + l.totalTokens, 0),
+      totalPoints: logs.reduce((n, l) => n + l.points, 0),
+      byFeature,
+      logs,
+    };
+  }
+}

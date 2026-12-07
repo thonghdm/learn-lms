@@ -37,6 +37,9 @@ model User {
   orgUnit OrgUnit? @relation("OrgUnitMembers", fields: [orgUnitId], references: [id], onDelete: SetNull)
   managedOrgUnits OrgUnit[] @relation("OrgUnitManager")
   userRoles UserRole[]
+  enrollmentRequests EnrollmentRequest[] @relation("RequestedEnrollments")
+  reviewedEnrollmentRequests EnrollmentRequest[] @relation("ReviewedEnrollments")
+  aiUsageLogs AiUsageLog[]
 }
 
 enum OrgUnitType {
@@ -100,6 +103,25 @@ enum CourseStatus {
 }
 
 model Course {
+  deliveryMode CourseDeliveryMode @default(ONLINE)
+  enrollmentMode CourseEnrollmentMode @default(PUBLIC)
+  creationMethod CourseCreationMethod @default(MANUAL)
+  primaryLanguage String @default("vi")
+  certificateTemplateId String?
+  surveyTemplateId String?
+  learnerDisplayOrder Int @default(0)
+  publishedAt DateTime?
+  homeworkEnabled Boolean @default(false)
+  homeworkPrompt String?
+  homeworkDueAt DateTime?
+  homeworkRequiredForCompletion Boolean @default(false)
+  homeworkAllowResubmitBeforeReview Boolean @default(true)
+  homeworkResubmitDays Int @default(7)
+  homeworkGraderIds Json @default("[]")
+  programCourses LearningProgramCourse[]
+  assignmentRules CourseAssignmentRule[]
+  enrollmentRequests EnrollmentRequest[]
+  aiUsageLogs AiUsageLog[]
   code           String?         @unique
   status         CourseStatus    @default(DRAFT)
   imageUrl String?
@@ -128,6 +150,14 @@ model Course {
 }
 
 model Lesson {
+  description String?
+  minReadMinutes Int @default(0)
+  videoCompletionPercent Int @default(100)
+  glossaryJson Json @default("[]")
+  primaryMediaId String?
+  attachmentMediaIds Json @default("[]")
+  vectorizedAt DateTime?
+  contentHash String?
   id            String          @id @default(uuid())
   title         String
   content       String?
@@ -138,6 +168,119 @@ model Lesson {
   createdAt     DateTime        @default(now())
   updatedAt     DateTime        @updatedAt
   videoProgress VideoProgress[]
+}
+
+enum CourseDeliveryMode {
+  ONLINE
+  OFFLINE
+}
+enum CourseEnrollmentMode {
+  PUBLIC
+  ASSIGNED_ONLY
+  APPROVAL_REQUIRED
+}
+enum CourseCreationMethod {
+  MANUAL
+  AI
+}
+enum AssignmentTargetType {
+  GROUP
+  INDIVIDUAL
+}
+enum AssignmentPolicy {
+  AUTO_ENROLL
+  SELF_ENROLL
+  APPROVAL_REQUIRED
+}
+enum EnrollmentRequestStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+enum AiFeatureType {
+  COURSE_WIZARD
+  QUESTION_GEN
+  VECTORIZE
+  STUDY_COACH
+}
+
+model LearningProgram {
+  id String @id @default(uuid())
+  code String? @unique
+  title String
+  description String?
+  coverUrl String?
+  status CourseStatus @default(DRAFT)
+  enrollmentMode CourseEnrollmentMode @default(PUBLIC)
+  certificateTemplateId String?
+  courses LearningProgramCourse[]
+  assignmentRules CourseAssignmentRule[]
+  enrollmentRequests EnrollmentRequest[]
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+model LearningProgramCourse {
+  programId String
+  courseId String
+  program LearningProgram @relation(fields: [programId], references: [id], onDelete: Cascade)
+  course Course @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  order Int @default(0)
+  isRequired Boolean @default(true)
+  @@id([programId, courseId])
+  @@index([courseId])
+}
+model CourseAssignmentRule {
+  id String @id @default(uuid())
+  courseId String?
+  programId String?
+  course Course? @relation(fields: [courseId], references: [id], onDelete: Restrict)
+  program LearningProgram? @relation(fields: [programId], references: [id], onDelete: Restrict)
+  targetType AssignmentTargetType
+  orgUnitIds Json @default("[]")
+  roleIds Json @default("[]")
+  userIds Json @default("[]")
+  policy AssignmentPolicy @default(AUTO_ENROLL)
+  dueAt DateTime?
+  note String?
+  createdById String?
+  createdAt DateTime @default(now())
+  @@index([courseId])
+  @@index([programId])
+}
+model EnrollmentRequest {
+  id String @id @default(uuid())
+  userId String
+  user User @relation("RequestedEnrollments", fields: [userId], references: [id], onDelete: Cascade)
+  courseId String?
+  programId String?
+  course Course? @relation(fields: [courseId], references: [id], onDelete: SetNull)
+  program LearningProgram? @relation(fields: [programId], references: [id], onDelete: SetNull)
+  status EnrollmentRequestStatus @default(PENDING)
+  reason String?
+  reviewedById String?
+  reviewer User? @relation("ReviewedEnrollments", fields: [reviewedById], references: [id], onDelete: SetNull)
+  reviewedAt DateTime?
+  reviewNote String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  @@index([status, createdAt])
+  @@index([courseId])
+  @@index([programId])
+}
+model AiUsageLog {
+  id String @id @default(uuid())
+  userId String?
+  user User? @relation(fields: [userId], references: [id], onDelete: SetNull)
+  courseId String?
+  course Course? @relation(fields: [courseId], references: [id], onDelete: SetNull)
+  feature AiFeatureType
+  model String
+  promptTokens Int @default(0)
+  completionTokens Int @default(0)
+  totalTokens Int @default(0)
+  points Float @default(0)
+  createdAt DateTime @default(now())
+  @@index([courseId, createdAt])
 }
 
 model Enrollment {
