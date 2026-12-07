@@ -1,0 +1,36 @@
+# Backend
+
+API NestJS cho quản lý khóa học, tài khoản và đào tạo theo tổ chức. Database dùng Prisma với SQLite.
+
+Hướng dẫn đầy đủ nằm trong [README dự án](../README.md).
+
+## Chạy local
+
+Yêu cầu Node.js 24 và pnpm. Tạo `.env` từ `.env.example` nếu chưa có, sau đó đặt secret riêng.
+
+```powershell
+pnpm install
+pnpm exec prisma generate
+pnpm run db:migrate
+pnpm start:dev
+```
+
+API mặc định: http://localhost:3001. Swagger: http://localhost:3001/api.
+
+## Kiểm tra
+
+```powershell
+pnpm test --runInBand
+pnpm test:e2e --runInBand --watchman=false
+pnpm build
+```
+
+Kiểm thử migration cần Python 3. Không commit `.env`, database, khóa bí mật hoặc dữ liệu xuất của người dùng.
+
+## Tiện ích
+
+- `pnpm admin:create`: tạo quản trị viên từ các biến `ADMIN_EMAIL`, `ADMIN_USERNAME`, `ADMIN_PASSWORD`.
+- `pnpm seed:sample demo.learner`: nạp dữ liệu minh họa cho tài khoản đã tồn tại.
+- `pnpm preview:organizations`: chạy workspace tạm với các tài khoản `demo.*` và email `@example.test`; chỉ phục vụ preview local.
+
+Giấy phép của source nằm tại [LICENSE](../LICENSE).

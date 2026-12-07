@@ -1,0 +1,57 @@
+# Dependencies and build output
+node_modules/
+.pnpm-store/
+.next/
+.next-*/
+dist/
+build/
+out/
+coverage/
+*.tsbuildinfo
+
+# Local configuration; commit templates only
+.env
+.env.*
+!.env.example
+!.env.*.example
+
+# Local databases, exports, and backups
+*.db
+*.db-*
+*.db.*
+*.sqlite
+*.sqlite3
+*.sqlite-*
+*.sqlite3-*
+*.sql.gz
+*.bak
+*.backup
+*.dump
+
+# Credentials and private keys
+*.pem
+*.key
+*.p12
+*.pfx
+*.jks
+credentials.json
+service-account*.json
+.npmrc
+.netrc
+
+# Generated browser sessions and captures may contain account data
+**/playwright/.auth/
+.auth/
+storage-state*.json
+storageState*.json
+test-results/
+playwright-report/
+docs/screenshots/
+docs/social-preview.jpg
+
+# Logs and machine-specific files
+*.log
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
