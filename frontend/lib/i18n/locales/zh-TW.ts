@@ -250,7 +250,7 @@ export const zhTW: Messages = {
       step1:
         "請先將影片、PDF 等檔案上傳至「媒體庫 / 課程 / 此課程 / 教材」（附件請放至「附件」）。檔名與章節標題一致最方便。",
       step2:
-        "下載範本並填寫：章節標題為必填；若教材欄留空，系統會自動比對與標題同名的檔案。",
+        "下載範本並填寫章節清單（章節標題為必填）；若「Tài liệu」資料夾中有與標題同名的檔案，系統會自動比對。",
       step3:
         "上傳 CSV/XLSX 預覽檔案比對結果；確認後才會建立章節並綁定教材。若有任何錯誤列則不會寫入任何資料。",
       downloadTemplate: "下載範本",
@@ -261,7 +261,7 @@ export const zhTW: Messages = {
       libraryModalHint: (path) =>
         `請將主要教材上傳至「Tài liệu」、附件上傳至「Đính kèm」（${path}）。`,
       dropzoneTitle: "點擊或拖曳 CSV/XLSX 檔案至此",
-      dropzoneHint: "每列代表一個章節；教材與附件欄位僅填寫檔名",
+      dropzoneHint: "每列代表一個章節（標題、說明、閱讀時間、影片門檻、內容）",
       analyzing: "正在解析檔案並比對媒體庫…",
       invalidFileType: "僅支援 CSV 或 XLSX 格式檔案。",
       fileTooLarge: "檔案大小不可超過 10 MB。",

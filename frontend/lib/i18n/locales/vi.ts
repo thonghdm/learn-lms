@@ -262,7 +262,7 @@ export const vi: Messages = {
       step1:
         'Trước tiên tải video, PDF... lên "Thư viện / Khóa học / khóa này / Tài liệu" (tệp đính kèm để trong "Đính kèm"). Đặt tên tệp trùng tiêu đề chương là tiện nhất.',
       step2:
-        "Tải mẫu và điền: tiêu đề chương bắt buộc; để trống cột tài liệu thì hệ thống tự tìm tệp cùng tên với tiêu đề.",
+        "Tải mẫu và điền danh sách chương (tiêu đề chương bắt buộc); nếu tệp trong thư mục \"Tài liệu\" trùng tên với tiêu đề chương, hệ thống sẽ tự động khớp.",
       step3:
         "Tải CSV/XLSX lên để xem trước kết quả khớp tệp; chỉ sau khi xác nhận mới tạo chương và gắn tài liệu. Có dòng lỗi thì không ghi gì cả.",
       downloadTemplate: "Tải mẫu",
@@ -274,7 +274,7 @@ export const vi: Messages = {
         `Tải tài liệu chính vào thư mục "Tài liệu" và tệp đính kèm vào "Đính kèm" (${path}).`,
       dropzoneTitle: "Nhấp hoặc kéo tệp CSV/XLSX vào đây",
       dropzoneHint:
-        "Mỗi dòng một chương; cột tài liệu và đính kèm chỉ điền tên tệp",
+        "Mỗi dòng một chương (Tiêu đề, Mô tả, Thời gian đọc, Ngưỡng video, Nội dung)",
       analyzing: "Đang phân tích và khớp tệp...",
       invalidFileType: "Chỉ hỗ trợ tệp định dạng CSV hoặc XLSX.",
       fileTooLarge: "Kích thước tệp không được vượt quá 10 MB.",

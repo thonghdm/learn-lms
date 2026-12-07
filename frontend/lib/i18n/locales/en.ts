@@ -262,7 +262,7 @@ export const en: Messages = {
       step1:
         'First upload videos, PDFs, etc. to "Library / Courses / this course / Materials" (place attachments in "Attachments"). Naming files to match chapter titles is the fastest way.',
       step2:
-        "Download and fill the template: chapter title is required; leave the material column blank to automatically match a file with the same name as the title.",
+        'Download and fill the chapter list (chapter title is required); files in "Tài liệu" with the same name as a chapter title are auto-matched.',
       step3:
         "Upload CSV/XLSX to preview file matching results; chapters and materials are only created after confirmation. If any row has an error, nothing is written.",
       downloadTemplate: "Download template",
@@ -274,7 +274,7 @@ export const en: Messages = {
         `Upload primary materials into "Tài liệu" and attachments into "Đính kèm" (${path}).`,
       dropzoneTitle: "Click or drag a CSV/XLSX file here",
       dropzoneHint:
-        "One chapter per row; enter file names only for material and attachment columns",
+        "One chapter per row (Title, Description, Min Read, Video Threshold, Content)",
       analyzing: "Analyzing spreadsheet and matching files...",
       invalidFileType: "Only CSV or XLSX files are supported.",
       fileTooLarge: "File size cannot exceed 10 MB.",
