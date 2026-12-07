@@ -1,0 +1,249 @@
+import {
+  ConflictException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
+import { MediaAsset, MediaCategory } from '@prisma/client';
+import { PrismaService } from '../../prisma/prisma.service';
+import { Db, RbacService } from '../../rbac/rbac.service';
+import {
+  MediaQueryDto,
+  TransferAssetsDto,
+  UploadMediaDto,
+} from './dto/media.dto';
+import { MediaFilesService, StoredAssetFile } from './media-files.service';
+import { MediaFoldersService } from './media-folders.service';
+import { validateMediaFile } from './media-file-policy';
+import type { StorageFile } from '../../media-storage/media-storage.service';
+
+export const assetUrl = (id: string) => `/media/assets/${id}`;
+export const serializeAsset = (asset: MediaAsset, inUse = false) => ({
+  ...asset,
+  sizeBytes: Number(asset.sizeBytes),
+  url: assetUrl(asset.id),
+  inUse,
+});
+@Injectable()
+export class MediaService {
+  constructor(
+    private readonly db: PrismaService,
+    private readonly rbac: RbacService,
+    private readonly files: MediaFilesService,
+    private readonly folders: MediaFoldersService,
+  ) {}
+  async get(id: string, db: Db = this.db) {
+    const asset = await db.mediaAsset.findUnique({ where: { id } });
+    if (!asset) throw new NotFoundException('Media asset not found');
+    return asset;
+  }
+  async inUse(asset: MediaAsset, db: Db = this.db) {
+    if (asset.ownerCourseId !== null) return true;
+    const url = assetUrl(asset.id);
+    const [courses, lessons] = await Promise.all([
+      db.course.count({ where: { imageUrl: { endsWith: url } } }),
+      db.lesson.count({ where: { videoUrl: { endsWith: url } } }),
+    ]);
+    return courses > 0 || lessons > 0;
+  }
+  private async usedAssetIds(assets: MediaAsset[]) {
+    if (!assets.length) return new Set<string>();
+    const [courses, lessons] = await Promise.all([
+      this.db.course.findMany({
+        where: { imageUrl: { contains: '/media/assets/' } },
+        select: { imageUrl: true },
+      }),
+      this.db.lesson.findMany({
+        where: { videoUrl: { contains: '/media/assets/' } },
+        select: { videoUrl: true },
+      }),
+    ]);
+    const refs = [
+      ...courses.map((course) => course.imageUrl ?? ''),
+      ...lessons.map((lesson) => lesson.videoUrl ?? ''),
+    ];
+    return new Set(
+      assets
+        .filter((asset) => refs.some((ref) => ref.endsWith(assetUrl(asset.id))))
+        .map((asset) => asset.id),
+    );
+  }
+  async list(query: MediaQueryDto) {
+    const folderId = query.folderId ?? null;
+    const currentFolder = folderId
+      ? await this.folders.get(this.db, folderId)
+      : null;
+    const breadcrumbs: { id: string; name: string }[] = [];
+    let cursor = currentFolder;
+    while (cursor) {
+      breadcrumbs.unshift({ id: cursor.id, name: cursor.name });
+      cursor = cursor.parentId
+        ? await this.folders.get(this.db, cursor.parentId)
+        : null;
+    }
+    const [folders, assets, groups] = await Promise.all([
+      this.db.mediaFolder.findMany({
+        where: {
+          parentId: folderId,
+          ...(query.search
+            ? { name: { contains: query.search, mode: 'insensitive' } }
+            : {}),
+        },
+        include: { _count: { select: { assets: true, children: true } } },
+        orderBy: [{ isLocked: 'desc' }, { name: 'asc' }],
+      }),
+      this.db.mediaAsset.findMany({
+        where: {
+          folderId,
+          ...(query.search
+            ? { originalName: { contains: query.search, mode: 'insensitive' } }
+            : {}),
+          ...(query.category ? { category: query.category } : {}),
+        },
+        orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
+      }),
+      this.db.mediaAsset.groupBy({
+        by: ['category'],
+        _sum: { sizeBytes: true },
+      }),
+    ]);
+    const usedIds = await this.usedAssetIds(assets);
+    const breakdownByCategory = Object.fromEntries(
+      Object.values(MediaCategory).map((category) => [
+        category,
+        Number(
+          groups.find((group) => group.category === category)?._sum.sizeBytes ??
+            0n,
+        ),
+      ]),
+    );
+    return {
+      breadcrumbs,
+      currentFolder,
+      folders: folders.map(({ _count, ...folder }) => ({
+        ...folder,
+        assetCount: _count.assets,
+        childCount: _count.children,
+      })),
+      assets: assets.map((asset) =>
+        serializeAsset(
+          asset,
+          asset.ownerCourseId !== null || usedIds.has(asset.id),
+        ),
+      ),
+      storageSummary: {
+        totalBytes: Object.values(breakdownByCategory).reduce(
+          (sum, size) => sum + size,
+          0,
+        ),
+        breakdownByCategory,
+      },
+    };
+  }
+  async upload(input: StorageFile, dto: UploadMediaDto, actorId: string) {
+    const file = validateMediaFile(input);
+    if (dto.folderId) await this.folders.get(this.db, dto.folderId);
+    const stored = await this.files.upload(file);
+    try {
+      return await this.rbac.mutate(async (db) => {
+        if (dto.folderId) await this.folders.get(db, dto.folderId);
+        const asset = await db.mediaAsset.create({
+          data: {
+            ...stored,
+            folderId: dto.folderId ?? null,
+            originalName: file.originalname,
+            mimeType: file.mimetype,
+            sizeBytes: BigInt(file.buffer.length),
+            category: dto.category ?? MediaCategory.MEDIA,
+            createdById: actorId,
+          },
+        });
+        return serializeAsset(asset);
+      });
+    } catch (error) {
+      await this.files.remove(stored);
+      throw error;
+    }
+  }
+  move(dto: TransferAssetsDto) {
+    return this.rbac.mutate(async (db) => {
+      if (dto.targetFolderId) await this.folders.get(db, dto.targetFolderId);
+      const assets = await db.mediaAsset.findMany({
+        where: { id: { in: dto.assetIds } },
+      });
+      if (assets.length !== dto.assetIds.length)
+        throw new NotFoundException('One or more media assets were not found');
+      await db.mediaAsset.updateMany({
+        where: { id: { in: dto.assetIds } },
+        data: { folderId: dto.targetFolderId },
+      });
+      return {
+        moved: assets.length,
+        assetIds: dto.assetIds,
+        targetFolderId: dto.targetFolderId,
+      };
+    });
+  }
+  async copy(dto: TransferAssetsDto, actorId: string) {
+    if (dto.targetFolderId) await this.folders.get(this.db, dto.targetFolderId);
+    const sources = await this.db.mediaAsset.findMany({
+      where: { id: { in: dto.assetIds } },
+    });
+    if (sources.length !== dto.assetIds.length)
+      throw new NotFoundException('One or more media assets were not found');
+    const stored: StoredAssetFile[] = [];
+    try {
+      // Remote transfers must not hold the tenant's database lock.
+      for (const source of sources) stored.push(await this.files.copy(source));
+      return await this.rbac.mutate(async (db) => {
+        if (dto.targetFolderId) await this.folders.get(db, dto.targetFolderId);
+        if (
+          (await db.mediaAsset.count({
+            where: { id: { in: dto.assetIds } },
+          })) !== sources.length
+        )
+          throw new NotFoundException(
+            'One or more media assets were not found',
+          );
+        const copies: ReturnType<typeof serializeAsset>[] = [];
+        for (const [index, source] of sources.entries()) {
+          const file = stored[index];
+          const asset = await db.mediaAsset.create({
+            data: {
+              ...file,
+              folderId: dto.targetFolderId,
+              originalName: source.originalName,
+              mimeType: source.mimeType,
+              sizeBytes: source.sizeBytes,
+              category: source.category,
+              createdById: actorId,
+            },
+          });
+          copies.push(serializeAsset(asset));
+        }
+        return { items: copies };
+      });
+    } catch (error) {
+      await Promise.allSettled(stored.map((file) => this.files.remove(file)));
+      throw error;
+    }
+  }
+  remove(id: string, expiredOnly = false) {
+    return this.rbac.mutate(async (db) => {
+      const asset = await this.get(id, db);
+      // The legacy course/lesson APIs store string URLs; table locks protect the usage check from concurrent writes.
+      await db.$executeRaw`LOCK TABLE "Course", "Lesson" IN SHARE MODE`;
+      if (
+        expiredOnly &&
+        (!asset.scheduledDeleteAt || asset.scheduledDeleteAt > new Date())
+      )
+        return { deleted: false, id };
+      if (await this.inUse(asset, db)) {
+        if (expiredOnly) return { deleted: false, id };
+        throw new ConflictException('Media asset is in use');
+      }
+      await this.files.remove(asset);
+      await db.mediaAsset.delete({ where: { id } });
+      return { deleted: true, id };
+    });
+  }
+}

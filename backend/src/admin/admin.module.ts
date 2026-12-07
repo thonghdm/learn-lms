@@ -11,10 +11,26 @@ import { OrgUnitsService } from './org-units/org-units.service';
 import { RolesController } from './roles/roles.controller';
 import { RolesService } from './roles/roles.service';
 import { LeaveDateService } from './enterprise-users/leave-date.service';
+import { TagsController } from './tags/tags.controller';
+import { TagsService } from './tags/tags.service';
+import { MediaStorageModule } from '../media-storage/media-storage.module';
+import { MediaController } from './media/media.controller';
+import { MediaAssetsController } from './media/media-assets.controller';
+import { MediaService } from './media/media.service';
+import { MediaFilesService } from './media/media-files.service';
+import { MediaFoldersService } from './media/media-folders.service';
+import { MediaCleanupWorker } from './media/media-cleanup.worker';
 
 @Module({
-  imports: [PrismaModule, AuthModule],
-  controllers: [AdminController, OrgUnitsController, RolesController],
+  imports: [PrismaModule, AuthModule, MediaStorageModule],
+  controllers: [
+    AdminController,
+    OrgUnitsController,
+    RolesController,
+    TagsController,
+    MediaController,
+    MediaAssetsController,
+  ],
   providers: [
     AdminService,
     RbacService,
@@ -23,6 +39,11 @@ import { LeaveDateService } from './enterprise-users/leave-date.service';
     OrgUnitsService,
     RolesService,
     LeaveDateService,
+    TagsService,
+    MediaService,
+    MediaFilesService,
+    MediaFoldersService,
+    MediaCleanupWorker,
   ],
 })
 export class AdminModule {}

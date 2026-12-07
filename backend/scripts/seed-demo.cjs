@@ -14,6 +14,7 @@ require('dotenv').config({ path: resolve(__dirname, '../.env') });
 const { PrismaClient } = require('@prisma/client');
 const bcrypt = require('bcrypt');
 const { seedEnterprise } = require('./seed-enterprise.cjs');
+const { seedTags } = require('./seed-tags.cjs');
 
 const db = new PrismaClient();
 const DAY = 86400000;
@@ -1145,6 +1146,8 @@ async function main() {
       expiresAt: new Date(now.getTime() + 7 * DAY),
     },
   });
+
+  await seedTags(db);
 
   console.log(
     JSON.stringify(

@@ -111,6 +111,7 @@ model Course {
   validityMonths Int?
   renewalMode String @default("full")
   assignments TrainingAssignment[]
+  courseTags CourseTag[]
   id             String          @id @default(uuid())
   title          String
   description    String?
@@ -354,4 +355,61 @@ model AuditLog {
   @@index([actorEmail])
   @@index([resourceType, createdAt])
   @@index([action, status, createdAt])
+}
+
+model Tag {
+  id String @id @default(uuid())
+  nameI18n Json
+  courseTags CourseTag[]
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model CourseTag {
+  courseId String
+  tagId String
+  course Course @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  tag Tag @relation(fields: [tagId], references: [id], onDelete: Cascade)
+  @@id([courseId, tagId])
+  @@index([tagId])
+}
+
+enum MediaCategory {
+  MEDIA
+  VIDEO_TRANSCODE
+  HOMEWORK_SIGNATURE
+  EXPORT
+}
+
+model MediaFolder {
+  id String @id @default(uuid())
+  name String
+  parentId String?
+  parent MediaFolder? @relation("MediaFolderTree", fields: [parentId], references: [id], onDelete: Restrict)
+  children MediaFolder[] @relation("MediaFolderTree")
+  isLocked Boolean @default(false)
+  assets MediaAsset[]
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  @@index([parentId])
+}
+
+model MediaAsset {
+  id String @id @default(uuid())
+  folderId String?
+  folder MediaFolder? @relation(fields: [folderId], references: [id], onDelete: SetNull)
+  originalName String
+  storageDriver String @default("local")
+  storageKey String @unique
+  mimeType String
+  sizeBytes BigInt
+  category MediaCategory @default(MEDIA)
+  ownerCourseId String?
+  scheduledDeleteAt DateTime?
+  createdById String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  @@index([folderId, createdAt])
+  @@index([category])
+  @@index([scheduledDeleteAt])
 }

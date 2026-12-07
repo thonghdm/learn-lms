@@ -24,12 +24,12 @@ export class CreateCourseDto {
   })
   code?: string;
 
-  @ApiPropertyOptional({ description: 'Course cover image URL (https:// or /images/...)' })
+  @ApiPropertyOptional({ description: 'Course cover image URL (https://, /images/... or /media/...)' })
   @IsOptional()
   @Transform(({ value }) => (typeof value === 'string' ? value.trim() : value))
   @IsString()
-  @Matches(/^$|^(https?:\/\/.+|\/images\/.+)$/i, {
-    message: 'Cover image URL must be an http(s) URL or a path under /images/.',
+  @Matches(/^$|^(https?:\/\/.+|\/(?:images|media)\/.+)$/i, {
+    message: 'Cover image URL must be an http(s) URL or a path under /images/ or /media/.',
   })
   imageUrl?: string;
 
