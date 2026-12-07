@@ -3,17 +3,23 @@ import {
   Controller,
   Delete,
   Get,
-  Header,
   Param,
   Patch,
   Post,
   Query,
   Req,
+  Res,
+  UploadedFile,
   UseGuards,
+  UseInterceptors,
 } from '@nestjs/common';
+import { FileInterceptor } from '@nestjs/platform-express';
+import type { Response } from 'express';
 import { JwtAuthGuard } from '../../auth/jwt-auth.guard';
 import { PermissionsGuard } from '../../rbac/permissions.guard';
 import { RequirePermission } from '../../rbac/permissions.decorator';
+import type { StorageFile } from '../../media-storage/media-storage.service';
+import { MAX_SPREADSHEET_BYTES } from '../courses/spreadsheet.helpers';
 import {
   CreateQuestionDto,
   GenerateQuestionsDto,
@@ -21,10 +27,7 @@ import {
   QuestionsQueryDto,
   UpdateQuestionDto,
 } from './question.dto';
-import {
-  QuestionImportService,
-  questionTemplate,
-} from './question-import.service';
+import { QuestionImportService } from './question-import.service';
 import { QuestionsService } from './questions.service';
 
 @Controller('admin/questions')
@@ -56,23 +59,52 @@ export class QuestionsController {
   }
   @Get('import-template')
   @RequirePermission('quiz', 'view')
-  @Header('Content-Type', 'text/csv; charset=utf-8')
-  @Header(
-    'Content-Disposition',
-    'attachment; filename="question-import-template.csv"',
-  )
-  template() {
-    return questionTemplate;
+  template(@Query('locale') locale: string | undefined, @Res() res: Response) {
+    const file = this.importer.templateXlsx(locale);
+    res.setHeader('Content-Type', file.mimeType);
+    res.setHeader(
+      'Content-Disposition',
+      `attachment; filename="${file.filename}"`,
+    );
+    res.send(file.buffer);
   }
   @Post('import/preview')
   @RequirePermission('quiz', 'create')
   preview(@Body() dto: ImportQuestionsDto) {
     return this.importer.preview(dto);
   }
+  @Post('import/preview-file')
+  @RequirePermission('quiz', 'create')
+  @UseInterceptors(
+    FileInterceptor('file', {
+      limits: { fileSize: MAX_SPREADSHEET_BYTES, files: 1 },
+    }),
+  )
+  previewFile(@UploadedFile() file: StorageFile) {
+    return this.importer.previewFile(file);
+  }
   @Post('import/commit')
   @RequirePermission('quiz', 'create')
   commit(@Req() req, @Body() dto: ImportQuestionsDto) {
     return this.importer.commit(req.user.id, dto);
+  }
+  @Post('import/commit-file')
+  @RequirePermission('quiz', 'create')
+  @UseInterceptors(
+    FileInterceptor('file', {
+      limits: { fileSize: MAX_SPREADSHEET_BYTES, files: 1 },
+    }),
+  )
+  commitFile(
+    @Req() req,
+    @UploadedFile() file: StorageFile,
+    @Body('skipDuplicates') skipDuplicates?: string,
+  ) {
+    return this.importer.commitFile(
+      req.user.id,
+      file,
+      skipDuplicates !== 'false',
+    );
   }
   @Post('ai-generate')
   @RequirePermission('quiz', 'create')

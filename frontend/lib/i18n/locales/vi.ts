@@ -1414,31 +1414,78 @@ export const vi: Messages = {
     importPage: {
       backToBank: "Quay lại Ngân hàng câu hỏi",
       eyebrow: "Nhập dữ liệu hàng loạt",
-      title: "Nhập câu hỏi từ CSV",
+      title: "Nhập câu hỏi từ Excel / CSV",
       description:
-        "Tải lên tệp CSV (tối đa 10 MB, 2.000 dòng) để kiểm tra trước và nhập nhanh câu hỏi vào ngân hàng dùng chung.",
-      warningTitle: "Lưu ý kiểm tra kỹ cột đáp án đúng (correctAnswers)",
+        "Tải lên tệp XLSX hoặc CSV (tối đa 10 MB) để xem trước, kiểm tra lỗi và nhập nhanh câu hỏi vào ngân hàng dùng chung.",
+      warningTitle: "Lưu ý trước khi nhập câu hỏi",
       warningDescription:
-        "Đảm bảo cột correctAnswers ghi đúng ký hiệu A/B/C/D hoặc 1/2/3/4 (phân tách bằng dấu phẩy hoặc chấm phẩy đối với câu nhiều đáp án) và khớp thứ tự cột optionA–optionD.",
-      downloadTemplate: "Tải mẫu nhập liệu CSV",
+        "Tải mẫu Excel có sẵn để điền đúng tên cột. Nhãn chưa có trong hệ thống sẽ được tạo tự động khi xác nhận nhập.",
+      downloadTemplate: "Tải mẫu nhập liệu",
       downloadingTemplate: "Đang tải mẫu…",
-      uploadHeading: "Tải tệp hoặc dán nội dung CSV",
-      dropzoneTitle: "Kéo thả tệp .csv vào đây hoặc bấm để chọn tệp",
-      dropzoneHint:
-        "Hỗ trợ định dạng UTF-8 CSV, tối đa 10 MB và 2.000 câu hỏi.",
-      chooseFile: "Chọn tệp CSV",
+      invalidFileType: "Chỉ hỗ trợ tệp định dạng XLSX hoặc CSV.",
+      rulesToggle: "Xem quy tắc điền từng cột",
+      rulesColumns: {
+        column: "Cột",
+        accepted: "Giá trị được chấp nhận",
+        whenEmpty: "Khi để trống",
+      },
+      rulesRows: [
+        {
+          column: "Loại câu hỏi",
+          accepted: [
+            "Đúng/sai / TF / BOOLEAN / 是非; Một đáp án / MC / SINGLE_CHOICE / 單選; Nhiều đáp án / MCMA / MULTIPLE_CHOICE / 複選",
+          ],
+          whenEmpty: "Dòng đó thất bại",
+        },
+        {
+          column: "Nội dung câu hỏi",
+          accepted: ["Văn bản thuần"],
+          whenEmpty: "Dòng đó thất bại",
+        },
+        {
+          column: "Lựa chọn A–F",
+          accepted: ["Văn bản thuần, điền liên tục từ trái sang phải"],
+          whenEmpty:
+            "Câu đúng/sai không cần điền; câu một/nhiều đáp án dưới hai lựa chọn sẽ thất bại",
+        },
+        {
+          column: "Đáp án đúng",
+          accepted: [
+            "Đúng/sai: Đúng / Sai / TRUE / FALSE / O / X / 是 / 否",
+            "Một đáp án: B hoặc 2",
+            "Nhiều đáp án: A,C / AC / A、C / 1,3",
+          ],
+          whenEmpty: "Dòng đó thất bại",
+        },
+        {
+          column: "Giải thích",
+          accepted: ["Văn bản thuần"],
+          whenEmpty: "Để trống",
+        },
+        {
+          column: "Nhãn",
+          accepted: [
+            "Ngăn cách bằng dấu phẩy / 、 / chấm phẩy; nhãn chưa có sẽ được tạo tự động",
+          ],
+          whenEmpty: "Không gắn nhãn",
+        },
+      ],
+      uploadHeading: "Tải tệp Excel / CSV",
+      dropzoneTitle: "Nhấp hoặc kéo thả tệp .xlsx / .csv vào đây",
+      dropzoneHint: "Hỗ trợ tệp Excel (.xlsx) và UTF-8 CSV, tối đa 10 MB.",
+      chooseFile: "Chọn tệp XLSX / CSV",
       selectedFile: (name) => `Đã chọn tệp: ${name}`,
       clearFile: "Xóa tệp",
       pasteLabel: "Hoặc dán trực tiếp nội dung CSV",
       pastePlaceholder:
-        "type,prompt,optionA,optionB,optionC,optionD,correctAnswers,explanation,language,tags",
+        "Loại câu hỏi *,Nội dung câu hỏi *,Lựa chọn A,Lựa chọn B,Lựa chọn C,Lựa chọn D,Đáp án đúng *,Giải thích,Nhãn",
       skipDuplicatesLabel:
         "Đối chiếu với ngân hàng hiện có, bỏ qua câu hỏi trùng",
       previewButton: "Xem trước dữ liệu nhập",
-      previewing: "Đang phân tích CSV…",
+      previewing: "Đang phân tích tệp…",
       fileTooLarge: "Tệp vượt quá giới hạn 10 MB.",
       csvRequired:
-        "Vui lòng chọn tệp CSV hoặc dán nội dung CSV trước khi xem trước.",
+        "Vui lòng chọn tệp XLSX/CSV hoặc dán nội dung CSV trước khi xem trước.",
       summary: {
         total: "Tổng dòng",
         valid: "Hợp lệ",

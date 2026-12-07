@@ -1419,28 +1419,77 @@ export const en: Messages = {
     importPage: {
       backToBank: "Back to Question Bank",
       eyebrow: "Bulk Import",
-      title: "Import Questions from CSV",
+      title: "Import Questions from Excel / CSV",
       description:
-        "Upload a CSV file (up to 10 MB, 2,000 rows) to validate rows before importing into the shared question bank.",
-      warningTitle: "Verify the correctAnswers column carefully",
+        "Upload an XLSX or CSV file (up to 10 MB) to preview, validate, and import questions into the shared question bank.",
+      warningTitle: "Tips before importing",
       warningDescription:
-        "Ensure correctAnswers uses A/B/C/D or 1/2/3/4 (comma- or semicolon-separated for multiple-choice questions) matching optionA–optionD.",
-      downloadTemplate: "Download CSV Template",
+        "Download the ready-to-use Excel template to ensure column headers match. Missing tags are created automatically on import.",
+      downloadTemplate: "Download import template",
       downloadingTemplate: "Downloading template…",
-      uploadHeading: "Upload file or paste CSV",
-      dropzoneTitle: "Drag & drop a .csv file here, or click to browse",
-      dropzoneHint: "UTF-8 CSV supported, up to 10 MB and 2,000 rows.",
-      chooseFile: "Choose CSV file",
+      invalidFileType: "Only XLSX or CSV files are supported.",
+      rulesToggle: "View column formatting rules",
+      rulesColumns: {
+        column: "Column",
+        accepted: "Accepted values",
+        whenEmpty: "When left blank",
+      },
+      rulesRows: [
+        {
+          column: "Type",
+          accepted: [
+            "TF / BOOLEAN / True-False; MC / SINGLE_CHOICE; MCMA / MULTIPLE_CHOICE",
+          ],
+          whenEmpty: "Row fails",
+        },
+        {
+          column: "Question",
+          accepted: ["Plain text"],
+          whenEmpty: "Row fails",
+        },
+        {
+          column: "Options A–F",
+          accepted: ["Plain text, filled continuously from left to right"],
+          whenEmpty:
+            "Not required for True/False; single/multiple-choice with fewer than 2 options fails",
+        },
+        {
+          column: "Correct Answer",
+          accepted: [
+            "True/False: TRUE / FALSE / O / X / 1 / 2",
+            "Single choice: B or 2",
+            "Multiple choice: A,C / AC / A;C / 1,3",
+          ],
+          whenEmpty: "Row fails",
+        },
+        {
+          column: "Explanation",
+          accepted: ["Plain text"],
+          whenEmpty: "Left blank",
+        },
+        {
+          column: "Tags",
+          accepted: [
+            "Separated by comma or semicolon; new tags are created automatically",
+          ],
+          whenEmpty: "No tags attached",
+        },
+      ],
+      uploadHeading: "Upload Excel / CSV file",
+      dropzoneTitle: "Click or drag & drop an .xlsx / .csv file here",
+      dropzoneHint: "Supports Excel (.xlsx) and UTF-8 CSV, up to 10 MB.",
+      chooseFile: "Choose XLSX / CSV file",
       selectedFile: (name) => `Selected file: ${name}`,
       clearFile: "Clear file",
       pasteLabel: "Or paste CSV text directly",
       pastePlaceholder:
-        "type,prompt,optionA,optionB,optionC,optionD,correctAnswers,explanation,language,tags",
+        "Type *,Question *,Option A,Option B,Option C,Option D,Correct Answer *,Explanation,Tags",
       skipDuplicatesLabel: "Skip duplicate questions",
       previewButton: "Preview Import",
-      previewing: "Analyzing CSV…",
+      previewing: "Analyzing file…",
       fileTooLarge: "File exceeds the 10 MB limit.",
-      csvRequired: "Choose a CSV file or paste CSV content before previewing.",
+      csvRequired:
+        "Choose an XLSX/CSV file or paste CSV content before previewing.",
       summary: {
         total: "Total",
         valid: "Valid",

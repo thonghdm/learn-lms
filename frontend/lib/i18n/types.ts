@@ -1281,6 +1281,18 @@ export interface AssessmentsMessages {
     warningDescription: string;
     downloadTemplate: string;
     downloadingTemplate: string;
+    invalidFileType: string;
+    rulesToggle: string;
+    rulesColumns: {
+      column: string;
+      accepted: string;
+      whenEmpty: string;
+    };
+    rulesRows: {
+      column: string;
+      accepted: string[];
+      whenEmpty: string;
+    }[];
     uploadHeading: string;
     dropzoneTitle: string;
     dropzoneHint: string;
@@ -1537,6 +1549,18 @@ export interface AssessmentsMessages {
     warningDescription: string;
     downloadTemplate: string;
     downloadingTemplate: string;
+    invalidFileType: string;
+    rulesToggle: string;
+    rulesColumns: {
+      column: string;
+      accepted: string;
+      whenEmpty: string;
+    };
+    rulesRows: {
+      column: string;
+      accepted: string[];
+      whenEmpty: string;
+    }[];
     uploadHeading: string;
     dropzoneTitle: string;
     dropzoneHint: string;

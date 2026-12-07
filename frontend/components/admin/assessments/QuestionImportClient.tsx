@@ -2,9 +2,10 @@
 import { useId, useRef, useState } from "react";
 import Link from "next/link";
 import {
-  AlertTriangle,
   ArrowLeft,
   CheckCircle2,
+  ChevronDown,
+  ChevronRight,
   Download,
   FileSpreadsheet,
   Upload,
@@ -24,10 +25,10 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { Textarea } from "@/components/ui/textarea";
 import { AdminPageHeader } from "@/components/admin/admin-ui";
+import { AdminTextarea } from "@/components/admin/shared/AdminTextarea";
 import { panelClass } from "@/components/admin/courses/builder/BuilderUI";
-import { downloadCsv, enterpriseError } from "@/lib/admin-enterprise";
+import { enterpriseError } from "@/lib/admin-enterprise";
 import api from "@/lib/api";
 import { useLocale } from "@/lib/i18n/use-locale";
 import {
@@ -36,13 +37,24 @@ import {
   type QuestionImportPreview,
 } from "@/types/admin-assessments";
 
+function isSupportedFile(file: File): boolean {
+  const lower = file.name.toLowerCase();
+  return lower.endsWith(".xlsx") || lower.endsWith(".csv");
+}
+
+function extractFilename(disposition: string | undefined, fallback: string) {
+  const match = /filename="?([^";]+)"?/i.exec(disposition ?? "");
+  return match?.[1] ?? fallback;
+}
+
 export function QuestionImportClient() {
-  const { t, intlTag } = useLocale();
+  const { t, locale, intlTag } = useLocale();
   const p = t.assessments.importPage;
   const id = useId();
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  const [fileName, setFileName] = useState<string | null>(null);
+  const [rulesOpen, setRulesOpen] = useState(true);
+  const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [csvText, setCsvText] = useState("");
   const [skipDuplicates, setSkipDuplicates] = useState(true);
   const [dragging, setDragging] = useState(false);
@@ -56,25 +68,61 @@ export function QuestionImportClient() {
   const formatInt = (n: number) =>
     new Intl.NumberFormat(intlTag, { maximumFractionDigits: 0 }).format(n);
 
+  const previewUploadedFile = async (file: File) => {
+    setPreviewing(true);
+    setCommitResult(null);
+    try {
+      const form = new FormData();
+      form.append("file", file);
+      const { data } = await api.post<QuestionImportPreview>(
+        "/admin/questions/import/preview-file",
+        form,
+        { headers: { "Content-Type": "multipart/form-data" } },
+      );
+      setPreview(data);
+    } catch (error) {
+      setPreview(null);
+      toast.error(enterpriseError(error, t));
+    } finally {
+      setPreviewing(false);
+    }
+  };
+
   const handleFile = async (file: File) => {
+    if (!isSupportedFile(file)) {
+      toast.error(p.invalidFileType);
+      return;
+    }
     if (file.size > IMPORT_MAX_BYTES) {
       toast.error(p.fileTooLarge);
       return;
     }
-    const text = await file.text();
-    setFileName(file.name);
-    setCsvText(text);
+    setSelectedFile(file);
+    setCsvText("");
     setPreview(null);
     setCommitResult(null);
+    await previewUploadedFile(file);
   };
 
   const handleDownloadTemplate = async () => {
     setDownloading(true);
     try {
       const response = await api.get<Blob>("/admin/questions/import-template", {
+        params: { locale },
         responseType: "blob",
       });
-      downloadCsv(response.data, "question-import-template.csv");
+      const filename = extractFilename(
+        response.headers["content-disposition"],
+        `question-import-template-${locale}.xlsx`,
+      );
+      const url = URL.createObjectURL(response.data);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = filename;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      URL.revokeObjectURL(url);
     } catch (error) {
       toast.error(enterpriseError(error, t));
     } finally {
@@ -83,6 +131,10 @@ export function QuestionImportClient() {
   };
 
   const handlePreview = async () => {
+    if (selectedFile) {
+      await previewUploadedFile(selectedFile);
+      return;
+    }
     if (!csvText.trim()) {
       toast.error(p.csvRequired);
       return;
@@ -109,13 +161,27 @@ export function QuestionImportClient() {
     : 0;
 
   const handleCommit = async () => {
-    if (!csvText.trim() || importableCount === 0) return;
+    if (importableCount === 0 || (!selectedFile && !csvText.trim())) return;
     setCommitting(true);
     try {
-      const { data } = await api.post<QuestionImportCommitResult>(
-        "/admin/questions/import/commit",
-        { csv: csvText, skipDuplicates },
-      );
+      let data: QuestionImportCommitResult;
+      if (selectedFile) {
+        const form = new FormData();
+        form.append("file", selectedFile);
+        form.append("skipDuplicates", String(skipDuplicates));
+        const res = await api.post<QuestionImportCommitResult>(
+          "/admin/questions/import/commit-file",
+          form,
+          { headers: { "Content-Type": "multipart/form-data" } },
+        );
+        data = res.data;
+      } else {
+        const res = await api.post<QuestionImportCommitResult>(
+          "/admin/questions/import/commit",
+          { csv: csvText, skipDuplicates },
+        );
+        data = res.data;
+      }
       setCommitResult(data);
       toast.success(
         p.resultSummary(data.imported, data.skippedDuplicates, data.failed),
@@ -129,7 +195,7 @@ export function QuestionImportClient() {
 
   return (
     <div className="space-y-5">
-      <Button asChild variant="ghost">
+      <Button asChild variant="ghost" className="-ml-2">
         <Link href="/admin/assessments?tab=questions">
           <ArrowLeft aria-hidden="true" />
           {p.backToBank}
@@ -140,31 +206,77 @@ export function QuestionImportClient() {
         eyebrow={p.eyebrow}
         title={p.title}
         description={p.description}
-        action={
+      />
+
+      <section className="space-y-4 rounded-2xl border bg-card p-5 shadow-xs sm:p-6">
+        <button
+          type="button"
+          aria-expanded={rulesOpen}
+          onClick={() => setRulesOpen((open) => !open)}
+          className="inline-flex items-center gap-1.5 text-sm font-semibold text-primary transition-opacity hover:opacity-85 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          {rulesOpen ? (
+            <ChevronDown aria-hidden="true" className="size-4" />
+          ) : (
+            <ChevronRight aria-hidden="true" className="size-4" />
+          )}
+          {p.rulesToggle}
+        </button>
+
+        {rulesOpen ? (
+          <div className="overflow-x-auto rounded-xl border">
+            <table className="w-full border-collapse text-left text-sm">
+              <thead>
+                <tr className="border-b bg-muted/50 text-xs font-medium text-muted-foreground">
+                  <th className="w-44 px-4 py-2.5 font-medium">
+                    {p.rulesColumns.column}
+                  </th>
+                  <th className="px-4 py-2.5 font-medium">
+                    {p.rulesColumns.accepted}
+                  </th>
+                  <th className="w-64 px-4 py-2.5 font-medium">
+                    {p.rulesColumns.whenEmpty}
+                  </th>
+                </tr>
+              </thead>
+              <tbody className="divide-y bg-card">
+                {p.rulesRows.map((row) => (
+                  <tr key={row.column}>
+                    <td className="px-4 py-3 align-top font-semibold text-foreground">
+                      {row.column}
+                    </td>
+                    <td className="space-y-1 px-4 py-3 align-top text-foreground/85">
+                      {row.accepted.map((line, idx) => (
+                        <p key={idx} className="leading-relaxed">
+                          {line}
+                        </p>
+                      ))}
+                    </td>
+                    <td className="px-4 py-3 align-top text-muted-foreground">
+                      {row.whenEmpty}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        ) : null}
+
+        <div>
           <Button
             type="button"
             variant="outline"
             disabled={downloading}
             onClick={() => void handleDownloadTemplate()}
+            className="h-10 rounded-xl px-4 font-medium text-primary hover:border-primary/40 hover:bg-primary/5 hover:text-primary"
           >
             {downloading ? <Spinner /> : <Download aria-hidden="true" />}
             {downloading ? p.downloadingTemplate : p.downloadTemplate}
           </Button>
-        }
-      />
-
-      <div
-        role="alert"
-        className="flex items-start gap-3 rounded-xl border border-destructive/30 bg-destructive-soft px-4 py-3.5 text-sm text-destructive"
-      >
-        <AlertTriangle aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
-        <div className="space-y-1">
-          <p className="font-semibold">{p.warningTitle}</p>
-          <p className="leading-6 opacity-90">{p.warningDescription}</p>
         </div>
-      </div>
+      </section>
 
-      <section className={`${panelClass} space-y-5`}>
+      <section className="space-y-5 rounded-2xl border bg-card p-5 shadow-xs sm:p-6">
         <h2 className="text-base font-semibold">{p.uploadHeading}</h2>
 
         <div
@@ -179,22 +291,26 @@ export function QuestionImportClient() {
             const file = e.dataTransfer.files?.[0];
             if (file) void handleFile(file);
           }}
-          className={`flex flex-col items-center justify-center gap-3 rounded-xl border-2 border-dashed px-6 py-8 text-center transition-colors ${
+          className={`flex flex-col items-center justify-center gap-3 rounded-2xl border-2 border-dashed px-6 py-8 text-center transition-colors ${
             dragging
               ? "border-primary bg-primary/5"
-              : "border-border bg-muted/30"
+              : "border-border bg-muted/25"
           }`}
         >
-          <Upload aria-hidden="true" className="size-8 text-primary" />
+          <Upload aria-hidden="true" className="size-7 text-primary" />
           <div className="space-y-1">
-            <p className="font-medium">{p.dropzoneTitle}</p>
+            <p className="text-sm font-semibold text-foreground">
+              {p.dropzoneTitle}
+            </p>
             <p className="text-xs text-muted-foreground">{p.dropzoneHint}</p>
           </div>
           <Button
             type="button"
             variant="outline"
             size="sm"
+            disabled={previewing || committing}
             onClick={() => fileInputRef.current?.click()}
+            className="rounded-xl"
           >
             <FileSpreadsheet aria-hidden="true" />
             {p.chooseFile}
@@ -202,7 +318,7 @@ export function QuestionImportClient() {
           <input
             ref={fileInputRef}
             type="file"
-            accept=".csv,text/csv"
+            accept=".xlsx,.csv,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
             aria-label={p.chooseFile}
             className="sr-only"
             tabIndex={-1}
@@ -214,17 +330,24 @@ export function QuestionImportClient() {
           />
         </div>
 
-        {fileName ? (
-          <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border bg-muted/40 px-3 py-2 text-sm">
-            <span className="truncate font-medium">
-              {p.selectedFile(fileName)}
+        {selectedFile ? (
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border bg-muted/35 px-3.5 py-2.5 text-sm">
+            <span className="inline-flex min-w-0 items-center gap-2 truncate font-medium">
+              <FileSpreadsheet
+                aria-hidden="true"
+                className="size-4 shrink-0 text-primary"
+              />
+              <span className="truncate">
+                {p.selectedFile(selectedFile.name)}
+              </span>
             </span>
             <Button
               type="button"
               size="sm"
               variant="ghost"
+              disabled={previewing || committing}
               onClick={() => {
-                setFileName(null);
+                setSelectedFile(null);
                 setCsvText("");
                 setPreview(null);
                 setCommitResult(null);
@@ -234,13 +357,11 @@ export function QuestionImportClient() {
               {p.clearFile}
             </Button>
           </div>
-        ) : null}
-
-        <div className="space-y-2">
-          <Label htmlFor={`${id}-csv`}>{p.pasteLabel}</Label>
-          <Textarea
+        ) : (
+          <AdminTextarea
             id={`${id}-csv`}
-            rows={7}
+            label={p.pasteLabel}
+            rows={5}
             className="font-mono text-xs"
             placeholder={p.pastePlaceholder}
             value={csvText}
@@ -250,7 +371,7 @@ export function QuestionImportClient() {
               setCommitResult(null);
             }}
           />
-        </div>
+        )}
 
         <div className="flex flex-wrap items-center justify-between gap-4 border-t pt-4">
           <div className="flex items-center gap-2.5">
@@ -269,8 +390,11 @@ export function QuestionImportClient() {
 
           <Button
             type="button"
-            disabled={previewing || committing || !csvText.trim()}
+            disabled={
+              previewing || committing || (!selectedFile && !csvText.trim())
+            }
             onClick={() => void handlePreview()}
+            className="rounded-xl"
           >
             {previewing ? <Spinner /> : null}
             {previewing ? p.previewing : p.previewButton}
@@ -299,7 +423,7 @@ export function QuestionImportClient() {
               </p>
             </div>
           </div>
-          <Button asChild size="sm">
+          <Button asChild size="sm" className="rounded-xl">
             <Link href="/admin/assessments?tab=questions">
               {p.returnToBank}
             </Link>
@@ -396,9 +520,14 @@ export function QuestionImportClient() {
                       </TableCell>
                       <TableCell className="whitespace-nowrap tabular-nums">
                         {row.data
-                          ? row.data.correctIndices
-                              .map((idx) => String.fromCharCode(65 + idx))
-                              .join(", ")
+                          ? row.data.type === "BOOLEAN"
+                            ? row.data.options[row.data.correctIndices[0]] ??
+                              String.fromCharCode(
+                                65 + row.data.correctIndices[0],
+                              )
+                            : row.data.correctIndices
+                                .map((idx) => String.fromCharCode(65 + idx))
+                                .join(", ")
                           : t.common.admin.none}
                       </TableCell>
                       <TableCell className="max-w-xs text-xs text-destructive">
@@ -418,6 +547,7 @@ export function QuestionImportClient() {
               type="button"
               disabled={committing || importableCount === 0}
               onClick={() => void handleCommit()}
+              className="rounded-xl"
             >
               {committing ? <Spinner /> : null}
               {committing ? p.importing : p.confirmImport(importableCount)}
