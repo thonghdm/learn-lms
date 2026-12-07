@@ -1,0 +1,167 @@
+"use client";
+import { useState } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { Globe, Users } from "lucide-react";
+import { toast } from "sonner";
+import { Button } from "@/components/ui/button";
+import { AdminPageHeader } from "@/components/admin/admin-ui";
+import { EnterpriseSelect } from "@/components/admin/shared/EnterpriseUI";
+import { CourseSettingsFields } from "@/components/admin/courses/builder/CourseSettingsFields";
+import { panelClass } from "@/components/admin/courses/builder/BuilderUI";
+import { useBuilderMutation, useDirtyForm } from "@/hooks/useCourseBuilder";
+import {
+  deliveryModes,
+  enrollmentModes,
+  languageOptions,
+  settingsFor,
+} from "@/lib/admin-course-builder";
+import { IMAGE_URL_REGEX } from "@/lib/admin-media";
+import api from "@/lib/api";
+import { useLocale } from "@/lib/i18n/use-locale";
+import type {
+  CourseBuilderItem,
+  DeliveryMode,
+} from "@/types/admin-course-builder";
+export default function NewCoursePage() {
+  const { t } = useLocale();
+  const b = t.courseBuilder;
+  const router = useRouter();
+  const [step, setStep] = useState(1);
+  const [deliveryMode, setMode] = useState<DeliveryMode>("ONLINE");
+  const [value, setValue] = useState(() => settingsFor());
+  const { busy, run } = useBuilderMutation();
+  useDirtyForm(Boolean(value.title || value.description));
+  return (
+    <div className="space-y-5">
+      <Button asChild variant="ghost">
+        <Link href="/admin/courses">{b.backToCourses}</Link>
+      </Button>
+      <AdminPageHeader title={b.newTitle} description={b.newHint} />
+      <ol className="flex gap-5 border-b pb-3 text-sm">
+        <li
+          aria-current={step === 1 ? "step" : undefined}
+          className={
+            step === 1 ? "font-semibold text-primary" : "text-muted-foreground"
+          }
+        >
+          {b.stepSettings}
+        </li>
+        <li
+          aria-current={step === 2 ? "step" : undefined}
+          className={
+            step === 2 ? "font-semibold text-primary" : "text-muted-foreground"
+          }
+        >
+          {b.stepDetails}
+        </li>
+      </ol>
+      {step === 1 ? (
+        <section className={`${panelClass} space-y-6`}>
+          <fieldset>
+            <legend className="mb-3 font-medium">{b.deliveryMode}</legend>
+            <div className="grid gap-4 sm:grid-cols-2">
+              {deliveryModes.map((mode) => {
+                const Icon = mode === "ONLINE" ? Globe : Users;
+                return (
+                  <label
+                    key={mode}
+                    className={`flex cursor-pointer items-start gap-3 rounded-xl border p-5 focus-within:ring-2 focus-within:ring-ring ${deliveryMode === mode ? "border-primary bg-primary/5" : "bg-background"}`}
+                  >
+                    <input
+                      type="radio"
+                      name="deliveryMode"
+                      value={mode}
+                      checked={deliveryMode === mode}
+                      onChange={() => setMode(mode)}
+                      className="mt-1 accent-primary"
+                    />
+                    <Icon aria-hidden className="size-6 text-primary" />
+                    <span>
+                      <span className="block font-semibold">
+                        {b.delivery[mode]}
+                      </span>
+                      <span className="mt-1 block text-sm text-muted-foreground">
+                        {mode === "ONLINE" ? b.onlineHint : b.offlineHint}
+                      </span>
+                    </span>
+                  </label>
+                );
+              })}
+            </div>
+          </fieldset>
+          <p className="rounded-lg border bg-muted/40 p-3 text-sm">
+            {b.immutableHint}
+          </p>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <EnterpriseSelect
+              label={b.language}
+              value={value.primaryLanguage}
+              onValueChange={(v) => setValue({ ...value, primaryLanguage: v })}
+              options={languageOptions(t.common.multiLang)}
+            />
+            <EnterpriseSelect
+              label={b.enrollmentMode}
+              value={value.enrollmentMode}
+              onValueChange={(v) =>
+                setValue({
+                  ...value,
+                  enrollmentMode: v as typeof value.enrollmentMode,
+                })
+              }
+              options={enrollmentModes.map((mode) => ({
+                value: mode,
+                label: b.enrollment[mode],
+              }))}
+            />
+          </div>
+          <div className="flex justify-end">
+            <Button onClick={() => setStep(2)}>{b.next}</Button>
+          </div>
+        </section>
+      ) : (
+        <form
+          className={`${panelClass} space-y-5`}
+          onSubmit={async (e) => {
+            e.preventDefault();
+            if (
+              !value.title.trim() ||
+              !value.description.trim() ||
+              !value.instructorId
+            ) {
+              toast.error(t.common.admin.required);
+              return;
+            }
+            if (value.imageUrl && !IMAGE_URL_REGEX.test(value.imageUrl)) {
+              toast.error(t.courses.modal.validation.imageUrlInvalid);
+              return;
+            }
+            await run(async () => {
+              const response = await api.post<CourseBuilderItem>(
+                "/admin/courses",
+                { ...value, deliveryMode },
+              );
+              router.replace(`/admin/courses/${response.data.id}`);
+            });
+          }}
+        >
+          <fieldset disabled={busy} className="space-y-5">
+            <CourseSettingsFields value={value} onChange={setValue} creation />
+            <div className="flex justify-end gap-2 border-t pt-4">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setStep(1)}
+              >
+                {t.common.admin.back}
+              </Button>
+              <Button type="submit" disabled={busy}>
+                {busy ? t.common.admin.saving : b.create}
+              </Button>
+            </div>
+          </fieldset>
+        </form>
+      )}
+    </div>
+  );
+}

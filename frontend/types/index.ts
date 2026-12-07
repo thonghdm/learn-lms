@@ -46,9 +46,13 @@ export interface Lesson {
   watchTime?: number;
 }
 
-export type CourseStatus = 'DRAFT' | 'PUBLISHED' | 'ARCHIVED';
+export type CourseStatus = "DRAFT" | "PUBLISHED" | "ARCHIVED";
 
-export type AdminCourseSort = 'updated_desc' | 'created_desc' | 'title_asc' | 'title_desc';
+export type AdminCourseSort =
+  | "updated_desc"
+  | "created_desc"
+  | "title_asc"
+  | "title_desc";
 
 export interface AdminInstructor {
   id: string;
@@ -59,6 +63,13 @@ export interface AdminInstructor {
 }
 
 export interface AdminCourseItem {
+  deliveryMode?: import("./admin-course-builder").DeliveryMode;
+  enrollmentMode?: import("./admin-course-builder").EnrollmentMode;
+  creationMethod?: import("./admin-course-builder").CreationMethod;
+  primaryLanguage?: string;
+  tags?: import("./admin-course-builder").CourseTag[];
+  publishedAt?: string | null;
+
   id: string;
   code: string | null;
   title: string;

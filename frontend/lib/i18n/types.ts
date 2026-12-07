@@ -448,6 +448,10 @@ export interface MediaMessages {
 }
 
 export interface Messages {
+  enrollmentRequests: EnrollmentRequestsMessages;
+  courseAssignments: CourseAssignmentsMessages;
+  programs: ProgramsMessages;
+  courseBuilder: CourseBuilderMessages;
   tags: TagsMessages;
   media: MediaMessages;
   orgUnits: OrgUnitsMessages;
@@ -541,4 +545,150 @@ export interface Messages {
     };
   };
   courses: AdminCoursesMessages;
+}
+
+export interface CourseBuilderMessages {
+  newTitle: string;
+  newHint: string;
+  stepSettings: string;
+  stepDetails: string;
+  next: string;
+  create: string;
+  backToCourses: string;
+  deliveryMode: string;
+  onlineHint: string;
+  offlineHint: string;
+  immutableHint: string;
+  language: string;
+  enrollmentMode: string;
+  creationMethod: string;
+  tags: string;
+  allTags: string;
+  allLanguages: string;
+  learnerOrder: string;
+  orderHint: string;
+  manual: string;
+  aiWizard: string;
+  aiRoadmap: string;
+  basic: string;
+  chapters: string;
+  sessions: string;
+  assessments: string;
+  homework: string;
+  aiUsage: string;
+  autoCertificate: string;
+  certificateTemplate: string;
+  surveyTemplate: string;
+  publishedAt: string;
+  chapterTitle: string;
+  chapterDescription: string;
+  content: string;
+  addChapter: string;
+  selectChapter: string;
+  deleteChapter: string;
+  deleteChapterHint: string;
+  hours: string;
+  minutes: string;
+  readTime: string;
+  videoPercent: string;
+  glossary: string;
+  term: string;
+  definition: string;
+  addTerm: string;
+  removeTerm: string;
+  primaryMedia: string;
+  attachments: string;
+  addAttachment: string;
+  removeMedia: string;
+  needsAnalysis: string;
+  analyzed: string;
+  analyze: string;
+  analysisDone: string;
+  assessmentHint: string;
+  openAssessments: string;
+  homeworkEnabled: string;
+  homeworkPrompt: string;
+  dueAt: string;
+  homeworkRequired: string;
+  allowResubmit: string;
+  resubmitDays: string;
+  graders: string;
+  totalTokens: string;
+  totalPoints: string;
+  pointsHint: string;
+  feature: string;
+  model: string;
+  history: string;
+  time: string;
+  unsavedTitle: string;
+  unsavedHint: string;
+  discard: string;
+  selectHint: string;
+  delivery: Record<"ONLINE" | "OFFLINE", string>;
+  enrollment: Record<"PUBLIC" | "ASSIGNED_ONLY" | "APPROVAL_REQUIRED", string>;
+  creation: Record<"MANUAL" | "AI", string>;
+  features: Record<
+    "COURSE_WIZARD" | "QUESTION_GEN" | "VECTORIZE" | "STUDY_COACH",
+    string
+  >;
+  listTabs: Record<
+    | "courses"
+    | "programs"
+    | "course-assignments"
+    | "program-assignments"
+    | "enrollment-requests",
+    string
+  >;
+}
+export interface ProgramsMessages {
+  add: string;
+  createTitle: string;
+  editTitle: string;
+  title: string;
+  description: string;
+  code: string;
+  cover: string;
+  courses: string;
+  requiredCourse: string;
+  addCourse: string;
+  deleteTitle: string;
+  deleteHint: string;
+  search: string;
+  count: string;
+}
+export interface CourseAssignmentsMessages {
+  add: string;
+  createTitle: string;
+  course: string;
+  program: string;
+  target: string;
+  group: string;
+  individual: string;
+  orgUnits: string;
+  roles: string;
+  users: string;
+  policy: string;
+  note: string;
+  matchedUsers: string;
+  search: string;
+  deleteTitle: string;
+  deleteHint: string;
+  targetRequired: string;
+  unionHint: string;
+  policies: Record<"AUTO_ENROLL" | "SELF_ENROLL" | "APPROVAL_REQUIRED", string>;
+}
+export interface EnrollmentRequestsMessages {
+  search: string;
+  learner: string;
+  target: string;
+  reason: string;
+  reviewer: string;
+  reviewedAt: string;
+  reviewNote: string;
+  approve: string;
+  reject: string;
+  approveTitle: string;
+  rejectTitle: string;
+  reviewHint: string;
+  statuses: Record<"PENDING" | "APPROVED" | "REJECTED", string>;
 }
