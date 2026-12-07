@@ -112,12 +112,12 @@ export function CourseTable({
   return (
     <>
       <TableSurface>
-        <Table>
+        <Table className="border-separate border-spacing-0">
           <TableCaption className="sr-only">
             {dict.table.caption(courses.length)}
           </TableCaption>
-          <TableHeader className="bg-muted/40">
-            <TableRow>
+          <TableHeader className="bg-muted/40 [&_th]:border-b [&_th]:border-border">
+            <TableRow className="border-0 hover:bg-transparent">
               <TableHead className="whitespace-nowrap">
                 {dict.table.columns.course}
               </TableHead>
@@ -139,12 +139,12 @@ export function CourseTable({
               <TableHead className="hidden whitespace-nowrap lg:table-cell">
                 {dict.table.columns.updatedAt}
               </TableHead>
-              <TableHead className="w-32 whitespace-nowrap text-right">
+              <TableHead className="sticky right-0 z-20 w-32 whitespace-nowrap border-l border-border/70 bg-muted text-right shadow-[-6px_0_12px_-6px_rgba(15,23,42,0.08)] dark:shadow-[-6px_0_12px_-6px_rgba(0,0,0,0.35)]">
                 <span className="sr-only">{dict.table.columns.actions}</span>
               </TableHead>
             </TableRow>
           </TableHeader>
-          <TableBody>
+          <TableBody className="[&_td]:border-b [&_td]:border-border/70 [&_tr:last-child_td]:border-b-0">
             {courses.map((course) => {
               const isRowBusy = busyCourseId === course.id;
               const lessonsCount = course._count?.lessons ?? 0;
@@ -158,7 +158,7 @@ export function CourseTable({
                 <TableRow
                   key={course.id}
                   className={cn(
-                    "transition-colors hover:bg-muted/35",
+                    "group border-0 transition-colors hover:bg-muted/40",
                     isRowBusy && "opacity-65",
                   )}
                 >
@@ -261,7 +261,7 @@ export function CourseTable({
                     {formatCompactDate(course.updatedAt)}
                   </TableCell>
 
-                  <TableCell className="whitespace-nowrap py-3 text-right">
+                  <TableCell className="sticky right-0 z-10 whitespace-nowrap border-l border-border/70 bg-card py-3 text-right shadow-[-6px_0_12px_-6px_rgba(15,23,42,0.08)] transition-colors group-hover:bg-muted dark:shadow-[-6px_0_12px_-6px_rgba(0,0,0,0.35)]">
                     <div className="inline-flex items-center justify-end gap-1.5 whitespace-nowrap">
                       <Button
                         type="button"
