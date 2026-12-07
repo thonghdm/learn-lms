@@ -20,11 +20,13 @@ export default function AdminLayout({
   const pathname = usePathname();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const enterpriseModule = pathname.match(
-    /^\/admin\/(users|org-units|roles|tags|media|courses|programs|assessments)(?:\/|$)/,
+    /^\/admin\/(users|org-units|roles|tags|media|courses|programs|assessments|settings|notification-settings|certificates|announcements)(?:\/|$)/,
   )?.[1];
   const probeUrl =
     user && user.role !== "admin" && enterpriseModule
-      ? `/admin/${enterpriseModule}${["users", "courses"].includes(enterpriseModule) ? "?paginated=true&pageSize=1" : ["org-units", "programs", "assessments"].includes(enterpriseModule) ? "?pageSize=1" : ""}`
+      ? enterpriseModule === "certificates"
+        ? "/admin/certificates/settings"
+        : `/admin/${enterpriseModule}${["users", "courses"].includes(enterpriseModule) ? "?paginated=true&pageSize=1" : ["org-units", "programs", "assessments", "announcements"].includes(enterpriseModule) ? "?pageSize=1" : ""}`
       : null;
   const access = useAdminResource<unknown>(probeUrl);
   const allowed =

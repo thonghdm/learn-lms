@@ -448,6 +448,10 @@ export interface MediaMessages {
 }
 
 export interface Messages {
+  siteSettings: SiteSettingsMessages;
+  notificationSettings: NotificationSettingsMessages;
+  certificatesAdmin: CertificatesAdminMessages;
+  announcementsAdmin: AnnouncementsAdminMessages;
   assessments: AssessmentsMessages;
   aiWizard: AiWizardMessages;
   enrollmentRequests: EnrollmentRequestsMessages;
@@ -1104,10 +1108,7 @@ export interface AssessmentsMessages {
     title: string;
     description: string;
   };
-  tabs: Record<
-    import("@/types/admin-assessments").AssessmentTabKey,
-    string
-  >;
+  tabs: Record<import("@/types/admin-assessments").AssessmentTabKey, string>;
   visibilities: Record<
     import("@/types/admin-assessments").AssessmentVisibility,
     string
@@ -1348,7 +1349,226 @@ export interface AssessmentsMessages {
     confirmImport: (count: number) => string;
     importing: string;
     resultTitle: string;
-    resultSummary: (imported: number, skipped: number, failed: number) => string;
+    resultSummary: (
+      imported: number,
+      skipped: number,
+      failed: number,
+    ) => string;
     returnToBank: string;
+  };
+}
+
+export interface SiteSettingsMessages {
+  eyebrow: string;
+  title: string;
+  description: string;
+  resetDefaults: string;
+  resetConfirmTitle: string;
+  resetConfirmDescription: string;
+  resetSuccess: string;
+  saveButton: string;
+  brandingCard: string;
+  siteNameLabel: string;
+  siteNamePlaceholder: string;
+  subdomainLabel: string;
+  subdomainPlaceholder: string;
+  showLogoLabel: string;
+  logoUrlLabel: string;
+  defaultCourseCoverLabel: string;
+  defaultProgramCoverLabel: string;
+  featuresCard: string;
+  mbtiEnabledLabel: string;
+  mbtiEnabledHint: string;
+  videoCard: string;
+  idleTimeoutLabel: string;
+  idleTimeoutHint: string;
+  watermarkCard: string;
+  watermarkEnabledLabel: string;
+  watermarkStyleLabel: string;
+  watermarkStyles: Record<
+    import("@/types/admin-settings").WatermarkStyle,
+    string
+  >;
+  watermarkOpacityLabel: string;
+  watermarkOpacities: Record<
+    import("@/types/admin-settings").WatermarkOpacity,
+    string
+  >;
+  watermarkFieldsLabel: string;
+  watermarkFields: Record<
+    import("@/types/admin-settings").WatermarkField,
+    string
+  >;
+  watermarkCustomTextLabel: string;
+  watermarkCustomTextPlaceholder: string;
+  watermarkImageUrlLabel: string;
+  previewLabel: string;
+  previewDisabled: string;
+  previewSampleCode: string;
+  previewSampleName: string;
+  previewSampleDate: string;
+  previewSampleCustom: string;
+  previewCanvasLabel: string;
+  previewContentTitle: string;
+  previewContentSubtitle: string;
+}
+
+export interface NotificationSettingsMessages {
+  eyebrow: string;
+  title: string;
+  description: string;
+  saveButton: string;
+  eventsCard: string;
+  eventsDescription: string;
+  events: Record<
+    import("@/types/admin-settings").NotificationEventKey,
+    { label: string; description: string }
+  >;
+  timingCard: string;
+  timingDescription: string;
+  courseReminderLabel: string;
+  certReminderLabel: string;
+  daysHint: string;
+  archiveCard: string;
+  archiveDescription: string;
+  bccEnabledLabel: string;
+  emailsLabel: string;
+  emailsPlaceholder: string;
+  addEmail: string;
+  removeEmail: (email: string) => string;
+  emailsHint: (count: number, max: number) => string;
+  emailDuplicate: string;
+  emailLimitReached: (max: number) => string;
+}
+
+export interface CertificatesAdminMessages {
+  eyebrow: string;
+  title: string;
+  description: string;
+  outerTabs: {
+    certificates: string;
+    surveys: string;
+  };
+  innerTabs: {
+    settings: string;
+    approvals: string;
+  };
+  autoIssueLabel: string;
+  autoIssueHint: string;
+  templatesHeading: string;
+  addTemplate: string;
+  editTemplate: string;
+  templateNameLabel: string;
+  backgroundUrlLabel: string;
+  defaultBadge: string;
+  setDefault: string;
+  archiveAction: string;
+  statuses: Record<import("@/types/admin-settings").TemplateStatus, string>;
+  columns: {
+    name: string;
+    status: string;
+    updatedAt: string;
+    actions: string;
+  };
+  deleteTemplateTitle: string;
+  deleteTemplateHint: string;
+  templateConflict: string;
+  archiveConflict: string;
+  defaultConflict: string;
+  approvals: {
+    searchPlaceholder: string;
+    allStatuses: string;
+    statuses: Record<
+      import("@/types/admin-settings").CertificateApprovalStatus,
+      string
+    >;
+    columns: {
+      learner: string;
+      course: string;
+      status: string;
+      issuedAt: string;
+      note: string;
+      actions: string;
+    };
+    approve: string;
+    reject: string;
+    approveTitle: string;
+    rejectTitle: string;
+    reviewNoteLabel: string;
+    reviewNotePlaceholder: string;
+    alreadyReviewed: string;
+  };
+  surveys: {
+    heading: string;
+    addTemplate: string;
+    editTemplate: string;
+    questionsCount: (count: number) => string;
+    questionsLabel: string;
+    addQuestion: string;
+    removeQuestion: string;
+    questionPromptLabel: string;
+    questionPromptPlaceholder: string;
+    questionTypeLabel: string;
+    questionTypes: Record<
+      import("@/types/admin-settings").SurveyQuestionType,
+      string
+    >;
+    requiredLabel: string;
+    emptyQuestions: string;
+  };
+}
+
+export interface AnnouncementsAdminMessages {
+  eyebrow: string;
+  title: string;
+  description: string;
+  searchPlaceholder: string;
+  allStatuses: string;
+  createButton: string;
+  statuses: Record<import("@/types/admin-settings").AnnouncementStatus, string>;
+  targets: {
+    allCompany: string;
+    custom: string;
+  };
+  columns: {
+    title: string;
+    status: string;
+    audience: string;
+    creator: string;
+    date: string;
+    actions: string;
+  };
+  publishAction: string;
+  publishConfirmTitle: (title: string) => string;
+  publishConfirmDescription: string;
+  deleteConfirmTitle: (title: string) => string;
+  deleteConfirmDescription: string;
+  publishedCannotEdit: string;
+  modal: {
+    createTitle: string;
+    editTitle: string;
+    description: string;
+    titleLabel: string;
+    titlePlaceholder: string;
+    contentLabel: string;
+    contentPlaceholder: string;
+    charCounter: (current: string, max: string) => string;
+    toolbar: {
+      bold: string;
+      italic: string;
+      underline: string;
+      heading: string;
+      bulletList: string;
+      numberedList: string;
+      quote: string;
+      link: string;
+    };
+    linkPrompt: string;
+    safeHtmlHint: string;
+    audienceLabel: string;
+    customTargetRequired: string;
+    saveDraft: string;
+    publishNow: string;
+    publishing: string;
   };
 }

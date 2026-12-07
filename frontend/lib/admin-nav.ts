@@ -21,12 +21,12 @@ export const ADMIN_NAV_ITEMS: AdminNavItemDef[] = [
   { key: 'users', href: '/admin/users', phase: 1, implemented: true },
   { key: 'org-units', href: '/admin/org-units', phase: 1, implemented: true },
   { key: 'roles', href: '/admin/roles', phase: 1, implemented: true },
-  { key: 'settings', href: '/admin/settings', phase: 5, implemented: false },
+  { key: 'settings', href: '/admin/settings', phase: 5, implemented: true },
   {
     key: 'notification-settings',
     href: '/admin/notification-settings',
     phase: 5,
-    implemented: false,
+    implemented: true,
   },
   { key: 'audit-logs', href: '/admin/audit-logs', phase: 0, implemented: true },
   {
@@ -39,12 +39,12 @@ export const ADMIN_NAV_ITEMS: AdminNavItemDef[] = [
     key: 'certificates',
     href: '/admin/certificates',
     phase: 5,
-    implemented: false,
+    implemented: true,
   },
   {
     key: 'announcements',
     href: '/admin/announcements',
     phase: 5,
-    implemented: false,
+    implemented: true,
   },
 ];
