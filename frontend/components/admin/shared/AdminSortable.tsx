@@ -173,9 +173,10 @@ export function AdminSortableList<T>({
             key={key}
             {...dragProps}
             className={cn(
-              "transition-all",
-              isDragging && "opacity-50",
-              isDropTarget && "border-t-2 border-t-primary",
+              "transition-opacity",
+              isDragging && "opacity-45",
+              isDropTarget &&
+                "bg-primary/5 shadow-[inset_0_2px_0_0_var(--primary)]",
               itemClassName,
             )}
           >

@@ -112,8 +112,9 @@ export function OrgUnitTree({
                 key={unit.id}
                 {...dragProps}
                 className={cn(
-                  isDragging && 'opacity-50',
-                  isDropTarget && 'border-t-2 border-t-primary',
+                  isDragging && 'opacity-45',
+                  isDropTarget &&
+                    'bg-primary/5 shadow-[inset_0_2px_0_0_var(--primary)]',
                 )}
               >
                 <TableCell>

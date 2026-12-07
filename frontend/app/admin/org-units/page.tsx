@@ -14,8 +14,26 @@ import { Button } from '@/components/ui/button';
 import { useAdminResource, useDebouncedValue } from '@/hooks/useAdminResource';
 import { useLocale } from '@/lib/i18n/use-locale';
 import { enterpriseError, flattenUnits } from '@/lib/admin-enterprise';
+import { moveItem } from '@/lib/admin-course-builder';
 import api from '@/lib/api';
 import type { OrgUnit, OrgUnitsResponse } from '@/types/admin-org-rbac';
+
+function reorderTreeNode(
+  nodes: OrgUnit[],
+  unitId: string,
+  delta: number,
+): OrgUnit[] {
+  const idx = nodes.findIndex((n) => n.id === unitId);
+  if (idx >= 0) {
+    const target = Math.max(0, Math.min(nodes.length - 1, idx + delta));
+    return moveItem(nodes, idx, target);
+  }
+  return nodes.map((node) =>
+    node.children?.length
+      ? { ...node, children: reorderTreeNode(node.children, unitId, delta) }
+      : node,
+  );
+}
 
 export default function OrgUnitsPage() {
   const { locale, t } = useLocale();
@@ -31,7 +49,10 @@ export default function OrgUnitsPage() {
   const [deleting, setDeleting] = useState<OrgUnit | null>(null);
   const [importing, setImporting] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [optimisticTree, setOptimisticTree] = useState<OrgUnit[] | null>(null);
+  const tree = optimisticTree ?? resource.data?.tree ?? [];
   const reload = () => {
+    setOptimisticTree(null);
     resource.reload();
     all.reload();
   };
@@ -39,13 +60,16 @@ export default function OrgUnitsPage() {
     const steps = Math.abs(delta);
     if (!steps) return;
     const direction = delta < 0 ? 'up' : 'down';
+    setOptimisticTree(reorderTreeNode(tree, unit.id, delta));
     setBusy(true);
     try {
       for (let i = 0; i < steps; i++) {
         await api.patch(`/admin/org-units/${unit.id}/reorder`, { direction });
       }
-      reload();
+      resource.reload();
+      all.reload();
     } catch (error) {
+      setOptimisticTree(null);
       toast.error(enterpriseError(error, t));
     } finally {
       setBusy(false);
@@ -71,19 +95,22 @@ export default function OrgUnitsPage() {
       />
       <Input
         value={search}
-        onChange={e => setSearch(e.target.value)}
+        onChange={e => {
+          setOptimisticTree(null);
+          setSearch(e.target.value);
+        }}
         placeholder={d.search}
         aria-label={d.search}
         className='max-w-md'
       />
       <EnterpriseState
-        loading={resource.loading}
+        loading={resource.loading && !tree.length}
         error={resource.error}
-        empty={!resource.data?.tree.length}
+        empty={!tree.length}
         retry={resource.reload}
       >
         <OrgUnitTree
-          tree={resource.data?.tree ?? []}
+          tree={tree}
           busy={busy}
           onEdit={setEditing}
           onDelete={setDeleting}

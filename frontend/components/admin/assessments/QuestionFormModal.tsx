@@ -13,7 +13,6 @@ import {
 import { Input } from "@/components/ui/input";
 import { resolveMultiLang } from "@/components/admin/shared/MultiLangInput";
 import {
-  FormActions,
   MultiPicker,
   OptionsState,
   TextAreaField,
@@ -168,15 +167,21 @@ export function QuestionFormModal({
     <Dialog open onOpenChange={(open) => !open && !busy && onClose()}>
       <DialogContent
         closeLabel={t.common.admin.close}
-        className="admin-console-theme max-h-[90dvh] overflow-y-auto sm:max-w-2xl"
+        className="admin-console-theme max-h-[90dvh] gap-0 overflow-hidden p-0 sm:max-w-2xl"
       >
-        <DialogHeader>
+        <DialogHeader className="shrink-0 border-b px-6 py-4">
           <DialogTitle>{question ? m.editTitle : m.createTitle}</DialogTitle>
           <DialogDescription>{m.description}</DialogDescription>
         </DialogHeader>
 
-        <form onSubmit={handleSubmit} className="space-y-5">
-          <fieldset disabled={busy} className="space-y-5">
+        <form
+          onSubmit={handleSubmit}
+          className="flex min-h-0 flex-1 flex-col overflow-hidden"
+        >
+          <fieldset
+            disabled={busy}
+            className="min-h-0 flex-1 space-y-5 overflow-y-auto px-6 py-5"
+          >
             <div className="space-y-2">
               <p className="text-sm font-medium">{m.typeLabel}</p>
               <div
@@ -316,18 +321,24 @@ export function QuestionFormModal({
                 }))}
               />
             </OptionsState>
+          </fieldset>
 
-            <FormActions busy={busy}>
+          <div className="shrink-0 border-t bg-card px-6 py-3.5">
+            <div className="flex flex-wrap justify-end gap-2">
               <Button
                 type="button"
                 variant="outline"
                 disabled={busy}
                 onClick={onClose}
+                className="rounded-xl"
               >
                 {t.common.admin.cancel}
               </Button>
-            </FormActions>
-          </fieldset>
+              <Button type="submit" disabled={busy} className="rounded-xl">
+                {busy ? t.common.admin.saving : t.common.admin.save}
+              </Button>
+            </div>
+          </div>
         </form>
       </DialogContent>
     </Dialog>

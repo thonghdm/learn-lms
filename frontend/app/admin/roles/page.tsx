@@ -34,7 +34,8 @@ export default function RolesPage() {
   const c = t.common.admin,
     d = t.roles;
   const resource = useAdminResource<RolesResponse>('/admin/roles');
-  const roles = resource.data?.items ?? [];
+  const [optimistic, setOptimistic] = useState<EnterpriseRole[] | null>(null);
+  const roles = optimistic ?? resource.data?.items ?? [];
   const movable = roles.filter((role) => !role.isSystemAdmin);
   const [action, setAction] = useState<{
     role: EnterpriseRole;
@@ -52,14 +53,24 @@ export default function RolesPage() {
     ) {
       return;
     }
-    const next = moveItem(movable, fromIndex, toIndex);
+    const nextMovable = moveItem(movable, fromIndex, toIndex);
+    const systemAdmins = roles.filter((role) => role.isSystemAdmin);
+    const reindexed = [
+      ...systemAdmins,
+      ...nextMovable.map((role, idx) => ({
+        ...role,
+        level: systemAdmins.length + idx + 1,
+      })),
+    ];
+    setOptimistic(reindexed);
     setBusy(true);
     try {
       await api.patch('/admin/roles/reorder', {
-        orderedIds: next.map((role) => role.id),
+        orderedIds: nextMovable.map((role) => role.id),
       });
       resource.reload();
     } catch (cause) {
+      setOptimistic(null);
       toast.error(enterpriseError(cause, t));
     } finally {
       setBusy(false);
@@ -86,7 +97,7 @@ export default function RolesPage() {
         }
       />
       <EnterpriseState
-        loading={resource.loading}
+        loading={resource.loading && !roles.length}
         error={resource.error}
         empty={!roles.length}
         retry={resource.reload}
@@ -117,8 +128,9 @@ export default function RolesPage() {
                     key={role.id}
                     {...(drag ? drag.dragProps : {})}
                     className={cn(
-                      drag?.isDragging && 'opacity-50',
-                      drag?.isDropTarget && 'border-t-2 border-t-primary',
+                      drag?.isDragging && 'opacity-45',
+                      drag?.isDropTarget &&
+                        'bg-primary/5 shadow-[inset_0_2px_0_0_var(--primary)]',
                     )}
                   >
                     <TableCell>
@@ -214,6 +226,7 @@ export default function RolesPage() {
             else
               await api.patch(`/admin/roles/${action.role.id}/set-default`, {});
             toast.success(c.saved);
+            setOptimistic(null);
             resource.reload();
           } catch (cause) {
             toast.error(enterpriseError(cause, t));
