@@ -1,8 +1,4 @@
 "use client";
-import { useLocale } from "@/lib/i18n/use-locale";
-import { resolveMultiLang } from "@/components/admin/shared/MultiLangInput";
-import { Badge } from "@/components/ui/badge";
-
 import { useState } from "react";
 import {
   Archive,
@@ -10,7 +6,8 @@ import {
   Copy,
   Eye,
   FileEdit,
-  MoreHorizontal,
+  List,
+  MoreVertical,
   Pencil,
   RotateCcw,
   Trash2,
@@ -25,6 +22,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -43,8 +41,10 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { resolveMultiLang } from "@/components/admin/shared/MultiLangInput";
 import { AdminCoursesMessages } from "@/lib/i18n";
-import { truncateText } from "@/lib/utils";
+import { useLocale } from "@/lib/i18n/use-locale";
+import { cn } from "@/lib/utils";
 import { AdminCourseItem, CourseStatus } from "@/types";
 import { TableSurface } from "./admin-ui";
 import { CourseStatusBadge } from "./courses/CourseStatusBadge";
@@ -65,18 +65,18 @@ interface CourseTableProps {
   onDelete: (course: AdminCourseItem) => Promise<void>;
 }
 
-function formatTableDate(iso: string, intlTag: string): string {
-  return new Intl.DateTimeFormat(intlTag, {
-    year: "numeric",
-    month: "short",
-    day: "numeric",
-  }).format(new Date(iso));
+function formatCompactDate(iso: string): string {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "—";
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, "0");
+  const day = String(d.getDate()).padStart(2, "0");
+  return `${y}/${m}/${day}`;
 }
 
 export function CourseTable({
   courses,
   dict,
-  intlTag,
   busyCourseId,
   onView,
   onEdit,
@@ -118,22 +118,28 @@ export function CourseTable({
           </TableCaption>
           <TableHeader className="bg-muted/40">
             <TableRow>
-              <TableHead>{dict.table.columns.course}</TableHead>
-              <TableHead className="hidden lg:table-cell">{b.tags}</TableHead>
-              <TableHead className="hidden xl:table-cell">
-                {b.creationMethod}
+              <TableHead className="whitespace-nowrap">
+                {dict.table.columns.course}
               </TableHead>
-              <TableHead className="hidden sm:table-cell">
+              <TableHead className="hidden whitespace-nowrap md:table-cell">
+                {b.tags}
+              </TableHead>
+              <TableHead className="hidden whitespace-nowrap sm:table-cell">
                 {dict.table.columns.content}
               </TableHead>
-              <TableHead>{dict.table.columns.status}</TableHead>
-              <TableHead className="hidden xl:table-cell">
+              <TableHead className="hidden whitespace-nowrap lg:table-cell">
+                {b.creationMethod}
+              </TableHead>
+              <TableHead className="whitespace-nowrap">
+                {dict.table.columns.status}
+              </TableHead>
+              <TableHead className="hidden whitespace-nowrap xl:table-cell">
                 {b.publishedAt}
               </TableHead>
-              <TableHead className="hidden lg:table-cell">
+              <TableHead className="hidden whitespace-nowrap lg:table-cell">
                 {dict.table.columns.updatedAt}
               </TableHead>
-              <TableHead className="w-16 text-right">
+              <TableHead className="w-32 whitespace-nowrap text-right">
                 <span className="sr-only">{dict.table.columns.actions}</span>
               </TableHead>
             </TableRow>
@@ -143,14 +149,21 @@ export function CourseTable({
               const isRowBusy = busyCourseId === course.id;
               const lessonsCount = course._count?.lessons ?? 0;
               const learnersCount = course._count?.enrollments ?? 0;
+              const tags = course.tags ?? [];
+              const visibleTags = tags.slice(0, 2);
+              const hiddenTags = tags.slice(2);
+              const isAi = course.creationMethod === "AI";
 
               return (
                 <TableRow
                   key={course.id}
-                  className={isRowBusy ? "opacity-65" : undefined}
+                  className={cn(
+                    "transition-colors hover:bg-muted/35",
+                    isRowBusy && "opacity-65",
+                  )}
                 >
-                  <TableCell className="min-w-56 max-w-md whitespace-normal">
-                    <div className="flex items-start gap-3">
+                  <TableCell className="min-w-52 max-w-xs py-3">
+                    <div className="flex min-w-0 items-center gap-3">
                       <button
                         type="button"
                         onClick={() => onView(course)}
@@ -164,78 +177,94 @@ export function CourseTable({
                           size="sm"
                         />
                       </button>
-                      <div className="min-w-0 flex-1 space-y-0.5">
-                        <button
-                          type="button"
-                          onClick={() => onView(course)}
-                          className="line-clamp-1 text-left font-medium text-foreground transition-colors hover:text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                        >
-                          {course.title}
-                        </button>
-                        <div className="flex flex-wrap gap-1">
-                          <Badge variant="outline">
-                            {b.delivery[course.deliveryMode ?? "ONLINE"]}
-                          </Badge>
-                          <Badge variant="secondary" className="xl:hidden">
-                            {b.creation[course.creationMethod ?? "MANUAL"]}
-                          </Badge>
-                        </div>
-                        <p className="line-clamp-1 text-xs text-muted-foreground">
-                          {truncateText(course.description || "", 90)}
-                        </p>
-                        <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 pt-0.5 text-xs text-muted-foreground md:hidden">
-                          {course.code ? (
-                            <span className="font-mono">{course.code}</span>
-                          ) : null}
-                          <span className="sm:hidden">
-                            {dict.table.lessonsCount(lessonsCount)}
-                          </span>
-                        </div>
-                      </div>
+                      <button
+                        type="button"
+                        title={course.title}
+                        onClick={() => onView(course)}
+                        className="min-w-0 flex-1 truncate text-left text-sm font-medium text-foreground transition-colors hover:text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                      >
+                        {course.title}
+                      </button>
                     </div>
                   </TableCell>
 
-                  <TableCell className="hidden max-w-48 lg:table-cell">
-                    <div className="flex flex-wrap gap-1">
-                      {course.tags?.map((tag) => (
-                        <Badge key={tag.id} variant="secondary">
-                          {resolveMultiLang(tag.nameI18n, locale)}
-                        </Badge>
-                      ))}
-                    </div>
+                  <TableCell className="hidden whitespace-nowrap py-3 md:table-cell">
+                    {tags.length > 0 ? (
+                      <div className="flex items-center gap-1.5 whitespace-nowrap">
+                        {visibleTags.map((tag) => {
+                          const label = resolveMultiLang(tag.nameI18n, locale);
+                          return (
+                            <Badge
+                              key={tag.id}
+                              variant="secondary"
+                              title={label}
+                              className="max-w-28 truncate rounded-full px-2.5 py-0.5 text-xs font-normal"
+                            >
+                              {label}
+                            </Badge>
+                          );
+                        })}
+                        {hiddenTags.length > 0 ? (
+                          <Badge
+                            variant="outline"
+                            title={hiddenTags
+                              .map((tag) =>
+                                resolveMultiLang(tag.nameI18n, locale),
+                              )
+                              .join(", ")}
+                            className="shrink-0 rounded-full px-2 py-0.5 text-xs font-medium tabular-nums text-muted-foreground"
+                          >
+                            +{hiddenTags.length}
+                          </Badge>
+                        ) : null}
+                      </div>
+                    ) : (
+                      <span className="text-sm text-muted-foreground">—</span>
+                    )}
                   </TableCell>
-                  <TableCell className="hidden xl:table-cell">
-                    <Badge variant="secondary">
+
+                  <TableCell className="hidden whitespace-nowrap py-3 sm:table-cell">
+                    <span
+                      className="inline-flex items-center gap-1.5 text-sm font-medium tabular-nums text-muted-foreground"
+                      title={`${dict.table.lessonsCount(lessonsCount)} · ${dict.table.learnersCount(learnersCount)}`}
+                    >
+                      <List aria-hidden="true" className="size-3.5 shrink-0" />
+                      {lessonsCount}
+                    </span>
+                  </TableCell>
+
+                  <TableCell className="hidden whitespace-nowrap py-3 lg:table-cell">
+                    <Badge
+                      variant="outline"
+                      className={cn(
+                        "whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-medium",
+                        isAi
+                          ? "border-primary/20 bg-primary/10 text-primary"
+                          : "border-transparent bg-muted text-muted-foreground",
+                      )}
+                    >
                       {b.creation[course.creationMethod ?? "MANUAL"]}
                     </Badge>
                   </TableCell>
-                  <TableCell className="hidden whitespace-nowrap sm:table-cell">
-                    <div className="space-y-0.5 text-sm">
-                      <p className="font-medium tabular-nums text-foreground">
-                        {dict.table.lessonsCount(lessonsCount)}
-                      </p>
-                      <p className="text-xs tabular-nums text-muted-foreground">
-                        {dict.table.learnersCount(learnersCount)}
-                      </p>
-                    </div>
-                  </TableCell>
 
-                  <TableCell className="whitespace-nowrap">
+                  <TableCell className="whitespace-nowrap py-3">
                     <CourseStatusBadge status={course.status} dict={dict} />
                   </TableCell>
 
-                  <TableCell className="hidden whitespace-nowrap text-sm text-muted-foreground xl:table-cell">
+                  <TableCell className="hidden whitespace-nowrap py-3 text-sm tabular-nums text-muted-foreground xl:table-cell">
                     {course.publishedAt
-                      ? formatTableDate(course.publishedAt, intlTag)
-                      : t.common.admin.none}
-                  </TableCell>
-                  <TableCell className="hidden whitespace-nowrap text-sm text-muted-foreground lg:table-cell">
-                    {formatTableDate(course.updatedAt, intlTag)}
+                      ? formatCompactDate(course.publishedAt)
+                      : "—"}
                   </TableCell>
 
-                  <TableCell className="text-right">
-                    <div className="flex items-center justify-end gap-1">
+                  <TableCell className="hidden whitespace-nowrap py-3 text-sm tabular-nums text-muted-foreground lg:table-cell">
+                    {formatCompactDate(course.updatedAt)}
+                  </TableCell>
+
+                  <TableCell className="whitespace-nowrap py-3 text-right">
+                    <div className="inline-flex items-center justify-end gap-1.5 whitespace-nowrap">
                       <Button
+                        type="button"
                         variant="outline"
                         size="icon-sm"
                         className="rounded-full"
@@ -243,9 +272,10 @@ export function CourseTable({
                         aria-label={dict.actions.viewDetails}
                         onClick={() => onView(course)}
                       >
-                        <Eye aria-hidden />
+                        <Eye aria-hidden="true" />
                       </Button>
                       <Button
+                        type="button"
                         variant="outline"
                         size="icon-sm"
                         className="rounded-full"
@@ -253,14 +283,15 @@ export function CourseTable({
                         aria-label={dict.actions.edit}
                         onClick={() => onEdit(course)}
                       >
-                        <Pencil aria-hidden />
+                        <Pencil aria-hidden="true" />
                       </Button>
                       <DropdownMenu>
                         <DropdownMenuTrigger asChild>
                           <Button
                             type="button"
-                            variant="ghost"
+                            variant="outline"
                             size="icon-sm"
+                            className="rounded-full"
                             disabled={isRowBusy}
                             aria-label={dict.actions.menuAriaLabel(
                               course.title,
@@ -269,7 +300,7 @@ export function CourseTable({
                             {isRowBusy ? (
                               <Spinner />
                             ) : (
-                              <MoreHorizontal
+                              <MoreVertical
                                 aria-hidden="true"
                                 className="size-4"
                               />

@@ -230,7 +230,7 @@ export const vi: Messages = {
     },
     creation: {
       MANUAL: "Thủ công",
-      AI: "AI",
+      AI: "Tạo bằng AI",
     },
     features: {
       COURSE_WIZARD: "Tạo khóa học",

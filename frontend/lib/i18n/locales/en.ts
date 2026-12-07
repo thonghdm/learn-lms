@@ -230,7 +230,7 @@ export const en: Messages = {
     },
     creation: {
       MANUAL: "Manual",
-      AI: "AI",
+      AI: "Created with AI",
     },
     features: {
       COURSE_WIZARD: "Course wizard",

@@ -27,9 +27,13 @@ export function CourseStatusBadge({
   return (
     <Badge
       variant={style.variant}
-      className={cn(status === 'ARCHIVED' && 'text-muted-foreground', className)}
+      className={cn(
+        'whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-medium',
+        status === 'ARCHIVED' && 'text-muted-foreground',
+        className,
+      )}
     >
-      <span aria-hidden='true' className={cn('size-1.5 rounded-full', style.dotClass)} />
+      <span aria-hidden='true' className={cn('size-1.5 shrink-0 rounded-full', style.dotClass)} />
       {dict.status[status]}
     </Badge>
   );

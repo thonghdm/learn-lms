@@ -225,8 +225,8 @@ export const zhTW: Messages = {
       APPROVAL_REQUIRED: "需審核",
     },
     creation: {
-      MANUAL: "手動",
-      AI: "AI",
+      MANUAL: "手動建立",
+      AI: "AI 建立",
     },
     features: {
       COURSE_WIZARD: "課程精靈",
