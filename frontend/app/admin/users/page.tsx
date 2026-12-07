@@ -1,106 +1,193 @@
 'use client';
-
-import { useCallback, useEffect, useState } from 'react';
+import { useState } from 'react';
+import { Download, Plus, Upload } from 'lucide-react';
 import { toast } from 'sonner';
-import { Plus, Users } from 'lucide-react';
+import { AdminPageHeader } from '@/components/admin/admin-ui';
+import { AccountStats } from '@/components/admin/users/AccountStats';
+import { EnterpriseUserTable } from '@/components/admin/users/EnterpriseUserTable';
+import { CreateAccountModal } from '@/components/admin/users/CreateAccountModal';
+import { CsvImportModal } from '@/components/admin/shared/CsvImportModal';
+import { ConfirmActionDialog } from '@/components/admin/shared/ConfirmActionDialog';
+import {
+  EnterprisePagination,
+  EnterpriseSelect,
+  EnterpriseState,
+} from '@/components/admin/shared/EnterpriseUI';
+import { resolveMultiLang } from '@/components/admin/shared/MultiLangInput';
 import { Button } from '@/components/ui/button';
-import { EmptyState } from '@/components/ui/empty-state';
-import { ErrorState } from '@/components/ui/error-state';
-import { UserTable } from '@/components/admin/UserTable';
-import { CreateUserModal } from '@/components/admin/CreateUserModal';
-import { AdminPageHeader, TableSkeleton, getErrorMessage } from '@/components/admin/admin-ui';
-import { CreateUserData, UpdateUserData, User } from '@/types';
+import { Input } from '@/components/ui/input';
+import { useAdminResource, useDebouncedValue } from '@/hooks/useAdminResource';
+import { useLocale } from '@/lib/i18n/use-locale';
+import { downloadCsv, enterpriseError, flattenUnits, userName } from '@/lib/admin-enterprise';
 import api from '@/lib/api';
+import type { EnterpriseUser, OrgUnitsResponse, UsersResponse } from '@/types/admin-org-rbac';
 
-export default function UsersManagement() {
-  const [users, setUsers] = useState<User[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
-  const [loadError, setLoadError] = useState<string | null>(null);
-  const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
-
-  const fetchUsers = useCallback(async (showSkeleton = true) => {
-    if (showSkeleton) setIsLoading(true);
-    setLoadError(null);
+export default function UsersPage() {
+  const { locale, t } = useLocale();
+  const c = t.common.admin,
+    d = t.users;
+  const [search, setSearch] = useState('');
+  const debounced = useDebouncedValue(search);
+  const [filters, setFilters] = useState({ orgUnitId: '', status: 'ALL', contentLanguage: '' });
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
+  const [creating, setCreating] = useState(false);
+  const [importing, setImporting] = useState(false);
+  const [exporting, setExporting] = useState(false);
+  const [changing, setChanging] = useState<EnterpriseUser | null>(null);
+  const filterParams = new URLSearchParams();
+  if (debounced.trim()) filterParams.set('search', debounced.trim());
+  Object.entries(filters).forEach(([key, value]) => {
+    if (value) filterParams.set(key, value);
+  });
+  const params = new URLSearchParams(filterParams);
+  params.set('paginated', 'true');
+  params.set('page', String(page));
+  params.set('pageSize', String(pageSize));
+  const resource = useAdminResource<UsersResponse>(`/admin/users?${params}`);
+  const units = useAdminResource<OrgUnitsResponse>('/admin/org-units?pageSize=100');
+  const filter = (key: keyof typeof filters, value: string) => {
+    setFilters({ ...filters, [key]: value });
+    setPage(1);
+  };
+  const exportUsers = async () => {
+    setExporting(true);
     try {
-      const response = await api.get('/admin/users');
-      setUsers(response.data);
-    } catch (error) {
-      setLoadError(getErrorMessage(error, "We couldn't load users."));
+      const response = await api.get('/admin/users/export.csv', {
+        params: Object.fromEntries(filterParams),
+        responseType: 'blob',
+      });
+      downloadCsv(response.data, `${d.title}.csv`);
+    } catch (cause) {
+      toast.error(enterpriseError(cause, t));
     } finally {
-      setIsLoading(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    void fetchUsers();
-  }, [fetchUsers]);
-
-  const handleCreateUser = async (userData: CreateUserData) => {
-    try {
-      await api.post('/admin/users', userData);
-      toast.success(`User ${userData.username} created`);
-      setIsCreateModalOpen(false);
-      void fetchUsers(false);
-    } catch (error) {
-      throw new Error(getErrorMessage(error, "We couldn't create this user."));
+      setExporting(false);
     }
   };
-
-  const handleUpdateUser = async (id: number, userData: UpdateUserData) => {
-    try {
-      await api.patch(`/admin/users/${id}`, userData);
-      toast.success('User updated');
-      void fetchUsers(false);
-    } catch (error) {
-      throw new Error(getErrorMessage(error, "We couldn't save changes to this user."));
-    }
-  };
-
-  const handleDeleteUser = async (id: number) => {
-    try {
-      await api.delete(`/admin/users/${id}`);
-      toast.success('User deleted');
-      void fetchUsers(false);
-    } catch (error) {
-      toast.error(getErrorMessage(error, "We couldn't delete this user."));
-    }
-  };
-
-  const createButton = (
-    <Button onClick={() => setIsCreateModalOpen(true)}>
-      <Plus aria-hidden='true' />
-      Add user
-    </Button>
-  );
-
+  const full = resource.data ? resource.data.quota.used >= resource.data.quota.limit : true;
   return (
-    <div>
+    <div className='space-y-5'>
       <AdminPageHeader
-        eyebrow='People'
-        title='Users'
-        description='Manage accounts, roles, and access to the platform.'
-        action={createButton}
+        title={d.title}
+        description={d.description}
+        action={
+          <Button disabled={full} onClick={() => setCreating(true)}>
+            <Plus aria-hidden />
+            {d.add}
+          </Button>
+        }
       />
-
-      {isLoading ? (
-        <TableSkeleton label='Loading users' columns={6} />
-      ) : loadError ? (
-        <ErrorState title="Users couldn't be loaded" message={loadError} onRetry={() => void fetchUsers()} />
-      ) : users.length === 0 ? (
-        <EmptyState
-          icon={Users}
-          title='No users yet'
-          description='Add the first account to give someone access to the platform.'
-          action={createButton}
+      {resource.data ? (
+        <AccountStats quota={resource.data.quota} mbti={resource.data.mbti} />
+      ) : null}
+      <div className='space-y-4 rounded-xl border bg-card p-4'>
+        <div className='flex flex-wrap gap-3'>
+          <Input
+            className='min-w-48 flex-1'
+            value={search}
+            aria-label={d.search}
+            placeholder={d.search}
+            onChange={e => {
+              setSearch(e.target.value);
+              setPage(1);
+            }}
+          />
+          <Button variant='outline' disabled={exporting} onClick={() => void exportUsers()}>
+            <Download aria-hidden />
+            {c.exportCsv}
+          </Button>
+          <Button variant='outline' onClick={() => setImporting(true)}>
+            <Upload aria-hidden />
+            {c.importCsv}
+          </Button>
+        </div>
+        <div className='grid gap-3 sm:grid-cols-3'>
+          <EnterpriseSelect
+            label={d.orgUnit}
+            value={filters.orgUnitId}
+            disabled={units.loading}
+            onValueChange={value => filter('orgUnitId', value)}
+            options={[
+              { value: '', label: d.allUnits },
+              ...flattenUnits(units.data?.tree ?? []).map(unit => ({
+                value: unit.id,
+                label: resolveMultiLang(unit.nameI18n, locale),
+              })),
+            ]}
+          />
+          <EnterpriseSelect
+            label={d.accountStatus}
+            value={filters.status}
+            onValueChange={value => filter('status', value)}
+            options={[
+              { value: 'ALL', label: c.all },
+              { value: 'ACTIVE', label: c.active },
+              { value: 'SUSPENDED', label: c.inactive },
+            ]}
+          />
+          <EnterpriseSelect
+            label={d.contentLanguage}
+            value={filters.contentLanguage}
+            onValueChange={value => filter('contentLanguage', value)}
+            options={[
+              { value: '', label: c.all },
+              { value: 'ALL', label: d.allLanguages },
+              ...(['vi', 'zh-TW', 'en'] as const).map(key => ({
+                value: key,
+                label: t.common.multiLang[key],
+              })),
+            ]}
+          />
+        </div>
+      </div>
+      <EnterpriseState
+        loading={resource.loading}
+        error={resource.error}
+        empty={resource.data?.items.length === 0}
+        retry={resource.reload}
+      >
+        <EnterpriseUserTable users={resource.data?.items ?? []} onStatus={setChanging} />
+      </EnterpriseState>
+      {resource.data ? (
+        <EnterprisePagination
+          pagination={resource.data.pagination}
+          onPage={setPage}
+          onSize={size => {
+            setPageSize(size);
+            setPage(1);
+          }}
         />
-      ) : (
-        <UserTable users={users} onUpdate={handleUpdateUser} onDelete={handleDeleteUser} />
-      )}
-
-      <CreateUserModal
-        isOpen={isCreateModalOpen}
-        onClose={() => setIsCreateModalOpen(false)}
-        onSubmit={handleCreateUser}
+      ) : null}
+      {creating ? (
+        <CreateAccountModal onClose={() => setCreating(false)} onSaved={resource.reload} />
+      ) : null}
+      {importing ? (
+        <CsvImportModal
+          endpoint='/admin/users/import'
+          hint={d.importHint}
+          onClose={() => setImporting(false)}
+          onImported={resource.reload}
+        />
+      ) : null}
+      <ConfirmActionDialog
+        open={Boolean(changing)}
+        onOpenChange={open => !open && setChanging(null)}
+        title={changing?.active ? d.suspendTitle : d.activateTitle}
+        description={`${changing ? userName(changing) : ''}. ${d.statusHint}`}
+        destructive={changing?.active}
+        confirmLabel={changing?.active ? d.suspend : d.activate}
+        cancelLabel={c.cancel}
+        onConfirm={async () => {
+          if (!changing) return;
+          try {
+            await api.patch(`/admin/users/${changing.id}/status`, { active: !changing.active });
+            toast.success(c.saved);
+            resource.reload();
+          } catch (cause) {
+            toast.error(enterpriseError(cause, t));
+            throw cause;
+          }
+        }}
       />
     </div>
   );

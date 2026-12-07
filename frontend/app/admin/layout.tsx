@@ -7,6 +7,7 @@ import { AdminTopHeader } from '@/components/admin/AdminTopHeader';
 import { LoadingRegion, Skeleton } from '@/components/ui/skeleton';
 import { useAuth } from '@/hooks/useAuth';
 import { useLocale } from '@/lib/i18n/use-locale';
+import { useAdminResource } from '@/hooks/useAdminResource';
 
 export default function AdminLayout({ children }: { children: React.ReactNode }) {
   const { user, isLoading } = useAuth();
@@ -14,18 +15,25 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
   const router = useRouter();
   const pathname = usePathname();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const enterpriseModule = pathname.match(/^\/admin\/(users|org-units|roles)(?:\/|$)/)?.[1];
+  const probeUrl = user && user.role !== 'admin' && enterpriseModule
+    ? `/admin/${enterpriseModule}${enterpriseModule === 'users' ? '?paginated=true&pageSize=1' : enterpriseModule === 'org-units' ? '?pageSize=1' : ''}`
+    : null;
+  const access = useAdminResource<unknown>(probeUrl);
+  const allowed = user?.role === 'admin' || Boolean(probeUrl && access.data && !access.error && !access.loading);
+  const checkingAccess = isLoading || Boolean(probeUrl && access.loading);
 
   useEffect(() => {
-    if (!isLoading && (!user || user.role !== 'admin')) {
+    if (!checkingAccess && !allowed) {
       router.push('/auth/signin');
     }
-  }, [user, isLoading, router]);
+  }, [allowed, checkingAccess, router]);
 
   useEffect(() => {
     setMobileMenuOpen(false);
   }, [pathname]);
 
-  if (isLoading) {
+  if (checkingAccess) {
     return (
       <LoadingRegion
         label={t.common.loadingAdmin}
@@ -52,7 +60,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
     );
   }
 
-  if (!user || user.role !== 'admin') {
+  if (!user || !allowed) {
     return null;
   }
 

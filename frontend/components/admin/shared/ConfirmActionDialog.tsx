@@ -52,7 +52,7 @@ export function ConfirmActionDialog({
 
   return (
     <AlertDialog open={open} onOpenChange={next => !submitting && onOpenChange(next)}>
-      <AlertDialogContent>
+      <AlertDialogContent className='admin-console-theme'>
         <AlertDialogHeader>
           <AlertDialogTitle>{title}</AlertDialogTitle>
           <AlertDialogDescription>{description}</AlertDialogDescription>
