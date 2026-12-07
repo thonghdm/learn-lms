@@ -14,21 +14,20 @@ import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { useAdminResource } from "@/hooks/useAdminResource";
 import { useCourseOptions } from "@/hooks/useCourseBuilder";
-import { courseStatuses, enrollmentModes } from "@/lib/admin-course-builder";
-import { enterpriseError, userName } from "@/lib/admin-enterprise";
+import { enrollmentModes } from "@/lib/admin-course-builder";
+import { enterpriseError } from "@/lib/admin-enterprise";
 import api from "@/lib/api";
 import { useLocale } from "@/lib/i18n/use-locale";
 import type {
   CourseSettingsPayload,
   DeliveryMode,
 } from "@/types/admin-course-builder";
-import type { EnterpriseUser } from "@/types/admin-org-rbac";
 import type {
   CertificateTemplate,
   SurveyTemplate,
 } from "@/types/admin-settings";
 import type { Tag } from "@/types/admin-tags-media";
-import { OptionsState, TextAreaField } from "./BuilderUI";
+import { TextAreaField } from "./BuilderUI";
 
 const DEFAULT_TEMPLATE_VALUE = "__ORG_DEFAULT__";
 
@@ -48,7 +47,6 @@ export function CourseSettingsFields({
   const fields = t.courses.modal.fields;
   const id = useId();
   const tags = useCourseOptions<Tag>("/admin/tags");
-  const users = useCourseOptions<EnterpriseUser>("/admin/users?paginated=true");
   const certTemplates = useAdminResource<CertificateTemplate[]>(
     !creation && value.certificationEnabled
       ? "/admin/certificates/templates"
@@ -140,31 +138,6 @@ export function CourseSettingsFields({
         onChange={(e) => set("description", e.target.value)}
       />
 
-      <div className="grid gap-4 sm:grid-cols-2">
-        <OptionsState resource={users}>
-          <EnterpriseSelect
-            label={fields.instructor}
-            required
-            searchable
-            value={value.instructorId}
-            onValueChange={(v) => set("instructorId", v)}
-            options={users.data.map((user) => ({
-              value: user.id,
-              label: userName(user),
-            }))}
-          />
-        </OptionsState>
-        <TextField
-          id={`${id}-code`}
-          label={fields.code}
-          maxLength={50}
-          pattern="[A-Za-z0-9._-]*"
-          placeholder={fields.codePlaceholder}
-          value={value.code}
-          onChange={(e) => set("code", e.target.value)}
-        />
-      </div>
-
       {!creation ? (
         <>
           {deliveryMode ? (
@@ -188,7 +161,11 @@ export function CourseSettingsFields({
               onValueChange={(v) =>
                 set("status", v as CourseSettingsPayload["status"])
               }
-              options={courseStatuses.map((status) => ({
+              options={(
+                value.status === "ARCHIVED"
+                  ? (["DRAFT", "PUBLISHED", "ARCHIVED"] as const)
+                  : (["DRAFT", "PUBLISHED"] as const)
+              ).map((status) => ({
                 value: status,
                 label: t.courses.status[status],
               }))}

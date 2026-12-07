@@ -45,6 +45,13 @@ export default function AdminLayout({
   }, [allowed, checkingAccess, router]);
 
   useEffect(() => {
+    document.body.classList.add("admin-console-theme");
+    return () => {
+      document.body.classList.remove("admin-console-theme");
+    };
+  }, []);
+
+  useEffect(() => {
     setMobileMenuOpen(false);
   }, [pathname]);
 

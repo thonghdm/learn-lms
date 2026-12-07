@@ -701,6 +701,9 @@ export interface CourseBuilderMessages {
   aiWizard: string;
   aiRoadmap: string;
   basic: string;
+  detailTitle: string;
+  detailSubtitle: string;
+  courseIdLabel: string;
   basicInfoTitle: string;
   publishStatus: string;
   enrollmentHint: string;

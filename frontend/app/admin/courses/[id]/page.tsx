@@ -2,12 +2,10 @@
 import { useCallback, useState } from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
-import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
+import { ArrowLeft } from "lucide-react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { EnterpriseState } from "@/components/admin/shared/EnterpriseUI";
 import { ConfirmActionDialog } from "@/components/admin/shared/ConfirmActionDialog";
-import { CourseStatusBadge } from "@/components/admin/courses/CourseStatusBadge";
 import { BasicSettingsTab } from "@/components/admin/courses/builder/BasicSettingsTab";
 import { ChaptersTab } from "@/components/admin/courses/builder/ChaptersTab";
 import { AssessmentsLinkTab } from "@/components/admin/courses/builder/AssessmentsLinkTab";
@@ -18,10 +16,9 @@ import {
   tabTriggerClass,
 } from "@/components/admin/courses/builder/BuilderUI";
 import { useAdminResource } from "@/hooks/useAdminResource";
-import { useBuilderMutation } from "@/hooks/useCourseBuilder";
 import { useLocale } from "@/lib/i18n/use-locale";
-import api from "@/lib/api";
 import type { CourseBuilderDetail } from "@/types/admin-course-builder";
+
 const tabs = [
   "basic",
   "chapters",
@@ -29,6 +26,7 @@ const tabs = [
   "homework",
   "aiUsage",
 ] as const;
+
 export default function CourseBuilderPage() {
   const { id } = useParams<{ id: string }>();
   const router = useRouter();
@@ -41,19 +39,21 @@ export default function CourseBuilderPage() {
   const [tab, setTab] = useState("basic");
   const [dirty, setDirty] = useState(false);
   const [pending, setPending] = useState<(() => void) | null>(null);
-  const { busy, run } = useBuilderMutation();
   const { reload } = resource;
+
   const saved = useCallback(() => {
     setDirty(false);
     reload();
   }, [reload]);
+
   const leave = (work: () => void) => {
     if (dirty) setPending(() => work);
     else work();
   };
+
   return (
     <div className="space-y-5">
-      <Button asChild variant="ghost">
+      <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
         <Link
           href="/admin/courses"
           onClick={(e) => {
@@ -62,10 +62,16 @@ export default function CourseBuilderPage() {
               leave(() => router.push("/admin/courses"));
             }
           }}
+          className="inline-flex items-center gap-1.5 font-medium text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
+          <ArrowLeft aria-hidden="true" className="size-3.5" />
           {b.backToCourses}
         </Link>
-      </Button>
+        <span className="rounded-md bg-muted/70 px-2.5 py-1 font-mono text-[11px] text-muted-foreground">
+          {b.courseIdLabel}: {id}
+        </span>
+      </div>
+
       <EnterpriseState
         loading={resource.loading && !course}
         error={resource.error}
@@ -73,37 +79,15 @@ export default function CourseBuilderPage() {
       >
         {course ? (
           <>
-            <header className="flex flex-wrap items-start justify-between gap-4">
-              <div className="min-w-0 space-y-3">
-                <h1 className="break-words text-2xl font-semibold tracking-tight">
-                  {course.title}
-                </h1>
-                <div className="flex flex-wrap gap-2">
-                  <CourseStatusBadge status={course.status} dict={t.courses} />
-                  <Badge variant="secondary">
-                    {b.delivery[course.deliveryMode]}
-                  </Badge>
-                </div>
-              </div>
-              <Button
-                disabled={busy || dirty}
-                onClick={async () => {
-                  if (
-                    await run(() =>
-                      api.patch(`/admin/courses/${id}/status`, {
-                        status:
-                          course.status === "PUBLISHED" ? "DRAFT" : "PUBLISHED",
-                      }),
-                    )
-                  )
-                    saved();
-                }}
-              >
-                {course.status === "PUBLISHED"
-                  ? t.courses.actions.moveToDraft
-                  : t.courses.actions.publish}
-              </Button>
+            <header className="space-y-1">
+              <h1 className="text-2xl font-bold tracking-tight text-foreground">
+                {b.detailTitle}
+              </h1>
+              <p className="text-sm text-muted-foreground">
+                {b.detailSubtitle}
+              </p>
             </header>
+
             <Tabs
               value={tab}
               onValueChange={(value) => leave(() => setTab(value))}
@@ -124,6 +108,7 @@ export default function CourseBuilderPage() {
                   </TabsTrigger>
                 ))}
               </TabsList>
+
               <TabsContent value="basic" className="pt-6">
                 <BasicSettingsTab
                   key={course.updatedAt}
@@ -133,17 +118,17 @@ export default function CourseBuilderPage() {
                   onDirtyChange={setDirty}
                 />
               </TabsContent>
-              <TabsContent value="chapters">
+              <TabsContent value="chapters" className="pt-5">
                 <ChaptersTab
                   course={course}
                   onSaved={saved}
                   onDirtyChange={setDirty}
                 />
               </TabsContent>
-              <TabsContent value="assessments">
+              <TabsContent value="assessments" className="pt-5">
                 <AssessmentsLinkTab />
               </TabsContent>
-              <TabsContent value="homework">
+              <TabsContent value="homework" className="pt-5">
                 <HomeworkTab
                   key={course.updatedAt}
                   course={course}
@@ -151,13 +136,14 @@ export default function CourseBuilderPage() {
                   onDirtyChange={setDirty}
                 />
               </TabsContent>
-              <TabsContent value="aiUsage">
+              <TabsContent value="aiUsage" className="pt-5">
                 <AiUsageTab courseId={id} />
               </TabsContent>
             </Tabs>
           </>
         ) : null}
       </EnterpriseState>
+
       <ConfirmActionDialog
         open={pending !== null}
         onOpenChange={(open) => !open && setPending(null)}

@@ -146,6 +146,10 @@ export const vi: Messages = {
     aiRoadmap:
       "Trình tạo khóa học AI sẽ được bổ sung ở giai đoạn 3C. Bạn có thể tạo khóa học thủ công ngay bây giờ.",
     basic: "Cài đặt cơ bản",
+    detailTitle: "Chi tiết khóa học",
+    detailSubtitle:
+      "Chỉnh sửa cài đặt cơ bản, chương & tài liệu, và cài đặt bài kiểm tra của khóa học",
+    courseIdLabel: "ID khóa học",
     basicInfoTitle: "Thông tin cơ bản của khóa học",
     publishStatus: "Trạng thái xuất bản",
     enrollmentHint:

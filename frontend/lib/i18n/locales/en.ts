@@ -146,6 +146,10 @@ export const en: Messages = {
     aiRoadmap:
       "The AI course wizard is planned for phase 3C. You can create a manual course now.",
     basic: "Basic settings",
+    detailTitle: "Course details",
+    detailSubtitle:
+      "Edit basic settings, chapters & materials, and assessment configuration for this course",
+    courseIdLabel: "Course ID",
     basicInfoTitle: "Basic course information",
     publishStatus: "Publication status",
     enrollmentHint:

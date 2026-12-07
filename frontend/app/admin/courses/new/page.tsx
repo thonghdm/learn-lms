@@ -9,6 +9,7 @@ import { AdminPageHeader } from "@/components/admin/admin-ui";
 import { EnterpriseSelect } from "@/components/admin/shared/EnterpriseUI";
 import { CourseSettingsFields } from "@/components/admin/courses/builder/CourseSettingsFields";
 import { panelClass } from "@/components/admin/courses/builder/BuilderUI";
+import { useAuth } from "@/hooks/useAuth";
 import { useBuilderMutation, useDirtyForm } from "@/hooks/useCourseBuilder";
 import {
   deliveryModes,
@@ -23,6 +24,7 @@ import type {
   DeliveryMode,
 } from "@/types/admin-course-builder";
 export default function NewCoursePage() {
+  const { user } = useAuth();
   const { t } = useLocale();
   const b = t.courseBuilder;
   const router = useRouter();
@@ -117,10 +119,11 @@ export default function NewCoursePage() {
           className={`${panelClass} space-y-5`}
           onSubmit={async (e) => {
             e.preventDefault();
+            const instructorId = value.instructorId || user?.id || "";
             if (
               !value.title.trim() ||
               !value.description.trim() ||
-              !value.instructorId
+              !instructorId
             ) {
               toast.error(t.common.admin.required);
               return;
@@ -129,10 +132,18 @@ export default function NewCoursePage() {
               toast.error(t.courses.modal.validation.imageUrlInvalid);
               return;
             }
+            const autoCode =
+              value.code.trim() ||
+              `CRS-${Math.random().toString(36).slice(2, 8).toUpperCase()}`;
             await run(async () => {
               const response = await api.post<CourseBuilderItem>(
                 "/admin/courses",
-                { ...value, deliveryMode },
+                {
+                  ...value,
+                  code: autoCode,
+                  instructorId,
+                  deliveryMode,
+                },
               );
               router.replace(`/admin/courses/${response.data.id}`);
             });
