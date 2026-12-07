@@ -1,8 +1,8 @@
-import { CourseStatus } from '@/types';
+import { CourseStatus } from "@/types";
 
-export type Locale = 'vi' | 'zh-TW' | 'en';
+export type Locale = "vi" | "zh-TW" | "en";
 
-export const DEFAULT_LOCALE: Locale = 'vi';
+export const DEFAULT_LOCALE: Locale = "vi";
 
 export const SUPPORTED_LOCALES: {
   value: Locale;
@@ -10,26 +10,26 @@ export const SUPPORTED_LOCALES: {
   shortLabel: string;
   intlTag: string;
 }[] = [
-  { value: 'vi', label: 'Tiếng Việt', shortLabel: 'VI', intlTag: 'vi-VN' },
-  { value: 'zh-TW', label: '繁體中文', shortLabel: '繁中', intlTag: 'zh-TW' },
-  { value: 'en', label: 'English', shortLabel: 'EN', intlTag: 'en-US' },
+  { value: "vi", label: "Tiếng Việt", shortLabel: "VI", intlTag: "vi-VN" },
+  { value: "zh-TW", label: "繁體中文", shortLabel: "繁中", intlTag: "zh-TW" },
+  { value: "en", label: "English", shortLabel: "EN", intlTag: "en-US" },
 ];
 
 export type AdminModuleKey =
-  | 'dashboard'
-  | 'courses'
-  | 'assessments'
-  | 'tags'
-  | 'media'
-  | 'users'
-  | 'org-units'
-  | 'roles'
-  | 'settings'
-  | 'notification-settings'
-  | 'audit-logs'
-  | 'email-logs'
-  | 'certificates'
-  | 'announcements';
+  | "dashboard"
+  | "courses"
+  | "assessments"
+  | "tags"
+  | "media"
+  | "users"
+  | "org-units"
+  | "roles"
+  | "settings"
+  | "notification-settings"
+  | "audit-logs"
+  | "email-logs"
+  | "certificates"
+  | "announcements";
 
 export interface AdminCoursesMessages {
   page: {
@@ -363,10 +363,93 @@ export interface RolesMessages {
   unsupported: string;
   deleteTitle: string;
   deleteHint: string;
-  modules: Record<import('@/types/admin-org-rbac').RbacModule, string>;
+  modules: Record<import("@/types/admin-org-rbac").RbacModule, string>;
+}
+
+export interface TagsMessages {
+  title: string;
+  description: string;
+  add: string;
+  createTitle: string;
+  editTitle: string;
+  name: string;
+  languages: string;
+  search: string;
+  usage: string;
+  courses: string;
+  questions: string;
+  expand: string;
+  collapse: string;
+  deleteTitle: string;
+  deleteHint: string;
+  duplicate: string;
+}
+
+export interface MediaMessages {
+  title: string;
+  description: string;
+  cleanupNotice: string;
+  storage: string;
+  root: string;
+  up: string;
+  breadcrumbs: string;
+  newFolder: string;
+  renameFolder: string;
+  folderName: string;
+  folderHint: string;
+  locked: string;
+  deleteFolder: string;
+  deleteFolderHint: string;
+  upload: string;
+  uploading: string;
+  uploadProgress: string;
+  uploadHint: string;
+  uploaded: string;
+  tooLarge: string;
+  invalidUpload: string;
+  conflict: string;
+  search: string;
+  category: string;
+  allCategories: string;
+  list: string;
+  grid: string;
+  name: string;
+  size: string;
+  folder: string;
+  image: string;
+  video: string;
+  audio: string;
+  pdf: string;
+  document: string;
+  inUse: string;
+  selectAsset: string;
+  selectAll: string;
+  selectionLimit: string;
+  cut: string;
+  copy: string;
+  paste: string;
+  deleteSelected: string;
+  deleteAssets: string;
+  deleteAssetsHint: string;
+  preview: string;
+  download: string;
+  noPreview: string;
+  loadFailed: string;
+  choose: string;
+  pickerTitle: string;
+  pickerHint: string;
+  coverPreview: string;
+  emptyHint: string;
+  units: [string, string, string, string];
+  categories: Record<import("@/types/admin-tags-media").MediaCategory, string>;
+  selectedCount: (count: number) => string;
+  clipboardCount: (count: number) => string;
+  deletionResult: (deleted: number, failed: number) => string;
 }
 
 export interface Messages {
+  tags: TagsMessages;
+  media: MediaMessages;
   orgUnits: OrgUnitsMessages;
   users: UsersMessages;
   roles: RolesMessages;
@@ -377,7 +460,7 @@ export interface Messages {
     perPageOption: (count: number) => string;
     multiLang: {
       vi: string;
-      'zh-TW': string;
+      "zh-TW": string;
       en: string;
       otherLanguages: string;
       filledCount: (filled: number, total: number) => string;

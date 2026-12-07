@@ -1,6 +1,6 @@
-'use client';
+"use client";
 
-import { useState } from 'react';
+import { useState } from "react";
 import {
   Dialog,
   DialogContent,
@@ -8,15 +8,18 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from '@/components/ui/dialog';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Spinner } from '@/components/ui/spinner';
-import { SelectField } from '@/components/ui/select-field';
-import { Textarea } from '@/components/ui/textarea';
-import { AdminCoursesMessages } from '@/lib/i18n';
-import { AdminInstructor, CourseStatus, CreateCourseData } from '@/types';
-import { Field, FormAlert } from './admin-ui';
+} from "@/components/ui/dialog";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Spinner } from "@/components/ui/spinner";
+import { SelectField } from "@/components/ui/select-field";
+import { Textarea } from "@/components/ui/textarea";
+import { AdminCoursesMessages } from "@/lib/i18n";
+import { AdminInstructor, CourseStatus, CreateCourseData } from "@/types";
+import { Field, FormAlert } from "./admin-ui";
+import { CourseCoverInput } from "./media/CourseCoverInput";
+import { IMAGE_URL_REGEX } from "@/lib/admin-media";
+import { useLocale } from "@/lib/i18n/use-locale";
 
 interface CreateCourseModalProps {
   isOpen: boolean;
@@ -27,16 +30,15 @@ interface CreateCourseModalProps {
 }
 
 const CODE_REGEX = /^[A-Za-z0-9._-]+$/;
-const IMAGE_URL_REGEX = /^(https?:\/\/.+|\/images\/.+)$/i;
 
 const emptyForm = {
-  title: '',
-  code: '',
-  description: '',
+  title: "",
+  code: "",
+  description: "",
   price: 0,
-  instructorId: '',
-  status: 'DRAFT' as CourseStatus,
-  imageUrl: '',
+  instructorId: "",
+  status: "DRAFT" as CourseStatus,
+  imageUrl: "",
 };
 
 export function CreateCourseModal({
@@ -46,18 +48,21 @@ export function CreateCourseModal({
   instructors,
   dict,
 }: CreateCourseModalProps) {
+  const { t } = useLocale();
   const [formData, setFormData] = useState(emptyForm);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
+  const handleChange = (
+    e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>,
+  ) => {
     const { name, value } = e.target;
-    setFormData(prev => ({
+    setFormData((prev) => ({
       ...prev,
-      [name]: name === 'price' ? (value === '' ? 0 : parseFloat(value)) : value,
+      [name]: name === "price" ? (value === "" ? 0 : parseFloat(value)) : value,
     }));
-    if (errors[name]) setErrors(prev => ({ ...prev, [name]: '' }));
+    if (errors[name]) setErrors((prev) => ({ ...prev, [name]: "" }));
   };
 
   const validateForm = () => {
@@ -70,16 +75,20 @@ export function CreateCourseModal({
     if (!title) newErrors.title = dict.modal.validation.titleRequired;
     else if (title.length < 3) newErrors.title = dict.modal.validation.titleMin;
 
-    if (!description) newErrors.description = dict.modal.validation.descriptionRequired;
-    else if (description.length < 10) newErrors.description = dict.modal.validation.descriptionMin;
+    if (!description)
+      newErrors.description = dict.modal.validation.descriptionRequired;
+    else if (description.length < 10)
+      newErrors.description = dict.modal.validation.descriptionMin;
 
     if (Number.isNaN(formData.price) || formData.price < 0) {
       newErrors.price = dict.modal.validation.priceMin;
     }
 
-    if (!formData.instructorId) newErrors.instructorId = dict.modal.validation.instructorRequired;
+    if (!formData.instructorId)
+      newErrors.instructorId = dict.modal.validation.instructorRequired;
 
-    if (code && !CODE_REGEX.test(code)) newErrors.code = dict.modal.validation.codeInvalid;
+    if (code && !CODE_REGEX.test(code))
+      newErrors.code = dict.modal.validation.codeInvalid;
     if (imageUrl && !IMAGE_URL_REGEX.test(imageUrl)) {
       newErrors.imageUrl = dict.modal.validation.imageUrlInvalid;
     }
@@ -94,7 +103,9 @@ export function CreateCourseModal({
     setSubmitError(null);
     const firstInvalid = Object.keys(validateForm())[0];
     if (firstInvalid) {
-      e.currentTarget.querySelector<HTMLElement>(`#create-course-${firstInvalid}`)?.focus();
+      e.currentTarget
+        .querySelector<HTMLElement>(`#create-course-${firstInvalid}`)
+        ?.focus();
       return;
     }
 
@@ -107,13 +118,15 @@ export function CreateCourseModal({
         price: formData.price || 0,
         instructorId: formData.instructorId,
         status: formData.status,
-        isPublished: formData.status === 'PUBLISHED',
+        isPublished: formData.status === "PUBLISHED",
         imageUrl: formData.imageUrl.trim() || undefined,
       });
       setFormData(emptyForm);
       setErrors({});
     } catch (error) {
-      setSubmitError(error instanceof Error ? error.message : dict.toasts.createFailed);
+      setSubmitError(
+        error instanceof Error ? error.message : dict.toasts.createFailed,
+      );
     } finally {
       setIsSubmitting(false);
     }
@@ -127,27 +140,33 @@ export function CreateCourseModal({
   };
 
   return (
-    <Dialog open={isOpen} onOpenChange={open => !open && !isSubmitting && close()}>
-      <DialogContent className='max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-lg'>
+    <Dialog
+      open={isOpen}
+      onOpenChange={(open) => !open && !isSubmitting && close()}
+    >
+      <DialogContent
+        closeLabel={t.common.admin.close}
+        className="admin-console-theme max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-2xl"
+      >
         <DialogHeader>
           <DialogTitle>{dict.modal.createTitle}</DialogTitle>
           <DialogDescription>{dict.modal.createDescription}</DialogDescription>
         </DialogHeader>
 
-        <form onSubmit={handleSubmit} noValidate className='space-y-4'>
+        <form onSubmit={handleSubmit} noValidate className="space-y-4">
           <FormAlert message={submitError} />
 
-          <div className='grid gap-4 sm:grid-cols-3'>
+          <div className="grid gap-4 sm:grid-cols-3">
             <Field
-              id='create-course-title'
+              id="create-course-title"
               label={dict.modal.fields.title}
               error={errors.title}
-              className='space-y-2 sm:col-span-2'
+              className="space-y-2 sm:col-span-2"
             >
-              {props => (
+              {(props) => (
                 <Input
                   {...props}
-                  name='title'
+                  name="title"
                   value={formData.title}
                   onChange={handleChange}
                   placeholder={dict.modal.fields.titlePlaceholder}
@@ -156,32 +175,32 @@ export function CreateCourseModal({
             </Field>
 
             <Field
-              id='create-course-code'
+              id="create-course-code"
               label={dict.modal.fields.code}
               error={errors.code}
             >
-              {props => (
+              {(props) => (
                 <Input
                   {...props}
-                  name='code'
+                  name="code"
                   value={formData.code}
                   onChange={handleChange}
                   placeholder={dict.modal.fields.codePlaceholder}
-                  className='font-mono uppercase'
+                  className="font-mono uppercase"
                 />
               )}
             </Field>
           </div>
 
           <Field
-            id='create-course-description'
+            id="create-course-description"
             label={dict.modal.fields.description}
             error={errors.description}
           >
-            {props => (
+            {(props) => (
               <Textarea
                 {...props}
-                name='description'
+                name="description"
                 value={formData.description}
                 onChange={handleChange}
                 placeholder={dict.modal.fields.descriptionPlaceholder}
@@ -190,44 +209,47 @@ export function CreateCourseModal({
             )}
           </Field>
 
-          <div className='grid gap-4 sm:grid-cols-2'>
+          <div className="grid gap-4 sm:grid-cols-2">
             <Field
-              id='create-course-instructorId'
+              id="create-course-instructorId"
               label={dict.modal.fields.instructor}
               error={errors.instructorId}
             >
-              {props => (
+              {(props) => (
                 <SelectField
                   {...props}
                   value={formData.instructorId}
-                  onValueChange={instructorId => {
-                    setFormData(prev => ({ ...prev, instructorId }));
-                    if (errors.instructorId) setErrors(prev => ({ ...prev, instructorId: '' }));
+                  onValueChange={(instructorId) => {
+                    setFormData((prev) => ({ ...prev, instructorId }));
+                    if (errors.instructorId)
+                      setErrors((prev) => ({ ...prev, instructorId: "" }));
                   }}
                   placeholder={dict.modal.fields.instructorPlaceholder}
                   emptyMessage={dict.modal.fields.noInstructors}
-                  options={instructors.map(i => ({
+                  options={instructors.map((i) => ({
                     value: i.id,
-                    label: [i.firstName, i.lastName].filter(Boolean).join(' ') || i.username,
+                    label:
+                      [i.firstName, i.lastName].filter(Boolean).join(" ") ||
+                      i.username,
                   }))}
                 />
               )}
             </Field>
 
             <Field
-              id='create-course-price'
+              id="create-course-price"
               label={dict.modal.fields.price}
               hint={dict.modal.fields.priceHint}
               error={errors.price}
             >
-              {props => (
+              {(props) => (
                 <Input
                   {...props}
-                  name='price'
-                  type='number'
-                  inputMode='decimal'
-                  step='0.01'
-                  min='0'
+                  name="price"
+                  type="number"
+                  inputMode="decimal"
+                  step="0.01"
+                  min="0"
                   value={formData.price}
                   onChange={handleChange}
                 />
@@ -236,46 +258,60 @@ export function CreateCourseModal({
           </div>
 
           <Field
-            id='create-course-status'
+            id="create-course-status"
             label={dict.modal.fields.status}
             hint={dict.modal.fields.statusHints[formData.status]}
           >
-            {props => (
+            {(props) => (
               <SelectField
                 {...props}
                 value={formData.status}
-                onValueChange={val => setFormData(prev => ({ ...prev, status: val as CourseStatus }))}
+                onValueChange={(val) =>
+                  setFormData((prev) => ({
+                    ...prev,
+                    status: val as CourseStatus,
+                  }))
+                }
                 options={[
-                  { value: 'DRAFT', label: dict.status.DRAFT },
-                  { value: 'PUBLISHED', label: dict.status.PUBLISHED },
+                  { value: "DRAFT", label: dict.status.DRAFT },
+                  { value: "PUBLISHED", label: dict.status.PUBLISHED },
                 ]}
               />
             )}
           </Field>
 
           <Field
-            id='create-course-imageUrl'
+            id="create-course-imageUrl"
             label={dict.modal.fields.imageUrl}
             hint={dict.modal.fields.imageUrlHint}
             error={errors.imageUrl}
           >
-            {props => (
-              <Input
+            {(props) => (
+              <CourseCoverInput
                 {...props}
-                name='imageUrl'
-                type='text'
+                name="imageUrl"
+                type="text"
                 value={formData.imageUrl}
-                onChange={handleChange}
+                disabled={isSubmitting}
+                onValueChange={(imageUrl) => {
+                  setFormData((previous) => ({ ...previous, imageUrl }));
+                  setErrors((previous) => ({ ...previous, imageUrl: "" }));
+                }}
                 placeholder={dict.modal.fields.imageUrlPlaceholder}
               />
             )}
           </Field>
 
-          <DialogFooter className='pt-2'>
-            <Button type='button' variant='outline' onClick={close} disabled={isSubmitting}>
+          <DialogFooter className="pt-2">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={close}
+              disabled={isSubmitting}
+            >
               {dict.modal.cancel}
             </Button>
-            <Button type='submit' disabled={isSubmitting}>
+            <Button type="submit" disabled={isSubmitting}>
               {isSubmitting ? <Spinner /> : null}
               {isSubmitting ? dict.modal.creating : dict.modal.createSubmit}
             </Button>
