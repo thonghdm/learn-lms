@@ -1,6 +1,6 @@
 # Backend
 
-API NestJS cho quản lý khóa học, tài khoản và đào tạo theo tổ chức. Database dùng Prisma với SQLite.
+API NestJS cho quản lý khóa học, tài khoản và đào tạo theo tổ chức. Database dùng Prisma với PostgreSQL.
 
 Hướng dẫn đầy đủ nằm trong [README dự án](../README.md).
 
@@ -25,7 +25,7 @@ pnpm test:e2e --runInBand --watchman=false
 pnpm build
 ```
 
-Kiểm thử migration cần Python 3. Không commit `.env`, database, khóa bí mật hoặc dữ liệu xuất của người dùng.
+Kiểm thử E2E sử dụng schema tạm trên PostgreSQL (`TEST_DATABASE_URL` hoặc `DATABASE_URL`) và tự động dọn dẹp sau khi chạy. Không commit `.env`, database, khóa bí mật hoặc dữ liệu xuất của người dùng.
 
 ## Tiện ích
 

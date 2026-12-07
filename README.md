@@ -1,6 +1,6 @@
 # Let's Learn — Nền tảng quản lý học tập
 
-Let's Learn là hệ thống quản lý học tập (LMS) tự host, phục vụ học cá nhân và đào tạo nội bộ theo tổ chức. Dự án kết hợp Next.js, NestJS, Prisma và SQLite để quản lý khóa học, bài học, tiến độ, bài kiểm tra và chứng chỉ hoàn thành.
+Let's Learn là hệ thống quản lý học tập (LMS) tự host, phục vụ học cá nhân và đào tạo nội bộ theo tổ chức. Dự án kết hợp Next.js, NestJS, Prisma và PostgreSQL để quản lý khóa học, bài học, tiến độ, bài kiểm tra và chứng chỉ hoàn thành.
 
 Dự án có hai luồng học tập: danh mục công khai trong workspace mặc định **Academic Learning** và đào tạo riêng trong từng tổ chức. Khóa học nội bộ được loại khỏi các API danh mục công khai.
 
@@ -70,7 +70,7 @@ flowchart LR
   Browser[Trình duyệt] --> Web[Next.js / NextAuth]
   Browser --> API[NestJS REST API]
   Web --> API
-  API --> DB[(Prisma / SQLite)]
+  API --> DB[(Prisma / PostgreSQL)]
   API --> AI[OpenRouter - tùy chọn]
   API --> SMTP[SMTP - tùy chọn]
 ```
@@ -80,7 +80,7 @@ flowchart LR
 | Frontend | Next.js 16, React 19, TypeScript 6, Tailwind CSS 4, Radix UI |
 | Xác thực | NextAuth Credentials, Passport JWT, bcrypt |
 | Backend | NestJS 12, TypeScript 6, Swagger/OpenAPI |
-| Database | Prisma 6.19, SQLite |
+| Database | Prisma 6.19, PostgreSQL 16 |
 | Email | Nodemailer, SMTP |
 | Kiểm tra | Jest, Supertest, Playwright cho quy trình chụp ảnh |
 
@@ -118,7 +118,7 @@ Mô hình dữ liệu nằm trong [schema.prisma](backend/prisma/schema.prisma).
 
 - **Node.js 24**, theo `.nvmrc` và cấu hình engines của dự án.
 - **pnpm** cho cả backend và frontend.
-- **Python 3** để chạy kiểm thử migration SQLite.
+- **Docker** (khuyến nghị, dùng `docker-compose.yml` đi kèm) hoặc một instance **PostgreSQL 16+**.
 - API key OpenRouter nếu cần phản hồi AI thực tế.
 - SMTP nếu cần gửi email; không bắt buộc để dùng link mời và thông báo trong ứng dụng.
 
@@ -150,6 +150,8 @@ Các biến backend nằm trong `backend/.env`:
 | `PORT=3001` | Cổng API |
 | `FRONTEND_URL=http://localhost:3000` | Origin CORS và địa chỉ gốc của link mời |
 | `JWT_SECRET` | Secret ký JWT của backend |
+| `DATABASE_URL` | Chuỗi kết nối PostgreSQL (`postgresql://postgres:postgres@localhost:5432/lets_learn?schema=public`) |
+| `TEST_DATABASE_URL` | Tùy chọn cho E2E test (mặc định dùng `DATABASE_URL` với schema tạm tách biệt) |
 | `OPENROUTER_API_KEY` | API key tùy chọn cho study coach |
 | `OPENROUTER_MODEL=openrouter/auto` | Model gửi tới OpenRouter |
 | `TRAINING_WORKER_ENABLED=true` | Chạy worker gia hạn, nhắc việc và gửi email |
@@ -161,9 +163,11 @@ Thay các secret mẫu bằng giá trị riêng. Không commit file chứa thôn
 
 ```powershell
 pnpm install
+pnpm db:up
+pnpm db:migrate
 ```
 
-Prisma client được tạo tự động sau khi cài đặt. Dependencies của cả hai ứng dụng dùng chung workspace và lockfile ở thư mục gốc.
+Prisma client được tạo tự động sau khi cài đặt. `pnpm db:up` khởi động PostgreSQL 16 qua `docker-compose.yml`, và `pnpm db:migrate` áp dụng migration (bao gồm khởi tạo workspace mặc định `default-academic`). Khi thay đổi `backend/prisma/schema.prisma`, dùng `pnpm db:migrate:dev -- --name <ten_migration>` để tạo migration mới. Dependencies của cả hai ứng dụng dùng chung workspace và lockfile ở thư mục gốc.
 
 ### Chạy đồng thời frontend và backend
 
@@ -264,7 +268,7 @@ Gia hạn sớm nối tiếp ngày hết hạn cũ; gia hạn muộn tính từ 
 
 ## Worker và email
 
-Worker chạy mỗi phút. Trong code hiện tại, worker **mặc định hoạt động nếu không đặt biến môi trường**; đặt `TRAINING_WORKER_ENABLED=false` để tắt. Với mô hình SQLite hiện tại, chỉ dùng một instance bật worker.
+Worker chạy mỗi phút. Trong code hiện tại, worker **mặc định hoạt động nếu không đặt biến môi trường**; đặt `TRAINING_WORKER_ENABLED=false` để tắt. Chỉ nên bật worker trên một instance backend để tránh chạy trùng lịch.
 
 Nhắc việc gồm cửa sổ còn một ngày, bảy ngày, chu kỳ quá hạn theo tuần và cửa sổ gia hạn 30 ngày. Sau thời gian dừng, hệ thống chỉ tạo nhắc việc thuộc cửa sổ hiện tại.
 
@@ -319,7 +323,7 @@ pnpm lint
 pnpm build
 ```
 
-Bộ test tích hợp sử dụng database tạm và bao phủ migration, cách ly tổ chức, lời mời, phạm vi manager, snapshot nội dung, chấm quiz, giới hạn lượt làm, gia hạn, nhắc việc, retry email và CSV. Test không gửi email thực tế hoặc sửa database phát triển.
+Bộ test tích hợp sử dụng schema PostgreSQL tạm tách biệt (tự động xóa sau khi chạy) và bao phủ migration, cách ly tổ chức, lời mời, phạm vi manager, snapshot nội dung, chấm quiz, giới hạn lượt làm, gia hạn, nhắc việc, retry email và CSV. Test không gửi email thực tế hoặc sửa dữ liệu schema `public`.
 
 Frontend có script Playwright phục vụ chụp ảnh và kiểm tra ảnh lỗi, API lỗi, tràn ngang trên mobile; chưa có script test giao diện tổng quát trong `package.json`. Các lệnh trên là hướng dẫn xác minh, không phải cam kết rằng checkout hiện tại đã vượt qua mọi kiểm tra.
 
@@ -366,15 +370,13 @@ Biến `$env:` chỉ áp dụng trong terminal tương ứng. Đóng terminal pr
 
 1. Cài dependencies và build hai ứng dụng bằng Node 24 phù hợp kiến trúc CPU máy chủ.
 2. Thiết lập secret riêng, URL frontend/API và các dịch vụ tùy chọn.
-3. Lưu bền vững và sao lưu `backend/prisma/dev.db`; schema hiện dùng trực tiếp file này, không đọc URL database từ biến môi trường.
+3. Thiết lập và sao lưu định kỳ cơ sở dữ liệu PostgreSQL (cấu hình qua biến `DATABASE_URL` trong `backend/.env`).
 4. Trong `backend`, chạy `pnpm exec prisma generate` và `pnpm run db:migrate`. Giữ Prisma CLI nếu dùng startup hook để migrate.
 5. Chạy `pnpm start:prod` trong backend và `pnpm start` trong frontend, phía sau reverse proxy HTTPS.
 6. Chỉ bật worker trên một instance; kiểm tra SMTP bằng hộp thư thử nghiệm trước khi gửi email thật.
 7. Kiểm chứng các luồng học, quiz, chứng chỉ và gia hạn, bao gồm các điểm tích hợp bên dưới.
 
-Migration tổ chức đưa dữ liệu học cũ vào **Academic Learning**, giữ khóa, enrollment và video progress, đồng thời ánh xạ role sang membership. Chứng chỉ lịch sử được suy ra từ bằng chứng hoàn thành bài và giữ ngày cấp chưa xác định. Sao lưu database hiện có trước khi áp dụng migration.
-
-SQLite là mô hình lưu trữ hiện tại. Chạy nhiều replica với database dùng chung cần bổ sung hạ tầng và kiểm chứng đồng thời.
+Migration khởi tạo PostgreSQL tự động tạo workspace mặc định **Academic Learning** (`default-academic`) để các luồng đăng ký, danh mục khóa học và chứng chỉ công khai hoạt động ngay sau khi deploy.
 
 ## Giới hạn và phần đang hoàn thiện
 

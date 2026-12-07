@@ -9,6 +9,8 @@
         "PORT",
         "FRONTEND_URL",
         "JWT_SECRET",
+        "DATABASE_URL",
+        "TEST_DATABASE_URL",
         "OPENROUTER_*",
         "TRAINING_WORKER_ENABLED",
         "EMAIL_ENABLED",

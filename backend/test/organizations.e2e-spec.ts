@@ -4,19 +4,16 @@ import { JwtService } from '@nestjs/jwt';
 import request from 'supertest';
 import * as bcrypt from 'bcrypt';
 import * as nodemailer from 'nodemailer';
-import { mkdtempSync, rmSync } from 'fs';
-import { tmpdir } from 'os';
-import { join, resolve } from 'path';
-import { execFileSync } from 'child_process';
 import { AppModule } from '../src/app.module';
 import { PrismaService } from '../src/prisma/prisma.service';
 import { jwtConstants } from '../src/auth/constants';
 import { TrainingService } from '../src/organizations/training.service';
 import { NotificationsService } from '../src/organizations/notifications.service';
 import { DAY } from '../src/organizations/training-policy';
+import { createIsolatedPostgresTestDb, IsolatedPostgresTestDb } from './postgres-test-db';
 
 describe('organization learning workflows', () => {
-  let app: INestApplication; let db: PrismaService; let directory: string;
+  let app: INestApplication; let db: PrismaService; let testDb: IsolatedPostgresTestDb | undefined;
   let orgId: string; let otherOrgId: string; let admin: string; let employee: string; let manager: string; let outsider: string;
   let courseId: string; let cycleId: string; let assignmentId: string;
   const tokens: Record<string, string> = {};
@@ -26,10 +23,8 @@ describe('organization learning workflows', () => {
 
   beforeAll(async () => {
     process.env.TRAINING_WORKER_ENABLED = 'false'; process.env.EMAIL_ENABLED = 'false';
-    directory = mkdtempSync(join(tmpdir(), 'lets-learn-test-'));
-    const filename = join(directory, 'test.db');
-    execFileSync('python3', ['-c', `import sqlite3,glob,sys\nc=sqlite3.connect(sys.argv[1])\nfor f in sorted(glob.glob(sys.argv[2]+'/*/migration.sql')): c.executescript(open(f).read())\nc.close()`, filename, resolve(__dirname, '../prisma/migrations')]);
-    db = new PrismaService({ datasources: { db: { url: `file:${filename}` } } });
+    testDb = createIsolatedPostgresTestDb('organizations');
+    db = testDb.db;
     const module = await Test.createTestingModule({ imports: [AppModule] }).overrideProvider(PrismaService).useValue(db).compile();
     app = module.createNestApplication(); app.useGlobalPipes(new ValidationPipe({ whitelist: true, transform: true })); await app.init();
     const password = await bcrypt.hash('password123', 4);
@@ -39,7 +34,7 @@ describe('organization learning workflows', () => {
       if (name === 'admin') admin = user.id; if (name === 'employee') employee = user.id; if (name === 'manager') manager = user.id; if (name === 'outsider') outsider = user.id;
     }
   }, 30000);
-  afterAll(async () => { await app?.close(); await db?.$disconnect(); if (directory) rmSync(directory, { recursive: true, force: true }); });
+  afterAll(async () => { await app?.close(); await testDb?.cleanup(); });
 
   it('creates organizations only for platform administrators and preserves academic membership', async () => {
     await call('employee', 'post', '/organizations', { name: 'No', mode: 'professional' }).expect(403);

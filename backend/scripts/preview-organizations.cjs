@@ -1,9 +1,11 @@
-/** Temporary, loopback-only demo for documentation captures. Never uses dev.db. */
-const { mkdtempSync, readdirSync, rmSync, writeFileSync } = require('fs');
+/** Temporary, loopback-only demo for documentation captures. Uses an isolated PostgreSQL schema. */
+const { mkdtempSync, rmSync, writeFileSync } = require('fs');
 const { tmpdir } = require('os');
 const { join, resolve } = require('path');
 const { execFileSync } = require('child_process');
+const { randomBytes } = require('crypto');
 const root = resolve(__dirname, '..');
+require('dotenv').config({ path: resolve(root, '.env') });
 // Override both to run alongside a development server.
 const frontend = process.env.PREVIEW_FRONTEND_URL || 'http://localhost:3000';
 process.env.TRAINING_WORKER_ENABLED = 'false';
@@ -16,13 +18,18 @@ const { PrismaService } = require('../dist/prisma/prisma.service');
 const { OrganizationsService } = require('../dist/organizations/organizations.service');
 const { OrganizationAccess } = require('../dist/organizations/organization-access.service');
 const { TrainingService } = require('../dist/organizations/training.service');
-const { NotificationsService } = require('../dist/organizations/notifications.service');
 const directory = mkdtempSync(join(tmpdir(), 'lets-learn-preview-'));
+const schemaName = `preview_${randomBytes(6).toString('hex')}`;
 let app, db;
 async function main() {
-  const filename = join(directory, 'preview.db');
-  execFileSync('python3', ['-c', "import sqlite3,glob,sys\nc=sqlite3.connect(sys.argv[1])\nfor f in sorted(glob.glob(sys.argv[2]+'/*/migration.sql')): c.executescript(open(f).read())\nc.close()", filename, join(root, 'prisma/migrations')]);
-  db = new PrismaService({ datasources: { db: { url: `file:${filename}` } } });
+  const baseUrl = process.env.PREVIEW_DATABASE_URL || process.env.DATABASE_URL;
+  if (!baseUrl) throw new Error('Set DATABASE_URL (or PREVIEW_DATABASE_URL) to a PostgreSQL connection string.');
+  const parsed = new URL(baseUrl);
+  parsed.searchParams.set('schema', schemaName);
+  const databaseUrl = parsed.toString();
+  const prismaCli = require.resolve('prisma/build/index.js');
+  execFileSync(process.execPath, [prismaCli, 'migrate', 'deploy'], { cwd: root, env: { ...process.env, DATABASE_URL: databaseUrl }, stdio: 'pipe' });
+  db = new PrismaService({ datasources: { db: { url: databaseUrl } } });
   const module = await Test.createTestingModule({ imports: [AppModule] }).overrideProvider(PrismaService).useValue(db).compile();
   app = module.createNestApplication({ logger: ['error', 'warn'] });
   app.useGlobalPipes(new ValidationPipe({ whitelist: true, transform: true }));
@@ -72,7 +79,14 @@ async function main() {
   await app.listen(Number(process.env.PREVIEW_PORT || 3001), '127.0.0.1');
   console.log(JSON.stringify({ preview: frontend, organizationId: org.id, metadata: join(directory, 'preview.json') }));
 }
-async function close() { await app?.close(); await db?.$disconnect(); rmSync(directory, { recursive: true, force: true }); }
+async function close() {
+  await app?.close();
+  if (db) {
+    try { await db.$executeRawUnsafe(`DROP SCHEMA IF EXISTS "${schemaName}" CASCADE`); } catch {}
+    await db.$disconnect();
+  }
+  rmSync(directory, { recursive: true, force: true });
+}
 process.on('SIGINT', () => close().then(() => process.exit()));
 process.on('SIGTERM', () => close().then(() => process.exit()));
 main().catch(async error => { console.error(error); await close(); process.exitCode = 1; });

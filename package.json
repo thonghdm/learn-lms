@@ -11,7 +11,13 @@
     "dev": "turbo run dev",
     "dev:fe": "turbo run dev --filter=lets-learn-web-frontend",
     "dev:be": "turbo run dev --filter=lets-learn",
+    "db:up": "docker compose up -d postgres",
+    "db:down": "docker compose down",
     "db:generate": "pnpm --filter lets-learn db:generate",
+    "db:migrate": "pnpm --filter lets-learn db:migrate",
+    "db:migrate:dev": "pnpm --filter lets-learn db:migrate:dev",
+    "db:migrate:status": "pnpm --filter lets-learn db:migrate:status",
+    "db:studio": "pnpm --filter lets-learn db:studio",
     "postinstall": "pnpm db:generate"
   },
   "devDependencies": {
