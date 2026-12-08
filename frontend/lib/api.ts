@@ -320,3 +320,55 @@ export const fetchCompletionCertificate = async (courseId: string, token: string
   const response = await api.get(`/enrollments/${courseId}/certificate`, { headers: { Authorization: `Bearer ${token}` } });
   return response.data;
 };
+
+export const fetchCourseHomework = async (courseId: string, token: string) => {
+  setAuthToken(token);
+  const response = await api.get(`/courses/${courseId}/homework`);
+  return response.data;
+};
+
+export const submitCourseHomework = async (
+  courseId: string,
+  assignmentId: string,
+  file: File,
+  learnerNote: string,
+  token: string,
+) => {
+  setAuthToken(token);
+  const form = new FormData();
+  form.append("file", file);
+  if (learnerNote.trim()) form.append("learnerNote", learnerNote.trim());
+  const response = await api.post(
+    `/courses/${courseId}/homework/assignments/${assignmentId}/submissions`,
+    form,
+    { headers: { "Content-Type": undefined } },
+  );
+  return response.data;
+};
+
+export const fetchCourseHomeworkBlobUrl = async (
+  path: string,
+  token?: string,
+) => {
+  if (token) setAuthToken(token);
+  const response = await api.get(path, {
+    responseType: "blob",
+    ...(token ? { headers: { Authorization: `Bearer ${token}` } } : {}),
+  });
+  return URL.createObjectURL(response.data as Blob);
+};
+
+export const downloadCourseHomeworkFile = async (
+  path: string,
+  token: string | undefined,
+  filename: string,
+) => {
+  const url = await fetchCourseHomeworkBlobUrl(path, token);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = filename;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+};

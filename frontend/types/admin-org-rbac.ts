@@ -1,6 +1,6 @@
 import type { MultiLangValue } from '@/components/admin/shared/MultiLangInput';
 
-export type RbacAction = 'view' | 'create' | 'update' | 'delete';
+export type RbacAction = 'view' | 'create' | 'update' | 'review' | 'delete';
 export type RbacModule =
   | 'employee'
   | 'org_unit'
@@ -161,7 +161,13 @@ export interface ImportResult {
   succeeded?: number;
   failed: number;
 }
-export const RBAC_ACTIONS: RbacAction[] = ['view', 'create', 'update', 'delete'];
+export const RBAC_ACTIONS: RbacAction[] = [
+  'view',
+  'create',
+  'update',
+  'review',
+  'delete',
+];
 export const MBTI_TYPES = [
   'INTJ',
   'INTP',

@@ -68,27 +68,3 @@ export class CreateChapterDto {
 export class UpdateChapterDto extends PartialType(CreateChapterDto, {
   skipNullProperties: false,
 }) {}
-export class HomeworkDto {
-  @ValidateIf((_object, value) => value !== undefined)
-  @IsBoolean()
-  homeworkEnabled?: boolean;
-  @IsOptional() @IsString() homeworkPrompt?: string | null;
-  @IsOptional() @IsDateString() homeworkDueAt?: string | null;
-  @ValidateIf((_object, value) => value !== undefined)
-  @IsBoolean()
-  homeworkRequiredForCompletion?: boolean;
-  @ValidateIf((_object, value) => value !== undefined)
-  @IsBoolean()
-  homeworkAllowResubmitBeforeReview?: boolean;
-  @ValidateIf((_object, value) => value !== undefined)
-  @IsInt()
-  @Min(0)
-  @Max(3650)
-  homeworkResubmitDays?: number;
-  @ValidateIf((_object, value) => value !== undefined)
-  @IsArray()
-  @ArrayUnique()
-  @ArrayMaxSize(1000)
-  @IsString({ each: true })
-  homeworkGraderIds?: string[];
-}

@@ -12,6 +12,7 @@ import {
 } from '@nestjs/common';
 import { CourseStatus, Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
+import { createLegacyDefaultHomeworkAssignment } from '../homework/homework-default';
 import { CreateCourseDto } from '../courses/dto/create-course.dto';
 import { UpdateCourseDto } from '../courses/dto/update-course.dto';
 import { CreateLessonDto } from '../lessons/dto/create-lesson.dto';
@@ -289,7 +290,7 @@ export class AdminService {
     );
     const course = await this.rbac.mutate(async (db) => {
       await validateTags(db, tagIds);
-      return db.course.create({
+      const created = await db.course.create({
         data: {
           code,
           deliveryMode: courseData.deliveryMode,
@@ -311,6 +312,8 @@ export class AdminService {
         },
         include: ADMIN_COURSE_INCLUDE,
       });
+      await createLegacyDefaultHomeworkAssignment(db, created);
+      return created;
     });
 
     return this.formatAdminCourse(course);
@@ -487,7 +490,7 @@ export class AdminService {
     const copyCode = await this.buildDuplicateCourseCode(source.code);
 
     const duplicated = await this.prisma.$transaction(async (tx) => {
-      return tx.course.create({
+      const created = await tx.course.create({
         data: {
           code: copyCode,
           status: CourseStatus.DRAFT,
@@ -509,6 +512,8 @@ export class AdminService {
         },
         include: ADMIN_COURSE_INCLUDE,
       });
+      await createLegacyDefaultHomeworkAssignment(tx, created);
+      return created;
     });
 
     return this.formatAdminCourse(duplicated);
@@ -544,6 +549,19 @@ export class AdminService {
           'Cannot delete a course that already has learners or training assignments. Archive it instead to preserve learning records.',
         );
       }
+
+      const [attachmentCount, attemptFileCount] = await Promise.all([
+        db.homeworkAssignmentAttachment.count({
+          where: { assignment: { courseId: id } },
+        }),
+        db.homeworkSubmissionAttempt.count({
+          where: { submission: { assignment: { courseId: id } } },
+        }),
+      ]);
+      if (attachmentCount || attemptFileCount)
+        throw new ConflictException(
+          'Delete homework files explicitly before deleting this course. Archive it instead to preserve learning records.',
+        );
 
       await db.course.delete({
         where: { id },

@@ -424,6 +424,7 @@ export interface RolesMessages {
   view: string;
   create: string;
   update: string;
+  review: string;
   delete: string;
   unsupported: string;
   deleteTitle: string;
@@ -675,6 +676,7 @@ export interface Messages {
   courseAssignments: CourseAssignmentsMessages;
   programs: ProgramsMessages;
   courseBuilder: CourseBuilderMessages;
+  courseHomework: CourseHomeworkMessages;
   tags: TagsMessages;
   media: MediaMessages;
   orgUnits: OrgUnitsMessages;
@@ -768,6 +770,36 @@ export interface Messages {
     };
   };
   courses: AdminCoursesMessages;
+}
+
+export interface CourseHomeworkMessages {
+  title: string;
+  description: string;
+  disabled: string;
+  noAssignments: string;
+  loading: string;
+  loadError: string;
+  retry: string;
+  lesson: (title: string) => string;
+  dueAt: (date: string) => string;
+  noDueDate: string;
+  required: string;
+  optional: string;
+  attachments: string;
+  download: string;
+  chooseFile: string;
+  notePlaceholder: string;
+  submit: string;
+  submitting: string;
+  submitted: string;
+  resubmit: string;
+  status: Record<"SUBMITTED" | "RETURNED" | "APPROVED" | "FAILED" | "SUPERSEDED", string>;
+  attempt: (number: number) => string;
+  reviewNote: string;
+  resubmitDue: (date: string) => string;
+  fileRequired: string;
+  submitSuccess: string;
+  submitError: string;
 }
 
 export interface CourseBuilderMessages {
@@ -931,6 +963,115 @@ export interface CourseBuilderMessages {
   dueAt: string;
   homeworkRequired: string;
   allowResubmit: string;
+  homeworkStudio: {
+    tabs: {
+      settings: string;
+      submissions: string;
+    };
+    settings: {
+      step1Title: string;
+      step2Title: string;
+      subtitle: string;
+      enabledLabel: string;
+      disabledLabel: string;
+      promptPlaceholder: string;
+      dueAtLabel: string;
+      dueAtHint: string;
+      requiredOnHint: string;
+      requiredOffHint: string;
+      allowResubmitHint: string;
+      daysUnit: string;
+      resubmitDaysHint: (days: number) => string;
+      saveButton: string;
+    };
+    graders: {
+      addButton: string;
+      searchPlaceholder: string;
+      noOrgUnit: string;
+      memberCount: (count: number) => string;
+      empty: string;
+      done: string;
+      hint: string;
+      remove: (name: string) => string;
+    };
+    summary: {
+      title: string;
+      status: string;
+      completion: string;
+      required: string;
+      optional: string;
+      dueAt: string;
+      noDueDate: string;
+      resubmitWindow: string;
+      graders: string;
+      noGraders: string;
+    };
+    statuses: Record<
+      "ALL" | "SUBMITTED" | "RETURNED" | "APPROVED" | "FAILED" | "NOT_SUBMITTED",
+      string
+    >;
+    submissions: {
+      title: string;
+      subtitle: string;
+      disabledBanner: string;
+      quickReview: (count: number) => string;
+      progressSummary: (approved: number, total: number, pending: number) => string;
+      searchPlaceholder: string;
+      orgUnitFilter: string;
+      allOrgUnits: string;
+      downloadBulk: string;
+      exportCsv: string;
+      empty: string;
+      reviewButton: string;
+      viewButton: string;
+      columns: {
+        learner: string;
+        orgUnit: string;
+        status: string;
+        submittedAt: string;
+        action: string;
+      };
+    };
+    review: {
+      previous: string;
+      next: string;
+      attemptMeta: (attempt: number, size: string, submittedAt: string) => string;
+      downloadFile: string;
+      learnerNoteLabel: string;
+      noteLabel: string;
+      notePlaceholder: string;
+      quickNotes: string[];
+      autoAdvance: string;
+      approveButton: string;
+      returnButton: string;
+      failButton: string;
+      savedToast: string;
+      previousDecision: string;
+    };
+    multi: {
+      addAssignment: string;
+      defaultLabel: string;
+      titleLabel: string;
+      titlePlaceholder: string;
+      scopeLabel: string;
+      courseWide: string;
+      chapterOption: (index: number, title: string) => string;
+      contentLocked: string;
+      attachmentsLabel: string;
+      uploadAttachment: string;
+      noAttachments: string;
+      dueReasonPlaceholder: string;
+      dueReasonRequired: string;
+      maxAttemptsLabel: string;
+      unlimitedPlaceholder: string;
+      maxAttemptsHint: string;
+      attemptsCount: (count: number) => string;
+      createSubmit: string;
+      archiveButton: string;
+      assignmentFilter: string;
+      allAssignments: string;
+    };
+  };
   resubmitDays: string;
   graders: string;
   totalTokens: string;

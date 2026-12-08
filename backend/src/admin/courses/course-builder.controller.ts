@@ -27,7 +27,6 @@ import {
   CreateChapterDto,
   UpdateChapterDto,
   OrderedIdsDto,
-  HomeworkDto,
 } from './course-builder.dto';
 @Controller('admin/courses')
 @UseGuards(JwtAuthGuard, PermissionsGuard)
@@ -67,7 +66,10 @@ export class CourseBuilderController {
   }
   @Get(':id/chapters/import/template')
   @RequirePermission('course', 'update')
-  importTemplate(@Query('locale') locale: string | undefined, @Res() res: Response) {
+  importTemplate(
+    @Query('locale') locale: string | undefined,
+    @Res() res: Response,
+  ) {
     const file = this.chapterImport.template(locale);
     res.setHeader('Content-Type', file.mimeType);
     res.setHeader(
@@ -105,11 +107,6 @@ export class CourseBuilderController {
   @RequirePermission('course', 'update')
   vectorize(@Param('id') id: string, @Req() req) {
     return this.service.vectorize(id, req.user.id);
-  }
-  @Patch(':id/homework')
-  @RequirePermission('course_homework', 'update')
-  homework(@Param('id') id: string, @Body() dto: HomeworkDto) {
-    return this.service.homework(id, dto);
   }
   @Get(':id/ai-usage')
   @RequirePermission('course', 'view')

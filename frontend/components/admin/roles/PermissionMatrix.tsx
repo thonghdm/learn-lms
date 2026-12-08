@@ -79,6 +79,7 @@ const ACTION_DOTS: Record<RbacAction, string> = {
   view: "bg-sky-500",
   create: "bg-emerald-500",
   update: "bg-amber-500",
+  review: "bg-violet-500",
   delete: "bg-rose-500",
 };
 import { cn } from "@/lib/utils";
@@ -190,7 +191,10 @@ export function PermissionMatrix({
                       />
                       <span
                         aria-hidden
-                        className={cn("size-2 rounded-full", ACTION_DOTS[action])}
+                        className={cn(
+                          "size-2 rounded-full",
+                          ACTION_DOTS[action],
+                        )}
                       />
                       {d[action]}
                     </label>
@@ -220,7 +224,7 @@ export function PermissionMatrix({
                   <Fragment key={group.key}>
                     <TableRow className={style.row}>
                       <TableCell
-                        colSpan={6}
+                        colSpan={RBAC_ACTIONS.length + 2}
                         className="py-2.5 text-xs font-semibold uppercase tracking-wide"
                       >
                         <div className="flex items-center justify-between gap-2">
@@ -254,71 +258,71 @@ export function PermissionMatrix({
                           key={module}
                           className={cn(someSelected && "bg-primary/[0.025]")}
                         >
-                        <TableCell className="whitespace-normal py-3">
-                          <p className="font-medium">{label}</p>
-                          <p className="mt-0.5 text-xs leading-relaxed text-muted-foreground">
-                            {d.moduleDescriptions[module] ??
-                              d.unknownModuleDescription}
-                          </p>
-                        </TableCell>
-                        {RBAC_ACTIONS.map((action) => (
-                          <TableCell key={action} className="text-center">
-                            {actions.includes(action) ? (
-                              <Checkbox
-                                disabled={readOnly}
-                                checked={selected(module, action)}
-                                aria-label={`${label}: ${d[action]}`}
-                                onCheckedChange={(checked) => {
-                                  if (!readOnly)
-                                    onChange({
-                                      ...value,
-                                      [module]: {
-                                        ...value[module],
-                                        [action]: checked === true,
-                                      },
-                                    });
-                                }}
-                              />
-                            ) : (
-                              <span
-                                aria-label={d.unsupported}
-                                className="text-muted-foreground"
-                              >
-                                —
-                              </span>
-                            )}
+                          <TableCell className="whitespace-normal py-3">
+                            <p className="font-medium">{label}</p>
+                            <p className="mt-0.5 text-xs leading-relaxed text-muted-foreground">
+                              {d.moduleDescriptions[module] ??
+                                d.unknownModuleDescription}
+                            </p>
                           </TableCell>
-                        ))}
-                        <TableCell className="text-center">
-                          <Button
-                            type="button"
-                            variant="outline"
-                            size="xs"
-                            disabled={readOnly || !actions.length}
-                            aria-label={`${allSelected ? d.deselect : d.selectAll}: ${label}`}
-                            className={cn(
-                              "rounded-full",
-                              allSelected &&
-                                "border-primary/30 bg-primary/10 text-primary",
-                            )}
-                            onClick={() => {
-                              if (!readOnly)
-                                onChange({
-                                  ...value,
-                                  [module]: Object.fromEntries(
-                                    actions.map((action) => [
-                                      action,
-                                      !allSelected,
-                                    ]),
-                                  ),
-                                });
-                            }}
-                          >
-                            {allSelected ? d.deselect : d.selectAll}
-                          </Button>
-                        </TableCell>
-                      </TableRow>
-                    );
+                          {RBAC_ACTIONS.map((action) => (
+                            <TableCell key={action} className="text-center">
+                              {actions.includes(action) ? (
+                                <Checkbox
+                                  disabled={readOnly}
+                                  checked={selected(module, action)}
+                                  aria-label={`${label}: ${d[action]}`}
+                                  onCheckedChange={(checked) => {
+                                    if (!readOnly)
+                                      onChange({
+                                        ...value,
+                                        [module]: {
+                                          ...value[module],
+                                          [action]: checked === true,
+                                        },
+                                      });
+                                  }}
+                                />
+                              ) : (
+                                <span
+                                  aria-label={d.unsupported}
+                                  className="text-muted-foreground"
+                                >
+                                  —
+                                </span>
+                              )}
+                            </TableCell>
+                          ))}
+                          <TableCell className="text-center">
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="xs"
+                              disabled={readOnly || !actions.length}
+                              aria-label={`${allSelected ? d.deselect : d.selectAll}: ${label}`}
+                              className={cn(
+                                "rounded-full",
+                                allSelected &&
+                                  "border-primary/30 bg-primary/10 text-primary",
+                              )}
+                              onClick={() => {
+                                if (!readOnly)
+                                  onChange({
+                                    ...value,
+                                    [module]: Object.fromEntries(
+                                      actions.map((action) => [
+                                        action,
+                                        !allSelected,
+                                      ]),
+                                    ),
+                                  });
+                              }}
+                            >
+                              {allSelected ? d.deselect : d.selectAll}
+                            </Button>
+                          </TableCell>
+                        </TableRow>
+                      );
                     })}
                   </Fragment>
                 );

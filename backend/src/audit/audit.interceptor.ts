@@ -1,18 +1,26 @@
-import { CallHandler, ExecutionContext, Injectable, NestInterceptor } from '@nestjs/common';
+import {
+  CallHandler,
+  ExecutionContext,
+  Injectable,
+  NestInterceptor,
+} from '@nestjs/common';
 import { AuditSource, AuditStatus } from '@prisma/client';
 import { Observable, catchError, tap, throwError } from 'rxjs';
 import { AuditService, extractClientIp } from './audit.service';
 
 const WRITE_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
 
-function deriveActionAndResource(method: string, path: string): {
+function deriveActionAndResource(
+  method: string,
+  path: string,
+): {
   action: string;
   resourceType: string;
 } {
   const segments = path
     .split('/')
     .filter(Boolean)
-    .filter(seg => seg !== 'admin');
+    .filter((seg) => seg !== 'admin');
 
   const rawEntity = segments[0] || 'system';
   const subAction = segments[2];
@@ -74,9 +82,14 @@ export class AuditInterceptor implements NestInterceptor {
     }
 
     const { action, resourceType } = deriveActionAndResource(method, path);
+    const hasDomainAudit = /^\/admin\/courses\/[^/]+\/homework(?:\/|$)/.test(
+      path,
+    );
     const ipAddress = extractClientIp(req);
-    const actor = req.user as { id?: string; email?: string; username?: string } | undefined;
-    const reqResourceId = typeof req.params?.id === 'string' ? req.params.id : null;
+    const actor = req.user as
+      { id?: string; email?: string; username?: string } | undefined;
+    const reqResourceId =
+      typeof req.params?.id === 'string' ? req.params.id : null;
     const reqResourceName =
       typeof req.body?.title === 'string'
         ? req.body.title
@@ -87,7 +100,8 @@ export class AuditInterceptor implements NestInterceptor {
             : null;
 
     return next.handle().pipe(
-      tap(responseBody => {
+      tap((responseBody) => {
+        if (hasDomainAudit) return;
         const res = responseBody as
           | { id?: string; title?: string; username?: string; name?: string }
           | undefined;
@@ -97,7 +111,8 @@ export class AuditInterceptor implements NestInterceptor {
           action,
           resourceType,
           resourceId: res?.id || reqResourceId,
-          resourceName: res?.title || res?.username || res?.name || reqResourceName,
+          resourceName:
+            res?.title || res?.username || res?.name || reqResourceName,
           source: actor ? AuditSource.HTTP : AuditSource.ANONYMOUS,
           httpMethod: method,
           path,
@@ -105,9 +120,13 @@ export class AuditInterceptor implements NestInterceptor {
           status: AuditStatus.SUCCESS,
         });
       }),
-      catchError(error => {
+      catchError((error) => {
         const message =
-          error instanceof Error ? error.message : typeof error === 'string' ? error : 'Request failed';
+          error instanceof Error
+            ? error.message
+            : typeof error === 'string'
+              ? error
+              : 'Request failed';
         void this.auditService.record({
           actorId: actor?.id,
           actorEmail: actor?.email || actor?.username || null,

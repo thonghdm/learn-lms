@@ -48,10 +48,10 @@ import { LeaveDateService } from './enterprise-users/leave-date.service';
 import { TagsController } from './tags/tags.controller';
 import { TagsService } from './tags/tags.service';
 import { MediaStorageModule } from '../media-storage/media-storage.module';
+import { MediaFilesModule } from './media/media-files.module';
 import { MediaController } from './media/media.controller';
 import { MediaAssetsController } from './media/media-assets.controller';
 import { MediaService } from './media/media.service';
-import { MediaFilesService } from './media/media-files.service';
 import { MediaFoldersService } from './media/media-folders.service';
 import { MediaCleanupWorker } from './media/media-cleanup.worker';
 
@@ -60,6 +60,7 @@ import { MediaCleanupWorker } from './media/media-cleanup.worker';
     PrismaModule,
     AuthModule,
     MediaStorageModule,
+    MediaFilesModule,
     AssessmentsModule,
     AiModule,
   ],
@@ -111,7 +112,6 @@ import { MediaCleanupWorker } from './media/media-cleanup.worker';
     LeaveDateService,
     TagsService,
     MediaService,
-    MediaFilesService,
     MediaFoldersService,
     MediaCleanupWorker,
   ],

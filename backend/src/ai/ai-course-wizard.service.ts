@@ -4,6 +4,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
+import { createLegacyDefaultHomeworkAssignment } from '../homework/homework-default';
 import { RbacService } from '../rbac/rbac.service';
 import { MediaFilesService } from '../admin/media/media-files.service';
 import { AiJsonService } from './ai-json.service';
@@ -216,6 +217,7 @@ export class AiCourseWizardService {
           },
         },
       });
+      await createLegacyDefaultHomeworkAssignment(db, course);
       await db.aiUsageLog.updateMany({
         where: { id: { in: ids }, userId: actorId, courseId: null },
         data: { courseId: course.id },

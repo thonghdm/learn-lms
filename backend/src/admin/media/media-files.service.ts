@@ -148,8 +148,8 @@ export class MediaFilesService {
       if (!(error instanceof NotFoundException)) throw error;
     }
   }
-  signedUrl(key: string) {
-    return this.b2.signGetObject(key, 3600);
+  signedUrl(key: string, expiresInSeconds = 3600) {
+    return this.b2.signGetObject(key, expiresInSeconds);
   }
   async readUtf8Text(file: StoredAssetFile, maxChars: number): Promise<string> {
     // Read at most four UTF-8 bytes per requested character, even for large objects.

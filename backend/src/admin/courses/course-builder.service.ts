@@ -12,11 +12,7 @@ import {
   contentSnapshot,
   json,
 } from './course-builder.helpers';
-import {
-  CreateChapterDto,
-  HomeworkDto,
-  UpdateChapterDto,
-} from './course-builder.dto';
+import { CreateChapterDto, UpdateChapterDto } from './course-builder.dto';
 @Injectable()
 export class CourseBuilderService {
   constructor(
@@ -192,30 +188,6 @@ export class CourseBuilderService {
           },
         });
       return { vectorizedCount, totalTokens, points };
-    });
-  }
-  homework(id: string, dto: HomeworkDto) {
-    return this.rbac.mutate(async (db) => {
-      await academicCourse(db, id);
-      if (
-        dto.homeworkGraderIds &&
-        (await db.user.count({
-          where: { id: { in: dto.homeworkGraderIds } },
-        })) !== dto.homeworkGraderIds.length
-      )
-        throw new BadRequestException('Invalid homeworkGraderIds');
-      return db.course.update({
-        where: { id },
-        data: {
-          ...dto,
-          homeworkDueAt:
-            dto.homeworkDueAt === undefined
-              ? undefined
-              : dto.homeworkDueAt
-                ? new Date(dto.homeworkDueAt)
-                : null,
-        },
-      });
     });
   }
   async usage(id: string) {

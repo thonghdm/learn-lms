@@ -17,6 +17,7 @@ import { AiModule } from './ai/ai.module';
 import { AuditModule } from './audit/audit.module';
 import { AuditInterceptor } from './audit/audit.interceptor';
 import { MediaStorageModule } from './media-storage/media-storage.module';
+import { HomeworkModule } from './homework/homework.module';
 
 @Module({
   imports: [
@@ -33,6 +34,7 @@ import { MediaStorageModule } from './media-storage/media-storage.module';
     EnrollmentsModule,
     ProgressModule,
     AdminModule,
+    HomeworkModule,
     AiModule,
     MediaStorageModule,
   ],

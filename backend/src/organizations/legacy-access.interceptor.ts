@@ -33,8 +33,10 @@ export class LegacyAccessInterceptor implements NestInterceptor {
         );
       }
     }
+    const homeworkRoute = /^\/courses\/[^/]+\/homework(?:\/|$)/.test(path);
     const learning =
-      /^\/(?:courses|lessons|enrollments|progress)(?:\/|$)/.test(path) ||
+      (!homeworkRoute &&
+        /^\/(?:courses|lessons|enrollments|progress)(?:\/|$)/.test(path)) ||
       /^\/admin\/(?:courses|lessons)(?:\/|$)/.test(path);
     if (learning) {
       const isAdminLearningRoute = /^\/admin\/(?:courses|lessons)(?:\/|$)/.test(
@@ -162,6 +164,11 @@ export class LegacyAccessInterceptor implements NestInterceptor {
         req.body.progress = total ? (complete / total) * 100 : 0;
       }
     }
+    if (
+      homeworkRoute ||
+      /^\/admin\/courses\/[^/]+\/homework(?:\/|$)/.test(path)
+    )
+      return next.handle();
     // Legacy APIs must never expose assessment answer keys, including nested courses.
     const redact = (value: any): any => {
       if (Array.isArray(value)) return value.map(redact);

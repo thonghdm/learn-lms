@@ -27,6 +27,7 @@ import { SafeRichText } from '@/components/ui/safe-rich-text';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { enrollInCourse, checkEnrollmentStatus } from '@/lib/api';
 import { CourseCover } from '@/components/courses/course-cover';
+import { CourseHomeworkPanel } from '@/components/courses/CourseHomeworkPanel';
 
 interface Lesson {
   id: string;
@@ -289,6 +290,7 @@ export default function CourseDetailContent({ course }: { course: Course }) {
           </div>
         </aside>
       </div>
+      {isEnrolled && session ? <CourseHomeworkPanel courseId={course.id} token={session.user.accessToken} /> : null}
     </div>
   );
 }

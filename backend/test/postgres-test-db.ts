@@ -6,7 +6,7 @@ import { PrismaService } from '../src/prisma/prisma.service';
 
 const BACKEND_ROOT = resolve(__dirname, '..');
 
-function resolveBaseDatabaseUrl(): string {
+export function resolveBaseDatabaseUrl(): string {
   if (!process.env.TEST_DATABASE_URL && !process.env.DATABASE_URL) {
     dotenv.config({ path: resolve(BACKEND_ROOT, '.env') });
   }

@@ -58,7 +58,9 @@ export class AuditService {
           path: input.path || null,
           ipAddress: input.ipAddress || null,
           status: input.status ?? AuditStatus.SUCCESS,
-          errorMessage: input.errorMessage ? input.errorMessage.slice(0, 1000) : null,
+          errorMessage: input.errorMessage
+            ? input.errorMessage.slice(0, 1000)
+            : null,
           metadataJson: input.metadataJson,
         },
       });
@@ -69,6 +71,31 @@ export class AuditService {
         }`,
       );
     }
+  }
+
+  async recordInTransaction(
+    db: Prisma.TransactionClient,
+    input: AuditRecordInput,
+  ): Promise<void> {
+    await db.auditLog.create({
+      data: {
+        actorId: input.actorId || null,
+        actorEmail: input.actorEmail || null,
+        action: input.action,
+        resourceType: input.resourceType,
+        resourceId: input.resourceId || null,
+        resourceName: input.resourceName || null,
+        source: input.source ?? AuditSource.HTTP,
+        httpMethod: input.httpMethod || null,
+        path: input.path || null,
+        ipAddress: input.ipAddress || null,
+        status: input.status ?? AuditStatus.SUCCESS,
+        errorMessage: input.errorMessage
+          ? input.errorMessage.slice(0, 1000)
+          : null,
+        metadataJson: input.metadataJson,
+      },
+    });
   }
 
   private buildWhere(query: AuditLogsQueryDto): Prisma.AuditLogWhereInput {
@@ -107,10 +134,16 @@ export class AuditService {
       where.actorEmail = { contains: query.actorEmail, mode: 'insensitive' };
     }
     if (query.resourceType) {
-      where.resourceType = { contains: query.resourceType, mode: 'insensitive' };
+      where.resourceType = {
+        contains: query.resourceType,
+        mode: 'insensitive',
+      };
     }
     if (query.resourceName) {
-      where.resourceName = { contains: query.resourceName, mode: 'insensitive' };
+      where.resourceName = {
+        contains: query.resourceName,
+        mode: 'insensitive',
+      };
     }
     if (query.search) {
       where.OR = [
@@ -155,7 +188,7 @@ export class AuditService {
         total,
         totalPages: Math.max(1, Math.ceil(total / pageSize)),
       },
-      distinctActions: actions.map(row => row.action),
+      distinctActions: actions.map((row) => row.action),
     };
   }
 
@@ -181,7 +214,7 @@ export class AuditService {
     ];
     const lines = [
       header.map(csvCell).join(','),
-      ...rows.map(r =>
+      ...rows.map((r) =>
         [
           r.createdAt.toISOString(),
           r.actorEmail || '',

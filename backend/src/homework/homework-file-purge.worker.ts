@@ -1,0 +1,133 @@
+import {
+  Injectable,
+  Logger,
+  OnModuleDestroy,
+  OnModuleInit,
+} from '@nestjs/common';
+import { MediaFilesService } from '../admin/media/media-files.service';
+import { PrismaService } from '../prisma/prisma.service';
+
+const CLAIM_LEASE_MS = 5 * 60 * 1000;
+const MAX_RETRY_DELAY_MS = 24 * 60 * 60 * 1000;
+
+@Injectable()
+export class HomeworkFilePurgeWorker implements OnModuleInit, OnModuleDestroy {
+  private timer?: NodeJS.Timeout;
+  private running = false;
+  private readonly logger = new Logger(HomeworkFilePurgeWorker.name);
+
+  constructor(
+    private readonly db: PrismaService,
+    private readonly media: MediaFilesService,
+  ) {}
+
+  onModuleInit() {
+    if (process.env.HOMEWORK_FILE_PURGE_WORKER_ENABLED === 'false') return;
+    this.timer = setInterval(
+      () =>
+        void this.processPending().catch(() =>
+          this.logger.error('Homework file purge worker failed'),
+        ),
+      60_000,
+    );
+    this.timer.unref();
+  }
+
+  onModuleDestroy() {
+    if (this.timer) clearInterval(this.timer);
+  }
+
+  async processPending(now = new Date()) {
+    if (this.running) return { deleted: 0, failed: 0 };
+    this.running = true;
+    const result = { deleted: 0, failed: 0 };
+    try {
+      const jobs = await this.db.homeworkFileDeletion.findMany({
+        where: {
+          status: { in: ['PENDING', 'FAILED', 'PROCESSING'] },
+          nextAttemptAt: { lte: now },
+        },
+        orderBy: [{ nextAttemptAt: 'asc' }, { createdAt: 'asc' }],
+        take: 25,
+      });
+
+      for (const job of jobs) {
+        const claimed = await this.db.homeworkFileDeletion.updateMany({
+          where: {
+            id: job.id,
+            status: { in: ['PENDING', 'FAILED', 'PROCESSING'] },
+            nextAttemptAt: { lte: now },
+          },
+          data: {
+            status: 'PROCESSING',
+            attempts: { increment: 1 },
+            nextAttemptAt: new Date(now.getTime() + CLAIM_LEASE_MS),
+          },
+        });
+        if (claimed.count !== 1) continue;
+
+        try {
+          await this.media.remove({
+            storageDriver: job.storageDriver,
+            storageKey: job.storageKey,
+          });
+          await this.db.$transaction(async (tx) => {
+            await tx.homeworkFileDeletion.update({
+              where: { id: job.id },
+              data: {
+                status: 'COMPLETED',
+                lastError: null,
+                completedAt: now,
+              },
+            });
+            if (job.ownerType === 'HomeworkSubmission') {
+              const outstanding = await tx.homeworkFileDeletion.count({
+                where: {
+                  ownerType: job.ownerType,
+                  ownerId: job.ownerId,
+                  status: { not: 'COMPLETED' },
+                },
+              });
+              if (outstanding === 0)
+                await tx.homeworkSubmission.deleteMany({
+                  where: { id: job.ownerId },
+                });
+            } else if (job.ownerType === 'HomeworkAssignmentAttachment') {
+              const outstanding = await tx.homeworkFileDeletion.count({
+                where: {
+                  ownerType: job.ownerType,
+                  ownerId: job.ownerId,
+                  status: { not: 'COMPLETED' },
+                },
+              });
+              if (outstanding === 0)
+                await tx.homeworkAssignmentAttachment.deleteMany({
+                  where: { id: job.ownerId },
+                });
+            }
+          });
+          result.deleted++;
+        } catch {
+          const attempts = job.attempts + 1;
+          const delay = Math.min(
+            60_000 * 2 ** Math.min(attempts - 1, 10),
+            MAX_RETRY_DELAY_MS,
+          );
+          await this.db.homeworkFileDeletion.updateMany({
+            where: { id: job.id, status: 'PROCESSING' },
+            data: {
+              status: 'FAILED',
+              lastError: 'Storage deletion failed',
+              nextAttemptAt: new Date(now.getTime() + delay),
+            },
+          });
+          this.logger.error(`Homework file purge failed for job ${job.id}`);
+          result.failed++;
+        }
+      }
+      return result;
+    } finally {
+      this.running = false;
+    }
+  }
+}
