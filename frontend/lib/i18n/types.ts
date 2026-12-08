@@ -391,9 +391,18 @@ export interface RolesMessages {
   codePlaceholder: string;
   codeHint: string;
   unknownModuleDescription: string;
-  groups: Record<import("@/lib/admin-role-permissions").PermissionGroup, string>;
-  presets: Record<import("@/lib/admin-role-permissions").PermissionPreset, string>;
-  moduleDescriptions: Record<import("@/types/admin-org-rbac").RbacModule, string>;
+  groups: Record<
+    import("@/lib/admin-role-permissions").PermissionGroup,
+    string
+  >;
+  presets: Record<
+    import("@/lib/admin-role-permissions").PermissionPreset,
+    string
+  >;
+  moduleDescriptions: Record<
+    import("@/types/admin-org-rbac").RbacModule,
+    string
+  >;
   title: string;
   description: string;
   add: string;
@@ -630,8 +639,10 @@ export interface Messages {
     headline: (users: number, units: number) => string;
   };
   siteSettings: SiteSettingsMessages;
+  learningUi: LearningUiMessages;
   notificationSettings: NotificationSettingsMessages;
   certificatesAdmin: CertificatesAdminMessages;
+  certificateStudio: CertificateStudioMessages;
   announcementsAdmin: AnnouncementsAdminMessages;
   assessments: AssessmentsMessages;
   aiWizard: AiWizardMessages;
@@ -1733,6 +1744,32 @@ export interface AssessmentsMessages {
 }
 
 export interface SiteSettingsMessages {
+  appliesImmediately: string;
+  unsaved: string;
+  siteNameHint: string;
+  subdomainHint: string;
+  changeSubdomain: string;
+  showLogoHint: string;
+  logoHint: string;
+  coverHint: string;
+  watermarkImageHint: string;
+  chooseImage: string;
+  imageUrl: string;
+  enabled: string;
+  disabled: string;
+  protecting: string;
+  seconds: string;
+  minutes: (value: number) => string;
+  invalidIdle: string;
+  defaultTabLabel: string;
+  defaultTabHint: string;
+  programs: string;
+  courses: string;
+  refreshFailed: string;
+  previewStage: string;
+  watermarkContentHint: string;
+  imageEmpty: string;
+  textCounter: (count: number, limit: number) => string;
   eyebrow: string;
   title: string;
   description: string;
@@ -1787,6 +1824,65 @@ export interface SiteSettingsMessages {
   previewContentSubtitle: string;
 }
 
+export interface LearningUiMessages {
+  navMain: string;
+  dashboard: string;
+  organizations: string;
+  browse: string;
+  profile: string;
+  signOut: string;
+  signIn: string;
+  getStarted: string;
+  openMenu: string;
+  closeMenu: string;
+  welcome: string;
+  signInDescription: string;
+  noAccount: string;
+  createAccount: string;
+  signInFailed: string;
+  username: string;
+  password: string;
+  usernamePlaceholder: string;
+  usernameInvalid: string;
+  passwordInvalid: string;
+  credentialsInvalid: string;
+  connectionFailed: string;
+  signedIn: string;
+  signingIn: string;
+  checkingSession: string;
+  showPassword: string;
+  hidePassword: string;
+  optional: string;
+  enrollmentRequired: string;
+  lessonSaved: string;
+  progressFailed: string;
+  loadingLesson: string;
+  lessonLoadFailed: string;
+  lessonLoadHint: string;
+  backToCourse: string;
+  lessonNotFound: string;
+  lessonNotFoundHint: string;
+  completed: string;
+  noVideo: string;
+  noVideoHint: string;
+  aboutLesson: string;
+  markComplete: string;
+  nextLesson: string;
+  certificate: string;
+  courseProgress: string;
+  lessonPosition: (index: number, total: number) => string;
+  progressLabel: (value: number) => string;
+  lessonsCount: (done: number, total: number) => string;
+  lessonNumber: (index: number) => string;
+  watchedMinutes: (minutes: number) => string;
+  videoTitle: (title: string) => string;
+  idleTitle: string;
+  idleDescription: string;
+  resumeVideo: string;
+  fullscreen: string;
+  playerFailed: string;
+}
+
 export interface NotificationSettingsMessages {
   eyebrow: string;
   title: string;
@@ -1813,6 +1909,127 @@ export interface NotificationSettingsMessages {
   emailsHint: (count: number, max: number) => string;
   emailDuplicate: string;
   emailLimitReached: (max: number) => string;
+}
+
+export interface CertificateStudioMessages {
+  design: string;
+  preview: string;
+  duplicate: string;
+  copyName: string;
+  back: string;
+  nameVi: string;
+  validity: string;
+  noExpiry: string;
+  customMonths: string;
+  undo: string;
+  redo: string;
+  background: string;
+  backgroundHint: string;
+  printPreview: string;
+  print: string;
+  saveLayout: string;
+  dirty: string;
+  starters: string;
+  replaceTitle: string;
+  replaceHint: string;
+  border: string;
+  addField: string;
+  addText: string;
+  addImage: string;
+  newText: string;
+  canvas: string;
+  canvasHint: string;
+  inspector: string;
+  selectHint: string;
+  layers: string;
+  text: string;
+  fontSize: string;
+  fontFamily: string;
+  bold: string;
+  italic: string;
+  color: string;
+  rotation: string;
+  opacity: string;
+  keepAspect: string;
+  changeImage: string;
+  centerHorizontal: string;
+  centerVertical: string;
+  bringFront: string;
+  sendBack: string;
+  duplicateElement: string;
+  lock: string;
+  unlock: string;
+  hide: string;
+  show: string;
+  rotateHandle: string;
+  resizeHandle: string;
+  emptyLayers: string;
+  leaveTitle: string;
+  leaveHint: string;
+  unavailable: string;
+  pendingPreview: string;
+  printHint: string;
+  surveyPreview: string;
+  surveyPresets: string;
+  options: string;
+  addOption: string;
+  removeOption: string;
+  optionsRequired: string;
+  questionsRequired: string;
+  duplicateQuestion: string;
+  surveyAnswer: string;
+  surveyReplace: string;
+  maxElements: string;
+  positionX: string;
+  positionY: string;
+  width: string;
+  height: string;
+  enabled: string;
+  disabled: string;
+  fieldNames: Record<
+    | "studentName"
+    | "employeeCode"
+    | "orgUnitName"
+    | "courseTitle"
+    | "courseHours"
+    | "issuedDate"
+    | "expiryDate"
+    | "certificateCode",
+    string
+  >;
+  elementTypes: Record<"field" | "text" | "image", string>;
+  starterNames: Record<"classic" | "modern" | "internal", string>;
+  borderNames: Record<"none" | "classic" | "modern", string>;
+  fonts: Record<"sans" | "serif" | "mono", string>;
+  alignments: Record<"left" | "center" | "right", string>;
+  colorNames: Record<
+    "black" | "gray" | "navy" | "gold" | "red" | "white",
+    string
+  >;
+  sampleValues: Record<
+    | "studentName"
+    | "employeeCode"
+    | "orgUnitName"
+    | "courseTitle"
+    | "courseHours"
+    | "issuedDate"
+    | "expiryDate"
+    | "certificateCode",
+    string
+  >;
+  starterCopy: Record<
+    "title" | "awardedTo" | "completion" | "signature" | "internal",
+    string
+  >;
+  surveyPresetNames: Record<"afterCourse" | "instructor" | "quick", string>;
+  surveyPresetQuestions: Record<
+    "afterCourse" | "instructor" | "quick",
+    string[]
+  >;
+  optionSamples: string[];
+  months: (count: number) => string;
+  newOption: (count: number) => string;
+  scoreLabel: (prompt: string, value: number) => string;
 }
 
 export interface CertificatesAdminMessages {

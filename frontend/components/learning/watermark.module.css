@@ -1,0 +1,6 @@
+.layer {
+  --content-watermark-ink: #ffffff;
+  --content-watermark-shadow: #00000080;
+  color: var(--content-watermark-ink);
+  text-shadow: 0 1px 3px var(--content-watermark-shadow);
+}

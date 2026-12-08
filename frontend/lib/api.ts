@@ -1,5 +1,7 @@
 import axios from 'axios';
-import { getSession } from 'next-auth/react';
+import { getSession, signOut } from 'next-auth/react';
+
+let signingOutOn401 = false;
 
 // Use a fixed API URL for debugging - change back to process.env.NEXT_PUBLIC_API_URL later
 const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001';
@@ -37,6 +39,9 @@ api.interceptors.request.use(
 api.interceptors.response.use(
   (response) => response,
   (error) => {
+    if (axios.isCancel(error) || error.code === 'ERR_CANCELED') {
+      return Promise.reject(error);
+    }
     if (error.code === 'ECONNABORTED') {
       console.error(
         'Request timeout - the server took too long to respond:',
@@ -53,12 +58,18 @@ api.interceptors.response.use(
         }`
       );
 
-      // Handle 401 Unauthorized errors
-      if (error.response.status === 401) {
-        // If we're in a browser environment, redirect to login
-        if (typeof window !== 'undefined') {
-          window.location.href = '/auth/signin';
-        }
+      // Handle 401 Unauthorized errors: clear the stale NextAuth session before
+      // navigating to /auth/signin so SignInPage does not bounce back to /dashboard.
+      if (
+        error.response.status === 401 &&
+        typeof window !== 'undefined' &&
+        !signingOutOn401 &&
+        !window.location.pathname.startsWith('/auth/signin')
+      ) {
+        signingOutOn401 = true;
+        localStorage.removeItem('authToken');
+        delete api.defaults.headers.common['Authorization'];
+        void signOut({ callbackUrl: '/auth/signin' });
       }
     } else if (error.request) {
       // The request was made but no response was received

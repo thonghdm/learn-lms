@@ -1,8 +1,5 @@
 import type { MultiLangValue } from "@/components/admin/shared/MultiLangInput";
-import type {
-  PageResponse,
-  PersonSummary,
-} from "./admin-course-builder";
+import type { PageResponse, PersonSummary } from "./admin-course-builder";
 
 export type WatermarkStyle = "DIAGONAL_TILE" | "CENTER" | "IMAGE";
 export type WatermarkOpacity = "LIGHT" | "MEDIUM" | "DARK";
@@ -55,6 +52,7 @@ export interface SiteSettings {
   defaultCourseCoverUrl: string | null;
   defaultProgramCoverUrl: string | null;
   mbtiEnabled: boolean;
+  myCoursesDefaultTab: "PROGRAMS" | "COURSES";
   videoIdleTimeoutSeconds: number;
   watermarkEnabled: boolean;
   watermarkStyle: WatermarkStyle;
@@ -74,6 +72,7 @@ export interface SiteSettingsPayload {
   defaultCourseCoverUrl: string | null;
   defaultProgramCoverUrl: string | null;
   mbtiEnabled: boolean;
+  myCoursesDefaultTab: "PROGRAMS" | "COURSES";
   videoIdleTimeoutSeconds: number;
   watermarkEnabled: boolean;
   watermarkStyle: WatermarkStyle;
@@ -82,6 +81,11 @@ export interface SiteSettingsPayload {
   watermarkCustomText: string | null;
   watermarkImageUrl: string | null;
 }
+
+export type PublicSiteSettings = Omit<
+  SiteSettings,
+  "id" | "updatedAt" | "autoIssueCertificates"
+>;
 
 export interface NotificationSettings {
   id: string;
@@ -144,12 +148,23 @@ export interface CertificateTemplatePayload {
   configJson?: Record<string, unknown>;
 }
 
-export type SurveyQuestionType = "RATING" | "TEXT" | "CHOICE";
+export type SurveyQuestionType =
+  | "RATING"
+  | "TEXT"
+  | "CHOICE"
+  | "SINGLE_CHOICE"
+  | "MULTIPLE_CHOICE"
+  | "SCALE"
+  | "NPS";
 
 export const SURVEY_QUESTION_TYPES: readonly SurveyQuestionType[] = [
   "RATING",
   "TEXT",
   "CHOICE",
+  "SINGLE_CHOICE",
+  "MULTIPLE_CHOICE",
+  "SCALE",
+  "NPS",
 ];
 
 export interface SurveyQuestionItem {
@@ -157,6 +172,7 @@ export interface SurveyQuestionItem {
   prompt: string;
   type: SurveyQuestionType;
   required: boolean;
+  options?: string[];
 }
 
 export interface SurveyTemplate {
@@ -190,7 +206,24 @@ export interface CertificateApprovalItem {
 }
 
 export type CertificateApprovalsResponse =
-  PageResponse<CertificateApprovalItem>;
+  PageResponse<CertificateApprovalItem> & {
+    counts: Record<CertificateApprovalStatus, number>;
+  };
+
+export interface CertificatePreviewResponse {
+  template: CertificateTemplate | null;
+  approvalStatus: CertificateApprovalStatus;
+  values: {
+    studentName: string;
+    employeeCode: string | null;
+    orgUnitNameI18n: MultiLangValue | null;
+    courseTitle: string;
+    courseHours: number | null;
+    issuedAt: string | null;
+    expiresAt: string | null;
+    certificateCode: string;
+  };
+}
 
 export interface AnnouncementItem {
   id: string;

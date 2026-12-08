@@ -1,0 +1,72 @@
+.paper {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 297 / 210;
+  overflow: hidden;
+  container-type: inline-size;
+  isolation: isolate;
+  background: #ffffff;
+  color: #172554;
+  print-color-adjust: exact;
+  -webkit-print-color-adjust: exact;
+}
+.classic {
+  position: absolute;
+  inset: 4%;
+  border: 0.6cqw double #b18a35;
+  box-shadow:
+    inset 0 0 0 0.18cqw #ffffff,
+    inset 0 0 0 0.24cqw #d6bc79;
+  pointer-events: none;
+}
+.modern {
+  position: absolute;
+  inset: 0;
+  border-inline-start: 4cqw solid #1d4ed8;
+  pointer-events: none;
+}
+.modern::after {
+  content: "";
+  position: absolute;
+  inset: 5% 5% 5% 2%;
+  border-bottom: 0.15cqw solid #cbd5e1;
+}
+.printRoot {
+  display: none;
+}
+.dynamic {
+  --studio-dynamic-text: #6d28d9;
+  color: var(--studio-dynamic-text);
+  background: color-mix(in srgb, #8b5cf6 12%, transparent);
+}
+:global(.dark) .dynamic {
+  --studio-dynamic-text: #c4b5fd;
+}
+@media print {
+  @page {
+    size: A4 landscape;
+    margin: 0;
+  }
+  :global(body):has(.printRoot) {
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+  :global(body):has(.printRoot) > :not(.printRoot) {
+    display: none !important;
+  }
+  .printRoot {
+    display: block !important;
+    position: fixed;
+    inset: 0;
+    width: 297mm;
+    height: 210mm;
+    margin: 0;
+    padding: 0;
+    break-inside: avoid;
+  }
+  .printRoot .paper {
+    width: 297mm;
+    height: 210mm;
+    aspect-ratio: auto;
+  }
+}

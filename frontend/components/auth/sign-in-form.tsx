@@ -1,28 +1,26 @@
-'use client';
+"use client";
 
-import { useState } from 'react';
-import { useForm } from 'react-hook-form';
-import { zodResolver } from '@hookform/resolvers/zod';
-import * as z from 'zod';
-import { signIn } from 'next-auth/react';
-import Link from 'next/link';
-import { AlertCircle } from 'lucide-react';
-import { toast } from 'sonner';
-import { Button } from '@/components/ui/button';
-import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
-import { Spinner } from '@/components/ui/spinner';
-import { AuthCard, AuthField } from '@/components/auth/auth-field';
-
-const formSchema = z.object({
-  username: z.string().min(3, {
-    message: 'Username must be at least 3 characters.',
-  }),
-  password: z.string().min(6, {
-    message: 'Password must be at least 6 characters.',
-  }),
-});
+import { useState } from "react";
+import { useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+import * as z from "zod";
+import { signIn } from "next-auth/react";
+import Link from "next/link";
+import { AlertCircle } from "lucide-react";
+import { toast } from "sonner";
+import { Button } from "@/components/ui/button";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { Spinner } from "@/components/ui/spinner";
+import { AuthCard, AuthField } from "@/components/auth/auth-field";
+import { useLocale } from "@/lib/i18n/use-locale";
 
 export function SignInForm() {
+  const { t } = useLocale();
+  const d = t.learningUi;
+  const formSchema = z.object({
+    username: z.string().min(3, { message: d.usernameInvalid }),
+    password: z.string().min(6, { message: d.passwordInvalid }),
+  });
   const [isLoading, setIsLoading] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
 
@@ -39,21 +37,21 @@ export function SignInForm() {
     setFormError(null);
 
     try {
-      const response = await signIn('credentials', {
+      const response = await signIn("credentials", {
         username: data.username,
         password: data.password,
         redirect: false,
       });
 
       if (response?.error) {
-        setFormError('That username and password combination didn’t match an account. Check both fields and try again.');
+        setFormError(d.credentialsInvalid);
       } else {
         // The sign-in page redirects once the session updates.
-        toast.success('You have successfully signed in.');
+        toast.success(d.signedIn);
       }
     } catch (error) {
-      console.error('Sign in error:', error);
-      setFormError('We couldn’t reach the server. Check your connection and try again in a moment.');
+      console.error("Sign in error:", error);
+      setFormError(d.connectionFailed);
     } finally {
       setIsLoading(false);
     }
@@ -61,47 +59,52 @@ export function SignInForm() {
 
   return (
     <AuthCard
-      eyebrow='Welcome back'
-      title='Sign in'
-      description='Enter your credentials to pick up where you left off.'
+      eyebrow={d.welcome}
+      title={d.signIn}
+      description={d.signInDescription}
       footer={
         <>
-          Don&apos;t have an account?{' '}
-          <Link href='/auth/signup' className='link'>
-            Create one
+          {d.noAccount}{" "}
+          <Link href="/auth/signup" className="link">
+            {d.createAccount}
           </Link>
         </>
       }
     >
       {formError ? (
-        <Alert variant='destructive'>
-          <AlertCircle aria-hidden='true' />
-          <AlertTitle>Sign in failed</AlertTitle>
+        <Alert variant="destructive">
+          <AlertCircle aria-hidden="true" />
+          <AlertTitle>{d.signInFailed}</AlertTitle>
           <AlertDescription>{formError}</AlertDescription>
         </Alert>
       ) : null}
-      <form onSubmit={handleSubmit(onSubmit)} className='space-y-4' noValidate aria-busy={isLoading}>
+      <form
+        onSubmit={handleSubmit(onSubmit)}
+        className="space-y-4"
+        noValidate
+        aria-busy={isLoading}
+      >
         <AuthField
-          id='username'
-          label='Username'
-          placeholder='your.username'
-          autoComplete='username'
-          autoCapitalize='none'
+          id="username"
+          label={d.username}
+          placeholder={d.usernamePlaceholder}
+          autoComplete="username"
+          autoCapitalize="none"
           spellCheck={false}
           error={errors.username?.message}
-          {...register('username')}
+          {...register("username")}
         />
         <AuthField
-          id='password'
-          label='Password'
-          type='password'
-          autoComplete='current-password'
+          id="password"
+          label={d.password}
+          type="password"
+          autoComplete="current-password"
           error={errors.password?.message}
-          {...register('password')}
+          {...register("password")}
         />
-        <Button type='submit' size='lg' className='w-full' disabled={isLoading}>
+        <Button type="submit" size="lg" className="w-full" disabled={isLoading}>
           {isLoading ? <Spinner /> : null}
-          {isLoading ? 'Signing in…' : 'Sign in'}
+          {isLoading ? d.signingIn : d.signIn}
         </Button>
       </form>
     </AuthCard>

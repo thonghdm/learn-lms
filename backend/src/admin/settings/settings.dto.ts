@@ -14,6 +14,7 @@ import {
   MaxLength,
   Min,
   ValidateIf,
+  ValidateBy,
 } from 'class-validator';
 import { WatermarkOpacity, WatermarkStyle } from '@prisma/client';
 export const supplied = (_: unknown, value: unknown) => value !== undefined;
@@ -33,10 +34,21 @@ export class SiteSettingsDto {
   @IsOptional() @IsString() @Matches(displayUrl) defaultProgramCoverUrl?:
     string | null;
   @ValidateIf(supplied) @IsBoolean() mbtiEnabled?: boolean;
+  @ValidateIf(supplied) @IsIn(['PROGRAMS', 'COURSES']) myCoursesDefaultTab?:
+    'PROGRAMS' | 'COURSES';
   @ValidateIf(supplied)
   @IsInt()
-  @Min(60)
+  @Min(0)
   @Max(7200)
+  @ValidateBy({
+    name: 'idleTimeoutRange',
+    validator: {
+      validate: (value: unknown) =>
+        typeof value === 'number' && (value === 0 || value >= 60),
+      defaultMessage: () =>
+        'videoIdleTimeoutSeconds must be 0 or between 60 and 7200',
+    },
+  })
   videoIdleTimeoutSeconds?: number;
   @ValidateIf(supplied) @IsBoolean() watermarkEnabled?: boolean;
   @ValidateIf(supplied) @IsEnum(WatermarkStyle) watermarkStyle?: WatermarkStyle;

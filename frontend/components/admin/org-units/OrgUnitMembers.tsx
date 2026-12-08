@@ -1,4 +1,5 @@
 "use client";
+import { useSiteSettings } from "@/lib/site-settings-context";
 import { ArrowRight, CalendarClock } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -36,6 +37,7 @@ export function OrgUnitMembers({
   onTransfer: (member: OrgUnitMember, unit: OrgUnit) => void;
 }) {
   const { t, intlTag } = useLocale();
+  const { settings } = useSiteSettings();
   const d = t.orgUnits;
   const resource = useAdminResource<OrgUnitMembersResponse>(
     `/admin/org-units/${unit.id}/members?revision=${revision}`,
@@ -69,7 +71,7 @@ export function OrgUnitMembers({
 
   return (
     <div className="space-y-2.5 border-s-2 border-primary/30 ps-3 sm:ps-4">
-      {data.mbtiEnabled ? (
+      {settings.mbtiEnabled && data.mbtiEnabled ? (
         <div className="flex flex-wrap items-center gap-2 rounded-xl border bg-card/80 px-3.5 py-2 text-xs">
           <span className="me-1 font-semibold text-foreground">
             {d.mbtiDistribution}
@@ -118,7 +120,7 @@ export function OrgUnitMembers({
                     <span className="font-medium text-foreground">
                       {userName(member)}
                     </span>
-                    {data.mbtiEnabled ? (
+                    {settings.mbtiEnabled && data.mbtiEnabled ? (
                       <Badge
                         variant="outline"
                         className={cn(

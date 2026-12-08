@@ -1,4 +1,5 @@
 'use client';
+import { useSiteSettings } from '@/lib/site-settings-context';
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -24,6 +25,7 @@ export function EnterpriseUserTable({
   onStatus: (user: EnterpriseUser) => void;
 }) {
   const { t, locale } = useLocale();
+  const { settings } = useSiteSettings();
   const c = t.common.admin,
     d = t.users;
   return (
@@ -31,7 +33,7 @@ export function EnterpriseUserTable({
       <Table>
         <TableHeader className='bg-muted/40'>
           <TableRow>
-            {[d.employeeCode, d.name, d.orgUnit, d.roles, d.mbtiType, c.status, c.actions].map(
+            {[d.employeeCode, d.name, d.orgUnit, d.roles, ...(settings.mbtiEnabled ? [d.mbtiType] : []), c.status, c.actions].map(
               label => (
                 <TableHead key={label}>{label}</TableHead>
               ),
@@ -69,9 +71,11 @@ export function EnterpriseUserTable({
                   ))}
                 </div>
               </TableCell>
+              {settings.mbtiEnabled ? (
               <TableCell>
                 <Badge variant='secondary'>{user.mbtiType || d.untested}</Badge>
               </TableCell>
+              ) : null}
               <TableCell>
                 <ActiveBadge active={user.active} />
               </TableCell>

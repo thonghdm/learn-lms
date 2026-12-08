@@ -18,7 +18,6 @@ export class CertificatesAdminService {
     const { page, pageSize, status, search } = query;
     const where: Prisma.CertificateWhereInput = {
       organizationId: 'default-academic',
-      ...(status && status !== 'ALL' ? { approvalStatus: status } : {}),
       ...(search?.trim()
         ? {
             OR: [
@@ -36,17 +35,64 @@ export class CertificatesAdminService {
           }
         : {}),
     };
-    const [items, total] = await this.db.$transaction([
+    const filtered = {
+      ...where,
+      ...(status && status !== 'ALL' ? { approvalStatus: status } : {}),
+    };
+    const [items, total, grouped] = await this.db.$transaction([
       this.db.certificate.findMany({
-        where,
+        where: filtered,
         include: { user: { select: userSummary } },
         skip: (page - 1) * pageSize,
         take: pageSize,
         orderBy: { id: 'asc' },
       }),
-      this.db.certificate.count({ where }),
+      this.db.certificate.count({ where: filtered }),
+      this.db.certificate.groupBy({
+        by: ['approvalStatus'],
+        where,
+        _count: { _all: true },
+      }),
     ]);
-    return { items, pagination: pagination(page, pageSize, total) };
+    const counts = { PENDING: 0, APPROVED: 0, REJECTED: 0 };
+    for (const group of grouped)
+      counts[group.approvalStatus] = group._count._all;
+    return { items, pagination: pagination(page, pageSize, total), counts };
+  }
+  async preview(id: string) {
+    const certificate = await this.db.certificate.findFirst({
+      where: { id, organizationId: 'default-academic' },
+      include: {
+        user: {
+          select: {
+            ...userSummary,
+            employeeCode: true,
+            orgUnit: { select: { nameI18n: true } },
+          },
+        },
+      },
+    });
+    if (!certificate) throw new NotFoundException('Certificate not found');
+    const template = await this.db.certificateTemplate.findFirst({
+      where: { isDefault: true, status: 'ACTIVE' },
+    });
+    return {
+      template,
+      approvalStatus: certificate.approvalStatus,
+      values: {
+        studentName:
+          [certificate.user.firstName, certificate.user.lastName]
+            .filter(Boolean)
+            .join(' ') || certificate.user.username,
+        employeeCode: certificate.user.employeeCode,
+        orgUnitNameI18n: certificate.user.orgUnit?.nameI18n ?? null,
+        courseTitle: certificate.courseTitle,
+        courseHours: null,
+        issuedAt: certificate.issuedAt,
+        expiresAt: certificate.expiresAt,
+        certificateCode: certificate.id,
+      },
+    };
   }
   review(
     id: string,

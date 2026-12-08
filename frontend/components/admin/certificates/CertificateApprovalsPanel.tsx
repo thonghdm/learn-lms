@@ -1,6 +1,6 @@
 "use client";
 import { useState } from "react";
-import { Check, X } from "lucide-react";
+import { Check, Eye, X } from "lucide-react";
 import { isAxiosError } from "axios";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
@@ -39,6 +39,7 @@ import {
   type CertificateApprovalItem,
   type CertificateApprovalsResponse,
 } from "@/types/admin-settings";
+import { ApprovalCertificatePreview } from "./ApprovalCertificatePreview";
 
 export function CertificateApprovalsPanel() {
   const { t, intlTag } = useLocale();
@@ -52,6 +53,7 @@ export function CertificateApprovalsPanel() {
   } | null>(null);
   const [reviewNote, setReviewNote] = useState("");
   const [busy, setBusy] = useState(false);
+  const [previewId, setPreviewId] = useState<string | null>(null);
 
   const params = new URLSearchParams({
     page: String(list.page),
@@ -96,6 +98,27 @@ export function CertificateApprovalsPanel() {
 
   return (
     <div className="space-y-4">
+      <div className="grid gap-3 sm:grid-cols-3">
+        {APPROVAL_STATUSES.map((value) => (
+          <button
+            key={value}
+            type="button"
+            aria-pressed={status === value}
+            onClick={() => {
+              setStatus(status === value ? "ALL" : value);
+              list.setPage(1);
+            }}
+            className={`space-y-2 rounded-xl border p-4 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring ${statusBadgeClass(value)} ${status === value ? "ring-2 ring-current" : ""}`}
+          >
+            <span className="block text-sm font-medium">
+              {a.statuses[value]}
+            </span>
+            <strong className="block text-2xl tabular-nums">
+              {(resource.data?.counts?.[value] ?? 0).toLocaleString(intlTag)}
+            </strong>
+          </button>
+        ))}
+      </div>
       <div className="flex flex-wrap items-center gap-3">
         <Input
           type="search"
@@ -124,7 +147,7 @@ export function CertificateApprovalsPanel() {
       </div>
 
       <EnterpriseState
-        loading={resource.loading}
+        loading={resource.loading && !resource.data}
         error={resource.error}
         empty={resource.data?.items.length === 0}
         retry={resource.reload}
@@ -183,6 +206,16 @@ export function CertificateApprovalsPanel() {
                           </p>
                         </TableCell>
                         <TableCell className="whitespace-nowrap text-right">
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            className="me-2"
+                            onClick={() => setPreviewId(item.id)}
+                          >
+                            <Eye aria-hidden />
+                            {t.certificateStudio.preview}
+                          </Button>
                           {item.approvalStatus === "PENDING" ? (
                             <div className="inline-flex items-center gap-1.5">
                               <Button
@@ -194,7 +227,10 @@ export function CertificateApprovalsPanel() {
                                   setReviewing({ item, action: "approve" });
                                 }}
                               >
-                                <Check aria-hidden="true" className="size-3.5" />
+                                <Check
+                                  aria-hidden="true"
+                                  className="size-3.5"
+                                />
                                 {a.approve}
                               </Button>
                               <Button
@@ -233,6 +269,12 @@ export function CertificateApprovalsPanel() {
         ) : null}
       </EnterpriseState>
 
+      {previewId ? (
+        <ApprovalCertificatePreview
+          id={previewId}
+          onClose={() => setPreviewId(null)}
+        />
+      ) : null}
       <Dialog
         open={reviewing !== null}
         onOpenChange={(open) => !open && !busy && setReviewing(null)}
@@ -243,9 +285,7 @@ export function CertificateApprovalsPanel() {
         >
           <DialogHeader>
             <DialogTitle>
-              {reviewing?.action === "approve"
-                ? a.approveTitle
-                : a.rejectTitle}
+              {reviewing?.action === "approve" ? a.approveTitle : a.rejectTitle}
             </DialogTitle>
             <DialogDescription>
               {reviewing

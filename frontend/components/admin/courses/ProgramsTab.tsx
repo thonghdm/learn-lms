@@ -28,6 +28,7 @@ import type {
   PageResponse,
 } from "@/types/admin-course-builder";
 import { ProgramForm } from "./ProgramForm";
+import { CourseCover } from "@/components/courses/course-cover";
 export function ProgramsTab() {
   const { t } = useLocale();
   const p = t.programs;
@@ -96,6 +97,7 @@ export function ProgramsTab() {
                   {resource.data.items.map((program) => (
                     <TableRow key={program.id}>
                       <TableCell>
+                        <CourseCover src={program.coverUrl} title={program.title} kind="program" className="mb-2 aspect-video w-28 rounded-lg" />
                         <button
                           className="text-left font-medium text-primary hover:underline"
                           onClick={() => setEditing(program)}

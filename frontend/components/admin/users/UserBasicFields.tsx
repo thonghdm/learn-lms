@@ -1,4 +1,5 @@
 'use client';
+import { useSiteSettings } from '@/lib/site-settings-context';
 import { Checkbox } from '@/components/ui/checkbox';
 import { AdminTextarea } from '@/components/admin/shared/AdminTextarea';
 import { EnterpriseSelect, TextField, ToggleField } from '@/components/admin/shared/EnterpriseUI';
@@ -19,6 +20,7 @@ export function UserBasicFields({
   roles: EnterpriseRole[];
 }) {
   const { locale, t } = useLocale();
+  const { settings } = useSiteSettings();
   const d = t.users,
     c = t.common.admin;
   const change = <K extends keyof UserDraft>(key: K, next: UserDraft[K]) =>
@@ -60,6 +62,7 @@ export function UserBasicFields({
             onChange={e => change(key, e.target.value)}
           />
         ))}
+        {settings.mbtiEnabled ? (
         <EnterpriseSelect
           label={d.mbtiType}
           value={value.mbtiType}
@@ -69,6 +72,7 @@ export function UserBasicFields({
             ...MBTI_TYPES.map(type => ({ value: type, label: type })),
           ]}
         />
+        ) : null}
       </div>
       <fieldset className='space-y-3'>
         <legend className='mb-2 text-sm font-medium'>{d.roles}</legend>

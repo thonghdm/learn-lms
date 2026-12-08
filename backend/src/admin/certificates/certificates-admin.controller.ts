@@ -47,6 +47,11 @@ export class CertificatesAdminController {
   ) {
     return this.service.list(dto);
   }
+  @Get('approvals/:id/preview')
+  @RequirePermission('certificate', 'view')
+  preview(@Param('id') id: string) {
+    return this.service.preview(id);
+  }
   @Post('approvals/:id/approve')
   @RequirePermission('certificate', 'create')
   approve(

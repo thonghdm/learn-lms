@@ -1,10 +1,12 @@
 'use client';
+import { useSiteSettings } from '@/lib/site-settings-context';
 import { Card, CardContent } from '@/components/ui/card';
 import { useLocale } from '@/lib/i18n/use-locale';
 import type { UsersResponse } from '@/types/admin-org-rbac';
 
 export function AccountStats({ quota, mbti }: Pick<UsersResponse, 'quota' | 'mbti'>) {
   const { t, intlTag } = useLocale();
+  const { settings } = useSiteSettings();
   const d = t.users;
   const format = (n: number) => n.toLocaleString(intlTag);
   const total = mbti.extrovertCount + mbti.introvertCount;
@@ -37,6 +39,7 @@ export function AccountStats({ quota, mbti }: Pick<UsersResponse, 'quota' | 'mbt
           </p>
         </CardContent>
       </Card>
+      {settings.mbtiEnabled ? (
       <Card>
         <CardContent className='space-y-3 p-5'>
           <h2 className='text-sm font-medium text-muted-foreground'>{d.mbti}</h2>
@@ -62,6 +65,7 @@ export function AccountStats({ quota, mbti }: Pick<UsersResponse, 'quota' | 'mbt
           </div>
         </CardContent>
       </Card>
+      ) : null}
     </div>
   );
 }

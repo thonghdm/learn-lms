@@ -758,6 +758,7 @@ model SiteSettings {
  defaultCourseCoverUrl String?
  defaultProgramCoverUrl String?
  mbtiEnabled Boolean @default(true)
+ myCoursesDefaultTab String @default("PROGRAMS")
  videoIdleTimeoutSeconds Int @default(900)
  watermarkEnabled Boolean @default(false)
  watermarkStyle WatermarkStyle @default(DIAGONAL_TILE)

@@ -15,6 +15,10 @@ import {
 } from './template.dto';
 
 type Kind = 'certificate' | 'survey';
+import {
+  validateCertificateConfig,
+  validateSurveyQuestions,
+} from './template-validation';
 @Injectable()
 export class TemplatesService {
   constructor(
@@ -39,6 +43,9 @@ export class TemplatesService {
     return item;
   }
   create(kind: Kind, dto: CertificateTemplateDto | SurveyTemplateDto) {
+    if (kind === 'certificate')
+      validateCertificateConfig((dto as CertificateTemplateDto).configJson);
+    else validateSurveyQuestions((dto as SurveyTemplateDto).questionsJson);
     const nameI18n = validateName(dto.nameI18n);
     return this.rbac.mutate(async (db) => {
       if (kind === 'certificate') {
@@ -65,6 +72,12 @@ export class TemplatesService {
     id: string,
     dto: UpdateCertificateTemplateDto | UpdateSurveyTemplateDto,
   ) {
+    if (kind === 'certificate')
+      validateCertificateConfig(
+        (dto as UpdateCertificateTemplateDto).configJson,
+      );
+    else
+      validateSurveyQuestions((dto as UpdateSurveyTemplateDto).questionsJson);
     const nameI18n =
       dto.nameI18n === undefined ? undefined : validateName(dto.nameI18n);
     return this.rbac.mutate(async (db) => {

@@ -5,6 +5,7 @@ import { Toaster } from "@/components/ui/sonner";
 import { AuthProvider } from "@/components/auth/auth-provider";
 import { ThemeProvider } from "@/components/theme/theme-provider";
 import { SkipLink } from "@/components/layout/skip-link";
+import { SiteSettingsProvider } from "@/lib/site-settings-context";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -23,7 +24,8 @@ export const metadata: Metadata = {
     default: "Let's Learn — Online Learning Platform",
     template: "%s · Let's Learn",
   },
-  description: "A focused platform for learning and teaching practical skills online.",
+  description:
+    "A focused platform for learning and teaching practical skills online.",
 };
 
 export const viewport: Viewport = {
@@ -40,12 +42,16 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en" suppressHydrationWarning>
-      <body className={`${geistSans.variable} ${geistMono.variable} antialiased`}>
+      <body
+        className={`${geistSans.variable} ${geistMono.variable} antialiased`}
+      >
         <ThemeProvider>
           <SkipLink />
           <AuthProvider>
-            {children}
-            <Toaster richColors closeButton position="top-right" />
+            <SiteSettingsProvider>
+              {children}
+              <Toaster richColors closeButton position="top-right" />
+            </SiteSettingsProvider>
           </AuthProvider>
         </ThemeProvider>
       </body>

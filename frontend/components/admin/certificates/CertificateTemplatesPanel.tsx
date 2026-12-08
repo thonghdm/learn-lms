@@ -1,222 +1,56 @@
 "use client";
-import { useId, useState } from "react";
-import { Archive, Pencil, Plus, Star, Trash2 } from "lucide-react";
-import { isAxiosError } from "axios";
+import { useState } from "react";
+import { Eye, Plus } from "lucide-react";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
+import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
-import {
-  FormActions,
-  panelClass,
-} from "@/components/admin/courses/builder/BuilderUI";
-import { CourseCoverInput } from "@/components/admin/media/CourseCoverInput";
-import { ConfirmActionDialog } from "@/components/admin/shared/ConfirmActionDialog";
-import {
-  EnterpriseState,
-  ToggleField,
-} from "@/components/admin/shared/EnterpriseUI";
-import {
-  MultiLangInput,
-  resolveMultiLang,
-  type MultiLangValue,
-} from "@/components/admin/shared/MultiLangInput";
+import { EnterpriseState } from "@/components/admin/shared/EnterpriseUI";
+import { resolveMultiLang } from "@/components/admin/shared/MultiLangInput";
 import { useAdminResource } from "@/hooks/useAdminResource";
 import { enterpriseError } from "@/lib/admin-enterprise";
-import { IMAGE_URL_REGEX } from "@/lib/admin-media";
+import { normalizeLayout, starterLayout } from "@/lib/certificate-layout";
 import api from "@/lib/api";
 import { useLocale } from "@/lib/i18n/use-locale";
 import type {
   CertificateSettings,
   CertificateTemplate,
-  CertificateTemplatePayload,
 } from "@/types/admin-settings";
-
-function CertificateTemplateModal({
-  template,
-  onClose,
-  onSaved,
-}: {
-  template?: CertificateTemplate;
-  onClose: () => void;
-  onSaved: () => void;
-}) {
-  const { t } = useLocale();
-  const c = t.certificatesAdmin;
-  const id = useId();
-  const [nameI18n, setNameI18n] = useState<MultiLangValue>(
-    template?.nameI18n ?? {},
-  );
-  const [backgroundUrl, setBackgroundUrl] = useState(
-    template?.backgroundUrl ?? "",
-  );
-  const [busy, setBusy] = useState(false);
-
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    const hasName = Object.values(nameI18n).some((val) =>
-      Boolean(val?.trim()),
-    );
-    if (!hasName) {
-      toast.error(t.common.admin.nameRequired);
-      return;
-    }
-    if (backgroundUrl.trim() && !IMAGE_URL_REGEX.test(backgroundUrl.trim())) {
-      toast.error(t.courses.modal.validation.imageUrlInvalid);
-      return;
-    }
-    const payload: CertificateTemplatePayload = {
-      nameI18n,
-      backgroundUrl: backgroundUrl.trim() || null,
-    };
-    setBusy(true);
-    try {
-      if (template) {
-        await api.patch(`/admin/certificates/templates/${template.id}`, payload);
-      } else {
-        await api.post("/admin/certificates/templates", payload);
-      }
-      toast.success(t.common.admin.saved);
-      onSaved();
-    } catch (error) {
-      toast.error(enterpriseError(error, t));
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  return (
-    <Dialog open onOpenChange={(open) => !open && !busy && onClose()}>
-      <DialogContent
-        closeLabel={t.common.admin.close}
-        className="admin-console-theme max-h-[90dvh] overflow-y-auto sm:max-w-xl"
-      >
-        <DialogHeader>
-          <DialogTitle>
-            {template ? c.editTemplate : c.addTemplate}
-          </DialogTitle>
-          <DialogDescription>{c.templatesHeading}</DialogDescription>
-        </DialogHeader>
-
-        <form onSubmit={handleSubmit} className="space-y-5">
-          <fieldset disabled={busy} className="space-y-5">
-            <MultiLangInput
-              id={`${id}-name`}
-              label={c.templateNameLabel}
-              required
-              value={nameI18n}
-              onChange={setNameI18n}
-            />
-
-            <div className="space-y-2">
-              <Label htmlFor={`${id}-bg`}>{c.backgroundUrlLabel}</Label>
-              <CourseCoverInput
-                id={`${id}-bg`}
-                disabled={busy}
-                value={backgroundUrl}
-                onValueChange={setBackgroundUrl}
-                placeholder={t.courses.modal.fields.imageUrlPlaceholder}
-              />
-            </div>
-
-            <FormActions busy={busy}>
-              <Button
-                type="button"
-                variant="outline"
-                disabled={busy}
-                onClick={onClose}
-              >
-                {t.common.admin.cancel}
-              </Button>
-            </FormActions>
-          </fieldset>
-        </form>
-      </DialogContent>
-    </Dialog>
-  );
-}
+import { CertificateRenderer } from "./designer/CertificateRenderer";
+import { CertificateStudio } from "./designer/CertificateStudio";
+import { CertificatePreviewModal } from "./designer/CertificatePreviewModal";
+import { TemplateActions } from "./TemplateActions";
 
 export function CertificateTemplatesPanel() {
-  const { t, locale, intlTag } = useLocale();
-  const c = t.certificatesAdmin;
+  const { t, locale } = useLocale();
+  const c = t.certificatesAdmin,
+    d = t.certificateStudio;
   const settings = useAdminResource<CertificateSettings>(
     "/admin/certificates/settings",
   );
   const templates = useAdminResource<CertificateTemplate[]>(
     "/admin/certificates/templates",
   );
-
+  const [auto, setAuto] = useState<boolean | null>(null);
   const [toggling, setToggling] = useState(false);
-  const [busyId, setBusyId] = useState<string | null>(null);
   const [editing, setEditing] = useState<CertificateTemplate | "new" | null>(
     null,
   );
-  const [deleting, setDeleting] = useState<CertificateTemplate | null>(null);
-
-  const handleToggleAutoIssue = async (checked: boolean) => {
-    setToggling(true);
-    try {
-      await api.patch("/admin/certificates/settings", {
-        autoIssueCertificates: checked,
-      });
-      toast.success(t.common.admin.saved);
-      settings.reload();
-    } catch (error) {
-      toast.error(enterpriseError(error, t));
-    } finally {
-      setToggling(false);
-    }
-  };
-
-  const handleSetDefault = async (item: CertificateTemplate) => {
-    setBusyId(item.id);
-    try {
-      await api.patch(`/admin/certificates/templates/${item.id}/set-default`);
-      toast.success(t.common.admin.saved);
-      templates.reload();
-    } catch (error) {
-      if (isAxiosError(error) && error.response?.status === 409) {
-        toast.error(c.defaultConflict);
-      } else {
-        toast.error(enterpriseError(error, t));
-      }
-    } finally {
-      setBusyId(null);
-    }
-  };
-
-  const handleArchive = async (item: CertificateTemplate) => {
-    setBusyId(item.id);
-    try {
-      await api.patch(`/admin/certificates/templates/${item.id}/archive`);
-      toast.success(t.common.admin.saved);
-      templates.reload();
-    } catch (error) {
-      if (isAxiosError(error) && error.response?.status === 409) {
-        toast.error(c.archiveConflict);
-      } else {
-        toast.error(enterpriseError(error, t));
-      }
-    } finally {
-      setBusyId(null);
-    }
-  };
-
+  const [viewing, setViewing] = useState<CertificateTemplate | null>(null);
+  const checked = auto ?? settings.data?.autoIssueCertificates ?? true;
+  if (editing)
+    return (
+      <CertificateStudio
+        key={editing === "new" ? "new" : editing.id}
+        template={editing === "new" ? undefined : editing}
+        onClose={() => setEditing(null)}
+        onSaved={() => {
+          setEditing(null);
+          templates.reload();
+        }}
+      />
+    );
   return (
     <div className="space-y-5">
       <EnterpriseState
@@ -224,177 +58,139 @@ export function CertificateTemplatesPanel() {
         error={settings.error}
         retry={settings.reload}
       >
-        {settings.data ? (
-          <section className={`${panelClass} space-y-2`}>
-            <ToggleField
-              id="cert-auto-issue"
-              label={c.autoIssueLabel}
-              checked={settings.data.autoIssueCertificates}
-              disabled={toggling}
-              onChange={(checked) => void handleToggleAutoIssue(checked)}
-            />
-            <p className="text-xs text-muted-foreground">{c.autoIssueHint}</p>
-          </section>
-        ) : null}
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-card p-4">
+          <div className="min-w-0 flex-1 space-y-1">
+            <Label htmlFor="certificate-auto-issue">{c.autoIssueLabel}</Label>
+            <p className="text-xs leading-relaxed text-muted-foreground">
+              {c.autoIssueHint}
+            </p>
+          </div>
+          <Badge variant={checked ? "success" : "secondary"}>
+            {checked ? d.enabled : d.disabled}
+          </Badge>
+          <Switch
+            id="certificate-auto-issue"
+            checked={checked}
+            disabled={toggling || !settings.data}
+            onCheckedChange={async (next) => {
+              setAuto(next);
+              setToggling(true);
+              try {
+                await api.patch("/admin/certificates/settings", {
+                  autoIssueCertificates: next,
+                });
+                settings.reload();
+                toast.success(t.common.admin.saved);
+              } catch (error) {
+                setAuto(null);
+                toast.error(enterpriseError(error, t));
+              } finally {
+                setToggling(false);
+              }
+            }}
+          />
+        </div>
       </EnterpriseState>
-
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 className="text-base font-semibold">{c.templatesHeading}</h2>
+      <div className="flex items-center justify-between gap-3">
+        <h2 className="font-semibold">{c.templatesHeading}</h2>
         <Button onClick={() => setEditing("new")}>
-          <Plus aria-hidden="true" />
+          <Plus aria-hidden />
           {c.addTemplate}
         </Button>
       </div>
-
       <EnterpriseState
-        loading={templates.loading}
+        loading={templates.loading && !templates.data}
         error={templates.error}
         empty={templates.data?.length === 0}
         retry={templates.reload}
       >
-        {templates.data ? (
-          <div className="overflow-hidden rounded-xl border bg-card">
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>{c.columns.name}</TableHead>
-                  <TableHead>{c.columns.status}</TableHead>
-                  <TableHead>{c.columns.updatedAt}</TableHead>
-                  <TableHead className="text-right">
-                    {c.columns.actions}
-                  </TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {templates.data.map((item) => {
-                  const name = resolveMultiLang(item.nameI18n, locale);
-                  const rowBusy = busyId === item.id;
-                  return (
-                    <TableRow key={item.id}>
-                      <TableCell className="min-w-52">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <span className="font-medium">{name}</span>
-                          {item.isDefault ? (
-                            <Badge
-                              variant="outline"
-                              className="border-primary/30 bg-primary/10 text-primary"
-                            >
-                              {c.defaultBadge}
-                            </Badge>
-                          ) : null}
-                        </div>
-                      </TableCell>
-                      <TableCell className="whitespace-nowrap">
-                        <Badge
-                          variant="outline"
-                          className={
-                            item.status === "ACTIVE"
-                              ? "border-success/30 bg-success-soft text-success"
-                              : "bg-muted text-muted-foreground"
-                          }
-                        >
-                          {c.statuses[item.status]}
-                        </Badge>
-                      </TableCell>
-                      <TableCell className="whitespace-nowrap text-sm text-muted-foreground">
-                        {new Intl.DateTimeFormat(intlTag, {
-                          dateStyle: "medium",
-                        }).format(new Date(item.updatedAt))}
-                      </TableCell>
-                      <TableCell className="whitespace-nowrap text-right">
-                        <div className="inline-flex items-center gap-1">
-                          {item.status === "ACTIVE" && !item.isDefault ? (
-                            <Button
-                              type="button"
-                              size="sm"
-                              variant="outline"
-                              disabled={rowBusy}
-                              onClick={() => void handleSetDefault(item)}
-                            >
-                              <Star aria-hidden="true" className="size-3.5" />
-                              {c.setDefault}
-                            </Button>
-                          ) : null}
-                          <Button
-                            type="button"
-                            size="icon-sm"
-                            variant="outline"
-                            disabled={rowBusy}
-                            aria-label={`${t.common.admin.edit} ${name}`}
-                            onClick={() => setEditing(item)}
-                          >
-                            <Pencil aria-hidden="true" />
-                          </Button>
-                          {item.status === "ACTIVE" && !item.isDefault ? (
-                            <Button
-                              type="button"
-                              size="icon-sm"
-                              variant="outline"
-                              disabled={rowBusy}
-                              aria-label={`${c.archiveAction} ${name}`}
-                              onClick={() => void handleArchive(item)}
-                            >
-                              <Archive aria-hidden="true" />
-                            </Button>
-                          ) : null}
-                          <Button
-                            type="button"
-                            size="icon-sm"
-                            variant="outline"
-                            disabled={rowBusy || item.isDefault}
-                            className="text-destructive hover:bg-destructive-soft hover:text-destructive"
-                            aria-label={`${t.common.admin.delete} ${name}`}
-                            onClick={() => setDeleting(item)}
-                          >
-                            <Trash2 aria-hidden="true" />
-                          </Button>
-                        </div>
-                      </TableCell>
-                    </TableRow>
-                  );
-                })}
-              </TableBody>
-            </Table>
-          </div>
-        ) : null}
+        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+          {templates.data?.map((item) => {
+            const layout = normalizeLayout(
+              item.configJson,
+              starterLayout("classic", d.starterCopy),
+            );
+            const name = resolveMultiLang(item.nameI18n, locale);
+            return (
+              <article
+                key={item.id}
+                className="overflow-hidden rounded-xl border bg-card"
+              >
+                <button
+                  type="button"
+                  aria-label={`${d.preview}: ${name}`}
+                  className="block w-full border-b p-3 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  onClick={() => setViewing(item)}
+                >
+                  <div className="overflow-hidden rounded-md border shadow-sm">
+                    <CertificateRenderer
+                      layout={layout}
+                      backgroundUrl={item.backgroundUrl}
+                      values={d.sampleValues}
+                    />
+                  </div>
+                </button>
+                <div className="space-y-3 p-4">
+                  <div>
+                    <h3 className="font-semibold">{name}</h3>
+                    <p className="mt-1 text-xs text-muted-foreground">
+                      {layout.validityMonths
+                        ? d.months(layout.validityMonths)
+                        : d.noExpiry}
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    {item.isDefault ? (
+                      <Badge variant="info">{c.defaultBadge}</Badge>
+                    ) : null}
+                    <Badge
+                      variant={
+                        item.status === "ACTIVE" ? "success" : "secondary"
+                      }
+                    >
+                      {c.statuses[item.status]}
+                    </Badge>
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    <Button
+                      type="button"
+                      size="sm"
+                      onClick={() => setEditing(item)}
+                    >
+                      {d.design}
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="icon-sm"
+                      aria-label={d.preview}
+                      onClick={() => setViewing(item)}
+                    >
+                      <Eye aria-hidden />
+                    </Button>
+                    <TemplateActions
+                      item={item}
+                      kind="certificates"
+                      reload={templates.reload}
+                    />
+                  </div>
+                </div>
+              </article>
+            );
+          })}
+        </div>
       </EnterpriseState>
-
-      {editing !== null ? (
-        <CertificateTemplateModal
-          key={editing === "new" ? "new" : editing.id}
-          template={editing === "new" ? undefined : editing}
-          onClose={() => setEditing(null)}
-          onSaved={() => {
-            setEditing(null);
-            templates.reload();
-          }}
+      {viewing ? (
+        <CertificatePreviewModal
+          layout={normalizeLayout(
+            viewing.configJson,
+            starterLayout("classic", d.starterCopy),
+          )}
+          backgroundUrl={viewing.backgroundUrl}
+          values={d.sampleValues}
+          onClose={() => setViewing(null)}
         />
       ) : null}
-
-      <ConfirmActionDialog
-        open={deleting !== null}
-        onOpenChange={(open) => !open && setDeleting(null)}
-        title={c.deleteTemplateTitle}
-        description={c.deleteTemplateHint}
-        destructive
-        confirmLabel={t.common.admin.delete}
-        cancelLabel={t.common.admin.cancel}
-        onConfirm={async () => {
-          if (!deleting) return;
-          try {
-            await api.delete(`/admin/certificates/templates/${deleting.id}`);
-            toast.success(t.common.admin.deleted);
-            templates.reload();
-          } catch (error) {
-            if (isAxiosError(error) && error.response?.status === 409) {
-              toast.error(c.templateConflict);
-            } else {
-              toast.error(enterpriseError(error, t));
-            }
-            throw error;
-          }
-        }}
-      />
     </div>
   );
 }
