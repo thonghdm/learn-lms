@@ -40,7 +40,7 @@ export function HomeworkTab({
   const { busy, run } = useBuilderMutation();
   const [initial] = useState<HomeworkSettings>(() => ({
     homeworkEnabled: course.homeworkEnabled,
-    homeworkPrompt: course.homeworkPrompt,
+    homeworkPrompt: course.homeworkPrompt ?? "",
     homeworkDueAt: localDateTime(course.homeworkDueAt),
     homeworkRequiredForCompletion: course.homeworkRequiredForCompletion,
     homeworkAllowResubmitBeforeReview: course.homeworkAllowResubmitBeforeReview,

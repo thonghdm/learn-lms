@@ -59,11 +59,15 @@ export function AssignmentStudioTargetsPicker<
   onChange,
   options,
   mode = "course",
+  groupDescriptionOverride,
+  individualDescriptionOverride,
 }: {
   value: T;
   onChange: (value: T) => void;
   options: CourseAssignmentOptions;
   mode?: "course" | "program";
+  groupDescriptionOverride?: string;
+  individualDescriptionOverride?: string;
 }) {
   const { t, locale } = useLocale();
   const a = t.courseAssignments;
@@ -316,9 +320,10 @@ export function AssignmentStudioTargetsPicker<
           <div className="flex items-start gap-2 rounded-lg bg-muted/50 px-3 py-2 text-xs leading-5 text-muted-foreground">
             <Info aria-hidden="true" className="mt-0.5 size-3.5 shrink-0" />
             <span>
-              {mode === "program"
-                ? copy.programGroupDescription
-                : copy.groupDescription}
+              {groupDescriptionOverride ??
+                (mode === "program"
+                  ? copy.programGroupDescription
+                  : copy.groupDescription)}
             </span>
           </div>
 
@@ -588,9 +593,10 @@ export function AssignmentStudioTargetsPicker<
           <div className="flex items-start gap-2 rounded-lg bg-muted/50 px-3 py-2 text-xs leading-5 text-muted-foreground">
             <Info aria-hidden="true" className="mt-0.5 size-3.5 shrink-0" />
             <span>
-              {mode === "program"
-                ? copy.programIndividualDescription
-                : copy.individualDescription}
+              {individualDescriptionOverride ??
+                (mode === "program"
+                  ? copy.programIndividualDescription
+                  : copy.individualDescription)}
             </span>
           </div>
 

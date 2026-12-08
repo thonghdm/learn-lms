@@ -271,6 +271,102 @@ export class EnrollmentTargetsService {
       }
     return enrolledCount;
   }
+  async audienceOptions(db: Db) {
+    const [allUnits, orgUnitCounts, roles, roleCounts, users] =
+      await Promise.all([
+        db.orgUnit.findMany({
+          select: {
+            id: true,
+            code: true,
+            nameI18n: true,
+            parentId: true,
+            active: true,
+            sortOrder: true,
+          },
+        }),
+        db.user.groupBy({
+          by: ['orgUnitId'],
+          where: { active: true, orgUnitId: { not: null } },
+          _count: { _all: true },
+        }),
+        db.role.findMany({
+          select: { id: true, code: true, nameI18n: true, level: true },
+          orderBy: [{ level: 'asc' }, { code: 'asc' }],
+        }),
+        db.userRole.groupBy({
+          by: ['roleId'],
+          where: { user: { active: true } },
+          _count: { _all: true },
+        }),
+        db.user.findMany({
+          where: { active: true },
+          select: {
+            id: true,
+            username: true,
+            firstName: true,
+            lastName: true,
+            employeeCode: true,
+            orgUnitId: true,
+            userRoles: { select: { roleId: true } },
+          },
+          orderBy: [
+            { lastName: 'asc' },
+            { firstName: 'asc' },
+            { username: 'asc' },
+          ],
+        }),
+      ]);
+    const unitById = new Map(allUnits.map((unit) => [unit.id, unit]));
+    const subtreeCounts = new Map(allUnits.map((unit) => [unit.id, 0]));
+    for (const group of orgUnitCounts) {
+      if (!group.orgUnitId) continue;
+      let unit = unitById.get(group.orgUnitId);
+      const visited = new Set<string>();
+      while (unit && !visited.has(unit.id)) {
+        visited.add(unit.id);
+        subtreeCounts.set(
+          unit.id,
+          (subtreeCounts.get(unit.id) ?? 0) + group._count._all,
+        );
+        unit = unit.parentId ? unitById.get(unit.parentId) : undefined;
+      }
+    }
+    const activeRoles = new Map(
+      roleCounts.map(({ roleId, _count }) => [roleId, _count._all]),
+    );
+    const orgUnits = allUnits
+      .filter(({ active }) => active)
+      .sort((a, b) => a.sortOrder - b.sortOrder || a.code.localeCompare(b.code))
+      .map(({ id, code, nameI18n, parentId }) => ({
+        id,
+        code,
+        nameI18n,
+        parentId,
+        memberCount: subtreeCounts.get(id) ?? 0,
+      }));
+    return {
+      orgUnits,
+      roles: roles.map((role) => ({
+        ...role,
+        memberCount: activeRoles.get(role.id) ?? 0,
+      })),
+      users: users.map(({ userRoles, ...user }) => {
+        const orgUnitPathIds: string[] = [];
+        let unit = user.orgUnitId ? unitById.get(user.orgUnitId) : undefined;
+        const visited = new Set<string>();
+        while (unit && !visited.has(unit.id)) {
+          visited.add(unit.id);
+          orgUnitPathIds.push(unit.id);
+          unit = unit.parentId ? unitById.get(unit.parentId) : undefined;
+        }
+        return {
+          ...user,
+          orgUnitPathIds,
+          roleIds: userRoles.map(({ roleId }) => roleId).sort(),
+        };
+      }),
+    };
+  }
   async labels(db: Db, target: Targets) {
     const [orgUnits, roles, users] = await Promise.all([
       db.orgUnit.findMany({

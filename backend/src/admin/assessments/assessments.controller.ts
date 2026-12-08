@@ -44,6 +44,11 @@ export class AssessmentsController {
   courseOptions() {
     return this.service.courseOptions();
   }
+  @Get('assignment-options')
+  @RequirePermission('quiz_assignment', 'view')
+  assignmentOptions() {
+    return this.assignments.options();
+  }
   @Get(':id')
   @RequirePermission('quiz', 'view')
   async detail(@Req() req, @Param('id') id: string) {

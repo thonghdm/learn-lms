@@ -1781,7 +1781,19 @@ export const vi: Messages = {
     assignments: {
       selectAssessmentLabel: "Chọn bài kiểm tra",
       selectAssessmentHint:
-        "Chọn một bài kiểm tra để xem và quản lý danh sách phân công.",
+        "Phân công đối tượng cho các bài kiểm tra (đặc biệt là bài kiểm tra hạn chế 'chỉ người được phân công mới thấy') để hiển thị trong trung tâm kiểm tra.",
+      restrictedHeading: "Bài kiểm tra hạn chế",
+      scopeRestricted: (count) => `Hạn chế (${count})`,
+      scopeAll: (count) => `Tất cả (${count})`,
+      searchAssessments: "Tìm bài kiểm tra...",
+      noMatchingAssessments: "Không tìm thấy bài kiểm tra phù hợp.",
+      ruleCount: (count) => `${count} quy tắc`,
+      assignHeading: (title) => `Phân công – ${title}`,
+      submitWithCount: (count) => `Phân công (${count})`,
+      dueAtOptional: "Hạn hoàn thành (không bắt buộc)",
+      noteOptional: "Ghi chú phân công (không bắt buộc)",
+      notePlaceholder: "Mô tả phân công, hiển thị cho học viên...",
+      existingHeading: (count) => `Quy tắc đã phân công (${count})`,
       noAssessments: "Chưa có bài kiểm tra nào. Hãy tạo bài kiểm tra trước.",
       assignButton: "Phân công bài kiểm tra",
       createTitle: "Phân công bài kiểm tra",
@@ -1794,12 +1806,14 @@ export const vi: Messages = {
         note: "Ghi chú",
         actions: "Thao tác",
       },
-      groupHint: "Chế độ nhóm chỉ chọn Phòng ban và/hoặc Vai trò.",
-      individualHint: "Chế độ cá nhân chỉ chọn từng người dùng cụ thể.",
+      groupHint:
+        "Sau khi chọn đơn vị hoặc vai trò, các tài khoản hiện có và nhân viên gia nhập sau này sẽ tự động nhận bài kiểm tra này, không cần phân công lại. Có thể chọn cả hai.",
+      individualHint:
+        "Lọc tài khoản theo từ khóa và đơn vị rồi chọn; chỉ phân công một lần cho các tài khoản đang chọn.",
       deleteTitle: "Xóa phân công bài kiểm tra?",
       deleteHint:
         "Nhóm hoặc học viên tương ứng sẽ không còn nằm trong quy tắc phân công này.",
-      emptyHint: "Chưa có quy tắc phân công nào cho bài kiểm tra này.",
+      emptyHint: "Bài kiểm tra này hiện chưa có quy tắc phân công nào.",
     },
     importPage: {
       backToBank: "Quay lại Ngân hàng câu hỏi",

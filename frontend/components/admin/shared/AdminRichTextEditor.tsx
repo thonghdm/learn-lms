@@ -139,8 +139,17 @@ export function AdminRichTextEditor({
         return true;
       },
     },
+    onCreate: ({ editor: instance }) => {
+      lastEmittedRef.current = instance.isEmpty ? "" : instance.getHTML();
+    },
     onUpdate: ({ editor: instance }) => {
       const next = instance.isEmpty ? "" : instance.getHTML();
+      if (
+        next === lastEmittedRef.current ||
+        next === toEditorHtml(lastEmittedRef.current)
+      ) {
+        return;
+      }
       lastEmittedRef.current = next;
       onChange(next);
     },
@@ -209,7 +218,7 @@ export function AdminRichTextEditor({
     const current = editor.isEmpty ? "" : editor.getHTML();
     if (normalized !== current) {
       editor.commands.setContent(normalized, { emitUpdate: false });
-      lastEmittedRef.current = value;
+      lastEmittedRef.current = editor.isEmpty ? "" : editor.getHTML();
     }
   }, [editor, value]);
 

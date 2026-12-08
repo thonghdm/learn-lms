@@ -1556,6 +1556,18 @@ export interface AssessmentsMessages {
   assignments: {
     selectAssessmentLabel: string;
     selectAssessmentHint: string;
+    restrictedHeading: string;
+    scopeRestricted: (count: number) => string;
+    scopeAll: (count: number) => string;
+    searchAssessments: string;
+    noMatchingAssessments: string;
+    ruleCount: (count: number) => string;
+    assignHeading: (title: string) => string;
+    submitWithCount: (count: number) => string;
+    dueAtOptional: string;
+    noteOptional: string;
+    notePlaceholder: string;
+    existingHeading: (count: number) => string;
     noAssessments: string;
     assignButton: string;
     createTitle: string;
@@ -1860,6 +1872,18 @@ export interface AssessmentsMessages {
   assignments: {
     selectAssessmentLabel: string;
     selectAssessmentHint: string;
+    restrictedHeading: string;
+    scopeRestricted: (count: number) => string;
+    scopeAll: (count: number) => string;
+    searchAssessments: string;
+    noMatchingAssessments: string;
+    ruleCount: (count: number) => string;
+    assignHeading: (title: string) => string;
+    submitWithCount: (count: number) => string;
+    dueAtOptional: string;
+    noteOptional: string;
+    notePlaceholder: string;
+    existingHeading: (count: number) => string;
     noAssessments: string;
     assignButton: string;
     createTitle: string;

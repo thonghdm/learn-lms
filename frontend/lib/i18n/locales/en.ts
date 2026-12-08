@@ -1783,7 +1783,19 @@ export const en: Messages = {
     assignments: {
       selectAssessmentLabel: "Assessment",
       selectAssessmentHint:
-        "Select an assessment to view and manage its assignments.",
+        "Assign recipients for restricted ('assigned-only') assessments so they appear in each learner's assessment center.",
+      restrictedHeading: "Restricted assessments",
+      scopeRestricted: (count) => `Restricted (${count})`,
+      scopeAll: (count) => `All (${count})`,
+      searchAssessments: "Search assessments...",
+      noMatchingAssessments: "No matching assessments found.",
+      ruleCount: (count) => `${count} rules`,
+      assignHeading: (title) => `Assign – ${title}`,
+      submitWithCount: (count) => `Assign (${count})`,
+      dueAtOptional: "Due date (optional)",
+      noteOptional: "Assignment note (optional)",
+      notePlaceholder: "Description shown to learners...",
+      existingHeading: (count) => `Existing assignment rules (${count})`,
       noAssessments:
         "No assessments available yet. Create an assessment first.",
       assignButton: "Assign Assessment",
@@ -1797,8 +1809,10 @@ export const en: Messages = {
         note: "Note",
         actions: "Actions",
       },
-      groupHint: "Group assignments accept Organization Units and/or Roles.",
-      individualHint: "Individual assignments accept specific Users.",
+      groupHint:
+        "Existing accounts and future joiners in the selected org units or roles will automatically receive this assessment.",
+      individualHint:
+        "Filter and select specific active accounts for a one-time assessment assignment.",
       deleteTitle: "Delete assessment assignment?",
       deleteHint:
         "Removing this assignment removes the rule for the selected targets.",

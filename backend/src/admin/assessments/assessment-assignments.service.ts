@@ -24,13 +24,27 @@ export class AssessmentAssignmentsService {
     ]);
     return { ...assignment, targets, matchedUserCount: users.length };
   }
+  options() {
+    return this.targets.audienceOptions(this.db);
+  }
   async list(assessmentId: string) {
     await requireAssessment(this.db, assessmentId);
     const assignments = await this.db.assessmentAssignment.findMany({
       where: { assessmentId },
       orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
     });
-    return Promise.all(assignments.map((a) => this.view(this.db, a)));
+    const summaries = await this.targets.resolveListTargets(
+      this.db,
+      assignments,
+    );
+    return assignments.map((assignment) => {
+      const summary = summaries.get(assignment.id);
+      return {
+        ...assignment,
+        targets: summary?.targets ?? { orgUnits: [], roles: [], users: [] },
+        matchedUserCount: summary?.matchedUserCount ?? 0,
+      };
+    });
   }
   create(assessmentId: string, actorId: string, dto: AssessmentAssignmentDto) {
     return this.rbac.mutate(async (db) => {
