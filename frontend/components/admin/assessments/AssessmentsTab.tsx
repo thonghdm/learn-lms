@@ -2,8 +2,6 @@
 import { Fragment, useState } from "react";
 import Link from "next/link";
 import {
-  ChevronDown,
-  ChevronRight,
   CornerDownRight,
   List,
   MoreVertical,
@@ -15,6 +13,7 @@ import {
 import { isAxiosError } from "axios";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { ExpandToggleButton } from "@/components/ui/expand-toggle";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -202,36 +201,17 @@ export function AssessmentsTab({
                           <TableCell className="max-w-sm pl-4">
                             <div className="flex items-center gap-2.5">
                               {hasLinks ? (
-                                <button
-                                  type="button"
-                                  aria-expanded={isExpanded}
+                                <ExpandToggleButton
+                                  expanded={isExpanded}
                                   aria-label={
                                     isExpanded ? l.collapseLinks : l.expandLinks
                                   }
                                   onClick={() => toggleExpand(item.id)}
-                                  className={cn(
-                                    "inline-flex size-6 shrink-0 items-center justify-center rounded-full border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                                    isExpanded
-                                      ? "border-primary/45 bg-primary/10 text-primary"
-                                      : "border-border bg-card text-muted-foreground hover:border-primary/40 hover:text-primary",
-                                  )}
-                                >
-                                  {isExpanded ? (
-                                    <ChevronDown
-                                      aria-hidden="true"
-                                      className="size-3.5"
-                                    />
-                                  ) : (
-                                    <ChevronRight
-                                      aria-hidden="true"
-                                      className="size-3.5"
-                                    />
-                                  )}
-                                </button>
+                                />
                               ) : (
                                 <span
                                   aria-hidden="true"
-                                  className="inline-block size-6 shrink-0"
+                                  className="inline-block size-5 shrink-0"
                                 />
                               )}
 

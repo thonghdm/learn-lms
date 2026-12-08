@@ -16,6 +16,8 @@ import { RequirePermission } from '../../rbac/permissions.decorator';
 import { ImportDto } from '../import.dto';
 import { UsersQueryDto } from '../enterprise-users/user.dto';
 import { OrgUnitsService } from './org-units.service';
+import { OrgUnitTransferService } from './org-unit-transfer.service';
+import { CreateOrgUnitTransferDto } from './dto/create-org-unit-transfer.dto';
 import {
   CreateOrgUnitDto,
   ReorderOrgUnitDto,
@@ -24,7 +26,21 @@ import {
 @Controller('admin/org-units')
 @UseGuards(JwtAuthGuard, PermissionsGuard)
 export class OrgUnitsController {
-  constructor(private readonly service: OrgUnitsService) {}
+  constructor(
+    private readonly service: OrgUnitsService,
+    private readonly transfers: OrgUnitTransferService,
+  ) {}
+  @Get(':id/members') @RequirePermission('org_unit', 'view') members(
+    @Param('id') id: string,
+  ) {
+    return this.service.members(id);
+  }
+  @Post('transfers') @RequirePermission('org_unit', 'update') transfer(
+    @Req() req,
+    @Body() dto: CreateOrgUnitTransferDto,
+  ) {
+    return this.transfers.create(req.user.id, dto);
+  }
   @Get() @RequirePermission('org_unit', 'view') list(
     @Query() query: UsersQueryDto,
   ) {

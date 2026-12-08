@@ -1,10 +1,10 @@
 "use client";
 import { useState } from "react";
-import { ChevronDown, ChevronRight, Pencil, Trash2 } from "lucide-react";
+import { Pencil, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { ExpandChevron } from "@/components/ui/expand-toggle";
 import { resolveMultiLang } from "@/components/admin/shared/MultiLangInput";
 import { useLocale } from "@/lib/i18n/use-locale";
-import { cn } from "@/lib/utils";
 import type { Tag } from "@/types/admin-tags-media";
 
 export function TagTable({
@@ -46,22 +46,9 @@ export function TagTable({
                   aria-expanded={open}
                   aria-controls={`tag-usage-${tag.id}`}
                   onClick={() => toggle(tag.id)}
-                  className="flex min-w-0 flex-1 items-center gap-3 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  className="group flex min-w-0 flex-1 items-center gap-2.5 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
-                  <span
-                    className={cn(
-                      "inline-flex size-6 shrink-0 items-center justify-center rounded-full border transition-colors",
-                      open
-                        ? "border-primary bg-primary/12 text-primary"
-                        : "border-primary/25 bg-primary/5 text-primary/75",
-                    )}
-                  >
-                    {open ? (
-                      <ChevronDown aria-hidden="true" className="size-3.5" />
-                    ) : (
-                      <ChevronRight aria-hidden="true" className="size-3.5" />
-                    )}
-                  </span>
+                  <ExpandChevron expanded={open} />
                   <span
                     className="truncate text-sm font-semibold text-foreground"
                     title={name}

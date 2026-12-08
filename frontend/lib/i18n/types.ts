@@ -193,6 +193,8 @@ export interface AdminCoursesMessages {
 }
 
 export interface AdminCommonMessages {
+  optionCount: (count: number) => string;
+  noMatchingOptions: (query: string) => string;
   paginationSummary: (from: number, to: number, total: number) => string;
   save: string;
   saving: string;
@@ -249,6 +251,38 @@ export interface AdminCommonMessages {
 }
 
 export interface OrgUnitsMessages {
+  totalDescription: (total: number) => string;
+  import: string;
+  memberCount: (count: number) => string;
+  mbtiDistribution: string;
+  introvert: string;
+  extrovert: string;
+  unassessed: string;
+  noMembers: string;
+  transfer: string;
+  transferTitle: string;
+  transferDescription: (employee: string, source: string) => string;
+  sourceUnit: string;
+  destinationUnit: string;
+  startDate: string;
+  endDate: string;
+  temporaryUntil: (date: string) => string;
+  scheduledFrom: (date: string) => string;
+  confirmTransfer: string;
+  transferSaved: string;
+  invalidDates: string;
+  endDatePast: string;
+  transferOverlap: string;
+  sameUnit: string;
+  inactiveDestination: string;
+  transferNote: string;
+  transferNotePlaceholder: string;
+  transferDateHint: string;
+  transferModeImmediatePermanent: string;
+  transferModeImmediateTemp: (date: string) => string;
+  transferModeScheduledPermanent: (start: string) => string;
+  transferModeScheduledTemp: (start: string, end: string) => string;
+  headquarters: string;
   title: string;
   description: string;
   add: string;
@@ -338,6 +372,28 @@ export interface UsersMessages {
 }
 
 export interface RolesMessages {
+  totalDescription: (total: number) => string;
+  scope: string;
+  systemAdmin: string;
+  fullAccess: string;
+  learnerOnly: string;
+  adminPermissions: (count: number) => string;
+  defaultRule: string;
+  hierarchyRule: string;
+  scopeNotice: string;
+  presetsTitle: string;
+  presetHint: string;
+  clearAll: string;
+  deselect: string;
+  permissionCount: (enabled: number, total: number) => string;
+  vietnameseName: string;
+  nameHint: string;
+  codePlaceholder: string;
+  codeHint: string;
+  unknownModuleDescription: string;
+  groups: Record<import("@/lib/admin-role-permissions").PermissionGroup, string>;
+  presets: Record<import("@/lib/admin-role-permissions").PermissionPreset, string>;
+  moduleDescriptions: Record<import("@/types/admin-org-rbac").RbacModule, string>;
   title: string;
   description: string;
   add: string;

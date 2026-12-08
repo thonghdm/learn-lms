@@ -1,22 +1,30 @@
-'use client';
-import { useState } from 'react';
-import { Plus, Upload } from 'lucide-react';
-import { toast } from 'sonner';
-import { AdminPageHeader } from '@/components/admin/admin-ui';
-import { OrgUnitModal } from '@/components/admin/org-units/OrgUnitModal';
-import { OrgUnitTree } from '@/components/admin/org-units/OrgUnitTree';
-import { CsvImportModal } from '@/components/admin/shared/CsvImportModal';
-import { ConfirmActionDialog } from '@/components/admin/shared/ConfirmActionDialog';
-import { EnterpriseState } from '@/components/admin/shared/EnterpriseUI';
-import { resolveMultiLang } from '@/components/admin/shared/MultiLangInput';
-import { Input } from '@/components/ui/input';
-import { Button } from '@/components/ui/button';
-import { useAdminResource, useDebouncedValue } from '@/hooks/useAdminResource';
-import { useLocale } from '@/lib/i18n/use-locale';
-import { enterpriseError, flattenUnits } from '@/lib/admin-enterprise';
-import { moveItem } from '@/lib/admin-course-builder';
-import api from '@/lib/api';
-import type { OrgUnit, OrgUnitsResponse } from '@/types/admin-org-rbac';
+"use client";
+import { useState } from "react";
+import { Plus, Search, Upload } from "lucide-react";
+import { toast } from "sonner";
+import { AdminPageHeader } from "@/components/admin/admin-ui";
+import { OrgUnitModal } from "@/components/admin/org-units/OrgUnitModal";
+import { OrgUnitTree } from "@/components/admin/org-units/OrgUnitTree";
+import { TransferEmployeeModal } from "@/components/admin/org-units/TransferEmployeeModal";
+import { CsvImportModal } from "@/components/admin/shared/CsvImportModal";
+import { ConfirmActionDialog } from "@/components/admin/shared/ConfirmActionDialog";
+import {
+  EnterprisePagination,
+  EnterpriseState,
+} from "@/components/admin/shared/EnterpriseUI";
+import { resolveMultiLang } from "@/components/admin/shared/MultiLangInput";
+import { Input } from "@/components/ui/input";
+import { Button } from "@/components/ui/button";
+import { useAdminResource, useDebouncedValue } from "@/hooks/useAdminResource";
+import { useLocale } from "@/lib/i18n/use-locale";
+import { enterpriseError, flattenUnits } from "@/lib/admin-enterprise";
+import { moveItem } from "@/lib/admin-course-builder";
+import api from "@/lib/api";
+import type {
+  OrgUnit,
+  OrgUnitMember,
+  OrgUnitsResponse,
+} from "@/types/admin-org-rbac";
 
 function reorderTreeNode(
   nodes: OrgUnit[],
@@ -39,28 +47,50 @@ export default function OrgUnitsPage() {
   const { locale, t } = useLocale();
   const c = t.common.admin,
     d = t.orgUnits;
-  const [search, setSearch] = useState('');
+  const [search, setSearch] = useState("");
   const debounced = useDebouncedValue(search);
   const resource = useAdminResource<OrgUnitsResponse>(
     `/admin/org-units?search=${encodeURIComponent(debounced)}&pageSize=100`,
   );
-  const all = useAdminResource<OrgUnitsResponse>('/admin/org-units?pageSize=100');
-  const [editing, setEditing] = useState<OrgUnit | 'new' | null>(null);
+  const all = useAdminResource<OrgUnitsResponse>(
+    "/admin/org-units?pageSize=100",
+  );
+  const [editing, setEditing] = useState<OrgUnit | "new" | null>(null);
   const [deleting, setDeleting] = useState<OrgUnit | null>(null);
   const [importing, setImporting] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [optimisticTree, setOptimisticTree] = useState<OrgUnit[] | null>(null);
-  const tree = optimisticTree ?? resource.data?.tree ?? [];
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(20);
+  const [membersRevision, setMembersRevision] = useState(0);
+  const [transferring, setTransferring] = useState<{
+    member: OrgUnitMember;
+    unit: OrgUnit;
+  } | null>(null);
+  const [optimisticTree, setOptimisticTree] = useState<{
+    tree: OrgUnit[];
+    base: OrgUnitsResponse | null;
+  } | null>(null);
+  const tree =
+    optimisticTree?.base === resource.data
+      ? optimisticTree.tree
+      : (resource.data?.tree ?? []);
+  const total = flattenUnits(tree).length;
+  const totalPages = Math.max(1, Math.ceil(total / pageSize));
+  const currentPage = Math.min(page, totalPages);
   const reload = () => {
     setOptimisticTree(null);
     resource.reload();
     all.reload();
+    setMembersRevision((value) => value + 1);
   };
   const reorder = async (unit: OrgUnit, delta: number) => {
     const steps = Math.abs(delta);
     if (!steps) return;
-    const direction = delta < 0 ? 'up' : 'down';
-    setOptimisticTree(reorderTreeNode(tree, unit.id, delta));
+    const direction = delta < 0 ? "up" : "down";
+    setOptimisticTree({
+      tree: reorderTreeNode(tree, unit.id, delta),
+      base: resource.data,
+    });
     setBusy(true);
     try {
       for (let i = 0; i < steps; i++) {
@@ -70,39 +100,48 @@ export default function OrgUnitsPage() {
       all.reload();
     } catch (error) {
       setOptimisticTree(null);
+      resource.reload();
+      all.reload();
       toast.error(enterpriseError(error, t));
     } finally {
       setBusy(false);
     }
   };
   return (
-    <div className='space-y-5'>
+    <div className="space-y-5">
       <AdminPageHeader
         title={d.title}
-        description={d.description}
+        description={d.totalDescription(all.data?.pagination.total ?? total)}
         action={
-          <div className='flex flex-wrap gap-2'>
-            <Button variant='outline' onClick={() => setImporting(true)}>
+          <div className="flex flex-wrap gap-2">
+            <Button variant="outline" onClick={() => setImporting(true)}>
               <Upload aria-hidden />
-              {c.importCsv}
+              {d.import}
             </Button>
-            <Button onClick={() => setEditing('new')}>
+            <Button className="rounded-xl" onClick={() => setEditing("new")}>
               <Plus aria-hidden />
               {d.add}
             </Button>
           </div>
         }
       />
-      <Input
-        value={search}
-        onChange={e => {
-          setOptimisticTree(null);
-          setSearch(e.target.value);
-        }}
-        placeholder={d.search}
-        aria-label={d.search}
-        className='max-w-md'
-      />
+      <div className="relative max-w-md">
+        <Search
+          aria-hidden
+          className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
+        />
+        <Input
+          value={search}
+          onChange={(e) => {
+            setOptimisticTree(null);
+            setSearch(e.target.value);
+            setPage(1);
+          }}
+          placeholder={d.search}
+          aria-label={d.search}
+          className="ps-9"
+        />
+      </div>
       <EnterpriseState
         loading={resource.loading && !tree.length}
         error={resource.error}
@@ -112,14 +151,37 @@ export default function OrgUnitsPage() {
         <OrgUnitTree
           tree={tree}
           busy={busy}
+          page={currentPage}
+          pageSize={pageSize}
+          membersRevision={membersRevision}
+          onTransfer={(member, unit) => setTransferring({ member, unit })}
           onEdit={setEditing}
           onDelete={setDeleting}
           onReorder={(unit, delta) => void reorder(unit, delta)}
         />
       </EnterpriseState>
+      {total ? (
+        <EnterprisePagination
+          pagination={{ page: currentPage, pageSize, total, totalPages }}
+          onPage={setPage}
+          onSize={(size) => {
+            setPageSize(size);
+            setPage(1);
+          }}
+        />
+      ) : null}
+      {transferring ? (
+        <TransferEmployeeModal
+          member={transferring.member}
+          source={transferring.unit}
+          units={all.data?.tree ?? []}
+          onClose={() => setTransferring(null)}
+          onSaved={reload}
+        />
+      ) : null}
       {editing ? (
         <OrgUnitModal
-          unit={editing === 'new' ? undefined : editing}
+          unit={editing === "new" ? undefined : editing}
           units={flattenUnits(all.data?.tree ?? [])}
           onClose={() => setEditing(null)}
           onSaved={reload}
@@ -127,7 +189,7 @@ export default function OrgUnitsPage() {
       ) : null}
       {importing ? (
         <CsvImportModal
-          endpoint='/admin/org-units/import'
+          endpoint="/admin/org-units/import"
           hint={d.importHint}
           onClose={() => setImporting(false)}
           onImported={reload}
@@ -135,9 +197,9 @@ export default function OrgUnitsPage() {
       ) : null}
       <ConfirmActionDialog
         open={Boolean(deleting)}
-        onOpenChange={open => !open && setDeleting(null)}
+        onOpenChange={(open) => !open && setDeleting(null)}
         title={d.deleteTitle}
-        description={`${deleting ? resolveMultiLang(deleting.nameI18n, locale) : ''}. ${d.deleteHint}`}
+        description={`${deleting ? resolveMultiLang(deleting.nameI18n, locale) : ""}. ${d.deleteHint}`}
         confirmLabel={c.delete}
         cancelLabel={c.cancel}
         destructive

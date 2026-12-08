@@ -5,8 +5,6 @@ import { useRouter } from "next/navigation";
 import {
   ArrowLeft,
   CheckCircle2,
-  ChevronDown,
-  ChevronRight,
   Download,
   FileSpreadsheet,
   Upload,
@@ -15,6 +13,7 @@ import {
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { ExpandChevron } from "@/components/ui/expand-toggle";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
 import { Spinner } from "@/components/ui/spinner";
@@ -224,13 +223,9 @@ export function QuestionImportClient() {
           type="button"
           aria-expanded={rulesOpen}
           onClick={() => setRulesOpen((open) => !open)}
-          className="inline-flex items-center gap-1.5 text-sm font-semibold text-primary transition-opacity hover:opacity-85 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="group inline-flex items-center gap-2 text-sm font-semibold text-primary transition-opacity hover:opacity-85 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
-          {rulesOpen ? (
-            <ChevronDown aria-hidden="true" className="size-4" />
-          ) : (
-            <ChevronRight aria-hidden="true" className="size-4" />
-          )}
+          <ExpandChevron expanded={rulesOpen} />
           {p.rulesToggle}
         </button>
 
@@ -536,10 +531,10 @@ export function QuestionImportClient() {
                       <TableCell className="whitespace-nowrap tabular-nums">
                         {row.data
                           ? row.data.type === "BOOLEAN"
-                            ? row.data.options[row.data.correctIndices[0]] ??
+                            ? (row.data.options[row.data.correctIndices[0]] ??
                               String.fromCharCode(
                                 65 + row.data.correctIndices[0],
-                              )
+                              ))
                             : row.data.correctIndices
                                 .map((idx) => String.fromCharCode(65 + idx))
                                 .join(", ")

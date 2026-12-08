@@ -1,18 +1,18 @@
-'use client';
-import { useState } from 'react';
-import Link from 'next/link';
-import { LockKeyhole, Plus } from 'lucide-react';
-import { toast } from 'sonner';
-import { AdminPageHeader } from '@/components/admin/admin-ui';
+"use client";
+import { useState } from "react";
+import Link from "next/link";
+import { LockKeyhole, Pencil, Plus, ShieldCheck, Trash2 } from "lucide-react";
+import { toast } from "sonner";
+import { AdminPageHeader } from "@/components/admin/admin-ui";
 import {
   DragHandleBadge,
   useDragReorder,
-} from '@/components/admin/shared/AdminSortable';
-import { ConfirmActionDialog } from '@/components/admin/shared/ConfirmActionDialog';
-import { EnterpriseState } from '@/components/admin/shared/EnterpriseUI';
-import { resolveMultiLang } from '@/components/admin/shared/MultiLangInput';
-import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
+} from "@/components/admin/shared/AdminSortable";
+import { ConfirmActionDialog } from "@/components/admin/shared/ConfirmActionDialog";
+import { EnterpriseState } from "@/components/admin/shared/EnterpriseUI";
+import { resolveMultiLang } from "@/components/admin/shared/MultiLangInput";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import {
   Table,
   TableBody,
@@ -20,26 +20,34 @@ import {
   TableHead,
   TableHeader,
   TableRow,
-} from '@/components/ui/table';
-import { useAdminResource } from '@/hooks/useAdminResource';
-import { moveItem } from '@/lib/admin-course-builder';
-import { useLocale } from '@/lib/i18n/use-locale';
-import { enterpriseError } from '@/lib/admin-enterprise';
-import { cn } from '@/lib/utils';
-import api from '@/lib/api';
-import type { EnterpriseRole, RolesResponse } from '@/types/admin-org-rbac';
+} from "@/components/ui/table";
+import { useAdminResource } from "@/hooks/useAdminResource";
+import { moveItem } from "@/lib/admin-course-builder";
+import { useLocale } from "@/lib/i18n/use-locale";
+import { enterpriseError } from "@/lib/admin-enterprise";
+import { cn } from "@/lib/utils";
+import api from "@/lib/api";
+import { enabledPermissionCount } from "@/lib/admin-role-permissions";
+import styles from "@/components/admin/roles/roles.module.css";
+import type { EnterpriseRole, RolesResponse } from "@/types/admin-org-rbac";
 
 export default function RolesPage() {
   const { locale, intlTag, t } = useLocale();
   const c = t.common.admin,
     d = t.roles;
-  const resource = useAdminResource<RolesResponse>('/admin/roles');
-  const [optimistic, setOptimistic] = useState<EnterpriseRole[] | null>(null);
-  const roles = optimistic ?? resource.data?.items ?? [];
+  const resource = useAdminResource<RolesResponse>("/admin/roles");
+  const [optimistic, setOptimistic] = useState<{
+    items: EnterpriseRole[];
+    base: RolesResponse | null;
+  } | null>(null);
+  const roles =
+    optimistic && optimistic.base === resource.data
+      ? optimistic.items
+      : (resource.data?.items ?? []);
   const movable = roles.filter((role) => !role.isSystemAdmin);
   const [action, setAction] = useState<{
     role: EnterpriseRole;
-    type: 'delete' | 'default';
+    type: "delete" | "default";
   } | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -62,10 +70,10 @@ export default function RolesPage() {
         level: systemAdmins.length + idx + 1,
       })),
     ];
-    setOptimistic(reindexed);
+    setOptimistic({ items: reindexed, base: resource.data });
     setBusy(true);
     try {
-      await api.patch('/admin/roles/reorder', {
+      await api.patch("/admin/roles/reorder", {
         orderedIds: nextMovable.map((role) => role.id),
       });
       resource.reload();
@@ -83,10 +91,10 @@ export default function RolesPage() {
   });
 
   return (
-    <div className="space-y-5">
+    <div className={`space-y-5 ${styles.theme}`}>
       <AdminPageHeader
         title={d.title}
-        description={d.description}
+        description={d.totalDescription(roles.length)}
         action={
           <Button asChild>
             <Link href="/admin/roles/new">
@@ -106,15 +114,18 @@ export default function RolesPage() {
           <Table>
             <TableHeader className="bg-muted/40">
               <TableRow>
-                {[d.level, d.name, d.userCount, d.default, c.actions].map(
-                  (label) => (
-                    <TableHead key={label}>{label}</TableHead>
-                  ),
-                )}
+                <TableHead>{d.level}</TableHead>
+                <TableHead>{d.name}</TableHead>
+                <TableHead>{d.scope}</TableHead>
+                <TableHead>{d.userCount}</TableHead>
+                <TableHead className="text-end">{c.actions}</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {roles.map((role) => {
+                const name = resolveMultiLang(role.nameI18n, locale);
+                const enabledCount = enabledPermissionCount(role.permissions);
+                const userCount = role.userCount ?? 0;
                 const movableIndex = movable.findIndex(
                   (item) => item.id === role.id,
                 );
@@ -128,9 +139,10 @@ export default function RolesPage() {
                     key={role.id}
                     {...(drag ? drag.dragProps : {})}
                     className={cn(
-                      drag?.isDragging && 'opacity-45',
+                      role.isSystemAdmin && "bg-indigo-500/[0.03]",
+                      drag?.isDragging && "opacity-45",
                       drag?.isDropTarget &&
-                        'bg-primary/5 shadow-[inset_0_2px_0_0_var(--primary)]',
+                        "bg-primary/5 shadow-[inset_0_2px_0_0_var(--primary)]",
                     )}
                   >
                     <TableCell>
@@ -139,11 +151,13 @@ export default function RolesPage() {
                           <>
                             <span className="inline-flex size-6 items-center justify-center">
                               <LockKeyhole
-                                className="size-4 text-purple-600"
-                                aria-label={d.locked}
+                                className={`size-4 ${styles.systemText}`}
+                                aria-hidden
                               />
                             </span>
-                            <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-purple-500/12 text-xs font-semibold text-purple-600 tabular-nums dark:text-purple-300">
+                            <span
+                              className={`flex size-6 shrink-0 items-center justify-center rounded-full text-xs font-semibold tabular-nums ${styles.systemBadge}`}
+                            >
                               {role.level.toLocaleString(intlTag)}
                             </span>
                           </>
@@ -151,7 +165,7 @@ export default function RolesPage() {
                           <DragHandleBadge
                             index={role.level - 1}
                             disabled={busy || movable.length <= 1}
-                            label={resolveMultiLang(role.nameI18n, locale)}
+                            label={name}
                             onMoveDelta={(delta) =>
                               void reorderMovable(
                                 movableIndex,
@@ -162,43 +176,109 @@ export default function RolesPage() {
                         )}
                       </div>
                     </TableCell>
-                    <TableCell className="font-medium">
-                      {resolveMultiLang(role.nameI18n, locale)}
-                    </TableCell>
-                    <TableCell className="tabular-nums">
-                      {(role.userCount ?? 0).toLocaleString(intlTag)}
+                    <TableCell>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="font-medium">{name}</span>
+                        {role.isSystemAdmin ? (
+                          <Badge
+                            variant="outline"
+                            className={styles.systemBadge}
+                          >
+                            {d.systemAdmin}
+                          </Badge>
+                        ) : null}
+                        {role.isDefault ? (
+                          <Badge
+                            variant="outline"
+                            className="border-info/25 bg-info-soft text-info"
+                          >
+                            {d.default}
+                          </Badge>
+                        ) : null}
+                      </div>
+                      <Badge
+                        variant="secondary"
+                        className="mt-1 bg-muted font-mono text-[11px] text-muted-foreground"
+                      >
+                        {role.code}
+                      </Badge>
                     </TableCell>
                     <TableCell>
-                      {role.isDefault ? (
-                        <Badge variant="info">{d.default}</Badge>
-                      ) : !role.isSystemAdmin ? (
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          disabled={busy}
-                          onClick={() => setAction({ role, type: 'default' })}
+                      {role.isSystemAdmin ? (
+                        <Badge variant="outline" className={styles.systemBadge}>
+                          <ShieldCheck aria-hidden className="size-3.5" />
+                          {d.fullAccess}
+                        </Badge>
+                      ) : enabledCount ? (
+                        <Badge
+                          variant="outline"
+                          className="border-emerald-500/25 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
                         >
-                          {d.setDefault}
-                        </Button>
-                      ) : null}
+                          <ShieldCheck aria-hidden className="size-3.5" />
+                          {d.adminPermissions(enabledCount)}
+                        </Badge>
+                      ) : (
+                        <Badge
+                          variant="outline"
+                          className="border-border bg-muted/70 text-muted-foreground"
+                        >
+                          {d.learnerOnly}
+                        </Badge>
+                      )}
+                    </TableCell>
+                    <TableCell>
+                      {userCount > 0 ? (
+                        <Badge
+                          variant="secondary"
+                          className="bg-primary/10 text-primary tabular-nums"
+                        >
+                          {userCount.toLocaleString(intlTag)}
+                        </Badge>
+                      ) : (
+                        <span className="text-muted-foreground tabular-nums">
+                          {(0).toLocaleString(intlTag)}
+                        </span>
+                      )}
                     </TableCell>
                     <TableCell>
                       <div className="flex justify-end gap-2">
-                        <Button asChild variant="outline" size="sm">
-                          <Link href={`/admin/roles/${role.id}`}>{c.edit}</Link>
+                        {!role.isDefault && !role.isSystemAdmin ? (
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            disabled={busy}
+                            onClick={() => setAction({ role, type: "default" })}
+                          >
+                            {d.setDefault}
+                          </Button>
+                        ) : null}
+                        <Button
+                          asChild
+                          variant="outline"
+                          size="icon-sm"
+                          className="rounded-full text-muted-foreground hover:text-primary"
+                        >
+                          <Link
+                            href={`/admin/roles/${role.id}`}
+                            aria-label={`${c.edit}: ${name}`}
+                          >
+                            <Pencil aria-hidden className="size-3.5" />
+                          </Link>
                         </Button>
                         <Button
-                          size="sm"
-                          variant="ghost"
+                          size="icon-sm"
+                          variant="outline"
+                          className="rounded-full text-destructive hover:bg-destructive-soft"
+                          aria-label={`${c.delete}: ${name}`}
                           disabled={
                             busy ||
                             role.isSystemAdmin ||
                             role.isDefault ||
                             Boolean(role.userCount)
                           }
-                          onClick={() => setAction({ role, type: 'delete' })}
+                          onClick={() => setAction({ role, type: "delete" })}
                         >
-                          {c.delete}
+                          <Trash2 aria-hidden className="size-3.5" />
                         </Button>
                       </div>
                     </TableCell>
@@ -209,19 +289,22 @@ export default function RolesPage() {
           </Table>
         </div>
       </EnterpriseState>
-      <p className="text-sm text-muted-foreground">{d.hierarchyHint}</p>
+      <div className="space-y-1 rounded-xl border bg-muted/30 p-3.5 text-xs leading-relaxed text-muted-foreground">
+        <p>{d.hierarchyRule}</p>
+        <p>{d.defaultRule}</p>
+      </div>
       <ConfirmActionDialog
         open={Boolean(action)}
         onOpenChange={(open) => !open && setAction(null)}
-        title={action?.type === 'delete' ? d.deleteTitle : d.defaultTitle}
-        description={`${action ? resolveMultiLang(action.role.nameI18n, locale) : ''}. ${action?.type === 'delete' ? d.deleteHint : d.defaultHint}`}
-        destructive={action?.type === 'delete'}
-        confirmLabel={action?.type === 'delete' ? c.delete : c.confirm}
+        title={action?.type === "delete" ? d.deleteTitle : d.defaultTitle}
+        description={`${action ? resolveMultiLang(action.role.nameI18n, locale) : ""}. ${action?.type === "delete" ? d.deleteHint : d.defaultHint}`}
+        destructive={action?.type === "delete"}
+        confirmLabel={action?.type === "delete" ? c.delete : c.confirm}
         cancelLabel={c.cancel}
         onConfirm={async () => {
           if (!action) return;
           try {
-            if (action.type === 'delete')
+            if (action.type === "delete")
               await api.delete(`/admin/roles/${action.role.id}`);
             else
               await api.patch(`/admin/roles/${action.role.id}/set-default`, {});

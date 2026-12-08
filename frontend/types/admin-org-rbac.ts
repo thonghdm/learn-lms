@@ -67,6 +67,32 @@ export interface OrgUnitsResponse {
   items: OrgUnit[];
   pagination: Pagination;
 }
+export interface OrgUnitTransfer {
+  id: string;
+  fromOrgUnitId: string | null;
+  toOrgUnitId: string;
+  startDate: string;
+  endDate: string | null;
+  status: 'SCHEDULED' | 'ACTIVE' | 'COMPLETED' | 'CANCELLED';
+}
+export interface OrgUnitMember {
+  id: string;
+  username: string;
+  firstName: string | null;
+  lastName: string | null;
+  employeeCode: string | null;
+  jobTitle: string | null;
+  mbtiType: string | null;
+  active: boolean;
+  activeTransfer: OrgUnitTransfer | null;
+  scheduledTransfer?: OrgUnitTransfer | null;
+}
+export interface OrgUnitMembersResponse {
+  orgUnitId: string;
+  mbtiEnabled: boolean;
+  mbtiSummary: { introvert: number; extrovert: number; unassessed: number };
+  members: OrgUnitMember[];
+}
 export interface EnterpriseUser {
   id: string;
   username: string;

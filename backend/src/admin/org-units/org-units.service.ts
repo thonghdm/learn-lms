@@ -16,6 +16,10 @@ import {
 } from '../import.dto';
 import { validateName } from '../roles/roles.service';
 import { CreateOrgUnitDto, UpdateOrgUnitDto } from './dto/org-unit.dto';
+import {
+  OrgUnitTransferService,
+  transferToday,
+} from './org-unit-transfer.service';
 
 @Injectable()
 export class OrgUnitsService {
@@ -23,8 +27,10 @@ export class OrgUnitsService {
     private readonly db: PrismaService,
     private readonly rbac: RbacService,
     private readonly users: EnterpriseUsersService,
+    private readonly transfers: OrgUnitTransferService,
   ) {}
   async list(query: UsersQueryDto) {
+    await this.transfers.sync();
     const units = await this.db.orgUnit.findMany({
       include: {
         manager: {
@@ -76,6 +82,69 @@ export class OrgUnitsService {
         totalPages: Math.max(1, Math.ceil(matched.length / pageSize)),
       },
     };
+  }
+  members(id: string) {
+    return this.rbac.mutate(async (db) => {
+      await this.transfers.syncInTransaction(db, transferToday());
+      await db.orgUnit.findUniqueOrThrow({
+        where: { id },
+        select: { id: true },
+      });
+      const [settings, users] = await Promise.all([
+        db.siteSettings.findUnique({
+          where: { id: 'default' },
+          select: { mbtiEnabled: true },
+        }),
+        db.user.findMany({
+          where: { orgUnitId: id },
+          orderBy: [
+            { firstName: 'asc' },
+            { lastName: 'asc' },
+            { username: 'asc' },
+          ],
+          select: {
+            id: true,
+            username: true,
+            firstName: true,
+            lastName: true,
+            employeeCode: true,
+            jobTitle: true,
+            mbtiType: true,
+            active: true,
+            orgUnitTransfers: {
+              where: { status: { in: ['ACTIVE', 'SCHEDULED'] } },
+              orderBy: { startDate: 'asc' },
+              select: {
+                id: true,
+                fromOrgUnitId: true,
+                toOrgUnitId: true,
+                startDate: true,
+                endDate: true,
+                status: true,
+              },
+            },
+          },
+        }),
+      ]);
+      const mbtiSummary = { introvert: 0, extrovert: 0, unassessed: 0 };
+      const members = users.map(({ orgUnitTransfers, ...user }) => {
+        const prefix = user.mbtiType?.trim().charAt(0).toUpperCase();
+        if (prefix === 'I') mbtiSummary.introvert++;
+        else if (prefix === 'E') mbtiSummary.extrovert++;
+        else mbtiSummary.unassessed++;
+        const activeTransfer =
+          orgUnitTransfers.find((tr) => tr.status === 'ACTIVE') ?? null;
+        const scheduledTransfer =
+          orgUnitTransfers.find((tr) => tr.status === 'SCHEDULED') ?? null;
+        return { ...user, activeTransfer, scheduledTransfer };
+      });
+      return {
+        orgUnitId: id,
+        mbtiEnabled: settings?.mbtiEnabled ?? true,
+        mbtiSummary,
+        members,
+      };
+    });
   }
   private async checkParent(
     db: Db,

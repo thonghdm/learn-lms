@@ -1,6 +1,7 @@
 "use client";
 import { useId, useState } from "react";
-import { ChevronDown, ChevronRight, Sparkles } from "lucide-react";
+import { Sparkles } from "lucide-react";
+import { ExpandChevron } from "@/components/ui/expand-toggle";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
@@ -135,20 +136,10 @@ export function ContentStep({
                   onClick={() =>
                     setExpandedId(isOpen ? null : chapter.clientId)
                   }
-                  className="flex w-full items-center justify-between gap-3 px-4 py-3.5 text-left transition-colors hover:bg-muted/40"
+                  className="group flex w-full items-center justify-between gap-3 px-4 py-3.5 text-left transition-colors hover:bg-muted/40"
                 >
                   <div className="flex min-w-0 items-center gap-2.5">
-                    {isOpen ? (
-                      <ChevronDown
-                        aria-hidden="true"
-                        className="size-4 shrink-0 text-muted-foreground"
-                      />
-                    ) : (
-                      <ChevronRight
-                        aria-hidden="true"
-                        className="size-4 shrink-0 text-muted-foreground"
-                      />
-                    )}
+                    <ExpandChevron expanded={isOpen} />
                     <Badge variant="secondary" className="shrink-0">
                       {o.chapterIndex(index + 1)}
                     </Badge>
@@ -249,7 +240,12 @@ export function ContentStep({
       </fieldset>
 
       <div className="flex flex-wrap items-center justify-between gap-3 border-t pt-4">
-        <Button type="button" variant="outline" disabled={busy} onClick={onBack}>
+        <Button
+          type="button"
+          variant="outline"
+          disabled={busy}
+          onClick={onBack}
+        >
           {t.common.admin.back}
         </Button>
         <Button type="button" disabled={busy} onClick={onNext}>

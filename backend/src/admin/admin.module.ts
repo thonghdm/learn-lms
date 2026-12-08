@@ -41,6 +41,7 @@ import { PermissionsGuard } from '../rbac/permissions.guard';
 import { EnterpriseUsersService } from './enterprise-users/enterprise-users.service';
 import { OrgUnitsController } from './org-units/org-units.controller';
 import { OrgUnitsService } from './org-units/org-units.service';
+import { OrgUnitTransferService } from './org-units/org-unit-transfer.service';
 import { RolesController } from './roles/roles.controller';
 import { RolesService } from './roles/roles.service';
 import { LeaveDateService } from './enterprise-users/leave-date.service';
@@ -105,6 +106,7 @@ import { MediaCleanupWorker } from './media/media-cleanup.worker';
     PermissionsGuard,
     EnterpriseUsersService,
     OrgUnitsService,
+    OrgUnitTransferService,
     RolesService,
     LeaveDateService,
     TagsService,

@@ -1,0 +1,19 @@
+.theme {
+  --role-system-foreground: #4338ca;
+  --role-system-surface: color-mix(in srgb, #6366f1 10%, transparent);
+  --role-system-border: color-mix(in srgb, #6366f1 25%, transparent);
+}
+
+:global(.dark) .theme {
+  --role-system-foreground: #a5b4fc;
+}
+
+.systemBadge {
+  color: var(--role-system-foreground);
+  background: var(--role-system-surface);
+  border-color: var(--role-system-border);
+}
+
+.systemText {
+  color: var(--role-system-foreground);
+}
