@@ -1071,6 +1071,17 @@ export interface CourseBuilderMessages {
       assignmentFilter: string;
       allAssignments: string;
     };
+    schedule: {
+      listHeading: string;
+      label: string;
+      clear: string;
+      presetTomorrow: string;
+      presetNextMonday: string;
+      homeworkHint: string;
+      assessmentHint: string;
+      badge: (dateText: string) => string;
+      opensAt: (dateText: string) => string;
+    };
   };
   resubmitDays: string;
   graders: string;

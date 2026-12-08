@@ -148,7 +148,12 @@ export class AssessmentsService {
     );
     return this.rbac.mutate((db) =>
       db.assessment.create({
-        data: { ...dto, title: dto.title.trim(), createdById: actorId },
+        data: {
+          ...dto,
+          title: dto.title.trim(),
+          availableFrom: dto.availableFrom ? new Date(dto.availableFrom) : null,
+          createdById: actorId,
+        },
       }),
     );
   }
@@ -162,7 +167,17 @@ export class AssessmentsService {
       checkPassScore({ ...current, ...dto }, total._sum.points ?? 0);
       return db.assessment.update({
         where: { id },
-        data: { ...dto, title: dto.title?.trim() },
+        data: {
+          ...dto,
+          title: dto.title?.trim(),
+          ...(dto.availableFrom !== undefined
+            ? {
+                availableFrom: dto.availableFrom
+                  ? new Date(dto.availableFrom)
+                  : null,
+              }
+            : {}),
+        },
       });
     });
   }

@@ -49,6 +49,12 @@ function canLearnerSubmit(
 ): boolean {
   if (!homeworkEnabled || assignment.status !== 'PUBLISHED') return false;
   const now = Date.now();
+  if (
+    assignment.availableFrom &&
+    new Date(assignment.availableFrom).getTime() > now
+  ) {
+    return false;
+  }
   const submission = assignment.submission;
   if (!submission) {
     if (assignment.dueAt && new Date(assignment.dueAt).getTime() < now) {
@@ -111,8 +117,16 @@ function HomeworkItem({
   const [busy, setBusy] = useState(false);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [previewLoading, setPreviewLoading] = useState(false);
+  const [nowTs] = useState(() => Date.now());
   const submission = assignment.submission;
   const currentAttempt = submission?.attempts.at(-1);
+  const opensAtText = formatDate(assignment.availableFrom, intlTag);
+  const isScheduledLocked =
+    !submission &&
+    Boolean(
+      assignment.availableFrom &&
+        new Date(assignment.availableFrom).getTime() > nowTs,
+    );
   const canSubmit = canLearnerSubmit(homeworkEnabled, assignment);
 
   useEffect(() => {
@@ -187,7 +201,11 @@ function HomeworkItem({
             {assignment.requiredForCompletion ? copy.required : copy.optional}
           </Badge>
         </div>
-        {assignment.prompt ? (
+        {isScheduledLocked && opensAtText ? (
+          <div className="rounded-lg border border-indigo-500/30 bg-indigo-500/10 px-3.5 py-2.5 text-sm text-indigo-800 dark:text-indigo-200">
+            {t.courseBuilder.homeworkStudio.schedule.opensAt(opensAtText)}
+          </div>
+        ) : assignment.prompt ? (
           <SafeRichText
             html={assignment.prompt}
             className="text-sm text-muted-foreground"

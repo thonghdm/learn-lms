@@ -86,6 +86,7 @@ export interface Assessment {
   description: string | null;
   language: AiWizardLanguage;
   status: CourseStatus;
+  availableFrom: string | null;
   visibility: AssessmentVisibility;
   timeLimitEnabled: boolean;
   timeLimitMinutes: number | null;
@@ -153,6 +154,7 @@ export interface AssessmentFormPayload {
   description: string | null;
   language: AiWizardLanguage;
   status: CourseStatus;
+  availableFrom: string | null;
   visibility: AssessmentVisibility;
   timeLimitEnabled: boolean;
   timeLimitMinutes: number | null;

@@ -185,6 +185,11 @@ export class HomeworkService {
     });
     if (!assignment)
       throw new NotFoundException('Homework assignment not found');
+    if (
+      assignment.availableFrom &&
+      assignment.availableFrom.getTime() > Date.now()
+    )
+      throw new ForbiddenException('This homework assignment is not open yet');
     const submission = await this.db.homeworkSubmission.findUnique({
       where: { assignmentId_userId: { assignmentId, userId } },
       include: { attempts: { orderBy: { attemptNumber: 'desc' }, take: 1 } },
@@ -305,12 +310,22 @@ export class HomeworkService {
         },
       },
     });
+    const now = Date.now();
     return {
       homeworkEnabled: course.homeworkEnabled,
-      items: assignments.map(({ submissions, ...assignment }) => ({
-        ...assignment,
-        submission: submissions[0] ?? null,
-      })),
+      items: assignments.map(({ submissions, ...assignment }) => {
+        const submission = submissions[0] ?? null;
+        const lockedBySchedule =
+          !submission &&
+          assignment.availableFrom !== null &&
+          assignment.availableFrom.getTime() > now;
+        return {
+          ...assignment,
+          prompt: lockedBySchedule ? '' : assignment.prompt,
+          attachments: lockedBySchedule ? [] : assignment.attachments,
+          submission,
+        };
+      }),
     };
   }
 
@@ -2048,6 +2063,28 @@ export class HomeworkService {
     for await (const chunk of stream) yield chunk;
   }
 
+  private async syncCourseHomeworkEnabled(db: Db, courseId: string) {
+    const publishedCount = await db.homeworkAssignment.count({
+      where: { courseId, status: HomeworkAssignmentStatus.PUBLISHED },
+    });
+    await db.course.update({
+      where: { id: courseId },
+      data: { homeworkEnabled: publishedCount > 0 },
+    });
+  }
+
+  private assertValidSchedule(availableFrom?: Date | null, dueAt?: Date | null) {
+    if (
+      availableFrom &&
+      dueAt &&
+      availableFrom.getTime() >= dueAt.getTime()
+    ) {
+      throw new BadRequestException(
+        'Opening time must be earlier than the due date',
+      );
+    }
+  }
+
   createAssignment(
     courseId: string,
     actorId: string,
@@ -2057,6 +2094,9 @@ export class HomeworkService {
       await academicCourse(db, courseId);
       await this.validateLesson(db, courseId, dto.lessonId);
       await this.validateGraders(db, dto.graderIds);
+      const nextAvailableFrom = dateValue(dto.availableFrom) ?? null;
+      const nextDueAt = dateValue(dto.dueAt) ?? null;
+      this.assertValidSchedule(nextAvailableFrom, nextDueAt);
       const assignment = await db.homeworkAssignment.create({
         data: {
           courseId,
@@ -2064,7 +2104,8 @@ export class HomeworkService {
           title: dto.title.trim(),
           prompt: dto.prompt,
           status: dto.status ?? HomeworkAssignmentStatus.DRAFT,
-          dueAt: dateValue(dto.dueAt),
+          availableFrom: nextAvailableFrom,
+          dueAt: nextDueAt,
           requiredForCompletion: dto.requiredForCompletion ?? false,
           allowResubmitBeforeReview: dto.allowResubmitBeforeReview ?? true,
           resubmitDays: dto.resubmitDays ?? 7,
@@ -2073,6 +2114,7 @@ export class HomeworkService {
           sortOrder: dto.sortOrder ?? 0,
         },
       });
+      await this.syncCourseHomeworkEnabled(db, courseId);
       await this.auditChange(
         db,
         actorId,
@@ -2130,8 +2172,13 @@ export class HomeworkService {
           'Assignment title and prompt are locked after the first submission',
         );
 
+      const nextAvailableFrom =
+        dto.availableFrom === undefined
+          ? assignment.availableFrom
+          : (dateValue(dto.availableFrom) ?? null);
       const nextDueAt =
         dto.dueAt === undefined ? assignment.dueAt : dateValue(dto.dueAt)!;
+      this.assertValidSchedule(nextAvailableFrom, nextDueAt);
       if (
         submissionCount > 0 &&
         dto.dueAt !== undefined &&
@@ -2158,6 +2205,7 @@ export class HomeworkService {
         title: dto.title === undefined ? undefined : dto.title.trim(),
         prompt: dto.prompt,
         lessonId: dto.lessonId === undefined ? undefined : dto.lessonId,
+        availableFrom: dateValue(dto.availableFrom),
         dueAt: dateValue(dto.dueAt),
         requiredForCompletion: dto.requiredForCompletion,
         allowResubmitBeforeReview: dto.allowResubmitBeforeReview,
@@ -2199,6 +2247,7 @@ export class HomeworkService {
         updated.status === HomeworkAssignmentStatus.PUBLISHED
       )
         await this.notifyPublishedAssignment(db, courseId, updated);
+      await this.syncCourseHomeworkEnabled(db, courseId);
       await this.reconcileCourseEnrollments(db, courseId);
       return updated;
     });
@@ -2229,6 +2278,7 @@ export class HomeworkService {
         ['status'],
         { previousStatus: assignment.status, status: archived.status },
       );
+      await this.syncCourseHomeworkEnabled(db, courseId);
       await this.reconcileCourseEnrollments(db, courseId);
       return archived;
     });
@@ -2251,22 +2301,33 @@ export class HomeworkService {
             where: { assignmentId: assignment.id },
           })
         : 0;
+      const nextTitle =
+        dto.homeworkTitle === undefined
+          ? (assignment?.title ?? course.title)
+          : dto.homeworkTitle.trim() || course.title;
       const nextPrompt =
         dto.homeworkPrompt === undefined
           ? course.homeworkPrompt
           : dto.homeworkPrompt;
       if (
         submissionCount > 0 &&
-        dto.homeworkPrompt !== undefined &&
-        (nextPrompt ?? '') !== (assignment?.prompt ?? '')
+        ((dto.homeworkPrompt !== undefined &&
+          (nextPrompt ?? '') !== (assignment?.prompt ?? '')) ||
+          (dto.homeworkTitle !== undefined &&
+            nextTitle !== (assignment?.title ?? course.title)))
       )
         throw new ConflictException(
-          'The legacy homework prompt is locked after the first submission',
+          'The legacy homework title and prompt are locked after the first submission',
         );
+      const nextAvailableFrom =
+        dto.homeworkAvailableFrom === undefined
+          ? (assignment?.availableFrom ?? null)
+          : (dateValue(dto.homeworkAvailableFrom) ?? null);
       const nextDueAt =
         dto.homeworkDueAt === undefined
           ? course.homeworkDueAt
           : dateValue(dto.homeworkDueAt)!;
+      this.assertValidSchedule(nextAvailableFrom, nextDueAt);
       if (
         submissionCount > 0 &&
         dto.homeworkDueAt !== undefined &&
@@ -2307,11 +2368,12 @@ export class HomeworkService {
         data: courseData,
       });
       const assignmentData = {
-        title: course.title,
+        title: nextTitle,
         prompt: updatedCourse.homeworkPrompt ?? '',
         status: updatedCourse.homeworkEnabled
           ? HomeworkAssignmentStatus.PUBLISHED
           : HomeworkAssignmentStatus.DRAFT,
+        availableFrom: nextAvailableFrom,
         dueAt: updatedCourse.homeworkDueAt,
         requiredForCompletion: updatedCourse.homeworkRequiredForCompletion,
         allowResubmitBeforeReview:
@@ -2329,6 +2391,7 @@ export class HomeworkService {
             data: assignmentData,
           })
         : await createLegacyDefaultHomeworkAssignment(db, updatedCourse);
+      await this.syncCourseHomeworkEnabled(db, courseId);
       if (
         updatedCourse.homeworkEnabled &&
         assignment?.status !== HomeworkAssignmentStatus.PUBLISHED

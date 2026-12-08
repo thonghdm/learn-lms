@@ -48,6 +48,7 @@ export interface CourseHomeworkAssignment {
   title: string;
   prompt: string;
   status: HomeworkAssignmentStatus;
+  availableFrom: string | null;
   dueAt: string | null;
   requiredForCompletion: boolean;
   allowResubmitBeforeReview: boolean;
@@ -71,6 +72,7 @@ export interface AdminHomeworkAssignment {
   title: string;
   prompt: string;
   status: HomeworkAssignmentStatus;
+  availableFrom: string | null;
   dueAt: string | null;
   requiredForCompletion: boolean;
   allowResubmitBeforeReview: boolean;

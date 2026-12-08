@@ -1,6 +1,6 @@
 "use client";
 import { useId, useState } from "react";
-import { AlertTriangle, Check } from "lucide-react";
+import { AlertTriangle, Calendar, Check, X } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -24,6 +24,7 @@ import {
   tabTriggerClass,
 } from "@/components/admin/courses/builder/BuilderUI";
 import { useAdminResource } from "@/hooks/useAdminResource";
+import { localDateTime } from "@/lib/admin-course-builder";
 import { enterpriseError } from "@/lib/admin-enterprise";
 import api from "@/lib/api";
 import { useLocale } from "@/lib/i18n/use-locale";
@@ -41,6 +42,24 @@ import {
   DrawerQuestionsTab,
 } from "./AssessmentDrawerTabs";
 
+function toLocalDateTimeInput(date: Date) {
+  const pad = (value: number) => String(value).padStart(2, "0");
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
+}
+
+function buildOpenPreset(preset: "tomorrow" | "nextMonday") {
+  const target = new Date();
+  if (preset === "tomorrow") {
+    target.setDate(target.getDate() + 1);
+  } else {
+    const day = target.getDay();
+    const daysUntilMonday = ((8 - day) % 7) || 7;
+    target.setDate(target.getDate() + daysUntilMonday);
+  }
+  target.setHours(8, 0, 0, 0);
+  return toLocalDateTimeInput(target);
+}
+
 function initialBasicForm(
   detail: AssessmentDetail | null,
   defaultLang: AiWizardLanguage,
@@ -50,6 +69,9 @@ function initialBasicForm(
     description: detail?.description ?? "",
     language: detail?.language ?? defaultLang,
     status: detail?.status ?? "DRAFT",
+    availableFrom: detail?.availableFrom
+      ? localDateTime(detail.availableFrom)
+      : "",
     visibility: detail?.visibility ?? "PUBLIC",
     timeLimitEnabled: detail?.timeLimitEnabled ?? false,
     timeLimitMinutes: detail?.timeLimitMinutes ?? 30,
@@ -165,6 +187,9 @@ function BasicSettingsForm({
         ...form,
         title: form.title.trim(),
         description: form.description?.trim() || null,
+        availableFrom: form.availableFrom
+          ? new Date(form.availableFrom).toISOString()
+          : null,
         timeLimitMinutes: form.timeLimitEnabled
           ? Math.max(1, Math.round(form.timeLimitMinutes ?? 30))
           : null,
@@ -428,6 +453,67 @@ function BasicSettingsForm({
             })
           }
         />
+
+        <div className="space-y-1.5 rounded-xl border bg-muted/30 p-4">
+          <Label htmlFor={`${id}-available-from`} className="text-sm font-semibold">
+            {t.courseBuilder.homeworkStudio.schedule.label}
+          </Label>
+          <div className="flex items-center gap-2 pt-1">
+            <div className="relative flex-1">
+              <Calendar
+                aria-hidden="true"
+                className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
+              />
+              <Input
+                id={`${id}-available-from`}
+                type="datetime-local"
+                className="h-10 bg-background pl-9"
+                value={form.availableFrom ?? ""}
+                onChange={(e) =>
+                  setForm({ ...form, availableFrom: e.target.value })
+                }
+              />
+            </div>
+            {form.availableFrom ? (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="h-10 shrink-0"
+                onClick={() => setForm({ ...form, availableFrom: "" })}
+              >
+                <X aria-hidden="true" className="size-3.5" />
+                {t.courseBuilder.homeworkStudio.schedule.clear}
+              </Button>
+            ) : null}
+          </div>
+          <div className="flex flex-wrap items-center gap-1.5 pt-1">
+            <button
+              type="button"
+              onClick={() =>
+                setForm({ ...form, availableFrom: buildOpenPreset("tomorrow") })
+              }
+              className="rounded-md border bg-background px-2.5 py-1 text-xs font-medium text-muted-foreground transition-colors hover:border-primary/40 hover:bg-primary/10 hover:text-primary"
+            >
+              {t.courseBuilder.homeworkStudio.schedule.presetTomorrow}
+            </button>
+            <button
+              type="button"
+              onClick={() =>
+                setForm({
+                  ...form,
+                  availableFrom: buildOpenPreset("nextMonday"),
+                })
+              }
+              className="rounded-md border bg-background px-2.5 py-1 text-xs font-medium text-muted-foreground transition-colors hover:border-primary/40 hover:bg-primary/10 hover:text-primary"
+            >
+              {t.courseBuilder.homeworkStudio.schedule.presetNextMonday}
+            </button>
+          </div>
+          <p className="text-xs leading-relaxed text-muted-foreground">
+            {t.courseBuilder.homeworkStudio.schedule.assessmentHint}
+          </p>
+        </div>
       </fieldset>
 
       <div className="flex flex-wrap items-center justify-between gap-3 border-t pt-4">

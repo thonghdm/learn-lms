@@ -473,6 +473,20 @@ export const vi: Messages = {
         assignmentFilter: "Lọc theo bài tập",
         allAssignments: "Tất cả bài tập",
       },
+      schedule: {
+        listHeading: "Danh sách bài tập",
+        label: "Thời gian mở (hẹn giờ xuất bản – không bắt buộc)",
+        clear: "Xóa giờ mở",
+        presetTomorrow: "Sáng mai 08:00",
+        presetNextMonday: "Thứ 2 tuần tới 08:00",
+        homeworkHint:
+          "Để trống để mở ngay khi ở trạng thái Đã xuất bản. Nếu đặt giờ tương lai, học viên sẽ thấy thông báo sắp mở và chưa thể xem đề hay nộp bài cho tới đúng giờ.",
+        assessmentHint:
+          "Để trống để mở ngay khi xuất bản. Nếu đặt giờ tương lai, bài kiểm tra sẽ tự động mở đúng thời điểm đã hẹn.",
+        badge: (dateText) => `Hẹn mở · ${dateText}`,
+        opensAt: (dateText) =>
+          `Bài tập sẽ tự động mở lúc ${dateText}. Vui lòng quay lại sau thời điểm này.`,
+      },
     },
     resubmitDays: "Số ngày cho phép nộp lại",
     graders: "Người chấm bài",

@@ -247,6 +247,7 @@ model HomeworkAssignment {
   title                     String
   prompt                    String
   status                    HomeworkAssignmentStatus @default(DRAFT)
+  availableFrom             DateTime?
   dueAt                     DateTime?
   requiredForCompletion     Boolean                  @default(false)
   allowResubmitBeforeReview Boolean                  @default(true)
@@ -792,6 +793,7 @@ model Assessment {
   description String?
   language String @default("vi")
   status CourseStatus @default(DRAFT)
+  availableFrom DateTime?
   visibility AssessmentVisibility @default(PUBLIC)
   timeLimitEnabled Boolean @default(false)
   timeLimitMinutes Int?

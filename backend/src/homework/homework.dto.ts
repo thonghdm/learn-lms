@@ -26,7 +26,16 @@ export class HomeworkDto {
 
   @IsOptional()
   @IsString()
+  @MaxLength(200)
+  homeworkTitle?: string;
+
+  @IsOptional()
+  @IsString()
   homeworkPrompt?: string | null;
+
+  @IsOptional()
+  @IsDateString()
+  homeworkAvailableFrom?: string | null;
 
   @IsOptional()
   @IsDateString()
@@ -72,6 +81,10 @@ export class CreateHomeworkAssignmentDto {
   @IsOptional()
   @IsString()
   lessonId?: string | null;
+
+  @IsOptional()
+  @IsDateString()
+  availableFrom?: string | null;
 
   @IsOptional()
   @IsDateString()

@@ -454,6 +454,19 @@ export const zhTW: Messages = {
         assignmentFilter: "依作業篩選",
         allAssignments: "所有作業",
       },
+      schedule: {
+        listHeading: "作業清單",
+        label: "開放時間（預約發佈－選填）",
+        clear: "清除時間",
+        presetTomorrow: "明天 08:00",
+        presetNextMonday: "下週一 08:00",
+        homeworkHint:
+          "留空表示發佈後立即開放。若設定未來時間，學員僅會看到即將開放提示，無法提前查看題目或繳交。",
+        assessmentHint:
+          "留空表示發佈後立即開放。若設定未來時間，測驗將於指定時間自動開放。",
+        badge: (dateText) => `預約開放 · ${dateText}`,
+        opensAt: (dateText) => `此作業將於 ${dateText} 自動開放，屆時請再回來作答。`,
+      },
     },
     resubmitDays: "重新繳交天數",
     graders: "評分人員",

@@ -26,6 +26,7 @@ export function HomeworkTab({
   const hw = t.courseBuilder.homeworkStudio;
   const [subTab, setSubTab] = useState<HomeworkSubTab>("settings");
   const [livePending, setLivePending] = useState<number | null>(null);
+  const [focusAssignmentId, setFocusAssignmentId] = useState<string>("ALL");
 
   const summaryResource = useAdminResource<AdminHomeworkSubmissionsResponse>(
     `/admin/courses/${course.id}/homework/submissions?page=1&pageSize=1`,
@@ -65,12 +66,19 @@ export function HomeworkTab({
           course={course}
           onSaved={onSaved}
           onDirtyChange={onDirtyChange}
+          onInspectSubmissions={(assignmentId) => {
+            setFocusAssignmentId(assignmentId);
+            onDirtyChange(false);
+            setSubTab("submissions");
+          }}
         />
       </TabsContent>
 
       <TabsContent value="submissions" className="mt-0">
         <HomeworkSubmissionsPanel
+          key={focusAssignmentId}
           course={course}
+          initialAssignmentId={focusAssignmentId}
           onCountsChange={setLivePending}
         />
       </TabsContent>

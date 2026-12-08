@@ -45,6 +45,7 @@ export class CreateAssessmentDto {
   @IsOptional() @IsString() @MaxLength(200000) description?: string | null;
   @ValidateIf(supplied) @IsIn(languages) language?: string;
   @ValidateIf(supplied) @IsEnum(CourseStatus) status?: CourseStatus;
+  @IsOptional() @IsDateString() availableFrom?: string | null;
   @ValidateIf(supplied)
   @IsEnum(AssessmentVisibility)
   visibility?: AssessmentVisibility;

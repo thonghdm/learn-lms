@@ -472,6 +472,20 @@ export const en: Messages = {
         assignmentFilter: "Filter by assignment",
         allAssignments: "All assignments",
       },
+      schedule: {
+        listHeading: "Assignments",
+        label: "Opening time (scheduled release – optional)",
+        clear: "Clear time",
+        presetTomorrow: "Tomorrow 08:00",
+        presetNextMonday: "Next Monday 08:00",
+        homeworkHint:
+          "Leave blank to open immediately once Published. If set to a future time, learners see a scheduled notice and cannot view prompts or submit until then.",
+        assessmentHint:
+          "Leave blank to open immediately when published. If set to a future time, the assessment opens automatically at that exact time.",
+        badge: (dateText) => `Opens · ${dateText}`,
+        opensAt: (dateText) =>
+          `This assignment opens at ${dateText}. Please check back then.`,
+      },
     },
     resubmitDays: "Resubmission days",
     graders: "Graders",

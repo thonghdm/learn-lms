@@ -65,9 +65,11 @@ function badgeVariant(status: HomeworkReportStatus) {
 
 export function HomeworkSubmissionsPanel({
   course,
+  initialAssignmentId = "ALL",
   onCountsChange,
 }: {
   course: CourseBuilderDetail;
+  initialAssignmentId?: string;
   onCountsChange?: (pendingCount: number) => void;
 }) {
   const { t, locale, intlTag } = useLocale();
@@ -75,7 +77,7 @@ export function HomeworkSubmissionsPanel({
   const list = useListPage();
   const debouncedSearch = useDebouncedValue(list.search);
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("ALL");
-  const [assignmentFilter, setAssignmentFilter] = useState("ALL");
+  const [assignmentFilter, setAssignmentFilter] = useState(initialAssignmentId);
   const [orgUnitFilter, setOrgUnitFilter] = useState("ALL");
   const [exportingCsv, setExportingCsv] = useState(false);
   const [downloadingZip, setDownloadingZip] = useState(false);

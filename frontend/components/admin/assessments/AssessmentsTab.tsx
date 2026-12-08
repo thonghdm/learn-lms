@@ -82,6 +82,7 @@ export function AssessmentsTab({
   const [status, setStatus] = useState("ALL");
   const [visibility, setVisibility] = useState("ALL");
   const [drawerId, setDrawerId] = useState<string | "new" | null>(null);
+  const [nowTs] = useState(() => Date.now());
   const [deleting, setDeleting] = useState<Assessment | null>(null);
   const [expandedIds, setExpandedIds] = useState<Record<string, boolean>>({});
 
@@ -261,10 +262,25 @@ export function AssessmentsTab({
                           </TableCell>
 
                           <TableCell className="whitespace-nowrap">
-                            <CourseStatusBadge
-                              status={item.status}
-                              dict={t.courses}
-                            />
+                            <div className="flex flex-col items-start gap-1">
+                              <CourseStatusBadge
+                                status={item.status}
+                                dict={t.courses}
+                              />
+                              {item.status === "PUBLISHED" &&
+                              item.availableFrom &&
+                              new Date(item.availableFrom).getTime() >
+                                nowTs ? (
+                                <span className="inline-flex items-center rounded-md border border-indigo-500/25 bg-indigo-500/10 px-2 py-0.5 text-[11px] font-medium text-indigo-700 dark:text-indigo-300">
+                                  {t.courseBuilder.homeworkStudio.schedule.badge(
+                                    new Intl.DateTimeFormat(intlTag, {
+                                      dateStyle: "short",
+                                      timeStyle: "short",
+                                    }).format(new Date(item.availableFrom)),
+                                  )}
+                                </span>
+                              ) : null}
+                            </div>
                           </TableCell>
 
                           <TableCell className="whitespace-nowrap">
