@@ -483,9 +483,148 @@ export const en: Messages = {
     unionHint:
       "Active learners matching any selected target are included, with each learner counted once.",
     policies: {
-      AUTO_ENROLL: "Auto-enroll",
-      SELF_ENROLL: "Self-enroll",
-      APPROVAL_REQUIRED: "Approval required",
+      AUTO_ENROLL: "Enroll immediately",
+      SELF_ENROLL: "Open for self-enrollment",
+      APPROVAL_REQUIRED: "Open – approval required",
+    },
+    studio: {
+      tabs: {
+        create: "Create assignment",
+        list: (count) => `Assigned list (${count})`,
+      },
+      content: {
+        heading: "Choose courses or programs",
+        courseHeading: "Choose courses",
+        programHeading: "Choose programs",
+        addCourse: "Select courses to assign",
+        addProgram: "Select programs to assign",
+        collapsePicker: "Hide selection list",
+        clearAll: "Clear all",
+        search: "Search by title, code, or tag...",
+        statusFilter: "Filter by status",
+        allStatuses: "All statuses",
+        tagFilter: "Filter by tag",
+        allTags: "All tags",
+        selectedCount: (count) => `${count} selected`,
+        allItemsTab: (count) => `All (${count})`,
+        selectedOnlyTab: (count) => `Selected (${count})`,
+        selectFiltered: (count) => `Select filtered (${count})`,
+        unselectFiltered: (count) => `Unselect filtered (${count})`,
+        doneSelecting: (count) => (count > 0 ? `Done (${count} selected)` : "Close"),
+        lessonCount: (count) => `${count} chapters`,
+        courseCount: (count) => `${count} courses`,
+        showMore: (count) => `Show ${count} more`,
+        showFewer: "Show fewer",
+        noMatches: "No matching content found.",
+        remove: (title) => `Remove ${title} from selection`,
+      },
+      audience: {
+        heading: "Choose recipients",
+        methodHeading: "Assignment method",
+        groupModeSummary: "By group (auto-applies to new members)",
+        individualModeSummary: "Individual (one-time)",
+        groupDescription:
+          "Existing accounts and future joiners in the selected org units or roles will automatically receive this assignment.",
+        programGroupDescription:
+          "Existing members and future joiners in the selected org units or roles will automatically receive this learning path and its courses.",
+        individualDescription:
+          "Filter and select specific active accounts for a one-time assignment.",
+        programIndividualDescription:
+          "Filter and select accounts for a one-time learning path assignment (including all courses in the path).",
+        searchUnits: "Search org units...",
+        searchRoles: "Search roles...",
+        searchUsers: "Search name, employee code, or org unit...",
+        filterUnit: "Filter by org unit",
+        allUnits: "All org units",
+        showEmptyUnits: "Show empty units",
+        hiddenEmptyUnits: (count) => `${count} empty units hidden`,
+        memberCount: (count) => `${count} members`,
+        selectAllFiltered: (count) => `Select all (${count})`,
+        clearSelectedUsers: "Clear",
+        selectedUsersCount: (count) => `${count} selected`,
+        selectedOnlyUsers: (count) => `Selected only (${count})`,
+        loadMoreUsers: (count) => `Load ${count} more learners`,
+        includedByParent: "Included by parent",
+        selectedCount: (count) => `${count} selected`,
+        expandAll: "Expand all",
+        collapseAll: "Collapse all",
+        toggleUnit: (name) => `Toggle ${name}`,
+        showMoreUnits: (count) => `Show ${count} more org units`,
+        showFewerUnits: "Show fewer org units",
+        noUnits: "No org units found.",
+        noRoles: "No roles found.",
+        noUsers: "No learners found.",
+        previousPage: "Previous",
+        nextPage: "Next",
+        pageSummary: (from, to, total) =>
+          `Showing ${from}–${to} of ${total} learners`,
+        removeUnit: (name) => `Remove org unit ${name} from selection`,
+        removeRole: (name) => `Remove role ${name} from selection`,
+        removeUser: (name) => `Remove ${name} from selection`,
+      },
+      settings: {
+        heading: "Assignment settings",
+        dueAtHint:
+          "Optional. After the due date, learners are marked overdue while keeping learning records.",
+        clearDueAt: "Clear",
+        preset7d: "+7 days",
+        preset14d: "+14 days",
+        preset30d: "+30 days",
+        presetEndOfMonth: "End of month",
+        notePlaceholder:
+          "e.g. Please complete before month-end for promotion review...",
+      },
+      summary: {
+        title: "Assignment summary",
+        courseLabel: "Courses",
+        programLabel: "Programs",
+        methodLabel: "Method",
+        policyLabel: "Enrollment policy",
+        audienceLabel: "Recipients",
+        estimatedLabel: "Estimated recipients",
+        dueAtLabel: "Due date",
+        noDueAt: "No deadline",
+        noCourseSelected: "No course selected",
+        noProgramSelected: "No program selected",
+        noGroupSelected: "No org unit or role selected",
+        noUserSelected: "No account selected",
+        groupTargetCount: (units, roles) => {
+          const parts: string[] = [];
+          if (units > 0) parts.push(`${units} units`);
+          if (roles > 0) parts.push(`${roles} roles`);
+          return parts.join(" · ");
+        },
+        userTargetCount: (users) => `${users} accounts`,
+        moreItems: (count) => `(+${count} more)`,
+        selectedContent: "Selected content",
+        uniqueLearners: "Unique learners",
+        emptyContent: "Choose at least one course or program.",
+        emptyAudience: "Choose org units, roles, or accounts to continue.",
+        missingFields: "Choose content and recipients before creating.",
+      },
+      actions: {
+        submit: "Confirm assignment",
+        clear: "Reset selection",
+        viewList: "View assigned list",
+      },
+      policyDescriptions: {
+        AUTO_ENROLL:
+          "Recipients are enrolled directly and counted toward mandatory completion.",
+        SELF_ENROLL:
+          "Recipients can self-enroll in the Registration Center; optional.",
+        APPROVAL_REQUIRED:
+          "Recipients request enrollment in the Registration Center and require approval.",
+      },
+      programPolicyDescriptions: {
+        AUTO_ENROLL:
+          "Recipients are enrolled directly into the learning path and must complete it.",
+        SELF_ENROLL:
+          "Recipients can self-enroll in the learning path at the Registration Center; optional.",
+        APPROVAL_REQUIRED:
+          "Recipients request learning path enrollment at the Registration Center and require approval.",
+      },
+      resultSummary: (items, learners) =>
+        `Assigned ${items} items to ${learners} unique learners.`,
     },
   },
   enrollmentRequests: {
@@ -2341,7 +2480,8 @@ export const en: Messages = {
       scheduleLabel: "Schedule publication",
       scheduleHint: "Leave blank to save as a draft and publish manually.",
       expiryLabel: "Visibility expiry",
-      expiryHint: "Leave blank for no expiry. Expired announcements are hidden from learners.",
+      expiryHint:
+        "Leave blank for no expiry. Expired announcements are hidden from learners.",
       pinnedLabel: "Pin to the top of the learner list",
       sendEmailLabel: "Send an email when published",
       sendEmailHint:

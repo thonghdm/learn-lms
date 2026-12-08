@@ -192,14 +192,77 @@ export type AssignmentPolicy =
   | "AUTO_ENROLL"
   | "SELF_ENROLL"
   | "APPROVAL_REQUIRED";
+export interface AssignmentCourseOption {
+  id: string;
+  code: string | null;
+  title: string;
+  coverUrl: string | null;
+  status: CourseStatus;
+  lessonCount: number;
+  tags: CourseTag[];
+}
+export interface AssignmentProgramOption {
+  id: string;
+  code: string | null;
+  title: string;
+  coverUrl: string | null;
+  status: CourseStatus;
+  enrollmentMode: EnrollmentMode;
+  courseCount: number;
+}
+export interface AssignmentOrgUnitOption {
+  id: string;
+  code: string;
+  nameI18n: MultiLangValue;
+  parentId: string | null;
+  memberCount: number;
+}
+export interface AssignmentRoleOption {
+  id: string;
+  code: string;
+  nameI18n: MultiLangValue;
+  level: number;
+  memberCount: number;
+}
+export interface AssignmentUserOption {
+  id: string;
+  username: string;
+  firstName: string | null;
+  lastName: string | null;
+  employeeCode: string | null;
+  orgUnitId: string | null;
+  orgUnitPathIds: string[];
+  roleIds: string[];
+}
+export interface CourseAssignmentOptions {
+  orgUnits: AssignmentOrgUnitOption[];
+  roles: AssignmentRoleOption[];
+  users: AssignmentUserOption[];
+  courses?: AssignmentCourseOption[];
+  programs?: AssignmentProgramOption[];
+}
+export interface CreatedAssignmentRule {
+  id: string;
+  courseId: string | null;
+  programId: string | null;
+  course: { id: string; title: string; code: string | null } | null;
+  program: { id: string; title: string; code: string | null } | null;
+}
+export interface AssignmentCreateResponse {
+  rule?: CreatedAssignmentRule;
+  rules: CreatedAssignmentRule[];
+  createdCount: number;
+  matchedUserCount: number;
+  enrolledCount: number;
+}
 export interface AssignmentRule {
   id: string;
   courseId: string | null;
   programId: string | null;
   targetType: "GROUP" | "INDIVIDUAL";
   policy: AssignmentPolicy;
-  course: { id: string; title: string } | null;
-  program: { id: string; title: string } | null;
+  course: { id: string; title: string; code: string | null } | null;
+  program: { id: string; title: string; code: string | null } | null;
   targets: {
     orgUnits: { id: string; nameI18n: MultiLangValue }[];
     roles: { id: string; nameI18n: MultiLangValue }[];
@@ -211,7 +274,9 @@ export interface AssignmentRule {
 }
 export interface AssignmentPayload {
   courseId?: string;
+  courseIds?: string[];
   programId?: string;
+  programIds?: string[];
   targetType: "GROUP" | "INDIVIDUAL";
   orgUnitIds: string[];
   roleIds: string[];

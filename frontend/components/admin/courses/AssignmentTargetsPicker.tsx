@@ -5,19 +5,57 @@ import { useAdminResource } from "@/hooks/useAdminResource";
 import { useCourseOptions } from "@/hooks/useCourseBuilder";
 import { flattenUnits, userName } from "@/lib/admin-enterprise";
 import { useLocale } from "@/lib/i18n/use-locale";
-import type { AssignmentPayload } from "@/types/admin-course-builder";
+import type {
+  AssignmentPayload,
+  CourseAssignmentOptions,
+} from "@/types/admin-course-builder";
 import type {
   EnterpriseUser,
   OrgUnitsResponse,
   RolesResponse,
 } from "@/types/admin-org-rbac";
 import { MultiPicker } from "./builder/BuilderUI";
+import { AssignmentStudioTargetsPicker } from "./AssignmentStudioTargetsPicker";
 export type AssignmentTargetsSelection = Pick<
   AssignmentPayload,
   "targetType" | "orgUnitIds" | "roleIds" | "userIds"
 >;
 
 export function AssignmentTargetsPicker<T extends AssignmentTargetsSelection>({
+  value,
+  onChange,
+  options,
+  mode = "course",
+  exclusiveGroup = false,
+  hint,
+}: {
+  value: T;
+  onChange: (value: T) => void;
+  options?: CourseAssignmentOptions;
+  mode?: "course" | "program";
+  exclusiveGroup?: boolean;
+  hint?: string;
+}) {
+  if (options)
+    return (
+      <AssignmentStudioTargetsPicker
+        value={value}
+        onChange={onChange}
+        options={options}
+        mode={mode}
+      />
+    );
+  return (
+    <LegacyAssignmentTargetsPicker
+      value={value}
+      onChange={onChange}
+      exclusiveGroup={exclusiveGroup}
+      hint={hint}
+    />
+  );
+}
+
+function LegacyAssignmentTargetsPicker<T extends AssignmentTargetsSelection>({
   value,
   onChange,
   exclusiveGroup = false,

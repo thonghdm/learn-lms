@@ -485,9 +485,148 @@ export const vi: Messages = {
     unionHint:
       "Người học đang hoạt động thuộc bất kỳ đối tượng đã chọn sẽ được phân công; mỗi người chỉ tính một lần.",
     policies: {
-      AUTO_ENROLL: "Tự động ghi danh",
-      SELF_ENROLL: "Tự ghi danh",
-      APPROVAL_REQUIRED: "Cần phê duyệt",
+      AUTO_ENROLL: "Ghi danh ngay khi phân công",
+      SELF_ENROLL: "Mở cho tự ghi danh",
+      APPROVAL_REQUIRED: "Mở ghi danh – cần duyệt",
+    },
+    studio: {
+      tabs: {
+        create: "Tạo phân công",
+        list: (count) => `Danh sách đã phân công (${count})`,
+      },
+      content: {
+        heading: "Chọn khóa học hoặc chương trình",
+        courseHeading: "Chọn khóa học",
+        programHeading: "Chọn lộ trình",
+        addCourse: "Chọn khóa học để phân công",
+        addProgram: "Chọn lộ trình để phân công",
+        collapsePicker: "Thu gọn danh sách chọn",
+        clearAll: "Bỏ chọn tất cả",
+        search: "Tìm theo tên, mã hoặc thẻ...",
+        statusFilter: "Lọc trạng thái",
+        allStatuses: "Tất cả trạng thái",
+        tagFilter: "Lọc thẻ",
+        allTags: "Tất cả thẻ",
+        selectedCount: (count) => `Đã chọn ${count}`,
+        allItemsTab: (count) => `Tất cả (${count})`,
+        selectedOnlyTab: (count) => `Đã chọn (${count})`,
+        selectFiltered: (count) => `Chọn tất cả đang lọc (${count})`,
+        unselectFiltered: (count) => `Bỏ chọn đang lọc (${count})`,
+        doneSelecting: (count) => (count > 0 ? `Xong (${count} đã chọn)` : "Đóng"),
+        lessonCount: (count) => `${count} chương`,
+        courseCount: (count) => `${count} khóa học`,
+        showMore: (count) => `Xem thêm ${count} mục`,
+        showFewer: "Thu gọn",
+        noMatches: "Không tìm thấy nội dung phù hợp.",
+        remove: (title) => `Bỏ ${title} khỏi danh sách đã chọn`,
+      },
+      audience: {
+        heading: "Chọn người nhận",
+        methodHeading: "Phương thức phân công",
+        groupModeSummary: "Theo nhóm (tự áp dụng cho thành viên mới)",
+        individualModeSummary: "Riêng lẻ (một lần)",
+        groupDescription:
+          "Sau khi chọn đơn vị hoặc vai trò, các tài khoản hiện có và nhân viên gia nhập sau này sẽ tự động nhận được. Có thể chọn cả hai.",
+        programGroupDescription:
+          "Sau khi chọn đơn vị hoặc vai trò, thành viên hiện có và mới sẽ tự động nhận lộ trình này (gồm các khóa học), không cần phân công lại. Có thể chọn cả hai.",
+        individualDescription:
+          "Lọc tài khoản theo từ khóa và đơn vị rồi chọn, chỉ phân công một lần cho các tài khoản đang chọn.",
+        programIndividualDescription:
+          "Lọc tài khoản theo từ khóa và đơn vị rồi chọn; lộ trình được phân công một lần cho các tài khoản đã chọn (khóa học trong lộ trình phân công dạng bắt buộc).",
+        searchUnits: "Tìm tên đơn vị...",
+        searchRoles: "Tìm vai trò...",
+        searchUsers: "Tìm theo tên, mã nhân viên, đơn vị...",
+        filterUnit: "Lọc theo đơn vị",
+        allUnits: "Tất cả đơn vị",
+        showEmptyUnits: "Hiện đơn vị 0 người",
+        hiddenEmptyUnits: (count) => `Đã ẩn ${count} đơn vị 0 người`,
+        memberCount: (count) => `${count} người`,
+        selectAllFiltered: (count) => `Chọn tất cả (${count})`,
+        clearSelectedUsers: "Bỏ chọn",
+        selectedUsersCount: (count) => `Đã chọn ${count} người`,
+        selectedOnlyUsers: (count) => `Chỉ xem đã chọn (${count})`,
+        loadMoreUsers: (count) => `Tải thêm ${count} học viên`,
+        includedByParent: "Đã gồm từ đơn vị cha",
+        selectedCount: (count) => `Đã chọn ${count}`,
+        expandAll: "Mở rộng tất cả",
+        collapseAll: "Thu gọn tất cả",
+        toggleUnit: (name) => `Mở hoặc đóng đơn vị ${name}`,
+        showMoreUnits: (count) => `Xem thêm ${count} đơn vị`,
+        showFewerUnits: "Thu gọn danh sách",
+        noUnits: "Không tìm thấy đơn vị.",
+        noRoles: "Không tìm thấy vai trò.",
+        noUsers: "Không tìm thấy học viên.",
+        previousPage: "Trang trước",
+        nextPage: "Trang sau",
+        pageSummary: (from, to, total) =>
+          `Hiển thị ${from}–${to} trong ${total} học viên`,
+        removeUnit: (name) => `Bỏ đơn vị ${name} khỏi danh sách đã chọn`,
+        removeRole: (name) => `Bỏ vai trò ${name} khỏi danh sách đã chọn`,
+        removeUser: (name) => `Bỏ ${name} khỏi danh sách đã chọn`,
+      },
+      settings: {
+        heading: "Thiết lập phân công",
+        dueAtHint:
+          "Tùy chọn. Sau khi hết hạn, học viên sẽ được ghi nhận quá hạn và vẫn giữ hồ sơ học.",
+        clearDueAt: "Xóa hạn",
+        preset7d: "+7 ngày",
+        preset14d: "+14 ngày",
+        preset30d: "+30 ngày",
+        presetEndOfMonth: "Cuối tháng",
+        notePlaceholder:
+          "Ví dụ: Vui lòng hoàn thành trước cuối tháng, làm căn cứ đánh giá thăng tiến...",
+      },
+      summary: {
+        title: "Tóm tắt phân công",
+        courseLabel: "Khóa học",
+        programLabel: "Lộ trình",
+        methodLabel: "Phương thức",
+        policyLabel: "Chính sách ghi danh",
+        audienceLabel: "Đối tượng",
+        estimatedLabel: "Dự kiến phân công",
+        dueAtLabel: "Hạn hoàn thành",
+        noDueAt: "Không giới hạn",
+        noCourseSelected: "Chưa chọn khóa học",
+        noProgramSelected: "Chưa chọn lộ trình",
+        noGroupSelected: "Chưa chọn đơn vị hoặc vai trò",
+        noUserSelected: "Chưa chọn tài khoản",
+        groupTargetCount: (units, roles) => {
+          const parts: string[] = [];
+          if (units > 0) parts.push(`${units} đơn vị`);
+          if (roles > 0) parts.push(`${roles} vai trò`);
+          return parts.join(" · ");
+        },
+        userTargetCount: (users) => `${users} tài khoản`,
+        moreItems: (count) => `(+${count} khác)`,
+        selectedContent: "Nội dung đã chọn",
+        uniqueLearners: "Người học duy nhất",
+        emptyContent: "Chọn ít nhất một khóa học hoặc chương trình.",
+        emptyAudience: "Chọn đơn vị, vai trò hoặc tài khoản để tiếp tục.",
+        missingFields: "Cần chọn nội dung và người nhận trước khi tạo.",
+      },
+      actions: {
+        submit: "Xác nhận phân công",
+        clear: "Đặt lại lựa chọn",
+        viewList: "Xem danh sách đã phân công",
+      },
+      policyDescriptions: {
+        AUTO_ENROLL:
+          "Đối tượng được ghi danh trực tiếp, tính vào bắt buộc hoàn thành.",
+        SELF_ENROLL:
+          "Đối tượng tự ghi danh tại Trung tâm đăng ký, không tính vào bắt buộc.",
+        APPROVAL_REQUIRED:
+          "Đối tượng tự ghi danh tại Trung tâm đăng ký, cần được duyệt.",
+      },
+      programPolicyDescriptions: {
+        AUTO_ENROLL:
+          "Đối tượng được ghi danh trực tiếp vào lộ trình và phải hoàn thành.",
+        SELF_ENROLL:
+          "Đối tượng tự ghi danh lộ trình tại Trung tâm đăng ký, không tính vào bắt buộc.",
+        APPROVAL_REQUIRED:
+          "Đối tượng tự ghi danh lộ trình tại Trung tâm đăng ký, cần được duyệt.",
+      },
+      resultSummary: (items, learners) =>
+        `Đã phân công ${items} nội dung cho ${learners} người học duy nhất.`,
     },
   },
   enrollmentRequests: {

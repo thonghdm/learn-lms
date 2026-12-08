@@ -1050,6 +1050,124 @@ export interface CourseAssignmentsMessages {
   targetRequired: string;
   unionHint: string;
   policies: Record<"AUTO_ENROLL" | "SELF_ENROLL" | "APPROVAL_REQUIRED", string>;
+  studio: {
+    tabs: {
+      create: string;
+      list: (count: number) => string;
+    };
+    content: {
+      heading: string;
+      courseHeading: string;
+      programHeading: string;
+      addCourse: string;
+      addProgram: string;
+      collapsePicker: string;
+      clearAll: string;
+      search: string;
+      statusFilter: string;
+      allStatuses: string;
+      tagFilter: string;
+      allTags: string;
+      selectedCount: (count: number) => string;
+      allItemsTab: (count: number) => string;
+      selectedOnlyTab: (count: number) => string;
+      selectFiltered: (count: number) => string;
+      unselectFiltered: (count: number) => string;
+      doneSelecting: (count: number) => string;
+      lessonCount: (count: number) => string;
+      courseCount: (count: number) => string;
+      showMore: (count: number) => string;
+      showFewer: string;
+      noMatches: string;
+      remove: (title: string) => string;
+    };
+    audience: {
+      heading: string;
+      methodHeading: string;
+      groupModeSummary: string;
+      individualModeSummary: string;
+      groupDescription: string;
+      programGroupDescription: string;
+      individualDescription: string;
+      programIndividualDescription: string;
+      searchUnits: string;
+      searchRoles: string;
+      searchUsers: string;
+      filterUnit: string;
+      allUnits: string;
+      showEmptyUnits: string;
+      hiddenEmptyUnits: (count: number) => string;
+      memberCount: (count: number) => string;
+      selectAllFiltered: (count: number) => string;
+      clearSelectedUsers: string;
+      selectedUsersCount: (count: number) => string;
+      selectedOnlyUsers: (count: number) => string;
+      loadMoreUsers: (count: number) => string;
+      includedByParent: string;
+      selectedCount: (count: number) => string;
+      expandAll: string;
+      collapseAll: string;
+      toggleUnit: (name: string) => string;
+      showMoreUnits: (count: number) => string;
+      showFewerUnits: string;
+      noUnits: string;
+      noRoles: string;
+      noUsers: string;
+      previousPage: string;
+      nextPage: string;
+      pageSummary: (from: number, to: number, total: number) => string;
+      removeUnit: (name: string) => string;
+      removeRole: (name: string) => string;
+      removeUser: (name: string) => string;
+    };
+    settings: {
+      heading: string;
+      dueAtHint: string;
+      clearDueAt: string;
+      preset7d: string;
+      preset14d: string;
+      preset30d: string;
+      presetEndOfMonth: string;
+      notePlaceholder: string;
+    };
+    summary: {
+      title: string;
+      courseLabel: string;
+      programLabel: string;
+      methodLabel: string;
+      policyLabel: string;
+      audienceLabel: string;
+      estimatedLabel: string;
+      dueAtLabel: string;
+      noDueAt: string;
+      noCourseSelected: string;
+      noProgramSelected: string;
+      noGroupSelected: string;
+      noUserSelected: string;
+      groupTargetCount: (units: number, roles: number) => string;
+      userTargetCount: (users: number) => string;
+      moreItems: (count: number) => string;
+      selectedContent: string;
+      uniqueLearners: string;
+      emptyContent: string;
+      emptyAudience: string;
+      missingFields: string;
+    };
+    actions: {
+      submit: string;
+      clear: string;
+      viewList: string;
+    };
+    policyDescriptions: Record<
+      "AUTO_ENROLL" | "SELF_ENROLL" | "APPROVAL_REQUIRED",
+      string
+    >;
+    programPolicyDescriptions: Record<
+      "AUTO_ENROLL" | "SELF_ENROLL" | "APPROVAL_REQUIRED",
+      string
+    >;
+    resultSummary: (items: number, learners: number) => string;
+  };
 }
 export interface EnrollmentRequestsMessages {
   search: string;

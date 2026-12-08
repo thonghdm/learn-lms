@@ -22,6 +22,11 @@ export class AssignmentsQueryDto extends PageQueryDto {
   @IsIn(['course', 'program'])
   type?: 'course' | 'program';
 }
+export class AssignmentOptionsQueryDto {
+  @ValidateIf((_object, value) => value !== undefined)
+  @IsIn(['course', 'program'])
+  type?: 'course' | 'program';
+}
 export class RequestsQueryDto extends PageQueryDto {
   @ValidateIf((_object, value) => value !== undefined)
   @IsIn(['ALL', ...Object.values(EnrollmentRequestStatus)])
@@ -33,9 +38,21 @@ export class CreateAssignmentDto {
   @IsNotEmpty()
   courseId?: string;
   @ValidateIf((_object, value) => value !== undefined)
+  @IsArray()
+  @ArrayUnique()
+  @ArrayMaxSize(100)
+  @IsString({ each: true })
+  courseIds?: string[];
+  @ValidateIf((_object, value) => value !== undefined)
   @IsString()
   @IsNotEmpty()
   programId?: string;
+  @ValidateIf((_object, value) => value !== undefined)
+  @IsArray()
+  @ArrayUnique()
+  @ArrayMaxSize(100)
+  @IsString({ each: true })
+  programIds?: string[];
   @IsEnum(AssignmentTargetType) targetType: AssignmentTargetType;
   @ValidateIf((_object, value) => value !== undefined)
   @IsArray()

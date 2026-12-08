@@ -51,6 +51,7 @@ async function verifyPhase3(app, db, secret) {
     '/admin/programs',
     '/admin/programs/course-options',
     '/admin/course-assignments',
+    '/admin/course-assignments/options',
     '/admin/enrollment-requests',
   ])
     await api('GET', path, undefined, 403, viewerToken);
@@ -411,6 +412,36 @@ async function verifyPhase3(app, db, secret) {
   assert.deepEqual(builderOption.tags, [
     { id: tag2.id, nameI18n: tag2.nameI18n },
   ]);
+  const assignmentCourseOptions = await api(
+    'GET',
+    '/admin/course-assignments/options',
+  );
+  const assignmentCourse = assignmentCourseOptions.courses.find(
+    (option) => option.id === id,
+  );
+  assert.ok(assignmentCourse);
+  assert.equal(assignmentCourse.status, 'PUBLISHED');
+  assert.equal(assignmentCourse.coverUrl, '/images/test.png');
+  assert.equal(assignmentCourse.lessonCount, 1);
+  assert.deepEqual(assignmentCourse.tags, [
+    { id: tag2.id, nameI18n: tag2.nameI18n },
+  ]);
+  const assignmentProgramOptions = await api(
+    'GET',
+    '/admin/course-assignments/options?type=program',
+  );
+  const assignmentProgramStatuses = assignmentProgramOptions.programs.map(
+    (option) => option.status,
+  );
+  assert.ok(assignmentProgramStatuses.includes('DRAFT'));
+  assert.ok(assignmentProgramStatuses.includes('PUBLISHED'));
+  assert.ok(assignmentProgramStatuses.includes('ARCHIVED'));
+  assert.equal(
+    assignmentProgramOptions.programs.find(
+      (option) => option.id === archivedProgram.id,
+    ).courseCount,
+    0,
+  );
 
   const timestampTie = new Date('2026-01-01T00:00:00.000Z');
   await db.learningProgram.updateMany({
@@ -512,6 +543,30 @@ async function verifyPhase3(app, db, secret) {
     active: false,
     orgUnitId: child.id,
   });
+  const targetOptions = await api(
+    'GET',
+    '/admin/course-assignments/options?type=course',
+  );
+  assert.equal(
+    targetOptions.orgUnits.find((unit) => unit.id === parent.id).memberCount,
+    1,
+  );
+  assert.equal(
+    targetOptions.orgUnits.find((unit) => unit.id === child.id).memberCount,
+    1,
+  );
+  assert.equal(
+    targetOptions.roles.find((option) => option.id === role.id).memberCount,
+    1,
+  );
+  const targetUser = targetOptions.users.find((user) => user.id === u1.id);
+  assert.equal(targetUser.orgUnitId, child.id);
+  assert.ok(targetUser.orgUnitPathIds.includes(parent.id));
+  assert.ok(Array.isArray(targetUser.roleIds));
+  assert.equal(
+    targetOptions.users.some((user) => user.id === inactive.id),
+    false,
+  );
   await api(
     'POST',
     '/admin/course-assignments',
@@ -527,6 +582,68 @@ async function verifyPhase3(app, db, secret) {
     'POST',
     '/admin/course-assignments',
     { courseId: id, targetType: 'GROUP', orgUnitIds: [randomUUID()] },
+    400,
+  );
+  await api(
+    'POST',
+    '/admin/course-assignments',
+    {
+      courseId: id,
+      targetType: 'GROUP',
+      userIds: [viewer.id],
+    },
+    400,
+  );
+  await api(
+    'POST',
+    '/admin/course-assignments',
+    {
+      courseId: id,
+      targetType: 'INDIVIDUAL',
+      orgUnitIds: [parent.id],
+    },
+    400,
+  );
+  await api(
+    'POST',
+    '/admin/course-assignments',
+    {
+      courseId: id,
+      courseIds: [other.id],
+      targetType: 'INDIVIDUAL',
+      userIds: [viewer.id],
+    },
+    400,
+  );
+  await api(
+    'POST',
+    '/admin/course-assignments',
+    {
+      courseIds: [id],
+      programIds: [program.id],
+      targetType: 'INDIVIDUAL',
+      userIds: [viewer.id],
+    },
+    400,
+  );
+  await api(
+    'POST',
+    '/admin/course-assignments',
+    {
+      courseIds: [id, id],
+      targetType: 'INDIVIDUAL',
+      userIds: [viewer.id],
+    },
+    400,
+  );
+  await api(
+    'POST',
+    '/admin/course-assignments',
+    {
+      courseIds: Array.from({ length: 101 }, () => randomUUID()),
+      targetType: 'INDIVIDUAL',
+      userIds: [viewer.id],
+    },
     400,
   );
   const assigned = await api(
@@ -571,6 +688,68 @@ async function verifyPhase3(app, db, secret) {
   );
   assert.equal(self.enrolledCount, 0);
   await api('DELETE', `/admin/course-assignments/${self.rule.id}`);
+  const bulkLearner = await member('bulk-learner');
+  const bulkCourses = await api(
+    'POST',
+    '/admin/course-assignments',
+    {
+      courseIds: [id, other.id],
+      targetType: 'INDIVIDUAL',
+      userIds: [bulkLearner.id],
+      policy: 'AUTO_ENROLL',
+    },
+    201,
+  );
+  assert.equal(bulkCourses.createdCount, 2);
+  assert.equal(bulkCourses.matchedUserCount, 1);
+  assert.equal(bulkCourses.enrolledCount, 2);
+  assert.equal(bulkCourses.rules.length, 2);
+  assert.equal(bulkCourses.rule, undefined);
+  const bulkRuleList = await api(
+    'GET',
+    '/admin/course-assignments?type=course&pageSize=10',
+  );
+  const bulkRuleIds = new Set(bulkCourses.rules.map(({ id: ruleId }) => ruleId));
+  const listedBulkRules = bulkRuleList.items.filter(({ id: ruleId }) =>
+    bulkRuleIds.has(ruleId),
+  );
+  assert.equal(listedBulkRules.length, 2);
+  assert.ok(
+    listedBulkRules.every(
+      (rule) =>
+        rule.matchedUserCount === 1 &&
+        rule.targets.users.some((user) => user.id === bulkLearner.id),
+    ),
+  );
+  for (const rule of bulkCourses.rules)
+    await api('DELETE', `/admin/course-assignments/${rule.id}`);
+  const emptyProgram = await api(
+    'POST',
+    '/admin/programs',
+    { title: 'Bulk empty program' },
+    201,
+  );
+  const bulkPrograms = await api(
+    'POST',
+    '/admin/course-assignments',
+    {
+      programIds: [program.id, emptyProgram.id],
+      targetType: 'INDIVIDUAL',
+      userIds: [admin.id],
+      policy: 'SELF_ENROLL',
+    },
+    201,
+  );
+  assert.equal(bulkPrograms.createdCount, 2);
+  assert.equal(bulkPrograms.matchedUserCount, 1);
+  assert.equal(bulkPrograms.enrolledCount, 0);
+  assert.deepEqual(
+    new Set(bulkPrograms.rules.map(({ programId }) => programId)),
+    new Set([program.id, emptyProgram.id]),
+  );
+  for (const rule of bulkPrograms.rules)
+    await api('DELETE', `/admin/course-assignments/${rule.id}`);
+  await api('DELETE', `/admin/programs/${emptyProgram.id}`);
   const request = await db.enrollmentRequest.create({
     data: { userId: admin.id, programId: program.id, reason: 'Please' },
   });
@@ -642,6 +821,32 @@ async function verifyPhase3(app, db, secret) {
     privateCourseOptions.some((option) => option.id === privateCourse.id),
     false,
   );
+  const privateProgram = await db.learningProgram.create({
+    data: {
+      title: 'Private assignment program',
+      courses: { create: { courseId: privateCourse.id } },
+    },
+  });
+  const assignmentOptionsWithPrivateCourse = await api(
+    'GET',
+    '/admin/course-assignments/options',
+  );
+  assert.equal(
+    assignmentOptionsWithPrivateCourse.courses.some(
+      (option) => option.id === privateCourse.id,
+    ),
+    false,
+  );
+  const assignmentOptionsWithPrivateProgram = await api(
+    'GET',
+    '/admin/course-assignments/options?type=program',
+  );
+  assert.equal(
+    assignmentOptionsWithPrivateProgram.programs.some(
+      (option) => option.id === privateProgram.id,
+    ),
+    false,
+  );
   const privateLesson = await db.lesson.create({
     data: { title: 'Private', order: 0, courseId: privateCourse.id },
   });
@@ -684,6 +889,16 @@ async function verifyPhase3(app, db, secret) {
     '/admin/course-assignments',
     {
       courseId: privateCourse.id,
+      targetType: 'INDIVIDUAL',
+      userIds: [admin.id],
+    },
+    404,
+  );
+  await api(
+    'POST',
+    '/admin/course-assignments',
+    {
+      programId: privateProgram.id,
       targetType: 'INDIVIDUAL',
       userIds: [admin.id],
     },
