@@ -124,6 +124,41 @@ export interface CourseAssessmentLink {
   chapter: { id: string; title: string } | null;
 }
 
+export interface CourseAssessmentLinkSummary {
+  id: string;
+  assessmentId: string;
+  courseId: string;
+  placement: AssessmentPlacement;
+  chapterId: string | null;
+  order: number;
+  createdAt: string;
+  assessment: Pick<
+    Assessment,
+    | "id"
+    | "title"
+    | "status"
+    | "availableFrom"
+    | "visibility"
+    | "graded"
+    | "passScore"
+    | "timeLimitEnabled"
+    | "timeLimitMinutes"
+    | "allowRetake"
+    | "questionCount"
+    | "totalPoints"
+  >;
+}
+
+export interface CourseAssessmentLinksResponse {
+  links: CourseAssessmentLinkSummary[];
+  counts: {
+    total: number;
+    preCourse: number;
+    chapter: number;
+    postCourse: number;
+  };
+}
+
 export interface AssessmentAssignment {
   id: string;
   assessmentId: string;

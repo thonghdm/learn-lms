@@ -127,7 +127,7 @@ export default function CourseBuilderPage() {
                 />
               </TabsContent>
               <TabsContent value="assessments" className="pt-5">
-                <AssessmentsLinkTab />
+                <AssessmentsLinkTab course={course} onSaved={saved} />
               </TabsContent>
               <TabsContent value="homework" className="pt-5">
                 <HomeworkTab

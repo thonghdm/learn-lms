@@ -242,7 +242,11 @@ export class AssessmentsService {
           'Assessment already linked at this placement',
         );
       const last = await db.courseAssessmentLink.aggregate({
-        where: { assessmentId: id },
+        where: {
+          courseId: dto.courseId,
+          placement: dto.placement,
+          chapterId: dto.chapterId ?? null,
+        },
         _max: { order: true },
       });
       return db.courseAssessmentLink.create({

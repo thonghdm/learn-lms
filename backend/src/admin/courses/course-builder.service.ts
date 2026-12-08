@@ -12,7 +12,11 @@ import {
   contentSnapshot,
   json,
 } from './course-builder.helpers';
-import { CreateChapterDto, UpdateChapterDto } from './course-builder.dto';
+import {
+  AssessmentLinksReorderDto,
+  CreateChapterDto,
+  UpdateChapterDto,
+} from './course-builder.dto';
 @Injectable()
 export class CourseBuilderService {
   constructor(
@@ -214,5 +218,101 @@ export class CourseBuilderService {
       byFeature,
       logs,
     };
+  }
+
+  async assessmentLinks(id: string) {
+    await academicCourse(this.db, id);
+    const links = await this.db.courseAssessmentLink.findMany({
+      where: { courseId: id },
+      include: {
+        assessment: {
+          select: {
+            id: true,
+            title: true,
+            status: true,
+            availableFrom: true,
+            visibility: true,
+            graded: true,
+            passScore: true,
+            timeLimitEnabled: true,
+            timeLimitMinutes: true,
+            allowRetake: true,
+            _count: { select: { questions: true } },
+          },
+        },
+      },
+      orderBy: [{ order: 'asc' }, { id: 'asc' }],
+    });
+    const assessmentIds = [...new Set(links.map((link) => link.assessmentId))];
+    const sums = assessmentIds.length
+      ? await this.db.assessmentQuestion.groupBy({
+          by: ['assessmentId'],
+          where: { assessmentId: { in: assessmentIds } },
+          _sum: { points: true },
+        })
+      : [];
+    const totals = new Map(
+      sums.map((sum) => [sum.assessmentId, sum._sum.points ?? 0]),
+    );
+    const placementOrder = {
+      PRE_COURSE: 0,
+      CHAPTER: 1,
+      POST_COURSE: 2,
+    } as const;
+    const sorted = [...links].sort(
+      (left, right) =>
+        placementOrder[left.placement] - placementOrder[right.placement] ||
+        left.order - right.order ||
+        left.id.localeCompare(right.id),
+    );
+    return {
+      links: sorted.map(({ assessment, ...link }) => ({
+        ...link,
+        assessment: {
+          ...assessment,
+          questionCount: assessment._count.questions,
+          totalPoints: totals.get(assessment.id) ?? 0,
+          _count: undefined,
+        },
+      })),
+      counts: {
+        total: links.length,
+        preCourse: links.filter((link) => link.placement === 'PRE_COURSE').length,
+        chapter: links.filter((link) => link.placement === 'CHAPTER').length,
+        postCourse: links.filter((link) => link.placement === 'POST_COURSE').length,
+      },
+    };
+  }
+
+  reorderAssessmentLinks(id: string, dto: AssessmentLinksReorderDto) {
+    return this.rbac.mutate(async (db) => {
+      await academicCourse(db, id);
+      const chapterId = dto.placement === 'CHAPTER' ? dto.chapterId ?? null : null;
+      if (dto.placement === 'CHAPTER' && !chapterId)
+        throw new BadRequestException('chapterId is required for chapter placement');
+      if (chapterId) {
+        const chapter = await db.lesson.findFirst({
+          where: { id: chapterId, courseId: id },
+          select: { id: true },
+        });
+        if (!chapter) throw new NotFoundException('Chapter not found');
+      }
+      const current = await db.courseAssessmentLink.findMany({
+        where: { courseId: id, placement: dto.placement, chapterId },
+        select: { id: true },
+      });
+      const expected = new Set(current.map((link) => link.id));
+      if (
+        current.length !== dto.orderedLinkIds.length ||
+        dto.orderedLinkIds.some((linkId) => !expected.has(linkId))
+      )
+        throw new BadRequestException('Supply every assessment link exactly once');
+      for (const [order, linkId] of dto.orderedLinkIds.entries())
+        await db.courseAssessmentLink.update({
+          where: { id: linkId },
+          data: { order },
+        });
+      return { orderedLinkIds: dto.orderedLinkIds };
+    });
   }
 }

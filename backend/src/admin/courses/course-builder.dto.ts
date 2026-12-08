@@ -7,6 +7,7 @@ import {
   IsBoolean,
   IsDateString,
   IsInt,
+  IsEnum,
   IsNotEmpty,
   IsOptional,
   ValidateIf,
@@ -16,12 +17,30 @@ import {
   Min,
   ValidateNested,
 } from 'class-validator';
+import { AssessmentPlacement } from '@prisma/client';
 export class OrderedIdsDto {
   @IsArray()
   @ArrayUnique()
   @ArrayMaxSize(1000)
   @IsString({ each: true })
   orderedIds: string[];
+}
+
+export class AssessmentLinksReorderDto {
+  @IsEnum(AssessmentPlacement)
+  placement: AssessmentPlacement;
+
+  @IsOptional()
+  @IsString()
+  @IsNotEmpty()
+  chapterId?: string | null;
+
+  @IsArray()
+  @ArrayUnique()
+  @ArrayMaxSize(1000)
+  @IsString({ each: true })
+  @IsNotEmpty({ each: true })
+  orderedLinkIds: string[];
 }
 export class GlossaryEntryDto {
   @IsString() @IsNotEmpty() @MaxLength(500) term: string;

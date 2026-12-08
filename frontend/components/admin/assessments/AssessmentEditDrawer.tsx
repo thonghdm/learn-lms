@@ -545,11 +545,13 @@ export function AssessmentEditDrawer({
   assessmentId,
   onClose,
   onSaved,
+  onCreated,
   onManageAssignments,
 }: {
   assessmentId: string | "new";
   onClose: () => void;
   onSaved: () => void;
+  onCreated?: (assessmentId: string) => void;
   onManageAssignments: (assessmentId: string) => void;
 }) {
   const { t } = useLocale();
@@ -613,6 +615,7 @@ export function AssessmentEditDrawer({
                     detail={null}
                     isNew
                     onSubmitted={(createdId) => {
+                      onCreated?.(createdId);
                       setActiveId(createdId);
                       setTab("questions");
                       onSaved();

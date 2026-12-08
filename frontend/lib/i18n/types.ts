@@ -958,6 +958,7 @@ export interface CourseBuilderMessages {
   analysisDone: string;
   assessmentHint: string;
   openAssessments: string;
+  assessmentSettings: AssessmentSettingsMessages;
   homeworkEnabled: string;
   homeworkPrompt: string;
   dueAt: string;
@@ -1111,6 +1112,86 @@ export interface CourseBuilderMessages {
     | "enrollment-requests",
     string
   >;
+}
+
+export interface AssessmentSettingsMessages {
+  title: string;
+  description: string;
+  manageBank: string;
+  summary: {
+    preCourse: (count: number) => string;
+    chapter: (count: number) => string;
+    postCourse: (count: number) => string;
+  };
+  sections: {
+    preCourse: {
+      title: string;
+      description: string;
+      empty: string;
+    };
+    chapter: {
+      title: string;
+      description: string;
+      empty: string;
+      noChapters: string;
+      chapterHeading: (index: number, title: string) => string;
+      linkedCount: (count: number) => string;
+    };
+    postCourse: {
+      title: string;
+      description: string;
+      empty: string;
+    };
+  };
+  actions: {
+    attach: string;
+    createAndAttach: string;
+    createNew: string;
+    edit: string;
+    unlink: string;
+    moveUp: string;
+    moveDown: string;
+  };
+  status: {
+    scheduled: (date: string) => string;
+    questionCount: (count: number) => string;
+    score: (passScore: string, totalPoints: string) => string;
+    ungraded: string;
+    timeLimit: (minutes: number) => string;
+    retake: string;
+    warning: string;
+    emptyQuestionsWarning: string;
+  };
+  picker: {
+    title: string;
+    description: (position: string) => string;
+    searchPlaceholder: string;
+    allStatuses: string;
+    selectedCount: (count: number) => string;
+    confirmAttach: (count: number) => string;
+    alreadyLinked: string;
+    noMatches: string;
+    createNew: string;
+    questions: (count: number) => string;
+    score: (passScore: string, totalPoints: string) => string;
+    timeLimit: (minutes: number) => string;
+  };
+  dialog: {
+    unlinkTitle: (title: string) => string;
+    unlinkDescription: string;
+    confirm: string;
+    confirming: string;
+  };
+  toast: {
+    linked: (count: number) => string;
+    unlinked: string;
+    reordered: string;
+    linkFailed: string;
+  };
+  aria: {
+    sectionActions: (title: string) => string;
+    assessmentActions: (title: string) => string;
+  };
 }
 export interface ProgramsMessages {
   add: string;

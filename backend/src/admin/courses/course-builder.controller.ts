@@ -25,6 +25,7 @@ import { CourseBuilderService } from './course-builder.service';
 import { MAX_SPREADSHEET_BYTES } from './spreadsheet.helpers';
 import {
   CreateChapterDto,
+  AssessmentLinksReorderDto,
   UpdateChapterDto,
   OrderedIdsDto,
 } from './course-builder.dto';
@@ -112,5 +113,20 @@ export class CourseBuilderController {
   @RequirePermission('course', 'view')
   usage(@Param('id') id: string) {
     return this.service.usage(id);
+  }
+
+  @Get(':id/assessment-links')
+  @RequirePermission('quiz', 'view')
+  assessmentLinks(@Param('id') id: string) {
+    return this.service.assessmentLinks(id);
+  }
+
+  @Put(':id/assessment-links/reorder')
+  @RequirePermission('quiz', 'update')
+  reorderAssessmentLinks(
+    @Param('id') id: string,
+    @Body() dto: AssessmentLinksReorderDto,
+  ) {
+    return this.service.reorderAssessmentLinks(id, dto);
   }
 }
