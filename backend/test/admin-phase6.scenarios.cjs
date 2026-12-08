@@ -1,5 +1,5 @@
 const assert = require('node:assert/strict');
-module.exports = async (app, db) => {
+module.exports = async (app, db, { sourceApp = false } = {}) => {
   const { JwtService } = require('@nestjs/jwt');
   const { jwtConstants } = require('../dist/auth/constants');
   const jwt = new JwtService({ secret: jwtConstants.secret });
@@ -16,6 +16,7 @@ module.exports = async (app, db) => {
     data: {
       username: '=SUM(1)',
       email: 'user6@test.invalid',
+      employeeCode: 'EMP-001',
       password: 'unused',
       memberships: { create: { organizationId: 'default-academic' } },
     },
@@ -47,6 +48,7 @@ module.exports = async (app, db) => {
     data: {
       username: 'outside',
       email: 'outside@test.invalid',
+      employeeCode: 'EMP-PRIVATE',
       password: 'unused',
       memberships: { create: { organizationId: org.id } },
     },
@@ -54,6 +56,10 @@ module.exports = async (app, db) => {
   const unit = await db.orgUnit.findFirstOrThrow();
   await db.user.update({
     where: { id: user.id },
+    data: { orgUnitId: unit.id },
+  });
+  await db.user.update({
+    where: { id: delegate.id },
     data: { orgUnitId: unit.id },
   });
   let checks = 0;
@@ -68,7 +74,7 @@ module.exports = async (app, db) => {
       },
       body: body ? JSON.stringify(body) : undefined,
     });
-    const text = await res.text();
+    const text = Buffer.from(await res.arrayBuffer()).toString('utf8');
     assert.equal(res.status, status, path + ' ' + text);
     checks++;
     return res.headers.get('content-type')?.includes('application/json')
@@ -84,6 +90,27 @@ module.exports = async (app, db) => {
     await call('GET', path, 403, undefined, user);
     await call('GET', path, 200, undefined, delegate);
   }
+  const emptySummary = await call(
+    'GET',
+    '/admin/overview/summary?days=90&refresh=true',
+    200,
+  );
+  assert.deepEqual(emptySummary.trainingKpis, {
+    totalEnrollments: 0,
+    completedEnrollments: 0,
+    completionRate: 0,
+    totalAttempts: 0,
+    passedAttempts: 0,
+    passRate: 0,
+    averageScore: 0,
+    activeLearnersToday: 0,
+    topUnits: [],
+  });
+  assert.deepEqual(emptySummary.actionAlerts, {
+    pendingCertificates: 0,
+    pendingEnrollments: 0,
+    failedLogins24h: 0,
+  });
   const course = await db.course.create({
     data: { title: '=COURSE', price: 0, authorId: admin.id },
   });
@@ -104,6 +131,7 @@ module.exports = async (app, db) => {
   await db.enrollment.createMany({
     data: [
       { userId: user.id, courseId: course.id, progress: 50 },
+      { userId: delegate.id, courseId: course.id, progress: 100 },
       { userId: outsider.id, courseId: privateCourse.id, progress: 100 },
     ],
   });
@@ -141,6 +169,16 @@ module.exports = async (app, db) => {
       passed: true,
     },
   });
+  await db.assessmentAttempt.create({
+    data: {
+      assessmentId: assessment.id,
+      userId: delegate.id,
+      answersJson: [],
+      score: 50,
+      maxScore: 100,
+      passed: false,
+    },
+  });
   await db.aiUsageLog.createMany({
     data: [
       {
@@ -168,6 +206,7 @@ module.exports = async (app, db) => {
       sizeBytes: 1024,
     },
   });
+  await db.auditLog.deleteMany({});
   await db.auditLog.createMany({
     data: [
       {
@@ -175,14 +214,24 @@ module.exports = async (app, db) => {
         resourceType: 'Auth',
         status: 'FAILED',
         ipAddress: '127.0.0.9',
+        actorEmail: user.email,
       },
       {
         action: 'AUTH.LOGIN_FAILED',
         resourceType: 'Auth',
         status: 'FAILED',
         ipAddress: '127.0.0.9',
+        actorEmail: delegate.email,
+      },
+      {
+        action: 'AUTH.LOGIN_FAILED',
+        resourceType: 'Auth',
+        status: 'FAILED',
+        ipAddress: '127.0.0.10',
+        actorEmail: outsider.email,
       },
       { action: 'AUTH.LOGIN', resourceType: 'Auth', actorId: user.id },
+      { action: 'COURSE.VIEW', resourceType: 'Course', actorId: user.id },
       {
         action: 'COURSE.CREATE',
         resourceType: 'Course',
@@ -191,15 +240,44 @@ module.exports = async (app, db) => {
       },
     ],
   });
-  const summary = await call('GET', '/admin/overview/summary?days=14', 200);
+  const pendingCertificate = await db.certificate.create({
+    data: {
+      organizationId: 'default-academic',
+      userId: user.id,
+      courseId: course.id,
+      courseTitle: course.title,
+      approvalStatus: 'PENDING',
+    },
+  });
+  const privateCertificate = await db.certificate.create({
+    data: {
+      organizationId: org.id,
+      userId: outsider.id,
+      courseId: privateCourse.id,
+      courseTitle: privateCourse.title,
+      approvalStatus: 'PENDING',
+    },
+  });
+  const pendingRequest = await db.enrollmentRequest.create({
+    data: { userId: user.id, courseId: course.id },
+  });
+  const privateRequest = await db.enrollmentRequest.create({
+    data: { userId: outsider.id, courseId: privateCourse.id },
+  });
+  const summary = await call(
+    'GET',
+    '/admin/overview/summary?days=14&refresh=true',
+    200,
+  );
   assert.equal(summary.orgHeadline.totalUsers, 3);
+  assert.equal(summary.orgHeadline.totalRoles, await db.role.count());
   assert.equal(
     summary.orgSnapshot.byRole.find((r) => r.roleId === role.id).count,
     1,
   );
   assert.equal(
     summary.orgSnapshot.byUnit.find((u) => u.unitId === unit.id).count,
-    1,
+    2,
   );
   assert.equal(summary.aiTokens.usedPoints, 2);
   assert.equal(summary.aiTokens.breakdownByFeature[0].tokens, 20000);
@@ -210,7 +288,49 @@ module.exports = async (app, db) => {
   assert.equal(summary.security.failedLogins24h, 2);
   assert.equal(summary.security.distinctFailedIps24h, 1);
   assert.ok(summary.security.writeEvents7d >= 1);
-  assert.ok(summary.activeUsersChart.day.some((d) => d.count >= 1));
+  assert.equal(summary.activeUsersChart.day.length, 7);
+  assert.equal(summary.activeUsersChart.week.length, 8);
+  assert.equal(summary.activeUsersChart.month.length, 12);
+  assert.equal(summary.activeUsersChart.day[6].count, 2);
+  assert.equal(summary.trainingKpis.totalEnrollments, 2);
+  assert.equal(summary.trainingKpis.completedEnrollments, 1);
+  assert.equal(summary.trainingKpis.completionRate, 50);
+  assert.equal(summary.trainingKpis.totalAttempts, 2);
+  assert.equal(summary.trainingKpis.passedAttempts, 1);
+  assert.equal(summary.trainingKpis.passRate, 50);
+  assert.equal(summary.trainingKpis.averageScore, 65);
+  assert.equal(summary.trainingKpis.activeLearnersToday, 2);
+  assert.equal(summary.trainingKpis.topUnits[0].id, unit.id);
+  assert.equal(summary.trainingKpis.topUnits[0].memberCount, 2);
+  assert.equal(summary.trainingKpis.topUnits[0].completionRate, 50);
+  assert.deepEqual(summary.actionAlerts, {
+    pendingCertificates: 1,
+    pendingEnrollments: 1,
+    failedLogins24h: 2,
+  });
+  assert.equal(pendingCertificate.approvalStatus, 'PENDING');
+  assert.equal(privateCertificate.approvalStatus, 'PENDING');
+  assert.equal(pendingRequest.status, 'PENDING');
+  assert.equal(privateRequest.status, 'PENDING');
+  await db.enrollment.create({
+    data: { userId: admin.id, courseId: course.id, progress: 100 },
+  });
+  const cachedSummary = await call(
+    'GET',
+    '/admin/overview/summary?days=14',
+    200,
+  );
+  assert.equal(cachedSummary.trainingKpis.totalEnrollments, 2);
+  const refreshedSummary = await call(
+    'GET',
+    '/admin/overview/summary?days=14&refresh=true',
+    200,
+  );
+  assert.equal(refreshedSummary.trainingKpis.totalEnrollments, 3);
+  assert.equal(refreshedSummary.trainingKpis.completedEnrollments, 2);
+  assert.equal(refreshedSummary.trainingKpis.completionRate, 66.7);
+  await call('GET', '/admin/overview/summary?days=90', 200);
+  await call('GET', '/admin/overview/summary?days=8', 400);
   await call('GET', '/admin/overview/summary?days=8', 400);
   for (const name of [
     'progress',
@@ -230,10 +350,45 @@ module.exports = async (app, db) => {
       });
     else assert.ok(report.items.length >= 1);
     const csv = await call('GET', path + '/export.csv', 200);
+    assert.ok(csv.startsWith('\ufeff'));
+    assert.ok(csv.includes('employeeCode'));
+    assert.ok(csv.includes('orgUnitName'));
     if (['progress', 'assessments', 'repeat-views'].includes(name))
       assert.ok(csv.includes("'=SUM(1)"));
     await call('GET', path + '?page=0', 400);
   }
+  const progressByCode = await call(
+    'GET',
+    '/admin/overview/reports/progress?search=EMP-001',
+    200,
+  );
+  assert.equal(progressByCode.items.length, 1);
+  assert.equal(progressByCode.items[0].employeeCode, 'EMP-001');
+  assert.deepEqual(progressByCode.items[0].orgUnitName, unit.nameI18n);
+  assert.equal(
+    (
+      await call(
+        'GET',
+        '/admin/overview/reports/progress?search=EMP-PRIVATE',
+        200,
+      )
+    ).items.length,
+    0,
+  );
+  const attemptsByCode = await call(
+    'GET',
+    '/admin/overview/reports/assessments?search=EMP-001',
+    200,
+  );
+  assert.equal(attemptsByCode.items.length, 1);
+  assert.equal(attemptsByCode.items[0].employeeCode, 'EMP-001');
+  const repeatViewsByCode = await call(
+    'GET',
+    '/admin/overview/reports/repeat-views?search=EMP-001',
+    200,
+  );
+  assert.equal(repeatViewsByCode.items.length, 1);
+  assert.equal(repeatViewsByCode.items[0].employeeCode, 'EMP-001');
   assert.equal(
     (
       await call(
@@ -267,7 +422,7 @@ module.exports = async (app, db) => {
         200,
       )
     ).items.length,
-    0,
+    1,
   );
   const createMail = (organizationId, status, deliveryStatus = null) =>
     db.notification.create({
@@ -317,9 +472,9 @@ module.exports = async (app, db) => {
     'pending',
   );
   await call('POST', '/admin/email-logs/' + failed.id + '/retry', 409, {});
-  const {
-    NotificationsService,
-  } = require('../dist/organizations/notifications.service');
+  const { NotificationsService } = sourceApp
+    ? require('../src/organizations/notifications.service')
+    : require('../dist/organizations/notifications.service');
   const worker = app.get(NotificationsService);
   const old = worker.transport;
   process.env.EMAIL_ENABLED = 'true';

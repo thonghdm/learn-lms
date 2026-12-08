@@ -129,7 +129,7 @@ export interface ProgramCourse {
   courseId: string;
   order: number;
   isRequired: boolean;
-  course: Pick<CourseBuilderItem, "id" | "title" | "status" | "imageUrl">;
+  course: Pick<AdminCourseItem, "id" | "title" | "status">;
 }
 export interface LearningProgram {
   id: string;
@@ -140,10 +140,30 @@ export interface LearningProgram {
   status: CourseStatus;
   enrollmentMode: EnrollmentMode;
   certificateTemplateId: string | null;
+  staged: boolean;
+  electiveCreditsRequired: number;
+  pinned: boolean;
+  learnerOrder: number;
   courses: ProgramCourse[];
   _count: { courses: number };
+  requiredCount: number;
+  electiveCount: number;
+  totalCourses: number;
   createdAt: string;
   updatedAt: string;
+}
+export type ProgramStatusCounts = Record<CourseStatus, number> & {
+  total: number;
+};
+export interface ProgramListResponse extends PageResponse<LearningProgram> {
+  counts: ProgramStatusCounts;
+}
+export interface ProgramCourseOption {
+  id: string;
+  code: string | null;
+  title: string;
+  status: CourseStatus;
+  tags: CourseTag[];
 }
 export interface ProgramPayload {
   code: string;
@@ -153,6 +173,8 @@ export interface ProgramPayload {
   status: CourseStatus;
   enrollmentMode: EnrollmentMode;
   certificateTemplateId: string | null;
+  staged?: boolean;
+  electiveCreditsRequired?: number;
   courses: { courseId: string; order: number; isRequired: boolean }[];
 }
 export interface PageResponse<T> {

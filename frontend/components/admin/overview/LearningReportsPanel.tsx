@@ -4,6 +4,7 @@ import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
+import Link from "next/link";
 import {
   EnterprisePagination,
   EnterpriseSelect,
@@ -33,6 +34,8 @@ const tabs: ReportTab[] = [
 const columns: Record<ReportTab, CopyKey[]> = {
   progress: [
     "username",
+    "employeeCode",
+    "orgUnitName",
     "email",
     "courseTitle",
     "chapterTitle",
@@ -43,6 +46,8 @@ const columns: Record<ReportTab, CopyKey[]> = {
   ],
   assessments: [
     "username",
+    "employeeCode",
+    "orgUnitName",
     "email",
     "assessmentTitle",
     "score",
@@ -51,7 +56,7 @@ const columns: Record<ReportTab, CopyKey[]> = {
     "submittedAt",
   ],
   units: [
-    "unitNameI18n",
+    "orgUnitName",
     "totalUsers",
     "totalEnrollments",
     "completedEnrollments",
@@ -59,6 +64,8 @@ const columns: Record<ReportTab, CopyKey[]> = {
   ],
   "repeat-views": [
     "username",
+    "employeeCode",
+    "orgUnitName",
     "email",
     "courseTitle",
     "chapterTitle",
@@ -66,7 +73,14 @@ const columns: Record<ReportTab, CopyKey[]> = {
     "watchTime",
     "completed",
   ],
-  satisfaction: ["courseTitle", "averageRating", "npsScore", "submittedAt"],
+  satisfaction: [
+    "courseTitle",
+    "employeeCode",
+    "orgUnitName",
+    "averageRating",
+    "npsScore",
+    "submittedAt",
+  ],
 };
 export function LearningReportsPanel({ data }: { data: OverviewSummary }) {
   const { t } = useLocale();
@@ -121,10 +135,11 @@ function ReportContent({
   const endpoint = "/admin/overview/reports/" + tab;
   const resource = useAdminResource<LearningReport>(
     endpoint + "?" + params.toString(),
+    { keepPreviousData: true },
   );
   const courses = useAdminResource<{ items: { id: string; title: string }[] }>(
     ["progress", "assessments", "repeat-views", "satisfaction"].includes(tab)
-      ? "/admin/courses?paginated=true&pageSize=100"
+      ? "/admin/courses?paginated=true&pageSize=50"
       : null,
   );
   const assessments = useAdminResource<{
@@ -250,26 +265,30 @@ function ReportContent({
           </div>
         )}
         <div className="flex flex-wrap items-end gap-2 sm:col-span-2 lg:col-span-4">
-          <Button type="submit">{d.apply}</Button>
-          <Button
-            type="button"
-            variant="outline"
-            onClick={() => {
-              setDraft(initial);
-              setFilters(initial);
-              setPage(1);
-            }}
-          >
-            {d.clear}
-          </Button>
-          <ExportButton
-            url={endpoint + "/export.csv?" + exportParams.toString()}
-            filename={`${tab}-report.csv`}
-          />
+          <div className="flex gap-2">
+            <Button type="submit">{d.apply}</Button>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => {
+                setDraft(initial);
+                setFilters(initial);
+                setPage(1);
+              }}
+            >
+              {d.clear}
+            </Button>
+          </div>
+          <div className="ml-auto">
+            <ExportButton
+              url={endpoint + "/export.csv?" + exportParams.toString()}
+              filename={`${tab}-report.csv`}
+            />
+          </div>
         </div>
       </form>
       <EnterpriseState
-        loading={resource.loading}
+        loading={resource.loading && !resource.data}
         error={resource.error}
         retry={resource.reload}
       >
@@ -288,16 +307,25 @@ function ReportContent({
             </dl>
             {resource.data.items.length ? (
               <DataTable
-                columns={columns[tab]}
+                columns={
+                  tab === "progress" && filters.mode !== "chapter"
+                    ? columns[tab].filter((col) => col !== "chapterTitle")
+                    : columns[tab]
+                }
                 rows={resource.data.items.map((r) => ({ ...r }))}
               />
             ) : (
-              <p
+              <div
                 role="status"
-                className="py-10 text-center text-muted-foreground"
+                className="space-y-3 py-10 text-center text-muted-foreground"
               >
-                {tab === "satisfaction" ? d.noSurvey : d.noData}
-              </p>
+                <p>{tab === "satisfaction" ? d.noSurvey : d.noData}</p>
+                {tab === "satisfaction" ? (
+                  <Button asChild variant="outline">
+                    <Link href="/admin/certificates">{d.createSurvey}</Link>
+                  </Button>
+                ) : null}
+              </div>
             )}
             <EnterprisePagination
               pagination={resource.data.pagination}

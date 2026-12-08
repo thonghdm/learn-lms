@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
-import { pagination, userSummary } from '../courses/course-builder.helpers';
+import { pagination } from '../courses/course-builder.helpers';
 import { csvCell } from '../../organizations/training-policy';
 import { ReportQueryDto } from './overview.dto';
 export const academic = 'default-academic';
@@ -12,6 +12,13 @@ export const filterValue = (v?: string) => !!v && v !== 'ALL';
 export type ReportName =
   'progress' | 'assessments' | 'units' | 'repeat-views' | 'satisfaction';
 type Row = Record<string, unknown>;
+const reportLearner = {
+  id: true,
+  username: true,
+  email: true,
+  employeeCode: true,
+  orgUnit: { select: { nameI18n: true } },
+} as const;
 export function reportCsv(rows: Row[], emptyColumns: string[] = []) {
   const columns = rows.length
     ? [...new Set(rows.flatMap((row) => Object.keys(row)))]
@@ -42,7 +49,13 @@ export class ReportDataService {
       ...(filterValue(q.orgUnitId) ? { orgUnitId: q.orgUnitId } : {}),
       ...(search
         ? {
-            OR: ['username', 'email', 'firstName', 'lastName'].map((field) => ({
+            OR: [
+              'username',
+              'email',
+              'firstName',
+              'lastName',
+              'employeeCode',
+            ].map((field) => ({
               [field]: { contains: search, mode: 'insensitive' },
             })),
           }
@@ -91,8 +104,26 @@ export class ReportDataService {
       return reportCsv(
         rows,
         name === 'satisfaction'
-          ? ['courseId', 'courseTitle', 'rating', 'npsScore', 'submittedAt']
-          : ['id'],
+          ? [
+              'courseId',
+              'courseTitle',
+              'employeeCode',
+              'orgUnitName',
+              'rating',
+              'npsScore',
+              'submittedAt',
+            ]
+          : name === 'units'
+            ? [
+                'unitId',
+                'orgUnitName',
+                'employeeCode',
+                'totalUsers',
+                'totalEnrollments',
+                'completedEnrollments',
+                'averageProgress',
+              ]
+            : ['employeeCode', 'orgUnitName', 'id'],
       );
     const { page, pageSize } = q;
     return {
@@ -110,7 +141,7 @@ export class ReportDataService {
           id: true,
           progress: true,
           status: true,
-          user: { select: userSummary },
+          user: { select: reportLearner },
           course: {
             select: {
               id: true,
@@ -144,6 +175,8 @@ export class ReportDataService {
           userId: e.user.id,
           username: e.user.username,
           email: e.user.email,
+          employeeCode: e.user.employeeCode,
+          orgUnitName: e.user.orgUnit?.nameI18n ?? null,
           courseId: e.course.id,
           courseTitle: e.course.title,
           enrollmentType: e.course.enrollmentMode,
@@ -201,7 +234,7 @@ export class ReportDataService {
           viewCount: true,
           watchTime: true,
           completed: true,
-          user: { select: userSummary },
+          user: { select: reportLearner },
           course: { select: { id: true, title: true } },
           lesson: { select: { id: true, title: true, courseId: true } },
         },
@@ -214,6 +247,8 @@ export class ReportDataService {
           userId: r.user.id,
           username: r.user.username,
           email: r.user.email,
+          employeeCode: r.user.employeeCode,
+          orgUnitName: r.user.orgUnit?.nameI18n ?? null,
           courseId: r.course.id,
           courseTitle: r.course.title,
           chapterId: r.lesson.id,
@@ -226,7 +261,7 @@ export class ReportDataService {
     if (name === 'assessments') {
       const users = await this.db.user.findMany({
         where: this.users(q),
-        select: userSummary,
+        select: reportLearner,
       });
       const userMap = new Map(users.map((u) => [u.id, u]));
       const where: Prisma.AssessmentAttemptWhereInput = {
@@ -282,6 +317,8 @@ export class ReportDataService {
         userId: r.userId,
         username: userMap.get(r.userId)!.username,
         email: userMap.get(r.userId)!.email,
+        employeeCode: userMap.get(r.userId)!.employeeCode,
+        orgUnitName: userMap.get(r.userId)!.orgUnit?.nameI18n ?? null,
         assessmentId: r.assessment.id,
         assessmentTitle: r.assessment.title,
         score: r.score,
@@ -301,7 +338,7 @@ export class ReportDataService {
         id: true,
         orgUnitId: true,
         enrollments: {
-          where: { course: { organizationId: academic } },
+          where: { course: this.courses(q) },
           select: { progress: true },
         },
       },
@@ -322,6 +359,8 @@ export class ReportDataService {
         return {
           unitId: unit.id,
           unitNameI18n: unit.nameI18n,
+          orgUnitName: unit.nameI18n,
+          employeeCode: null,
           totalUsers: users.length,
           totalEnrollments: enrollments.length,
           completedEnrollments: enrollments.filter((e) => e.progress >= 100)

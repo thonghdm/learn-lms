@@ -101,7 +101,7 @@ export class AdminCoursesQueryDto {
   @Type(() => Number)
   @IsInt()
   @Min(1)
-  @Max(50)
+  @Max(100)
   pageSize?: number;
 
   @ValidateIf((_object, value) => value !== undefined)

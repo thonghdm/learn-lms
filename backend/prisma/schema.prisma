@@ -247,11 +247,16 @@ model LearningProgram {
   status CourseStatus @default(DRAFT)
   enrollmentMode CourseEnrollmentMode @default(PUBLIC)
   certificateTemplateId String?
+  staged Boolean @default(false)
+  electiveCreditsRequired Int @default(0)
+  pinned Boolean @default(false)
+  learnerOrder Int @default(0)
   courses LearningProgramCourse[]
   assignmentRules CourseAssignmentRule[]
   enrollmentRequests EnrollmentRequest[]
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+  @@index([pinned, learnerOrder, updatedAt])
 }
 model LearningProgramCourse {
   programId String

@@ -39,6 +39,17 @@ export class ProgramsQueryDto extends PageQueryDto {
   @IsIn(['ALL', ...Object.values(CourseStatus)])
   status?: 'ALL' | CourseStatus;
 }
+export class ProgramPinDto {
+  @IsBoolean()
+  pinned: boolean;
+}
+export class ProgramReorderDto {
+  @IsArray()
+  @ArrayMaxSize(10000)
+  @IsString({ each: true })
+  @IsNotEmpty({ each: true })
+  orderedIds: string[];
+}
 export class ProgramCourseDto {
   @IsString() @IsNotEmpty() courseId: string;
   @ValidateIf((_object, value) => value !== undefined)
@@ -67,6 +78,14 @@ export class CreateProgramDto {
   @ValidateIf((_object, value) => value !== undefined)
   @IsEnum(CourseEnrollmentMode)
   enrollmentMode?: CourseEnrollmentMode;
+  @ValidateIf((_object, value) => value !== undefined)
+  @IsBoolean()
+  staged?: boolean;
+  @ValidateIf((_object, value) => value !== undefined)
+  @IsInt()
+  @Min(0)
+  @Max(500)
+  electiveCreditsRequired?: number;
   @IsOptional() @IsString() certificateTemplateId?: string | null;
   @ValidateIf((_object, value) => value !== undefined)
   @IsArray()

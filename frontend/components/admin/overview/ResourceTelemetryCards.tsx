@@ -1,188 +1,182 @@
 "use client";
+
 import Link from "next/link";
+import { ArrowRight } from "lucide-react";
 import { useLocale } from "@/lib/i18n/use-locale";
-import { EnterpriseSelect } from "@/components/admin/shared/EnterpriseUI";
 import type { OverviewSummary } from "@/types/admin-overview-logs";
-import { Bars, Metric, type CopyKey } from "./OverviewPrimitives";
-export function ResourceTelemetryCards({
-  data,
-  days,
-  onDays,
-}: {
-  data: OverviewSummary;
-  days: number;
-  onDays: (days: number) => void;
-}) {
-  const { t, intlTag } = useLocale(),
-    d = t.overviewLogs;
-  const n = (value: number) =>
-    value.toLocaleString(intlTag, { maximumFractionDigits: 2 });
+
+const storageCategories = [
+  { key: "media", color: "bg-sky-500" },
+  { key: "videoTranscode", color: "bg-violet-500" },
+  { key: "homeworkSignature", color: "bg-amber-500" },
+  { key: "export", color: "bg-slate-400" },
+] as const;
+
+export function ResourceTelemetryCards({ data }: { data: OverviewSummary }) {
+  const { t, intlTag } = useLocale();
+  const d = t.overviewLogs;
+  const number = (value: number) =>
+    value.toLocaleString(intlTag, { maximumFractionDigits: 1 });
   const bytes = (value: number) =>
     new Intl.NumberFormat(intlTag, {
       style: "unit",
-      unit:
-        value >= 1024 ** 3
-          ? "gigabyte"
-          : value >= 1024 ** 2
-            ? "megabyte"
-            : "kilobyte",
+      unit: "gigabyte",
       maximumFractionDigits: 2,
-    }).format(
-      value /
-        (value >= 1024 ** 3
-          ? 1024 ** 3
-          : value >= 1024 ** 2
-            ? 1024 ** 2
-            : 1024),
-    );
-  const ai = data.aiTokens,
-    media = data.mediaStorage,
-    v = data.videoStreaming;
-  const categories = [
-    "media",
-    "videoTranscode",
-    "homeworkSignature",
-    "export",
+    }).format(value / 1024 ** 3);
+  const totalStorage = data.mediaStorage.totalBytes;
+  const aiPoints7d = data.aiTokens.trend7d.reduce(
+    (sum, day) => sum + day.points,
+    0,
+  );
+  const securityRows = [
+    { key: "failedLogins24h", value: data.security.failedLogins24h },
+    { key: "distinctFailedIps24h", value: data.security.distinctFailedIps24h },
+    { key: "writeEvents7d", value: data.security.writeEvents7d },
   ] as const;
-  const tones = [
-    "bg-primary",
-    "bg-primary/70",
-    "bg-primary/40",
-    "bg-primary/20",
-  ];
+
   return (
-    <section className="space-y-4" aria-label={d.resources}>
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="text-sm text-muted-foreground">
-          {d.headline(
-            data.orgHeadline.totalUsers,
-            data.orgHeadline.totalOrgUnits,
-          )}
+    <section
+      aria-label={d.resources}
+      className="grid gap-4 lg:grid-cols-3"
+    >
+      <article className="surface min-w-0 space-y-4 p-5">
+        <h2 className="font-semibold">{d.storage}</h2>
+        <p className="text-2xl font-semibold tabular-nums">
+          {bytes(totalStorage)}
+          <span className="ml-1 text-sm font-normal text-muted-foreground">
+            / {bytes(data.mediaStorage.limitBytes)}
+          </span>
         </p>
-        <EnterpriseSelect
-          aria-label={d.period}
-          value={String(days)}
-          onValueChange={(v) => onDays(Number(v))}
-          options={[7, 14, 30].map((n) => ({
-            value: String(n),
-            label: d.days(n),
-          }))}
-        />
-      </div>
-      <div className="grid gap-4 lg:grid-cols-3">
-        <article className="surface space-y-4 p-5">
-          <h2 className="font-semibold">{d.ai}</h2>
-          <p className="text-2xl tabular-nums">
-            {n(ai.usedPoints)} / {n(ai.quotaPoints)}{" "}
-            <span className="text-sm text-muted-foreground">{d.points}</span>
-          </p>
-          <div
-            role="progressbar"
-            aria-label={d.ai}
-            aria-valuenow={ai.usedPoints}
-            aria-valuemax={Math.max(ai.usedPoints, ai.quotaPoints)}
-            className="h-2 overflow-hidden rounded bg-muted"
-          >
+        <div
+          aria-hidden="true"
+          className="flex h-3 overflow-hidden rounded-full bg-muted"
+        >
+          {storageCategories.map(({ key, color }) => (
             <div
-              className="h-full bg-primary"
+              className={color}
+              key={key}
               style={{
-                width:
-                  Math.min(100, (100 * ai.usedPoints) / (ai.quotaPoints || 1)) +
-                  "%",
+                width: `${(100 * data.mediaStorage.breakdown[key]) / (totalStorage || 1)}%`,
               }}
             />
-          </div>
-          <dl className="space-y-2">
-            {ai.breakdownByFeature.map((f) => (
-              <div
-                key={f.feature}
-                className="flex justify-between gap-2 text-sm"
-              >
-                <dt>{d[f.feature as CopyKey] ?? d.ai}</dt>
-                <dd>
-                  {n(f.points)} {d.points} · {n(f.tokens)} {d.tokens}
+          ))}
+        </div>
+        <dl className="grid grid-cols-2 gap-x-4 gap-y-2 text-sm">
+          {storageCategories.map(({ key, color }) => {
+            const value = data.mediaStorage.breakdown[key];
+            const share = totalStorage
+              ? Math.round((100 * value) / totalStorage)
+              : 0;
+            return (
+              <div className="flex min-w-0 items-center gap-2" key={key}>
+                <span
+                  aria-hidden="true"
+                  className={`size-2 shrink-0 rounded-full ${color}`}
+                />
+                <dt className="truncate text-muted-foreground">{d[key]}</dt>
+                <dd className="ml-auto shrink-0 tabular-nums">
+                  {share.toLocaleString(intlTag)}%
                 </dd>
               </div>
-            ))}
-          </dl>
-          <Bars
-            label={d.trend}
-            rows={ai.trend7d.map((r) => ({
-              label: new Date(r.date).toLocaleDateString(intlTag),
-              value: r.points,
-            }))}
-          />
-        </article>
-        <article className="surface space-y-4 p-5">
-          <h2 className="font-semibold">{d.storage}</h2>
-          <p className="text-2xl tabular-nums">
-            {bytes(media.totalBytes)} / {bytes(media.limitBytes)}
-          </p>
-          <div
-            className="flex h-3 overflow-hidden rounded bg-muted"
-            aria-hidden
-          >
-            {categories.map((c, i) => (
-              <div
-                key={c}
-                className={tones[i]}
-                style={{
-                  width:
-                    (100 * media.breakdown[c]) / (media.totalBytes || 1) + "%",
-                }}
-              />
-            ))}
+            );
+          })}
+        </dl>
+      </article>
+
+      <article className="surface min-w-0 space-y-4 p-5">
+        <h2 className="font-semibold">{d.streaming}</h2>
+        <div className="flex items-end justify-between gap-3">
+          <div>
+            <p className="text-2xl font-semibold tabular-nums">
+              {number(data.videoStreaming.totalMinutes)}
+            </p>
+            <p className="text-sm text-muted-foreground">{d.totalMinutes}</p>
           </div>
-          <dl className="space-y-3">
-            {categories.map((c, i) => (
-              <div key={c} className="flex justify-between gap-2 text-sm">
-                <dt className="flex items-center gap-2">
-                  <span aria-hidden className={"size-2 rounded " + tones[i]} />
-                  {d[c]}
-                </dt>
-                <dd>{bytes(media.breakdown[c])}</dd>
-              </div>
-            ))}
-          </dl>
-        </article>
-        <article className="surface space-y-4 p-5">
-          <h2 className="font-semibold">{d.streaming}</h2>
-          <p className="text-xs text-muted-foreground">
-            {new Date(v.periodStart).toLocaleDateString(intlTag)} –{" "}
-            {new Date(v.periodEnd).toLocaleDateString(intlTag)}
-          </p>
-          <dl className="grid grid-cols-2 gap-3">
-            {(
-              [
-                "totalMinutes",
-                "videoMinutes",
-                "audioMinutes",
-                "activeViewers",
-              ] as const
-            ).map((k) => (
-              <Metric key={k} label={d[k]} value={n(v[k])} />
-            ))}
-          </dl>
-        </article>
-      </div>
-      <dl className="grid gap-4 sm:grid-cols-3">
-        {(
-          ["failedLogins24h", "distinctFailedIps24h", "writeEvents7d"] as const
-        ).map((k) => (
-          <Link
-            key={k}
-            className="rounded-lg focus-visible:outline-2 focus-visible:outline-ring"
-            href={
-              "/admin/audit-logs" +
-              (k !== "writeEvents7d"
-                ? "?action=AUTH.LOGIN_FAILED&status=FAILED"
-                : "")
-            }
-          >
-            <Metric label={d[k]} value={n(data.security[k])} />
-          </Link>
-        ))}
-      </dl>
+          <MiniSparkline
+            values={data.aiTokens.trend7d.map((day) => day.points)}
+            label={d.trend}
+          />
+        </div>
+        <dl className="grid grid-cols-2 gap-3 border-t pt-3">
+          <div>
+            <dt className="text-sm text-muted-foreground">{d.videoMinutes}</dt>
+            <dd className="mt-1 font-medium tabular-nums">
+              {number(data.videoStreaming.videoMinutes)} {d.minutes}
+            </dd>
+          </div>
+          <div>
+            <dt className="text-sm text-muted-foreground">{d.audioMinutes}</dt>
+            <dd className="mt-1 font-medium tabular-nums">
+              {number(data.videoStreaming.audioMinutes)} {d.minutes}
+            </dd>
+          </div>
+        </dl>
+        <p className="text-sm text-muted-foreground">
+          {d.ai7d}:{" "}
+          <span className="font-medium tabular-nums text-foreground">
+            {number(aiPoints7d)}
+          </span>
+        </p>
+      </article>
+
+      <article className="surface min-w-0 space-y-4 p-5">
+        <h2 className="font-semibold">{d.security}</h2>
+        <dl className="space-y-3">
+          {securityRows.map(({ key, value }) => (
+            <div
+              className="flex items-center justify-between gap-3"
+              key={key}
+            >
+              <dt className="text-sm text-muted-foreground">{d[key]}</dt>
+              <dd className="font-semibold tabular-nums">
+                {value.toLocaleString(intlTag)}
+              </dd>
+            </div>
+          ))}
+        </dl>
+        <Link
+          className="inline-flex items-center gap-2 text-sm font-medium text-primary underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-ring"
+          href="/admin/audit-logs"
+        >
+          {d.viewAuditLog}
+          <ArrowRight aria-hidden="true" className="size-4" />
+        </Link>
+      </article>
     </section>
+  );
+}
+
+function MiniSparkline({
+  values,
+  label,
+}: {
+  values: number[];
+  label: string;
+}) {
+  const max = Math.max(1, ...values);
+  const points = values
+    .map((value, index) => {
+      const x = values.length > 1 ? (index / (values.length - 1)) * 100 : 50;
+      const y = 28 - (value / max) * 24;
+      return `${x},${y}`;
+    })
+    .join(" ");
+
+  return (
+    <svg
+      aria-label={label}
+      className="h-10 w-24 shrink-0 text-sky-600 dark:text-sky-400"
+      role="img"
+      viewBox="0 0 100 32"
+    >
+      <polyline
+        fill="none"
+        points={points}
+        stroke="currentColor"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        strokeWidth="3"
+      />
+    </svg>
   );
 }

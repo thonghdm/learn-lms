@@ -1,7 +1,11 @@
 import type { Pagination } from "./admin-org-rbac";
 export type MultiName = Partial<Record<"vi" | "zh-TW" | "en", string>>;
 export interface OverviewSummary {
-  orgHeadline: { totalUsers: number; totalOrgUnits: number };
+  orgHeadline: {
+    totalUsers: number;
+    totalOrgUnits: number;
+    totalRoles: number;
+  };
   aiTokens: {
     usedPoints: number;
     quotaPoints: number;
@@ -46,6 +50,27 @@ export interface OverviewSummary {
     "day" | "week" | "month",
     { label: string; count: number }[]
   >;
+  trainingKpis: {
+    totalEnrollments: number;
+    completedEnrollments: number;
+    completionRate: number;
+    totalAttempts: number;
+    passedAttempts: number;
+    passRate: number;
+    averageScore: number;
+    activeLearnersToday: number;
+    topUnits: {
+      id: string;
+      nameI18n: MultiName;
+      memberCount: number;
+      completionRate: number;
+    }[];
+  };
+  actionAlerts: {
+    pendingCertificates: number;
+    pendingEnrollments: number;
+    failedLogins24h: number;
+  };
 }
 export type ReportTab =
   "progress" | "assessments" | "units" | "repeat-views" | "satisfaction";
@@ -53,6 +78,8 @@ interface LearnerRow {
   userId: string;
   username: string;
   email: string;
+  employeeCode: string | null;
+  orgUnitName: MultiName | null;
 }
 export interface ProgressRow extends LearnerRow {
   enrollmentId: string;
@@ -77,6 +104,8 @@ export interface AssessmentReportRow extends LearnerRow {
 export interface UnitReportRow {
   unitId: string;
   unitNameI18n: MultiName;
+  orgUnitName: MultiName;
+  employeeCode: null;
   totalUsers: number;
   totalEnrollments: number;
   completedEnrollments: number;
@@ -95,6 +124,8 @@ export interface RepeatViewRow extends LearnerRow {
 export interface SatisfactionRow {
   courseId: string;
   courseTitle: string;
+  employeeCode: string | null;
+  orgUnitName: MultiName | null;
   rating: number;
   npsScore: number;
   submittedAt: string;

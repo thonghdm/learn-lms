@@ -15,6 +15,8 @@ import { RequirePermission } from '../../rbac/permissions.decorator';
 import { ProgramsService } from './programs.service';
 import {
   CreateProgramDto,
+  ProgramPinDto,
+  ProgramReorderDto,
   ProgramsQueryDto,
   UpdateProgramDto,
 } from './program.dto';
@@ -22,6 +24,14 @@ import {
 @UseGuards(JwtAuthGuard, PermissionsGuard)
 export class ProgramsController {
   constructor(private readonly service: ProgramsService) {}
+  @Get('course-options') @RequirePermission('course', 'view') courseOptions() {
+    return this.service.courseOptions();
+  }
+  @Patch('reorder') @RequirePermission('course', 'update') reorder(
+    @Body() dto: ProgramReorderDto,
+  ) {
+    return this.service.reorder(dto.orderedIds);
+  }
   @Get() @RequirePermission('course', 'view') list(
     @Query() query: ProgramsQueryDto,
   ) {
@@ -42,6 +52,17 @@ export class ProgramsController {
     @Body() dto: UpdateProgramDto,
   ) {
     return this.service.save(dto, id);
+  }
+  @Patch(':id/pin') @RequirePermission('course', 'update') pin(
+    @Param('id') id: string,
+    @Body() dto: ProgramPinDto,
+  ) {
+    return this.service.pin(id, dto.pinned);
+  }
+  @Post(':id/duplicate') @RequirePermission('course', 'create') duplicate(
+    @Param('id') id: string,
+  ) {
+    return this.service.duplicate(id);
   }
   @Delete(':id') @RequirePermission('course', 'delete') remove(
     @Param('id') id: string,

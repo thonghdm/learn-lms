@@ -494,17 +494,29 @@ function AuditLogTable({
                       <TableCell className="whitespace-nowrap font-mono text-xs text-muted-foreground">
                         {formatTimestamp(row.createdAt)}
                       </TableCell>
-                      <TableCell className="text-sm text-foreground">
+                      <TableCell
+                        title={row.actorEmail || undefined}
+                        className="max-w-44 truncate text-sm text-foreground"
+                      >
                         {row.actorEmail || "—"}
                       </TableCell>
-                      <TableCell className="font-mono text-xs font-medium text-foreground">
+                      <TableCell
+                        title={row.action}
+                        className="max-w-48 truncate font-mono text-xs font-medium text-foreground"
+                      >
                         {row.action}
                       </TableCell>
-                      <TableCell className="max-w-xs whitespace-normal text-xs">
-                        <p className="truncate font-medium text-foreground">
+                      <TableCell className="max-w-52 whitespace-normal text-xs">
+                        <p
+                          title={row.resourceName || undefined}
+                          className="truncate font-medium text-foreground"
+                        >
                           {row.resourceName || "—"}
                         </p>
-                        <p className="truncate text-muted-foreground">
+                        <p
+                          title={`${row.resourceType}${row.resourceId ? ` · ${row.resourceId}` : ""}`}
+                          className="truncate text-muted-foreground"
+                        >
                           {row.resourceType}
                           {row.resourceId ? ` · ${row.resourceId}` : ""}
                         </p>

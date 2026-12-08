@@ -1,9 +1,9 @@
 /**
  * Comprehensive, idempotent demo seed for local development & walkthroughs.
- * Seeds users for every platform & organization role, 6 public Academic courses
- * with lessons/progress/certificates, and a full Professional organization
- * (departments, teams, private courses with quizzes, assignments, renewals,
- * certificates, notifications, and a pending invitation).
+ * Seeds users for every platform & organization role, Academic courses with
+ * lessons/progress/certificates, overview assessment/AI/activity/alert/storage
+ * fixtures, and a full Professional organization (departments, teams, private
+ * courses with quizzes, assignments, renewals, certificates, and notifications).
  *
  * Run from repo root: `pnpm db:seed`
  * Or from backend/:   `pnpm seed:demo`
@@ -550,6 +550,335 @@ async function seedAcademicEnrollment({ userId, course, completedCount, daysAgo,
         courseTitle: course.title,
         issuedAt: new Date(now.getTime() - 2 * DAY),
       },
+    });
+  }
+}
+
+async function seedOverviewFixtures({ now, userByKey }) {
+  const assessmentId = 'demo-overview-assessment';
+  const course = PUBLIC_COURSES[0];
+  const assessmentData = {
+    title: 'Demo: Everyday Data Security Check',
+    description:
+      'A short sample assessment for the training overview and assessment report.',
+    language: 'en',
+    status: 'PUBLISHED',
+    visibility: 'PUBLIC',
+    passScore: 70,
+    createdById: userByKey.instructor.id,
+  };
+  await db.assessment.upsert({
+    where: { id: assessmentId },
+    update: assessmentData,
+    create: { id: assessmentId, ...assessmentData },
+  });
+
+  const questions = [
+    {
+      id: 'demo-overview-question-1',
+      prompt: 'Which channel should be used to share customer data?',
+      optionsJson: ['Approved internal channel', 'Personal email'],
+      correctIndicesJson: [0],
+    },
+    {
+      id: 'demo-overview-question-2',
+      prompt: 'What should you do with a suspicious sign-in link?',
+      optionsJson: ['Report it', 'Open it to check'],
+      correctIndicesJson: [0],
+    },
+    {
+      id: 'demo-overview-question-3',
+      prompt: 'Should a strong password be reused across services?',
+      optionsJson: ['No', 'Yes'],
+      correctIndicesJson: [0],
+    },
+  ];
+  for (const [order, question] of questions.entries()) {
+    const questionData = {
+      type: 'SINGLE_CHOICE',
+      language: 'en',
+      createdById: userByKey.instructor.id,
+      explanation: 'Follow the approved company security policy.',
+      ...question,
+    };
+    await db.question.upsert({
+      where: { id: question.id },
+      update: questionData,
+      create: questionData,
+    });
+    await db.assessmentQuestion.upsert({
+      where: {
+        assessmentId_questionId: {
+          assessmentId,
+          questionId: question.id,
+        },
+      },
+      update: { points: 10, order },
+      create: { assessmentId, questionId: question.id, points: 10, order },
+    });
+  }
+
+  const attempts = [
+    { username: 'student', score: 90, passed: true, daysAgo: 1 },
+    { username: 'learner2', score: 80, passed: true, daysAgo: 2 },
+    { username: 'learner3', score: 50, passed: false, daysAgo: 3 },
+  ];
+  for (const [index, attempt] of attempts.entries()) {
+    const id = `demo-overview-attempt-${index + 1}`;
+    const data = {
+      assessmentId,
+      userId: userByKey[attempt.username].id,
+      answersJson: [0, index === 2 ? 1 : 0, 0],
+      score: attempt.score,
+      maxScore: 100,
+      passed: attempt.passed,
+      submittedAt: new Date(now.getTime() - attempt.daysAgo * DAY),
+    };
+    await db.assessmentAttempt.upsert({
+      where: { id },
+      update: data,
+      create: { id, ...data },
+    });
+  }
+
+  const aiUsers = [
+    userByKey.student,
+    userByKey.learner2,
+    userByKey.learner3,
+    userByKey.instructor,
+  ];
+  const aiFeatures = [
+    'STUDY_COACH',
+    'COURSE_WIZARD',
+    'QUESTION_GEN',
+    'VECTORIZE',
+  ];
+  for (let index = 0; index < 7; index += 1) {
+    const id = `demo-overview-ai-${index + 1}`;
+    const data = {
+      userId: aiUsers[index % aiUsers.length].id,
+      courseId: course.id,
+      feature: aiFeatures[index % aiFeatures.length],
+      model: 'demo-model',
+      promptTokens: 400 + index * 30,
+      completionTokens: 120 + index * 10,
+      totalTokens: 520 + index * 40,
+      points: 2 + index,
+      createdAt: new Date(now.getTime() - (6 - index) * DAY),
+    };
+    await db.aiUsageLog.upsert({
+      where: { id },
+      update: data,
+      create: { id, ...data },
+    });
+  }
+
+  const activityUserNames = [
+    'student',
+    'learner2',
+    'learner3',
+    'manager',
+    'instructor',
+  ];
+  const dayActivities = Array.from({ length: 7 }, (_, index) => ({
+    id: `demo-overview-audit-activity-${index + 1}`,
+    user: userByKey[activityUserNames[index % activityUserNames.length]],
+    createdAt: new Date(now.getTime() - (6 - index) * DAY),
+  }));
+  const weekStart = new Date(
+    Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()),
+  );
+  weekStart.setUTCDate(weekStart.getUTCDate() - ((weekStart.getUTCDay() + 6) % 7));
+  const weekActivities = Array.from({ length: 8 }, (_, index) => ({
+    id: `demo-overview-audit-week-${index + 1}`,
+    user: userByKey[activityUserNames[(index + 1) % activityUserNames.length]],
+    createdAt:
+      index === 0
+        ? now
+        : new Date(weekStart.getTime() - index * 7 * DAY + 12 * 60 * 60 * 1000),
+  }));
+  const monthActivities = Array.from({ length: 12 }, (_, index) => ({
+    id: `demo-overview-audit-month-${index + 1}`,
+    user: userByKey[activityUserNames[(index + 2) % activityUserNames.length]],
+    createdAt:
+      index === 0
+        ? now
+        : new Date(
+            Date.UTC(
+              now.getUTCFullYear(),
+              now.getUTCMonth() - index,
+              15,
+              12,
+            ),
+          ),
+  }));
+  const activityRows = [
+    ...dayActivities,
+    ...weekActivities,
+    ...monthActivities,
+  ];
+  const auditRows = activityRows.map(({ id, user, createdAt }, index) => ({
+    id,
+    actorId: user.id,
+    actorEmail: user.email,
+    action: 'COURSE.VIEW',
+    resourceType: 'COURSE',
+    resourceId: course.id,
+    resourceName: course.title,
+    source: 'HTTP',
+    httpMethod: 'GET',
+    path: `/courses/${course.id}`,
+    ipAddress: `192.0.2.${20 + index}`,
+    status: 'SUCCESS',
+    metadataJson: { demo: true },
+    createdAt,
+  }));
+  auditRows.push(
+    ...[
+      { username: 'student', daysAgo: 1 },
+      { username: 'learner2', daysAgo: 2 },
+    ].map(({ username, daysAgo }, index) => {
+      const user = userByKey[username];
+      return {
+        id: `demo-overview-audit-write-${index + 1}`,
+        actorId: user.id,
+        actorEmail: user.email,
+        action: 'COURSE.ENROLL',
+        resourceType: 'COURSE',
+        resourceId: course.id,
+        resourceName: course.title,
+        source: 'HTTP',
+        httpMethod: 'POST',
+        path: `/courses/${course.id}/enroll`,
+        ipAddress: `192.0.2.${60 + index}`,
+        status: 'SUCCESS',
+        metadataJson: { demo: true },
+        createdAt: new Date(now.getTime() - daysAgo * DAY),
+      };
+    }),
+    ...[
+      { username: 'student', ipAddress: '198.51.100.11' },
+      { username: 'learner2', ipAddress: '198.51.100.12' },
+      { username: 'learner3', ipAddress: '198.51.100.13' },
+    ].map(({ username, ipAddress }, index) => ({
+      id: `demo-overview-audit-failed-login-${index + 1}`,
+      actorId: null,
+      actorEmail: userByKey[username].email,
+      action: 'AUTH.LOGIN_FAILED',
+      resourceType: 'AUTH',
+      resourceName: 'Sign in',
+      source: 'ANONYMOUS',
+      httpMethod: 'POST',
+      path: '/auth/signin',
+      ipAddress,
+      status: 'FAILED',
+      errorMessage: 'Invalid demo credentials',
+      metadataJson: { demo: true },
+      createdAt: new Date(now.getTime() - (index + 1) * 60 * 60 * 1000),
+    })),
+  );
+  for (const { id, ...data } of auditRows) {
+    await db.auditLog.upsert({
+      where: { id },
+      update: data,
+      create: { id, ...data },
+    });
+  }
+
+  const pendingCertificate = {
+    organizationId: 'default-academic',
+    userId: userByKey.learner2.id,
+    courseId: course.id,
+    courseTitle: course.title,
+    approvalStatus: 'PENDING',
+    issuedAt: null,
+    expiresAt: null,
+    legacy: false,
+  };
+  await db.certificate.upsert({
+    where: { id: 'demo-overview-pending-certificate' },
+    update: pendingCertificate,
+    create: {
+      id: 'demo-overview-pending-certificate',
+      ...pendingCertificate,
+    },
+  });
+
+  const pendingEnrollment = {
+    userId: userByKey.learner3.id,
+    courseId: 'demo-course-python',
+    status: 'PENDING',
+    reason: 'Sample request for the training overview.',
+    createdAt: new Date(now.getTime() - 3 * 60 * 60 * 1000),
+  };
+  await db.enrollmentRequest.upsert({
+    where: { id: 'demo-overview-pending-enrollment' },
+    update: pendingEnrollment,
+    create: {
+      id: 'demo-overview-pending-enrollment',
+      ...pendingEnrollment,
+    },
+  });
+
+  const repeatedViews = [
+    {
+      username: 'student',
+      courseId: 'demo-course-web',
+      lessonId: 'demo-course-web-l1',
+    },
+    {
+      username: 'learner2',
+      courseId: 'demo-course-python',
+      lessonId: 'demo-course-python-l1',
+    },
+    {
+      username: 'learner3',
+      courseId: 'demo-course-web',
+      lessonId: 'demo-course-web-l2',
+    },
+  ];
+  for (const [index, view] of repeatedViews.entries()) {
+    const data = {
+      userId: userByKey[view.username].id,
+      lessonId: view.lessonId,
+      courseId: view.courseId,
+      completed: true,
+      watchTime: 900 + index * 120,
+      viewCount: 4,
+    };
+    await db.videoProgress.upsert({
+      where: {
+        userId_lessonId: {
+          userId: data.userId,
+          lessonId: data.lessonId,
+        },
+      },
+      update: { viewCount: data.viewCount },
+      create: data,
+    });
+  }
+
+  const assets = [
+    ['MEDIA', 'handbook.pdf', 'application/pdf', 8 * 1024 * 1024],
+    ['VIDEO_TRANSCODE', 'lesson-demo.mp4', 'video/mp4', 36 * 1024 * 1024],
+    ['HOMEWORK_SIGNATURE', 'assignment-signature.png', 'image/png', 512 * 1024],
+    ['EXPORT', 'training-report.csv', 'text/csv', 1024 * 1024],
+  ];
+  for (const [category, originalName, mimeType, sizeBytes] of assets) {
+    const storageKey = `demo-overview/${category.toLowerCase()}/${originalName}`;
+    const data = {
+      originalName,
+      storageDriver: 'local',
+      mimeType,
+      sizeBytes: BigInt(sizeBytes),
+      category,
+      ownerCourseId: course.id,
+      createdById: userByKey.admin.id,
+    };
+    await db.mediaAsset.upsert({
+      where: { storageKey },
+      update: data,
+      create: { storageKey, ...data },
     });
   }
 }
@@ -1132,6 +1461,8 @@ async function main() {
     },
   });
 
+  await seedOverviewFixtures({ now, userByKey });
+
   // 10. Seed 1 pending Invitation for demo visibility in Admin > Members/Invitations
   const inviteTokenHash = createHash('sha256').update('demo-invite-token-newhire').digest('hex');
   await db.invitation.upsert({
@@ -1153,7 +1484,6 @@ async function main() {
     JSON.stringify(
       {
         seeded: true,
-        password: DEMO_PASSWORD,
         accounts: USERS.map(u => ({
           username: u.username,
           email: u.email,

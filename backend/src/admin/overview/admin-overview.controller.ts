@@ -21,8 +21,9 @@ export class AdminOverviewController {
     private readonly service: AdminOverviewService,
     private readonly reports: ReportDataService,
   ) {}
-  @Get('summary') summary(@Query() q: OverviewQueryDto) {
-    return this.service.summary(q.days);
+  @Get('summary')
+  summary(@Query() q: OverviewQueryDto) {
+    return this.service.summary(q.days, q.refresh === 'true');
   }
   @Get('reports/progress') progress(@Query() q: ReportQueryDto) {
     return this.reports.report('progress', q);

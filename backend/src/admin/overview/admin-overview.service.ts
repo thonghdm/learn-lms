@@ -2,167 +2,494 @@ import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
 import { academic, academicUser } from './report-data.service';
+
 const DAY = 86400000;
+const CACHE_TTL = 30000;
 const dateKey = (date: Date) => date.toISOString().slice(0, 10);
+
+type ActivityPeriod = 'day' | 'week' | 'month';
+type ActivityRow = { bucket: Date; count: number };
+type ActivityChart = { label: string; count: number }[];
+type VideoSummary = {
+  audioSeconds: number;
+  videoSeconds: number;
+  activeViewers: number;
+};
+type AttemptAggregateRow = {
+  passed: boolean;
+  count: number;
+  averageScore: number | null;
+};
+type TopUnitRow = {
+  id: string;
+  nameI18n: Prisma.JsonValue;
+  memberCount: number;
+  completionRate: number;
+};
+
+export interface OverviewSummary {
+  orgHeadline: {
+    totalUsers: number;
+    totalOrgUnits: number;
+    totalRoles: number;
+  };
+  aiTokens: {
+    usedPoints: number;
+    quotaPoints: number;
+    breakdownByFeature: { feature: string; points: number; tokens: number }[];
+    trend7d: { date: string; points: number }[];
+  };
+  mediaStorage: {
+    totalBytes: number;
+    limitBytes: number;
+    breakdown: {
+      media: number;
+      videoTranscode: number;
+      homeworkSignature: number;
+      export: number;
+    };
+  };
+  videoStreaming: {
+    totalMinutes: number;
+    videoMinutes: number;
+    audioMinutes: number;
+    activeViewers: number;
+    periodStart: Date;
+    periodEnd: Date;
+  };
+  security: {
+    failedLogins24h: number;
+    distinctFailedIps24h: number;
+    writeEvents7d: number;
+  };
+  orgSnapshot: {
+    byRole: { roleId: string; roleNameI18n: Prisma.JsonValue; count: number }[];
+    byUnit: { unitId: string; unitNameI18n: Prisma.JsonValue; count: number }[];
+    totals: {
+      totalUsers: number;
+      units: number;
+      roles: number;
+      activeUsers: number;
+      suspendedUsers: number;
+    };
+  };
+  activeUsersChart: Record<ActivityPeriod, ActivityChart>;
+  trainingKpis: {
+    totalEnrollments: number;
+    completedEnrollments: number;
+    completionRate: number;
+    totalAttempts: number;
+    passedAttempts: number;
+    passRate: number;
+    averageScore: number;
+    activeLearnersToday: number;
+    topUnits: TopUnitRow[];
+  };
+  actionAlerts: {
+    pendingCertificates: number;
+    pendingEnrollments: number;
+    failedLogins24h: number;
+  };
+}
+
 @Injectable()
 export class AdminOverviewService {
+  private readonly cache = new Map<
+    number,
+    { expiresAt: number; value: OverviewSummary }
+  >();
+
   constructor(private readonly db: PrismaService) {}
-  async summary(days = 7) {
-    const end = new Date(),
-      start = new Date(end.getTime() - days * DAY),
-      dayAgo = new Date(end.getTime() - DAY),
-      weekAgo = new Date(end.getTime() - 7 * DAY);
-    const users = await this.db.user.findMany({
-      where: academicUser,
-      select: {
-        id: true,
-        active: true,
-        orgUnitId: true,
-        userRoles: { select: { roleId: true } },
-      },
-    });
-    const ids = users.map((u) => u.id);
+
+  async summary(days = 7, refresh = false): Promise<OverviewSummary> {
+    const now = new Date();
+    const cached = this.cache.get(days);
+    if (!refresh && cached && cached.expiresAt > now.getTime())
+      return cached.value;
+
+    const value = await this.buildSummary(days, now);
+    this.cache.set(days, { expiresAt: Date.now() + CACHE_TTL, value });
+    return value;
+  }
+
+  private async buildSummary(
+    days: number,
+    end: Date,
+  ): Promise<OverviewSummary> {
+    const start = new Date(end.getTime() - days * DAY);
+    const dayAgo = new Date(end.getTime() - DAY);
+    const weekAgo = new Date(end.getTime() - 7 * DAY);
+    const trendStart = new Date(end.getTime() - 6 * DAY);
     const aiWhere: Prisma.AiUsageLogWhereInput = {
       OR: [
         { course: { organizationId: academic } },
-        { courseId: null, userId: { in: ids } },
+        {
+          courseId: null,
+          user: { memberships: { some: { organizationId: academic } } },
+        },
       ],
     };
-    const [units, roles, ai, media, progress, failed, writeEvents, activity] =
-      await Promise.all([
-        this.db.orgUnit.findMany({ select: { id: true, nameI18n: true } }),
-        this.db.role.findMany({ select: { id: true, nameI18n: true } }),
-        this.db.aiUsageLog.findMany({
-          where: aiWhere,
-          select: {
-            feature: true,
-            points: true,
-            totalTokens: true,
-            createdAt: true,
-          },
-        }),
-        this.db.mediaAsset.groupBy({
-          by: ['category'],
-          where: {
-            OR: [
-              { ownerCourseId: null },
-              {
-                ownerCourseId: {
-                  in: (
-                    await this.db.course.findMany({
-                      where: { organizationId: academic },
-                      select: { id: true },
-                    })
-                  ).map((c) => c.id),
-                },
-              },
-            ],
-          },
-          _sum: { sizeBytes: true },
-        }),
-        this.db.videoProgress.findMany({
-          where: {
-            userId: { in: ids },
-            course: { organizationId: academic },
-            updatedAt: { gte: start, lte: end },
-          },
-          select: {
-            userId: true,
-            watchTime: true,
-            lesson: { select: { primaryMediaId: true } },
-          },
-        }),
-        this.db.auditLog.findMany({
-          where: {
-            action: 'AUTH.LOGIN_FAILED',
-            createdAt: { gte: dayAgo, lte: end },
-          },
-          select: { ipAddress: true },
-        }),
-        this.db.auditLog.count({
-          where: {
-            createdAt: { gte: weekAgo, lte: end },
-            httpMethod: { in: ['POST', 'PATCH', 'PUT', 'DELETE'] },
-          },
-        }),
-        this.db.auditLog.findMany({
-          where: {
-            actorId: { in: ids },
-            status: 'SUCCESS',
-            createdAt: { gte: new Date(end.getTime() - 366 * DAY), lte: end },
-          },
-          select: { actorId: true, createdAt: true },
-        }),
-      ]);
-    const featureTotals = new Map<
-      string,
-      { feature: string; points: number; tokens: number }
-    >();
-    for (const log of ai) {
-      const total = featureTotals.get(log.feature) ?? {
-        feature: log.feature,
-        points: 0,
-        tokens: 0,
-      };
-      total.points += log.points;
-      total.tokens += log.totalTokens;
-      featureTotals.set(log.feature, total);
-    }
-    const trend7d = Array.from({ length: 7 }, (_, i) => {
-      const date = dateKey(new Date(end.getTime() - (6 - i) * DAY));
-      return {
-        date,
-        points: ai
-          .filter((log) => dateKey(log.createdAt) === date)
-          .reduce((sum, log) => sum + log.points, 0),
-      };
+    const academicCourseIds = this.db.course
+      .findMany({
+        where: { organizationId: academic },
+        select: { id: true },
+      })
+      .then((courses) => courses.map((course) => course.id));
+    const mediaQuery = academicCourseIds.then((courseIds) =>
+      this.db.mediaAsset.groupBy({
+        by: ['category'],
+        where: {
+          OR: [
+            { ownerCourseId: null },
+            { ownerCourseId: { in: courseIds } },
+          ],
+        },
+        _sum: { sizeBytes: true },
+      }),
+    );
+    const activityQuery = (period: ActivityPeriod) => {
+      if (period === 'day')
+        return this.db.$queryRaw<ActivityRow[]>`
+          SELECT (date_trunc('day', a."createdAt" AT TIME ZONE 'UTC') AT TIME ZONE 'UTC') AS bucket,
+            COUNT(DISTINCT a."actorId")::int AS count
+          FROM "AuditLog" a
+          WHERE a.status = 'SUCCESS'
+            AND a."actorId" IS NOT NULL
+            AND a."createdAt" >= (date_trunc('day', ${end} AT TIME ZONE 'UTC') AT TIME ZONE 'UTC') - INTERVAL '6 days'
+            AND a."createdAt" < (date_trunc('day', ${end} AT TIME ZONE 'UTC') AT TIME ZONE 'UTC') + INTERVAL '1 day'
+            AND EXISTS (
+              SELECT 1 FROM "Membership" m
+              WHERE m."organizationId" = ${academic}
+                AND m."userId" = a."actorId"
+            )
+          GROUP BY bucket
+          ORDER BY bucket`;
+      if (period === 'week')
+        return this.db.$queryRaw<ActivityRow[]>`
+          SELECT (date_trunc('week', a."createdAt" AT TIME ZONE 'UTC') AT TIME ZONE 'UTC') AS bucket,
+            COUNT(DISTINCT a."actorId")::int AS count
+          FROM "AuditLog" a
+          WHERE a.status = 'SUCCESS'
+            AND a."actorId" IS NOT NULL
+            AND a."createdAt" >= (date_trunc('week', ${end} AT TIME ZONE 'UTC') AT TIME ZONE 'UTC') - INTERVAL '7 weeks'
+            AND a."createdAt" < (date_trunc('week', ${end} AT TIME ZONE 'UTC') AT TIME ZONE 'UTC') + INTERVAL '1 week'
+            AND EXISTS (
+              SELECT 1 FROM "Membership" m
+              WHERE m."organizationId" = ${academic}
+                AND m."userId" = a."actorId"
+            )
+          GROUP BY bucket
+          ORDER BY bucket`;
+      return this.db.$queryRaw<ActivityRow[]>`
+        SELECT (date_trunc('month', a."createdAt" AT TIME ZONE 'UTC') AT TIME ZONE 'UTC') AS bucket,
+          COUNT(DISTINCT a."actorId")::int AS count
+        FROM "AuditLog" a
+        WHERE a.status = 'SUCCESS'
+          AND a."actorId" IS NOT NULL
+          AND a."createdAt" >= (date_trunc('month', ${end} AT TIME ZONE 'UTC') AT TIME ZONE 'UTC') - INTERVAL '11 months'
+          AND a."createdAt" < (date_trunc('month', ${end} AT TIME ZONE 'UTC') AT TIME ZONE 'UTC') + INTERVAL '1 month'
+          AND EXISTS (
+            SELECT 1 FROM "Membership" m
+            WHERE m."organizationId" = ${academic}
+              AND m."userId" = a."actorId"
+          )
+        GROUP BY bucket
+        ORDER BY bucket`;
+    };
+    const auditAggregates = this.db.$queryRaw<
+      [{ failedLogins24h: number; distinctFailedIps24h: number; writeEvents7d: number }]
+    >`
+      SELECT
+        COUNT(*) FILTER (
+          WHERE a.action = 'AUTH.LOGIN_FAILED'
+            AND a."createdAt" >= ${dayAgo}
+            AND EXISTS (
+              SELECT 1
+              FROM "User" u
+              JOIN "Membership" m ON m."userId" = u.id
+              WHERE m."organizationId" = ${academic}
+                AND (
+                  u.id = a."actorId"
+                  OR lower(u.email) = lower(a."actorEmail")
+                )
+            )
+        )::int AS "failedLogins24h",
+        COUNT(DISTINCT a."ipAddress") FILTER (
+          WHERE a.action = 'AUTH.LOGIN_FAILED'
+            AND a."createdAt" >= ${dayAgo}
+            AND a."ipAddress" IS NOT NULL
+            AND EXISTS (
+              SELECT 1
+              FROM "User" u
+              JOIN "Membership" m ON m."userId" = u.id
+              WHERE m."organizationId" = ${academic}
+                AND (
+                  u.id = a."actorId"
+                  OR lower(u.email) = lower(a."actorEmail")
+                )
+            )
+        )::int AS "distinctFailedIps24h",
+        COUNT(*) FILTER (
+          WHERE a."createdAt" >= ${weekAgo}
+            AND a."httpMethod" IN ('POST', 'PATCH', 'PUT', 'DELETE')
+            AND EXISTS (
+              SELECT 1 FROM "Membership" m
+              WHERE m."organizationId" = ${academic}
+                AND m."userId" = a."actorId"
+            )
+        )::int AS "writeEvents7d"
+      FROM "AuditLog" a
+      WHERE a."createdAt" >= ${weekAgo}`;
+    const enrollmentWhere: Prisma.EnrollmentWhereInput = {
+      course: { organizationId: academic },
+      user: academicUser,
+    };
+    const pendingRequestWhere: Prisma.EnrollmentRequestWhereInput = {
+      status: 'PENDING',
+      AND: [
+        { user: academicUser },
+        {
+          OR: [
+            { courseId: null },
+            { course: { organizationId: academic } },
+          ],
+        },
+      ],
+    };
+    const topUnitsQuery = this.db.$queryRaw<TopUnitRow[]>`
+      SELECT ou.id,
+        ou."nameI18n" AS "nameI18n",
+        COUNT(DISTINCT u.id)::int AS "memberCount",
+        ROUND(
+          100.0 * COUNT(DISTINCT e.id) FILTER (WHERE e.progress >= 100)
+          / NULLIF(COUNT(DISTINCT e.id), 0),
+          1
+        )::float8 AS "completionRate"
+      FROM "OrgUnit" ou
+      JOIN "User" u ON u."orgUnitId" = ou.id
+      JOIN "Membership" m ON m."userId" = u.id
+        AND m."organizationId" = ${academic}
+      LEFT JOIN "Enrollment" e ON e."userId" = u.id
+        AND EXISTS (
+          SELECT 1 FROM "Course" c
+          WHERE c.id = e."courseId"
+            AND c."organizationId" = ${academic}
+        )
+      WHERE ou.active = TRUE
+      GROUP BY ou.id, ou."nameI18n"
+      HAVING COUNT(DISTINCT e.id) > 0
+      ORDER BY "completionRate" DESC, "memberCount" DESC, ou.id ASC
+      LIMIT 5`;
+    const videoSummaryQuery = this.db.$queryRaw<VideoSummary[]>`
+      SELECT
+        COALESCE(
+          SUM(vp."watchTime") FILTER (
+            WHERE ma."mimeType" ILIKE 'audio/%'
+          ),
+          0
+        )::float8 AS "audioSeconds",
+        COALESCE(
+          SUM(vp."watchTime") FILTER (
+            WHERE ma."mimeType" IS NULL
+              OR ma."mimeType" NOT ILIKE 'audio/%'
+          ),
+          0
+        )::float8 AS "videoSeconds",
+        COUNT(DISTINCT vp."userId")::int AS "activeViewers"
+      FROM "VideoProgress" vp
+      JOIN "Course" c ON c.id = vp."courseId"
+        AND c."organizationId" = ${academic}
+      JOIN "Membership" m ON m."userId" = vp."userId"
+        AND m."organizationId" = ${academic}
+      LEFT JOIN "Lesson" l ON l.id = vp."lessonId"
+      LEFT JOIN "MediaAsset" ma ON ma.id = l."primaryMediaId"
+      WHERE vp."updatedAt" >= ${start}
+        AND vp."updatedAt" <= ${end}`;
+
+    const [
+      units,
+      roles,
+      usersByUnit,
+      usersByActive,
+      usersByRole,
+      aiByFeature,
+      aiTrend,
+      media,
+      videoSummaryRows,
+      audit,
+      activityDay,
+      activityWeek,
+      activityMonth,
+      enrollments,
+      completedEnrollmentCount,
+      attemptGroups,
+      pendingCertificates,
+      pendingEnrollments,
+      topUnits,
+    ] = await Promise.all([
+      this.db.orgUnit.findMany({
+        select: { id: true, nameI18n: true },
+      }),
+      this.db.role.findMany({
+        select: { id: true, nameI18n: true },
+      }),
+      this.db.user.groupBy({
+        by: ['orgUnitId'],
+        where: academicUser,
+        _count: { _all: true },
+      }),
+      this.db.user.groupBy({
+        by: ['active'],
+        where: academicUser,
+        _count: { _all: true },
+      }),
+      this.db.userRole.groupBy({
+        by: ['roleId'],
+        where: { user: academicUser },
+        _count: { _all: true },
+      }),
+      this.db.aiUsageLog.groupBy({
+        by: ['feature'],
+        where: aiWhere,
+        _sum: { points: true, totalTokens: true },
+      }),
+      this.db.$queryRaw<{ date: Date; points: number }[]>`
+        SELECT date_trunc('day', a."createdAt") AS date,
+          COALESCE(SUM(a.points), 0)::float8 AS points
+        FROM "AiUsageLog" a
+        LEFT JOIN "Course" c ON c.id = a."courseId"
+        WHERE a."createdAt" >= ${trendStart}
+          AND a."createdAt" <= ${end}
+          AND (
+            c."organizationId" = ${academic}
+            OR (
+              a."courseId" IS NULL
+              AND EXISTS (
+                SELECT 1 FROM "Membership" m
+                WHERE m."organizationId" = ${academic}
+                  AND m."userId" = a."userId"
+              )
+            )
+          )
+        GROUP BY date
+        ORDER BY date`,
+      mediaQuery,
+      videoSummaryQuery,
+      auditAggregates,
+      activityQuery('day'),
+      activityQuery('week'),
+      activityQuery('month'),
+      this.db.enrollment.aggregate({
+        where: enrollmentWhere,
+        _count: { _all: true },
+      }),
+      this.db.enrollment.count({
+        where: { ...enrollmentWhere, progress: { gte: 100 } },
+      }),
+      this.db.$queryRaw<AttemptAggregateRow[]>`
+        SELECT aa.passed,
+          COUNT(*)::int AS count,
+          AVG(aa.score)::float8 AS "averageScore"
+        FROM "AssessmentAttempt" aa
+        JOIN "Membership" m ON m."userId" = aa."userId"
+          AND m."organizationId" = ${academic}
+        WHERE
+          NOT EXISTS (
+            SELECT 1 FROM "CourseAssessmentLink" cal
+            WHERE cal."assessmentId" = aa."assessmentId"
+          )
+          OR EXISTS (
+            SELECT 1
+            FROM "CourseAssessmentLink" cal
+            JOIN "Course" c ON c.id = cal."courseId"
+            WHERE cal."assessmentId" = aa."assessmentId"
+              AND c."organizationId" = ${academic}
+          )
+        GROUP BY aa.passed`,
+      this.db.certificate.count({
+        where: {
+          organizationId: academic,
+          approvalStatus: 'PENDING',
+        },
+      }),
+      this.db.enrollmentRequest.count({ where: pendingRequestWhere }),
+      topUnitsQuery,
+    ]);
+
+    const videoSummary = videoSummaryRows[0] ?? {
+      audioSeconds: 0,
+      videoSeconds: 0,
+      activeViewers: 0,
+    };
+
+    const countByUnit = new Map(
+      usersByUnit.map((row) => [row.orgUnitId, row._count._all]),
+    );
+    const countByRole = new Map(
+      usersByRole.map((row) => [row.roleId, row._count._all]),
+    );
+    const activeCounts = new Map(
+      usersByActive.map((row) => [row.active, row._count._all]),
+    );
+    const totalUsers = [...activeCounts.values()].reduce(
+      (total, count) => total + count,
+      0,
+    );
+    const totalAttempts = attemptGroups.reduce(
+      (total, group) => total + group.count,
+      0,
+    );
+    const passedAttempts =
+      attemptGroups.find((group) => group.passed)?.count ?? 0;
+    const averageScore = totalAttempts
+      ? attemptGroups.reduce(
+          (total, group) =>
+            total + (group.averageScore ?? 0) * group.count,
+          0,
+        ) / totalAttempts
+      : 0;
+    const activeUsersChart = {
+      day: this.fillActivityChart(activityDay, 'day', 7, end),
+      week: this.fillActivityChart(activityWeek, 'week', 8, end),
+      month: this.fillActivityChart(activityMonth, 'month', 12, end),
+    };
+    const failedLogins24h = Number(audit[0]?.failedLogins24h ?? 0);
+    const completionRate = enrollments._count._all
+      ? this.roundRate(completedEnrollmentCount, enrollments._count._all)
+      : 0;
+    const featureTotals = aiByFeature.map((feature) => ({
+      feature: feature.feature,
+      points: feature._sum.points ?? 0,
+      tokens: feature._sum.totalTokens ?? 0,
+    }));
+    const trendByDate = new Map(
+      aiTrend.map((row) => [dateKey(row.date), row.points]),
+    );
+    const trend7d = Array.from({ length: 7 }, (_, index) => {
+      const date = new Date(end.getTime() - (6 - index) * DAY);
+      const key = dateKey(date);
+      return { date: key, points: trendByDate.get(key) ?? 0 };
     });
-    const mediaIds = progress.flatMap((p) =>
-      p.lesson.primaryMediaId ? [p.lesson.primaryMediaId] : [],
-    );
-    const audio = new Set(
-      (
-        await this.db.mediaAsset.findMany({
-          where: { id: { in: mediaIds }, mimeType: { startsWith: 'audio/' } },
-          select: { id: true },
-        })
-      ).map((a) => a.id),
-    );
-    let videoSeconds = 0,
-      audioSeconds = 0;
-    for (const p of progress) {
-      if (p.lesson.primaryMediaId && audio.has(p.lesson.primaryMediaId))
-        audioSeconds += p.watchTime;
-      else videoSeconds += p.watchTime;
-    }
     const bytes = (category: string) =>
-      Number(media.find((g) => g.category === category)?._sum.sizeBytes ?? 0n);
-    const chart = (count: number, step: number) =>
-      Array.from({ length: count }, (_, i) => {
-        const until = new Date(end.getTime() - (count - 1 - i) * step * DAY);
-        const since = new Date(until.getTime() - step * DAY);
-        return {
-          label: dateKey(until),
-          count: new Set(
-            activity
-              .filter((a) => a.createdAt > since && a.createdAt <= until)
-              .map((a) => a.actorId),
-          ).size,
-        };
-      });
+      Number(media.find((row) => row.category === category)?._sum.sizeBytes ?? 0n);
+    const totalBytes = media.reduce(
+      (total, row) => total + Number(row._sum.sizeBytes ?? 0n),
+      0,
+    );
     return {
-      orgHeadline: { totalUsers: users.length, totalOrgUnits: units.length },
+      orgHeadline: {
+        totalUsers,
+        totalOrgUnits: units.length,
+        totalRoles: roles.length,
+      },
       aiTokens: {
-        usedPoints: ai.reduce((n, a) => n + a.points, 0),
+        usedPoints: featureTotals.reduce((total, item) => total + item.points, 0),
         quotaPoints: 10000,
-        breakdownByFeature: [...featureTotals.values()],
+        breakdownByFeature: featureTotals,
         trend7d,
       },
       mediaStorage: {
-        totalBytes: media.reduce(
-          (n, m) => n + Number(m._sum.sizeBytes ?? 0n),
-          0,
-        ),
+        totalBytes,
         limitBytes: 5 * 1024 ** 3,
         breakdown: {
           media: bytes('MEDIA'),
@@ -172,46 +499,86 @@ export class AdminOverviewService {
         },
       },
       videoStreaming: {
-        totalMinutes: (videoSeconds + audioSeconds) / 60,
-        videoMinutes: videoSeconds / 60,
-        audioMinutes: audioSeconds / 60,
-        activeViewers: new Set(progress.map((p) => p.userId)).size,
+        totalMinutes:
+          (videoSummary.videoSeconds + videoSummary.audioSeconds) / 60,
+        videoMinutes: videoSummary.videoSeconds / 60,
+        audioMinutes: videoSummary.audioSeconds / 60,
+        activeViewers: videoSummary.activeViewers,
         periodStart: start,
         periodEnd: end,
       },
       security: {
-        failedLogins24h: failed.length,
-        distinctFailedIps24h: new Set(
-          failed.flatMap((a) => (a.ipAddress ? [a.ipAddress] : [])),
-        ).size,
-        writeEvents7d: writeEvents,
+        failedLogins24h,
+        distinctFailedIps24h: Number(audit[0]?.distinctFailedIps24h ?? 0),
+        writeEvents7d: Number(audit[0]?.writeEvents7d ?? 0),
       },
       orgSnapshot: {
         byRole: roles.map((role) => ({
           roleId: role.id,
           roleNameI18n: role.nameI18n,
-          count: users.filter((u) =>
-            u.userRoles.some((r) => r.roleId === role.id),
-          ).length,
+          count: countByRole.get(role.id) ?? 0,
         })),
         byUnit: units.map((unit) => ({
           unitId: unit.id,
           unitNameI18n: unit.nameI18n,
-          count: users.filter((u) => u.orgUnitId === unit.id).length,
+          count: countByUnit.get(unit.id) ?? 0,
         })),
         totals: {
-          totalUsers: users.length,
+          totalUsers,
           units: units.length,
           roles: roles.length,
-          activeUsers: users.filter((u) => u.active).length,
-          suspendedUsers: users.filter((u) => !u.active).length,
+          activeUsers: activeCounts.get(true) ?? 0,
+          suspendedUsers: activeCounts.get(false) ?? 0,
         },
       },
-      activeUsersChart: {
-        day: chart(7, 1),
-        week: chart(12, 7),
-        month: chart(12, 30),
+      activeUsersChart,
+      trainingKpis: {
+        totalEnrollments: enrollments._count._all,
+        completedEnrollments: completedEnrollmentCount,
+        completionRate,
+        totalAttempts,
+        passedAttempts,
+        passRate: totalAttempts
+          ? this.roundRate(passedAttempts, totalAttempts)
+          : 0,
+        averageScore: Math.round(averageScore * 10) / 10,
+        activeLearnersToday:
+          activeUsersChart.day[activeUsersChart.day.length - 1]?.count ?? 0,
+        topUnits,
+      },
+      actionAlerts: {
+        pendingCertificates,
+        pendingEnrollments,
+        failedLogins24h,
       },
     };
+  }
+
+  private roundRate(numerator: number, denominator: number) {
+    return Math.round((numerator / denominator) * 1000) / 10;
+  }
+
+  private fillActivityChart(
+    rows: ActivityRow[],
+    period: ActivityPeriod,
+    count: number,
+    end: Date,
+  ): ActivityChart {
+    const current = new Date(
+      Date.UTC(end.getUTCFullYear(), end.getUTCMonth(), end.getUTCDate()),
+    );
+    if (period === 'week')
+      current.setUTCDate(current.getUTCDate() - ((current.getUTCDay() + 6) % 7));
+    if (period === 'month') current.setUTCDate(1);
+    const byDate = new Map(rows.map((row) => [dateKey(row.bucket), row.count]));
+    return Array.from({ length: count }, (_, index) => {
+      const bucket = new Date(current);
+      if (period === 'day') bucket.setUTCDate(bucket.getUTCDate() - count + 1 + index);
+      else if (period === 'week')
+        bucket.setUTCDate(bucket.getUTCDate() - (count - 1 - index) * 7);
+      else bucket.setUTCMonth(bucket.getUTCMonth() - count + 1 + index);
+      const label = dateKey(bucket);
+      return { label, count: byDate.get(label) ?? 0 };
+    });
   }
 }

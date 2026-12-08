@@ -49,6 +49,7 @@ async function verifyPhase3(app, db, secret) {
   for (const path of [
     '/admin/courses',
     '/admin/programs',
+    '/admin/programs/course-options',
     '/admin/course-assignments',
     '/admin/enrollment-requests',
   ])
@@ -225,6 +226,8 @@ async function verifyPhase3(app, db, secret) {
       code: 'track',
       title: 'Program',
       coverUrl: '/images/program.png',
+      staged: true,
+      electiveCreditsRequired: 3,
       courses: [
         { courseId: other.id, order: 2, isRequired: false },
         { courseId: id, order: 1 },
@@ -234,6 +237,35 @@ async function verifyPhase3(app, db, secret) {
   );
   assert.equal(program.courses[0].courseId, id);
   assert.equal(program._count.courses, 2);
+  assert.equal(program.staged, true);
+  assert.equal(program.electiveCreditsRequired, 3);
+  for (const electiveCreditsRequired of [-1, 501, 1.5])
+    await api(
+      'POST',
+      '/admin/programs',
+      { title: 'Invalid elective threshold', electiveCreditsRequired },
+      400,
+    );
+  await api(
+    'POST',
+    '/admin/programs',
+    { title: 'Unknown certificate', certificateTemplateId: randomUUID() },
+    400,
+  );
+  const boundaryProgram = await api(
+    'POST',
+    '/admin/programs',
+    { title: 'Boundary threshold', electiveCreditsRequired: 0 },
+    201,
+  );
+  assert.equal(boundaryProgram.electiveCreditsRequired, 0);
+  const maxBoundaryProgram = await api(
+    'PATCH',
+    `/admin/programs/${boundaryProgram.id}`,
+    { electiveCreditsRequired: 500 },
+  );
+  assert.equal(maxBoundaryProgram.electiveCreditsRequired, 500);
+  await api('DELETE', `/admin/programs/${boundaryProgram.id}`);
   await api(
     'POST',
     '/admin/programs',
@@ -253,6 +285,211 @@ async function verifyPhase3(app, db, secret) {
       .length,
     1,
   );
+  assert.equal(
+    (await api('GET', '/admin/programs?search=TRACK')).items[0].id,
+    program.id,
+  );
+  const certificateTemplate = await db.certificateTemplate.create({
+    data: { nameI18n: { en: 'Program certificate' } },
+  });
+  const configuredProgram = await api(
+    'PATCH',
+    `/admin/programs/${program.id}`,
+    {
+      description: 'Program description',
+      enrollmentMode: 'APPROVAL_REQUIRED',
+      certificateTemplateId: certificateTemplate.id,
+    },
+  );
+  assert.equal(configuredProgram.description, 'Program description');
+  assert.equal(configuredProgram.enrollmentMode, 'APPROVAL_REQUIRED');
+  assert.equal(
+    configuredProgram.certificateTemplateId,
+    certificateTemplate.id,
+  );
+  assert.equal(
+    (await api('PATCH', `/admin/programs/${program.id}/pin`, { pinned: true }))
+      .pinned,
+    true,
+  );
+  assert.equal(
+    (await api('PATCH', `/admin/programs/${program.id}/pin`, { pinned: false }))
+      .pinned,
+    false,
+  );
+  await api('PATCH', `/admin/programs/${program.id}/pin`, { pinned: true });
+
+  const relatedDraft = await api(
+    'POST',
+    '/admin/programs',
+    { title: 'Course match draft', courses: [{ courseId: id }] },
+    201,
+  );
+  const archivedProgram = await api(
+    'POST',
+    '/admin/programs',
+    { title: 'Ordering tail', status: 'ARCHIVED' },
+    201,
+  );
+  const duplicate = await api(
+    'POST',
+    `/admin/programs/${program.id}/duplicate`,
+    undefined,
+    201,
+  );
+  assert.equal(duplicate.code, null);
+  assert.equal(duplicate.title, 'Updated program');
+  assert.equal(duplicate.status, 'DRAFT');
+  assert.equal(duplicate.learnerOrder, 0);
+  assert.equal(duplicate.pinned, true);
+  assert.equal(duplicate.staged, true);
+  assert.equal(duplicate.electiveCreditsRequired, 3);
+  assert.equal(duplicate.description, 'Program description');
+  assert.equal(duplicate.coverUrl, '/images/program.png');
+  assert.equal(duplicate.enrollmentMode, 'APPROVAL_REQUIRED');
+  assert.equal(duplicate.certificateTemplateId, certificateTemplate.id);
+  assert.deepEqual(
+    duplicate.courses.map(({ courseId, order, isRequired }) => ({
+      courseId,
+      order,
+      isRequired,
+    })),
+    [
+      { courseId: id, order: 1, isRequired: true },
+      { courseId: other.id, order: 2, isRequired: false },
+    ],
+  );
+  await api('PATCH', `/admin/programs/${program.id}/pin`, { pinned: false });
+
+  const searchResults = await api(
+    'GET',
+    '/admin/programs?search=Builder&status=PUBLISHED',
+  );
+  assert.equal(searchResults.items.length, 1);
+  assert.equal(searchResults.items[0].id, program.id);
+  assert.deepEqual(searchResults.counts, {
+    DRAFT: 2,
+    PUBLISHED: 1,
+    ARCHIVED: 0,
+    total: 3,
+  });
+  assert.equal(searchResults.pagination.total, 1);
+  const listProgram = searchResults.items[0];
+  assert.deepEqual(
+    {
+      requiredCount: listProgram.requiredCount,
+      electiveCount: listProgram.electiveCount,
+      totalCourses: listProgram.totalCourses,
+    },
+    { requiredCount: 1, electiveCount: 1, totalCourses: 2 },
+  );
+  assert.deepEqual(Object.keys(listProgram.courses[0].course).sort(), [
+    'id',
+    'status',
+    'title',
+  ]);
+  assert.deepEqual(
+    listProgram.courses.map(({ courseId, order }) => ({ courseId, order })),
+    [
+      { courseId: id, order: 1 },
+      { courseId: other.id, order: 2 },
+    ],
+  );
+  const courseOptions = await api(
+    'GET',
+    '/admin/programs/course-options',
+  );
+  const builderOption = courseOptions.find((option) => option.id === id);
+  assert.ok(builderOption);
+  assert.deepEqual(Object.keys(builderOption).sort(), [
+    'code',
+    'id',
+    'status',
+    'tags',
+    'title',
+  ]);
+  assert.deepEqual(builderOption.tags, [
+    { id: tag2.id, nameI18n: tag2.nameI18n },
+  ]);
+
+  const timestampTie = new Date('2026-01-01T00:00:00.000Z');
+  await db.learningProgram.updateMany({
+    where: { id: { in: [program.id, relatedDraft.id, archivedProgram.id] } },
+    data: { pinned: false, learnerOrder: 0, updatedAt: timestampTie },
+  });
+  await db.learningProgram.update({
+    where: { id: relatedDraft.id },
+    data: { updatedAt: new Date('2026-01-02T00:00:00.000Z') },
+  });
+  const timestampSorted = await api('GET', '/admin/programs');
+  assert.deepEqual(
+    timestampSorted.items.map(({ id: programId }) => programId),
+    [
+      duplicate.id,
+      relatedDraft.id,
+      ...[program.id, archivedProgram.id].sort(),
+    ],
+  );
+
+  const allProgramIds = (await db.learningProgram.findMany({
+    select: { id: true },
+  })).map(({ id: programId }) => programId);
+  const orderedProgramIds = [
+    program.id,
+    relatedDraft.id,
+    archivedProgram.id,
+    duplicate.id,
+  ];
+  assert.deepEqual([...allProgramIds].sort(), [...orderedProgramIds].sort());
+  const reordered = await api('PATCH', '/admin/programs/reorder', {
+    orderedIds: orderedProgramIds,
+  });
+  assert.deepEqual(reordered.orderedIds, orderedProgramIds);
+  const orderedList = await api('GET', '/admin/programs');
+  assert.deepEqual(
+    orderedList.items.map(({ id: programId }) => programId),
+    [duplicate.id, program.id, relatedDraft.id, archivedProgram.id],
+  );
+  const orderBeforeInvalidRequests = await db.learningProgram.findMany({
+    select: { id: true, learnerOrder: true },
+    orderBy: { id: 'asc' },
+  });
+  await api(
+    'PATCH',
+    '/admin/programs/reorder',
+    { orderedIds: [program.id, program.id, relatedDraft.id, archivedProgram.id] },
+    400,
+  );
+  await api(
+    'PATCH',
+    '/admin/programs/reorder',
+    { orderedIds: [program.id, relatedDraft.id] },
+    400,
+  );
+  await api(
+    'PATCH',
+    '/admin/programs/reorder',
+    {
+      orderedIds: [
+        program.id,
+        relatedDraft.id,
+        archivedProgram.id,
+        randomUUID(),
+      ],
+    },
+    404,
+  );
+  assert.deepEqual(
+    await db.learningProgram.findMany({
+      select: { id: true, learnerOrder: true },
+      orderBy: { id: 'asc' },
+    }),
+    orderBeforeInvalidRequests,
+  );
+  await api('DELETE', `/admin/programs/${duplicate.id}`);
+  await api('DELETE', `/admin/programs/${relatedDraft.id}`);
+  await api('DELETE', `/admin/programs/${archivedProgram.id}`);
+
   const parent = await db.orgUnit.create({
     data: { code: 'P3P', nameI18n: { en: 'Parent' } },
   });
@@ -397,6 +634,14 @@ async function verifyPhase3(app, db, secret) {
       organizationId: organization.id,
     },
   });
+  const privateCourseOptions = await api(
+    'GET',
+    '/admin/programs/course-options',
+  );
+  assert.equal(
+    privateCourseOptions.some((option) => option.id === privateCourse.id),
+    false,
+  );
   const privateLesson = await db.lesson.create({
     data: { title: 'Private', order: 0, courseId: privateCourse.id },
   });
@@ -517,6 +762,13 @@ async function verifyPhase3(app, db, secret) {
     '/admin/programs',
     { title: 'Media program', coverUrl: `/media/assets/${asset.id}` },
     201,
+  );
+  await api(
+    'POST',
+    `/admin/programs/${mediaProgram.id}/duplicate`,
+    undefined,
+    403,
+    viewerToken,
   );
   await api('DELETE', `/admin/media/assets/${asset.id}`, undefined, 409);
   assert.equal(
