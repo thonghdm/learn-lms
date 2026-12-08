@@ -1,9 +1,11 @@
 "use client";
+
 import { useId, useState } from "react";
 import { Send } from "lucide-react";
 import { isAxiosError } from "axios";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import {
   Dialog,
   DialogContent,
@@ -12,11 +14,9 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
-import {
-  AssignmentTargetsPicker,
-  type AssignmentTargetsSelection,
-} from "@/components/admin/courses/AssignmentTargetsPicker";
+import { AnnouncementTargetsPicker } from "@/components/admin/announcements/AnnouncementTargetsPicker";
 import { AdminRichTextEditor } from "@/components/admin/shared/AdminRichTextEditor";
 import { TextField } from "@/components/admin/shared/EnterpriseUI";
 import { enterpriseError } from "@/lib/admin-enterprise";
@@ -29,6 +29,18 @@ import {
   type AnnouncementPayload,
   type AnnouncementTargetType,
 } from "@/types/admin-settings";
+
+const toLocalDateTime = (value: string | null | undefined) => {
+  if (!value) return "";
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "";
+  return new Date(date.getTime() - date.getTimezoneOffset() * 60_000)
+    .toISOString()
+    .slice(0, 16);
+};
+
+const toIsoDateTime = (value: string) =>
+  value ? new Date(value).toISOString() : null;
 
 export function AnnouncementModal({
   announcement,
@@ -51,8 +63,7 @@ export function AnnouncementModal({
   const [targetType, setTargetType] = useState<AnnouncementTargetType>(
     announcement?.targetType ?? "ALL",
   );
-  const [targets, setTargets] = useState<AssignmentTargetsSelection>({
-    targetType: "GROUP",
+  const [targets, setTargets] = useState({
     orgUnitIds: Array.isArray(announcement?.targetOrgUnitIds)
       ? announcement.targetOrgUnitIds
       : [],
@@ -63,12 +74,31 @@ export function AnnouncementModal({
       ? announcement.targetUserIds
       : [],
   });
+  const [scheduledAt, setScheduledAt] = useState(
+    toLocalDateTime(announcement?.scheduledAt),
+  );
+  const [expiresAt, setExpiresAt] = useState(
+    toLocalDateTime(announcement?.expiresAt),
+  );
+  const [pinned, setPinned] = useState(announcement?.pinned ?? false);
+  const [sendEmail, setSendEmail] = useState(
+    announcement?.sendEmail ?? false,
+  );
   const [busyMode, setBusyMode] = useState<"draft" | "publish" | null>(null);
 
   const busy = busyMode !== null;
+  const selectedTotal =
+    targets.orgUnitIds.length + targets.roleIds.length + targets.userIds.length;
+  const contentPresent = Boolean(stripHtmlToText(contentHtml));
+  const audiencePresent = targetType === "ALL" || selectedTotal > 0;
+  const ready =
+    Boolean(title.trim()) &&
+    contentPresent &&
+    contentHtml.length <= ANNOUNCEMENT_MAX_HTML &&
+    audiencePresent;
 
   const submit = async (publishNow: boolean) => {
-    if (!title.trim() || !stripHtmlToText(contentHtml)) {
+    if (!title.trim() || !contentPresent) {
       toast.error(t.common.admin.required);
       return;
     }
@@ -76,23 +106,36 @@ export function AnnouncementModal({
       toast.error(t.common.admin.invalid);
       return;
     }
-    if (
-      targetType === "CUSTOM" &&
-      targets.orgUnitIds.length === 0 &&
-      targets.roleIds.length === 0 &&
-      targets.userIds.length === 0
-    ) {
+    if (!audiencePresent) {
       toast.error(m.customTargetRequired);
+      return;
+    }
+
+    const now = new Date();
+    const scheduledDate = publishNow || !scheduledAt
+      ? null
+      : new Date(scheduledAt);
+    const expiryDate = expiresAt ? new Date(expiresAt) : null;
+    if (scheduledDate && scheduledDate <= now) {
+      toast.error(m.scheduleInPast);
+      return;
+    }
+    if (expiryDate && expiryDate <= (scheduledDate ?? now)) {
+      toast.error(m.expiryBeforeSchedule);
       return;
     }
 
     const payload: AnnouncementPayload = {
       title: title.trim(),
-      contentHtml: contentHtml.slice(0, ANNOUNCEMENT_MAX_HTML),
+      contentHtml,
       targetType,
       targetOrgUnitIds: targetType === "CUSTOM" ? targets.orgUnitIds : [],
       targetRoleIds: targetType === "CUSTOM" ? targets.roleIds : [],
       targetUserIds: targetType === "CUSTOM" ? targets.userIds : [],
+      scheduledAt: toIsoDateTime(scheduledDate ? scheduledAt : ""),
+      expiresAt: toIsoDateTime(expiresAt),
+      pinned,
+      sendEmail,
       publishNow,
     };
 
@@ -120,80 +163,151 @@ export function AnnouncementModal({
     <Dialog open onOpenChange={(open) => !open && !busy && onClose()}>
       <DialogContent
         closeLabel={t.common.admin.close}
-        className="admin-console-theme max-h-[90dvh] overflow-y-auto sm:max-w-3xl"
+        className="admin-console-theme max-h-[90dvh] gap-0 overflow-hidden p-0 sm:max-w-3xl"
       >
-        <DialogHeader>
-          <DialogTitle>
-            {announcement ? m.editTitle : m.createTitle}
-          </DialogTitle>
-          <DialogDescription>{m.description}</DialogDescription>
-        </DialogHeader>
+        <div className="shrink-0 border-b px-6 py-5 pr-14">
+          <DialogHeader>
+            <DialogTitle>
+              {announcement ? m.editTitle : m.createTitle}
+            </DialogTitle>
+            <DialogDescription>{m.description}</DialogDescription>
+          </DialogHeader>
+        </div>
 
-        <fieldset disabled={busy} className="space-y-5">
-          <TextField
-            id={`${id}-title`}
-            label={m.titleLabel}
-            required
-            maxLength={300}
-            placeholder={m.titlePlaceholder}
-            value={title}
-            onChange={(e) => setTitle(e.target.value)}
-          />
+        <div className="min-h-0 flex-1 overflow-y-auto px-6 py-5">
+          <fieldset disabled={busy} className="space-y-5">
+            <TextField
+              id={`${id}-title`}
+              label={m.titleLabel}
+              required
+              maxLength={300}
+              placeholder={m.titlePlaceholder}
+              value={title}
+              onChange={(event) => setTitle(event.target.value)}
+            />
 
-          <AdminRichTextEditor
-            id={`${id}-content`}
-            label={m.contentLabel}
-            required
-            disabled={busy}
-            placeholder={m.contentPlaceholder}
-            hint={m.safeHtmlHint}
-            maxLength={ANNOUNCEMENT_MAX_HTML}
-            countMode="html"
-            editorClassName="min-h-44 max-h-72"
-            value={contentHtml}
-            onChange={setContentHtml}
-          />
+            <AdminRichTextEditor
+              id={`${id}-content`}
+              label={m.contentLabel}
+              required
+              disabled={busy}
+              placeholder={m.contentPlaceholder}
+              hint={m.safeHtmlHint}
+              maxLength={ANNOUNCEMENT_MAX_HTML}
+              countMode="html"
+              editorClassName="min-h-44 max-h-72"
+              value={contentHtml}
+              onChange={setContentHtml}
+            />
 
-          <div className="space-y-3">
-            <p className="text-sm font-medium">{m.audienceLabel}</p>
-            <div
-              role="radiogroup"
-              aria-label={m.audienceLabel}
-              className="grid grid-cols-2 gap-2 rounded-xl bg-muted p-1"
-            >
-              {(
-                [
-                  { value: "ALL", label: a.targets.allCompany },
-                  { value: "CUSTOM", label: a.targets.custom },
-                ] as const
-              ).map((option) => {
-                const active = targetType === option.value;
-                return (
-                  <button
-                    key={option.value}
-                    type="button"
-                    role="radio"
-                    aria-checked={active}
-                    onClick={() => setTargetType(option.value)}
-                    className={`rounded-lg px-3 py-2 text-sm font-medium transition-colors ${
-                      active
-                        ? "bg-card text-foreground shadow-xs"
-                        : "text-muted-foreground hover:text-foreground"
-                    }`}
-                  >
-                    {option.label}
-                  </button>
-                );
-              })}
+            <div className="space-y-3">
+              <p className="text-sm font-medium">{m.audienceLabel}</p>
+              <div
+                role="radiogroup"
+                aria-label={m.audienceLabel}
+                className="grid grid-cols-2 gap-2 rounded-xl bg-muted p-1"
+              >
+                {(
+                  [
+                    { value: "ALL", label: a.targets.allCompany },
+                    { value: "CUSTOM", label: a.targets.custom },
+                  ] as const
+                ).map((option) => {
+                  const active = targetType === option.value;
+                  return (
+                    <button
+                      key={option.value}
+                      type="button"
+                      role="radio"
+                      aria-checked={active}
+                      onClick={() => setTargetType(option.value)}
+                      className={`rounded-lg px-3 py-2 text-sm font-medium transition-colors ${
+                        active
+                          ? "bg-card text-foreground shadow-xs"
+                          : "text-muted-foreground hover:text-foreground"
+                      }`}
+                    >
+                      {option.label}
+                    </button>
+                  );
+                })}
+              </div>
+
+              {targetType === "CUSTOM" ? (
+                <AnnouncementTargetsPicker
+                  value={targets}
+                  onChange={setTargets}
+                  selectedUsers={announcement?.targets.users ?? []}
+                />
+              ) : null}
             </div>
 
-            {targetType === "CUSTOM" ? (
-              <AssignmentTargetsPicker value={targets} onChange={setTargets} />
-            ) : null}
-          </div>
-        </fieldset>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div className="space-y-2">
+                <label
+                  htmlFor={`${id}-scheduled`}
+                  className="text-sm font-medium"
+                >
+                  {m.scheduleLabel}
+                </label>
+                <Input
+                  id={`${id}-scheduled`}
+                  type="datetime-local"
+                  value={scheduledAt}
+                  onChange={(event) => setScheduledAt(event.target.value)}
+                />
+                <p className="text-xs text-muted-foreground">
+                  {m.scheduleHint}
+                </p>
+              </div>
+              <div className="space-y-2">
+                <label
+                  htmlFor={`${id}-expires`}
+                  className="text-sm font-medium"
+                >
+                  {m.expiryLabel}
+                </label>
+                <Input
+                  id={`${id}-expires`}
+                  type="datetime-local"
+                  value={expiresAt}
+                  onChange={(event) => setExpiresAt(event.target.value)}
+                />
+                <p className="text-xs text-muted-foreground">
+                  {m.expiryHint}
+                </p>
+              </div>
+            </div>
 
-        <DialogFooter className="border-t pt-4">
+            <div className="grid gap-3 rounded-xl border bg-muted/30 p-4 sm:grid-cols-2">
+              <label className="flex items-start gap-3 text-sm">
+                <Checkbox
+                  checked={pinned}
+                  onCheckedChange={(checked) => setPinned(checked === true)}
+                  className="mt-0.5"
+                />
+                <span>{m.pinnedLabel}</span>
+              </label>
+              <div className="space-y-2">
+                <label className="flex items-start gap-3 text-sm">
+                  <Checkbox
+                    checked={sendEmail}
+                    onCheckedChange={(checked) =>
+                      setSendEmail(checked === true)
+                    }
+                    className="mt-0.5"
+                  />
+                  <span>{m.sendEmailLabel}</span>
+                </label>
+                <p className="pl-7 text-xs text-muted-foreground">
+                  {m.sendEmailHint}
+                </p>
+              </div>
+            </div>
+          </fieldset>
+        </div>
+
+        <DialogFooter className="shrink-0 border-t bg-card px-6 py-4">
           <Button
             type="button"
             variant="outline"
@@ -205,24 +319,35 @@ export function AnnouncementModal({
           <Button
             type="button"
             variant="secondary"
-            disabled={busy}
+            disabled={busy || !ready}
             onClick={() => void submit(false)}
           >
             {busyMode === "draft" ? <Spinner /> : null}
-            {busyMode === "draft" ? t.common.admin.saving : m.saveDraft}
+            {busyMode === "draft"
+              ? t.common.admin.saving
+              : scheduledAt
+                ? m.saveScheduled
+                : m.saveDraft}
           </Button>
-          <Button
-            type="button"
-            disabled={busy}
-            onClick={() => void submit(true)}
-          >
-            {busyMode === "publish" ? (
-              <Spinner />
-            ) : (
-              <Send aria-hidden="true" className="size-4" />
-            )}
-            {busyMode === "publish" ? m.publishing : m.publishNow}
-          </Button>
+          <div className="space-y-1">
+            <Button
+              type="button"
+              disabled={busy || !ready}
+              onClick={() => void submit(true)}
+            >
+              {busyMode === "publish" ? (
+                <Spinner />
+              ) : (
+                <Send aria-hidden="true" className="size-4" />
+              )}
+              {busyMode === "publish" ? m.publishing : m.publishNow}
+            </Button>
+            {!ready ? (
+              <p className="text-right text-xs text-amber-700 dark:text-amber-300">
+                {m.missingRequired}
+              </p>
+            ) : null}
+          </div>
         </DialogFooter>
       </DialogContent>
     </Dialog>

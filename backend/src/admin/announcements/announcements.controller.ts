@@ -17,6 +17,7 @@ import { RequirePermission } from '../../rbac/permissions.decorator';
 import { AnnouncementsService } from './announcements.service';
 import {
   AnnouncementDto,
+  TargetOptionsQueryDto,
   UpdateAnnouncementDto,
   AnnouncementsQueryDto,
 } from './announcement.dto';
@@ -25,6 +26,12 @@ import {
 @UseGuards(JwtAuthGuard, PermissionsGuard)
 export class AnnouncementsController {
   constructor(private readonly service: AnnouncementsService) {}
+
+  @Get('target-options')
+  @RequirePermission('announcement', 'view')
+  targetOptions(@Query() dto: TargetOptionsQueryDto) {
+    return this.service.targetOptions(dto.search);
+  }
 
   @Get() @RequirePermission('announcement', 'view') list(
     @Query() dto: AnnouncementsQueryDto,
@@ -47,6 +54,16 @@ export class AnnouncementsController {
     @Param('id') id: string,
   ) {
     return this.service.publish(id);
+  }
+  @Post(':id/unpublish')
+  @RequirePermission('announcement', 'update')
+  unpublish(@Param('id') id: string) {
+    return this.service.unpublish(id);
+  }
+  @Post(':id/duplicate')
+  @RequirePermission('announcement', 'create')
+  duplicate(@Req() req, @Param('id') id: string) {
+    return this.service.duplicate(id, req.user.id);
   }
   @Delete(':id') @RequirePermission('announcement', 'delete') remove(
     @Param('id') id: string,

@@ -5,6 +5,7 @@ import {
   ArrayUnique,
   IsArray,
   IsBoolean,
+  IsDateString,
   IsEnum,
   IsIn,
   IsOptional,
@@ -40,6 +41,10 @@ export class AnnouncementDto {
   @IsString({ each: true })
   targetUserIds?: string[];
   @ValidateIf(supplied) @IsBoolean() publishNow?: boolean;
+  @IsOptional() @IsDateString() scheduledAt?: string | null;
+  @IsOptional() @IsDateString() expiresAt?: string | null;
+  @ValidateIf(supplied) @IsBoolean() pinned?: boolean;
+  @ValidateIf(supplied) @IsBoolean() sendEmail?: boolean;
 }
 export class UpdateAnnouncementDto extends PartialType(AnnouncementDto, {
   skipNullProperties: false,
@@ -48,4 +53,11 @@ export class AnnouncementsQueryDto extends PageQueryDto {
   @IsOptional()
   @IsIn(['', 'ALL', ...Object.values(AnnouncementStatus)])
   status?: AnnouncementStatus | '' | 'ALL';
+}
+
+export class TargetOptionsQueryDto {
+  @IsOptional()
+  @IsString()
+  @MaxLength(100)
+  search?: string;
 }

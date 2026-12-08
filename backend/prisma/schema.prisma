@@ -746,7 +746,9 @@ enum AnnouncementTargetType {
 
 enum AnnouncementStatus {
   DRAFT
+  SCHEDULED
   PUBLISHED
+  UNPUBLISHED
 }
 
 model SiteSettings {
@@ -812,8 +814,14 @@ model Announcement {
  targetRoleIds Json @default("[]")
  targetUserIds Json @default("[]")
  status AnnouncementStatus @default(DRAFT)
+ scheduledAt DateTime?
+ expiresAt DateTime?
+ pinned Boolean @default(false)
+ sendEmail Boolean @default(false)
  publishedAt DateTime?
  createdById String?
  createdAt DateTime @default(now())
  updatedAt DateTime @updatedAt
+ @@index([status, scheduledAt])
+ @@index([pinned, publishedAt])
 }

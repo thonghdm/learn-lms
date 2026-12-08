@@ -2115,11 +2115,18 @@ export interface AnnouncementsAdminMessages {
   description: string;
   searchPlaceholder: string;
   allStatuses: string;
+  totalCount: (count: string) => string;
   createButton: string;
   statuses: Record<import("@/types/admin-settings").AnnouncementStatus, string>;
+  pinnedBadge: string;
+  emailBadge: string;
   targets: {
     allCompany: string;
     custom: string;
+    orgUnits: string;
+    roles: string;
+    users: string;
+    moreCount: (count: string) => string;
   };
   columns: {
     title: string;
@@ -2129,12 +2136,33 @@ export interface AnnouncementsAdminMessages {
     date: string;
     actions: string;
   };
+  actions: {
+    preview: string;
+    edit: string;
+    duplicate: string;
+  };
   publishAction: string;
+  publishSuccess: string;
   publishConfirmTitle: (title: string) => string;
   publishConfirmDescription: string;
+  unpublishAction: string;
+  unpublishSuccess: string;
+  unpublishConfirmTitle: (title: string) => string;
+  unpublishConfirmDescription: string;
+  duplicateSuccess: string;
   deleteConfirmTitle: (title: string) => string;
   deleteConfirmDescription: string;
+  deleting: string;
   publishedCannotEdit: string;
+  preview: {
+    title: string;
+    content: string;
+    audience: string;
+    pinned: string;
+    publishedAt: string;
+    scheduledAt: string;
+    expiresAt: string;
+  };
   modal: {
     createTitle: string;
     editTitle: string;
@@ -2167,7 +2195,25 @@ export interface AnnouncementsAdminMessages {
     safeHtmlHint: string;
     audienceLabel: string;
     customTargetRequired: string;
+    searchWithin: (target: string) => string;
+    targetOptionsLoading: string;
+    targetOptionsError: string;
+    retryLoad: string;
+    noTargetResults: string;
+    selectedCount: (count: string) => string;
+    targetSummary: (count: string) => string;
+    scheduleLabel: string;
+    scheduleHint: string;
+    expiryLabel: string;
+    expiryHint: string;
+    pinnedLabel: string;
+    sendEmailLabel: string;
+    sendEmailHint: string;
+    missingRequired: string;
+    scheduleInPast: string;
+    expiryBeforeSchedule: string;
     saveDraft: string;
+    saveScheduled: string;
     publishNow: string;
     publishing: string;
   };

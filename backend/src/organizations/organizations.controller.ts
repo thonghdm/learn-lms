@@ -48,7 +48,60 @@ export class OrganizationsController {
   async csv(@Request() req, @Param('orgId') id: string, @Query() query: Record<string, string>) { return this.training.csv(await this.access.context(id, req.user, 'reports', ['admin', 'manager']), query); }
   @Get(':orgId/notifications') async notifications(@Request() req, @Param('orgId') id: string) {
     await this.access.context(id, req.user, 'reminders');
-    return this.db.notification.findMany({ where: { organizationId: id, userId: req.user.id }, select: { id: true, subject: true, message: true, readAt: true, createdAt: true }, orderBy: { createdAt: 'desc' }, take: 100 });
+    const where = { organizationId: id, userId: req.user.id };
+    if (id !== 'default-academic')
+      return this.db.notification.findMany({
+        where,
+        select: {
+          id: true,
+          subject: true,
+          message: true,
+          readAt: true,
+          createdAt: true,
+        },
+        orderBy: { createdAt: 'desc' },
+        take: 100,
+      });
+
+    const notifications = await this.db.notification.findMany({
+      where,
+      select: {
+        id: true,
+        kind: true,
+        dedupeKey: true,
+        subject: true,
+        message: true,
+        readAt: true,
+        createdAt: true,
+      },
+      orderBy: { createdAt: 'desc' },
+      take: 100,
+    });
+    const announcementIds = [
+      ...new Set(
+        notifications
+          .filter((notification) => notification.kind === 'announcement')
+          .map((notification) => notification.dedupeKey.split(':')[1])
+          .filter((announcementId) => announcementId !== undefined),
+      ),
+    ];
+    const expired = announcementIds.length
+      ? await this.db.announcement.findMany({
+          where: {
+            id: { in: announcementIds },
+            expiresAt: { lte: new Date() },
+          },
+          select: { id: true },
+        })
+      : [];
+    const expiredIds = new Set(expired.map((announcement) => announcement.id));
+    return notifications
+      .filter(
+        (notification) =>
+          notification.kind !== 'announcement' ||
+          !expiredIds.has(notification.dedupeKey.split(':')[1]),
+      )
+      .map(({ kind: _kind, dedupeKey: _dedupeKey, ...notification }) => notification);
   }
   @Post(':orgId/notifications/:notificationId/read') async read(@Request() req, @Param('orgId') id: string, @Param('notificationId') notificationId: string) {
     await this.access.context(id, req.user, 'reminders');

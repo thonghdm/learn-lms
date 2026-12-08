@@ -7,7 +7,11 @@ export type WatermarkField = "employeeCode" | "fullName" | "viewDate" | "image";
 export type TemplateStatus = "ACTIVE" | "ARCHIVED";
 export type CertificateApprovalStatus = "PENDING" | "APPROVED" | "REJECTED";
 export type AnnouncementTargetType = "ALL" | "CUSTOM";
-export type AnnouncementStatus = "DRAFT" | "PUBLISHED";
+export type AnnouncementStatus =
+  | "DRAFT"
+  | "SCHEDULED"
+  | "PUBLISHED"
+  | "UNPUBLISHED";
 
 export const WATERMARK_STYLES: readonly WatermarkStyle[] = [
   "DIAGONAL_TILE",
@@ -36,7 +40,9 @@ export const APPROVAL_STATUSES: readonly CertificateApprovalStatus[] = [
 
 export const ANNOUNCEMENT_STATUSES: readonly AnnouncementStatus[] = [
   "DRAFT",
+  "SCHEDULED",
   "PUBLISHED",
+  "UNPUBLISHED",
 ];
 
 export const ANNOUNCEMENT_MAX_HTML = 30_000;
@@ -234,16 +240,44 @@ export interface AnnouncementItem {
   targetRoleIds: string[];
   targetUserIds: string[];
   status: AnnouncementStatus;
+  scheduledAt: string | null;
+  expiresAt: string | null;
+  pinned: boolean;
+  sendEmail: boolean;
   publishedAt: string | null;
   createdById: string | null;
   creator: PersonSummary | null;
   targets: {
     orgUnits: { id: string; nameI18n: MultiLangValue }[];
     roles: { id: string; nameI18n: MultiLangValue }[];
-    users: PersonSummary[];
+    users: AnnouncementTargetUser[];
   };
   createdAt: string;
   updatedAt: string;
+}
+
+export interface AnnouncementTargetUser {
+  id: string;
+  username: string;
+  firstName: string | null;
+  lastName: string | null;
+  employeeCode: string | null;
+}
+
+export interface AnnouncementTargetOptions {
+  orgUnits: {
+    id: string;
+    code: string;
+    nameI18n: MultiLangValue;
+    parentId: string | null;
+  }[];
+  roles: {
+    id: string;
+    code: string;
+    nameI18n: MultiLangValue;
+    level: number;
+  }[];
+  users: AnnouncementTargetUser[];
 }
 
 export interface AnnouncementPayload {
@@ -253,7 +287,13 @@ export interface AnnouncementPayload {
   targetOrgUnitIds?: string[];
   targetRoleIds?: string[];
   targetUserIds?: string[];
+  scheduledAt: string | null;
+  expiresAt: string | null;
+  pinned: boolean;
+  sendEmail: boolean;
   publishNow: boolean;
 }
 
-export type AnnouncementsResponse = PageResponse<AnnouncementItem>;
+export type AnnouncementsResponse = PageResponse<AnnouncementItem> & {
+  counts: Record<AnnouncementStatus, number> & { total: number };
+};
