@@ -112,6 +112,9 @@ export interface LearnerNotificationItem {
   createdAt: string;
 }
 
+export type CourseEnrollmentMode = 'PUBLIC' | 'ASSIGNED_ONLY' | 'APPROVAL_REQUIRED';
+export type EnrollmentRequestStatus = 'PENDING' | 'APPROVED' | 'REJECTED';
+
 export interface LearnerCatalogItem {
   kind: 'program' | 'course';
   id: string;
@@ -119,6 +122,8 @@ export interface LearnerCatalogItem {
   title: string;
   description: string | null;
   imageUrl: string | null;
+  enrollmentMode: CourseEnrollmentMode;
+  requestStatus: EnrollmentRequestStatus | null;
   staged: boolean;
   pinned: boolean;
   courseCount: number;
@@ -160,6 +165,8 @@ export interface LearnerProgramDetail {
   title: string;
   description: string | null;
   coverUrl: string | null;
+  enrollmentMode: CourseEnrollmentMode;
+  requestStatus: EnrollmentRequestStatus | null;
   staged: boolean;
   electiveCreditsRequired: number;
   courseCount: number;

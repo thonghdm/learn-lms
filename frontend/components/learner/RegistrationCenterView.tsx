@@ -309,6 +309,11 @@ export function RegistrationCenterView() {
                           {c.stagedBadge}
                         </span>
                       ) : null}
+                      {item.enrollmentMode === 'APPROVAL_REQUIRED' && !item.enrolled ? (
+                        <span className='inline-flex items-center rounded-full bg-warning/95 px-2 py-0.5 text-[10px] font-semibold text-warning-foreground shadow-xs backdrop-blur-sm'>
+                          {c.approvalRequiredBadge}
+                        </span>
+                      ) : null}
                     </div>
                     {item.code ? (
                       <span className='absolute bottom-2 left-2.5 rounded-md bg-black/55 px-2 py-0.5 font-mono text-[10px] font-medium text-white backdrop-blur-sm'>
@@ -353,8 +358,11 @@ export function RegistrationCenterView() {
                     <div className='flex items-center justify-between gap-2 border-t pt-3'>
                       <EnrollmentPill
                         enrolled={item.enrolled}
+                        requestStatus={item.requestStatus}
                         enrolledLabel={c.enrolledBadge}
                         notEnrolledLabel={c.notEnrolledBadge}
+                        pendingLabel={c.pendingApprovalBadge}
+                        rejectedLabel={c.rejectedBadge}
                       />
                       <Link
                         href={href}
@@ -434,6 +442,11 @@ export function RegistrationCenterView() {
                             {firstTag}
                           </span>
                         ) : null}
+                        {item.enrollmentMode === 'APPROVAL_REQUIRED' && !item.enrolled ? (
+                          <span className='rounded-md bg-warning-soft px-2 py-0.5 text-[11px] font-medium text-warning'>
+                            {c.approvalRequiredBadge}
+                          </span>
+                        ) : null}
                         {item.code ? (
                           <span className='font-mono text-[11px] text-muted-foreground'>{item.code}</span>
                         ) : null}
@@ -452,8 +465,11 @@ export function RegistrationCenterView() {
                     <div className='flex shrink-0 items-center justify-end gap-3'>
                       <EnrollmentPill
                         enrolled={item.enrolled}
+                        requestStatus={item.requestStatus}
                         enrolledLabel={c.enrolledBadge}
                         notEnrolledLabel={c.notEnrolledBadge}
+                        pendingLabel={c.pendingApprovalBadge}
+                        rejectedLabel={c.rejectedBadge}
                       />
                       <ArrowRight aria-hidden='true' className='size-4 text-muted-foreground transition-transform group-hover:translate-x-0.5 group-hover:text-primary' />
                     </div>
@@ -499,25 +515,54 @@ export function RegistrationCenterView() {
 
 function EnrollmentPill({
   enrolled,
+  requestStatus,
   enrolledLabel,
   notEnrolledLabel,
+  pendingLabel,
+  rejectedLabel,
 }: {
   enrolled: boolean;
+  requestStatus?: 'PENDING' | 'APPROVED' | 'REJECTED' | null;
   enrolledLabel: string;
   notEnrolledLabel: string;
+  pendingLabel: string;
+  rejectedLabel: string;
 }) {
+  const isPending = !enrolled && requestStatus === 'PENDING';
+  const isRejected = !enrolled && requestStatus === 'REJECTED';
   return (
     <span
       className={cn(
         'inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-medium whitespace-nowrap',
-        enrolled ? 'bg-success-soft text-success' : 'bg-muted text-muted-foreground',
+        enrolled
+          ? 'bg-success-soft text-success'
+          : isPending
+            ? 'bg-warning-soft text-warning'
+            : isRejected
+              ? 'bg-destructive-soft text-destructive'
+              : 'bg-muted text-muted-foreground',
       )}
     >
       <span
         aria-hidden='true'
-        className={cn('size-1.5 rounded-full', enrolled ? 'bg-success' : 'bg-muted-foreground/70')}
+        className={cn(
+          'size-1.5 rounded-full',
+          enrolled
+            ? 'bg-success'
+            : isPending
+              ? 'bg-warning'
+              : isRejected
+                ? 'bg-destructive'
+                : 'bg-muted-foreground/70',
+        )}
       />
-      {enrolled ? enrolledLabel : notEnrolledLabel}
+      {enrolled
+        ? enrolledLabel
+        : isPending
+          ? pendingLabel
+          : isRejected
+            ? rejectedLabel
+            : notEnrolledLabel}
     </span>
   );
 }

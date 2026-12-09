@@ -26,6 +26,7 @@ import { EmptyState } from '@/components/ui/empty-state';
 import { SafeRichText } from '@/components/ui/safe-rich-text';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { enrollInCourse, checkEnrollmentStatus } from '@/lib/api';
+import { useLocale } from '@/lib/i18n/use-locale';
 import { CourseCover } from '@/components/courses/course-cover';
 import { CourseHomeworkPanel } from '@/components/courses/CourseHomeworkPanel';
 
@@ -42,6 +43,7 @@ interface Course {
   id: string;
   title: string;
   description: string;
+  enrollmentMode?: 'PUBLIC' | 'ASSIGNED_ONLY' | 'APPROVAL_REQUIRED';
   author: {
     id: string;
     username: string;
@@ -55,8 +57,11 @@ interface Course {
 const MINUTES_PER_LESSON = 15;
 
 export default function CourseDetailContent({ course }: { course: Course }) {
+  const { t } = useLocale();
+  const c = t.learningCenter.catalog;
   const [isEnrolling, setIsEnrolling] = useState(false);
   const [isEnrolled, setIsEnrolled] = useState(false);
+  const [requestStatus, setRequestStatus] = useState<'PENDING' | 'APPROVED' | 'REJECTED' | null>(null);
   const [checkingEnrollment, setCheckingEnrollment] = useState(true);
   const { data: session, status } = useSession();
   const router = useRouter();
@@ -71,7 +76,11 @@ export default function CourseDetailContent({ course }: { course: Course }) {
     }
     let cancelled = false;
     checkEnrollmentStatus(course.id, session.user.accessToken)
-      .then((result) => !cancelled && setIsEnrolled(result.isEnrolled))
+      .then((result) => {
+        if (cancelled) return;
+        setIsEnrolled(result.isEnrolled);
+        setRequestStatus(result.requestStatus ?? null);
+      })
       .catch((error) => console.error('Error checking enrollment status:', error))
       .finally(() => !cancelled && setCheckingEnrollment(false));
     return () => {
@@ -87,9 +96,14 @@ export default function CourseDetailContent({ course }: { course: Course }) {
 
     try {
       setIsEnrolling(true);
-      await enrollInCourse(course.id, session.user.accessToken);
-      toast.success("You're enrolled. Start with the first lesson whenever you're ready.");
-      setIsEnrolled(true);
+      const result = await enrollInCourse(course.id, session.user.accessToken);
+      if (result?.pendingApproval) {
+        toast.success(c.requestSent);
+        setRequestStatus('PENDING');
+      } else {
+        toast.success("You're enrolled. Start with the first lesson whenever you're ready.");
+        setIsEnrolled(true);
+      }
     } catch (error) {
       console.error('Error enrolling in course:', error);
       const statusCode =
@@ -99,6 +113,8 @@ export default function CourseDetailContent({ course }: { course: Course }) {
       if (statusCode === 409) {
         toast.info("You're already enrolled in this course.");
         setIsEnrolled(true);
+      } else if (statusCode === 403) {
+        toast.error(c.assignedOnlyNotice);
       } else {
         toast.error("We couldn't enroll you right now. Please try again in a moment.");
       }
@@ -280,10 +296,28 @@ export default function CourseDetailContent({ course }: { course: Course }) {
                 ) : (
                   <p className='text-center text-sm text-muted-foreground'>Lessons will appear here once published.</p>
                 )
+              ) : course.enrollmentMode === 'ASSIGNED_ONLY' ? (
+                <div className='space-y-2 text-center'>
+                  <Button size='lg' variant='outline' className='w-full' disabled>
+                    <Lock aria-hidden='true' />
+                    {c.assignedOnlyBadge}
+                  </Button>
+                  <p className='text-xs text-muted-foreground'>{c.assignedOnlyNotice}</p>
+                </div>
+              ) : requestStatus === 'PENDING' ? (
+                <Button size='lg' variant='outline' className='w-full' disabled>
+                  {c.pendingApprovalBadge}
+                </Button>
               ) : (
                 <Button size='lg' className='w-full' onClick={handleEnroll} disabled={isEnrolling} aria-busy={isEnrolling}>
                   {isEnrolling ? <Spinner /> : null}
-                  {isEnrolling ? 'Enrolling…' : session ? 'Enroll now' : 'Sign in to enroll'}
+                  {isEnrolling
+                    ? c.enrolling
+                    : !session
+                      ? c.signInToEnroll
+                      : course.enrollmentMode === 'APPROVAL_REQUIRED'
+                        ? c.requestEnroll
+                        : 'Enroll now'}
                 </Button>
               )}
             </div>

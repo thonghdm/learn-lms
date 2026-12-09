@@ -40,7 +40,7 @@ export function ProgramDetailView({ programId }: { programId: string }) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
   const [enrolling, setEnrolling] = useState(false);
-  const [enrolledNotice, setEnrolledNotice] = useState(false);
+  const [notice, setNotice] = useState<'ENROLLED' | 'PENDING' | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -63,8 +63,8 @@ export function ProgramDetailView({ programId }: { programId: string }) {
   const handleEnroll = async () => {
     setEnrolling(true);
     try {
-      await enrollInLearnerProgram(programId);
-      setEnrolledNotice(true);
+      const result = await enrollInLearnerProgram(programId);
+      setNotice(result.status);
       await load();
     } finally {
       setEnrolling(false);
@@ -110,10 +110,19 @@ export function ProgramDetailView({ programId }: { programId: string }) {
                 </Badge>
                 {program.code ? <Badge variant='outline'>{program.code}</Badge> : null}
                 {program.staged ? <Badge variant='secondary'>{c.stagedBadge}</Badge> : null}
+                {program.enrollmentMode === 'APPROVAL_REQUIRED' && !program.enrolled ? (
+                  <Badge variant='warning'>{c.approvalRequiredBadge}</Badge>
+                ) : program.enrollmentMode === 'ASSIGNED_ONLY' && !program.enrolled ? (
+                  <Badge variant='outline'>{c.assignedOnlyBadge}</Badge>
+                ) : null}
                 {program.completed ? (
                   <Badge variant='success'>{d.common.statusCompleted}</Badge>
                 ) : program.enrolled ? (
                   <Badge variant='success'>{c.enrolledBadge}</Badge>
+                ) : program.requestStatus === 'PENDING' ? (
+                  <Badge variant='warning'>{c.pendingApprovalBadge}</Badge>
+                ) : program.requestStatus === 'REJECTED' ? (
+                  <Badge variant='destructive'>{c.rejectedBadge}</Badge>
                 ) : null}
               </div>
 
@@ -154,24 +163,49 @@ export function ProgramDetailView({ programId }: { programId: string }) {
                 ) : null}
               </div>
 
-              {enrolledNotice ? (
+              {notice === 'ENROLLED' ? (
                 <p className='inline-flex items-center gap-1.5 text-sm font-medium text-success'>
                   <CheckCircle2 aria-hidden='true' className='size-4' />
                   {c.enrollSuccess}
+                </p>
+              ) : notice === 'PENDING' ? (
+                <p className='inline-flex items-center gap-1.5 text-sm font-medium text-warning'>
+                  <CheckCircle2 aria-hidden='true' className='size-4' />
+                  {c.requestSent}
                 </p>
               ) : null}
 
               <div className='flex flex-wrap items-center gap-3 pt-1'>
                 {sessionStatus !== 'authenticated' ? (
-                  <Button asChild>
-                    <Link href='/auth/signin'>{c.signInToEnroll}</Link>
+                  program.enrollmentMode === 'ASSIGNED_ONLY' ? (
+                    <p className='inline-flex items-center gap-1.5 text-sm text-muted-foreground'>
+                      <Lock aria-hidden='true' className='size-4' />
+                      {c.assignedOnlyNotice}
+                    </p>
+                  ) : (
+                    <Button asChild>
+                      <Link href='/auth/signin'>{c.signInToEnroll}</Link>
+                    </Button>
+                  )
+                ) : program.enrolled ? null : program.enrollmentMode === 'ASSIGNED_ONLY' ? (
+                  <p className='inline-flex items-center gap-1.5 text-sm text-muted-foreground'>
+                    <Lock aria-hidden='true' className='size-4' />
+                    {c.assignedOnlyNotice}
+                  </p>
+                ) : program.requestStatus === 'PENDING' ? (
+                  <Button type='button' variant='outline' disabled>
+                    {c.pendingApprovalBadge}
                   </Button>
-                ) : !program.enrolled ? (
+                ) : (
                   <Button type='button' disabled={enrolling} onClick={handleEnroll}>
-                    {enrolling ? c.enrolling : c.enrollProgram}
+                    {enrolling
+                      ? c.enrolling
+                      : program.enrollmentMode === 'APPROVAL_REQUIRED'
+                        ? c.requestEnroll
+                        : c.enrollProgram}
                     <ArrowRight aria-hidden='true' className='size-4' />
                   </Button>
-                ) : null}
+                )}
               </div>
             </div>
           </div>

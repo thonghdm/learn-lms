@@ -230,9 +230,11 @@ export const fetchLearnerProgramDetail = async (programId: string) => {
 };
 
 export const enrollInLearnerProgram = async (programId: string) => {
-  const response = await api.post<{ programId: string; totalCourses: number }>(
-    `/learner/programs/${programId}/enroll`,
-  );
+  const response = await api.post<{
+    programId: string;
+    status: 'ENROLLED' | 'PENDING';
+    totalCourses: number;
+  }>(`/learner/programs/${programId}/enroll`);
   return response.data;
 };
 

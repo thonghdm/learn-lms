@@ -1,5 +1,13 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
-import { CourseStatus } from '@prisma/client';
+import {
+  ForbiddenException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
+import {
+  CourseEnrollmentMode,
+  CourseStatus,
+  EnrollmentRequestStatus,
+} from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { paginateArray, type PaginationQuery } from '../common/pagination';
 import {
@@ -24,7 +32,10 @@ export interface MyCoursesQuery extends PaginationQuery {
 
 function stripHtml(value: string | null | undefined): string {
   if (!value) return '';
-  return value.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+  return value
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
 }
 
 function tagMatchesQuery(nameI18n: unknown, q: string): boolean {
@@ -39,122 +50,179 @@ export class LearnerCatalogService {
   constructor(private readonly db: PrismaService) {}
 
   async getCatalog(userId: string | null, query: CatalogQuery) {
-    const type = query.type === 'program' || query.type === 'course' ? query.type : 'all';
+    const type =
+      query.type === 'program' || query.type === 'course' ? query.type : 'all';
     const enrollmentFilter =
-      userId && (query.enrollment === 'enrolled' || query.enrollment === 'available')
+      userId &&
+      (query.enrollment === 'enrolled' || query.enrollment === 'available')
         ? query.enrollment
         : 'all';
     const sort =
-      query.sort === 'lessons' || query.sort === 'alphabetical' ? query.sort : 'popular';
+      query.sort === 'lessons' || query.sort === 'alphabetical'
+        ? query.sort
+        : 'popular';
     const q = (query.q ?? '').trim().toLowerCase();
 
-    const [programs, courses, enrollments] = await Promise.all([
-      this.db.learningProgram.findMany({
-        where: { status: CourseStatus.PUBLISHED },
-        orderBy: [{ pinned: 'desc' }, { learnerOrder: 'asc' }, { updatedAt: 'desc' }],
-        select: {
-          id: true,
-          code: true,
-          title: true,
-          description: true,
-          coverUrl: true,
-          staged: true,
-          pinned: true,
-          learnerOrder: true,
-          courses: {
-            where: {
-              course: {
-                organizationId: ACADEMIC_ORGANIZATION_ID,
-                status: CourseStatus.PUBLISHED,
+    const [programs, courses, enrollments, enrollmentRequests] =
+      await Promise.all([
+        this.db.learningProgram.findMany({
+          where: { status: CourseStatus.PUBLISHED },
+          orderBy: [
+            { pinned: 'desc' },
+            { learnerOrder: 'asc' },
+            { updatedAt: 'desc' },
+          ],
+          select: {
+            id: true,
+            code: true,
+            title: true,
+            description: true,
+            coverUrl: true,
+            enrollmentMode: true,
+            staged: true,
+            pinned: true,
+            learnerOrder: true,
+            courses: {
+              where: {
+                course: {
+                  organizationId: ACADEMIC_ORGANIZATION_ID,
+                  status: CourseStatus.PUBLISHED,
+                },
               },
-            },
-            orderBy: { order: 'asc' },
-            select: {
-              courseId: true,
-              isRequired: true,
-              course: {
-                select: {
-                  _count: { select: { lessons: true, enrollments: true } },
+              orderBy: { order: 'asc' },
+              select: {
+                courseId: true,
+                isRequired: true,
+                course: {
+                  select: {
+                    _count: { select: { lessons: true, enrollments: true } },
+                  },
                 },
               },
             },
           },
-        },
-      }),
-      this.db.course.findMany({
-        where: {
-          organizationId: ACADEMIC_ORGANIZATION_ID,
-          isPublic: true,
-          status: CourseStatus.PUBLISHED,
-        },
-        select: {
-          id: true,
-          code: true,
-          title: true,
-          description: true,
-          imageUrl: true,
-          author: { select: { id: true, username: true } },
-          _count: { select: { lessons: true, enrollments: true } },
-          courseTags: {
-            select: { tag: { select: { id: true, nameI18n: true } } },
+        }),
+        this.db.course.findMany({
+          where: {
+            organizationId: ACADEMIC_ORGANIZATION_ID,
+            isPublic: true,
+            status: CourseStatus.PUBLISHED,
           },
-        },
-      }),
-      userId
-        ? this.db.enrollment.findMany({
-            where: { userId, status: 'active' },
-            select: { courseId: true, progress: true },
-          })
-        : Promise.resolve([]),
-    ]);
+          select: {
+            id: true,
+            code: true,
+            title: true,
+            description: true,
+            imageUrl: true,
+            enrollmentMode: true,
+            author: { select: { id: true, username: true } },
+            _count: { select: { lessons: true, enrollments: true } },
+            courseTags: {
+              select: { tag: { select: { id: true, nameI18n: true } } },
+            },
+          },
+        }),
+        userId
+          ? this.db.enrollment.findMany({
+              where: { userId, status: 'active' },
+              select: { courseId: true, progress: true },
+            })
+          : Promise.resolve([]),
+        userId
+          ? this.db.enrollmentRequest.findMany({
+              where: { userId },
+              orderBy: { createdAt: 'desc' },
+              select: { courseId: true, programId: true, status: true },
+            })
+          : Promise.resolve([]),
+      ]);
 
     const enrolledSet = new Set(enrollments.map((e) => e.courseId));
+    const requestByCourse = new Map<string, EnrollmentRequestStatus>();
+    const requestByProgram = new Map<string, EnrollmentRequestStatus>();
+    for (const req of enrollmentRequests) {
+      if (req.courseId && !requestByCourse.has(req.courseId)) {
+        requestByCourse.set(req.courseId, req.status);
+      }
+      if (req.programId && !requestByProgram.has(req.programId)) {
+        requestByProgram.set(req.programId, req.status);
+      }
+    }
 
-    const programItems = programs.map((program) => {
-      const courseIds = program.courses.map((c) => c.courseId);
-      const enrolledCount = courseIds.filter((id) => enrolledSet.has(id)).length;
-      const totalLessons = program.courses.reduce(
-        (sum, item) => sum + item.course._count.lessons,
-        0,
+    const programItems = programs
+      .map((program) => {
+        const courseIds = program.courses.map((c) => c.courseId);
+        const enrolledCount = courseIds.filter((id) =>
+          enrolledSet.has(id),
+        ).length;
+        const enrolled = courseIds.length > 0 && enrolledCount > 0;
+        const totalLessons = program.courses.reduce(
+          (sum, item) => sum + item.course._count.lessons,
+          0,
+        );
+        const maxEnrollments = program.courses.reduce(
+          (max, item) => Math.max(max, item.course._count.enrollments),
+          0,
+        );
+        return {
+          kind: 'program' as const,
+          id: program.id,
+          code: program.code,
+          title: program.title,
+          description: program.description,
+          imageUrl: program.coverUrl,
+          enrollmentMode: program.enrollmentMode,
+          requestStatus: enrolled
+            ? null
+            : (requestByProgram.get(program.id) ?? null),
+          staged: program.staged,
+          pinned: program.pinned,
+          courseCount: courseIds.length,
+          enrolledCourseCount: enrolledCount,
+          lessonCount: totalLessons,
+          enrollmentCount: maxEnrollments,
+          enrolled,
+          tags: [] as Array<{ id: string; nameI18n: unknown }>,
+        };
+      })
+      .filter(
+        (item) =>
+          item.enrollmentMode !== CourseEnrollmentMode.ASSIGNED_ONLY ||
+          item.enrolled,
       );
-      const maxEnrollments = program.courses.reduce(
-        (max, item) => Math.max(max, item.course._count.enrollments),
-        0,
-      );
-      return {
-        kind: 'program' as const,
-        id: program.id,
-        code: program.code,
-        title: program.title,
-        description: program.description,
-        imageUrl: program.coverUrl,
-        staged: program.staged,
-        pinned: program.pinned,
-        courseCount: courseIds.length,
-        enrolledCourseCount: enrolledCount,
-        lessonCount: totalLessons,
-        enrollmentCount: maxEnrollments,
-        enrolled: courseIds.length > 0 && enrolledCount > 0,
-        tags: [] as Array<{ id: string; nameI18n: unknown }>,
-      };
-    });
 
-    const courseItems = courses.map((course) => ({
-      kind: 'course' as const,
-      id: course.id,
-      code: course.code,
-      title: course.title,
-      description: course.description,
-      imageUrl: course.imageUrl,
-      staged: false,
-      pinned: false,
-      courseCount: 1,
-      enrolledCourseCount: enrolledSet.has(course.id) ? 1 : 0,
-      lessonCount: course._count.lessons,
-      enrollmentCount: course._count.enrollments,
-      enrolled: enrolledSet.has(course.id),
-      tags: course.courseTags.map(({ tag }) => ({ id: tag.id, nameI18n: tag.nameI18n })),
-    }));
+    const courseItems = courses
+      .map((course) => {
+        const enrolled = enrolledSet.has(course.id);
+        return {
+          kind: 'course' as const,
+          id: course.id,
+          code: course.code,
+          title: course.title,
+          description: course.description,
+          imageUrl: course.imageUrl,
+          enrollmentMode: course.enrollmentMode,
+          requestStatus: enrolled
+            ? null
+            : (requestByCourse.get(course.id) ?? null),
+          staged: false,
+          pinned: false,
+          courseCount: 1,
+          enrolledCourseCount: enrolled ? 1 : 0,
+          lessonCount: course._count.lessons,
+          enrollmentCount: course._count.enrollments,
+          enrolled,
+          tags: course.courseTags.map(({ tag }) => ({
+            id: tag.id,
+            nameI18n: tag.nameI18n,
+          })),
+        };
+      })
+      .filter(
+        (item) =>
+          item.enrollmentMode !== CourseEnrollmentMode.ASSIGNED_ONLY ||
+          item.enrolled,
+      );
 
     const allItems = [...programItems, ...courseItems];
 
@@ -187,13 +255,19 @@ export class LearnerCatalogService {
     filtered.sort((a, b) => {
       if (a.pinned !== b.pinned) return a.pinned ? -1 : 1;
       if (sort === 'alphabetical') return a.title.localeCompare(b.title);
-      if (sort === 'lessons') return b.lessonCount - a.lessonCount || a.title.localeCompare(b.title);
+      if (sort === 'lessons')
+        return b.lessonCount - a.lessonCount || a.title.localeCompare(b.title);
       // default 'popular': programs first when type==='all', then by enrollmentCount
-      if (type === 'all' && a.kind !== b.kind) return a.kind === 'program' ? -1 : 1;
-      return b.enrollmentCount - a.enrollmentCount || a.title.localeCompare(b.title);
+      if (type === 'all' && a.kind !== b.kind)
+        return a.kind === 'program' ? -1 : 1;
+      return (
+        b.enrollmentCount - a.enrollmentCount || a.title.localeCompare(b.title)
+      );
     });
 
-    const { items, pagination } = paginateArray(filtered, query, { defaultPageSize: 12 });
+    const { items, pagination } = paginateArray(filtered, query, {
+      defaultPageSize: 12,
+    });
 
     return {
       items,
@@ -211,6 +285,7 @@ export class LearnerCatalogService {
         title: true,
         description: true,
         coverUrl: true,
+        enrollmentMode: true,
         staged: true,
         electiveCreditsRequired: true,
         courses: {
@@ -280,7 +355,8 @@ export class LearnerCatalogService {
     const enrollmentByCourse = new Map(enrollments.map((e) => [e.courseId, e]));
     const completedLessonsByCourse = new Map<string, Set<string>>();
     for (const row of videoProgress) {
-      const set = completedLessonsByCourse.get(row.courseId) ?? new Set<string>();
+      const set =
+        completedLessonsByCourse.get(row.courseId) ?? new Set<string>();
       set.add(row.lessonId);
       completedLessonsByCourse.set(row.courseId, set);
     }
@@ -293,7 +369,8 @@ export class LearnerCatalogService {
       const hwStats = homeworkStatsByCourse.get(course.id);
       const stats = computeCourseProgress({
         lessonIds: course.lessons.map((l) => l.id),
-        completedLessonIds: completedLessonsByCourse.get(course.id) ?? new Set<string>(),
+        completedLessonIds:
+          completedLessonsByCourse.get(course.id) ?? new Set<string>(),
         enrollmentProgress: enrollment?.progress ?? 0,
         requiredHomeworkTotal: hwStats?.total ?? 0,
         requiredHomeworkApproved: hwStats?.approved ?? 0,
@@ -306,7 +383,12 @@ export class LearnerCatalogService {
       );
       const lockedByCourseTitle = locked ? firstBlockingRequiredTitle : null;
 
-      if (program.staged && item.isRequired && !stats.completed && firstBlockingRequiredTitle === null) {
+      if (
+        program.staged &&
+        item.isRequired &&
+        !stats.completed &&
+        firstBlockingRequiredTitle === null
+      ) {
         firstBlockingRequiredTitle = course.title;
       }
 
@@ -332,7 +414,21 @@ export class LearnerCatalogService {
 
     const enrolledCourseCount = courses.filter((c) => c.enrolled).length;
     const completedCourseCount = courses.filter((c) => c.completed).length;
-    const completion = computeProgramProgress(courses, program.electiveCreditsRequired);
+    const completion = computeProgramProgress(
+      courses,
+      program.electiveCreditsRequired,
+    );
+
+    const latestRequest = userId
+      ? await this.db.enrollmentRequest.findFirst({
+          where: { userId, programId: program.id },
+          orderBy: { createdAt: 'desc' },
+          select: { status: true },
+        })
+      : null;
+
+    const enrolled =
+      courses.length > 0 && enrolledCourseCount === courses.length;
 
     return {
       id: program.id,
@@ -340,13 +436,16 @@ export class LearnerCatalogService {
       title: program.title,
       description: program.description,
       coverUrl: program.coverUrl,
+      enrollmentMode: program.enrollmentMode,
+      requestStatus: enrolled ? null : (latestRequest?.status ?? null),
       staged: program.staged,
       electiveCreditsRequired: program.electiveCreditsRequired,
       courseCount: courses.length,
       enrolledCourseCount,
       completedCourseCount,
-      enrolled: courses.length > 0 && enrolledCourseCount === courses.length,
-      partiallyEnrolled: enrolledCourseCount > 0 && enrolledCourseCount < courses.length,
+      enrolled,
+      partiallyEnrolled:
+        enrolledCourseCount > 0 && enrolledCourseCount < courses.length,
       progress: completion.progress,
       completed: completion.completed,
       status: completion.status,
@@ -360,6 +459,7 @@ export class LearnerCatalogService {
       where: { id: programId, status: CourseStatus.PUBLISHED },
       select: {
         id: true,
+        enrollmentMode: true,
         courses: {
           where: {
             course: {
@@ -376,7 +476,39 @@ export class LearnerCatalogService {
       throw new NotFoundException('Learning program not found');
     }
 
+    if (program.enrollmentMode === CourseEnrollmentMode.ASSIGNED_ONLY) {
+      throw new ForbiddenException(
+        'This program is assigned-only and cannot be self-enrolled',
+      );
+    }
+
     const courseIds = program.courses.map((c) => c.courseId);
+
+    if (program.enrollmentMode === CourseEnrollmentMode.APPROVAL_REQUIRED) {
+      const existingPending = await this.db.enrollmentRequest.findFirst({
+        where: {
+          userId,
+          programId: program.id,
+          status: EnrollmentRequestStatus.PENDING,
+        },
+        select: { id: true },
+      });
+      if (!existingPending) {
+        await this.db.enrollmentRequest.create({
+          data: {
+            userId,
+            programId: program.id,
+            status: EnrollmentRequestStatus.PENDING,
+          },
+        });
+      }
+      return {
+        programId: program.id,
+        status: 'PENDING' as const,
+        totalCourses: courseIds.length,
+      };
+    }
+
     if (courseIds.length > 0) {
       await this.db.enrollment.createMany({
         data: courseIds.map((courseId) => ({
@@ -391,6 +523,7 @@ export class LearnerCatalogService {
 
     return {
       programId: program.id,
+      status: 'ENROLLED' as const,
       totalCourses: courseIds.length,
     };
   }
@@ -433,7 +566,11 @@ export class LearnerCatalogService {
       }),
       this.db.learningProgram.findMany({
         where: { status: CourseStatus.PUBLISHED },
-        orderBy: [{ pinned: 'desc' }, { learnerOrder: 'asc' }, { updatedAt: 'desc' }],
+        orderBy: [
+          { pinned: 'desc' },
+          { learnerOrder: 'asc' },
+          { updatedAt: 'desc' },
+        ],
         select: {
           id: true,
           code: true,
@@ -461,7 +598,11 @@ export class LearnerCatalogService {
       enrolledCourseIds.length > 0
         ? await Promise.all([
             this.db.videoProgress.findMany({
-              where: { userId, courseId: { in: enrolledCourseIds }, completed: true },
+              where: {
+                userId,
+                courseId: { in: enrolledCourseIds },
+                completed: true,
+              },
               select: { courseId: true, lessonId: true },
             }),
             this.db.homeworkAssignment.findMany({
@@ -494,7 +635,8 @@ export class LearnerCatalogService {
       const hwStats = homeworkStatsByCourse.get(enrollment.courseId);
       const stats = computeCourseProgress({
         lessonIds: enrollment.course.lessons.map((l) => l.id),
-        completedLessonIds: completedByCourse.get(enrollment.courseId) ?? new Set<string>(),
+        completedLessonIds:
+          completedByCourse.get(enrollment.courseId) ?? new Set<string>(),
         enrollmentProgress: enrollment.progress,
         requiredHomeworkTotal: hwStats?.total ?? 0,
         requiredHomeworkApproved: hwStats?.approved ?? 0,
@@ -520,7 +662,9 @@ export class LearnerCatalogService {
 
     const programItems = programs
       .map((program) => {
-        const hasAnyEnrollment = program.courses.some((c) => courseStatusMap.has(c.courseId));
+        const hasAnyEnrollment = program.courses.some((c) =>
+          courseStatusMap.has(c.courseId),
+        );
         if (!hasAnyEnrollment) return null;
         const entries = program.courses.map((c) => {
           const enrolled = courseStatusMap.get(c.courseId);
@@ -531,7 +675,10 @@ export class LearnerCatalogService {
             status: enrolled?.status ?? ('NOT_STARTED' as const),
           };
         });
-        const completion = computeProgramProgress(entries, program.electiveCreditsRequired);
+        const completion = computeProgramProgress(
+          entries,
+          program.electiveCreditsRequired,
+        );
         const completedCourseCount = entries.filter((e) => e.completed).length;
 
         return {
@@ -575,7 +722,9 @@ export class LearnerCatalogService {
         ? searched
         : searched.filter((item) => item.status === statusFilter);
 
-    const { items, pagination } = paginateArray(filtered, query, { defaultPageSize: 12 });
+    const { items, pagination } = paginateArray(filtered, query, {
+      defaultPageSize: 12,
+    });
 
     return {
       kind,

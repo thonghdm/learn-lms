@@ -1,4 +1,14 @@
-import { Injectable, ConflictException, NotFoundException } from '@nestjs/common';
+import {
+  ConflictException,
+  ForbiddenException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
+import {
+  CourseEnrollmentMode,
+  CourseStatus,
+  EnrollmentRequestStatus,
+} from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 
 @Injectable()
@@ -18,13 +28,43 @@ export class EnrollmentsService {
       throw new ConflictException('User is already enrolled in this course');
     }
 
-    // Check if course exists
+    // Check if course exists & is published
     const course = await this.prisma.course.findUnique({
       where: { id: courseId },
     });
 
-    if (!course) {
+    if (!course || course.status !== CourseStatus.PUBLISHED) {
       throw new NotFoundException('Course not found');
+    }
+
+    if (course.enrollmentMode === CourseEnrollmentMode.ASSIGNED_ONLY) {
+      throw new ForbiddenException(
+        'This course is assigned-only and cannot be self-enrolled',
+      );
+    }
+
+    if (course.enrollmentMode === CourseEnrollmentMode.APPROVAL_REQUIRED) {
+      const existingPending = await this.prisma.enrollmentRequest.findFirst({
+        where: {
+          userId: userId.toString(),
+          courseId,
+          status: EnrollmentRequestStatus.PENDING,
+        },
+      });
+      if (!existingPending) {
+        await this.prisma.enrollmentRequest.create({
+          data: {
+            userId: userId.toString(),
+            courseId,
+            status: EnrollmentRequestStatus.PENDING,
+          },
+        });
+      }
+      return {
+        pendingApproval: true,
+        requestStatus: EnrollmentRequestStatus.PENDING,
+        courseId,
+      };
     }
 
     return this.prisma.enrollment.create({
@@ -39,16 +79,27 @@ export class EnrollmentsService {
   }
 
   async getEnrollmentStatus(userId: number, courseId: string) {
-    const enrollment = await this.prisma.enrollment.findFirst({
-      where: {
-        userId: userId.toString(),
-        courseId: courseId,
-      },
-    });
+    const [enrollment, latestRequest] = await Promise.all([
+      this.prisma.enrollment.findFirst({
+        where: {
+          userId: userId.toString(),
+          courseId: courseId,
+        },
+      }),
+      this.prisma.enrollmentRequest.findFirst({
+        where: {
+          userId: userId.toString(),
+          courseId: courseId,
+        },
+        orderBy: { createdAt: 'desc' },
+        select: { status: true },
+      }),
+    ]);
 
     return {
       isEnrolled: !!enrollment,
       enrollment: enrollment || null,
+      requestStatus: enrollment ? null : (latestRequest?.status ?? null),
     };
   }
 
