@@ -15,6 +15,49 @@ export interface Instructor {
   email: string;
 }
 
+export interface LessonMediaAsset {
+  id: string;
+  originalName: string;
+  mimeType: string;
+  sizeBytes: number;
+  category: string;
+  url: string;
+}
+
+export interface LessonGlossaryItem {
+  term: string;
+  definition: string;
+}
+
+export interface CourseAssessmentLinkItem {
+  id: string;
+  assessmentId: string;
+  chapterId: string | null;
+  placement: "PRE_COURSE" | "CHAPTER" | "POST_COURSE";
+  order: number;
+  requiredForCompletion?: boolean;
+  assessment: {
+    id: string;
+    title: string;
+    description: string | null;
+    graded: boolean;
+    passScore: number;
+    timeLimitMinutes: number | null;
+    availableFrom: string | null;
+    allowRetake: boolean;
+    _count: { questions: number };
+  };
+}
+
+export interface CourseHomeworkSummaryItem {
+  id: string;
+  lessonId: string | null;
+  title: string;
+  dueAt: string | null;
+  availableFrom: string | null;
+  requiredForCompletion: boolean;
+}
+
 export interface Course {
   imageUrl?: string | null;
   id: string;
@@ -23,11 +66,21 @@ export interface Course {
   price?: number;
   authorId?: number;
   isPublished?: boolean;
+  certificationEnabled?: boolean;
+  deliveryMode?: string;
   author: {
     id: number;
     username: string;
   };
   lessons: Lesson[];
+  assessmentLinks?: CourseAssessmentLinkItem[];
+  homeworkAssignments?: CourseHomeworkSummaryItem[];
+  courseTags?: Array<{
+    tag: {
+      id: string;
+      nameI18n: import("@/components/admin/shared/MultiLangInput").MultiLangValue;
+    };
+  }>;
   _count: {
     lessons: number;
     enrollments: number;
@@ -37,8 +90,16 @@ export interface Course {
 export interface Lesson {
   id: string;
   title: string;
-  content?: string;
-  videoUrl?: string;
+  description?: string | null;
+  content?: string | null;
+  videoUrl?: string | null;
+  minReadMinutes?: number;
+  videoCompletionPercent?: number;
+  glossaryJson?: LessonGlossaryItem[] | unknown;
+  primaryMediaId?: string | null;
+  primaryMedia?: LessonMediaAsset | null;
+  attachmentMediaIds?: string[] | unknown;
+  attachments?: LessonMediaAsset[];
   duration?: number;
   order: number;
   courseId: string;

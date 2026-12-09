@@ -835,6 +835,7 @@ model CourseAssessmentLink {
   chapterId String?
   placement AssessmentPlacement
   order Int @default(0)
+  requiredForCompletion Boolean @default(false)
   createdAt DateTime @default(now())
   assessment Assessment @relation(fields: [assessmentId], references: [id], onDelete: Cascade)
   course Course @relation(fields: [courseId], references: [id], onDelete: Cascade)

@@ -101,6 +101,36 @@ export class CourseCompletionService {
       }
     }
 
+    const requiredAssessmentLinks = await tx.courseAssessmentLink.findMany({
+      where: {
+        courseId: enrollment.course.id,
+        requiredForCompletion: true,
+        assessment: { status: 'PUBLISHED' },
+      },
+      select: { assessmentId: true },
+    });
+    if (requiredAssessmentLinks.length) {
+      const requiredAssessmentIds = [
+        ...new Set(
+          requiredAssessmentLinks.map(({ assessmentId }) => assessmentId),
+        ),
+      ];
+      const passedAttempts = await tx.assessmentAttempt.findMany({
+        where: {
+          userId: enrollment.user.id,
+          assessmentId: { in: requiredAssessmentIds },
+          passed: true,
+        },
+        select: { assessmentId: true },
+      });
+      if (
+        new Set(passedAttempts.map(({ assessmentId }) => assessmentId)).size <
+        requiredAssessmentIds.length
+      ) {
+        return;
+      }
+    }
+
     await tx.certificate.upsert({
       where: { id: `academic-${enrollment.id}` },
       update: {},

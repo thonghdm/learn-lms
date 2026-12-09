@@ -65,7 +65,7 @@ export class CoursesService {
   }
 
   async findOne(id: string) {
-    return this.prisma.course.findUnique({
+    const course = await this.prisma.course.findUnique({
       where: { id },
       include: {
         author: {
@@ -79,11 +79,119 @@ export class CoursesService {
             order: 'asc',
           },
         },
+        assessmentLinks: {
+          where: {
+            assessment: { status: CourseStatus.PUBLISHED },
+          },
+          orderBy: [{ order: 'asc' }, { createdAt: 'asc' }],
+          select: {
+            id: true,
+            assessmentId: true,
+            chapterId: true,
+            placement: true,
+            order: true,
+            requiredForCompletion: true,
+            assessment: {
+              select: {
+                id: true,
+                title: true,
+                description: true,
+                graded: true,
+                passScore: true,
+                timeLimitMinutes: true,
+                availableFrom: true,
+                allowRetake: true,
+                _count: { select: { questions: true } },
+              },
+            },
+          },
+        },
+        homeworkAssignments: {
+          where: { status: 'PUBLISHED' },
+          orderBy: [{ sortOrder: 'asc' }, { createdAt: 'asc' }],
+          select: {
+            id: true,
+            lessonId: true,
+            title: true,
+            dueAt: true,
+            availableFrom: true,
+            requiredForCompletion: true,
+          },
+        },
         _count: {
           select: { enrollments: true },
         },
+        courseTags: {
+          select: {
+            tag: {
+              select: {
+                id: true,
+                nameI18n: true,
+              },
+            },
+          },
+        },
       },
     });
+    if (!course) return null;
+
+    const mediaIds = Array.from(
+      new Set(
+        course.lessons.flatMap((lesson) => {
+          const ids: string[] = [];
+          if (lesson.primaryMediaId) ids.push(lesson.primaryMediaId);
+          if (Array.isArray(lesson.attachmentMediaIds)) {
+            for (const raw of lesson.attachmentMediaIds) {
+              if (typeof raw === 'string' && raw) ids.push(raw);
+            }
+          }
+          return ids;
+        }),
+      ),
+    );
+
+    const mediaAssets = mediaIds.length
+      ? await this.prisma.mediaAsset.findMany({
+          where: { id: { in: mediaIds } },
+          select: {
+            id: true,
+            originalName: true,
+            mimeType: true,
+            sizeBytes: true,
+            category: true,
+          },
+        })
+      : [];
+
+    const mediaMap = new Map(
+      mediaAssets.map((asset) => [
+        asset.id,
+        {
+          id: asset.id,
+          originalName: asset.originalName,
+          mimeType: asset.mimeType,
+          sizeBytes: Number(asset.sizeBytes),
+          category: asset.category,
+          url: `/media/assets/${asset.id}`,
+        },
+      ]),
+    );
+
+    return {
+      ...course,
+      lessons: course.lessons.map((lesson) => ({
+        ...lesson,
+        primaryMedia: lesson.primaryMediaId
+          ? (mediaMap.get(lesson.primaryMediaId) ?? null)
+          : null,
+        attachments: Array.isArray(lesson.attachmentMediaIds)
+          ? lesson.attachmentMediaIds
+              .filter((raw): raw is string => typeof raw === 'string')
+              .map((mediaId) => mediaMap.get(mediaId))
+              .filter((item): item is NonNullable<typeof item> => Boolean(item))
+          : [],
+      })),
+    };
   }
 
   async update(id: string, data: any) {

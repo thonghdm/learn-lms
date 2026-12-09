@@ -462,6 +462,7 @@ export const updateVideoProgress = async (
     courseId: string;
     watchTime?: number;
     completed?: boolean;
+    videoDurationSeconds?: number;
   },
   token: string,
 ) => {

@@ -29,10 +29,14 @@ export function LessonMedia({
   url,
   title,
   identity,
+  onPlayingChange,
+  onDuration,
 }: {
   url: string;
   title: string;
   identity?: WatermarkIdentity | null;
+  onPlayingChange?: (playing: boolean) => void;
+  onDuration?: (seconds: number) => void;
 }) {
   const { t } = useLocale();
   const d = t.learningUi;
@@ -62,6 +66,9 @@ export function LessonMedia({
     );
   }, []);
   useEffect(() => {
+    onPlayingChange?.(playing);
+  }, [playing, onPlayingChange]);
+  useEffect(() => {
     if (!videoId || !host.current) return;
     let disposed = false;
     let player: YoutubePlayer | undefined;
@@ -79,6 +86,8 @@ export function LessonMedia({
             onReady: (event) => {
               youtube.current = event.target;
               event.target.getIframe().title = d.videoTitle(title);
+              const length = event.target.getDuration();
+              if (Number.isFinite(length) && length > 0) onDuration?.(length);
               if (document.hidden) event.target.pauseVideo();
             },
             onStateChange: (event) => {
@@ -99,7 +108,7 @@ export function LessonMedia({
       player?.destroy();
       mount.remove();
     };
-  }, [videoId, title, d, revision]);
+  }, [videoId, title, d, revision, onDuration]);
   return (
     <>
       <div
@@ -117,6 +126,10 @@ export function LessonMedia({
             controlsList="nodownload nofullscreen"
             disablePictureInPicture
             className="size-full"
+            onLoadedMetadata={(event) => {
+              const length = event.currentTarget.duration;
+              if (Number.isFinite(length) && length > 0) onDuration?.(length);
+            }}
             onPlay={() => {
               if (document.hidden) pause();
               else setPlaying(true);
@@ -125,7 +138,7 @@ export function LessonMedia({
             onEnded={() => setPlaying(false)}
           />
         )}
-        <ContentWatermarkOverlay identity={identity} />
+        <ContentWatermarkOverlay identity={identity} tone="on-dark" />
         {canFullscreen ? (
           <Button
             type="button"

@@ -1,21 +1,11 @@
 export type LearnerDashboardStatus =
-  | 'NOT_STARTED'
-  | 'IN_PROGRESS'
-  | 'COMPLETED';
+  'NOT_STARTED' | 'IN_PROGRESS' | 'COMPLETED';
 
 export type AssessmentStatus =
-  | 'NOT_STARTED'
-  | 'IN_PROGRESS'
-  | 'PASSED'
-  | 'FAILED'
-  | 'SCHEDULED';
+  'NOT_STARTED' | 'IN_PROGRESS' | 'PASSED' | 'FAILED' | 'SCHEDULED';
 
 export type TodayFocusType =
-  | 'OVERDUE'
-  | 'DUE_SOON'
-  | 'RETURNED_HOMEWORK'
-  | 'IN_PROGRESS'
-  | 'ALL_CLEAR';
+  'OVERDUE' | 'DUE_SOON' | 'RETURNED_HOMEWORK' | 'IN_PROGRESS' | 'ALL_CLEAR';
 
 export interface MandatoryCourseItem {
   courseId: string;
@@ -92,18 +82,29 @@ export interface LearnerDashboard {
     assignmentId: string;
     courseId: string;
     courseTitle: string;
+    lessonTitle: string | null;
+    lessonOrder: number | null;
+    requiredForCompletion: boolean;
     title: string;
     status: 'NOT_STARTED' | 'RETURNED';
     dueAt: string | null;
     resubmitDueAt: string | null;
+    reviewNote: string | null;
   }>;
   assessments: Array<{
     id: string;
     title: string;
     courseId: string | null;
     courseTitle: string | null;
+    chapterTitle: string | null;
+    chapterOrder: number | null;
     placement: string | null;
     status: AssessmentStatus;
+    overdue: boolean;
+    questionCount: number;
+    timeLimitMinutes: number | null;
+    attemptCount: number;
+    allowRetake: boolean;
     availableFrom: string | null;
     dueAt: string | null;
     bestScore: number | null;

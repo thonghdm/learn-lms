@@ -677,6 +677,7 @@ export interface Messages {
   courseAssignments: CourseAssignmentsMessages;
   programs: ProgramsMessages;
   courseBuilder: CourseBuilderMessages;
+  courseDetail: CourseDetailMessages;
   courseHomework: CourseHomeworkMessages;
   tags: TagsMessages;
   media: MediaMessages;
@@ -773,6 +774,40 @@ export interface Messages {
   courses: AdminCoursesMessages;
 }
 
+export interface CourseDetailMessages {
+  enrolledBadge: string;
+  enrolledTitle: string;
+  enrolledSubtitle: string;
+  joinTitle: string;
+  joinSubtitle: string;
+  byInstructor: string;
+  learnersCount: (count: number) => string;
+  estimatedMinutes: (minutes: number) => string;
+  lessonsCount: (count: number) => string;
+  tabOverview: string;
+  tabCurriculum: string;
+  aboutTitle: string;
+  noDescription: string;
+  whatYouLearnTitle: string;
+  whatYouLearnItems: [string, string, string, string];
+  courseContentTitle: string;
+  courseContentSummary: (lessons: number, minutes: number) => string;
+  videoLabel: string;
+  minutesShort: (minutes: number) => string;
+  lockedSrOnly: string;
+  noLessonsTitle: string;
+  noLessonsDescription: string;
+  lessonsSoonHint: string;
+  benefitCertificate: string;
+  benefitLifetime: string;
+  benefitDevices: string;
+  continueLearning: string;
+  enrollNow: string;
+  enrollSuccess: string;
+  alreadyEnrolled: string;
+  enrollError: string;
+}
+
 export interface CourseHomeworkMessages {
   title: string;
   description: string;
@@ -782,13 +817,27 @@ export interface CourseHomeworkMessages {
   loadError: string;
   retry: string;
   lesson: (title: string) => string;
+  courseScope: string;
   dueAt: (date: string) => string;
   noDueDate: string;
   required: string;
   optional: string;
+  notSubmitted: string;
+  scheduled: string;
+  overdue: string;
+  summaryTotal: (count: number) => string;
+  summaryDone: (count: number) => string;
+  summaryPending: (count: number) => string;
   attachments: string;
   download: string;
   chooseFile: string;
+  dropzoneTitle: string;
+  dropzoneHint: string;
+  removeFile: string;
+  expandSubmit: string;
+  collapseSubmit: string;
+  previewPdf: string;
+  hidePreview: string;
   notePlaceholder: string;
   submit: string;
   submitting: string;
@@ -1178,6 +1227,8 @@ export interface AssessmentSettingsMessages {
     retake: string;
     warning: string;
     emptyQuestionsWarning: string;
+    requiredToggle: string;
+    requiredBadge: string;
   };
   picker: {
     title: string;
@@ -2352,6 +2403,67 @@ export interface LearningUiMessages {
   resumeVideo: string;
   fullscreen: string;
   playerFailed: string;
+  previousLesson: string;
+  readMinutes: (minutes: number) => string;
+  videoCompletionRule: (percent: number) => string;
+  attachmentsTitle: string;
+  downloadFile: string;
+  openFile: string;
+  glossaryTitle: string;
+  chapterAssessmentsTitle: string;
+  courseAssessmentsTitle: string;
+  preCourseQuiz: string;
+  postCourseQuiz: string;
+  takeAssessment: string;
+  chapterHomeworkTitle: string;
+  emptyLessonHint: string;
+  conditionsTitle: string;
+  lessonConditionsTitle: string;
+  courseConditionsTitle: string;
+  condNone: string;
+  condReadTime: (minutes: number) => string;
+  condReadHint: string;
+  condVideoWatch: (percent: number) => string;
+  condVideoHint: string;
+  condVideoPending: string;
+  condLessonsDone: (done: number, total: number) => string;
+  condRequiredHomework: (approved: number, total: number) => string;
+  condChapterHomework: (approved: number, total: number) => string;
+  condChapterAssessments: (passed: number, total: number) => string;
+  condMet: string;
+  condPending: string;
+  condRequired: string;
+  condRecommended: string;
+  conditionsNote: string;
+  completeBlocked: (remaining: string) => string;
+  conditionsNotMetToast: string;
+  certificateReady: string;
+  certificateLocked: string;
+  lessonDoneNote: string;
+  tabContent: string;
+  tabWork: string;
+  focusMode: string;
+  showOutline: string;
+  condScrollEnd: string;
+  condScrollHint: string;
+  scrollRequiredHint: string;
+  autoCompleteVideoHint: string;
+  assessmentRequiredLocked: string;
+  assessmentRequiredToast: string;
+  homeworkRequiredLocked: string;
+  homeworkRequiredToast: string;
+  chapterLockedTitle: string;
+  chapterLockedHint: (lessonTitle: string) => string;
+  preCourseLockedTitle: string;
+  preCourseLockedHint: string;
+  condChapterRequiredAssessments: (passed: number, total: number) => string;
+  condCourseRequiredAssessments: (passed: number, total: number) => string;
+  assessmentPassedBadge: string;
+  finishCourse: string;
+  leaveIncompleteTitle: string;
+  leaveIncompleteDescription: (reason: string) => string;
+  stayAndFinish: string;
+  continueWithoutComplete: string;
 }
 
 export interface LearningCenterMessages {
@@ -2404,6 +2516,14 @@ export interface LearningCenterMessages {
     openCourse: string;
     empty: string;
     pagination: string;
+  };
+  programs: {
+    title: string;
+    description: string;
+    viewAll: string;
+    empty: string;
+    exploreCta: string;
+    completedCourses: (completed: number, total: number) => string;
   };
   courseHistory: {
     title: string;
@@ -2632,6 +2752,8 @@ export interface LearningCenterMessages {
     targetRole: string;
     targetDirect: string;
     kindAnnouncement: string;
+    kindHomework: string;
+    kindAssessment: string;
     kindAssignment: string;
     kindReminder: string;
     kindSystem: string;

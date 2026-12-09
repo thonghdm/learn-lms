@@ -3,6 +3,7 @@ export interface YoutubePlayer {
   playVideo(): void;
   destroy(): void;
   getIframe(): HTMLIFrameElement;
+  getDuration(): number;
 }
 interface PlayerOptions {
   videoId: string;

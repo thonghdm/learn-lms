@@ -42,6 +42,11 @@ export class AssessmentLinksReorderDto {
   @IsNotEmpty({ each: true })
   orderedLinkIds: string[];
 }
+
+export class UpdateAssessmentLinkDto {
+  @IsBoolean()
+  requiredForCompletion: boolean;
+}
 export class GlossaryEntryDto {
   @IsString() @IsNotEmpty() @MaxLength(500) term: string;
   @IsString() @MaxLength(10000) definition: string;

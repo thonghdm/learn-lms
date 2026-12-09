@@ -1,13 +1,16 @@
-import type { MultiLangValue } from '@/components/admin/shared/MultiLangInput';
-import type { PaginationMeta } from './pagination';
+import type { MultiLangValue } from "@/components/admin/shared/MultiLangInput";
+import type { PaginationMeta } from "./pagination";
 
-export type LearnerDashboardStatus = 'NOT_STARTED' | 'IN_PROGRESS' | 'COMPLETED';
+export type LearnerDashboardStatus =
+  | "NOT_STARTED"
+  | "IN_PROGRESS"
+  | "COMPLETED";
 export type AssessmentStatus =
-  | 'NOT_STARTED'
-  | 'IN_PROGRESS'
-  | 'PASSED'
-  | 'FAILED'
-  | 'SCHEDULED';
+  | "NOT_STARTED"
+  | "IN_PROGRESS"
+  | "PASSED"
+  | "FAILED"
+  | "SCHEDULED";
 
 export interface MandatoryCourseItem {
   courseId: string;
@@ -34,7 +37,12 @@ export interface LearnerDashboard {
     roleNamesI18n: MultiLangValue[];
   };
   todayFocus: {
-    type: 'OVERDUE' | 'DUE_SOON' | 'RETURNED_HOMEWORK' | 'IN_PROGRESS' | 'ALL_CLEAR';
+    type:
+      | "OVERDUE"
+      | "DUE_SOON"
+      | "RETURNED_HOMEWORK"
+      | "IN_PROGRESS"
+      | "ALL_CLEAR";
     title: string;
     subtitle: string;
     href: string;
@@ -52,7 +60,7 @@ export interface LearnerDashboard {
   };
   mandatoryGroups: Array<{
     key: string;
-    sourceType: 'ROLE' | 'ORG_UNIT' | 'DIRECT';
+    sourceType: "ROLE" | "ORG_UNIT" | "DIRECT";
     labelI18n: MultiLangValue | null;
     completedCount: number;
     totalCount: number;
@@ -82,18 +90,29 @@ export interface LearnerDashboard {
     assignmentId: string;
     courseId: string;
     courseTitle: string;
+    lessonTitle?: string | null;
+    lessonOrder?: number | null;
+    requiredForCompletion?: boolean;
     title: string;
-    status: 'NOT_STARTED' | 'RETURNED';
+    status: "NOT_STARTED" | "RETURNED";
     dueAt: string | null;
     resubmitDueAt: string | null;
+    reviewNote?: string | null;
   }>;
   assessments: Array<{
     id: string;
     title: string;
     courseId: string | null;
     courseTitle: string | null;
+    chapterTitle?: string | null;
+    chapterOrder?: number | null;
     placement: string | null;
     status: AssessmentStatus;
+    overdue?: boolean;
+    questionCount?: number;
+    timeLimitMinutes?: number | null;
+    attemptCount?: number;
+    allowRetake?: boolean;
     availableFrom: string | null;
     dueAt: string | null;
     bestScore: number | null;
@@ -112,6 +131,7 @@ export interface LearnerNotificationItem {
   senderName?: string | null;
   targetType?: string | null;
   pinned?: boolean;
+  actionUrl?: string | null;
   readAt: string | null;
   createdAt: string;
 }
@@ -128,8 +148,8 @@ export interface LearnerNotificationsResponse {
 
 export interface LearnerCertificateItem {
   id: string;
-  source: 'COURSE' | 'EXTERNAL';
-  approvalStatus: 'PENDING' | 'APPROVED' | 'REJECTED';
+  source: "COURSE" | "EXTERNAL";
+  approvalStatus: "PENDING" | "APPROVED" | "REJECTED";
   title: string;
   courseId: string | null;
   courseCode: string | null;
@@ -163,7 +183,7 @@ export interface LearnerAssessmentRow {
   chapterTitle: string | null;
   chapterOrder: number | null;
   placement: string | null;
-  status: 'NOT_STARTED' | 'SCHEDULED' | 'PASSED' | 'FAILED' | 'OVERDUE';
+  status: "NOT_STARTED" | "SCHEDULED" | "PASSED" | "FAILED" | "OVERDUE";
   overdue: boolean;
   canTake: boolean;
   allowRetake: boolean;
@@ -199,13 +219,13 @@ export interface LearnerHomeworkRow {
   lessonOrder: number | null;
   title: string;
   status:
-    | 'NOT_STARTED'
-    | 'SUBMITTED'
-    | 'RETURNED'
-    | 'APPROVED'
-    | 'FAILED'
-    | 'SCHEDULED'
-    | 'OVERDUE';
+    | "NOT_STARTED"
+    | "SUBMITTED"
+    | "RETURNED"
+    | "APPROVED"
+    | "FAILED"
+    | "SCHEDULED"
+    | "OVERDUE";
   overdue: boolean;
   canSubmit: boolean;
   requiredForCompletion: boolean;
@@ -237,7 +257,7 @@ export interface LearnerAssessmentQuestion {
   id: string;
   order: number;
   points: number;
-  type: 'SINGLE_CHOICE' | 'MULTIPLE_CHOICE' | 'BOOLEAN';
+  type: "SINGLE_CHOICE" | "MULTIPLE_CHOICE" | "BOOLEAN";
   prompt: string;
   options: string[];
 }
@@ -249,11 +269,11 @@ export interface LearnerAssessmentDetail {
   graded: boolean;
   passScore: number;
   allowRetake: boolean;
-  answerRevealRule: 'ALWAYS' | 'AFTER_PASS' | 'AFTER_PERFECT' | 'NEVER';
+  answerRevealRule: "ALWAYS" | "AFTER_PASS" | "AFTER_PERFECT" | "NEVER";
   timeLimitMinutes: number | null;
   availableFrom: string | null;
   dueAt: string | null;
-  lockedReason: 'SCHEDULED' | 'OVERDUE' | 'NO_RETAKE' | null;
+  lockedReason: "SCHEDULED" | "OVERDUE" | "NO_RETAKE" | null;
   canTake: boolean;
   questionCount: number;
   questions: LearnerAssessmentQuestion[];
@@ -289,11 +309,14 @@ export interface LearnerAssessmentSubmitResult {
   }>;
 }
 
-export type CourseEnrollmentMode = 'PUBLIC' | 'ASSIGNED_ONLY' | 'APPROVAL_REQUIRED';
-export type EnrollmentRequestStatus = 'PENDING' | 'APPROVED' | 'REJECTED';
+export type CourseEnrollmentMode =
+  | "PUBLIC"
+  | "ASSIGNED_ONLY"
+  | "APPROVAL_REQUIRED";
+export type EnrollmentRequestStatus = "PENDING" | "APPROVED" | "REJECTED";
 
 export interface LearnerCatalogItem {
-  kind: 'program' | 'course';
+  kind: "program" | "course";
   id: string;
   code: string | null;
   title: string;
@@ -376,7 +399,7 @@ export interface LearnerProgramDetail {
 }
 
 export interface LearnerMyCourseItem {
-  kind: 'course';
+  kind: "course";
   courseId: string;
   code: string | null;
   title: string;
@@ -390,7 +413,7 @@ export interface LearnerMyCourseItem {
 }
 
 export interface LearnerMyProgramItem {
-  kind: 'program';
+  kind: "program";
   programId: string;
   code: string | null;
   title: string;
@@ -406,7 +429,7 @@ export interface LearnerMyProgramItem {
 }
 
 export interface LearnerMyCoursesResponse {
-  kind: 'course' | 'program';
+  kind: "course" | "program";
   items: Array<LearnerMyCourseItem | LearnerMyProgramItem>;
   pagination: PaginationMeta;
   counts: {

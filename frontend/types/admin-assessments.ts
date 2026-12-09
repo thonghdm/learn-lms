@@ -131,6 +131,7 @@ export interface CourseAssessmentLinkSummary {
   placement: AssessmentPlacement;
   chapterId: string | null;
   order: number;
+  requiredForCompletion?: boolean;
   createdAt: string;
   assessment: Pick<
     Assessment,
