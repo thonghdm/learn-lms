@@ -11,7 +11,7 @@ import { Spinner } from '@/components/ui/spinner';
 import { EmptyState } from '@/components/ui/empty-state';
 import { ErrorState } from '@/components/ui/error-state';
 import { LoadingRegion, Skeleton } from '@/components/ui/skeleton';
-import { Download, Award, ArrowLeft, CheckCircle2, FileQuestion } from 'lucide-react';
+import { ArrowLeft, Download, Award, CheckCircle2, FileQuestion } from 'lucide-react';
 import { useLocale } from '@/lib/i18n/use-locale';
 
 // Fixed, print-safe palette for the certificate artwork (Ocean Blue brand, independent of theme).

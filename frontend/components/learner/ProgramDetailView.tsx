@@ -86,11 +86,11 @@ export function ProgramDetailView({ programId }: { programId: string }) {
     <main id='main-content' className='flex-1'>
       <div className='container-page space-y-6 py-7 sm:py-8'>
         <Link
-          href='/courses'
+          href={sessionStatus === 'authenticated' ? '/dashboard/courses' : '/courses'}
           className='inline-flex items-center gap-1.5 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground'
         >
           <ArrowLeft aria-hidden='true' className='size-4' />
-          {c.backToCatalog}
+          {sessionStatus === 'authenticated' ? d.nav.courses : c.title}
         </Link>
 
         {/* Program Hero */}

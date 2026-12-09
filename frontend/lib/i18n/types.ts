@@ -2641,6 +2641,7 @@ export interface LearningCenterMessages {
     loading: string;
     loadError: string;
     retry: string;
+    back: string;
     previous: string;
     next: string;
     page: (page: number, totalPages: number) => string;

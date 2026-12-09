@@ -129,9 +129,9 @@ export default function CourseDetailContent({ course }: { course: Course }) {
   return (
     <div className='container-page py-8 md:py-12'>
       <Button variant='ghost' size='sm' asChild className='-ml-2 mb-6 text-muted-foreground'>
-        <Link href='/courses'>
+        <Link href={session ? '/dashboard/courses' : '/courses'}>
           <ArrowLeft aria-hidden='true' />
-          Back to courses
+          {session ? t.learningCenter.nav.courses : c.title}
         </Link>
       </Button>
 

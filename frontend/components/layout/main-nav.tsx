@@ -53,15 +53,12 @@ export function MainNav() {
       ? pathname === "/"
       : pathname === path || pathname.startsWith(`${path}/`);
 
-  const navItems = [
-    ...(session
-      ? [
-          { name: d.dashboard, path: "/dashboard" },
-          { name: d.organizations, path: "/organizations" },
-        ]
-      : []),
-    { name: d.browse, path: "/courses" },
-  ];
+  const navItems = session
+    ? [
+        { name: d.dashboard, path: "/dashboard" },
+        { name: d.organizations, path: "/organizations" },
+      ]
+    : [];
 
   const linkClass = (active: boolean) =>
     cn(
