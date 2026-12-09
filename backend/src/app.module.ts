@@ -18,6 +18,7 @@ import { AuditModule } from './audit/audit.module';
 import { AuditInterceptor } from './audit/audit.interceptor';
 import { MediaStorageModule } from './media-storage/media-storage.module';
 import { HomeworkModule } from './homework/homework.module';
+import { LearnerModule } from './learner/learner.module';
 
 @Module({
   imports: [
@@ -35,6 +36,7 @@ import { HomeworkModule } from './homework/homework.module';
     ProgressModule,
     AdminModule,
     HomeworkModule,
+    LearnerModule,
     AiModule,
     MediaStorageModule,
   ],

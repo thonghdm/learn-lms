@@ -50,6 +50,16 @@ export class CoursesService {
         _count: {
           select: { lessons: true, enrollments: true },
         },
+        courseTags: {
+          select: {
+            tag: {
+              select: {
+                id: true,
+                nameI18n: true,
+              },
+            },
+          },
+        },
       },
     });
   }

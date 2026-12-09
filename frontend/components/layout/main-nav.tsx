@@ -4,18 +4,28 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useId, useRef, useState } from "react";
 import { useSession, signOut } from "next-auth/react";
-import { LogOut, Menu, User, X } from "lucide-react";
+import { ChevronDown, Globe, LogOut, Menu, User, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ThemeToggle } from "@/components/theme/theme-toggle";
+import { SUPPORTED_LOCALES } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
 import { SiteBrand } from "./site-brand";
 import { useLocale } from "@/lib/i18n/use-locale";
 
 export function MainNav() {
-  const { t } = useLocale();
+  const { locale, setLocale, t } = useLocale();
   const d = t.learningUi;
+  const currentLocaleMeta =
+    SUPPORTED_LOCALES.find((item) => item.value === locale) ??
+    SUPPORTED_LOCALES[0];
   const pathname = usePathname();
   const { data: session, status } = useSession();
   const [openPath, setOpenPath] = useState<string | null>(null);
@@ -87,6 +97,45 @@ export function MainNav() {
         </div>
 
         <div className="hidden items-center gap-2 md:flex">
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                aria-label={t.shell.header.language}
+                className="h-8 gap-1.5 rounded-full px-3 text-xs font-medium"
+              >
+                <Globe
+                  aria-hidden="true"
+                  className="size-3.5 text-muted-foreground"
+                />
+                <span>{currentLocaleMeta.label}</span>
+                <ChevronDown
+                  aria-hidden="true"
+                  className="size-3 text-muted-foreground"
+                />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="w-40">
+              {SUPPORTED_LOCALES.map((item) => (
+                <DropdownMenuItem
+                  key={item.value}
+                  onSelect={() => setLocale(item.value)}
+                  className={cn(
+                    "justify-between text-xs",
+                    locale === item.value &&
+                      "bg-accent font-medium text-accent-foreground",
+                  )}
+                >
+                  <span>{item.label}</span>
+                  <span className="font-mono text-[11px] text-muted-foreground">
+                    {item.shortLabel}
+                  </span>
+                </DropdownMenuItem>
+              ))}
+            </DropdownMenuContent>
+          </DropdownMenu>
           <ThemeToggle />
           {status === "loading" ? (
             <Skeleton className="h-9 w-40" />
@@ -132,6 +181,38 @@ export function MainNav() {
         </div>
 
         <div className="flex items-center gap-1 md:hidden">
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                aria-label={t.shell.header.language}
+                className="h-8 gap-1 rounded-full px-2.5 text-xs font-medium"
+              >
+                <Globe aria-hidden="true" className="size-3.5 text-muted-foreground" />
+                <span>{currentLocaleMeta.shortLabel}</span>
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="w-40">
+              {SUPPORTED_LOCALES.map((item) => (
+                <DropdownMenuItem
+                  key={item.value}
+                  onSelect={() => setLocale(item.value)}
+                  className={cn(
+                    "justify-between text-xs",
+                    locale === item.value &&
+                      "bg-accent font-medium text-accent-foreground",
+                  )}
+                >
+                  <span>{item.label}</span>
+                  <span className="font-mono text-[11px] text-muted-foreground">
+                    {item.shortLabel}
+                  </span>
+                </DropdownMenuItem>
+              ))}
+            </DropdownMenuContent>
+          </DropdownMenu>
           <ThemeToggle />
           <Button
             ref={toggleRef}

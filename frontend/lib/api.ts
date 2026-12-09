@@ -1,5 +1,12 @@
 import axios from 'axios';
 import { getSession, signOut } from 'next-auth/react';
+import type {
+  LearnerCatalogResponse,
+  LearnerDashboard,
+  LearnerMyCoursesResponse,
+  LearnerNotificationItem,
+  LearnerProgramDetail,
+} from '@/types/learner-dashboard';
 
 let signingOutOn401 = false;
 
@@ -173,6 +180,74 @@ export const fetchEnrollments = async (token: string) => {
     console.error('Error fetching enrollments:', error);
     throw error;
   }
+};
+
+export const fetchLearnerDashboard = async () => {
+  const response = await api.get<LearnerDashboard>('/learner/dashboard');
+  return response.data;
+};
+
+export const fetchLearnerNotifications = async () => {
+  const response = await api.get<LearnerNotificationItem[]>(
+    '/learner/notifications',
+  );
+  return response.data;
+};
+
+export const markLearnerNotificationRead = async (notificationId: string) => {
+  const response = await api.post<{ updated: number }>(
+    `/learner/notifications/${notificationId}/read`,
+  );
+  return response.data;
+};
+
+export const markAllLearnerNotificationsRead = async () => {
+  const response = await api.post<{ updated: number }>(
+    '/learner/notifications/read-all',
+  );
+  return response.data;
+};
+
+export const fetchLearnerCatalog = async (params: {
+  type?: 'all' | 'program' | 'course';
+  enrollment?: 'all' | 'enrolled' | 'available';
+  q?: string;
+  sort?: 'popular' | 'lessons' | 'alphabetical';
+  page?: number;
+  pageSize?: number;
+}) => {
+  const response = await api.get<LearnerCatalogResponse>('/learner/catalog', {
+    params,
+  });
+  return response.data;
+};
+
+export const fetchLearnerProgramDetail = async (programId: string) => {
+  const response = await api.get<LearnerProgramDetail>(
+    `/learner/programs/${programId}`,
+  );
+  return response.data;
+};
+
+export const enrollInLearnerProgram = async (programId: string) => {
+  const response = await api.post<{ programId: string; totalCourses: number }>(
+    `/learner/programs/${programId}/enroll`,
+  );
+  return response.data;
+};
+
+export const fetchLearnerMyCourses = async (params: {
+  kind?: 'course' | 'program';
+  status?: 'ALL' | 'IN_PROGRESS' | 'COMPLETED' | 'NOT_STARTED';
+  q?: string;
+  page?: number;
+  pageSize?: number;
+}) => {
+  const response = await api.get<LearnerMyCoursesResponse>(
+    '/learner/my-courses',
+    { params },
+  );
+  return response.data;
 };
 
 export const enrollInCourse = async (courseId: string, token: string) => {

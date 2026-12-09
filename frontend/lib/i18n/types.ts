@@ -666,6 +666,7 @@ export interface Messages {
   };
   siteSettings: SiteSettingsMessages;
   learningUi: LearningUiMessages;
+  learningCenter: LearningCenterMessages;
   notificationSettings: NotificationSettingsMessages;
   certificatesAdmin: CertificatesAdminMessages;
   certificateStudio: CertificateStudioMessages;
@@ -2335,6 +2336,34 @@ export interface LearningUiMessages {
   resumeVideo: string;
   fullscreen: string;
   playerFailed: string;
+}
+
+export interface LearningCenterMessages {
+  nav: {
+    dashboard: string;
+    courses: string;
+    assessments: string;
+    certificates: string;
+    registration: string;
+    notifications: string;
+    aria: string;
+  };
+  eyebrow: string;
+  title: string;
+  description: string;
+  greeting: (name: string) => string;
+  dateTime: (date: string, time: string) => string;
+  focus: { label: string; overdue: string; dueSoon: string; returnedHomework: string; inProgress: string; allClear: string; open: string };
+  kpis: { studyHours: string; hoursUnit: string; mandatory: string; overdue: string; enrolled: string; completed: string; mandatoryHint: (completed: number, total: number) => string };
+  mandatory: { title: string; description: string; byGroup: string; byDue: string; directGroup: string; roleGroup: (name: string) => string; orgUnitGroup: (name: string) => string; completedSummary: (completed: number, total: number) => string; due: string; noDueDate: string; overdue: string; dueSoon: string; nextLesson: string; openCourse: string; empty: string; pagination: string };
+  courseHistory: { title: string; description: string; goToPage: string; searchPlaceholder: string; viewGrid: string; viewList: string; all: string; inProgress: string; completed: string; notStarted: string; lessons: (completed: number, total: number) => string; progress: string; start: string; continue: string; review: string; certificate: string; empty: string; pagination: string };
+  skills: { title: string; description: string; courseCount: (count: number) => string; completedCount: (count: number) => string; empty: string };
+  homework: { title: string; returned: string; notStarted: string; due: string; noDueDate: string; openCourse: string };
+  assessments: { title: string; description: string; goToPage: string; searchPlaceholder: string; all: string; notStarted: string; inProgress: string; passed: string; failed: string; scheduled: string; score: (score: number) => string; passScore: (score: number) => string; available: string; due: string; openCourse: string; empty: string; pagination: string };
+  certificates: { title: string; description: string; earnedSection: string; inProgressSection: string; earnedCount: (count: number) => string; emptyEarned: string; browseCourses: string };
+  catalog: { title: string; subtitle: (total: number, enrolled: number) => string; subtitleWithPrograms: (courses: number, programs: number) => string; searchPlaceholder: string; all: string; programsTab: string; coursesTab: string; available: string; enrolled: string; programBadge: string; stagedBadge: string; stagedNotice: string; lockedBadge: string; unlockAfter: (courseTitle: string) => string; coursesInProgram: (count: number) => string; programProgress: (completed: number, total: number) => string; sortPopular: string; sortLessons: string; sortAlpha: string; enrolledBadge: string; notEnrolledBadge: string; lessonsCount: (count: number) => string; enrolledCount: (count: number) => string; viewCourse: string; viewProgram: string; continueLearning: string; enrollProgram: string; enrolling: string; enrollSuccess: string; backToCatalog: string; requiredCourse: string; electiveCourse: string; signInToEnroll: string; programCoursesHeading: string; perPage: string; perPageOption: (size: number) => string; rangeSummary: (from: number, to: number, total: number) => string; empty: string; emptyFiltered: string; clearFilters: string; loadError: string };
+  notifications: { title: string; description: string; all: string; unreadTab: string; markAllRead: string; markRead: string; readLabel: string; unreadLabel: string; unread: (count: number) => string; none: string; open: string };
+  common: { loading: string; loadError: string; retry: string; previous: string; next: string; page: (page: number, totalPages: number) => string; progressLabel: (value: number) => string; statusNotStarted: string; statusInProgress: string; statusCompleted: string; lessons: string; course: string };
 }
 
 export interface NotificationSettingsMessages {

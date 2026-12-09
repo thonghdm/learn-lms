@@ -1,0 +1,217 @@
+import type { MultiLangValue } from '@/components/admin/shared/MultiLangInput';
+import type { PaginationMeta } from './pagination';
+
+export type LearnerDashboardStatus = 'NOT_STARTED' | 'IN_PROGRESS' | 'COMPLETED';
+export type AssessmentStatus =
+  | 'NOT_STARTED'
+  | 'IN_PROGRESS'
+  | 'PASSED'
+  | 'FAILED'
+  | 'SCHEDULED';
+
+export interface MandatoryCourseItem {
+  courseId: string;
+  title: string;
+  code: string | null;
+  imageUrl: string | null;
+  status: LearnerDashboardStatus;
+  progress: number;
+  dueAt: string | null;
+  overdue: boolean;
+  dueSoon: boolean;
+  nextLessonId: string | null;
+  lessonCount: number;
+  completedLessonCount: number;
+}
+
+export interface LearnerDashboard {
+  learner: {
+    id: string;
+    firstName: string | null;
+    lastName: string | null;
+    username: string;
+    orgUnitNameI18n: MultiLangValue | null;
+    roleNamesI18n: MultiLangValue[];
+  };
+  todayFocus: {
+    type: 'OVERDUE' | 'DUE_SOON' | 'RETURNED_HOMEWORK' | 'IN_PROGRESS' | 'ALL_CLEAR';
+    title: string;
+    subtitle: string;
+    href: string;
+    courseId?: string;
+    dueAt?: string;
+    progress?: number;
+  };
+  kpis: {
+    totalStudyHours: number;
+    mandatoryTotal: number;
+    mandatoryCompleted: number;
+    mandatoryOverdue: number;
+    enrolledTotal: number;
+    completedTotal: number;
+  };
+  mandatoryGroups: Array<{
+    key: string;
+    sourceType: 'ROLE' | 'ORG_UNIT' | 'DIRECT';
+    labelI18n: MultiLangValue | null;
+    completedCount: number;
+    totalCount: number;
+    courses: MandatoryCourseItem[];
+  }>;
+  mandatoryByDue: MandatoryCourseItem[];
+  courseHistory: Array<{
+    courseId: string;
+    title: string;
+    code: string | null;
+    imageUrl: string | null;
+    progress: number;
+    status: LearnerDashboardStatus;
+    enrolledAt: string;
+    nextLessonId: string | null;
+    lessonCount: number;
+    completedLessonCount: number;
+  }>;
+  skillDistribution: Array<{
+    tagId: string;
+    nameI18n: MultiLangValue;
+    courseCount: number;
+    completedCount: number;
+    percent: number;
+  }>;
+  pendingHomework: Array<{
+    assignmentId: string;
+    courseId: string;
+    courseTitle: string;
+    title: string;
+    status: 'NOT_STARTED' | 'RETURNED';
+    dueAt: string | null;
+    resubmitDueAt: string | null;
+  }>;
+  assessments: Array<{
+    id: string;
+    title: string;
+    courseId: string | null;
+    courseTitle: string | null;
+    placement: string | null;
+    status: AssessmentStatus;
+    availableFrom: string | null;
+    dueAt: string | null;
+    bestScore: number | null;
+    passScore: number;
+    graded: boolean;
+  }>;
+  unreadNotifications: number;
+}
+
+export interface LearnerNotificationItem {
+  id: string;
+  kind: string;
+  subject: string;
+  message: string;
+  readAt: string | null;
+  createdAt: string;
+}
+
+export interface LearnerCatalogItem {
+  kind: 'program' | 'course';
+  id: string;
+  code: string | null;
+  title: string;
+  description: string | null;
+  imageUrl: string | null;
+  staged: boolean;
+  pinned: boolean;
+  courseCount: number;
+  enrolledCourseCount: number;
+  lessonCount: number;
+  enrollmentCount: number;
+  enrolled: boolean;
+  tags: Array<{ id: string; nameI18n: MultiLangValue }>;
+}
+
+export interface LearnerCatalogResponse {
+  items: LearnerCatalogItem[];
+  pagination: PaginationMeta;
+  counts: {
+    all: number;
+    program: number;
+    course: number;
+    enrolled: number;
+    available: number;
+  };
+}
+
+export interface LearnerProgramDetail {
+  id: string;
+  code: string | null;
+  title: string;
+  description: string | null;
+  coverUrl: string | null;
+  staged: boolean;
+  electiveCreditsRequired: number;
+  courseCount: number;
+  enrolledCourseCount: number;
+  completedCourseCount: number;
+  enrolled: boolean;
+  partiallyEnrolled: boolean;
+  progress: number;
+  courses: Array<{
+    courseId: string;
+    code: string | null;
+    title: string;
+    description: string | null;
+    imageUrl: string | null;
+    order: number;
+    isRequired: boolean;
+    enrolled: boolean;
+    locked: boolean;
+    lockedByCourseTitle: string | null;
+    progress: number;
+    status: LearnerDashboardStatus;
+    lessonCount: number;
+    completedLessonCount: number;
+    nextLessonId: string | null;
+  }>;
+}
+
+export interface LearnerMyCourseItem {
+  kind: 'course';
+  courseId: string;
+  code: string | null;
+  title: string;
+  imageUrl: string | null;
+  progress: number;
+  status: LearnerDashboardStatus;
+  enrolledAt: string;
+  nextLessonId: string | null;
+  lessonCount: number;
+  completedLessonCount: number;
+}
+
+export interface LearnerMyProgramItem {
+  kind: 'program';
+  programId: string;
+  code: string | null;
+  title: string;
+  description: string | null;
+  imageUrl: string | null;
+  staged: boolean;
+  courseCount: number;
+  completedCourseCount: number;
+  progress: number;
+  status: LearnerDashboardStatus;
+}
+
+export interface LearnerMyCoursesResponse {
+  kind: 'course' | 'program';
+  items: Array<LearnerMyCourseItem | LearnerMyProgramItem>;
+  pagination: PaginationMeta;
+  counts: {
+    ALL: number;
+    IN_PROGRESS: number;
+    COMPLETED: number;
+    NOT_STARTED: number;
+    coursesTotal: number;
+    programsTotal: number;
+  };
+}
