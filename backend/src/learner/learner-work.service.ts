@@ -1,0 +1,464 @@
+import { Injectable } from '@nestjs/common';
+import { PrismaService } from '../prisma/prisma.service';
+import { paginateArray } from '../common/pagination';
+import type {
+  LearnerAssessmentsQueryDto,
+  LearnerHomeworkQueryDto,
+} from './learner-work.dto';
+
+const ACADEMIC_ORGANIZATION_ID = 'default-academic';
+
+@Injectable()
+export class LearnerWorkService {
+  constructor(private readonly db: PrismaService) {}
+
+  async listAssessments(userId: string, query: LearnerAssessmentsQueryDto) {
+    const [learner, orgUnits, enrollments] = await Promise.all([
+      this.db.user.findUnique({
+        where: { id: userId },
+        select: {
+          orgUnitId: true,
+          userRoles: { select: { roleId: true } },
+        },
+      }),
+      this.db.orgUnit.findMany({ select: { id: true, parentId: true } }),
+      this.db.enrollment.findMany({
+        where: {
+          userId,
+          status: 'active',
+          course: { organizationId: ACADEMIC_ORGANIZATION_ID, status: 'PUBLISHED' },
+        },
+        select: { courseId: true },
+      }),
+    ]);
+
+    const courseIds = enrollments.map((e) => e.courseId);
+    const roleIds = learner?.userRoles.map((r) => r.roleId) ?? [];
+    const ancestorIds = this.ancestorIds(
+      learner?.orgUnitId ?? null,
+      new Map(orgUnits.map((u) => [u.id, u])),
+    );
+
+    const [assignments, linkedRows, attempts] = await Promise.all([
+      this.db.assessmentAssignment.findMany({
+        where: { assessment: { status: 'PUBLISHED' } },
+        select: {
+          dueAt: true,
+          orgUnitIds: true,
+          roleIds: true,
+          userIds: true,
+          assessment: {
+            select: {
+              id: true,
+              title: true,
+              availableFrom: true,
+              passScore: true,
+              graded: true,
+              allowRetake: true,
+              timeLimitEnabled: true,
+              timeLimitMinutes: true,
+              _count: { select: { questions: true } },
+              courseLinks: {
+                where: {
+                  course: {
+                    organizationId: ACADEMIC_ORGANIZATION_ID,
+                    status: 'PUBLISHED',
+                  },
+                },
+                select: {
+                  courseId: true,
+                  placement: true,
+                  course: { select: { title: true } },
+                },
+              },
+            },
+          },
+        },
+      }),
+      courseIds.length > 0
+        ? this.db.courseAssessmentLink.findMany({
+            where: {
+              courseId: { in: courseIds },
+              assessment: { status: 'PUBLISHED' },
+            },
+            select: {
+              courseId: true,
+              placement: true,
+              course: { select: { title: true } },
+              assessment: {
+                select: {
+                  id: true,
+                  title: true,
+                  availableFrom: true,
+                  passScore: true,
+                  graded: true,
+                  allowRetake: true,
+                  timeLimitEnabled: true,
+                  timeLimitMinutes: true,
+                  _count: { select: { questions: true } },
+                },
+              },
+            },
+          })
+        : Promise.resolve([]),
+      this.db.assessmentAttempt.findMany({
+        where: { userId },
+        select: { assessmentId: true, score: true, maxScore: true, passed: true, submittedAt: true },
+        orderBy: { submittedAt: 'desc' },
+      }),
+    ]);
+
+    const attemptMap = new Map<string, typeof attempts>();
+    for (const attempt of attempts) {
+      const list = attemptMap.get(attempt.assessmentId) ?? [];
+      list.push(attempt);
+      attemptMap.set(attempt.assessmentId, list);
+    }
+
+    type AssessmentEntry = {
+      assessment: {
+        id: string;
+        title: string;
+        availableFrom: Date | null;
+        passScore: number;
+        graded: boolean;
+        allowRetake: boolean;
+        timeLimitEnabled: boolean;
+        timeLimitMinutes: number | null;
+        _count: { questions: number };
+      };
+      courseId: string | null;
+      courseTitle: string | null;
+      placement: string | null;
+      dueAt: Date | null;
+    };
+
+    const merged = new Map<string, AssessmentEntry>();
+    const add = (entry: AssessmentEntry) => {
+      const existing = merged.get(entry.assessment.id);
+      if (!existing) {
+        merged.set(entry.assessment.id, entry);
+        return;
+      }
+      const nextDueAt =
+        entry.dueAt && (!existing.dueAt || entry.dueAt < existing.dueAt)
+          ? entry.dueAt
+          : existing.dueAt;
+      merged.set(entry.assessment.id, {
+        assessment: entry.assessment,
+        courseId: existing.courseId ?? entry.courseId,
+        courseTitle: existing.courseTitle ?? entry.courseTitle,
+        placement: existing.placement ?? entry.placement,
+        dueAt: nextDueAt,
+      });
+    };
+
+    for (const row of linkedRows) {
+      add({
+        assessment: row.assessment,
+        courseId: row.courseId,
+        courseTitle: row.course.title,
+        placement: row.placement,
+        dueAt: null,
+      });
+    }
+
+    for (const assignment of assignments) {
+      const matches =
+        this.stringIds(assignment.userIds).includes(userId) ||
+        this.stringIds(assignment.roleIds).some((id) => roleIds.includes(id)) ||
+        this.stringIds(assignment.orgUnitIds).some((id) => ancestorIds.includes(id));
+      if (!matches) continue;
+      const enrolledLinks = assignment.assessment.courseLinks.filter((l) =>
+        courseIds.includes(l.courseId),
+      );
+      if (enrolledLinks.length > 0) {
+        for (const link of enrolledLinks) {
+          add({
+            assessment: assignment.assessment,
+            courseId: link.courseId,
+            courseTitle: link.course.title,
+            placement: link.placement,
+            dueAt: assignment.dueAt,
+          });
+        }
+      } else {
+        add({
+          assessment: assignment.assessment,
+          courseId: null,
+          courseTitle: null,
+          placement: null,
+          dueAt: assignment.dueAt,
+        });
+      }
+    }
+
+    const now = new Date();
+    const mapped = [...merged.values()]
+      .map(({ assessment, courseId, courseTitle, placement, dueAt }) => {
+        const list = attemptMap.get(assessment.id) ?? [];
+        const passed = list.some((a) => a.passed);
+        const bestScore = list.length
+          ? Math.round(
+              Math.max(
+                ...list.map((a) => (a.maxScore > 0 ? (a.score / a.maxScore) * 100 : 0)),
+              ) * 10,
+            ) / 10
+          : null;
+        const isScheduled = Boolean(assessment.availableFrom && assessment.availableFrom > now);
+        const overdue = Boolean(!passed && dueAt && dueAt < now);
+        const status = isScheduled
+          ? ('SCHEDULED' as const)
+          : passed
+            ? ('PASSED' as const)
+            : list.length > 0
+              ? ('FAILED' as const)
+              : overdue
+                ? ('OVERDUE' as const)
+                : ('NOT_STARTED' as const);
+        const canTake =
+          !isScheduled &&
+          !overdue &&
+          (list.length === 0 || (assessment.allowRetake && !passed));
+
+        return {
+          id: assessment.id,
+          title: assessment.title,
+          courseId,
+          courseTitle,
+          placement,
+          status,
+          overdue,
+          canTake,
+          allowRetake: assessment.allowRetake,
+          attemptCount: list.length,
+          questionCount: assessment._count.questions,
+          timeLimitMinutes: assessment.timeLimitEnabled ? assessment.timeLimitMinutes : null,
+          availableFrom: assessment.availableFrom?.toISOString() ?? null,
+          dueAt: dueAt?.toISOString() ?? null,
+          bestScore,
+          passScore: assessment.passScore,
+          graded: assessment.graded,
+        };
+      })
+      .sort((a, b) => {
+        if (a.overdue !== b.overdue) return a.overdue ? -1 : 1;
+        if (!a.dueAt && !b.dueAt) return a.title.localeCompare(b.title);
+        if (!a.dueAt) return 1;
+        if (!b.dueAt) return -1;
+        return a.dueAt.localeCompare(b.dueAt);
+      });
+
+    const q = (query.q ?? '').trim().toLowerCase();
+    const searched = q
+      ? mapped.filter(
+          (item) =>
+            item.title.toLowerCase().includes(q) ||
+            (item.courseTitle?.toLowerCase().includes(q) ?? false),
+        )
+      : mapped;
+
+    const counts = {
+      ALL: searched.length,
+      NOT_STARTED: searched.filter((i) => i.status === 'NOT_STARTED').length,
+      SCHEDULED: searched.filter((i) => i.status === 'SCHEDULED').length,
+      PASSED: searched.filter((i) => i.status === 'PASSED').length,
+      FAILED: searched.filter((i) => i.status === 'FAILED').length,
+      OVERDUE: searched.filter((i) => i.status === 'OVERDUE').length,
+    };
+
+    const statusFilter = query.status && query.status !== 'ALL' ? query.status : null;
+    const filtered = statusFilter
+      ? searched.filter((i) => i.status === statusFilter)
+      : searched;
+
+    const { items, pagination } = paginateArray(filtered, query, { defaultPageSize: 12 });
+    return { items, pagination, counts };
+  }
+
+  async listHomework(userId: string, query: LearnerHomeworkQueryDto) {
+    const enrollments = await this.db.enrollment.findMany({
+      where: {
+        userId,
+        status: 'active',
+        course: { organizationId: ACADEMIC_ORGANIZATION_ID, status: 'PUBLISHED' },
+      },
+      select: { courseId: true },
+    });
+    const courseIds = enrollments.map((e) => e.courseId);
+
+    const assignments =
+      courseIds.length > 0
+        ? await this.db.homeworkAssignment.findMany({
+            where: {
+              courseId: { in: courseIds },
+              status: 'PUBLISHED',
+            },
+            orderBy: [{ sortOrder: 'asc' }, { createdAt: 'desc' }],
+            select: {
+              id: true,
+              courseId: true,
+              title: true,
+              availableFrom: true,
+              dueAt: true,
+              requiredForCompletion: true,
+              maxAttempts: true,
+              course: { select: { title: true } },
+              lesson: { select: { id: true, title: true } },
+              submissions: {
+                where: { userId },
+                select: {
+                  currentStatus: true,
+                  attempts: {
+                    orderBy: { attemptNumber: 'desc' },
+                    select: {
+                      attemptNumber: true,
+                      resubmitDueAt: true,
+                      reviewNote: true,
+                    },
+                  },
+                },
+              },
+            },
+          })
+        : [];
+
+    const now = new Date();
+    const mapped = assignments
+      .map((row) => {
+        const sub = row.submissions[0];
+        const latest = sub?.attempts[0];
+        const attemptCount = sub?.attempts.length ?? 0;
+        const isScheduled = Boolean(row.availableFrom && row.availableFrom > now);
+        const effectiveDue =
+          sub?.currentStatus === 'RETURNED'
+            ? (latest?.resubmitDueAt ?? row.dueAt)
+            : row.dueAt;
+        const overdue = Boolean(
+          effectiveDue &&
+            effectiveDue < now &&
+            sub?.currentStatus !== 'APPROVED' &&
+            sub?.currentStatus !== 'SUBMITTED',
+        );
+
+        let status:
+          | 'NOT_STARTED'
+          | 'SUBMITTED'
+          | 'RETURNED'
+          | 'APPROVED'
+          | 'FAILED'
+          | 'SCHEDULED'
+          | 'OVERDUE';
+        if (isScheduled) status = 'SCHEDULED';
+        else if (sub?.currentStatus === 'APPROVED') status = 'APPROVED';
+        else if (sub?.currentStatus === 'SUBMITTED') status = 'SUBMITTED';
+        else if (sub?.currentStatus === 'RETURNED') status = 'RETURNED';
+        else if (sub?.currentStatus === 'FAILED') status = 'FAILED';
+        else if (overdue) status = 'OVERDUE';
+        else status = 'NOT_STARTED';
+
+        const attemptsExhausted = Boolean(
+          row.maxAttempts && attemptCount >= row.maxAttempts && status !== 'RETURNED',
+        );
+        const canSubmit =
+          !isScheduled &&
+          !overdue &&
+          !attemptsExhausted &&
+          status !== 'APPROVED' &&
+          status !== 'FAILED';
+
+        return {
+          assignmentId: row.id,
+          courseId: row.courseId,
+          courseTitle: row.course.title,
+          lessonId: row.lesson?.id ?? null,
+          lessonTitle: row.lesson?.title ?? null,
+          title: row.title,
+          status,
+          overdue,
+          canSubmit,
+          requiredForCompletion: row.requiredForCompletion,
+          attemptCount,
+          maxAttempts: row.maxAttempts,
+          availableFrom: row.availableFrom?.toISOString() ?? null,
+          dueAt: row.dueAt?.toISOString() ?? null,
+          resubmitDueAt: latest?.resubmitDueAt?.toISOString() ?? null,
+          reviewNote: latest?.reviewNote ?? null,
+        };
+      })
+      .sort((a, b) => {
+        const rank = (s: string) =>
+          s === 'RETURNED'
+            ? 0
+            : s === 'NOT_STARTED'
+              ? 1
+              : s === 'OVERDUE'
+                ? 2
+                : s === 'SUBMITTED'
+                  ? 3
+                  : s === 'SCHEDULED'
+                    ? 4
+                    : 5;
+        if (rank(a.status) !== rank(b.status)) return rank(a.status) - rank(b.status);
+        const aDue = a.status === 'RETURNED' ? (a.resubmitDueAt ?? a.dueAt) : a.dueAt;
+        const bDue = b.status === 'RETURNED' ? (b.resubmitDueAt ?? b.dueAt) : b.dueAt;
+        if (!aDue && !bDue) return a.title.localeCompare(b.title);
+        if (!aDue) return 1;
+        if (!bDue) return -1;
+        return aDue.localeCompare(bDue);
+      });
+
+    const q = (query.q ?? '').trim().toLowerCase();
+    const searched = q
+      ? mapped.filter(
+          (item) =>
+            item.title.toLowerCase().includes(q) ||
+            item.courseTitle.toLowerCase().includes(q) ||
+            (item.lessonTitle?.toLowerCase().includes(q) ?? false),
+        )
+      : mapped;
+
+    const counts = {
+      ALL: searched.length,
+      NOT_STARTED: searched.filter((i) => i.status === 'NOT_STARTED').length,
+      RETURNED: searched.filter((i) => i.status === 'RETURNED').length,
+      SUBMITTED: searched.filter((i) => i.status === 'SUBMITTED').length,
+      APPROVED: searched.filter((i) => i.status === 'APPROVED').length,
+      FAILED: searched.filter((i) => i.status === 'FAILED').length,
+      SCHEDULED: searched.filter((i) => i.status === 'SCHEDULED').length,
+      OVERDUE: searched.filter((i) => i.status === 'OVERDUE').length,
+      actionNeeded: searched.filter(
+        (i) => i.status === 'RETURNED' || i.status === 'NOT_STARTED',
+      ).length,
+    };
+
+    const statusFilter = query.status && query.status !== 'ALL' ? query.status : null;
+    const filtered = statusFilter
+      ? searched.filter((i) => i.status === statusFilter)
+      : searched;
+
+    const { items, pagination } = paginateArray(filtered, query, { defaultPageSize: 12 });
+    return { items, pagination, counts };
+  }
+
+  private ancestorIds(
+    orgUnitId: string | null,
+    unitsById: Map<string, { id: string; parentId: string | null }>,
+  ) {
+    const ids: string[] = [];
+    const visited = new Set<string>();
+    let current = orgUnitId ? unitsById.get(orgUnitId) : undefined;
+    while (current && !visited.has(current.id)) {
+      visited.add(current.id);
+      ids.push(current.id);
+      current = current.parentId ? unitsById.get(current.parentId) : undefined;
+    }
+    return ids;
+  }
+
+  private stringIds(value: unknown) {
+    return Array.isArray(value)
+      ? value.filter((id): id is string => typeof id === 'string')
+      : [];
+  }
+}

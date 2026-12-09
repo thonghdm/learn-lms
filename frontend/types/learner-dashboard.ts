@@ -155,6 +155,81 @@ export interface LearnerCertificatesResponse {
   };
 }
 
+export interface LearnerAssessmentRow {
+  id: string;
+  title: string;
+  courseId: string | null;
+  courseTitle: string | null;
+  placement: string | null;
+  status: 'NOT_STARTED' | 'SCHEDULED' | 'PASSED' | 'FAILED' | 'OVERDUE';
+  overdue: boolean;
+  canTake: boolean;
+  allowRetake: boolean;
+  attemptCount: number;
+  questionCount: number;
+  timeLimitMinutes: number | null;
+  availableFrom: string | null;
+  dueAt: string | null;
+  bestScore: number | null;
+  passScore: number;
+  graded: boolean;
+}
+
+export interface LearnerAssessmentsResponse {
+  items: LearnerAssessmentRow[];
+  pagination: PaginationMeta;
+  counts: {
+    ALL: number;
+    NOT_STARTED: number;
+    SCHEDULED: number;
+    PASSED: number;
+    FAILED: number;
+    OVERDUE: number;
+  };
+}
+
+export interface LearnerHomeworkRow {
+  assignmentId: string;
+  courseId: string;
+  courseTitle: string;
+  lessonId: string | null;
+  lessonTitle: string | null;
+  title: string;
+  status:
+    | 'NOT_STARTED'
+    | 'SUBMITTED'
+    | 'RETURNED'
+    | 'APPROVED'
+    | 'FAILED'
+    | 'SCHEDULED'
+    | 'OVERDUE';
+  overdue: boolean;
+  canSubmit: boolean;
+  requiredForCompletion: boolean;
+  attemptCount: number;
+  maxAttempts: number | null;
+  availableFrom: string | null;
+  dueAt: string | null;
+  resubmitDueAt: string | null;
+  reviewNote: string | null;
+}
+
+export interface LearnerHomeworkResponse {
+  items: LearnerHomeworkRow[];
+  pagination: PaginationMeta;
+  counts: {
+    ALL: number;
+    NOT_STARTED: number;
+    RETURNED: number;
+    SUBMITTED: number;
+    APPROVED: number;
+    FAILED: number;
+    SCHEDULED: number;
+    OVERDUE: number;
+    actionNeeded: number;
+  };
+}
+
 export type CourseEnrollmentMode = 'PUBLIC' | 'ASSIGNED_ONLY' | 'APPROVAL_REQUIRED';
 export type EnrollmentRequestStatus = 'PENDING' | 'APPROVED' | 'REJECTED';
 

@@ -23,11 +23,16 @@ import {
   LearnerCertificatesService,
   type UploadedCertFile,
 } from './learner-certificates.service';
+import { LearnerWorkService } from './learner-work.service';
 import { CatalogQueryDto, MyCoursesQueryDto, NotificationsQueryDto } from './learner-catalog.dto';
 import {
   CertificatesQueryDto,
   CreateExternalCertificateDto,
 } from './learner-certificates.dto';
+import {
+  LearnerAssessmentsQueryDto,
+  LearnerHomeworkQueryDto,
+} from './learner-work.dto';
 
 @Controller('learner')
 export class LearnerDashboardController {
@@ -35,6 +40,7 @@ export class LearnerDashboardController {
     private readonly dashboard: LearnerDashboardService,
     private readonly catalog: LearnerCatalogService,
     private readonly certificates: LearnerCertificatesService,
+    private readonly work: LearnerWorkService,
   ) {}
 
   @UseGuards(OptionalJwtAuthGuard)
@@ -150,5 +156,23 @@ export class LearnerDashboardController {
     @Param('id') certificateId: string,
   ) {
     return this.certificates.removeExternal(request.user.id, certificateId);
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Get('assessments')
+  listAssessments(
+    @Req() request: { user: { id: string } },
+    @Query() query: LearnerAssessmentsQueryDto,
+  ) {
+    return this.work.listAssessments(request.user.id, query);
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Get('homework')
+  listHomework(
+    @Req() request: { user: { id: string } },
+    @Query() query: LearnerHomeworkQueryDto,
+  ) {
+    return this.work.listHomework(request.user.id, query);
   }
 }

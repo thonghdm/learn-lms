@@ -1,9 +1,11 @@
 import axios from 'axios';
 import { getSession, signOut } from 'next-auth/react';
 import type {
+  LearnerAssessmentsResponse,
   LearnerCatalogResponse,
   LearnerCertificatesResponse,
   LearnerDashboard,
+  LearnerHomeworkResponse,
   LearnerMyCoursesResponse,
   LearnerNotificationsResponse,
   LearnerProgramDetail,
@@ -291,6 +293,39 @@ export const deleteExternalCertificate = async (certificateId: string) => {
   const response = await api.delete<{ deleted: boolean }>(
     `/learner/certificates/${certificateId}`,
   );
+  return response.data;
+};
+
+export const fetchLearnerAssessments = async (params?: {
+  status?: 'ALL' | 'NOT_STARTED' | 'SCHEDULED' | 'PASSED' | 'FAILED' | 'OVERDUE';
+  q?: string;
+  page?: number;
+  pageSize?: number;
+}) => {
+  const response = await api.get<LearnerAssessmentsResponse>(
+    '/learner/assessments',
+    { params },
+  );
+  return response.data;
+};
+
+export const fetchLearnerHomework = async (params?: {
+  status?:
+    | 'ALL'
+    | 'NOT_STARTED'
+    | 'SUBMITTED'
+    | 'RETURNED'
+    | 'APPROVED'
+    | 'FAILED'
+    | 'SCHEDULED'
+    | 'OVERDUE';
+  q?: string;
+  page?: number;
+  pageSize?: number;
+}) => {
+  const response = await api.get<LearnerHomeworkResponse>('/learner/homework', {
+    params,
+  });
   return response.data;
 };
 
