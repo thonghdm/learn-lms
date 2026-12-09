@@ -256,6 +256,20 @@ export const en: Messages = {
     videoThresholdLabel: "Video completion threshold",
     videoThresholdHint:
       "Applies only to chapters with video; the chapter auto-completes once watch progress reaches this percentage. Leave blank for 100% (must finish).",
+    videoUrlLabel: "Embedded video URL (YouTube / Vimeo)",
+    videoUrlPlaceholder: "https://www.youtube.com/watch?v=...",
+    videoUrlHint:
+      "Optional if you are not picking an uploaded video from the media library.",
+    videoDurationLabel: "Video duration (mm:ss)",
+    videoDurationPlaceholder: "e.g. 05:30",
+    videoDurationHint:
+      "Auto-detected from uploaded video metadata when available; enter manually in mm:ss for embedded videos (max 1440:00). Leave blank to fall back to minimum reading time.",
+    videoDurationAutoDetecting: "Reading video duration metadata...",
+    videoDurationAutoDetected: "Duration auto-filled from uploaded video.",
+    videoDurationInvalidFormat:
+      "Enter duration in mm:ss format (e.g. 05:30).",
+    videoDurationOutOfRange:
+      "Video duration must be greater than 00:00 and at most 1440:00 (24 hours).",
     keyTerms: "Key terms",
     keyTermsEnterHint:
       "Tip: press Enter on the last row to quickly add the next row",

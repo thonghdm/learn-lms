@@ -194,7 +194,9 @@ export default class ProgressService {
 
   /**
    * Completion rule: video lessons need `videoCompletionPercent` of the video
-   * actually watched; reading lessons need `minReadMinutes` of study time.
+   * actually watched (preferring DB `videoDurationSeconds`, falling back to
+   * client duration with `minReadMinutes` floor when DB is null); reading
+   * lessons need `minReadMinutes` of study time.
    */
   private async assertLessonConditions(
     tx: Prisma.TransactionClient,
@@ -203,6 +205,7 @@ export default class ProgressService {
       primaryMediaId: string | null;
       minReadMinutes: number;
       videoCompletionPercent: number;
+      videoDurationSeconds: number | null;
     },
     dto: UpdateVideoProgressDto,
     watchedSeconds: number,
@@ -216,16 +219,27 @@ export default class ProgressService {
       hasVideo = Boolean(asset?.mimeType.startsWith('video/'));
     }
 
-    const duration = dto.videoDurationSeconds ?? 0;
     const minReadSeconds = Math.max(0, lesson.minReadMinutes) * 60;
-    const videoRequiredSeconds =
-      hasVideo && duration > 0
-        ? Math.ceil((duration * lesson.videoCompletionPercent) / 100)
-        : 0;
-    const requiredSeconds =
-      hasVideo && duration > 0
-        ? Math.max(videoRequiredSeconds, minReadSeconds)
-        : minReadSeconds;
+    const dbDuration =
+      lesson.videoDurationSeconds !== null && lesson.videoDurationSeconds > 0
+        ? lesson.videoDurationSeconds
+        : null;
+
+    let requiredSeconds: number;
+    if (!hasVideo) {
+      requiredSeconds = minReadSeconds;
+    } else if (dbDuration !== null) {
+      requiredSeconds = Math.ceil(
+        (dbDuration * lesson.videoCompletionPercent) / 100,
+      );
+    } else {
+      const clientDuration = dto.videoDurationSeconds ?? 0;
+      const videoRequiredSeconds =
+        clientDuration > 0
+          ? Math.ceil((clientDuration * lesson.videoCompletionPercent) / 100)
+          : 0;
+      requiredSeconds = Math.max(videoRequiredSeconds, minReadSeconds);
+    }
 
     if (watchedSeconds < requiredSeconds) {
       throw new BadRequestException({
@@ -351,6 +365,7 @@ export default class ProgressService {
           courseId: true,
           minReadMinutes: true,
           videoCompletionPercent: true,
+          videoDurationSeconds: true,
         },
       }),
       this.prisma.videoProgress.findMany({

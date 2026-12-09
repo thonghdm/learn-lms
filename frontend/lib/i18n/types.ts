@@ -950,6 +950,16 @@ export interface CourseBuilderMessages {
   minReadSummary: (hours: number, minutes: number) => string;
   videoThresholdLabel: string;
   videoThresholdHint: string;
+  videoUrlLabel: string;
+  videoUrlPlaceholder: string;
+  videoUrlHint: string;
+  videoDurationLabel: string;
+  videoDurationPlaceholder: string;
+  videoDurationHint: string;
+  videoDurationAutoDetecting: string;
+  videoDurationAutoDetected: string;
+  videoDurationInvalidFormat: string;
+  videoDurationOutOfRange: string;
   keyTerms: string;
   keyTermsEnterHint: string;
   termRequiredHint: string;

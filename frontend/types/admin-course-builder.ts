@@ -32,6 +32,7 @@ export interface Chapter extends AdminCourseLessonSummary {
   content: string | null;
   minReadMinutes: number;
   videoCompletionPercent: number;
+  videoDurationSeconds: number | null;
   glossaryJson: GlossaryEntry[];
   primaryMediaId: string | null;
   attachmentMediaIds: string[];
@@ -77,8 +78,10 @@ export interface ChapterPayload {
   title: string;
   description: string;
   content: string;
+  videoUrl: string;
   minReadMinutes: number;
   videoCompletionPercent: number;
+  videoDurationSeconds: number | null;
   glossaryJson: GlossaryEntry[];
   primaryMediaId: string | null;
   attachmentMediaIds: string[];

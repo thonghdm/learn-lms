@@ -22,7 +22,8 @@ import { ChapterEditor } from "./ChapterEditor";
 
 function chapterTypeKey(chapter: Chapter): "article" | "video" | "pdf" | "audio" {
   const mime = chapter.primaryMedia?.mimeType ?? "";
-  if (mime.startsWith("video/")) return "video";
+  if (mime.startsWith("video/") || Boolean(chapter.videoUrl?.trim()))
+    return "video";
   if (mime === "application/pdf") return "pdf";
   if (mime.startsWith("audio/")) return "audio";
   return "article";

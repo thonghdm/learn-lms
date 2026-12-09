@@ -18,6 +18,8 @@ import {
   ValidateNested,
 } from 'class-validator';
 import { AssessmentPlacement } from '@prisma/client';
+
+export const MAX_VIDEO_DURATION_SECONDS = 86_400;
 export class OrderedIdsDto {
   @IsArray()
   @ArrayUnique()
@@ -59,9 +61,10 @@ export class CreateChapterDto {
   @ValidateIf((_object, value) => value !== undefined)
   @IsString()
   content?: string;
-  @ValidateIf((_object, value) => value !== undefined)
+  @ValidateIf((_object, value) => value !== undefined && value !== null)
   @IsString()
-  videoUrl?: string;
+  @MaxLength(2000)
+  videoUrl?: string | null;
   @ValidateIf((_object, value) => value !== undefined)
   @IsInt()
   @Min(0)
@@ -75,6 +78,11 @@ export class CreateChapterDto {
   @Min(0)
   @Max(100)
   videoCompletionPercent?: number;
+  @ValidateIf((_object, value) => value !== undefined && value !== null)
+  @IsInt()
+  @Min(1)
+  @Max(MAX_VIDEO_DURATION_SECONDS)
+  videoDurationSeconds?: number | null;
   @ValidateIf((_object, value) => value !== undefined)
   @IsArray()
   @ArrayMaxSize(1000)

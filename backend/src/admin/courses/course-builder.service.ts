@@ -122,6 +122,9 @@ export class CourseBuilderService {
       return db.lesson.create({
         data: {
           ...dto,
+          ...(dto.videoUrl !== undefined
+            ? { videoUrl: dto.videoUrl?.trim() || null }
+            : {}),
           glossaryJson:
             dto.glossaryJson === undefined ? undefined : json(dto.glossaryJson),
           courseId: id,
@@ -144,6 +147,9 @@ export class CourseBuilderService {
         where: { id: chapterId },
         data: {
           ...dto,
+          ...(dto.videoUrl !== undefined
+            ? { videoUrl: dto.videoUrl?.trim() || null }
+            : {}),
           glossaryJson:
             dto.glossaryJson === undefined ? undefined : json(dto.glossaryJson),
           contentHash: hash,

@@ -257,6 +257,20 @@ export const vi: Messages = {
     videoThresholdLabel: "Ngưỡng hoàn thành video",
     videoThresholdHint:
       "Chỉ áp dụng cho chương có video; chương tự động hoàn thành khi tiến độ xem đạt phần trăm này. Để trống mặc định 100% (phải xem hết).",
+    videoUrlLabel: "Liên kết video nhúng (YouTube / Vimeo)",
+    videoUrlPlaceholder: "https://www.youtube.com/watch?v=...",
+    videoUrlHint:
+      "Tùy chọn nếu bạn không tải video trực tiếp từ thư viện media.",
+    videoDurationLabel: "Thời lượng video (mm:ss)",
+    videoDurationPlaceholder: "Ví dụ: 05:30",
+    videoDurationHint:
+      "Tự động đọc từ video tải lên nếu có; với video nhúng vui lòng nhập tay theo định dạng mm:ss (tối đa 1440:00). Để trống sẽ dùng thời gian đọc tối thiểu làm dự phòng.",
+    videoDurationAutoDetecting: "Đang đọc thời lượng từ video...",
+    videoDurationAutoDetected: "Đã tự động điền thời lượng từ tệp video.",
+    videoDurationInvalidFormat:
+      "Vui lòng nhập thời lượng theo định dạng mm:ss (ví dụ: 05:30).",
+    videoDurationOutOfRange:
+      "Thời lượng video phải lớn hơn 00:00 và không vượt quá 1440:00 (24 giờ).",
     keyTerms: "Thuật ngữ chính",
     keyTermsEnterHint:
       "Mẹo: nhấn Enter ở hàng cuối để thêm nhanh hàng tiếp theo",

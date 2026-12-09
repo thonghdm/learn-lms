@@ -93,8 +93,11 @@ export interface Lesson {
   description?: string | null;
   content?: string | null;
   videoUrl?: string | null;
+  hasVideo?: boolean;
+  locked?: boolean;
   minReadMinutes?: number;
   videoCompletionPercent?: number;
+  videoDurationSeconds?: number | null;
   glossaryJson?: LessonGlossaryItem[] | unknown;
   primaryMediaId?: string | null;
   primaryMedia?: LessonMediaAsset | null;

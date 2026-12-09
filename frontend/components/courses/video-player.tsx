@@ -156,6 +156,12 @@ export default function VideoPlayer({ courseId, lessonId }: VideoPlayerProps) {
       (hasPrimaryVideoAsset && primaryMedia ? primaryMedia.url : null)
     : null;
   const hasVideoLesson = Boolean(effectiveVideoUrl);
+  const dbVideoDuration =
+    currentLesson?.videoDurationSeconds &&
+    currentLesson.videoDurationSeconds > 0
+      ? currentLesson.videoDurationSeconds
+      : null;
+  const effectiveVideoDuration = dbVideoDuration ?? videoDuration;
 
   // Study time: video/audio lessons count while playing; reading/PDF lessons while the tab is visible.
   const studySeconds = useStudyClock(
@@ -297,8 +303,8 @@ export default function VideoPlayer({ courseId, lessonId }: VideoPlayerProps) {
           courseId: courseId,
           completed: true,
           watchTime: totalRef.current,
-          ...(hasVideoLesson && videoDuration
-            ? { videoDurationSeconds: Math.floor(videoDuration) }
+          ...(hasVideoLesson && effectiveVideoDuration
+            ? { videoDurationSeconds: Math.floor(effectiveVideoDuration) }
             : {}),
         },
         token,
@@ -351,7 +357,7 @@ export default function VideoPlayer({ courseId, lessonId }: VideoPlayerProps) {
     d.progressFailed,
     hasVideoLesson,
     token,
-    videoDuration,
+    effectiveVideoDuration,
   ]);
 
   // Track scrolling to the end of reading content (required for text-only lessons)
@@ -401,15 +407,18 @@ export default function VideoPlayer({ courseId, lessonId }: VideoPlayerProps) {
       currentLesson.completed ||
       currentHasUnmetRequiredQuiz ||
       currentHasUnmetRequiredHw ||
-      !videoDuration ||
-      videoDuration <= 0 ||
+      !effectiveVideoDuration ||
+      effectiveVideoDuration <= 0 ||
       autoCompletedRef.current ||
       isMarkingComplete
     ) {
       return;
     }
     const pct = currentLesson.videoCompletionPercent ?? 100;
-    const required = Math.ceil((videoDuration * pct) / 100);
+    const videoReq = Math.ceil((effectiveVideoDuration * pct) / 100);
+    const required = dbVideoDuration
+      ? videoReq
+      : Math.max(videoReq, (currentLesson.minReadMinutes ?? 0) * 60);
     if (totalSeconds >= required) {
       autoCompletedRef.current = true;
       const timer = window.setTimeout(() => void markAsCompleted(), 0);
@@ -420,11 +429,12 @@ export default function VideoPlayer({ courseId, lessonId }: VideoPlayerProps) {
     currentHasUnmetRequiredHw,
     currentHasUnmetRequiredQuiz,
     currentLesson,
+    dbVideoDuration,
+    effectiveVideoDuration,
     hasVideoLesson,
     isMarkingComplete,
     markAsCompleted,
     totalSeconds,
-    videoDuration,
   ]);
 
   if (isLoading) {
@@ -558,10 +568,15 @@ export default function VideoPlayer({ courseId, lessonId }: VideoPlayerProps) {
   const percentRequired = currentLesson.videoCompletionPercent ?? 100;
   const minutesRequired = currentLesson.minReadMinutes ?? 0;
   const rule: LessonRuleState = hasVideoLesson
-    ? videoDuration && videoDuration > 0
+    ? effectiveVideoDuration && effectiveVideoDuration > 0
       ? {
           kind: "video",
-          requiredSeconds: Math.ceil((videoDuration * percentRequired) / 100),
+          requiredSeconds: dbVideoDuration
+            ? Math.ceil((dbVideoDuration * percentRequired) / 100)
+            : Math.max(
+                Math.ceil((effectiveVideoDuration * percentRequired) / 100),
+                minutesRequired * 60,
+              ),
           watchedSeconds: totalSeconds,
           percent: percentRequired,
           minutes: minutesRequired,

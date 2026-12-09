@@ -219,6 +219,7 @@ model Lesson {
   description String?
   minReadMinutes Int @default(0)
   videoCompletionPercent Int @default(100)
+  videoDurationSeconds Int?
   glossaryJson Json @default("[]")
   primaryMediaId String?
   attachmentMediaIds Json @default("[]")

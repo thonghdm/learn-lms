@@ -246,6 +246,17 @@ export const zhTW: Messages = {
     videoThresholdLabel: "影片完成門檻",
     videoThresholdHint:
       "僅適用於含影片的章節；觀看進度達此百分比即自動完成。留空預設為 100%（須全部看完）。",
+    videoUrlLabel: "嵌入影片連結（YouTube / Vimeo）",
+    videoUrlPlaceholder: "https://www.youtube.com/watch?v=...",
+    videoUrlHint: "若未從媒體庫選擇已上傳的影片，可在此填寫外部影片網址。",
+    videoDurationLabel: "影片時長（mm:ss）",
+    videoDurationPlaceholder: "例如：05:30",
+    videoDurationHint:
+      "上傳影片將盡可能自動讀取中繼資料；嵌入影片請手動輸入 mm:ss（上限 1440:00）。留空時將改以最少閱讀時間作為保底。",
+    videoDurationAutoDetecting: "正在讀取影片時長...",
+    videoDurationAutoDetected: "已從上傳的影片自動填入時長。",
+    videoDurationInvalidFormat: "請依 mm:ss 格式輸入時長（例如：05:30）。",
+    videoDurationOutOfRange: "影片時長須大於 00:00 且不超過 1440:00（24 小時）。",
     keyTerms: "關鍵詞彙",
     keyTermsEnterHint: "提示：在最後一列按 Enter 可快速新增下一列",
     termRequiredHint: "已填寫定義的列必須同時輸入詞彙。",
