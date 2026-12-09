@@ -1,10 +1,188 @@
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
+import type { PrismaService } from '../prisma/prisma.service';
 
 const ACADEMIC_ORGANIZATION_ID = 'default-academic';
 
+type DbLike = Prisma.TransactionClient | PrismaService;
+
+export type CourseCompletionFailureReason =
+  | 'COURSE_NOT_FOUND'
+  | 'NOT_ENROLLED'
+  | 'INACTIVE_USER'
+  | 'LESSONS_INCOMPLETE'
+  | 'HOMEWORK_INCOMPLETE'
+  | 'ASSESSMENTS_INCOMPLETE';
+
+export interface CourseCompletionEvaluation {
+  eligible: boolean;
+  reason: CourseCompletionFailureReason | null;
+  completedLessons: number;
+  totalLessons: number;
+}
+
 @Injectable()
 export class CourseCompletionService {
+  async evaluateCourseCompletion(
+    db: DbLike,
+    userId: string,
+    courseId: string,
+  ): Promise<CourseCompletionEvaluation> {
+    const course = await db.course.findFirst({
+      where: {
+        id: courseId,
+        organizationId: ACADEMIC_ORGANIZATION_ID,
+        status: 'PUBLISHED',
+      },
+      select: {
+        id: true,
+        homeworkEnabled: true,
+      },
+    });
+    if (!course) {
+      return {
+        eligible: false,
+        reason: 'COURSE_NOT_FOUND',
+        completedLessons: 0,
+        totalLessons: 0,
+      };
+    }
+
+    const [enrollment, user] = await Promise.all([
+      db.enrollment.findUnique({
+        where: { userId_courseId: { userId, courseId } },
+        select: { status: true },
+      }),
+      db.user.findUnique({
+        where: { id: userId },
+        select: {
+          active: true,
+          memberships: {
+            where: {
+              organizationId: ACADEMIC_ORGANIZATION_ID,
+              active: true,
+            },
+            select: { id: true },
+            take: 1,
+          },
+        },
+      }),
+    ]);
+
+    if (!enrollment || enrollment.status !== 'active') {
+      return {
+        eligible: false,
+        reason: 'NOT_ENROLLED',
+        completedLessons: 0,
+        totalLessons: 0,
+      };
+    }
+
+    if (!user?.active || !user.memberships.length) {
+      return {
+        eligible: false,
+        reason: 'INACTIVE_USER',
+        completedLessons: 0,
+        totalLessons: 0,
+      };
+    }
+
+    const [totalLessons, completedLessons] = await Promise.all([
+      db.lesson.count({ where: { courseId } }),
+      db.videoProgress.count({
+        where: {
+          userId,
+          courseId,
+          completed: true,
+          lesson: { courseId },
+        },
+      }),
+    ]);
+
+    if (totalLessons === 0 || completedLessons < totalLessons) {
+      return {
+        eligible: false,
+        reason: 'LESSONS_INCOMPLETE',
+        completedLessons,
+        totalLessons,
+      };
+    }
+
+    if (course.homeworkEnabled) {
+      const requiredAssignments = await db.homeworkAssignment.findMany({
+        where: {
+          courseId,
+          status: 'PUBLISHED',
+          requiredForCompletion: true,
+        },
+        select: { id: true },
+      });
+      if (requiredAssignments.length) {
+        const approvedSubmissions = await db.homeworkSubmission.findMany({
+          where: {
+            userId,
+            assignmentId: { in: requiredAssignments.map(({ id }) => id) },
+            currentStatus: 'APPROVED',
+          },
+          select: { assignmentId: true },
+        });
+        if (
+          new Set(approvedSubmissions.map(({ assignmentId }) => assignmentId))
+            .size < requiredAssignments.length
+        ) {
+          return {
+            eligible: false,
+            reason: 'HOMEWORK_INCOMPLETE',
+            completedLessons,
+            totalLessons,
+          };
+        }
+      }
+    }
+
+    const requiredAssessmentLinks = await db.courseAssessmentLink.findMany({
+      where: {
+        courseId,
+        requiredForCompletion: true,
+        assessment: { status: 'PUBLISHED' },
+      },
+      select: { assessmentId: true },
+    });
+    if (requiredAssessmentLinks.length) {
+      const requiredAssessmentIds = [
+        ...new Set(
+          requiredAssessmentLinks.map(({ assessmentId }) => assessmentId),
+        ),
+      ];
+      const passedAttempts = await db.assessmentAttempt.findMany({
+        where: {
+          userId,
+          assessmentId: { in: requiredAssessmentIds },
+          passed: true,
+        },
+        select: { assessmentId: true },
+      });
+      if (
+        new Set(passedAttempts.map(({ assessmentId }) => assessmentId)).size <
+        requiredAssessmentIds.length
+      ) {
+        return {
+          eligible: false,
+          reason: 'ASSESSMENTS_INCOMPLETE',
+          completedLessons,
+          totalLessons,
+        };
+      }
+    }
+
+    return {
+      eligible: true,
+      reason: null,
+      completedLessons,
+      totalLessons,
+    };
+  }
+
   async reconcileEnrollment(
     tx: Prisma.TransactionClient,
     enrollmentId: string,

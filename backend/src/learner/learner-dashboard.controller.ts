@@ -5,6 +5,7 @@ import {
   Get,
   Param,
   Post,
+  Put,
   Query,
   Req,
   Res,
@@ -25,6 +26,8 @@ import {
   type UploadedCertFile,
 } from './learner-certificates.service';
 import { LearnerWorkService } from './learner-work.service';
+import { CourseReviewService } from './course-review.service';
+import { CourseSurveyService } from './course-survey.service';
 import { NotificationRealtimeService } from './notification-realtime.service';
 import { CatalogQueryDto, MyCoursesQueryDto, NotificationsQueryDto } from './learner-catalog.dto';
 import {
@@ -36,6 +39,10 @@ import {
   LearnerHomeworkQueryDto,
   SubmitAssessmentDto,
 } from './learner-work.dto';
+import {
+  UpsertCourseReviewDto,
+  UpsertCourseSurveyDto,
+} from './course-review.dto';
 
 @Controller('learner')
 export class LearnerDashboardController {
@@ -44,6 +51,8 @@ export class LearnerDashboardController {
     private readonly catalog: LearnerCatalogService,
     private readonly certificates: LearnerCertificatesService,
     private readonly work: LearnerWorkService,
+    private readonly reviews: CourseReviewService,
+    private readonly surveys: CourseSurveyService,
     private readonly realtime: NotificationRealtimeService,
   ) {}
 
@@ -213,5 +222,47 @@ export class LearnerDashboardController {
     @Query() query: LearnerHomeworkQueryDto,
   ) {
     return this.work.listHomework(request.user.id, query);
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Get('courses/:courseId/review')
+  getCourseReview(
+    @Req() request: { user: { id: string } },
+    @Param('courseId') courseId: string,
+  ) {
+    return this.reviews.getLearnerReviewState(request.user.id, courseId);
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Put('courses/:courseId/review')
+  upsertCourseReview(
+    @Req() request: { user: { id: string } },
+    @Param('courseId') courseId: string,
+    @Body() dto: UpsertCourseReviewDto,
+  ) {
+    return this.reviews.upsertLearnerReview(request.user.id, courseId, dto);
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Get('courses/:courseId/survey')
+  getCourseSurvey(
+    @Req() request: { user: { id: string } },
+    @Param('courseId') courseId: string,
+  ) {
+    return this.surveys.getLearnerSurveyState(request.user.id, courseId);
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Put('courses/:courseId/survey')
+  upsertCourseSurvey(
+    @Req() request: { user: { id: string } },
+    @Param('courseId') courseId: string,
+    @Body() dto: UpsertCourseSurveyDto,
+  ) {
+    return this.surveys.upsertLearnerSurveyResponse(
+      request.user.id,
+      courseId,
+      dto,
+    );
   }
 }

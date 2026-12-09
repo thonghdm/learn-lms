@@ -10,12 +10,14 @@ import {
   Award,
   BookOpen,
   CheckCircle2,
+  ClipboardList,
   Clock,
   ListVideo,
   Lock,
   MonitorSmartphone,
   PlayCircle,
   Sparkles,
+  Star,
   User,
   Users,
 } from "lucide-react";
@@ -30,10 +32,18 @@ import {
   enrollInCourse,
   checkEnrollmentStatus,
   fetchCourseById,
+  fetchLearnerCourseReview,
+  fetchLearnerCourseSurvey,
 } from "@/lib/api";
 import { useLocale } from "@/lib/i18n/use-locale";
 import { CourseCover } from "@/components/courses/course-cover";
 import { CourseHomeworkPanel } from "@/components/courses/CourseHomeworkPanel";
+import { CourseReviewDialog } from "@/components/courses/CourseReviewDialog";
+import { CourseSurveyDialog } from "@/components/courses/CourseSurveyDialog";
+import type {
+  LearnerCourseReviewState,
+  LearnerCourseSurveyState,
+} from "@/types/course-review";
 
 interface Lesson {
   id: string;
@@ -76,6 +86,12 @@ export default function CourseDetailContent({ course }: { course: Course }) {
   >(null);
   const [checkingEnrollment, setCheckingEnrollment] = useState(true);
   const [lessonsData, setLessonsData] = useState<Lesson[]>(course.lessons);
+  const [reviewState, setReviewState] =
+    useState<LearnerCourseReviewState | null>(null);
+  const [reviewDialogOpen, setReviewDialogOpen] = useState(false);
+  const [surveyState, setSurveyState] =
+    useState<LearnerCourseSurveyState | null>(null);
+  const [surveyDialogOpen, setSurveyDialogOpen] = useState(false);
   const { data: session, status } = useSession();
   const router = useRouter();
 
@@ -102,6 +118,16 @@ export default function CourseDetailContent({ course }: { course: Course }) {
               if (!cancelled && Array.isArray(fresh?.lessons)) {
                 setLessonsData(fresh.lessons);
               }
+            })
+            .catch(() => {});
+          void fetchLearnerCourseReview(course.id, session.user.accessToken)
+            .then((reviewData) => {
+              if (!cancelled) setReviewState(reviewData);
+            })
+            .catch(() => {});
+          void fetchLearnerCourseSurvey(course.id, session.user.accessToken)
+            .then((surveyData) => {
+              if (!cancelled) setSurveyState(surveyData);
             })
             .catch(() => {});
         }
@@ -480,24 +506,88 @@ export default function CourseDetailContent({ course }: { course: Course }) {
                 {checkingEnrollment ? (
                   <Skeleton className="h-11 w-full rounded-xl" />
                 ) : isEnrolled ? (
-                  continueLesson ? (
-                    <Button
-                      size="lg"
-                      className="h-11 w-full rounded-xl font-semibold shadow-xs"
-                      asChild
-                    >
-                      <Link
-                        href={`/courses/${course.id}/lessons/${continueLesson.id}`}
+                  <div className="space-y-2.5">
+                    {continueLesson ? (
+                      <Button
+                        size="lg"
+                        className="h-11 w-full rounded-xl font-semibold shadow-xs"
+                        asChild
                       >
-                        <PlayCircle aria-hidden="true" className="size-4" />
-                        {cd.continueLearning}
-                      </Link>
-                    </Button>
-                  ) : (
-                    <p className="text-center text-sm text-muted-foreground">
-                      {cd.lessonsSoonHint}
-                    </p>
-                  )
+                        <Link
+                          href={`/courses/${course.id}/lessons/${continueLesson.id}`}
+                        >
+                          <PlayCircle aria-hidden="true" className="size-4" />
+                          {cd.continueLearning}
+                        </Link>
+                      </Button>
+                    ) : (
+                      <p className="text-center text-sm text-muted-foreground">
+                        {cd.lessonsSoonHint}
+                      </p>
+                    )}
+                    {reviewState?.eligible ? (
+                      <Button
+                        type="button"
+                        size="lg"
+                        variant="outline"
+                        className="h-11 w-full justify-between rounded-xl border-amber-500/40 bg-amber-500/10 font-semibold text-amber-700 hover:bg-amber-500/15 dark:text-amber-300"
+                        onClick={() => setReviewDialogOpen(true)}
+                      >
+                        <span className="inline-flex items-center gap-2">
+                          <Star
+                            aria-hidden="true"
+                            className="size-4 text-amber-500"
+                            fill={reviewState.review ? "currentColor" : "none"}
+                          />
+                          <span>
+                            {reviewState.review
+                              ? t.courseReview.editReviewBtn
+                              : t.courseReview.rateCourseBtn}
+                          </span>
+                        </span>
+                        {reviewState.review ? (
+                          <Badge
+                            variant="outline"
+                            className="border-amber-500/40 bg-amber-500/15 text-[11px] font-bold text-amber-700 dark:text-amber-200"
+                          >
+                            {t.courseReview.ratedBadge(
+                              reviewState.review.rating,
+                            )}
+                          </Badge>
+                        ) : null}
+                      </Button>
+                    ) : null}
+                    {surveyState?.eligible ? (
+                      <Button
+                        type="button"
+                        size="lg"
+                        variant="outline"
+                        className="h-11 w-full justify-between rounded-xl border-indigo-500/40 bg-indigo-500/10 font-semibold text-indigo-700 hover:bg-indigo-500/15 dark:text-indigo-300"
+                        onClick={() => setSurveyDialogOpen(true)}
+                      >
+                        <span className="inline-flex items-center gap-2">
+                          <ClipboardList aria-hidden="true" className="size-4" />
+                          <span>
+                            {surveyState.response
+                              ? t.courseSurvey.editSurveyBtn
+                              : t.courseSurvey.takeSurveyBtn}
+                          </span>
+                        </span>
+                        <Badge
+                          variant="outline"
+                          className={
+                            surveyState.response
+                              ? "border-emerald-500/40 bg-emerald-500/15 text-[11px] font-semibold text-emerald-700 dark:text-emerald-300"
+                              : "border-indigo-500/40 bg-indigo-500/15 text-[11px] font-semibold text-indigo-700 dark:text-indigo-200"
+                          }
+                        >
+                          {surveyState.response
+                            ? t.courseSurvey.submittedBadge
+                            : t.courseSurvey.pendingBadge}
+                        </Badge>
+                      </Button>
+                    ) : null}
+                  </div>
                 ) : course.enrollmentMode === "ASSIGNED_ONLY" ? (
                   <div className="space-y-2 text-center">
                     <Button
@@ -547,10 +637,45 @@ export default function CourseDetailContent({ course }: { course: Course }) {
       </div>
 
       {isEnrolled && session ? (
-        <CourseHomeworkPanel
-          courseId={course.id}
-          token={session.user.accessToken}
-        />
+        <>
+          <CourseHomeworkPanel
+            courseId={course.id}
+            token={session.user.accessToken}
+          />
+          <CourseReviewDialog
+            open={reviewDialogOpen}
+            onOpenChange={setReviewDialogOpen}
+            courseId={course.id}
+            courseTitle={course.title}
+            token={session.user.accessToken}
+            reviewState={reviewState}
+            onSubmitted={(saved) =>
+              setReviewState((prev) =>
+                prev
+                  ? { ...prev, eligible: true, review: saved }
+                  : {
+                      eligible: true,
+                      courseCompleted: true,
+                      reason: null,
+                      review: saved,
+                    },
+              )
+            }
+          />
+          <CourseSurveyDialog
+            open={surveyDialogOpen}
+            onOpenChange={setSurveyDialogOpen}
+            courseId={course.id}
+            courseTitle={course.title}
+            token={session.user.accessToken}
+            surveyState={surveyState}
+            onSubmitted={(saved) =>
+              setSurveyState((prev) =>
+                prev ? { ...prev, response: saved } : prev,
+              )
+            }
+          />
+        </>
       ) : null}
     </div>
   );

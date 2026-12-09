@@ -53,7 +53,7 @@ export function CourseSettingsFields({
       : null,
   );
   const surveyTemplates = useAdminResource<SurveyTemplate[]>(
-    !creation ? "/admin/surveys/templates" : null,
+    "/admin/surveys/templates",
   );
 
   const [tagDraft, setTagDraft] = useState("");
@@ -232,45 +232,45 @@ export function CourseSettingsFields({
               </div>
             ) : null}
           </div>
-
-          <div className="space-y-2">
-            <p className="text-sm font-medium text-foreground">
-              {b.surveyTemplate}
-            </p>
-            {activeSurveyTemplates.length > 0 ? (
-              <div className="w-full sm:max-w-sm">
-                <EnterpriseSelect
-                  aria-label={b.surveyTemplate}
-                  value={value.surveyTemplateId ?? DEFAULT_TEMPLATE_VALUE}
-                  onValueChange={(v) =>
-                    set(
-                      "surveyTemplateId",
-                      v === DEFAULT_TEMPLATE_VALUE ? null : v,
-                    )
-                  }
-                  options={[
-                    {
-                      value: DEFAULT_TEMPLATE_VALUE,
-                      label: b.orgDefaultTemplate,
-                    },
-                    ...activeSurveyTemplates.map((tpl) => ({
-                      value: tpl.id,
-                      label: resolveMultiLang(tpl.nameI18n, locale),
-                    })),
-                  ]}
-                />
-              </div>
-            ) : (
-              <p className="text-xs leading-5 text-muted-foreground">
-                {b.surveyEmptyHint}
-              </p>
-            )}
-            <p className="text-xs leading-5 text-muted-foreground">
-              {b.surveyHint}
-            </p>
-          </div>
         </>
       ) : null}
+
+      <div className="space-y-2">
+        <p className="text-sm font-medium text-foreground">
+          {b.surveyTemplate}
+        </p>
+        {activeSurveyTemplates.length > 0 ? (
+          <div className="w-full sm:max-w-sm">
+            <EnterpriseSelect
+              aria-label={b.surveyTemplate}
+              value={value.surveyTemplateId ?? DEFAULT_TEMPLATE_VALUE}
+              onValueChange={(v) =>
+                set(
+                  "surveyTemplateId",
+                  v === DEFAULT_TEMPLATE_VALUE ? null : v,
+                )
+              }
+              options={[
+                {
+                  value: DEFAULT_TEMPLATE_VALUE,
+                  label: b.noSurveyTemplate,
+                },
+                ...activeSurveyTemplates.map((tpl) => ({
+                  value: tpl.id,
+                  label: resolveMultiLang(tpl.nameI18n, locale),
+                })),
+              ]}
+            />
+          </div>
+        ) : (
+          <p className="text-xs leading-5 text-muted-foreground">
+            {b.surveyEmptyHint}
+          </p>
+        )}
+        <p className="text-xs leading-5 text-muted-foreground">
+          {b.surveyHint}
+        </p>
+      </div>
 
       <div className="space-y-2.5">
         <Label htmlFor={`${id}-new-tag`}>{b.skillTags}</Label>

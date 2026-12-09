@@ -46,6 +46,8 @@ model User {
   aiUsageLogs AiUsageLog[]
   assessmentAttemptGrants AssessmentAttemptGrant[]
   grantedAssessmentAttempts AssessmentAttemptGrant[] @relation("AssessmentGrantActor")
+  courseReviews CourseReview[]
+  courseSurveyResponses CourseSurveyResponse[]
 }
 
 enum OrgUnitType {
@@ -212,6 +214,8 @@ model Course {
   assessmentLinks CourseAssessmentLink[]
   enrollments    Enrollment[]
   videoProgress  VideoProgress[]
+  reviews        CourseReview[]
+  surveyResponses CourseSurveyResponse[]
 
   @@index([organizationId, status, updatedAt])
 }
@@ -985,8 +989,48 @@ model SurveyTemplate {
  isDefault Boolean @default(false)
  status TemplateStatus @default(ACTIVE)
  questionsJson Json @default("[]")
+ reviews CourseReview[]
+ surveyResponses CourseSurveyResponse[]
  createdAt DateTime @default(now())
  updatedAt DateTime @updatedAt
+}
+
+model CourseReview {
+  id               String          @id @default(uuid())
+  courseId         String
+  course           Course          @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  userId           String
+  user             User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  rating           Int
+  comment          String?
+  anonymous        Boolean         @default(false)
+  surveyTemplateId String?
+  surveyTemplate   SurveyTemplate? @relation(fields: [surveyTemplateId], references: [id], onDelete: SetNull)
+  answersJson      Json            @default("[]")
+  createdAt        DateTime        @default(now())
+  updatedAt        DateTime        @updatedAt
+
+  @@unique([userId, courseId])
+  @@index([courseId, createdAt])
+  @@index([courseId, rating])
+}
+
+model CourseSurveyResponse {
+  id               String         @id @default(uuid())
+  courseId         String
+  course           Course         @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  userId           String
+  user             User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  surveyTemplateId String
+  surveyTemplate   SurveyTemplate @relation(fields: [surveyTemplateId], references: [id], onDelete: Cascade)
+  anonymous        Boolean        @default(false)
+  answersJson      Json           @default("[]")
+  createdAt        DateTime       @default(now())
+  updatedAt        DateTime       @updatedAt
+
+  @@unique([userId, courseId])
+  @@index([courseId, createdAt])
+  @@index([surveyTemplateId])
 }
 model Announcement {
  id String @id @default(uuid())

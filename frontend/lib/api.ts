@@ -12,6 +12,14 @@ import type {
   LearnerNotificationsResponse,
   LearnerProgramDetail,
 } from "@/types/learner-dashboard";
+import type {
+  CourseReviewRecord,
+  CourseSurveyResponseRecord,
+  LearnerCourseReviewState,
+  LearnerCourseSurveyState,
+  UpsertCourseReviewPayload,
+  UpsertCourseSurveyPayload,
+} from "@/types/course-review";
 
 let signingOutOn401 = false;
 
@@ -589,6 +597,58 @@ export const fetchLearnerAssessmentAttemptReview = async (
 ): Promise<LearnerAssessmentSubmitResult> => {
   const response = await api.get<LearnerAssessmentSubmitResult>(
     `/learner/assessments/${encodeURIComponent(assessmentId)}/attempts/${encodeURIComponent(attemptId)}`,
+  );
+  return response.data;
+};
+
+export const fetchLearnerCourseReview = async (
+  courseId: string,
+  token?: string,
+): Promise<LearnerCourseReviewState> => {
+  if (token) setAuthToken(token);
+  const response = await api.get<LearnerCourseReviewState>(
+    `/learner/courses/${encodeURIComponent(courseId)}/review`,
+    token ? { headers: { Authorization: `Bearer ${token}` } } : undefined,
+  );
+  return response.data;
+};
+
+export const submitLearnerCourseReview = async (
+  courseId: string,
+  data: UpsertCourseReviewPayload,
+  token?: string,
+): Promise<CourseReviewRecord> => {
+  if (token) setAuthToken(token);
+  const response = await api.put<CourseReviewRecord>(
+    `/learner/courses/${encodeURIComponent(courseId)}/review`,
+    data,
+    token ? { headers: { Authorization: `Bearer ${token}` } } : undefined,
+  );
+  return response.data;
+};
+
+export const fetchLearnerCourseSurvey = async (
+  courseId: string,
+  token?: string,
+): Promise<LearnerCourseSurveyState> => {
+  if (token) setAuthToken(token);
+  const response = await api.get<LearnerCourseSurveyState>(
+    `/learner/courses/${encodeURIComponent(courseId)}/survey`,
+    token ? { headers: { Authorization: `Bearer ${token}` } } : undefined,
+  );
+  return response.data;
+};
+
+export const submitLearnerCourseSurvey = async (
+  courseId: string,
+  data: UpsertCourseSurveyPayload,
+  token?: string,
+): Promise<CourseSurveyResponseRecord> => {
+  if (token) setAuthToken(token);
+  const response = await api.put<CourseSurveyResponseRecord>(
+    `/learner/courses/${encodeURIComponent(courseId)}/survey`,
+    data,
+    token ? { headers: { Authorization: `Bearer ${token}` } } : undefined,
   );
   return response.data;
 };

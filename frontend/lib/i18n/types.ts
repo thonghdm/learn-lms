@@ -679,6 +679,8 @@ export interface Messages {
   courseBuilder: CourseBuilderMessages;
   courseDetail: CourseDetailMessages;
   courseHomework: CourseHomeworkMessages;
+  courseReview: CourseReviewMessages;
+  courseSurvey: CourseSurveyMessages;
   tags: TagsMessages;
   media: MediaMessages;
   orgUnits: OrgUnitsMessages;
@@ -890,6 +892,7 @@ export interface CourseBuilderMessages {
   certificateOn: string;
   certificateOff: string;
   orgDefaultTemplate: string;
+  noSurveyTemplate: string;
   surveyEmptyHint: string;
   surveyHint: string;
   skillTags: string;
@@ -900,6 +903,8 @@ export interface CourseBuilderMessages {
   sessions: string;
   assessments: string;
   homework: string;
+  reviews: string;
+  surveys: string;
   aiUsage: string;
   autoCertificate: string;
   certificateTemplate: string;
@@ -3325,5 +3330,105 @@ export interface AnnouncementsAdminMessages {
     saveScheduled: string;
     publishNow: string;
     publishing: string;
+  };
+}
+
+export interface CourseReviewMessages {
+  rateCourseBtn: string;
+  editReviewBtn: string;
+  ratedBadge: (rating: number) => string;
+  completedBadge: string;
+  dialogTitle: string;
+  dialogEditTitle: string;
+  dialogSubtitle: string;
+  ratingLabel: string;
+  ratingRequired: string;
+  starLabel: (stars: number) => string;
+  ratingWords: [string, string, string, string, string];
+  commentLabel: string;
+  commentPlaceholder: string;
+  charCount: (current: number, max: number) => string;
+  anonymousLabel: string;
+  anonymousHint: string;
+  anonymousOnBadge: string;
+  anonymousOffBadge: string;
+  laterBtn: string;
+  submitBtn: string;
+  updateBtn: string;
+  submittingBtn: string;
+  saveSuccess: string;
+  updateSuccess: string;
+  saveError: string;
+  notCompletedError: string;
+  admin: {
+    tabTitle: string;
+    tabSubtitle: string;
+    averageRating: string;
+    totalReviews: string;
+    anonymousReviews: string;
+    distributionTitle: string;
+    starRowLabel: (stars: number) => string;
+    filterByStar: (stars: number) => string;
+    clearFilter: string;
+    reviewsCount: (count: number) => string;
+    emptyTitle: string;
+    emptyDescription: string;
+    emptyFilteredDescription: string;
+    anonymousBadge: string;
+    publicBadge: string;
+    anonymousReviewer: string;
+    noComment: string;
+    paginationAriaLabel: string;
+  };
+}
+
+export interface CourseSurveyMessages {
+  takeSurveyBtn: string;
+  editSurveyBtn: string;
+  submittedBadge: string;
+  pendingBadge: string;
+  dialogTitle: string;
+  dialogEditTitle: string;
+  dialogSubtitle: string;
+  requiredBadge: string;
+  optionalBadge: string;
+  requiredError: string;
+  answerPlaceholder: string;
+  optionsUnavailable: string;
+  starLabel: (stars: number) => string;
+  scaleLabel: (score: number) => string;
+  anonymousLabel: string;
+  anonymousHint: string;
+  anonymousOnBadge: string;
+  anonymousOffBadge: string;
+  closeBtn: string;
+  submitBtn: string;
+  updateBtn: string;
+  submittingBtn: string;
+  saveSuccess: string;
+  updateSuccess: string;
+  saveError: string;
+  notAttachedError: string;
+  admin: {
+    tabTitle: string;
+    tabSubtitle: string;
+    attachedTemplateLabel: string;
+    notAttachedBadge: string;
+    notAttachedTitle: string;
+    notAttachedDescription: string;
+    totalResponses: string;
+    anonymousResponses: string;
+    questionCountLabel: (count: number) => string;
+    questionSummaryTitle: string;
+    responsesListTitle: string;
+    responsesCount: (count: number) => string;
+    averageScoreLabel: (avg: string, max: number) => string;
+    answeredCountLabel: (count: number) => string;
+    emptyResponsesTitle: string;
+    emptyResponsesDescription: string;
+    anonymousBadge: string;
+    publicBadge: string;
+    anonymousRespondent: string;
+    paginationAriaLabel: string;
   };
 }

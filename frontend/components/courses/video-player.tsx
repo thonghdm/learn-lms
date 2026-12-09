@@ -33,6 +33,7 @@ import {
   ChevronRight,
   Circle,
   ClipboardCheck,
+  ClipboardList,
   Clock,
   FilePenLine,
   FileQuestion,
@@ -42,12 +43,15 @@ import {
   Paperclip,
   PlayCircle,
   ShieldCheck,
+  Star,
   Timer,
   VideoOff,
 } from "lucide-react";
 import {
   fetchCourseById,
   fetchCourseHomework,
+  fetchLearnerCourseReview,
+  fetchLearnerCourseSurvey,
   getCourseVideosProgress,
   updateVideoProgress,
   checkEnrollmentStatus,
@@ -59,6 +63,12 @@ import {
   LessonWithProgress,
 } from "@/types";
 import type { CourseHomeworkResponse } from "@/types/course-homework";
+import type {
+  LearnerCourseReviewState,
+  LearnerCourseSurveyState,
+} from "@/types/course-review";
+import { CourseReviewDialog } from "@/components/courses/CourseReviewDialog";
+import { CourseSurveyDialog } from "@/components/courses/CourseSurveyDialog";
 import { useLocale } from "@/lib/i18n/use-locale";
 import { useSiteSettings } from "@/lib/site-settings-context";
 import { useAdminResource } from "@/hooks/useAdminResource";
@@ -141,6 +151,12 @@ export default function VideoPlayer({ courseId, lessonId }: VideoPlayerProps) {
   const [pendingTargetLessonId, setPendingTargetLessonId] = useState<
     string | null
   >(null);
+  const [reviewState, setReviewState] =
+    useState<LearnerCourseReviewState | null>(null);
+  const [reviewDialogOpen, setReviewDialogOpen] = useState(false);
+  const [surveyState, setSurveyState] =
+    useState<LearnerCourseSurveyState | null>(null);
+  const [surveyDialogOpen, setSurveyDialogOpen] = useState(false);
   const contentEndRef = useRef<HTMLDivElement | null>(null);
   const autoCompletedRef = useRef(false);
 
@@ -233,11 +249,14 @@ export default function VideoPlayer({ courseId, lessonId }: VideoPlayerProps) {
         return;
       }
 
-      const [courseData, progressData, homeworkData] = await Promise.all([
-        fetchCourseById(courseId, token),
-        getCourseVideosProgress(courseId, token),
-        fetchCourseHomework(courseId, token).catch(() => null),
-      ]);
+      const [courseData, progressData, homeworkData, reviewData, surveyData] =
+        await Promise.all([
+          fetchCourseById(courseId, token),
+          getCourseVideosProgress(courseId, token),
+          fetchCourseHomework(courseId, token).catch(() => null),
+          fetchLearnerCourseReview(courseId, token).catch(() => null),
+          fetchLearnerCourseSurvey(courseId, token).catch(() => null),
+        ]);
 
       const lessonsWithProgress = courseData.lessons.map((lesson: Lesson) => {
         const progressLesson = progressData.lessons.find(
@@ -261,6 +280,8 @@ export default function VideoPlayer({ courseId, lessonId }: VideoPlayerProps) {
       });
       setOverallProgress(progressData.overallProgress);
       setHomework(homeworkData as CourseHomeworkResponse | null);
+      setReviewState(reviewData);
+      setSurveyState(surveyData);
       setPassedAssessmentIds(
         new Set<string>(
           Array.isArray(progressData.passedAssessmentIds)
@@ -291,74 +312,108 @@ export default function VideoPlayer({ courseId, lessonId }: VideoPlayerProps) {
     void Promise.resolve().then(loadCourseData);
   }, [status, session, loadCourseData, router]);
 
-  const markAsCompleted = useCallback(async () => {
-    if (!currentLesson || !token) return;
-
-    try {
-      setIsMarkingComplete(true);
-
-      await updateVideoProgress(
-        {
-          lessonId: currentLesson.id,
-          courseId: courseId,
-          completed: true,
-          watchTime: totalRef.current,
-          ...(hasVideoLesson && effectiveVideoDuration
-            ? { videoDurationSeconds: Math.floor(effectiveVideoDuration) }
-            : {}),
-        },
-        token,
-      );
-
-      setCurrentLesson((lesson) =>
-        lesson ? { ...lesson, completed: true } : lesson,
-      );
-      const refreshed = await getCourseVideosProgress(courseId, token).catch(
-        () => null,
-      );
-      setCourse((prev) =>
-        prev
-          ? {
-              ...prev,
-              lessons: prev.lessons.map((l) =>
-                l.id === currentLesson.id ? { ...l, completed: true } : l,
-              ),
-            }
-          : prev,
-      );
-      if (refreshed) setOverallProgress(refreshed.overallProgress);
-      toast.success(d.lessonSaved);
+  const maybeAutoOpenReview = useCallback(
+    (state: LearnerCourseReviewState | null) => {
+      if (!state?.eligible || state.review) return false;
+      try {
+        const key = `course-review-prompted:${courseId}`;
+        if (window.sessionStorage.getItem(key)) return false;
+        window.sessionStorage.setItem(key, "1");
+      } catch {
+        // Ignore sessionStorage errors in restricted browsing contexts.
+      }
+      setReviewDialogOpen(true);
       return true;
-    } catch (error) {
-      console.error("Error marking lesson as completed:", error);
-      const code = (
-        error as { response?: { data?: { code?: string } } } | undefined
-      )?.response?.data?.code;
-      toast.error(
-        code === "ASSESSMENT_REQUIRED_NOT_PASSED"
-          ? d.assessmentRequiredToast
-          : code === "HOMEWORK_REQUIRED_NOT_SUBMITTED"
-            ? d.homeworkRequiredToast
-            : code === "LESSON_CONDITIONS_NOT_MET"
-              ? d.conditionsNotMetToast
-              : d.progressFailed,
-      );
-      return false;
-    } finally {
-      setIsMarkingComplete(false);
-    }
-  }, [
-    courseId,
-    currentLesson,
-    d.assessmentRequiredToast,
-    d.conditionsNotMetToast,
-    d.homeworkRequiredToast,
-    d.lessonSaved,
-    d.progressFailed,
-    hasVideoLesson,
-    token,
-    effectiveVideoDuration,
-  ]);
+    },
+    [courseId],
+  );
+
+  const markAsCompleted = useCallback(
+    async (options?: {
+      suppressAutoPrompt?: boolean;
+    }): Promise<{
+      saved: boolean;
+      reviewState: LearnerCourseReviewState | null;
+    }> => {
+      if (!currentLesson || !token) {
+        return { saved: false, reviewState: null };
+      }
+
+      try {
+        setIsMarkingComplete(true);
+
+        await updateVideoProgress(
+          {
+            lessonId: currentLesson.id,
+            courseId: courseId,
+            completed: true,
+            watchTime: totalRef.current,
+            ...(hasVideoLesson && effectiveVideoDuration
+              ? { videoDurationSeconds: Math.floor(effectiveVideoDuration) }
+              : {}),
+          },
+          token,
+        );
+
+        setCurrentLesson((lesson) =>
+          lesson ? { ...lesson, completed: true } : lesson,
+        );
+        const [refreshed, refreshedReview] = await Promise.all([
+          getCourseVideosProgress(courseId, token).catch(() => null),
+          fetchLearnerCourseReview(courseId, token).catch(() => null),
+        ]);
+        setCourse((prev) =>
+          prev
+            ? {
+                ...prev,
+                lessons: prev.lessons.map((l) =>
+                  l.id === currentLesson.id ? { ...l, completed: true } : l,
+                ),
+              }
+            : prev,
+        );
+        if (refreshed) setOverallProgress(refreshed.overallProgress);
+        if (refreshedReview) {
+          setReviewState(refreshedReview);
+          if (!options?.suppressAutoPrompt) {
+            maybeAutoOpenReview(refreshedReview);
+          }
+        }
+        toast.success(d.lessonSaved);
+        return { saved: true, reviewState: refreshedReview };
+      } catch (error) {
+        console.error("Error marking lesson as completed:", error);
+        const code = (
+          error as { response?: { data?: { code?: string } } } | undefined
+        )?.response?.data?.code;
+        toast.error(
+          code === "ASSESSMENT_REQUIRED_NOT_PASSED"
+            ? d.assessmentRequiredToast
+            : code === "HOMEWORK_REQUIRED_NOT_SUBMITTED"
+              ? d.homeworkRequiredToast
+              : code === "LESSON_CONDITIONS_NOT_MET"
+                ? d.conditionsNotMetToast
+                : d.progressFailed,
+        );
+        return { saved: false, reviewState: null };
+      } finally {
+        setIsMarkingComplete(false);
+      }
+    },
+    [
+      courseId,
+      currentLesson,
+      d.assessmentRequiredToast,
+      d.conditionsNotMetToast,
+      d.homeworkRequiredToast,
+      d.lessonSaved,
+      d.progressFailed,
+      hasVideoLesson,
+      maybeAutoOpenReview,
+      token,
+      effectiveVideoDuration,
+    ],
+  );
 
   // Track scrolling to the end of reading content (required for text-only lessons)
   const contentExists = Boolean(currentLesson?.content?.trim());
@@ -791,7 +846,7 @@ export default function VideoPlayer({ courseId, lessonId }: VideoPlayerProps) {
       return;
     }
     if (canComplete) {
-      const saved = await markAsCompleted();
+      const { saved } = await markAsCompleted();
       if (!saved) return;
       router.push(`/courses/${courseId}/lessons/${targetLessonId}`);
       return;
@@ -819,10 +874,14 @@ export default function VideoPlayer({ courseId, lessonId }: VideoPlayerProps) {
       return;
     }
     if (canComplete) {
-      const saved = await markAsCompleted();
+      const { saved, reviewState: latestReview } = await markAsCompleted({
+        suppressAutoPrompt: true,
+      });
       if (!saved) return;
       if (nextLesson) {
         router.push(`/courses/${courseId}/lessons/${nextLesson.id}`);
+      } else if (maybeAutoOpenReview(latestReview)) {
+        return;
       } else if (certificationEnabled) {
         router.push(`/courses/${courseId}/certificate`);
       }
@@ -888,6 +947,38 @@ export default function VideoPlayer({ courseId, lessonId }: VideoPlayerProps) {
               <span>
                 {formatClock(rule.watchedSeconds)} /{" "}
                 {formatClock(rule.requiredSeconds)}
+              </span>
+            </button>
+          ) : null}
+
+          {surveyState?.eligible ? (
+            <button
+              type="button"
+              onClick={() => setSurveyDialogOpen(true)}
+              className={cn(
+                "inline-flex h-8 items-center gap-1.5 rounded-lg border px-2.5 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                surveyState.response
+                  ? "border-emerald-500/35 bg-emerald-500/10 text-emerald-700 hover:bg-emerald-500/15 dark:text-emerald-300"
+                  : "border-indigo-500/35 bg-indigo-500/10 text-indigo-700 hover:bg-indigo-500/15 dark:text-indigo-300",
+              )}
+            >
+              <ClipboardList aria-hidden="true" className="size-3.5" />
+              <span>
+                {surveyState.response
+                  ? t.courseSurvey.editSurveyBtn
+                  : t.courseSurvey.takeSurveyBtn}
+              </span>
+              <span
+                className={cn(
+                  "rounded-full px-1.5 py-0.5 text-[10px] leading-none font-bold",
+                  surveyState.response
+                    ? "bg-emerald-500/20 text-emerald-700 dark:text-emerald-200"
+                    : "bg-indigo-500/20 text-indigo-700 dark:text-indigo-200",
+                )}
+              >
+                {surveyState.response
+                  ? t.courseSurvey.submittedBadge
+                  : t.courseSurvey.pendingBadge}
               </span>
             </button>
           ) : null}
@@ -1354,17 +1445,65 @@ export default function VideoPlayer({ courseId, lessonId }: VideoPlayerProps) {
                 )}
                 <span>{d.finishCourse}</span>
               </Button>
-            ) : certificateReady ? (
-              <Button
-                size="sm"
-                asChild
-                className="h-10 rounded-xl px-4 font-semibold"
-              >
-                <Link href={`/courses/${courseId}/certificate`}>
-                  <Award aria-hidden="true" className="size-4" />
-                  {d.certificate}
-                </Link>
-              </Button>
+            ) : currentLesson.completed &&
+              (reviewState?.eligible ||
+                surveyState?.eligible ||
+                certificateReady) ? (
+              <div className="flex flex-wrap items-center gap-2">
+                {reviewState?.eligible ? (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={() => setReviewDialogOpen(true)}
+                    className={cn(
+                      "h-10 rounded-xl px-4 font-semibold",
+                      reviewState.review
+                        ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-700 hover:bg-emerald-500/15 dark:text-emerald-300"
+                        : "border-amber-500/45 bg-amber-500/12 text-amber-700 hover:bg-amber-500/20 dark:text-amber-300",
+                    )}
+                  >
+                    <Star
+                      aria-hidden="true"
+                      className="size-4 text-amber-500"
+                      fill={reviewState.review ? "currentColor" : "none"}
+                    />
+                    <span>
+                      {reviewState.review
+                        ? `${t.courseReview.ratedBadge(reviewState.review.rating)} · ${t.courseReview.editReviewBtn}`
+                        : t.courseReview.rateCourseBtn}
+                    </span>
+                  </Button>
+                ) : null}
+                {surveyState?.eligible ? (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={() => setSurveyDialogOpen(true)}
+                    className="h-10 rounded-xl border-indigo-500/40 bg-indigo-500/10 px-4 font-semibold text-indigo-700 hover:bg-indigo-500/15 dark:text-indigo-300"
+                  >
+                    <ClipboardList aria-hidden="true" className="size-4" />
+                    <span>
+                      {surveyState.response
+                        ? t.courseSurvey.editSurveyBtn
+                        : t.courseSurvey.takeSurveyBtn}
+                    </span>
+                  </Button>
+                ) : null}
+                {certificateReady ? (
+                  <Button
+                    size="sm"
+                    asChild
+                    className="h-10 rounded-xl px-4 font-semibold"
+                  >
+                    <Link href={`/courses/${courseId}/certificate`}>
+                      <Award aria-hidden="true" className="size-4" />
+                      {d.certificate}
+                    </Link>
+                  </Button>
+                ) : null}
+              </div>
             ) : null}
           </nav>
         </article>
@@ -1393,19 +1532,55 @@ export default function VideoPlayer({ courseId, lessonId }: VideoPlayerProps) {
                   aria-label={d.courseProgress}
                   className="h-2"
                 />
-                <div className="flex items-center justify-between text-xs text-muted-foreground">
+                <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
                   <span className="tabular-nums">
                     {d.lessonsCount(completedLessons, totalLessons)}
                   </span>
-                  {certificateReady ? (
-                    <Link
-                      href={`/courses/${courseId}/certificate`}
-                      className="inline-flex items-center gap-1 font-semibold text-success hover:underline"
-                    >
-                      <Award aria-hidden="true" className="size-3.5" />
-                      {d.certificate}
-                    </Link>
-                  ) : null}
+                  <div className="flex flex-wrap items-center gap-2.5">
+                    {reviewState?.eligible ? (
+                      <button
+                        type="button"
+                        onClick={() => setReviewDialogOpen(true)}
+                        className="inline-flex items-center gap-1 rounded-full bg-amber-500/12 px-2 py-0.5 font-semibold text-amber-700 hover:bg-amber-500/20 dark:text-amber-300"
+                      >
+                        <Star
+                          aria-hidden="true"
+                          className="size-3"
+                          fill={reviewState.review ? "currentColor" : "none"}
+                        />
+                        <span>
+                          {reviewState.review
+                            ? t.courseReview.ratedBadge(
+                                reviewState.review.rating,
+                              )
+                            : t.courseReview.rateCourseBtn}
+                        </span>
+                      </button>
+                    ) : null}
+                    {surveyState?.eligible ? (
+                      <button
+                        type="button"
+                        onClick={() => setSurveyDialogOpen(true)}
+                        className="inline-flex items-center gap-1 rounded-full bg-indigo-500/12 px-2 py-0.5 font-semibold text-indigo-700 hover:bg-indigo-500/20 dark:text-indigo-300"
+                      >
+                        <ClipboardList aria-hidden="true" className="size-3" />
+                        <span>
+                          {surveyState.response
+                            ? t.courseSurvey.submittedBadge
+                            : t.courseSurvey.takeSurveyBtn}
+                        </span>
+                      </button>
+                    ) : null}
+                    {certificateReady ? (
+                      <Link
+                        href={`/courses/${courseId}/certificate`}
+                        className="inline-flex items-center gap-1 font-semibold text-success hover:underline"
+                      >
+                        <Award aria-hidden="true" className="size-3.5" />
+                        {d.certificate}
+                      </Link>
+                    ) : null}
+                  </div>
                 </div>
               </div>
 
@@ -1600,6 +1775,39 @@ export default function VideoPlayer({ courseId, lessonId }: VideoPlayerProps) {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+      <CourseReviewDialog
+        open={reviewDialogOpen}
+        onOpenChange={setReviewDialogOpen}
+        courseId={courseId}
+        courseTitle={course.title}
+        token={token}
+        reviewState={reviewState}
+        onSubmitted={(saved) =>
+          setReviewState((prev) =>
+            prev
+              ? { ...prev, eligible: true, review: saved }
+              : {
+                  eligible: true,
+                  courseCompleted: true,
+                  reason: null,
+                  review: saved,
+                },
+          )
+        }
+      />
+      <CourseSurveyDialog
+        open={surveyDialogOpen}
+        onOpenChange={setSurveyDialogOpen}
+        courseId={courseId}
+        courseTitle={course.title}
+        token={token}
+        surveyState={surveyState}
+        onSubmitted={(saved) =>
+          setSurveyState((prev) =>
+            prev ? { ...prev, response: saved } : prev,
+          )
+        }
+      />
     </div>
   );
 }
