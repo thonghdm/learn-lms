@@ -132,9 +132,9 @@ export function RegistrationCenterView() {
           </p>
         </header>
 
-        {/* Toolbar: Search + Type Tabs + Enrollment Filter + Sort + View Toggle */}
+        {/* Toolbar: Search + Type Tabs + Enrollment Filter + Sort + View Toggle (Mobile-first) */}
         <div className='flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between'>
-          <div className='flex flex-wrap items-center gap-2'>
+          <div className='flex flex-col gap-2.5 sm:flex-row sm:flex-wrap sm:items-center'>
             <div className='relative w-full sm:w-64'>
               <Search aria-hidden='true' className='pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground' />
               <Input
@@ -148,7 +148,7 @@ export function RegistrationCenterView() {
               />
             </div>
 
-            <div className='flex flex-wrap items-center gap-1.5' role='group' aria-label={c.title}>
+            <div className='no-scrollbar flex items-center gap-1.5 overflow-x-auto pb-0.5 sm:pb-0' role='group' aria-label={c.title}>
               {typeTabs.map((tab) => {
                 const active = typeFilter === tab.value;
                 return (
@@ -160,7 +160,7 @@ export function RegistrationCenterView() {
                       setPage(1);
                     }}
                     className={cn(
-                      'inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-sm font-medium whitespace-nowrap transition-all',
+                      'inline-flex shrink-0 items-center gap-1.5 rounded-lg border px-3 py-1.5 text-sm font-medium whitespace-nowrap transition-all',
                       active
                         ? 'border-primary bg-primary text-primary-foreground shadow-xs'
                         : 'border-border bg-card text-muted-foreground hover:bg-muted hover:text-foreground',
@@ -183,7 +183,7 @@ export function RegistrationCenterView() {
             </div>
 
             {sessionStatus === 'authenticated' ? (
-              <div className='flex items-center gap-1 rounded-lg border bg-card p-0.5'>
+              <div className='no-scrollbar flex w-fit max-w-full items-center gap-1 overflow-x-auto rounded-lg border bg-card p-0.5'>
                 {(
                   [
                     { value: 'all' as const, label: c.all },
@@ -199,7 +199,7 @@ export function RegistrationCenterView() {
                       setPage(1);
                     }}
                     className={cn(
-                      'rounded-md px-2.5 py-1 text-xs font-medium whitespace-nowrap transition-colors',
+                      'shrink-0 rounded-md px-2.5 py-1 text-xs font-medium whitespace-nowrap transition-colors',
                       enrollmentFilter === opt.value
                         ? 'bg-accent text-accent-foreground'
                         : 'text-muted-foreground hover:text-foreground',
@@ -212,10 +212,10 @@ export function RegistrationCenterView() {
             ) : null}
           </div>
 
-          <div className='flex items-center gap-2'>
+          <div className='flex items-center justify-between gap-2 sm:justify-end'>
             <SelectField
               size='sm'
-              className='w-44'
+              className='flex-1 sm:w-44 sm:flex-none'
               value={sortBy}
               onValueChange={(value) => {
                 setSortBy(value as SortKey);
@@ -421,48 +421,50 @@ export function RegistrationCenterView() {
                     href={href}
                     className='group flex flex-col gap-3 px-4 py-3.5 transition-colors hover:bg-muted/40 sm:flex-row sm:items-center'
                   >
-                    <CourseCover
-                      src={item.imageUrl}
-                      title={item.title}
-                      alt=''
-                      className='aspect-[16/10] w-20 shrink-0 rounded-lg'
-                    />
-                    <div className='min-w-0 flex-1 space-y-1'>
-                      <div className='flex flex-wrap items-center gap-2'>
-                        <h2 className='truncate text-sm font-semibold text-foreground transition-colors group-hover:text-primary'>
-                          {item.title}
-                        </h2>
-                        {isProgram ? (
-                          <span className='inline-flex items-center gap-1 rounded-md bg-accent px-2 py-0.5 text-[11px] font-semibold text-accent-foreground'>
-                            <Layers aria-hidden='true' className='size-3' />
-                            {c.programBadge}
-                          </span>
-                        ) : firstTag ? (
-                          <span className='rounded-md bg-muted px-2 py-0.5 text-[11px] font-medium text-muted-foreground'>
-                            {firstTag}
-                          </span>
+                    <div className='flex min-w-0 flex-1 items-start gap-3 sm:items-center'>
+                      <CourseCover
+                        src={item.imageUrl}
+                        title={item.title}
+                        alt=''
+                        className='aspect-[16/10] w-20 shrink-0 rounded-lg'
+                      />
+                      <div className='min-w-0 flex-1 space-y-1'>
+                        <div className='flex flex-wrap items-center gap-1.5'>
+                          <h2 className='truncate text-sm font-semibold text-foreground transition-colors group-hover:text-primary'>
+                            {item.title}
+                          </h2>
+                          {isProgram ? (
+                            <span className='inline-flex items-center gap-1 rounded-md bg-accent px-2 py-0.5 text-[11px] font-semibold text-accent-foreground'>
+                              <Layers aria-hidden='true' className='size-3' />
+                              {c.programBadge}
+                            </span>
+                          ) : firstTag ? (
+                            <span className='rounded-md bg-muted px-2 py-0.5 text-[11px] font-medium text-muted-foreground'>
+                              {firstTag}
+                            </span>
+                          ) : null}
+                          {item.enrollmentMode === 'APPROVAL_REQUIRED' && !item.enrolled ? (
+                            <span className='rounded-md bg-warning-soft px-2 py-0.5 text-[11px] font-medium text-warning'>
+                              {c.approvalRequiredBadge}
+                            </span>
+                          ) : null}
+                          {item.code ? (
+                            <span className='font-mono text-[11px] text-muted-foreground'>{item.code}</span>
+                          ) : null}
+                        </div>
+                        {plainDescription ? (
+                          <p className='line-clamp-1 text-xs text-muted-foreground'>{plainDescription}</p>
                         ) : null}
-                        {item.enrollmentMode === 'APPROVAL_REQUIRED' && !item.enrolled ? (
-                          <span className='rounded-md bg-warning-soft px-2 py-0.5 text-[11px] font-medium text-warning'>
-                            {c.approvalRequiredBadge}
+                        <div className='flex items-center gap-3 text-[11px] text-muted-foreground'>
+                          <span>
+                            {isProgram ? c.coursesInProgram(item.courseCount) : c.lessonsCount(item.lessonCount)}
                           </span>
-                        ) : null}
-                        {item.code ? (
-                          <span className='font-mono text-[11px] text-muted-foreground'>{item.code}</span>
-                        ) : null}
-                      </div>
-                      {plainDescription ? (
-                        <p className='line-clamp-1 text-xs text-muted-foreground'>{plainDescription}</p>
-                      ) : null}
-                      <div className='flex items-center gap-3 text-[11px] text-muted-foreground'>
-                        <span>
-                          {isProgram ? c.coursesInProgram(item.courseCount) : c.lessonsCount(item.lessonCount)}
-                        </span>
-                        <span>·</span>
-                        <span>{c.enrolledCount(item.enrollmentCount)}</span>
+                          <span>·</span>
+                          <span>{c.enrolledCount(item.enrollmentCount)}</span>
+                        </div>
                       </div>
                     </div>
-                    <div className='flex shrink-0 items-center justify-end gap-3'>
+                    <div className='flex shrink-0 items-center justify-between gap-3 border-t pt-2.5 sm:justify-end sm:border-t-0 sm:pt-0'>
                       <EnrollmentPill
                         enrolled={item.enrolled}
                         requestStatus={item.requestStatus}

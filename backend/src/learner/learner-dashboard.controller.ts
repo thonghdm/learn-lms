@@ -2,11 +2,8 @@ import { Controller, Get, Param, Post, Query, Req, UseGuards } from '@nestjs/com
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { OptionalJwtAuthGuard } from '../auth/optional-jwt-auth.guard';
 import { LearnerDashboardService } from './learner-dashboard.service';
-import {
-  LearnerCatalogService,
-  type CatalogQuery,
-  type MyCoursesQuery,
-} from './learner-catalog.service';
+import { LearnerCatalogService } from './learner-catalog.service';
+import { CatalogQueryDto, MyCoursesQueryDto } from './learner-catalog.dto';
 
 @Controller('learner')
 export class LearnerDashboardController {
@@ -19,7 +16,7 @@ export class LearnerDashboardController {
   @Get('catalog')
   getCatalog(
     @Req() request: { user?: { id: string } | null },
-    @Query() query: CatalogQuery,
+    @Query() query: CatalogQueryDto,
   ) {
     return this.catalog.getCatalog(request.user?.id ?? null, query);
   }
@@ -46,7 +43,7 @@ export class LearnerDashboardController {
   @Get('my-courses')
   getMyCourses(
     @Req() request: { user: { id: string } },
-    @Query() query: MyCoursesQuery,
+    @Query() query: MyCoursesQueryDto,
   ) {
     return this.catalog.getMyCourses(request.user.id, query);
   }
