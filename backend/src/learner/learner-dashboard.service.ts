@@ -7,6 +7,7 @@ import {
   MandatoryCourseItem,
   TodayFocusType,
 } from './learner-dashboard.types';
+import { computeCourseProgress } from './learning-progress.util';
 
 const ACADEMIC_ORGANIZATION_ID = 'default-academic';
 const DUE_SOON_DAYS = 7;
@@ -218,6 +219,7 @@ export class LearnerDashboardService {
             title: true,
             availableFrom: true,
             dueAt: true,
+            requiredForCompletion: true,
             course: { select: { title: true } },
             submissions: {
               where: { userId },
@@ -310,13 +312,28 @@ export class LearnerDashboardService {
 
     const progressByCourse = this.groupProgress(videoProgress);
     const enrollmentByCourse = new Map(enrollments.map((item) => [item.courseId, item]));
+    const requiredHomeworkByCourse = new Map<string, { total: number; approved: number }>();
+    for (const row of homework) {
+      if (!row.requiredForCompletion) continue;
+      const entry = requiredHomeworkByCourse.get(row.courseId) ?? { total: 0, approved: 0 };
+      entry.total += 1;
+      if (row.submissions[0]?.currentStatus === 'APPROVED') entry.approved += 1;
+      requiredHomeworkByCourse.set(row.courseId, entry);
+    }
     const statsByCourse = new Map<string, CourseStats>();
     const statsFor = (courseId: string) => {
       const existing = statsByCourse.get(courseId);
       if (existing) return existing;
       const course = coursesById.get(courseId);
       const enrollment = enrollmentByCourse.get(courseId);
-      const stats = this.courseStats(course, enrollment?.progress ?? 0, progressByCourse.get(courseId) ?? []);
+      const hw = requiredHomeworkByCourse.get(courseId);
+      const stats = this.courseStats(
+        course,
+        enrollment?.progress ?? 0,
+        progressByCourse.get(courseId) ?? [],
+        hw?.total ?? 0,
+        hw?.approved ?? 0,
+      );
       statsByCourse.set(courseId, stats);
       return stats;
     };
@@ -482,18 +499,26 @@ export class LearnerDashboardService {
     return result;
   }
 
-  private courseStats(course: CourseSnapshot | undefined, enrollmentProgress: number, rows: { lessonId: string; completed: boolean }[]): CourseStats {
+  private courseStats(
+    course: CourseSnapshot | undefined,
+    enrollmentProgress: number,
+    rows: { lessonId: string; completed: boolean }[],
+    requiredHomeworkTotal = 0,
+    requiredHomeworkApproved = 0,
+  ): CourseStats {
     const completedIds = new Set(rows.filter((row) => row.completed).map((row) => row.lessonId));
-    const lessonCount = course?.lessons.length ?? 0;
-    const completedLessonCount = course?.lessons.filter((lesson) => completedIds.has(lesson.id)).length ?? 0;
-    const progress = lessonCount > 0 ? Math.round((completedLessonCount / lessonCount) * 100) : Math.round(enrollmentProgress);
-    const normalizedProgress = Math.max(0, Math.min(100, progress));
-    const status: LearnerDashboardStatus = normalizedProgress >= 100 ? 'COMPLETED' : normalizedProgress > 0 ? 'IN_PROGRESS' : 'NOT_STARTED';
+    const result = computeCourseProgress({
+      lessonIds: course?.lessons.map((l) => l.id) ?? [],
+      completedLessonIds: completedIds,
+      enrollmentProgress,
+      requiredHomeworkTotal,
+      requiredHomeworkApproved,
+    });
     return {
-      progress: normalizedProgress,
-      status,
-      completedLessonCount,
-      nextLessonId: course?.lessons.find((lesson) => !completedIds.has(lesson.id))?.id ?? null,
+      progress: result.progress,
+      status: result.status,
+      completedLessonCount: result.completedLessonCount,
+      nextLessonId: result.nextLessonId,
     };
   }
 

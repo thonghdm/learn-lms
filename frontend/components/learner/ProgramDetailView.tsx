@@ -110,7 +110,9 @@ export function ProgramDetailView({ programId }: { programId: string }) {
                 </Badge>
                 {program.code ? <Badge variant='outline'>{program.code}</Badge> : null}
                 {program.staged ? <Badge variant='secondary'>{c.stagedBadge}</Badge> : null}
-                {program.enrolled ? (
+                {program.completed ? (
+                  <Badge variant='success'>{d.common.statusCompleted}</Badge>
+                ) : program.enrolled ? (
                   <Badge variant='success'>{c.enrolledBadge}</Badge>
                 ) : null}
               </div>
@@ -133,14 +135,20 @@ export function ProgramDetailView({ programId }: { programId: string }) {
                   {c.coursesInProgram(program.courseCount)}
                 </span>
                 {sessionStatus === 'authenticated' && program.enrolledCourseCount > 0 ? (
-                  <div className='flex min-w-[12rem] flex-1 items-center gap-2.5'>
+                  <div className='flex min-w-[14rem] flex-1 flex-wrap items-center gap-2.5'>
                     <Progress
                       value={program.progress}
                       aria-label={`${program.title} ${d.common.progressLabel(program.progress)}`}
                       className='h-2 max-w-xs flex-1'
                     />
                     <span className='font-semibold tabular-nums text-foreground'>
-                      {c.programProgress(program.completedCourseCount, program.courseCount)} ({program.progress}%)
+                      {program.progress}%
+                    </span>
+                    <span className='tabular-nums text-muted-foreground'>
+                      ({c.requiredProgress(program.completion.requiredCompleted, program.completion.requiredTotal)}
+                      {program.completion.electiveRequired > 0
+                        ? ` · ${c.electiveProgress(program.completion.electiveCompleted, program.completion.electiveRequired)}`
+                        : ''})
                     </span>
                   </div>
                 ) : null}

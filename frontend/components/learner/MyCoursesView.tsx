@@ -356,7 +356,11 @@ function ProgramGridCard({ program }: { program: LearnerMyProgramItem }) {
             )}
             <div className='space-y-1.5'>
               <div className='flex items-center justify-between text-xs text-muted-foreground'>
-                <span>{c.programProgress(program.completedCourseCount, program.courseCount)}</span>
+                <span>
+                  {program.completion.targetTotal > 0
+                    ? c.programProgress(program.completion.targetCompleted, program.completion.targetTotal)
+                    : c.programProgress(program.completedCourseCount, program.courseCount)}
+                </span>
                 <span className='font-semibold tabular-nums text-foreground'>{program.progress}%</span>
               </div>
               <Progress value={program.progress} aria-label={`${program.title} ${d.common.progressLabel(program.progress)}`} className='h-1.5' />
@@ -390,7 +394,9 @@ function ProgramListRow({ program }: { program: LearnerMyProgramItem }) {
         <div className='flex items-center gap-3'>
           <Progress value={program.progress} aria-label={`${program.title} ${d.common.progressLabel(program.progress)}`} className='h-1.5 max-w-xs flex-1' />
           <span className='text-xs font-medium tabular-nums text-muted-foreground'>
-            {c.programProgress(program.completedCourseCount, program.courseCount)} · {program.progress}%
+            {program.completion.targetTotal > 0
+              ? c.programProgress(program.completion.targetCompleted, program.completion.targetTotal)
+              : c.programProgress(program.completedCourseCount, program.courseCount)} · {program.progress}%
           </span>
         </div>
       </div>

@@ -141,6 +141,19 @@ export interface LearnerCatalogResponse {
   };
 }
 
+export interface ProgramCompletionSummary {
+  requiredTotal: number;
+  requiredCompleted: number;
+  electiveTotal: number;
+  electiveRequired: number;
+  electiveCompleted: number;
+  targetTotal: number;
+  targetCompleted: number;
+  progress: number;
+  completed: boolean;
+  status: LearnerDashboardStatus;
+}
+
 export interface LearnerProgramDetail {
   id: string;
   code: string | null;
@@ -155,6 +168,9 @@ export interface LearnerProgramDetail {
   enrolled: boolean;
   partiallyEnrolled: boolean;
   progress: number;
+  completed: boolean;
+  status: LearnerDashboardStatus;
+  completion: ProgramCompletionSummary;
   courses: Array<{
     courseId: string;
     code: string | null;
@@ -167,6 +183,7 @@ export interface LearnerProgramDetail {
     locked: boolean;
     lockedByCourseTitle: string | null;
     progress: number;
+    completed: boolean;
     status: LearnerDashboardStatus;
     lessonCount: number;
     completedLessonCount: number;
@@ -199,7 +216,9 @@ export interface LearnerMyProgramItem {
   courseCount: number;
   completedCourseCount: number;
   progress: number;
+  completed: boolean;
   status: LearnerDashboardStatus;
+  completion: ProgramCompletionSummary;
 }
 
 export interface LearnerMyCoursesResponse {

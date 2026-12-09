@@ -2,6 +2,10 @@ import { Injectable, NotFoundException } from '@nestjs/common';
 import { CourseStatus } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { paginateArray, type PaginationQuery } from '../common/pagination';
+import {
+  computeCourseProgress,
+  computeProgramProgress,
+} from './learning-progress.util';
 
 const ACADEMIC_ORGANIZATION_ID = 'default-academic';
 
@@ -17,8 +21,6 @@ export interface MyCoursesQuery extends PaginationQuery {
   status?: 'ALL' | 'IN_PROGRESS' | 'COMPLETED' | 'NOT_STARTED';
   q?: string;
 }
-
-type LearnerCourseStatus = 'NOT_STARTED' | 'IN_PROGRESS' | 'COMPLETED';
 
 function stripHtml(value: string | null | undefined): string {
   if (!value) return '';
@@ -246,7 +248,7 @@ export class LearnerCatalogService {
     }
 
     const courseIds = program.courses.map((item) => item.course.id);
-    const [enrollments, videoProgress] =
+    const [enrollments, videoProgress, requiredHomework] =
       userId && courseIds.length > 0
         ? await Promise.all([
             this.db.enrollment.findMany({
@@ -257,8 +259,23 @@ export class LearnerCatalogService {
               where: { userId, courseId: { in: courseIds }, completed: true },
               select: { courseId: true, lessonId: true },
             }),
+            this.db.homeworkAssignment.findMany({
+              where: {
+                courseId: { in: courseIds },
+                status: 'PUBLISHED',
+                requiredForCompletion: true,
+              },
+              select: {
+                id: true,
+                courseId: true,
+                submissions: {
+                  where: { userId, currentStatus: 'APPROVED' },
+                  select: { id: true },
+                },
+              },
+            }),
           ])
-        : [[], []];
+        : [[], [], []];
 
     const enrollmentByCourse = new Map(enrollments.map((e) => [e.courseId, e]));
     const completedLessonsByCourse = new Map<string, Set<string>>();
@@ -267,27 +284,29 @@ export class LearnerCatalogService {
       set.add(row.lessonId);
       completedLessonsByCourse.set(row.courseId, set);
     }
+    const homeworkStatsByCourse = this.groupHomeworkStats(requiredHomework);
 
     let firstBlockingRequiredTitle: string | null = null;
     const courses = program.courses.map((item) => {
       const course = item.course;
       const enrollment = enrollmentByCourse.get(course.id);
-      const completedSet = completedLessonsByCourse.get(course.id) ?? new Set<string>();
-      const lessonCount = course.lessons.length;
-      const completedLessonCount = course.lessons.filter((l) => completedSet.has(l.id)).length;
-      const rawProgress =
-        lessonCount > 0
-          ? Math.round((completedLessonCount / lessonCount) * 100)
-          : Math.round(enrollment?.progress ?? 0);
-      const progress = Math.max(0, Math.min(100, rawProgress));
-      const status: LearnerCourseStatus =
-        progress >= 100 ? 'COMPLETED' : progress > 0 ? 'IN_PROGRESS' : 'NOT_STARTED';
-      const nextLessonId = course.lessons.find((l) => !completedSet.has(l.id))?.id ?? null;
+      const hwStats = homeworkStatsByCourse.get(course.id);
+      const stats = computeCourseProgress({
+        lessonIds: course.lessons.map((l) => l.id),
+        completedLessonIds: completedLessonsByCourse.get(course.id) ?? new Set<string>(),
+        enrollmentProgress: enrollment?.progress ?? 0,
+        requiredHomeworkTotal: hwStats?.total ?? 0,
+        requiredHomeworkApproved: hwStats?.approved ?? 0,
+      });
 
-      const locked = Boolean(program.staged && firstBlockingRequiredTitle !== null);
+      const locked = Boolean(
+        program.staged &&
+        !stats.completed &&
+        firstBlockingRequiredTitle !== null,
+      );
       const lockedByCourseTitle = locked ? firstBlockingRequiredTitle : null;
 
-      if (program.staged && item.isRequired && status !== 'COMPLETED' && firstBlockingRequiredTitle === null) {
+      if (program.staged && item.isRequired && !stats.completed && firstBlockingRequiredTitle === null) {
         firstBlockingRequiredTitle = course.title;
       }
 
@@ -302,20 +321,18 @@ export class LearnerCatalogService {
         enrolled: Boolean(enrollment),
         locked,
         lockedByCourseTitle,
-        progress,
-        status,
-        lessonCount,
-        completedLessonCount,
-        nextLessonId,
+        progress: stats.progress,
+        completed: stats.completed,
+        status: stats.status,
+        lessonCount: stats.lessonCount,
+        completedLessonCount: stats.completedLessonCount,
+        nextLessonId: stats.nextLessonId,
       };
     });
 
     const enrolledCourseCount = courses.filter((c) => c.enrolled).length;
-    const completedCourseCount = courses.filter((c) => c.status === 'COMPLETED').length;
-    const overallProgress =
-      courses.length > 0
-        ? Math.round((completedCourseCount / courses.length) * 100)
-        : 0;
+    const completedCourseCount = courses.filter((c) => c.completed).length;
+    const completion = computeProgramProgress(courses, program.electiveCreditsRequired);
 
     return {
       id: program.id,
@@ -330,7 +347,10 @@ export class LearnerCatalogService {
       completedCourseCount,
       enrolled: courses.length > 0 && enrolledCourseCount === courses.length,
       partiallyEnrolled: enrolledCourseCount > 0 && enrolledCourseCount < courses.length,
-      progress: overallProgress,
+      progress: completion.progress,
+      completed: completion.completed,
+      status: completion.status,
+      completion,
       courses,
     };
   }
@@ -421,6 +441,7 @@ export class LearnerCatalogService {
           description: true,
           coverUrl: true,
           staged: true,
+          electiveCreditsRequired: true,
           courses: {
             where: {
               course: {
@@ -429,20 +450,37 @@ export class LearnerCatalogService {
               },
             },
             orderBy: { order: 'asc' },
-            select: { courseId: true },
+            select: { courseId: true, isRequired: true },
           },
         },
       }),
     ]);
 
     const enrolledCourseIds = enrollments.map((e) => e.courseId);
-    const videoProgress =
+    const [videoProgress, requiredHomework] =
       enrolledCourseIds.length > 0
-        ? await this.db.videoProgress.findMany({
-            where: { userId, courseId: { in: enrolledCourseIds }, completed: true },
-            select: { courseId: true, lessonId: true },
-          })
-        : [];
+        ? await Promise.all([
+            this.db.videoProgress.findMany({
+              where: { userId, courseId: { in: enrolledCourseIds }, completed: true },
+              select: { courseId: true, lessonId: true },
+            }),
+            this.db.homeworkAssignment.findMany({
+              where: {
+                courseId: { in: enrolledCourseIds },
+                status: 'PUBLISHED',
+                requiredForCompletion: true,
+              },
+              select: {
+                id: true,
+                courseId: true,
+                submissions: {
+                  where: { userId, currentStatus: 'APPROVED' },
+                  select: { id: true },
+                },
+              },
+            }),
+          ])
+        : [[], []];
 
     const completedByCourse = new Map<string, Set<string>>();
     for (const row of videoProgress) {
@@ -450,22 +488,17 @@ export class LearnerCatalogService {
       set.add(row.lessonId);
       completedByCourse.set(row.courseId, set);
     }
+    const homeworkStatsByCourse = this.groupHomeworkStats(requiredHomework);
 
     const courseItems = enrollments.map((enrollment) => {
-      const completedSet = completedByCourse.get(enrollment.courseId) ?? new Set<string>();
-      const lessonCount = enrollment.course.lessons.length;
-      const completedLessonCount = enrollment.course.lessons.filter((l) =>
-        completedSet.has(l.id),
-      ).length;
-      const rawProgress =
-        lessonCount > 0
-          ? Math.round((completedLessonCount / lessonCount) * 100)
-          : Math.round(enrollment.progress);
-      const progress = Math.max(0, Math.min(100, rawProgress));
-      const status: LearnerCourseStatus =
-        progress >= 100 ? 'COMPLETED' : progress > 0 ? 'IN_PROGRESS' : 'NOT_STARTED';
-      const nextLessonId =
-        enrollment.course.lessons.find((l) => !completedSet.has(l.id))?.id ?? null;
+      const hwStats = homeworkStatsByCourse.get(enrollment.courseId);
+      const stats = computeCourseProgress({
+        lessonIds: enrollment.course.lessons.map((l) => l.id),
+        completedLessonIds: completedByCourse.get(enrollment.courseId) ?? new Set<string>(),
+        enrollmentProgress: enrollment.progress,
+        requiredHomeworkTotal: hwStats?.total ?? 0,
+        requiredHomeworkApproved: hwStats?.approved ?? 0,
+      });
 
       return {
         kind: 'course' as const,
@@ -473,12 +506,13 @@ export class LearnerCatalogService {
         code: enrollment.course.code,
         title: enrollment.course.title,
         imageUrl: enrollment.course.imageUrl,
-        progress,
-        status,
+        progress: stats.progress,
+        completed: stats.completed,
+        status: stats.status,
         enrolledAt: enrollment.createdAt.toISOString(),
-        nextLessonId,
-        lessonCount,
-        completedLessonCount,
+        nextLessonId: stats.nextLessonId,
+        lessonCount: stats.lessonCount,
+        completedLessonCount: stats.completedLessonCount,
       };
     });
 
@@ -486,20 +520,20 @@ export class LearnerCatalogService {
 
     const programItems = programs
       .map((program) => {
-        const totalCourses = program.courses.length;
-        const enrolledCourses = program.courses
-          .map((c) => courseStatusMap.get(c.courseId))
-          .filter((item): item is NonNullable<typeof item> => Boolean(item));
-        if (enrolledCourses.length === 0) return null;
-        const completedCourseCount = enrolledCourses.filter((c) => c.status === 'COMPLETED').length;
-        const progress =
-          totalCourses > 0 ? Math.round((completedCourseCount / totalCourses) * 100) : 0;
-        const status: LearnerCourseStatus =
-          totalCourses > 0 && completedCourseCount >= totalCourses
-            ? 'COMPLETED'
-            : enrolledCourses.some((c) => c.progress > 0)
-              ? 'IN_PROGRESS'
-              : 'NOT_STARTED';
+        const hasAnyEnrollment = program.courses.some((c) => courseStatusMap.has(c.courseId));
+        if (!hasAnyEnrollment) return null;
+        const entries = program.courses.map((c) => {
+          const enrolled = courseStatusMap.get(c.courseId);
+          return {
+            isRequired: c.isRequired,
+            completed: enrolled?.completed ?? false,
+            progress: enrolled?.progress ?? 0,
+            status: enrolled?.status ?? ('NOT_STARTED' as const),
+          };
+        });
+        const completion = computeProgramProgress(entries, program.electiveCreditsRequired);
+        const completedCourseCount = entries.filter((e) => e.completed).length;
+
         return {
           kind: 'program' as const,
           programId: program.id,
@@ -508,10 +542,12 @@ export class LearnerCatalogService {
           description: program.description,
           imageUrl: program.coverUrl,
           staged: program.staged,
-          courseCount: totalCourses,
+          courseCount: program.courses.length,
           completedCourseCount,
-          progress,
-          status,
+          progress: completion.progress,
+          completed: completion.completed,
+          status: completion.status,
+          completion,
         };
       })
       .filter((item): item is NonNullable<typeof item> => item !== null);
@@ -547,5 +583,18 @@ export class LearnerCatalogService {
       pagination,
       counts,
     };
+  }
+
+  private groupHomeworkStats(
+    rows: Array<{ courseId: string; submissions: Array<{ id: string }> }>,
+  ) {
+    const map = new Map<string, { total: number; approved: number }>();
+    for (const row of rows) {
+      const current = map.get(row.courseId) ?? { total: 0, approved: 0 };
+      current.total += 1;
+      if (row.submissions.length > 0) current.approved += 1;
+      map.set(row.courseId, current);
+    }
+    return map;
   }
 }
