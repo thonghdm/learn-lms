@@ -40,7 +40,10 @@ import { createReadStream } from 'node:fs';
 import type { HomeworkZipFile } from './homework-zip';
 import { safeFilename } from '../admin/media/media-file-policy';
 import { CourseCompletionService } from '../progress/course-completion.service';
-import { assertCoursePrerequisitesMet } from '../progress/course-gate.util';
+import {
+  assertCoursePrerequisitesMet,
+  assertPreCourseAssessmentsMet,
+} from '../progress/course-gate.util';
 
 const ACADEMIC_ORGANIZATION_ID = 'default-academic';
 const ACTIVE_PURGE_STATUSES = ['PENDING', 'PROCESSING', 'FAILED'] as const;
@@ -194,6 +197,8 @@ export class HomeworkService {
         courseId,
         assignment.lesson.order,
       );
+    } else {
+      await assertPreCourseAssessmentsMet(this.db, userId, courseId);
     }
     if (
       assignment.availableFrom &&

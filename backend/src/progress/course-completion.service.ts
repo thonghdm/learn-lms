@@ -18,6 +18,7 @@ export class CourseCompletionService {
             title: true,
             organizationId: true,
             homeworkEnabled: true,
+            certificationEnabled: true,
             organization: { select: { modules: true } },
           },
         },
@@ -47,7 +48,12 @@ export class CourseCompletionService {
       return;
 
     const modules: unknown = JSON.parse(enrollment.course.organization.modules);
-    if (!Array.isArray(modules) || !modules.includes('certifications')) return;
+    if (
+      !enrollment.course.certificationEnabled ||
+      !Array.isArray(modules) ||
+      !modules.includes('certifications')
+    )
+      return;
 
     const [existingCertificate, totalLessons, completedLessons] =
       await Promise.all([
@@ -131,17 +137,18 @@ export class CourseCompletionService {
       }
     }
 
-    await tx.certificate.upsert({
-      where: { id: `academic-${enrollment.id}` },
-      update: {},
-      create: {
-        id: `academic-${enrollment.id}`,
-        organizationId: ACADEMIC_ORGANIZATION_ID,
-        userId: enrollment.user.id,
-        courseId: enrollment.course.id,
-        courseTitle: enrollment.course.title,
-        issuedAt: new Date(),
-      },
+    await tx.certificate.createMany({
+      data: [
+        {
+          id: `academic-${enrollment.id}`,
+          organizationId: ACADEMIC_ORGANIZATION_ID,
+          userId: enrollment.user.id,
+          courseId: enrollment.course.id,
+          courseTitle: enrollment.course.title,
+          issuedAt: new Date(),
+        },
+      ],
+      skipDuplicates: true,
     });
   }
 }

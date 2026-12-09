@@ -4,6 +4,82 @@ import type { PrismaService } from '../prisma/prisma.service';
 
 type DbLike = Prisma.TransactionClient | PrismaService;
 
+async function assertRequiredAssessmentsPassed(
+  db: DbLike,
+  userId: string,
+  requiredIds: string[],
+): Promise<void> {
+  if (!requiredIds.length) return;
+  const uniqueIds = [...new Set(requiredIds)];
+  const passed = await db.assessmentAttempt.findMany({
+    where: {
+      userId,
+      assessmentId: { in: uniqueIds },
+      passed: true,
+    },
+    select: { assessmentId: true },
+  });
+  const passedSet = new Set(passed.map((p) => p.assessmentId));
+  if (uniqueIds.some((id) => !passedSet.has(id))) {
+    throw new ForbiddenException({
+      statusCode: 403,
+      error: 'Forbidden',
+      message: 'Required prerequisite assessment must be passed first',
+      code: 'PREREQUISITE_ASSESSMENT_REQUIRED',
+    });
+  }
+}
+
+async function assertRequiredHomeworkSubmitted(
+  db: DbLike,
+  userId: string,
+  hwIds: string[],
+): Promise<void> {
+  if (!hwIds.length) return;
+  const submissions = await db.homeworkSubmission.findMany({
+    where: {
+      userId,
+      assignmentId: { in: hwIds },
+      currentStatus: { in: ['SUBMITTED', 'APPROVED'] },
+    },
+    select: { assignmentId: true },
+  });
+  const doneSet = new Set(submissions.map((s) => s.assignmentId));
+  if (hwIds.some((id) => !doneSet.has(id))) {
+    throw new ForbiddenException({
+      statusCode: 403,
+      error: 'Forbidden',
+      message: 'Required prerequisite chapter homework must be submitted first',
+      code: 'PREREQUISITE_HOMEWORK_REQUIRED',
+    });
+  }
+}
+
+/**
+ * Verifies that all required PRE_COURSE assessments in `courseId` are PASSED.
+ * Used for course-level homework (`lessonId === null`).
+ */
+export async function assertPreCourseAssessmentsMet(
+  db: DbLike,
+  userId: string,
+  courseId: string,
+): Promise<void> {
+  const requiredLinks = await db.courseAssessmentLink.findMany({
+    where: {
+      courseId,
+      placement: 'PRE_COURSE',
+      requiredForCompletion: true,
+      assessment: { status: 'PUBLISHED' },
+    },
+    select: { assessmentId: true },
+  });
+  await assertRequiredAssessmentsPassed(
+    db,
+    userId,
+    requiredLinks.map((l) => l.assessmentId),
+  );
+}
+
 /**
  * Verifies that all prerequisite gates before `lessonOrder` in `courseId` are met:
  * - All required PRE_COURSE assessments are PASSED
@@ -31,26 +107,11 @@ export async function assertCoursePrerequisitesMet(
     },
     select: { assessmentId: true },
   });
-  if (requiredLinks.length) {
-    const requiredIds = [...new Set(requiredLinks.map((l) => l.assessmentId))];
-    const passed = await db.assessmentAttempt.findMany({
-      where: {
-        userId,
-        assessmentId: { in: requiredIds },
-        passed: true,
-      },
-      select: { assessmentId: true },
-    });
-    const passedSet = new Set(passed.map((p) => p.assessmentId));
-    if (requiredIds.some((id) => !passedSet.has(id))) {
-      throw new ForbiddenException({
-        statusCode: 403,
-        error: 'Forbidden',
-        message: 'Required prerequisite assessment must be passed first',
-        code: 'PREREQUISITE_ASSESSMENT_REQUIRED',
-      });
-    }
-  }
+  await assertRequiredAssessmentsPassed(
+    db,
+    userId,
+    requiredLinks.map((l) => l.assessmentId),
+  );
 
   const course = await db.course.findUnique({
     where: { id: courseId },
@@ -67,24 +128,57 @@ export async function assertCoursePrerequisitesMet(
     },
     select: { id: true },
   });
-  if (!prevRequiredHomework.length) return;
+  await assertRequiredHomeworkSubmitted(
+    db,
+    userId,
+    prevRequiredHomework.map((hw) => hw.id),
+  );
+}
 
-  const hwIds = prevRequiredHomework.map((hw) => hw.id);
-  const submissions = await db.homeworkSubmission.findMany({
+/**
+ * Verifies that all prerequisite gates for a POST_COURSE assessment are met
+ * (consistent with A2: gates on required assessments & homework, not lesson completion):
+ * - All required PRE_COURSE and CHAPTER assessments are PASSED
+ * - All required CHAPTER homework (when homeworkEnabled) are SUBMITTED or APPROVED
+ */
+export async function assertPostCoursePrerequisitesMet(
+  db: DbLike,
+  userId: string,
+  courseId: string,
+): Promise<void> {
+  const requiredLinks = await db.courseAssessmentLink.findMany({
     where: {
-      userId,
-      assignmentId: { in: hwIds },
-      currentStatus: { in: ['SUBMITTED', 'APPROVED'] },
+      courseId,
+      requiredForCompletion: true,
+      assessment: { status: 'PUBLISHED' },
+      placement: { in: ['PRE_COURSE', 'CHAPTER'] },
     },
-    select: { assignmentId: true },
+    select: { assessmentId: true },
   });
-  const doneSet = new Set(submissions.map((s) => s.assignmentId));
-  if (hwIds.some((id) => !doneSet.has(id))) {
-    throw new ForbiddenException({
-      statusCode: 403,
-      error: 'Forbidden',
-      message: 'Required prerequisite chapter homework must be submitted first',
-      code: 'PREREQUISITE_HOMEWORK_REQUIRED',
-    });
-  }
+  await assertRequiredAssessmentsPassed(
+    db,
+    userId,
+    requiredLinks.map((l) => l.assessmentId),
+  );
+
+  const course = await db.course.findUnique({
+    where: { id: courseId },
+    select: { homeworkEnabled: true },
+  });
+  if (!course?.homeworkEnabled) return;
+
+  const requiredChapterHomework = await db.homeworkAssignment.findMany({
+    where: {
+      courseId,
+      status: 'PUBLISHED',
+      requiredForCompletion: true,
+      lessonId: { not: null },
+    },
+    select: { id: true },
+  });
+  await assertRequiredHomeworkSubmitted(
+    db,
+    userId,
+    requiredChapterHomework.map((hw) => hw.id),
+  );
 }

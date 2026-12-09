@@ -2,7 +2,10 @@
 import { PrismaService } from '../prisma/prisma.service';
 import { paginateArray } from '../common/pagination';
 import { CourseCompletionService } from '../progress/course-completion.service';
-import { assertCoursePrerequisitesMet } from '../progress/course-gate.util';
+import {
+  assertCoursePrerequisitesMet,
+  assertPostCoursePrerequisitesMet,
+} from '../progress/course-gate.util';
 import type {
   LearnerAssessmentsQueryDto,
   LearnerHomeworkQueryDto,
@@ -723,7 +726,9 @@ export class LearnerWorkService {
       throw new ForbiddenException('You do not have access to this assessment');
     }
 
-    // If accessed strictly through chapter link(s) on enrolled course(s), enforce prerequisite gates
+    // If accessed strictly through course link(s) on enrolled course(s), enforce prerequisite gates.
+    // Policy for multi-course assessments: OR semantics — unlocked if prerequisites are satisfied
+    // in at least one enrolled course (attempts apply across all linked courses on reconcile).
     if (
       assessment.visibility !== 'PUBLIC' &&
       matchedAssignments.length === 0 &&
@@ -732,24 +737,34 @@ export class LearnerWorkService {
       const enrolledLinks = assessment.courseLinks.filter((l) =>
         courseIds.has(l.courseId),
       );
-      const hasUnlockedDirectPlacement = enrolledLinks.some(
-        (l) => l.placement === 'PRE_COURSE' || l.placement === 'POST_COURSE',
+      const hasUnlockedPreCourse = enrolledLinks.some(
+        (l) => l.placement === 'PRE_COURSE',
       );
-      if (!hasUnlockedDirectPlacement) {
-        const chapterLinks = enrolledLinks.filter(
-          (l) => l.placement === 'CHAPTER' && l.chapter,
+      if (!hasUnlockedPreCourse) {
+        const gatedLinks = enrolledLinks.filter(
+          (l) =>
+            (l.placement === 'CHAPTER' && l.chapter) ||
+            l.placement === 'POST_COURSE',
         );
-        if (chapterLinks.length) {
+        if (gatedLinks.length) {
           let unlockedAny = false;
           let lastError: unknown = null;
-          for (const link of chapterLinks) {
+          for (const link of gatedLinks) {
             try {
-              await assertCoursePrerequisitesMet(
-                this.db,
-                userId,
-                link.courseId,
-                link.chapter!.order,
-              );
+              if (link.placement === 'POST_COURSE') {
+                await assertPostCoursePrerequisitesMet(
+                  this.db,
+                  userId,
+                  link.courseId,
+                );
+              } else {
+                await assertCoursePrerequisitesMet(
+                  this.db,
+                  userId,
+                  link.courseId,
+                  link.chapter!.order,
+                );
+              }
               unlockedAny = true;
               break;
             } catch (err) {
