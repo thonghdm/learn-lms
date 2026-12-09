@@ -136,7 +136,7 @@ async function run() {
           status: 'PUBLISHED',
           visibility: opts.visibility ?? 'ASSIGNED_ONLY',
           graded: true,
-          passScore: 100,
+          passScore: 1,
           allowRetake: opts.allowRetake ?? true,
           createdById: author.id,
           questions: {

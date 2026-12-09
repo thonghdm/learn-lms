@@ -325,7 +325,7 @@ export function ChapterAssessmentsSection({
                       <span>· {a.timeLimit(item.timeLimitMinutes)}</span>
                     ) : null}
                     {item.graded ? (
-                      <span>· {a.passScore(item.passScore)}</span>
+                      <span>· {a.passScore(item.passScore, item.totalPoints)}</span>
                     ) : null}
                   </div>
                 </div>

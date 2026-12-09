@@ -187,6 +187,16 @@ export class LearnerDashboardController {
   }
 
   @UseGuards(JwtAuthGuard)
+  @Get('assessments/:id/attempts/:attemptId')
+  getAssessmentAttemptReview(
+    @Req() request: { user: { id: string } },
+    @Param('id') assessmentId: string,
+    @Param('attemptId') attemptId: string,
+  ) {
+    return this.work.getAttemptReview(request.user.id, assessmentId, attemptId);
+  }
+
+  @UseGuards(JwtAuthGuard)
   @Post('assessments/:id/submit')
   submitAssessment(
     @Req() request: { user: { id: string } },

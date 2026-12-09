@@ -4,7 +4,7 @@
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { Prisma } from '@prisma/client';
+import { AnswerRevealRule, Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { paginateArray } from '../common/pagination';
 import { CourseCompletionService } from '../progress/course-completion.service';
@@ -73,6 +73,7 @@ export class LearnerWorkService {
               timeLimitEnabled: true,
               timeLimitMinutes: true,
               _count: { select: { questions: true } },
+              questions: { select: { points: true } },
               courseLinks: {
                 where: {
                   course: {
@@ -113,6 +114,7 @@ export class LearnerWorkService {
                   timeLimitEnabled: true,
                   timeLimitMinutes: true,
                   _count: { select: { questions: true } },
+                  questions: { select: { points: true } },
                 },
               },
             },
@@ -151,6 +153,7 @@ export class LearnerWorkService {
         timeLimitEnabled: boolean;
         timeLimitMinutes: number | null;
         _count: { questions: number };
+        questions: { points: number }[];
       };
       courseId: string | null;
       courseTitle: string | null;
@@ -281,6 +284,7 @@ export class LearnerWorkService {
           maxAttempts,
           remainingAttempts,
           questionCount: assessment._count.questions,
+          totalPoints: assessment.questions.reduce((sum, q) => sum + q.points, 0),
           timeLimitMinutes: assessment.timeLimitEnabled ? assessment.timeLimitMinutes : null,
           availableFrom: assessment.availableFrom?.toISOString() ?? null,
           dueAt: dueAt?.toISOString() ?? null,
@@ -492,7 +496,13 @@ export class LearnerWorkService {
 
   async getAssessmentForLearner(userId: string, assessmentId: string) {
     const context = await this.loadAccessibleAssessment(userId, assessmentId);
-    const { assessment, dueAt, attempts, additionalAttemptsGranted } = context;
+    const {
+      assessment,
+      dueAt,
+      attempts,
+      additionalAttemptsGranted,
+      linkedCourse,
+    } = context;
     const now = new Date();
     const isScheduled = Boolean(assessment.availableFrom && assessment.availableFrom > now);
     const passed = attempts.some((a) => a.passed);
@@ -511,6 +521,11 @@ export class LearnerWorkService {
         : noRetake
           ? ('NO_RETAKE' as const)
           : null;
+
+    const totalPoints = assessment.questions.reduce(
+      (sum, aq) => sum + aq.points,
+      0,
+    );
 
     const questions = isScheduled
       ? []
@@ -531,26 +546,122 @@ export class LearnerWorkService {
       description: assessment.description,
       graded: assessment.graded,
       passScore: assessment.passScore,
+      totalPoints,
       allowRetake: assessment.allowRetake,
       additionalAttemptsGranted,
       maxAttempts,
       remainingAttempts,
       answerRevealRule: assessment.answerRevealRule,
+      timeLimitEnabled: assessment.timeLimitEnabled,
       timeLimitMinutes: assessment.timeLimitEnabled ? assessment.timeLimitMinutes : null,
       availableFrom: assessment.availableFrom?.toISOString() ?? null,
       dueAt: dueAt?.toISOString() ?? null,
+      linkedCourse,
       lockedReason,
       canTake: lockedReason === null,
       questionCount: assessment.questions.length,
       questions,
-      attempts: attempts.map((a) => ({
-        id: a.id,
-        score: a.score,
-        maxScore: a.maxScore,
-        percent: a.maxScore > 0 ? Math.round((a.score / a.maxScore) * 1000) / 10 : 100,
-        passed: a.passed,
-        submittedAt: a.submittedAt.toISOString(),
-      })),
+      attempts: attempts.map((a) => {
+        const percent =
+          a.maxScore > 0 ? Math.round((a.score / a.maxScore) * 1000) / 10 : 100;
+        return {
+          id: a.id,
+          score: a.score,
+          maxScore: a.maxScore,
+          percent,
+          passed: a.passed,
+          revealAnswers: this.shouldRevealAnswers(
+            assessment.answerRevealRule,
+            a.passed,
+            percent,
+          ),
+          submittedAt: a.submittedAt.toISOString(),
+        };
+      }),
+    };
+  }
+
+  async getAttemptReview(
+    userId: string,
+    assessmentId: string,
+    attemptId: string,
+  ) {
+    const context = await this.loadAccessibleAssessment(userId, assessmentId);
+    const { assessment, attempts, additionalAttemptsGranted } = context;
+
+    const attempt = await this.db.assessmentAttempt.findFirst({
+      where: { id: attemptId, assessmentId, userId },
+      select: {
+        id: true,
+        answersJson: true,
+        score: true,
+        maxScore: true,
+        passed: true,
+        submittedAt: true,
+      },
+    });
+    if (!attempt) {
+      throw new NotFoundException('Assessment attempt not found');
+    }
+
+    const answersInput =
+      attempt.answersJson &&
+      typeof attempt.answersJson === 'object' &&
+      !Array.isArray(attempt.answersJson)
+        ? (attempt.answersJson as Record<string, unknown>)
+        : {};
+
+    const gradedDetails = assessment.questions.map((aq) => {
+      const q = aq.question;
+      const correctIndices = this.normalizeIndices(q.correctIndicesJson);
+      const selectedIndices = this.normalizeIndices(answersInput[q.id]);
+      const isCorrect =
+        correctIndices.length === selectedIndices.length &&
+        correctIndices.every((val, idx) => val === selectedIndices[idx]);
+      return {
+        questionId: q.id,
+        correct: isCorrect,
+        selectedIndices,
+        correctIndices,
+        explanation: q.explanation ?? null,
+        points: aq.points,
+        earnedPoints: isCorrect ? aq.points : 0,
+      };
+    });
+
+    const percent =
+      attempt.maxScore > 0
+        ? Math.round((attempt.score / attempt.maxScore) * 1000) / 10
+        : 100;
+    const revealAnswers = this.shouldRevealAnswers(
+      assessment.answerRevealRule,
+      attempt.passed,
+      percent,
+    );
+    const maxAttempts = assessment.allowRetake
+      ? null
+      : 1 + additionalAttemptsGranted;
+    const remainingAttempts =
+      maxAttempts !== null ? Math.max(0, maxAttempts - attempts.length) : null;
+    const canRetake =
+      assessment.allowRetake ||
+      (remainingAttempts !== null && remainingAttempts > 0);
+
+    return {
+      attemptId: attempt.id,
+      score: attempt.score,
+      maxScore: attempt.maxScore,
+      percent,
+      passed: attempt.passed,
+      passScore: assessment.passScore,
+      graded: assessment.graded,
+      allowRetake: assessment.allowRetake,
+      canRetake,
+      remainingAttempts,
+      answerRevealRule: assessment.answerRevealRule,
+      revealAnswers,
+      submittedAt: attempt.submittedAt.toISOString(),
+      results: this.formatResultItems(gradedDetails, revealAnswers),
     };
   }
 
@@ -601,7 +712,7 @@ export class LearnerWorkService {
 
     const percent =
       maxScore > 0 ? Math.round((score / maxScore) * 1000) / 10 : 100;
-    const passed = !assessment.graded || percent >= assessment.passScore;
+    const passed = !assessment.graded || score >= assessment.passScore;
 
     let txResult: {
       attempt: { id: string; submittedAt: Date };
@@ -690,10 +801,11 @@ export class LearnerWorkService {
         ? Math.max(0, txResult.allowedAttempts - txResult.nextAttemptCount)
         : null;
 
-    const revealAnswers =
-      assessment.answerRevealRule === 'ALWAYS' ||
-      (assessment.answerRevealRule === 'AFTER_PASS' && passed) ||
-      (assessment.answerRevealRule === 'AFTER_PERFECT' && percent >= 100);
+    const revealAnswers = this.shouldRevealAnswers(
+      assessment.answerRevealRule,
+      passed,
+      percent,
+    );
 
     return {
       attemptId: created.id,
@@ -706,21 +818,10 @@ export class LearnerWorkService {
       allowRetake: assessment.allowRetake,
       canRetake,
       remainingAttempts,
+      answerRevealRule: assessment.answerRevealRule,
       revealAnswers,
       submittedAt: created.submittedAt.toISOString(),
-      results: gradedDetails.map((item) => ({
-        questionId: item.questionId,
-        correct: item.correct,
-        selectedIndices: item.selectedIndices,
-        points: item.points,
-        earnedPoints: item.earnedPoints,
-        ...(revealAnswers
-          ? {
-              correctIndices: item.correctIndices,
-              explanation: item.explanation,
-            }
-          : {}),
-      })),
+      results: this.formatResultItems(gradedDetails, revealAnswers),
     };
   }
 
@@ -758,10 +859,13 @@ export class LearnerWorkService {
             },
           },
           courseLinks: {
+            orderBy: [{ order: 'asc' }, { createdAt: 'asc' }],
             select: {
               courseId: true,
               placement: true,
-              chapter: { select: { order: true } },
+              requiredForCompletion: true,
+              course: { select: { title: true } },
+              chapter: { select: { id: true, title: true, order: true } },
             },
           },
           assignments: {
@@ -877,12 +981,66 @@ export class LearnerWorkService {
       if (a.dueAt && (!dueAt || a.dueAt < dueAt)) dueAt = a.dueAt;
     }
 
+    const firstEnrolledLink = assessment.courseLinks.find((l) =>
+      courseIds.has(l.courseId),
+    );
+    const linkedCourse = firstEnrolledLink
+      ? {
+          courseId: firstEnrolledLink.courseId,
+          courseTitle: firstEnrolledLink.course.title,
+          placement: firstEnrolledLink.placement,
+          chapterId: firstEnrolledLink.chapter?.id ?? null,
+          chapterTitle: firstEnrolledLink.chapter?.title ?? null,
+          chapterOrder: firstEnrolledLink.chapter?.order ?? null,
+          requiredForCompletion: firstEnrolledLink.requiredForCompletion,
+        }
+      : null;
+
     return {
       assessment,
       dueAt,
       attempts,
       additionalAttemptsGranted: attemptGrant?.additionalAttemptsGranted ?? 0,
+      linkedCourse,
     };
+  }
+
+  private shouldRevealAnswers(
+    rule: AnswerRevealRule,
+    passed: boolean,
+    percent: number,
+  ): boolean {
+    if (rule === 'ALWAYS') return true;
+    if (rule === 'AFTER_PASS') return passed;
+    if (rule === 'AFTER_PERFECT') return percent >= 100;
+    return false;
+  }
+
+  private formatResultItems(
+    gradedDetails: Array<{
+      questionId: string;
+      correct: boolean;
+      selectedIndices: number[];
+      correctIndices: number[];
+      explanation: string | null;
+      points: number;
+      earnedPoints: number;
+    }>,
+    revealAnswers: boolean,
+  ) {
+    return gradedDetails.map((item) => ({
+      questionId: item.questionId,
+      selectedIndices: item.selectedIndices,
+      points: item.points,
+      ...(revealAnswers
+        ? {
+            correct: item.correct,
+            earnedPoints: item.earnedPoints,
+            correctIndices: item.correctIndices,
+            explanation: item.explanation,
+          }
+        : {}),
+    }));
   }
 
   private normalizeIndices(value: unknown): number[] {

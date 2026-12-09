@@ -39,8 +39,10 @@ type AssessmentSnapshot = {
   passScore: number;
   graded: boolean;
   allowRetake: boolean;
+  timeLimitEnabled: boolean;
   timeLimitMinutes: number | null;
   _count: { questions: number };
+  questions: { points: number }[];
   courseLinks: {
     courseId: string;
     placement: string;
@@ -269,8 +271,10 @@ export class LearnerDashboardService {
               passScore: true,
               graded: true,
               allowRetake: true,
+              timeLimitEnabled: true,
               timeLimitMinutes: true,
               _count: { select: { questions: true } },
+              questions: { select: { points: true } },
               courseLinks: {
                 select: {
                   courseId: true,
@@ -302,8 +306,10 @@ export class LearnerDashboardService {
               passScore: true,
               graded: true,
               allowRetake: true,
+              timeLimitEnabled: true,
               timeLimitMinutes: true,
               _count: { select: { questions: true } },
+              questions: { select: { points: true } },
               courseLinks: {
                 select: {
                   courseId: true,
@@ -981,7 +987,10 @@ export class LearnerDashboardService {
             status,
             overdue,
             questionCount: assessment._count.questions,
-            timeLimitMinutes: assessment.timeLimitMinutes,
+            totalPoints: assessment.questions.reduce((s, q) => s + q.points, 0),
+            timeLimitMinutes: assessment.timeLimitEnabled
+              ? assessment.timeLimitMinutes
+              : null,
             attemptCount: assessmentAttempts.length,
             allowRetake: assessment.allowRetake,
             availableFrom: assessment.availableFrom?.toISOString() ?? null,

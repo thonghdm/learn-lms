@@ -110,6 +110,7 @@ export interface LearnerDashboard {
     status: AssessmentStatus;
     overdue?: boolean;
     questionCount?: number;
+    totalPoints?: number;
     timeLimitMinutes?: number | null;
     attemptCount?: number;
     allowRetake?: boolean;
@@ -192,6 +193,7 @@ export interface LearnerAssessmentRow {
   allowRetake: boolean;
   attemptCount: number;
   questionCount: number;
+  totalPoints?: number;
   timeLimitMinutes: number | null;
   availableFrom: string | null;
   dueAt: string | null;
@@ -265,20 +267,33 @@ export interface LearnerAssessmentQuestion {
   options: string[];
 }
 
+export interface LearnerAssessmentLinkedCourse {
+  courseId: string;
+  courseTitle: string;
+  placement: "PRE_COURSE" | "CHAPTER" | "POST_COURSE";
+  chapterId: string | null;
+  chapterTitle: string | null;
+  chapterOrder: number | null;
+  requiredForCompletion: boolean;
+}
+
 export interface LearnerAssessmentDetail {
   id: string;
   title: string;
   description: string | null;
   graded: boolean;
   passScore: number;
+  totalPoints: number;
   allowRetake: boolean;
   additionalAttemptsGranted?: number;
   maxAttempts?: number | null;
   remainingAttempts?: number | null;
   answerRevealRule: "ALWAYS" | "AFTER_PASS" | "AFTER_PERFECT" | "NEVER";
+  timeLimitEnabled?: boolean;
   timeLimitMinutes: number | null;
   availableFrom: string | null;
   dueAt: string | null;
+  linkedCourse?: LearnerAssessmentLinkedCourse | null;
   lockedReason: "SCHEDULED" | "OVERDUE" | "NO_RETAKE" | null;
   canTake: boolean;
   questionCount: number;
@@ -289,6 +304,7 @@ export interface LearnerAssessmentDetail {
     maxScore: number;
     percent: number;
     passed: boolean;
+    revealAnswers?: boolean;
     submittedAt: string;
   }>;
 }
@@ -304,14 +320,15 @@ export interface LearnerAssessmentSubmitResult {
   allowRetake: boolean;
   canRetake?: boolean;
   remainingAttempts?: number | null;
+  answerRevealRule?: "ALWAYS" | "AFTER_PASS" | "AFTER_PERFECT" | "NEVER";
   revealAnswers: boolean;
   submittedAt: string;
   results: Array<{
     questionId: string;
-    correct: boolean;
+    correct?: boolean;
     selectedIndices: number[];
     points: number;
-    earnedPoints: number;
+    earnedPoints?: number;
     correctIndices?: number[];
     explanation?: string | null;
   }>;

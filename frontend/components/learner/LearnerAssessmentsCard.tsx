@@ -209,7 +209,7 @@ function AssessmentRow({
           ) : null}
           {assessment.graded ? (
             <span className="rounded bg-muted px-1.5 py-0.5 font-medium text-foreground/80">
-              {a.passScore(assessment.passScore)}
+              {a.passScore(assessment.passScore, assessment.totalPoints)}
             </span>
           ) : null}
           {assessment.bestScore !== null ? (

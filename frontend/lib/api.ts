@@ -582,3 +582,13 @@ export const submitLearnerAssessment = async (
   );
   return response.data;
 };
+
+export const fetchLearnerAssessmentAttemptReview = async (
+  assessmentId: string,
+  attemptId: string,
+): Promise<LearnerAssessmentSubmitResult> => {
+  const response = await api.get<LearnerAssessmentSubmitResult>(
+    `/learner/assessments/${encodeURIComponent(assessmentId)}/attempts/${encodeURIComponent(attemptId)}`,
+  );
+  return response.data;
+};

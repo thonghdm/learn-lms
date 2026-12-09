@@ -42,6 +42,7 @@ export interface CourseAssessmentLinkItem {
     description: string | null;
     graded: boolean;
     passScore: number;
+    totalPoints?: number;
     timeLimitMinutes: number | null;
     availableFrom: string | null;
     allowRetake: boolean;

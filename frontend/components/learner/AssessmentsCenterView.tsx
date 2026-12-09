@@ -586,7 +586,9 @@ export function AssessmentsCenterView() {
                                 </span>
                               ) : null}
                               {item.graded ? (
-                                <span>· {a.passScore(item.passScore)}</span>
+                                <span>
+                                  · {a.passScore(item.passScore, item.totalPoints)}
+                                </span>
                               ) : null}
                               {item.bestScore !== null ? (
                                 <span className="font-medium text-foreground">

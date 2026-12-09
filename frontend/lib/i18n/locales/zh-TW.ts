@@ -2395,7 +2395,10 @@ export const zhTW: Messages = {
       placementStandalone: "獨立測驗",
       noDueDate: "無截止期限",
       score: (score: number) => `最高 ${score}%`,
-      passScore: (score: number) => `及格 ${score}%`,
+      passScore: (score: number, totalPoints?: number) =>
+        totalPoints !== undefined
+          ? `及格 ${score}/${totalPoints} 分`
+          : `及格 ${score} 分`,
       questionsCount: (count: number) => `${count} 題`,
       timeLimit: (minutes: number) => `${minutes} 分鐘`,
       attemptsCount: (count: number) => `作答 ${count} 次`,
@@ -2422,6 +2425,152 @@ export const zhTW: Messages = {
       noQuestions: "此測驗尚無題目。",
       empty: "目前沒有測驗。",
       pagination: "測驗頁面",
+      exam: {
+        briefingTitle: "測驗說明與考試規則",
+        rulesHeading: "測驗條件",
+        startExam: "開始作答",
+        resumeExam: "繼續作答",
+        discardDraft: "重新作答",
+        resumeBannerTitle: "您有尚未提交的作答草稿",
+        resumeBannerDesc: (answered: number, total: number) =>
+          `系統已自動暫存 ${answered}/${total} 題作答與標記題目。`,
+        resumeExpiredTitle: "先前的作答草稿已超過時限",
+        resumeExpiredDesc:
+          "該次暫存的考試時間已結束，您可以立即提交已儲存的草稿，或捨棄草稿重新開始（若仍有作答次數）。",
+        submitExpiredDraft: "提交已暫存草稿",
+        totalPointsStat: (points: number) => `滿分 ${points} 分`,
+        unlimitedTime: "不限時間",
+        ungradedBadge: "不計分測驗",
+        ungradedDesc: "完成並提交即算完成",
+        unlimitedRetakes: "不限重考次數",
+        attemptsLeft: (remaining: number, max: number) =>
+          `剩餘 ${remaining}/${max} 次`,
+        singleAttemptOnly: "僅限作答 1 次",
+        requiredForCourse: "課程結業必修測驗",
+        backToCourse: "返回課程",
+        backToList: "返回測驗列表",
+        attemptNumber: (n: number) => `第 ${n} 次作答`,
+        ruleTimeLimit: (minutes: number) =>
+          `限時 ${minutes} 分鐘；點擊開始作答後立即倒數，時間結束將自動提交。`,
+        ruleNoTimeLimit:
+          "不限作答時間；作答過程中系統會自動在瀏覽器暫存進度。",
+        ruleGraded: (passScore: number, totalPoints: number, pct: number) =>
+          `計分規則：須取得至少 ${passScore}/${totalPoints} 分（${pct}%）才算通過。`,
+        ruleUngraded:
+          "此測驗不計及格分數，提交作答即完成測驗。",
+        ruleRevealAlways:
+          "提交後立即顯示正確答案與題目解析。",
+        ruleRevealAfterPass:
+          "僅於通過測驗後顯示正確答案與題目解析。",
+        ruleRevealAfterPerfect:
+          "僅於取得滿分（100%）後顯示正確答案與解析。",
+        ruleRevealNever:
+          "本測驗提交後不公開正確答案與解析。",
+        ruleRetakeUnlimited:
+          "允許不限次數重考。",
+        ruleRetakeLimited: (remaining: number, max: number) =>
+          `最多可作答 ${max} 次（目前剩餘 ${remaining} 次）。`,
+        ruleRetakeNone:
+          "僅有 1 次作答機會，提交前請務必仔細檢查。",
+        ruleDueAt: (formatted: string) =>
+          `截止期限：${formatted}，逾期將無法作答。`,
+        exitExam: "離開考場",
+        exitConfirmTitle: "確定暫時離開考場？",
+        exitConfirmDesc:
+          "您的作答內容與標記已暫存於此瀏覽器。若本測驗設有時間限制，計時器仍會持續倒數直到結束。",
+        stayInExam: "繼續作答",
+        leaveExam: "暫時離開",
+        draftSaved: "已儲存草稿",
+        elapsedTime: "已作答時間",
+        timeWarning5m: "測驗時間僅剩 5 分鐘。",
+        timeWarning1m: "僅剩最後 1 分鐘！時間到系統將自動交卷。",
+        timeUpAutoSubmit: "作答時間已結束，正在自動提交試卷...",
+        deadlineCappedNotice:
+          "剩餘作答時間已依測驗截止期限自動調整。",
+        questionOf: (index: number, total: number) =>
+          `第 ${index} / ${total} 題`,
+        typeSingle: "單選題",
+        typeMultiple: "多選題",
+        typeBoolean: "是非題",
+        flagQuestion: "標記待檢查",
+        flaggedQuestion: "已標記",
+        clearSelection: "清除選項",
+        unansweredTag: "未作答",
+        answeredTag: "已作答",
+        paletteTitle: "題號總覽與導覽",
+        perPageLabel: "每頁顯示",
+        perPageOption: (n: number) => `${n} 題 / 頁`,
+        pageSummary: (page: number, totalPages: number) =>
+          `第 ${page} / ${totalPages} 頁`,
+        prevQuestion: "上一題",
+        nextQuestion: "下一題",
+        prevPage: "上一頁",
+        nextPage: "下一頁",
+        filterAll: (n: number) => `全部 (${n})`,
+        filterUnanswered: (n: number) => `未作答 (${n})`,
+        filterFlagged: (n: number) => `已標記 (${n})`,
+        answeredCountLabel: "已作答",
+        unansweredCountLabel: "未作答",
+        flaggedCountLabel: "標記待查",
+        jumpNextUnanswered: "跳至下一未答題",
+        jumpNextFlagged: "跳至下一標記題",
+        openPaletteMobile: (answered: number, total: number, flagged: number) =>
+          `題號卡 (${answered}/${total}${flagged > 0 ? ` · ${flagged} 標記` : ""})`,
+        keyboardHint: "提示：可用 ← / → 鍵切換頁面；每頁 1 題時按 F 鍵可標記題目。",
+        reviewAndSubmit: "檢查並交卷",
+        emptyFilterUnanswered: "太棒了！所有題目都已作答完畢。",
+        emptyFilterFlagged: "目前沒有標記待檢查的題目。",
+        showAllQuestions: "顯示全部題目",
+        confirmSubmitTitle: "確認提交試卷？",
+        confirmSubmitDesc:
+          "交卷前請確認您的作答狀態與標記題目。",
+        confirmSubmitAllDone:
+          "您已完成所有題目作答，可以安心交卷。",
+        confirmUnansweredWarning: (count: number) =>
+          `注意：尚有 ${count} 題未作答，未作答題目將以 0 分計算。`,
+        confirmFlaggedNotice: (count: number) =>
+          `尚有 ${count} 題已標記待檢查。`,
+        confirmFinalAttemptWarning:
+          "重要提醒：這是您最後一次作答機會，提交後將無法再次重考。",
+        goToUnanswered: "前往未作答題目",
+        goToFlagged: "檢視已標記題目",
+        backToReview: "返回繼續檢查",
+        confirmSubmitAction: "確認交卷",
+        resultPassedTitle: "恭喜！您已通過測驗",
+        resultFailedTitle: "本次未達及格標準",
+        resultUngradedTitle: "已完成測驗",
+        scorePoints: (score: number, maxScore: number) =>
+          `${score} / ${maxScore} 分`,
+        passThresholdLabel: (passScore: number, maxScore: number) =>
+          `及格標準：${passScore}/${maxScore} 分`,
+        timeSpentLabel: "作答耗時",
+        submittedAtLabel: "提交時間",
+        statCorrect: "答對",
+        statIncorrect: "答錯",
+        statUnanswered: "未作答",
+        statAnswered: "已作答",
+        reviewQuestionsTitle: "作答明細",
+        filterCorrect: (n: number) => `答對 (${n})`,
+        filterIncorrect: (n: number) => `答錯 (${n})`,
+        yourChoiceBadge: "您的選擇",
+        correctChoiceBadge: "正確答案",
+        hiddenAnswersTitle: "依測驗規則隱藏正確答案",
+        hiddenAnswersAfterPass:
+          "本測驗須通過及格標準後才會顯示正確答案與解析。",
+        hiddenAnswersAfterPerfect:
+          "本測驗須獲得 100% 滿分後才會顯示正確答案與解析。",
+        hiddenAnswersNever:
+          "本測驗於提交後不公開正確答案與解析。",
+        submissionOnlyHeading: "系統已記錄您的作答選擇",
+        backToOverview: "返回測驗總覽",
+        reviewAttempt: "檢視此次作答",
+        loadingAttemptReview: "正在載入作答明細...",
+        answersRevealedBadge: "含解答",
+        answersHiddenBadge: "隱藏解答",
+        noMatchingReviewQuestions: "沒有符合此篩選條件的題目。",
+        viewingAttemptBadge: (n: number) => `檢視第 ${n} 次作答`,
+        pointsEarned: (earned: number, max: number) => `${earned}/${max} 分`,
+      },
     },
     certificates: {
       title: "證書中心",

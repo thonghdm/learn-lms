@@ -102,10 +102,12 @@ export class CoursesService {
                 description: true,
                 graded: true,
                 passScore: true,
+                timeLimitEnabled: true,
                 timeLimitMinutes: true,
                 availableFrom: true,
                 allowRetake: true,
                 _count: { select: { questions: true } },
+                questions: { select: { points: true } },
               },
             },
           },
@@ -209,6 +211,18 @@ export class CoursesService {
 
     return {
       ...course,
+      assessmentLinks: course.assessmentLinks.map((link) => {
+        const { questions, timeLimitEnabled, timeLimitMinutes, ...restAssessment } =
+          link.assessment;
+        return {
+          ...link,
+          assessment: {
+            ...restAssessment,
+            timeLimitMinutes: timeLimitEnabled ? timeLimitMinutes : null,
+            totalPoints: questions.reduce((sum, q) => sum + q.points, 0),
+          },
+        };
+      }),
       lessons: course.lessons.map((lesson) => {
         const locked = isLocked(lesson.order);
         const primaryAsset = lesson.primaryMediaId

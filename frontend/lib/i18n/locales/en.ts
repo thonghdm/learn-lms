@@ -2530,7 +2530,10 @@ export const en: Messages = {
       placementStandalone: "Standalone test",
       noDueDate: "No deadline",
       score: (score: number) => `Best ${score}%`,
-      passScore: (score: number) => `Pass ${score}%`,
+      passScore: (score: number, totalPoints?: number) =>
+        totalPoints !== undefined
+          ? `Pass ${score}/${totalPoints} pts`
+          : `Pass ${score} pts`,
       questionsCount: (count: number) => `${count} questions`,
       timeLimit: (minutes: number) => `${minutes} min`,
       attemptsCount: (count: number) => `${count} attempts`,
@@ -2558,6 +2561,152 @@ export const en: Messages = {
       noQuestions: "This test has no questions yet.",
       empty: "No tests to show.",
       pagination: "Test pages",
+      exam: {
+        briefingTitle: "Exam briefing & rules",
+        rulesHeading: "Test conditions",
+        startExam: "Start test",
+        resumeExam: "Resume draft",
+        discardDraft: "Start over",
+        resumeBannerTitle: "You have an unfinished draft",
+        resumeBannerDesc: (answered: number, total: number) =>
+          `Auto-saved ${answered}/${total} answered questions and flagged items.`,
+        resumeExpiredTitle: "Your previous draft ran out of time",
+        resumeExpiredDesc:
+          "The time limit for your saved draft has expired. You can submit your saved draft now or discard it to start fresh (if attempts remain).",
+        submitExpiredDraft: "Submit saved draft",
+        totalPointsStat: (points: number) => `${points} max pts`,
+        unlimitedTime: "No time limit",
+        ungradedBadge: "Ungraded",
+        ungradedDesc: "Recorded upon submission",
+        unlimitedRetakes: "Unlimited attempts",
+        attemptsLeft: (remaining: number, max: number) =>
+          `${remaining}/${max} attempts left`,
+        singleAttemptOnly: "Single attempt only",
+        requiredForCourse: "Required for course completion",
+        backToCourse: "Back to course",
+        backToList: "All tests",
+        attemptNumber: (n: number) => `Attempt #${n}`,
+        ruleTimeLimit: (minutes: number) =>
+          `${minutes}-minute limit; countdown begins when you start and auto-submits at 00:00.`,
+        ruleNoTimeLimit:
+          "No time limit; your progress is automatically saved as a draft while you work.",
+        ruleGraded: (passScore: number, totalPoints: number, pct: number) =>
+          `Graded: score at least ${passScore}/${totalPoints} pts (${pct}%) to pass.`,
+        ruleUngraded:
+          "Ungraded: completing and submitting this test marks it as finished.",
+        ruleRevealAlways:
+          "Correct answers and explanations are shown immediately after submission.",
+        ruleRevealAfterPass:
+          "Correct answers and explanations are revealed once you pass.",
+        ruleRevealAfterPerfect:
+          "Correct answers and explanations are revealed only on a 100% score.",
+        ruleRevealNever:
+          "Correct answers remain hidden after submission.",
+        ruleRetakeUnlimited:
+          "Unlimited retakes are permitted.",
+        ruleRetakeLimited: (remaining: number, max: number) =>
+          `Up to ${max} total attempts allowed (${remaining} remaining).`,
+        ruleRetakeNone:
+          "Only 1 attempt is permitted; review carefully before submitting.",
+        ruleDueAt: (formatted: string) =>
+          `Deadline: ${formatted}. Access closes once overdue.`,
+        exitExam: "Exit exam",
+        exitConfirmTitle: "Leave the exam room?",
+        exitConfirmDesc:
+          "Your answers and flagged questions are saved locally in this browser. If this test is timed, the clock continues running until time expires.",
+        stayInExam: "Stay in exam",
+        leaveExam: "Exit for now",
+        draftSaved: "Draft saved",
+        elapsedTime: "Elapsed",
+        timeWarning5m: "5 minutes remaining in your test.",
+        timeWarning1m: "1 minute remaining! The test will auto-submit when time runs out.",
+        timeUpAutoSubmit: "Time is up! Submitting your answers automatically...",
+        deadlineCappedNotice:
+          "Remaining time is capped to match the upcoming deadline.",
+        questionOf: (index: number, total: number) =>
+          `Question ${index} of ${total}`,
+        typeSingle: "Single choice",
+        typeMultiple: "Multiple choice",
+        typeBoolean: "True / False",
+        flagQuestion: "Flag for review",
+        flaggedQuestion: "Flagged",
+        clearSelection: "Clear selection",
+        unansweredTag: "Unanswered",
+        answeredTag: "Answered",
+        paletteTitle: "Question navigator",
+        perPageLabel: "Per page",
+        perPageOption: (n: number) => `${n} / page`,
+        pageSummary: (page: number, totalPages: number) =>
+          `Page ${page} / ${totalPages}`,
+        prevQuestion: "Previous",
+        nextQuestion: "Next",
+        prevPage: "Previous page",
+        nextPage: "Next page",
+        filterAll: (n: number) => `All (${n})`,
+        filterUnanswered: (n: number) => `Unanswered (${n})`,
+        filterFlagged: (n: number) => `Flagged (${n})`,
+        answeredCountLabel: "Answered",
+        unansweredCountLabel: "Unanswered",
+        flaggedCountLabel: "Flagged",
+        jumpNextUnanswered: "Next unanswered",
+        jumpNextFlagged: "Next flagged",
+        openPaletteMobile: (answered: number, total: number, flagged: number) =>
+          `Navigator (${answered}/${total}${flagged > 0 ? ` · ${flagged} flagged` : ""})`,
+        keyboardHint: "Tip: Use ← / → to switch pages, or F to flag when viewing 1 question per page.",
+        reviewAndSubmit: "Review & Submit",
+        emptyFilterUnanswered: "Great! Every question has been answered.",
+        emptyFilterFlagged: "No questions are currently flagged for review.",
+        showAllQuestions: "Show all questions",
+        confirmSubmitTitle: "Submit your test?",
+        confirmSubmitDesc:
+          "Review your completion status before sending your final answers.",
+        confirmSubmitAllDone:
+          "All questions have been answered. You are ready to submit.",
+        confirmUnansweredWarning: (count: number) =>
+          `Warning: ${count} question(s) are still unanswered and will receive 0 points.`,
+        confirmFlaggedNotice: (count: number) =>
+          `You still have ${count} question(s) flagged for review.`,
+        confirmFinalAttemptWarning:
+          "Important: This is your final allowed attempt and cannot be retaken after submitting.",
+        goToUnanswered: "Go to unanswered",
+        goToFlagged: "Review flagged",
+        backToReview: "Keep editing",
+        confirmSubmitAction: "Confirm submit",
+        resultPassedTitle: "Congratulations! You passed",
+        resultFailedTitle: "You did not reach the passing score",
+        resultUngradedTitle: "Test completed",
+        scorePoints: (score: number, maxScore: number) =>
+          `${score} / ${maxScore} pts`,
+        passThresholdLabel: (passScore: number, maxScore: number) =>
+          `Passing threshold: ${passScore}/${maxScore} pts`,
+        timeSpentLabel: "Time spent",
+        submittedAtLabel: "Submitted",
+        statCorrect: "Correct",
+        statIncorrect: "Incorrect",
+        statUnanswered: "Unanswered",
+        statAnswered: "Answered",
+        reviewQuestionsTitle: "Question review",
+        filterCorrect: (n: number) => `Correct (${n})`,
+        filterIncorrect: (n: number) => `Incorrect (${n})`,
+        yourChoiceBadge: "Your choice",
+        correctChoiceBadge: "Correct answer",
+        hiddenAnswersTitle: "Correct answers are hidden by exam policy",
+        hiddenAnswersAfterPass:
+          "Correct answers and explanations become visible once you reach the passing score.",
+        hiddenAnswersAfterPerfect:
+          "Correct answers and explanations are revealed only when you score 100%.",
+        hiddenAnswersNever:
+          "This assessment does not reveal correct answers after submission.",
+        submissionOnlyHeading: "Your selected answers were recorded",
+        backToOverview: "Exam overview",
+        reviewAttempt: "Review attempt",
+        loadingAttemptReview: "Loading attempt details...",
+        answersRevealedBadge: "Answers shown",
+        answersHiddenBadge: "Answers hidden",
+        noMatchingReviewQuestions: "No questions match this filter.",
+        viewingAttemptBadge: (n: number) => `Viewing attempt #${n}`,
+        pointsEarned: (earned: number, max: number) => `${earned}/${max} pts`,
+      },
     },
     certificates: {
       title: "Certificate center",

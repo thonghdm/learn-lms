@@ -2531,7 +2531,10 @@ export const vi: Messages = {
       placementStandalone: "Kiểm tra độc lập",
       noDueDate: "Không giới hạn hạn làm",
       score: (score: number) => `Điểm cao nhất ${score}%`,
-      passScore: (score: number) => `Điểm đạt ${score}%`,
+      passScore: (score: number, totalPoints?: number) =>
+        totalPoints !== undefined
+          ? `Đạt ${score}/${totalPoints} điểm`
+          : `Đạt ${score} điểm`,
       questionsCount: (count: number) => `${count} câu hỏi`,
       timeLimit: (minutes: number) => `${minutes} phút`,
       attemptsCount: (count: number) => `${count} lượt làm`,
@@ -2558,6 +2561,152 @@ export const vi: Messages = {
       noQuestions: "Bài kiểm tra chưa có câu hỏi nào.",
       empty: "Chưa có bài kiểm tra nào.",
       pagination: "Trang bài kiểm tra",
+      exam: {
+        briefingTitle: "Thông tin & Quy định bài thi",
+        rulesHeading: "Điều kiện bài kiểm tra",
+        startExam: "Bắt đầu làm bài",
+        resumeExam: "Tiếp tục làm bài",
+        discardDraft: "Làm lại từ đầu",
+        resumeBannerTitle: "Bạn có bài làm nháp chưa nộp",
+        resumeBannerDesc: (answered: number, total: number) =>
+          `Đã lưu tự động ${answered}/${total} câu trả lời và các câu đã đánh dấu nháp.`,
+        resumeExpiredTitle: "Bản nháp trước đó đã hết thời gian làm bài",
+        resumeExpiredDesc:
+          "Thời gian quy định cho lượt làm nháp trước đã kết thúc. Bạn có thể nộp ngay bản nháp đã lưu hoặc xóa nháp để làm mới (nếu còn lượt).",
+        submitExpiredDraft: "Nộp bản nháp đã lưu",
+        totalPointsStat: (points: number) => `${points} điểm tối đa`,
+        unlimitedTime: "Không giới hạn",
+        ungradedBadge: "Không tính điểm đạt",
+        ungradedDesc: "Chỉ cần hoàn thành và nộp bài",
+        unlimitedRetakes: "Không giới hạn lượt làm",
+        attemptsLeft: (remaining: number, max: number) =>
+          `Còn ${remaining}/${max} lượt`,
+        singleAttemptOnly: "Chỉ được làm 1 lần",
+        requiredForCourse: "Bắt buộc hoàn thành khóa học",
+        backToCourse: "Quay lại khóa học",
+        backToList: "Danh sách bài kiểm tra",
+        attemptNumber: (n: number) => `Lượt thi #${n}`,
+        ruleTimeLimit: (minutes: number) =>
+          `Giới hạn ${minutes} phút; đồng hồ bắt đầu tính khi bấm Bắt đầu và tự động nộp khi hết giờ.`,
+        ruleNoTimeLimit:
+          "Không giới hạn thời gian làm bài; hệ thống vẫn lưu nháp tự động trong khi bạn làm.",
+        ruleGraded: (passScore: number, totalPoints: number, pct: number) =>
+          `Tính điểm: cần đạt tối thiểu ${passScore}/${totalPoints} điểm (${pct}%) để vượt qua bài kiểm tra.`,
+        ruleUngraded:
+          "Bài kiểm tra không tính điểm đạt/trượt; nộp bài là được ghi nhận hoàn thành.",
+        ruleRevealAlways:
+          "Hiển thị đáp án đúng và giải thích ngay sau khi nộp bài.",
+        ruleRevealAfterPass:
+          "Chỉ hiển thị đáp án đúng và giải thích khi bạn đạt điểm chuẩn.",
+        ruleRevealAfterPerfect:
+          "Chỉ hiển thị đáp án đúng và giải thích khi bạn đạt 100% số điểm.",
+        ruleRevealNever:
+          "Đáp án đúng sẽ được giữ bí mật sau khi nộp bài.",
+        ruleRetakeUnlimited:
+          "Cho phép làm lại nhiều lần nếu bạn chưa hài lòng hoặc chưa đạt.",
+        ruleRetakeLimited: (remaining: number, max: number) =>
+          `Giới hạn tối đa ${max} lượt làm bài (bạn còn ${remaining} lượt).`,
+        ruleRetakeNone:
+          "Chỉ cho phép làm bài 1 lần duy nhất; hãy kiểm tra kỹ trước khi nộp.",
+        ruleDueAt: (formatted: string) =>
+          `Hạn chót nộp bài: ${formatted}. Hệ thống tự khóa/nộp khi quá hạn.`,
+        exitExam: "Thoát phòng thi",
+        exitConfirmTitle: "Rời khỏi phòng thi?",
+        exitConfirmDesc:
+          "Các câu trả lời và đánh dấu nháp của bạn đã được lưu tạm trên trình duyệt này. Nếu bài thi có tính giờ, đồng hồ vẫn tiếp tục chạy cho đến khi hết giờ.",
+        stayInExam: "Ở lại làm tiếp",
+        leaveExam: "Thoát tạm thời",
+        draftSaved: "Đã lưu nháp",
+        elapsedTime: "Thời gian đã làm",
+        timeWarning5m: "Còn 5 phút nữa sẽ hết thời gian làm bài.",
+        timeWarning1m: "Chỉ còn 1 phút! Hệ thống sẽ tự động nộp khi hết giờ.",
+        timeUpAutoSubmit: "Đã hết thời gian làm bài. Hệ thống đang tự động nộp bài...",
+        deadlineCappedNotice:
+          "Thời gian còn lại được rút ngắn theo hạn chót nộp bài.",
+        questionOf: (index: number, total: number) =>
+          `Câu ${index} / ${total}`,
+        typeSingle: "Chọn 1 đáp án",
+        typeMultiple: "Chọn nhiều đáp án",
+        typeBoolean: "Đúng / Sai",
+        flagQuestion: "Đánh dấu nháp",
+        flaggedQuestion: "Đã đánh dấu nháp",
+        clearSelection: "Xóa lựa chọn",
+        unansweredTag: "Chưa trả lời",
+        answeredTag: "Đã trả lời",
+        paletteTitle: "Phiếu trả lời & Điều hướng",
+        perPageLabel: "Hiển thị",
+        perPageOption: (n: number) => `${n} câu / trang`,
+        pageSummary: (page: number, totalPages: number) =>
+          `Trang ${page} / ${totalPages}`,
+        prevQuestion: "Câu trước",
+        nextQuestion: "Câu tiếp",
+        prevPage: "Trang trước",
+        nextPage: "Trang sau",
+        filterAll: (n: number) => `Tất cả (${n})`,
+        filterUnanswered: (n: number) => `Chưa làm (${n})`,
+        filterFlagged: (n: number) => `Nháp (${n})`,
+        answeredCountLabel: "Đã làm",
+        unansweredCountLabel: "Chưa làm",
+        flaggedCountLabel: "Đánh dấu nháp",
+        jumpNextUnanswered: "Câu chưa làm tiếp",
+        jumpNextFlagged: "Câu nháp tiếp",
+        openPaletteMobile: (answered: number, total: number, flagged: number) =>
+          `Phiếu (${answered}/${total}${flagged > 0 ? ` · ${flagged} nháp` : ""})`,
+        keyboardHint: "Mẹo: Dùng phím ← / → để chuyển trang, phím F để đánh dấu nháp (khi xem 1 câu/trang).",
+        reviewAndSubmit: "Kiểm tra & Nộp bài",
+        emptyFilterUnanswered: "Tuyệt vời! Bạn đã trả lời tất cả câu hỏi.",
+        emptyFilterFlagged: "Không có câu nào đang được đánh dấu nháp.",
+        showAllQuestions: "Xem tất cả câu hỏi",
+        confirmSubmitTitle: "Xác nhận nộp bài kiểm tra?",
+        confirmSubmitDesc:
+          "Hãy kiểm tra lại tình trạng bài làm trước khi gửi kết quả chính thức.",
+        confirmSubmitAllDone:
+          "Bạn đã trả lời đầy đủ tất cả câu hỏi và sẵn sàng nộp bài.",
+        confirmUnansweredWarning: (count: number) =>
+          `Cảnh báo: Bạn còn ${count} câu chưa trả lời. Các câu bỏ trống sẽ tính 0 điểm.`,
+        confirmFlaggedNotice: (count: number) =>
+          `Bạn đang đánh dấu nháp ${count} câu hỏi để xem lại.`,
+        confirmFinalAttemptWarning:
+          "Lưu ý quan trọng: Đây là lượt làm bài cuối cùng của bạn và không thể làm lại sau khi nộp.",
+        goToUnanswered: "Đi tới câu chưa làm",
+        goToFlagged: "Xem câu đánh dấu nháp",
+        backToReview: "Quay lại kiểm tra",
+        confirmSubmitAction: "Xác nhận nộp bài",
+        resultPassedTitle: "Chúc mừng! Bạn đã đạt bài kiểm tra",
+        resultFailedTitle: "Bạn chưa đạt điểm chuẩn lần này",
+        resultUngradedTitle: "Đã hoàn thành bài kiểm tra",
+        scorePoints: (score: number, maxScore: number) =>
+          `${score} / ${maxScore} điểm`,
+        passThresholdLabel: (passScore: number, maxScore: number) =>
+          `Mốc đạt: ${passScore}/${maxScore} điểm`,
+        timeSpentLabel: "Thời gian làm bài",
+        submittedAtLabel: "Nộp lúc",
+        statCorrect: "Câu đúng",
+        statIncorrect: "Câu sai",
+        statUnanswered: "Bỏ trống",
+        statAnswered: "Đã trả lời",
+        reviewQuestionsTitle: "Chi tiết bài làm",
+        filterCorrect: (n: number) => `Đúng (${n})`,
+        filterIncorrect: (n: number) => `Sai (${n})`,
+        yourChoiceBadge: "Bạn đã chọn",
+        correctChoiceBadge: "Đáp án đúng",
+        hiddenAnswersTitle: "Đáp án đang được ẩn theo quy định bài thi",
+        hiddenAnswersAfterPass:
+          "Bài thi chỉ hiển thị đáp án và giải thích sau khi bạn đạt điểm chuẩn.",
+        hiddenAnswersAfterPerfect:
+          "Bài thi chỉ hiển thị đáp án và giải thích khi bạn đạt 100% số điểm.",
+        hiddenAnswersNever:
+          "Bài thi này không công bố đáp án chi tiết sau khi nộp.",
+        submissionOnlyHeading: "Bài chọn của bạn đã được ghi nhận",
+        backToOverview: "Tổng quan bài thi",
+        reviewAttempt: "Xem lại bài làm",
+        loadingAttemptReview: "Đang tải chi tiết lượt làm bài...",
+        answersRevealedBadge: "Có đáp án",
+        answersHiddenBadge: "Ẩn đáp án",
+        noMatchingReviewQuestions: "Không có câu hỏi nào thuộc bộ lọc này.",
+        viewingAttemptBadge: (n: number) => `Đang xem lượt #${n}`,
+        pointsEarned: (earned: number, max: number) => `${earned}/${max} điểm`,
+      },
     },
     certificates: {
       title: "Trung tâm chứng chỉ",

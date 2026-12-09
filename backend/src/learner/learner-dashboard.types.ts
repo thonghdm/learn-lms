@@ -102,6 +102,7 @@ export interface LearnerDashboard {
     status: AssessmentStatus;
     overdue: boolean;
     questionCount: number;
+    totalPoints?: number;
     timeLimitMinutes: number | null;
     attemptCount: number;
     allowRetake: boolean;

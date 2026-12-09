@@ -107,7 +107,7 @@ async function runBehaviorChecks(pass) {
         status: 'PUBLISHED',
         visibility: 'ASSIGNED_ONLY',
         graded: true,
-        passScore: 100,
+        passScore: 10,
         allowRetake: false,
         createdById: admin.id,
         questions: { create: { questionId: question.id, order: 1, points: 10 } },

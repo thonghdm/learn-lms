@@ -1,73 +1,128 @@
-'use client';
+"use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import Link from 'next/link';
-import { useRouter } from 'next/navigation';
-import { useSession } from 'next-auth/react';
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
+import { useSession } from "next-auth/react";
 import {
-  ArrowLeft,
-  CalendarClock,
-  Check,
-  CheckCircle2,
-  ClipboardCheck,
+  AlertTriangle,
+  ChevronLeft,
+  ChevronRight,
   Clock3,
-  History,
-  Lock,
-  RotateCcw,
+  LayoutGrid,
+  LogOut,
+  Save,
   Send,
-  XCircle,
-} from 'lucide-react';
-import { toast } from 'sonner';
-import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
-import { Card, CardContent } from '@/components/ui/card';
-import { ErrorState } from '@/components/ui/error-state';
-import { LoadingRegion, Skeleton } from '@/components/ui/skeleton';
-import { fetchLearnerAssessmentDetail, submitLearnerAssessment } from '@/lib/api';
-import { useLocale } from '@/lib/i18n/use-locale';
-import { cn } from '@/lib/utils';
+} from "lucide-react";
+import { toast } from "sonner";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent } from "@/components/ui/card";
+import { ErrorState } from "@/components/ui/error-state";
+import { Progress } from "@/components/ui/progress";
+import {
+  Sheet,
+  SheetContent,
+  SheetHeader,
+  SheetTitle,
+  SheetTrigger,
+} from "@/components/ui/sheet";
+import { LoadingRegion, Skeleton } from "@/components/ui/skeleton";
+import {
+  fetchLearnerAssessmentAttemptReview,
+  fetchLearnerAssessmentDetail,
+  submitLearnerAssessment,
+} from "@/lib/api";
+import { useLocale } from "@/lib/i18n/use-locale";
+import { cn } from "@/lib/utils";
 import type {
   LearnerAssessmentDetail,
   LearnerAssessmentSubmitResult,
-} from '@/types/learner-dashboard';
-import { LearningCenterShell } from './LearningCenterShell';
+} from "@/types/learner-dashboard";
+import { LearningCenterShell } from "./LearningCenterShell";
+import { AssessmentLobby } from "./assessment/AssessmentLobby";
+import { AssessmentResultView } from "./assessment/AssessmentResultView";
+import {
+  clearExamDraft,
+  computeEffectiveDeadlineMs,
+  formatClock,
+  loadExamDraft,
+  saveExamDraft,
+} from "./assessment/draft-storage";
+import { ExamNavigator } from "./assessment/ExamNavigator";
+import { ExamQuestionCard } from "./assessment/ExamQuestionCard";
+import { SubmitConfirmDialog } from "./assessment/SubmitConfirmDialog";
+import type {
+  ExamDraft,
+  ExamPageSize,
+  ExamPhase,
+  PaletteFilter,
+} from "./assessment/types";
 
 interface AssessmentTakerViewProps {
   assessmentId: string;
 }
 
-function formatTimer(seconds: number): string {
-  const safe = Math.max(0, seconds);
-  const mins = Math.floor(safe / 60);
-  const secs = safe % 60;
-  return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
-}
-
 export function AssessmentTakerView({ assessmentId }: AssessmentTakerViewProps) {
   const router = useRouter();
-  const { status: sessionStatus } = useSession();
-  const { t, intlTag } = useLocale();
+  const { data: session, status: sessionStatus } = useSession();
+  const userId = session?.user?.id ?? "anon";
+  const { t } = useLocale();
   const d = t.learningCenter;
   const a = d.assessments;
+  const ex = a.exam;
 
   const [detail, setDetail] = useState<LearnerAssessmentDetail | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
 
+  const [phase, setPhase] = useState<ExamPhase>("lobby");
+  const [existingDraft, setExistingDraft] = useState<ExamDraft | null>(null);
+  const [startedAt, setStartedAt] = useState<number | null>(null);
+  const [nowMs, setNowMs] = useState<number>(() => Date.now());
   const [answers, setAnswers] = useState<Record<string, number[]>>({});
+  const [flaggedIds, setFlaggedIds] = useState<string[]>([]);
+  const [pageSize, setPageSize] = useState<ExamPageSize>(5);
+  const [currentPage, setCurrentPage] = useState(1);
+  const [paletteFilter, setPaletteFilter] = useState<PaletteFilter>("ALL");
+
   const [submitting, setSubmitting] = useState(false);
-  const [result, setResult] = useState<LearnerAssessmentSubmitResult | null>(null);
-  const [remainingSeconds, setRemainingSeconds] = useState<number | null>(null);
+  const [submitDialogOpen, setSubmitDialogOpen] = useState(false);
+  const [exitDialogOpen, setExitDialogOpen] = useState(false);
+  const [mobilePaletteOpen, setMobilePaletteOpen] = useState(false);
+
+  const [result, setResult] = useState<LearnerAssessmentSubmitResult | null>(
+    null,
+  );
+  const [elapsedSeconds, setElapsedSeconds] = useState<number | null>(null);
+  const [loadingAttemptId, setLoadingAttemptId] = useState<string | null>(null);
 
   const answersRef = useRef(answers);
+  const startedAtRef = useRef(startedAt);
+  const submittingRef = useRef(false);
   const autoSubmittedRef = useRef(false);
+  const warned5mRef = useRef(false);
+  const warned1mRef = useRef(false);
 
   useEffect(() => {
     answersRef.current = answers;
   }, [answers]);
 
   useEffect(() => {
-    if (sessionStatus === 'unauthenticated') router.replace('/auth/signin');
+    startedAtRef.current = startedAt;
+  }, [startedAt]);
+
+  useEffect(() => {
+    if (sessionStatus === "unauthenticated") router.replace("/auth/signin");
   }, [router, sessionStatus]);
 
   const load = useCallback(async () => {
@@ -76,62 +131,331 @@ export function AssessmentTakerView({ assessmentId }: AssessmentTakerViewProps) 
     try {
       const data = await fetchLearnerAssessmentDetail(assessmentId);
       setDetail(data);
-      setRemainingSeconds(
-        data.canTake && data.timeLimitMinutes ? data.timeLimitMinutes * 60 : null,
-      );
-      autoSubmittedRef.current = false;
+      const validIds = new Set(data.questions.map((q) => q.id));
+      const draft = data.canTake
+        ? loadExamDraft(userId, assessmentId, validIds)
+        : null;
+      setExistingDraft(draft);
+      setNowMs(Date.now());
     } catch {
       setError(true);
     } finally {
       setLoading(false);
     }
-  }, [assessmentId]);
+  }, [assessmentId, userId]);
 
   useEffect(() => {
-    if (sessionStatus !== 'authenticated') return;
+    if (sessionStatus !== "authenticated") return;
     const timer = window.setTimeout(() => void load(), 0);
     return () => window.clearTimeout(timer);
   }, [load, sessionStatus]);
 
-  const handleSubmit = useCallback(async () => {
-    if (!detail || submitting || result) return;
-    setSubmitting(true);
+  const alreadyPassed = useMemo(
+    () => Boolean(detail?.attempts.some((att) => att.passed)),
+    [detail],
+  );
+
+  const deadlineInfo = useMemo(() => {
+    if (!detail || startedAt === null) {
+      return { deadlineMs: null, cappedByDueAt: false };
+    }
+    return computeEffectiveDeadlineMs(
+      startedAt,
+      detail.timeLimitMinutes,
+      detail.dueAt,
+      alreadyPassed,
+    );
+  }, [alreadyPassed, detail, startedAt]);
+
+  const remainingSeconds = useMemo(() => {
+    if (phase !== "taking" || deadlineInfo.deadlineMs === null) return null;
+    return Math.max(0, Math.ceil((deadlineInfo.deadlineMs - nowMs) / 1000));
+  }, [deadlineInfo.deadlineMs, nowMs, phase]);
+
+  const liveElapsedSeconds = useMemo(() => {
+    if (phase !== "taking" || startedAt === null) return 0;
+    return Math.max(0, Math.floor((nowMs - startedAt) / 1000));
+  }, [nowMs, phase, startedAt]);
+
+  const submitAnswers = useCallback(
+    async (
+      payloadAnswers: Record<string, number[]>,
+      sessionStartMs: number | null,
+    ) => {
+      if (!detail || submittingRef.current) return;
+      submittingRef.current = true;
+      setSubmitting(true);
+      setSubmitDialogOpen(false);
+      setExitDialogOpen(false);
+      try {
+        const res = await submitLearnerAssessment(detail.id, payloadAnswers);
+        clearExamDraft(userId, detail.id);
+        setExistingDraft(null);
+        setResult(res);
+        setElapsedSeconds(
+          sessionStartMs !== null
+            ? Math.max(1, Math.round((Date.now() - sessionStartMs) / 1000))
+            : null,
+        );
+        setPhase("result");
+        const refreshed = await fetchLearnerAssessmentDetail(detail.id).catch(
+          () => null,
+        );
+        if (refreshed) setDetail(refreshed);
+        window.scrollTo({ top: 0, behavior: "smooth" });
+      } catch {
+        autoSubmittedRef.current = false;
+        toast.error(d.common.loadError);
+      } finally {
+        submittingRef.current = false;
+        setSubmitting(false);
+      }
+    },
+    [d.common.loadError, detail, userId],
+  );
+
+  // Live 1s clock while inside exam room
+  useEffect(() => {
+    if (phase !== "taking") return;
+    const interval = window.setInterval(() => {
+      setNowMs(Date.now());
+    }, 1000);
+    return () => window.clearInterval(interval);
+  }, [phase]);
+
+  // Countdown warnings and automatic submit on 00:00
+  useEffect(() => {
+    if (phase !== "taking" || remainingSeconds === null || submitting) return;
+
+    if (
+      remainingSeconds <= 300 &&
+      remainingSeconds > 60 &&
+      !warned5mRef.current
+    ) {
+      warned5mRef.current = true;
+      toast.warning(ex.timeWarning5m);
+    }
+
+    if (
+      remainingSeconds <= 60 &&
+      remainingSeconds > 0 &&
+      !warned1mRef.current
+    ) {
+      warned1mRef.current = true;
+      toast.warning(ex.timeWarning1m);
+    }
+
+    if (remainingSeconds <= 0 && !autoSubmittedRef.current) {
+      autoSubmittedRef.current = true;
+      toast.info(ex.timeUpAutoSubmit);
+      const timer = window.setTimeout(() => {
+        void submitAnswers(answersRef.current, startedAtRef.current);
+      }, 0);
+      return () => window.clearTimeout(timer);
+    }
+    return undefined;
+  }, [
+    ex.timeUpAutoSubmit,
+    ex.timeWarning1m,
+    ex.timeWarning5m,
+    phase,
+    remainingSeconds,
+    submitAnswers,
+    submitting,
+  ]);
+
+  // Persist draft in localStorage while taking
+  useEffect(() => {
+    if (phase !== "taking" || !detail || startedAt === null) return;
+    const draft: ExamDraft = {
+      version: 1,
+      assessmentId: detail.id,
+      startedAt,
+      answers,
+      flaggedIds,
+      pageSize,
+      currentPage,
+      updatedAt: nowMs,
+    };
+    saveExamDraft(userId, detail.id, draft);
+  }, [answers, currentPage, detail, flaggedIds, nowMs, pageSize, phase, startedAt, userId]);
+
+  // Warn on browser tab close / reload during active attempt
+  useEffect(() => {
+    if (phase !== "taking" || submitting) return;
+    const handleBeforeUnload = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+      e.returnValue = "";
+    };
+    window.addEventListener("beforeunload", handleBeforeUnload);
+    return () => window.removeEventListener("beforeunload", handleBeforeUnload);
+  }, [phase, submitting]);
+
+  const flaggedSet = useMemo(() => new Set(flaggedIds), [flaggedIds]);
+
+  const indexedQuestions = useMemo(() => {
+    if (!detail) return [];
+    return detail.questions.map((q, idx) => ({ question: q, index: idx }));
+  }, [detail]);
+
+  const filteredQuestions = useMemo(() => {
+    return indexedQuestions.filter(({ question }) => {
+      if (paletteFilter === "UNANSWERED") {
+        return (answers[question.id]?.length ?? 0) === 0;
+      }
+      if (paletteFilter === "FLAGGED") {
+        return flaggedSet.has(question.id);
+      }
+      return true;
+    });
+  }, [answers, flaggedSet, indexedQuestions, paletteFilter]);
+
+  const totalPages = Math.max(
+    1,
+    Math.ceil(filteredQuestions.length / pageSize),
+  );
+  const safePage = Math.min(currentPage, totalPages);
+  const pageItems = useMemo(
+    () =>
+      filteredQuestions.slice(
+        (safePage - 1) * pageSize,
+        safePage * pageSize,
+      ),
+    [filteredQuestions, pageSize, safePage],
+  );
+  const visibleQuestionIds = useMemo(
+    () => new Set(pageItems.map((item) => item.question.id)),
+    [pageItems],
+  );
+
+  // Keyboard shortcuts during taking phase
+  useEffect(() => {
+    if (
+      phase !== "taking" ||
+      submitDialogOpen ||
+      exitDialogOpen ||
+      mobilePaletteOpen
+    ) {
+      return;
+    }
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.altKey || e.ctrlKey || e.metaKey) return;
+      const target = e.target as HTMLElement | null;
+      const tag = target?.tagName;
+      if (
+        tag === "INPUT" ||
+        tag === "TEXTAREA" ||
+        tag === "SELECT" ||
+        target?.isContentEditable
+      ) {
+        return;
+      }
+      if (e.key === "ArrowLeft") {
+        e.preventDefault();
+        setCurrentPage((p) => Math.max(1, p - 1));
+      } else if (e.key === "ArrowRight") {
+        e.preventDefault();
+        setCurrentPage((p) => Math.min(totalPages, p + 1));
+      } else if (
+        (e.key === "f" || e.key === "F") &&
+        pageSize === 1 &&
+        pageItems.length === 1
+      ) {
+        e.preventDefault();
+        const qId = pageItems[0].question.id;
+        setFlaggedIds((prev) =>
+          prev.includes(qId)
+            ? prev.filter((id) => id !== qId)
+            : [...prev, qId],
+        );
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [
+    exitDialogOpen,
+    mobilePaletteOpen,
+    pageItems,
+    pageSize,
+    phase,
+    submitDialogOpen,
+    totalPages,
+  ]);
+
+  const beginFreshExam = () => {
+    if (!detail || !detail.canTake || detail.questions.length === 0) return;
+    const now = Date.now();
+    clearExamDraft(userId, detail.id);
+    setExistingDraft(null);
+    setAnswers({});
+    setFlaggedIds([]);
+    setPaletteFilter("ALL");
+    setCurrentPage(1);
+    setResult(null);
+    setElapsedSeconds(null);
+    setStartedAt(now);
+    setNowMs(now);
+    autoSubmittedRef.current = false;
+    warned5mRef.current = false;
+    warned1mRef.current = false;
+    setPhase("taking");
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
+
+  const resumeDraftExam = () => {
+    if (!detail || !existingDraft) return;
+    setAnswers(existingDraft.answers);
+    setFlaggedIds(existingDraft.flaggedIds);
+    setPageSize(existingDraft.pageSize);
+    setCurrentPage(existingDraft.currentPage);
+    setPaletteFilter("ALL");
+    setResult(null);
+    setElapsedSeconds(null);
+    setStartedAt(existingDraft.startedAt);
+    setNowMs(Date.now());
+    autoSubmittedRef.current = false;
+    warned5mRef.current = false;
+    warned1mRef.current = false;
+    setPhase("taking");
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
+
+  const discardDraft = () => {
+    if (!detail) return;
+    clearExamDraft(userId, detail.id);
+    setExistingDraft(null);
+  };
+
+  const handleSubmitExpiredDraft = () => {
+    if (!existingDraft) return;
+    void submitAnswers(existingDraft.answers, existingDraft.startedAt);
+  };
+
+  const handleReviewAttempt = async (attemptId: string) => {
+    if (!detail || loadingAttemptId) return;
+    setLoadingAttemptId(attemptId);
     try {
-      const res = await submitLearnerAssessment(detail.id, answersRef.current);
-      setResult(res);
-      setRemainingSeconds(null);
-      const refreshed = await fetchLearnerAssessmentDetail(detail.id).catch(() => null);
-      if (refreshed) setDetail(refreshed);
-      window.scrollTo({ top: 0, behavior: 'smooth' });
+      const review = await fetchLearnerAssessmentAttemptReview(
+        detail.id,
+        attemptId,
+      );
+      setResult(review);
+      setElapsedSeconds(null);
+      setPhase("result");
+      window.scrollTo({ top: 0, behavior: "smooth" });
     } catch {
       toast.error(d.common.loadError);
     } finally {
-      setSubmitting(false);
+      setLoadingAttemptId(null);
     }
-  }, [d.common.loadError, detail, result, submitting]);
-
-  // Live countdown timer when timeLimitMinutes is configured
-  useEffect(() => {
-    if (remainingSeconds === null || result || submitting) return;
-    if (remainingSeconds <= 0) {
-      if (!autoSubmittedRef.current) {
-        autoSubmittedRef.current = true;
-        void handleSubmit();
-      }
-      return;
-    }
-    const timer = window.setInterval(() => {
-      setRemainingSeconds((prev) => (prev === null ? null : Math.max(0, prev - 1)));
-    }, 1000);
-    return () => window.clearInterval(timer);
-  }, [handleSubmit, remainingSeconds, result, submitting]);
+  };
 
   const handleSelectOption = (
     questionId: string,
     optionIndex: number,
     isMultiple: boolean,
   ) => {
-    if (result || submitting) return;
+    if (submitting) return;
     setAnswers((prev) => {
       const current = prev[questionId] ?? [];
       if (!isMultiple) {
@@ -141,38 +465,92 @@ export function AssessmentTakerView({ assessmentId }: AssessmentTakerViewProps) 
       const next = exists
         ? current.filter((idx) => idx !== optionIndex)
         : [...current, optionIndex].sort((x, y) => x - y);
+      if (next.length === 0) {
+        const rest = { ...prev };
+        delete rest[questionId];
+        return rest;
+      }
       return { ...prev, [questionId]: next };
     });
   };
 
-  const handleRetake = () => {
-    setAnswers({});
-    setResult(null);
-    autoSubmittedRef.current = false;
-    if (detail?.timeLimitMinutes) {
-      setRemainingSeconds(detail.timeLimitMinutes * 60);
+  const handleClearSelection = (questionId: string) => {
+    if (submitting) return;
+    setAnswers((prev) => {
+      if (!(questionId in prev)) return prev;
+      const rest = { ...prev };
+      delete rest[questionId];
+      return rest;
+    });
+  };
+
+  const handleToggleFlag = (questionId: string) => {
+    if (submitting) return;
+    setFlaggedIds((prev) =>
+      prev.includes(questionId)
+        ? prev.filter((id) => id !== questionId)
+        : [...prev, questionId],
+    );
+  };
+
+  const jumpToQuestionIndex = (questionIndex: number) => {
+    if (!detail) return;
+    setPaletteFilter("ALL");
+    const targetPage = Math.floor(questionIndex / pageSize) + 1;
+    setCurrentPage(targetPage);
+    setMobilePaletteOpen(false);
+    const targetQ = detail.questions[questionIndex];
+    if (targetQ) {
+      window.setTimeout(() => {
+        document
+          .getElementById(`exam-q-${targetQ.id}`)
+          ?.scrollIntoView({ behavior: "smooth", block: "start" });
+      }, 40);
     }
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const jumpNextMatching = (predicate: (qId: string) => boolean) => {
+    if (!detail || detail.questions.length === 0) return;
+    const currentStartIdx =
+      pageItems.length > 0 ? pageItems[pageItems.length - 1].index : -1;
+    const total = detail.questions.length;
+    for (let offset = 1; offset <= total; offset++) {
+      const idx = (currentStartIdx + offset) % total;
+      if (predicate(detail.questions[idx].id)) {
+        jumpToQuestionIndex(idx);
+        return;
+      }
+    }
   };
 
   const answeredCount = useMemo(() => {
     if (!detail) return 0;
-    return detail.questions.filter((q) => (answers[q.id]?.length ?? 0) > 0).length;
+    return detail.questions.filter((q) => (answers[q.id]?.length ?? 0) > 0)
+      .length;
   }, [answers, detail]);
 
-  const resultMap = useMemo(() => {
-    if (!result) return null;
-    return new Map(result.results.map((r) => [r.questionId, r]));
-  }, [result]);
+  const unansweredNumbers = useMemo(() => {
+    if (!detail) return [];
+    return detail.questions
+      .map((q, idx) => ((answers[q.id]?.length ?? 0) === 0 ? idx + 1 : null))
+      .filter((num): num is number => num !== null);
+  }, [answers, detail]);
 
-  if (sessionStatus === 'loading' || (loading && !detail)) {
+  const flaggedNumbers = useMemo(() => {
+    if (!detail) return [];
+    return detail.questions
+      .map((q, idx) => (flaggedSet.has(q.id) ? idx + 1 : null))
+      .filter((num): num is number => num !== null);
+  }, [detail, flaggedSet]);
+
+  if (sessionStatus === "loading" || (loading && !detail)) {
     return (
       <LearningCenterShell unreadNotifications={0}>
-        <main className='container-page flex-1 space-y-6 py-8'>
+        <main className="container-page flex-1 space-y-6 py-8">
           <LoadingRegion label={d.common.loading}>
-            <Skeleton className='h-6 w-32' />
-            <Skeleton className='mt-3 h-28 rounded-2xl' />
-            <Skeleton className='mt-4 h-72 rounded-2xl' />
+            <Skeleton className="h-6 w-32" />
+            <Skeleton className="mt-3 h-40 rounded-2xl" />
+            <Skeleton className="mt-4 h-72 rounded-2xl" />
           </LoadingRegion>
         </main>
       </LearningCenterShell>
@@ -182,7 +560,7 @@ export function AssessmentTakerView({ assessmentId }: AssessmentTakerViewProps) 
   if (error || !detail) {
     return (
       <LearningCenterShell unreadNotifications={0}>
-        <main className='container-page flex-1 py-10'>
+        <main className="container-page flex-1 py-10">
           <ErrorState
             title={a.title}
             message={d.common.loadError}
@@ -194,361 +572,475 @@ export function AssessmentTakerView({ assessmentId }: AssessmentTakerViewProps) 
     );
   }
 
-  const lockedMessage =
-    detail.lockedReason === 'SCHEDULED'
-      ? a.lockedScheduled
-      : detail.lockedReason === 'OVERDUE'
-        ? a.lockedOverdue
-        : detail.lockedReason === 'NO_RETAKE'
-          ? a.noRetake
-          : null;
+  // Phase 1: Pre-Exam Lobby
+  if (phase === "lobby") {
+    return (
+      <LearningCenterShell unreadNotifications={0}>
+        <main id="main-content" className="flex-1">
+          <AssessmentLobby
+            detail={detail}
+            existingDraft={existingDraft}
+            referenceNowMs={nowMs}
+            loadingAttemptId={loadingAttemptId}
+            submittingExpiredDraft={submitting}
+            onStartExam={beginFreshExam}
+            onResumeDraft={resumeDraftExam}
+            onSubmitExpiredDraft={handleSubmitExpiredDraft}
+            onDiscardDraft={discardDraft}
+            onReviewAttempt={handleReviewAttempt}
+          />
+        </main>
+      </LearningCenterShell>
+    );
+  }
+
+  // Phase 3: Result & Review
+  if (phase === "result" && result) {
+    return (
+      <LearningCenterShell unreadNotifications={0}>
+        <main id="main-content" className="flex-1">
+          <AssessmentResultView
+            detail={detail}
+            result={result}
+            elapsedSeconds={elapsedSeconds}
+            loadingAttemptId={loadingAttemptId}
+            onRetake={beginFreshExam}
+            onBackToOverview={() => {
+              setPhase("lobby");
+              setResult(null);
+              window.scrollTo({ top: 0, behavior: "smooth" });
+            }}
+            onReviewAttempt={handleReviewAttempt}
+          />
+        </main>
+      </LearningCenterShell>
+    );
+  }
+
+  // Phase 2: Distraction-Free Exam Room
+  const isCriticalTime = remainingSeconds !== null && remainingSeconds <= 60;
+  const isWarningTime =
+    remainingSeconds !== null &&
+    remainingSeconds <= 300 &&
+    remainingSeconds > 60;
+  const isFinalAttempt =
+    !detail.allowRetake &&
+    detail.remainingAttempts !== undefined &&
+    detail.remainingAttempts === 1;
+  const progressPercent =
+    detail.questions.length > 0
+      ? Math.round((answeredCount / detail.questions.length) * 100)
+      : 0;
 
   return (
-    <LearningCenterShell unreadNotifications={0}>
-      <main id='main-content' className='flex-1'>
-        <div className='container-page max-w-4xl space-y-6 py-7 sm:py-8'>
-          {/* Upward Back Link */}
-          <div>
-            <Link
-              href='/dashboard/assessments'
-              className='inline-flex items-center gap-1.5 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground'
+    <div className="flex min-h-screen flex-col bg-background">
+      {/* Dedicated Sticky Exam Room Header */}
+      <header className="sticky top-0 z-30 border-b bg-card/95 backdrop-blur">
+        <div className="container-page flex h-16 max-w-6xl items-center justify-between gap-3">
+          <div className="flex min-w-0 items-center gap-3">
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              disabled={submitting}
+              onClick={() => setExitDialogOpen(true)}
+              className="shrink-0 gap-1.5 text-muted-foreground hover:text-foreground"
             >
-              <ArrowLeft aria-hidden='true' className='size-4' />
-              {d.common.back}
-            </Link>
-          </div>
+              <LogOut aria-hidden="true" className="size-4" />
+              <span className="hidden sm:inline">{ex.exitExam}</span>
+            </Button>
 
-          {/* Assessment Header Card */}
-          <Card className='rounded-2xl'>
-            <CardContent className='space-y-3 p-5 sm:p-6'>
-              <div className='flex flex-wrap items-start justify-between gap-3'>
-                <div className='min-w-0 space-y-1.5'>
-                  <div className='flex flex-wrap items-center gap-2'>
-                    <span className='flex size-8 items-center justify-center rounded-lg bg-accent text-primary'>
-                      <ClipboardCheck aria-hidden='true' className='size-4' />
-                    </span>
-                    <h1 className='text-xl font-bold tracking-tight text-foreground sm:text-2xl'>
-                      {detail.title}
-                    </h1>
-                  </div>
-                  {detail.description ? (
-                    <p className='text-sm text-muted-foreground'>{detail.description}</p>
-                  ) : null}
-                </div>
+            <div className="min-w-0">
+              <div className="flex items-center gap-2">
+                <h1 className="truncate text-sm font-bold text-foreground sm:text-base">
+                  {detail.title}
+                </h1>
+                <Badge variant="outline" className="hidden shrink-0 sm:inline-flex">
+                  {ex.attemptNumber(detail.attempts.length + 1)}
+                </Badge>
               </div>
-
-              <div className='flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs text-muted-foreground'>
-                <span>{a.questionsCount(detail.questionCount)}</span>
-                {detail.timeLimitMinutes ? (
-                  <span>· {a.timeLimit(detail.timeLimitMinutes)}</span>
-                ) : null}
-                {detail.graded ? <span>· {a.passScore(detail.passScore)}</span> : null}
-                {!detail.allowRetake ? (
-                  detail.remainingAttempts && detail.remainingAttempts > 0 ? (
-                    <Badge variant='info'>
-                      {a.remainingAttemptsBadge(detail.remainingAttempts)}
-                    </Badge>
-                  ) : (
-                    <Badge variant='outline'>{a.noRetake}</Badge>
-                  )
-                ) : null}
-                {detail.dueAt ? (
-                  <span className='inline-flex items-center gap-1 rounded-md bg-muted px-2 py-0.5 font-medium text-foreground/80'>
-                    <CalendarClock aria-hidden='true' className='size-3.5' />
-                    {a.due}:{' '}
-                    {new Intl.DateTimeFormat(intlTag, {
-                      dateStyle: 'medium',
-                      timeStyle: 'short',
-                    }).format(new Date(detail.dueAt))}
-                  </span>
-                ) : null}
-              </div>
-            </CardContent>
-          </Card>
-
-          {/* Submitted Result Summary */}
-          {result ? (
-            <Card
-              className={cn(
-                'rounded-2xl border-2',
-                result.passed
-                  ? 'border-success/40 bg-success-soft/25'
-                  : 'border-destructive/40 bg-destructive-soft/25',
-              )}
-            >
-              <CardContent className='flex flex-col gap-4 p-5 sm:flex-row sm:items-center sm:justify-between sm:p-6'>
-                <div className='flex items-start gap-3'>
-                  {result.passed ? (
-                    <CheckCircle2
-                      aria-hidden='true'
-                      className='mt-0.5 size-7 shrink-0 text-success'
-                    />
-                  ) : (
-                    <XCircle
-                      aria-hidden='true'
-                      className='mt-0.5 size-7 shrink-0 text-destructive'
-                    />
-                  )}
-                  <div className='space-y-1'>
-                    <div className='flex flex-wrap items-center gap-2'>
-                      <Badge variant={result.passed ? 'success' : 'destructive'}>
-                        {result.passed ? a.passed : a.failed}
-                      </Badge>
-                      <span className='text-lg font-bold tabular-nums text-foreground'>
-                        {result.percent}% ({result.score}/{result.maxScore})
-                      </span>
-                    </div>
-                    {result.graded ? (
-                      <p className='text-xs text-muted-foreground'>
-                        {a.passScore(result.passScore)}
-                      </p>
-                    ) : null}
-                  </div>
-                </div>
-
-                <div className='flex flex-wrap items-center gap-2'>
-                  {(result.canRetake ?? result.allowRetake) ? (
-                    <Button type='button' variant='default' size='sm' onClick={handleRetake}>
-                      <RotateCcw aria-hidden='true' className='size-4' />
-                      {a.retakeTest}
-                    </Button>
-                  ) : null}
-                  <Button asChild type='button' variant='outline' size='sm'>
-                    <Link href='/dashboard/assessments'>{d.common.back}</Link>
-                  </Button>
-                </div>
-              </CardContent>
-            </Card>
-          ) : null}
-
-          {/* Locked Banner */}
-          {!result && lockedMessage ? (
-            <Card className='rounded-2xl bg-muted/30'>
-              <CardContent className='flex flex-col items-center gap-3 py-10 text-center'>
-                <span className='flex size-11 items-center justify-center rounded-full bg-muted text-muted-foreground'>
-                  <Lock aria-hidden='true' className='size-5' />
-                </span>
-                <p className='text-sm font-semibold text-foreground'>{lockedMessage}</p>
-                {detail.lockedReason === 'SCHEDULED' && detail.availableFrom ? (
-                  <p className='text-xs text-muted-foreground'>
-                    {a.available}:{' '}
-                    {new Intl.DateTimeFormat(intlTag, {
-                      dateStyle: 'medium',
-                      timeStyle: 'short',
-                    }).format(new Date(detail.availableFrom))}
-                  </p>
-                ) : null}
-              </CardContent>
-            </Card>
-          ) : null}
-
-          {/* Sticky Progress & Timer Bar while taking */}
-          {!result && detail.canTake && detail.questions.length > 0 ? (
-            <div className='sticky top-16 z-20 flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-card/95 px-4 py-3 shadow-sm backdrop-blur'>
-              <div className='flex flex-wrap items-center gap-3 text-sm'>
-                <span className='font-medium tabular-nums text-foreground'>
+              <p className="hidden items-center gap-1.5 text-[11px] text-muted-foreground sm:flex">
+                <Save aria-hidden="true" className="size-3 text-success" />
+                <span>{ex.draftSaved}</span>
+                <span>·</span>
+                <span className="tabular-nums">
                   {a.answeredProgress(answeredCount, detail.questions.length)}
                 </span>
-                {remainingSeconds !== null ? (
-                  <span
-                    className={cn(
-                      'inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-semibold tabular-nums',
-                      remainingSeconds <= 60
-                        ? 'bg-destructive-soft text-destructive'
-                        : 'bg-accent text-primary',
-                    )}
-                  >
-                    <Clock3 aria-hidden='true' className='size-3.5' />
-                    {a.timeRemaining}: {formatTimer(remainingSeconds)}
-                  </span>
-                ) : null}
-              </div>
+              </p>
+            </div>
+          </div>
 
-              <Button
-                type='button'
-                size='sm'
-                disabled={submitting}
-                onClick={() => void handleSubmit()}
+          <div className="flex shrink-0 items-center gap-2.5">
+            {remainingSeconds !== null ? (
+              <div
+                role="timer"
+                aria-live="polite"
+                className={cn(
+                  "inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-bold tabular-nums sm:text-sm",
+                  isCriticalTime
+                    ? "animate-pulse border-destructive/50 bg-destructive-soft text-destructive"
+                    : isWarningTime
+                      ? "border-warning/50 bg-warning-soft text-warning"
+                      : "border-primary/25 bg-accent text-primary",
+                )}
               >
-                <Send aria-hidden='true' className='size-3.5' />
-                {submitting ? a.submittingTest : a.submitTest}
-              </Button>
+                <Clock3 aria-hidden="true" className="size-4" />
+                <span>{formatClock(remainingSeconds)}</span>
+              </div>
+            ) : (
+              <div className="inline-flex items-center gap-1.5 rounded-xl border bg-muted/50 px-3 py-1.5 text-xs font-semibold tabular-nums text-muted-foreground">
+                <Clock3 aria-hidden="true" className="size-3.5" />
+                <span>
+                  {ex.elapsedTime}: {formatClock(liveElapsedSeconds)}
+                </span>
+              </div>
+            )}
+
+            <Button
+              type="button"
+              size="sm"
+              disabled={submitting}
+              onClick={() => setSubmitDialogOpen(true)}
+              className="rounded-xl font-semibold"
+            >
+              <Send aria-hidden="true" className="size-3.5" />
+              <span className="hidden sm:inline">
+                {submitting ? a.submittingTest : ex.reviewAndSubmit}
+              </span>
+              <span className="sm:hidden">{a.submitTest}</span>
+            </Button>
+          </div>
+        </div>
+        <Progress
+          value={progressPercent}
+          aria-label={a.answeredProgress(answeredCount, detail.questions.length)}
+          className="h-1 rounded-none"
+        />
+      </header>
+
+      {/* Main 2-Column Exam Workspace */}
+      <main id="main-content" className="flex-1 pb-24 lg:pb-10">
+        <div className="container-page max-w-6xl space-y-5 py-6">
+          {deadlineInfo.cappedByDueAt && detail.timeLimitMinutes ? (
+            <div className="flex items-center gap-2.5 rounded-xl border border-warning/35 bg-warning-soft/45 px-4 py-2.5 text-xs font-medium text-warning">
+              <AlertTriangle aria-hidden="true" className="size-4 shrink-0" />
+              <span>{ex.deadlineCappedNotice}</span>
             </div>
           ) : null}
 
-          {/* Questions List */}
-          {(detail.canTake || result) && (
-            detail.questions.length === 0 ? (
-              <Card className='rounded-2xl'>
-                <CardContent className='py-12 text-center text-sm text-muted-foreground'>
-                  {a.noQuestions}
-                </CardContent>
-              </Card>
-            ) : (
-              <div className='space-y-4'>
-                {detail.questions.map((question, qIndex) => {
-                  const isMultiple = question.type === 'MULTIPLE_CHOICE';
-                  const selected = answers[question.id] ?? [];
-                  const qResult = resultMap?.get(question.id);
-
-                  return (
-                    <Card key={question.id} className='rounded-2xl'>
-                      <CardContent className='space-y-4 p-5'>
-                        <div className='flex flex-wrap items-start justify-between gap-2'>
-                          <div className='space-y-1'>
-                            <div className='flex flex-wrap items-center gap-2'>
-                              <span className='inline-flex size-6 items-center justify-center rounded-md bg-accent text-xs font-bold text-primary tabular-nums'>
-                                {qIndex + 1}
-                              </span>
-                              <span className='text-xs font-medium text-muted-foreground'>
-                                {isMultiple ? a.selectMultiple : a.selectOne}
-                              </span>
-                              <span className='text-xs text-muted-foreground'>
-                                · {a.pointsLabel(question.points)}
-                              </span>
-                            </div>
-                            <h2 className='text-sm font-semibold leading-relaxed text-foreground sm:text-base'>
-                              {question.prompt}
-                            </h2>
-                          </div>
-
-                          {qResult ? (
-                            <Badge variant={qResult.correct ? 'success' : 'destructive'}>
-                              {qResult.correct ? a.correctAnswer : a.incorrectAnswer}
-                            </Badge>
-                          ) : null}
-                        </div>
-
-                        <div
-                          className='space-y-2'
-                          role={isMultiple ? 'group' : 'radiogroup'}
-                          aria-label={question.prompt}
-                        >
-                          {question.options.map((optionText, optIdx) => {
-                            const isSelected = selected.includes(optIdx);
-                            const isRevealedCorrect = Boolean(
-                              result?.revealAnswers &&
-                                qResult?.correctIndices?.includes(optIdx),
-                            );
-                            const isWrongSelected = Boolean(
-                              result && isSelected && qResult && !qResult.correct && !isRevealedCorrect,
-                            );
-
-                            return (
-                              <button
-                                key={optIdx}
-                                type='button'
-                                role={isMultiple ? 'checkbox' : 'radio'}
-                                aria-checked={isSelected}
-                                disabled={Boolean(result) || submitting}
-                                onClick={() => handleSelectOption(question.id, optIdx, isMultiple)}
-                                className={cn(
-                                  'flex w-full items-center gap-3 rounded-xl border px-3.5 py-2.5 text-left text-sm transition-all',
-                                  !result &&
-                                    (isSelected
-                                      ? 'border-primary bg-accent/60 font-medium text-foreground ring-1 ring-primary/30'
-                                      : 'border-border bg-card text-foreground hover:border-primary/40 hover:bg-muted/40'),
-                                  result &&
-                                    isRevealedCorrect &&
-                                    'border-success bg-success-soft/40 font-medium text-foreground',
-                                  result &&
-                                    isWrongSelected &&
-                                    'border-destructive bg-destructive-soft/40 text-foreground',
-                                  result &&
-                                    !isRevealedCorrect &&
-                                    !isWrongSelected &&
-                                    (isSelected
-                                      ? 'border-primary/50 bg-accent/40 text-foreground'
-                                      : 'border-border/70 bg-card/60 text-muted-foreground'),
-                                )}
-                              >
-                                <span
-                                  className={cn(
-                                    'flex size-5 shrink-0 items-center justify-center border text-xs transition-colors',
-                                    isMultiple ? 'rounded-md' : 'rounded-full',
-                                    isSelected
-                                      ? 'border-primary bg-primary text-primary-foreground'
-                                      : 'border-muted-foreground/40 bg-background',
-                                  )}
-                                >
-                                  {isSelected ? (
-                                    <Check aria-hidden='true' className='size-3.5' />
-                                  ) : null}
-                                </span>
-                                <span className='min-w-0 flex-1 leading-snug'>{optionText}</span>
-                              </button>
-                            );
-                          })}
-                        </div>
-
-                        {result?.revealAnswers && qResult?.explanation ? (
-                          <div className='rounded-xl border border-primary/20 bg-accent/40 px-3.5 py-2.5 text-xs text-foreground'>
-                            <span className='font-semibold text-primary'>
-                              {a.explanationLabel}:{' '}
-                            </span>
-                            <span>{qResult.explanation}</span>
-                          </div>
-                        ) : null}
-                      </CardContent>
-                    </Card>
-                  );
-                })}
-
-                {!result && detail.canTake ? (
-                  <div className='flex justify-end pt-2'>
+          <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
+            {/* Left: Question Cards + Pagination */}
+            <div className="space-y-4">
+              {/* Page Controls Bar */}
+              <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-card px-4 py-2.5">
+                <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                  <span className="font-semibold text-foreground tabular-nums">
+                    {ex.pageSummary(safePage, totalPages)}
+                  </span>
+                  {paletteFilter !== "ALL" ? (
                     <Button
-                      type='button'
-                      disabled={submitting}
-                      onClick={() => void handleSubmit()}
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => {
+                        setPaletteFilter("ALL");
+                        setCurrentPage(1);
+                      }}
+                      className="h-6 px-2 text-[11px] text-primary"
                     >
-                      <Send aria-hidden='true' className='size-4' />
-                      {submitting ? a.submittingTest : a.submitTest}
+                      {ex.showAllQuestions}
                     </Button>
-                  </div>
-                ) : null}
-              </div>
-            )
-          )}
-
-          {/* Previous Attempts History */}
-          {detail.attempts.length > 0 ? (
-            <Card className='rounded-2xl'>
-              <CardContent className='space-y-3 p-5'>
-                <div className='flex items-center gap-2 text-sm font-semibold text-foreground'>
-                  <History aria-hidden='true' className='size-4 text-primary' />
-                  <h2>{a.previousAttempts}</h2>
+                  ) : null}
                 </div>
-                <div className='divide-y rounded-xl border'>
-                  {detail.attempts.map((attempt, idx) => (
-                    <div
-                      key={attempt.id}
-                      className='flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5 text-xs'
+
+                <div className="flex items-center gap-2">
+                  <span className="hidden text-xs text-muted-foreground sm:inline">
+                    {ex.perPageLabel}:
+                  </span>
+                  <div className="inline-flex items-center gap-1 rounded-lg border bg-muted/40 p-0.5">
+                    {([1, 5, 10] as const).map((size) => (
+                      <button
+                        key={size}
+                        type="button"
+                        onClick={() => {
+                          setPageSize(size);
+                          setCurrentPage(1);
+                        }}
+                        className={cn(
+                          "rounded-md px-2.5 py-1 text-xs font-semibold tabular-nums transition-colors",
+                          pageSize === size
+                            ? "bg-card text-primary shadow-2xs"
+                            : "text-muted-foreground hover:text-foreground",
+                        )}
+                      >
+                        {ex.perPageOption(size)}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </div>
+
+              {/* Questions on Current Page */}
+              {pageItems.length === 0 ? (
+                <Card className="rounded-2xl">
+                  <CardContent className="space-y-3 py-12 text-center">
+                    <p className="text-sm text-muted-foreground">
+                      {paletteFilter === "UNANSWERED"
+                        ? ex.emptyFilterUnanswered
+                        : ex.emptyFilterFlagged}
+                    </p>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() => {
+                        setPaletteFilter("ALL");
+                        setCurrentPage(1);
+                      }}
                     >
-                      <div className='flex items-center gap-2'>
-                        <span className='font-medium tabular-nums text-muted-foreground'>
-                          #{detail.attempts.length - idx}
-                        </span>
-                        <Badge variant={attempt.passed ? 'success' : 'destructive'}>
-                          {attempt.passed ? a.passed : a.failed}
-                        </Badge>
-                        <span className='font-semibold tabular-nums text-foreground'>
-                          {attempt.percent}% ({attempt.score}/{attempt.maxScore})
-                        </span>
-                      </div>
-                      <span className='text-muted-foreground'>
-                        {new Intl.DateTimeFormat(intlTag, {
-                          dateStyle: 'medium',
-                          timeStyle: 'short',
-                        }).format(new Date(attempt.submittedAt))}
-                      </span>
-                    </div>
+                      {ex.showAllQuestions}
+                    </Button>
+                  </CardContent>
+                </Card>
+              ) : (
+                <div className="space-y-4">
+                  {pageItems.map(({ question, index }) => (
+                    <ExamQuestionCard
+                      key={question.id}
+                      mode="taking"
+                      question={question}
+                      questionNumber={index + 1}
+                      totalQuestions={detail.questions.length}
+                      selectedIndices={answers[question.id] ?? []}
+                      flagged={flaggedSet.has(question.id)}
+                      disabled={submitting}
+                      onSelectOption={(optIdx) =>
+                        handleSelectOption(
+                          question.id,
+                          optIdx,
+                          question.type === "MULTIPLE_CHOICE",
+                        )
+                      }
+                      onToggleFlag={() => handleToggleFlag(question.id)}
+                      onClearSelection={() => handleClearSelection(question.id)}
+                    />
                   ))}
                 </div>
-              </CardContent>
-            </Card>
-          ) : null}
+              )}
+
+              {/* Bottom Pagination Bar */}
+              <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-card px-4 py-3">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={safePage <= 1}
+                  onClick={() => {
+                    setCurrentPage((p) => Math.max(1, p - 1));
+                    window.scrollTo({ top: 0, behavior: "smooth" });
+                  }}
+                >
+                  <ChevronLeft aria-hidden="true" className="size-4" />
+                  {pageSize === 1 ? ex.prevQuestion : ex.prevPage}
+                </Button>
+
+                <span className="text-xs font-semibold tabular-nums text-muted-foreground">
+                  {ex.pageSummary(safePage, totalPages)}
+                </span>
+
+                {safePage < totalPages ? (
+                  <Button
+                    type="button"
+                    size="sm"
+                    onClick={() => {
+                      setCurrentPage((p) => Math.min(totalPages, p + 1));
+                      window.scrollTo({ top: 0, behavior: "smooth" });
+                    }}
+                  >
+                    {pageSize === 1 ? ex.nextQuestion : ex.nextPage}
+                    <ChevronRight aria-hidden="true" className="size-4" />
+                  </Button>
+                ) : (
+                  <Button
+                    type="button"
+                    size="sm"
+                    disabled={submitting}
+                    onClick={() => setSubmitDialogOpen(true)}
+                  >
+                    <Send aria-hidden="true" className="size-3.5" />
+                    {ex.reviewAndSubmit}
+                  </Button>
+                )}
+              </div>
+
+              <p className="hidden text-center text-[11px] text-muted-foreground lg:block">
+                {ex.keyboardHint}
+              </p>
+            </div>
+
+            {/* Right: Desktop Sticky Navigator */}
+            <aside className="hidden lg:sticky lg:top-20 lg:block">
+              <ExamNavigator
+                mode="taking"
+                detail={detail}
+                questions={detail.questions}
+                answers={answers}
+                flaggedIds={flaggedSet}
+                visibleQuestionIds={visibleQuestionIds}
+                paletteFilter={paletteFilter}
+                onPaletteFilterChange={(next) => {
+                  setPaletteFilter(next);
+                  setCurrentPage(1);
+                }}
+                onJumpToQuestion={jumpToQuestionIndex}
+                onJumpNextUnanswered={() =>
+                  jumpNextMatching((qId) => (answers[qId]?.length ?? 0) === 0)
+                }
+                onJumpNextFlagged={() =>
+                  jumpNextMatching((qId) => flaggedSet.has(qId))
+                }
+                onOpenSubmitDialog={() => setSubmitDialogOpen(true)}
+                submitting={submitting}
+              />
+            </aside>
+          </div>
         </div>
       </main>
-    </LearningCenterShell>
+
+      {/* Mobile Fixed Bottom Action Bar + Palette Drawer */}
+      <div className="fixed inset-x-0 bottom-0 z-30 border-t bg-card/95 px-4 py-2.5 backdrop-blur lg:hidden">
+        <div className="mx-auto flex max-w-6xl items-center justify-between gap-2">
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            disabled={safePage <= 1}
+            onClick={() => {
+              setCurrentPage((p) => Math.max(1, p - 1));
+              window.scrollTo({ top: 0, behavior: "smooth" });
+            }}
+          >
+            <ChevronLeft aria-hidden="true" className="size-4" />
+          </Button>
+
+          <Sheet open={mobilePaletteOpen} onOpenChange={setMobilePaletteOpen}>
+            <SheetTrigger asChild>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="flex-1 gap-2 font-semibold tabular-nums"
+              >
+                <LayoutGrid aria-hidden="true" className="size-4 text-primary" />
+                {ex.openPaletteMobile(
+                  answeredCount,
+                  detail.questions.length,
+                  flaggedIds.length,
+                )}
+              </Button>
+            </SheetTrigger>
+            <SheetContent closeLabel={d.imageViewer.close} className="w-[330px] p-4">
+              <SheetHeader className="pb-2">
+                <SheetTitle>{ex.paletteTitle}</SheetTitle>
+              </SheetHeader>
+              <div className="overflow-y-auto pt-3">
+                <ExamNavigator
+                  mode="taking"
+                  detail={detail}
+                  questions={detail.questions}
+                  answers={answers}
+                  flaggedIds={flaggedSet}
+                  visibleQuestionIds={visibleQuestionIds}
+                  paletteFilter={paletteFilter}
+                  onPaletteFilterChange={(next) => {
+                    setPaletteFilter(next);
+                    setCurrentPage(1);
+                  }}
+                  onJumpToQuestion={jumpToQuestionIndex}
+                  onJumpNextUnanswered={() =>
+                    jumpNextMatching((qId) => (answers[qId]?.length ?? 0) === 0)
+                  }
+                  onJumpNextFlagged={() =>
+                    jumpNextMatching((qId) => flaggedSet.has(qId))
+                  }
+                  onOpenSubmitDialog={() => {
+                    setMobilePaletteOpen(false);
+                    setSubmitDialogOpen(true);
+                  }}
+                  submitting={submitting}
+                />
+              </div>
+            </SheetContent>
+          </Sheet>
+
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            disabled={safePage >= totalPages}
+            onClick={() => {
+              setCurrentPage((p) => Math.min(totalPages, p + 1));
+              window.scrollTo({ top: 0, behavior: "smooth" });
+            }}
+          >
+            <ChevronRight aria-hidden="true" className="size-4" />
+          </Button>
+        </div>
+      </div>
+
+      {/* Submit Pre-check Dialog */}
+      <SubmitConfirmDialog
+        open={submitDialogOpen}
+        onOpenChange={setSubmitDialogOpen}
+        totalQuestions={detail.questions.length}
+        answeredCount={answeredCount}
+        unansweredNumbers={unansweredNumbers}
+        flaggedNumbers={flaggedNumbers}
+        isFinalAttempt={isFinalAttempt}
+        submitting={submitting}
+        onJumpToQuestionNumber={(qNum) => jumpToQuestionIndex(qNum - 1)}
+        onConfirmSubmit={() =>
+          void submitAnswers(answersRef.current, startedAtRef.current)
+        }
+      />
+
+      {/* Exit Confirmation Dialog */}
+      <AlertDialog open={exitDialogOpen} onOpenChange={setExitDialogOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{ex.exitConfirmTitle}</AlertDialogTitle>
+            <AlertDialogDescription>{ex.exitConfirmDesc}</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>{ex.stayInExam}</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={() => {
+                const exitNow = Date.now();
+                if (detail && startedAt !== null) {
+                  const snapshot: ExamDraft = {
+                    version: 1,
+                    assessmentId: detail.id,
+                    startedAt,
+                    answers,
+                    flaggedIds,
+                    pageSize,
+                    currentPage,
+                    updatedAt: exitNow,
+                  };
+                  saveExamDraft(userId, detail.id, snapshot);
+                  setExistingDraft(snapshot);
+                }
+                setNowMs(exitNow);
+                setExitDialogOpen(false);
+                setPhase("lobby");
+                window.scrollTo({ top: 0, behavior: "smooth" });
+              }}
+            >
+              {ex.leaveExam}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </div>
   );
 }
