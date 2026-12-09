@@ -2446,6 +2446,9 @@ export interface LearningCenterMessages {
     overdue: string;
     requiredBadge: string;
     courseScope: string;
+    typeCourse: string;
+    typeChapter: string;
+    chapterLabel: (order: number | null, title: string) => string;
     attempts: (used: number, max: number | null) => string;
     due: string;
     resubmitDue: string;
@@ -2468,6 +2471,11 @@ export interface LearningCenterMessages {
     failed: string;
     scheduled: string;
     overdue: string;
+    placementPreCourse: string;
+    placementChapter: string;
+    placementPostCourse: string;
+    placementStandalone: string;
+    noDueDate: string;
     score: (score: number) => string;
     passScore: (score: number) => string;
     questionsCount: (count: number) => string;

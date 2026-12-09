@@ -69,6 +69,7 @@ export class LearnerWorkService {
                   courseId: true,
                   placement: true,
                   course: { select: { title: true } },
+                  chapter: { select: { id: true, title: true, order: true } },
                 },
               },
             },
@@ -85,6 +86,7 @@ export class LearnerWorkService {
               courseId: true,
               placement: true,
               course: { select: { title: true } },
+              chapter: { select: { id: true, title: true, order: true } },
               assessment: {
                 select: {
                   id: true,
@@ -129,6 +131,8 @@ export class LearnerWorkService {
       };
       courseId: string | null;
       courseTitle: string | null;
+      chapterTitle: string | null;
+      chapterOrder: number | null;
       placement: string | null;
       dueAt: Date | null;
     };
@@ -148,6 +152,8 @@ export class LearnerWorkService {
         assessment: entry.assessment,
         courseId: existing.courseId ?? entry.courseId,
         courseTitle: existing.courseTitle ?? entry.courseTitle,
+        chapterTitle: existing.chapterTitle ?? entry.chapterTitle,
+        chapterOrder: existing.chapterOrder ?? entry.chapterOrder,
         placement: existing.placement ?? entry.placement,
         dueAt: nextDueAt,
       });
@@ -158,6 +164,8 @@ export class LearnerWorkService {
         assessment: row.assessment,
         courseId: row.courseId,
         courseTitle: row.course.title,
+        chapterTitle: row.chapter?.title ?? null,
+        chapterOrder: row.chapter?.order ?? null,
         placement: row.placement,
         dueAt: null,
       });
@@ -178,6 +186,8 @@ export class LearnerWorkService {
             assessment: assignment.assessment,
             courseId: link.courseId,
             courseTitle: link.course.title,
+            chapterTitle: link.chapter?.title ?? null,
+            chapterOrder: link.chapter?.order ?? null,
             placement: link.placement,
             dueAt: assignment.dueAt,
           });
@@ -187,6 +197,8 @@ export class LearnerWorkService {
           assessment: assignment.assessment,
           courseId: null,
           courseTitle: null,
+          chapterTitle: null,
+          chapterOrder: null,
           placement: null,
           dueAt: assignment.dueAt,
         });
@@ -195,7 +207,7 @@ export class LearnerWorkService {
 
     const now = new Date();
     const mapped = [...merged.values()]
-      .map(({ assessment, courseId, courseTitle, placement, dueAt }) => {
+      .map(({ assessment, courseId, courseTitle, chapterTitle, chapterOrder, placement, dueAt }) => {
         const list = attemptMap.get(assessment.id) ?? [];
         const passed = list.some((a) => a.passed);
         const bestScore = list.length
@@ -226,6 +238,8 @@ export class LearnerWorkService {
           title: assessment.title,
           courseId,
           courseTitle,
+          chapterTitle,
+          chapterOrder,
           placement,
           status,
           overdue,
@@ -304,7 +318,7 @@ export class LearnerWorkService {
               requiredForCompletion: true,
               maxAttempts: true,
               course: { select: { title: true } },
-              lesson: { select: { id: true, title: true } },
+              lesson: { select: { id: true, title: true, order: true } },
               submissions: {
                 where: { userId },
                 select: {
@@ -373,6 +387,7 @@ export class LearnerWorkService {
           courseTitle: row.course.title,
           lessonId: row.lesson?.id ?? null,
           lessonTitle: row.lesson?.title ?? null,
+          lessonOrder: row.lesson?.order ?? null,
           title: row.title,
           status,
           overdue,

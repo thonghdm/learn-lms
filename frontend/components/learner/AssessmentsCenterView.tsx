@@ -6,10 +6,12 @@ import { useRouter } from 'next/navigation';
 import { useSession } from 'next-auth/react';
 import {
   ArrowUpRight,
+  BookOpen,
   CalendarClock,
   ClipboardCheck,
   Clock3,
   FilePenLine,
+  Layers,
   Lock,
   Search,
 } from 'lucide-react';
@@ -50,8 +52,8 @@ export function AssessmentsCenterView() {
   const hw = d.homework;
 
   const [activeTab, setActiveTab] = useState<MainTab>('assessments');
-  const [assessmentFilter, setAssessmentFilter] = useState<AssessmentFilter>('ALL');
-  const [homeworkFilter, setHomeworkFilter] = useState<HomeworkFilter>('ALL');
+  const [assessmentFilter, setAssessmentFilter] = useState<AssessmentFilter>('NOT_STARTED');
+  const [homeworkFilter, setHomeworkFilter] = useState<HomeworkFilter>('NOT_STARTED');
   const [query, setQuery] = useState('');
   const [debouncedQuery, setDebouncedQuery] = useState('');
   const [page, setPage] = useState(1);
@@ -157,16 +159,16 @@ export function AssessmentsCenterView() {
   const assessmentTabs: { value: AssessmentFilter; label: string; count: number }[] = [
     { value: 'ALL', label: a.all, count: aCounts.ALL },
     { value: 'NOT_STARTED', label: a.notStarted, count: aCounts.NOT_STARTED },
-    { value: 'OVERDUE', label: a.overdue, count: aCounts.OVERDUE },
     { value: 'SCHEDULED', label: a.scheduled, count: aCounts.SCHEDULED },
+    { value: 'OVERDUE', label: a.overdue, count: aCounts.OVERDUE },
     { value: 'PASSED', label: a.passed, count: aCounts.PASSED },
     { value: 'FAILED', label: a.failed, count: aCounts.FAILED },
   ];
 
   const homeworkTabs: { value: HomeworkFilter; label: string; count: number }[] = [
     { value: 'ALL', label: hw.all, count: hwCounts.ALL },
-    { value: 'RETURNED', label: hw.returned, count: hwCounts.RETURNED },
     { value: 'NOT_STARTED', label: hw.notStarted, count: hwCounts.NOT_STARTED },
+    { value: 'RETURNED', label: hw.returned, count: hwCounts.RETURNED },
     { value: 'SUBMITTED', label: hw.submitted, count: hwCounts.SUBMITTED },
     { value: 'APPROVED', label: hw.approved, count: hwCounts.APPROVED },
     { value: 'OVERDUE', label: hw.overdue, count: hwCounts.OVERDUE },
@@ -330,6 +332,15 @@ export function AssessmentsCenterView() {
                               : { label: a.notStarted, variant: 'outline' as const };
                     const locked = item.status === 'SCHEDULED' || item.status === 'OVERDUE';
 
+                    const placementLabel =
+                      item.placement === 'PRE_COURSE'
+                        ? a.placementPreCourse
+                        : item.placement === 'CHAPTER'
+                          ? a.placementChapter
+                          : item.placement === 'POST_COURSE'
+                            ? a.placementPostCourse
+                            : a.placementStandalone;
+
                     return (
                       <article
                         key={item.id}
@@ -353,46 +364,77 @@ export function AssessmentsCenterView() {
                               <ClipboardCheck aria-hidden='true' className='size-4' />
                             )}
                           </span>
-                          <div className='min-w-0 space-y-1'>
+                          <div className='min-w-0 space-y-2'>
                             <div className='flex flex-wrap items-center gap-2'>
                               <h2 className='truncate text-sm font-semibold text-foreground'>
                                 {item.title}
                               </h2>
                               <Badge variant={statusBadge.variant}>{statusBadge.label}</Badge>
+                              <span className='rounded-md bg-accent px-2 py-0.5 text-[11px] font-medium text-accent-foreground'>
+                                {placementLabel}
+                              </span>
                               {!item.allowRetake && item.attemptCount > 0 && item.status !== 'PASSED' ? (
                                 <Badge variant='outline'>{a.noRetake}</Badge>
                               ) : null}
                             </div>
-                            <p className='truncate text-xs text-muted-foreground'>
-                              {item.courseTitle ?? d.common.course}
-                            </p>
-                            <div className='flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground'>
-                              <span>{a.questionsCount(item.questionCount)}</span>
-                              {item.timeLimitMinutes ? <span>{a.timeLimit(item.timeLimitMinutes)}</span> : null}
-                              {item.graded ? <span>{a.passScore(item.passScore)}</span> : null}
-                              {item.bestScore !== null ? (
-                                <span className='font-medium text-foreground'>{a.score(item.bestScore)}</span>
+
+                            {/* Structured Course + Chapter + Deadline chips */}
+                            <div className='flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs'>
+                              {item.courseTitle ? (
+                                <span className='inline-flex items-center gap-1.5 font-medium text-foreground/85'>
+                                  <BookOpen aria-hidden='true' className='size-3.5 shrink-0 text-primary' />
+                                  <span className='truncate'>{item.courseTitle}</span>
+                                </span>
                               ) : null}
-                              {item.attemptCount > 0 ? <span>{a.attemptsCount(item.attemptCount)}</span> : null}
+                              {item.chapterTitle ? (
+                                <span className='inline-flex items-center gap-1.5 text-muted-foreground'>
+                                  <Layers aria-hidden='true' className='size-3.5 shrink-0' />
+                                  <span className='truncate'>
+                                    {hw.chapterLabel(item.chapterOrder, item.chapterTitle)}
+                                  </span>
+                                </span>
+                              ) : null}
                               {item.availableFrom && item.status === 'SCHEDULED' ? (
-                                <span className='font-medium text-warning'>
-                                  <Clock3 aria-hidden='true' className='mr-1 inline size-3.5' />
+                                <span className='inline-flex items-center gap-1 rounded-md bg-warning-soft px-2 py-0.5 font-medium text-warning'>
+                                  <Clock3 aria-hidden='true' className='size-3.5 shrink-0' />
                                   {a.available}:{' '}
                                   {new Intl.DateTimeFormat(intlTag, {
                                     dateStyle: 'medium',
                                     timeStyle: 'short',
                                   }).format(new Date(item.availableFrom))}
                                 </span>
-                              ) : null}
-                              {item.dueAt ? (
-                                <span className={item.overdue ? 'font-medium text-destructive' : ''}>
-                                  <CalendarClock aria-hidden='true' className='mr-1 inline size-3.5' />
-                                  {a.due}:{' '}
-                                  {new Intl.DateTimeFormat(intlTag, { dateStyle: 'medium' }).format(
-                                    new Date(item.dueAt),
+                              ) : item.dueAt ? (
+                                <span
+                                  className={cn(
+                                    'inline-flex items-center gap-1 rounded-md px-2 py-0.5 font-medium',
+                                    item.overdue
+                                      ? 'bg-destructive-soft text-destructive'
+                                      : 'bg-muted text-foreground/80',
                                   )}
+                                >
+                                  <CalendarClock aria-hidden='true' className='size-3.5 shrink-0' />
+                                  {a.due}:{' '}
+                                  {new Intl.DateTimeFormat(intlTag, {
+                                    dateStyle: 'medium',
+                                    timeStyle: 'short',
+                                  }).format(new Date(item.dueAt))}
                                 </span>
+                              ) : (
+                                <span className='inline-flex items-center gap-1 text-muted-foreground'>
+                                  <CalendarClock aria-hidden='true' className='size-3.5 shrink-0' />
+                                  {a.noDueDate}
+                                </span>
+                              )}
+                            </div>
+
+                            <div className='flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground'>
+                              <span>{a.questionsCount(item.questionCount)}</span>
+                              {item.timeLimitMinutes ? <span>· {a.timeLimit(item.timeLimitMinutes)}</span> : null}
+                              {item.graded ? <span>· {a.passScore(item.passScore)}</span> : null}
+                              {item.bestScore !== null ? (
+                                <span className='font-medium text-foreground'>· {a.score(item.bestScore)}</span>
                               ) : null}
+                              {item.attemptCount > 0 ? <span>· {a.attemptsCount(item.attemptCount)}</span> : null}
                             </div>
                           </div>
                         </div>
@@ -481,23 +523,37 @@ export function AssessmentsCenterView() {
                             <FilePenLine aria-hidden='true' className='size-4' />
                           )}
                         </span>
-                        <div className='min-w-0 space-y-1'>
+                        <div className='min-w-0 space-y-2'>
                           <div className='flex flex-wrap items-center gap-2'>
                             <h2 className='truncate text-sm font-semibold text-foreground'>
                               {item.title}
                             </h2>
                             <Badge variant={statusBadge.variant}>{statusBadge.label}</Badge>
+                            <span className='rounded-md bg-accent px-2 py-0.5 text-[11px] font-medium text-accent-foreground'>
+                              {item.lessonId ? hw.typeChapter : hw.typeCourse}
+                            </span>
                             {item.requiredForCompletion ? (
                               <Badge variant='outline'>{hw.requiredBadge}</Badge>
                             ) : null}
                           </div>
-                          <p className='truncate text-xs text-muted-foreground'>
-                            {item.courseTitle} · {item.lessonTitle ?? hw.courseScope}
-                          </p>
-                          <div className='flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground'>
+
+                          {/* Structured Course + Chapter + Deadline chips */}
+                          <div className='flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs'>
+                            <span className='inline-flex items-center gap-1.5 font-medium text-foreground/85'>
+                              <BookOpen aria-hidden='true' className='size-3.5 shrink-0 text-primary' />
+                              <span className='truncate'>{item.courseTitle}</span>
+                            </span>
+                            <span className='inline-flex items-center gap-1.5 text-muted-foreground'>
+                              <Layers aria-hidden='true' className='size-3.5 shrink-0' />
+                              <span className='truncate'>
+                                {item.lessonTitle
+                                  ? hw.chapterLabel(item.lessonOrder, item.lessonTitle)
+                                  : hw.courseScope}
+                              </span>
+                            </span>
                             {item.availableFrom && isScheduled ? (
-                              <span className='font-medium text-warning'>
-                                <Clock3 aria-hidden='true' className='mr-1 inline size-3.5' />
+                              <span className='inline-flex items-center gap-1 rounded-md bg-warning-soft px-2 py-0.5 font-medium text-warning'>
+                                <Clock3 aria-hidden='true' className='size-3.5 shrink-0' />
                                 {a.available}:{' '}
                                 {new Intl.DateTimeFormat(intlTag, {
                                   dateStyle: 'medium',
@@ -505,20 +561,36 @@ export function AssessmentsCenterView() {
                                 }).format(new Date(item.availableFrom))}
                               </span>
                             ) : effectiveDue ? (
-                              <span className={item.overdue ? 'font-medium text-destructive' : ''}>
-                                <CalendarClock aria-hidden='true' className='mr-1 inline size-3.5' />
-                                {item.status === 'RETURNED' ? hw.resubmitDue : hw.due}:{' '}
-                                {new Intl.DateTimeFormat(intlTag, { dateStyle: 'medium' }).format(
-                                  new Date(effectiveDue),
+                              <span
+                                className={cn(
+                                  'inline-flex items-center gap-1 rounded-md px-2 py-0.5 font-medium',
+                                  item.overdue
+                                    ? 'bg-destructive-soft text-destructive'
+                                    : item.status === 'RETURNED'
+                                      ? 'bg-warning-soft text-warning'
+                                      : 'bg-muted text-foreground/80',
                                 )}
+                              >
+                                <CalendarClock aria-hidden='true' className='size-3.5 shrink-0' />
+                                {item.status === 'RETURNED' ? hw.resubmitDue : hw.due}:{' '}
+                                {new Intl.DateTimeFormat(intlTag, {
+                                  dateStyle: 'medium',
+                                  timeStyle: 'short',
+                                }).format(new Date(effectiveDue))}
                               </span>
                             ) : (
-                              <span>{hw.noDueDate}</span>
+                              <span className='inline-flex items-center gap-1 text-muted-foreground'>
+                                <CalendarClock aria-hidden='true' className='size-3.5 shrink-0' />
+                                {hw.noDueDate}
+                              </span>
                             )}
                             {item.attemptCount > 0 || item.maxAttempts ? (
-                              <span>{hw.attempts(item.attemptCount, item.maxAttempts)}</span>
+                              <span className='text-muted-foreground'>
+                                · {hw.attempts(item.attemptCount, item.maxAttempts)}
+                              </span>
                             ) : null}
                           </div>
+
                           {item.reviewNote && (item.status === 'RETURNED' || item.status === 'FAILED') ? (
                             <p className='rounded-lg bg-muted/60 px-2.5 py-1.5 text-xs text-foreground'>
                               {item.reviewNote}

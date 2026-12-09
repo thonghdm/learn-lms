@@ -160,6 +160,8 @@ export interface LearnerAssessmentRow {
   title: string;
   courseId: string | null;
   courseTitle: string | null;
+  chapterTitle: string | null;
+  chapterOrder: number | null;
   placement: string | null;
   status: 'NOT_STARTED' | 'SCHEDULED' | 'PASSED' | 'FAILED' | 'OVERDUE';
   overdue: boolean;
@@ -194,6 +196,7 @@ export interface LearnerHomeworkRow {
   courseTitle: string;
   lessonId: string | null;
   lessonTitle: string | null;
+  lessonOrder: number | null;
   title: string;
   status:
     | 'NOT_STARTED'
