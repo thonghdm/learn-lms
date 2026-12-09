@@ -18,6 +18,8 @@ import { AuditModule } from './audit/audit.module';
 import { AuditInterceptor } from './audit/audit.interceptor';
 import { MediaStorageModule } from './media-storage/media-storage.module';
 import { HomeworkModule } from './homework/homework.module';
+import { LearnerModule } from './learner/learner.module';
+import { NotificationRealtimeModule } from './learner/notification-realtime.service';
 
 @Module({
   imports: [
@@ -35,6 +37,8 @@ import { HomeworkModule } from './homework/homework.module';
     ProgressModule,
     AdminModule,
     HomeworkModule,
+    NotificationRealtimeModule,
+    LearnerModule,
     AiModule,
     MediaStorageModule,
   ],

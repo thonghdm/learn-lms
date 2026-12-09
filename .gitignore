@@ -28,6 +28,7 @@ coverage/
 *.bak
 *.backup
 *.dump
+audit-completion-change-*.csv
 
 # Credentials and private keys
 *.pem

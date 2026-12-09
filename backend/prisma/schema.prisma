@@ -44,6 +44,10 @@ model User {
   enrollmentRequests EnrollmentRequest[] @relation("RequestedEnrollments")
   reviewedEnrollmentRequests EnrollmentRequest[] @relation("ReviewedEnrollments")
   aiUsageLogs AiUsageLog[]
+  assessmentAttemptGrants AssessmentAttemptGrant[]
+  grantedAssessmentAttempts AssessmentAttemptGrant[] @relation("AssessmentGrantActor")
+  courseReviews CourseReview[]
+  courseSurveyResponses CourseSurveyResponse[]
 }
 
 enum OrgUnitType {
@@ -210,6 +214,8 @@ model Course {
   assessmentLinks CourseAssessmentLink[]
   enrollments    Enrollment[]
   videoProgress  VideoProgress[]
+  reviews        CourseReview[]
+  surveyResponses CourseSurveyResponse[]
 
   @@index([organizationId, status, updatedAt])
 }
@@ -219,6 +225,7 @@ model Lesson {
   description String?
   minReadMinutes Int @default(0)
   videoCompletionPercent Int @default(100)
+  videoDurationSeconds Int?
   glossaryJson Json @default("[]")
   primaryMediaId String?
   attachmentMediaIds Json @default("[]")
@@ -613,19 +620,27 @@ model Certificate {
   approvedById String?
   reviewedAt DateTime?
   reviewNote String?
+  source CertificateSource @default(COURSE)
+  issuerName String?
+  fileStorageKey String?
+  fileName String?
+  fileMimeType String?
+  fileSizeBytes Int?
   id String @id @default(uuid())
   organizationId String
   organization Organization @relation(fields: [organizationId], references: [id])
   userId String
   user User @relation(fields: [userId], references: [id])
-  courseId String
+  courseId String?
   courseTitle String
   cycleId String? @unique
   cycle TrainingCycle? @relation(fields: [cycleId], references: [id])
   issuedAt DateTime?
   expiresAt DateTime?
   legacy Boolean @default(false)
+  createdAt DateTime @default(now())
   @@index([organizationId, userId])
+  @@index([organizationId, userId, source])
 }
 
 model Notification {
@@ -806,6 +821,7 @@ model Assessment {
   courseLinks CourseAssessmentLink[]
   assignments AssessmentAssignment[]
   attempts AssessmentAttempt[]
+  attemptGrants AssessmentAttemptGrant[]
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
   @@index([status, createdAt])
@@ -827,6 +843,7 @@ model CourseAssessmentLink {
   chapterId String?
   placement AssessmentPlacement
   order Int @default(0)
+  requiredForCompletion Boolean @default(false)
   createdAt DateTime @default(now())
   assessment Assessment @relation(fields: [assessmentId], references: [id], onDelete: Cascade)
   course Course @relation(fields: [courseId], references: [id], onDelete: Cascade)
@@ -862,6 +879,25 @@ model AssessmentAttempt {
   @@index([assessmentId, userId])
 }
 
+model AssessmentAttemptGrant {
+  id                        String     @id @default(uuid())
+  assessmentId              String
+  assessment                Assessment @relation(fields: [assessmentId], references: [id], onDelete: Cascade)
+  userId                    String
+  user                      User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  additionalAttemptsGranted Int        @default(0)
+  lastReason                String?
+  lastGrantedById           String?
+  lastGrantedBy             User?      @relation("AssessmentGrantActor", fields: [lastGrantedById], references: [id], onDelete: SetNull)
+  lastGrantedAt             DateTime?
+  createdAt                 DateTime   @default(now())
+  updatedAt                 DateTime   @updatedAt
+
+  @@unique([assessmentId, userId])
+  @@index([assessmentId])
+  @@index([userId])
+}
+
 enum WatermarkStyle {
   DIAGONAL_TILE
   CENTER
@@ -883,6 +919,11 @@ enum CertificateApprovalStatus {
   PENDING
   APPROVED
   REJECTED
+}
+
+enum CertificateSource {
+  COURSE
+  EXTERNAL
 }
 
 enum AnnouncementTargetType {
@@ -948,8 +989,48 @@ model SurveyTemplate {
  isDefault Boolean @default(false)
  status TemplateStatus @default(ACTIVE)
  questionsJson Json @default("[]")
+ reviews CourseReview[]
+ surveyResponses CourseSurveyResponse[]
  createdAt DateTime @default(now())
  updatedAt DateTime @updatedAt
+}
+
+model CourseReview {
+  id               String          @id @default(uuid())
+  courseId         String
+  course           Course          @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  userId           String
+  user             User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  rating           Int
+  comment          String?
+  anonymous        Boolean         @default(false)
+  surveyTemplateId String?
+  surveyTemplate   SurveyTemplate? @relation(fields: [surveyTemplateId], references: [id], onDelete: SetNull)
+  answersJson      Json            @default("[]")
+  createdAt        DateTime        @default(now())
+  updatedAt        DateTime        @updatedAt
+
+  @@unique([userId, courseId])
+  @@index([courseId, createdAt])
+  @@index([courseId, rating])
+}
+
+model CourseSurveyResponse {
+  id               String         @id @default(uuid())
+  courseId         String
+  course           Course         @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  userId           String
+  user             User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  surveyTemplateId String
+  surveyTemplate   SurveyTemplate @relation(fields: [surveyTemplateId], references: [id], onDelete: Cascade)
+  anonymous        Boolean        @default(false)
+  answersJson      Json           @default("[]")
+  createdAt        DateTime       @default(now())
+  updatedAt        DateTime       @updatedAt
+
+  @@unique([userId, courseId])
+  @@index([courseId, createdAt])
+  @@index([surveyTemplateId])
 }
 model Announcement {
  id String @id @default(uuid())

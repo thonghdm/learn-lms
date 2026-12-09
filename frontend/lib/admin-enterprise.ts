@@ -1,6 +1,6 @@
-import { isAxiosError } from 'axios';
-import type { Messages } from '@/lib/i18n';
-import type { EnterpriseUser, OrgUnit } from '@/types/admin-org-rbac';
+import { isAxiosError } from "axios";
+import type { Messages } from "@/lib/i18n";
+import type { EnterpriseUser, OrgUnit } from "@/types/admin-org-rbac";
 
 export function enterpriseError(error: unknown, t: Messages): string {
   const status = isAxiosError(error) ? error.response?.status : undefined;
@@ -12,14 +12,18 @@ export function enterpriseError(error: unknown, t: Messages): string {
   return t.common.admin.failed;
 }
 export function flattenUnits(tree: OrgUnit[]): OrgUnit[] {
-  return tree.flatMap(unit => [unit, ...flattenUnits(unit.children ?? [])]);
+  return tree.flatMap((unit) => [unit, ...flattenUnits(unit.children ?? [])]);
 }
-export function userName(user: Pick<EnterpriseUser, 'firstName' | 'lastName' | 'username'>) {
-  return [user.firstName, user.lastName].filter(Boolean).join(' ') || user.username;
+export function userName(
+  user: Pick<EnterpriseUser, "firstName" | "lastName" | "username">,
+) {
+  return (
+    [user.firstName, user.lastName].filter(Boolean).join(" ") || user.username
+  );
 }
 export function downloadCsv(blob: Blob, filename: string) {
   const url = URL.createObjectURL(blob);
-  const anchor = document.createElement('a');
+  const anchor = document.createElement("a");
   anchor.href = url;
   anchor.download = filename;
   document.body.appendChild(anchor);

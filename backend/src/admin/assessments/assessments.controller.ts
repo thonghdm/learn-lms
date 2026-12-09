@@ -21,6 +21,7 @@ import {
   AssessmentsQueryDto,
   CourseLinkDto,
   CreateAssessmentDto,
+  GrantAssessmentAttemptsDto,
   UpdateAssessmentDto,
 } from './assessment.dto';
 import { AssessmentAssignmentsService } from './assessment-assignments.service';
@@ -112,5 +113,24 @@ export class AssessmentsController {
     @Param('assignmentId') assignmentId: string,
   ) {
     return this.assignments.remove(id, assignmentId);
+  }
+  @Get(':id/attempts')
+  @RequirePermission('quiz', 'view')
+  listAttempts(@Param('id') id: string, @Query('search') search?: string) {
+    return this.service.listLearnerAttempts(id, search);
+  }
+  @Post(':id/attempt-grants')
+  @RequirePermission('quiz', 'update')
+  grantAttempts(
+    @Req() req: { user: { id: string; email?: string } },
+    @Param('id') id: string,
+    @Body() dto: GrantAssessmentAttemptsDto,
+  ) {
+    return this.service.grantAdditionalAttempts(
+      id,
+      req.user.id,
+      req.user.email ?? null,
+      dto,
+    );
   }
 }

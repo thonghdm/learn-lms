@@ -131,6 +131,7 @@ export interface CourseAssessmentLinkSummary {
   placement: AssessmentPlacement;
   chapterId: string | null;
   order: number;
+  requiredForCompletion?: boolean;
   createdAt: string;
   assessment: Pick<
     Assessment,
@@ -265,3 +266,43 @@ export interface QuestionImportCommitResult {
 
 export type AssessmentsPageResponse = PageResponse<Assessment>;
 export type QuestionsPageResponse = PageResponse<Question>;
+
+export interface AssessmentLearnerAttemptRecord {
+  id: string;
+  score: number;
+  maxScore: number;
+  percent: number;
+  passed: boolean;
+  submittedAt: string;
+}
+
+export interface AssessmentLearnerAttemptRow {
+  userId: string;
+  username: string;
+  email: string;
+  firstName: string | null;
+  lastName: string | null;
+  attemptCount: number;
+  passed: boolean;
+  bestScore: number | null;
+  bestPercent: number | null;
+  lastSubmittedAt: string | null;
+  additionalAttemptsGranted: number;
+  maxAttempts: number | null;
+  remainingAttempts: number | null;
+  exhausted: boolean;
+  lastReason: string | null;
+  lastGrantedAt: string | null;
+  attempts: AssessmentLearnerAttemptRecord[];
+}
+
+export interface AssessmentAttemptsResponse {
+  assessment: {
+    id: string;
+    title: string;
+    allowRetake: boolean;
+    passScore: number;
+    graded: boolean;
+  };
+  items: AssessmentLearnerAttemptRow[];
+}

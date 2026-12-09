@@ -15,6 +15,7 @@ import {
 import {
   AssessmentLinksReorderDto,
   CreateChapterDto,
+  UpdateAssessmentLinkDto,
   UpdateChapterDto,
 } from './course-builder.dto';
 @Injectable()
@@ -81,17 +82,39 @@ export class CourseBuilderService {
         ),
       ),
     ];
-    const assets = await db.mediaAsset.findMany({ where: { id: { in: ids } } });
+    const assets = await db.mediaAsset.findMany({
+      where: { id: { in: ids } },
+      select: {
+        id: true,
+        ownerCourseId: true,
+      },
+    });
     if (assets.length !== ids.length)
       throw new BadRequestException('Invalid media IDs');
+    const foreignCourseIds = [
+      ...new Set(
+        assets
+          .map((a) => a.ownerCourseId)
+          .filter((cid): cid is string => Boolean(cid)),
+      ),
+    ];
+    if (foreignCourseIds.length) {
+      const allowedCount = await db.course.count({
+        where: {
+          id: { in: foreignCourseIds },
+          organizationId: 'default-academic',
+        },
+      });
+      if (allowedCount !== foreignCourseIds.length) {
+        throw new BadRequestException('Media belongs to another workspace');
+      }
+    }
     return assets;
   }
   create(id: string, dto: CreateChapterDto) {
     return this.rbac.mutate(async (db) => {
       await academicCourse(db, id);
-      const assets = await this.media(db, dto);
-      if (assets.some((a) => a.ownerCourseId && a.ownerCourseId !== id))
-        throw new BadRequestException('Media belongs to another course');
+      await this.media(db, dto);
       const last = await db.lesson.aggregate({
         where: { courseId: id },
         _max: { order: true },
@@ -99,6 +122,9 @@ export class CourseBuilderService {
       return db.lesson.create({
         data: {
           ...dto,
+          ...(dto.videoUrl !== undefined
+            ? { videoUrl: dto.videoUrl?.trim() || null }
+            : {}),
           glossaryJson:
             dto.glossaryJson === undefined ? undefined : json(dto.glossaryJson),
           courseId: id,
@@ -115,14 +141,15 @@ export class CourseBuilderService {
         where: { id: chapterId, courseId: id },
       });
       if (!chapter) throw new NotFoundException('Chapter not found');
-      const assets = await this.media(db, dto);
-      if (assets.some((a) => a.ownerCourseId && a.ownerCourseId !== id))
-        throw new BadRequestException('Media belongs to another course');
+      await this.media(db, dto);
       const hash = contentSnapshot({ ...chapter, ...dto }).hash;
       return db.lesson.update({
         where: { id: chapterId },
         data: {
           ...dto,
+          ...(dto.videoUrl !== undefined
+            ? { videoUrl: dto.videoUrl?.trim() || null }
+            : {}),
           glossaryJson:
             dto.glossaryJson === undefined ? undefined : json(dto.glossaryJson),
           contentHash: hash,
@@ -277,9 +304,11 @@ export class CourseBuilderService {
       })),
       counts: {
         total: links.length,
-        preCourse: links.filter((link) => link.placement === 'PRE_COURSE').length,
+        preCourse: links.filter((link) => link.placement === 'PRE_COURSE')
+          .length,
         chapter: links.filter((link) => link.placement === 'CHAPTER').length,
-        postCourse: links.filter((link) => link.placement === 'POST_COURSE').length,
+        postCourse: links.filter((link) => link.placement === 'POST_COURSE')
+          .length,
       },
     };
   }
@@ -287,9 +316,12 @@ export class CourseBuilderService {
   reorderAssessmentLinks(id: string, dto: AssessmentLinksReorderDto) {
     return this.rbac.mutate(async (db) => {
       await academicCourse(db, id);
-      const chapterId = dto.placement === 'CHAPTER' ? dto.chapterId ?? null : null;
+      const chapterId =
+        dto.placement === 'CHAPTER' ? (dto.chapterId ?? null) : null;
       if (dto.placement === 'CHAPTER' && !chapterId)
-        throw new BadRequestException('chapterId is required for chapter placement');
+        throw new BadRequestException(
+          'chapterId is required for chapter placement',
+        );
       if (chapterId) {
         const chapter = await db.lesson.findFirst({
           where: { id: chapterId, courseId: id },
@@ -306,13 +338,35 @@ export class CourseBuilderService {
         current.length !== dto.orderedLinkIds.length ||
         dto.orderedLinkIds.some((linkId) => !expected.has(linkId))
       )
-        throw new BadRequestException('Supply every assessment link exactly once');
+        throw new BadRequestException(
+          'Supply every assessment link exactly once',
+        );
       for (const [order, linkId] of dto.orderedLinkIds.entries())
         await db.courseAssessmentLink.update({
           where: { id: linkId },
           data: { order },
         });
       return { orderedLinkIds: dto.orderedLinkIds };
+    });
+  }
+
+  updateAssessmentLink(
+    id: string,
+    linkId: string,
+    dto: UpdateAssessmentLinkDto,
+  ) {
+    return this.rbac.mutate(async (db) => {
+      await academicCourse(db, id);
+      const existing = await db.courseAssessmentLink.findFirst({
+        where: { id: linkId, courseId: id },
+        select: { id: true },
+      });
+      if (!existing) throw new NotFoundException('Assessment link not found');
+      return db.courseAssessmentLink.update({
+        where: { id: linkId },
+        data: { requiredForCompletion: dto.requiredForCompletion },
+        select: { id: true, requiredForCompletion: true },
+      });
     });
   }
 }

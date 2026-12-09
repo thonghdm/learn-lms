@@ -10,6 +10,8 @@ import { BasicSettingsTab } from "@/components/admin/courses/builder/BasicSettin
 import { ChaptersTab } from "@/components/admin/courses/builder/ChaptersTab";
 import { AssessmentsLinkTab } from "@/components/admin/courses/builder/AssessmentsLinkTab";
 import { HomeworkTab } from "@/components/admin/courses/builder/HomeworkTab";
+import { CourseReviewsTab } from "@/components/admin/courses/builder/CourseReviewsTab";
+import { CourseSurveyTab } from "@/components/admin/courses/builder/CourseSurveyTab";
 import { AiUsageTab } from "@/components/admin/courses/builder/AiUsageTab";
 import {
   tabListClass,
@@ -25,6 +27,8 @@ const tabs = [
   "chapters",
   "assessments",
   "homework",
+  "reviews",
+  "surveys",
   "aiUsage",
 ] as const;
 
@@ -136,6 +140,12 @@ export default function CourseBuilderPage() {
                   onSaved={saved}
                   onDirtyChange={setDirty}
                 />
+              </TabsContent>
+              <TabsContent value="reviews" className="pt-5">
+                <CourseReviewsTab courseId={id} />
+              </TabsContent>
+              <TabsContent value="surveys" className="pt-5">
+                <CourseSurveyTab courseId={id} />
               </TabsContent>
               <TabsContent value="aiUsage" className="pt-5">
                 <AiUsageTab courseId={id} />

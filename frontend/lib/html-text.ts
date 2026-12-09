@@ -18,7 +18,9 @@ const ALLOWED_TAGS = new Set([
 ]);
 
 function isSafeImageSrc(src: string): boolean {
-  return /^(?:https?:\/\/[^\s<>"]+|\/(?:media|images)\/[^\s<>"]+)$/i.test(src);
+  return /^(?:https?:\/\/[^\s<>"]+|\/(?:api\/)?(?:media|images)\/[^\s<>"]+)$/i.test(
+    src,
+  );
 }
 
 function escapeHtml(text: string): string {
@@ -59,7 +61,9 @@ export function toEditorHtml(input: string | null | undefined): string {
   const trimmed = input.trim();
   if (!trimmed) return "";
   if (
-    /<\/?(p|div|h[1-6]|ul|ol|li|blockquote|strong|em|u|br|a|img)\b/i.test(trimmed)
+    /<\/?(p|div|h[1-6]|ul|ol|li|blockquote|strong|em|u|br|a|img)\b/i.test(
+      trimmed,
+    )
   ) {
     return input;
   }
@@ -95,11 +99,14 @@ export function sanitizeRichHtml(input: string | null | undefined): string {
         const srcMatch = rawAttrs.match(
           /\bsrc\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>`]+))/i,
         );
-        const src = (srcMatch?.[1] ?? srcMatch?.[2] ?? srcMatch?.[3] ?? "").trim();
+        const src = (
+          srcMatch?.[1] ??
+          srcMatch?.[2] ??
+          srcMatch?.[3] ??
+          ""
+        ).trim();
         if (!isSafeImageSrc(src)) return "";
-        const altMatch = rawAttrs.match(
-          /\balt\s*=\s*(?:"([^"]*)"|'([^']*)')/i,
-        );
+        const altMatch = rawAttrs.match(/\balt\s*=\s*(?:"([^"]*)"|'([^']*)')/i);
         const alt = (altMatch?.[1] ?? altMatch?.[2] ?? "").trim();
         return `<img src="${escapeHtml(src)}" alt="${escapeHtml(alt)}" loading="lazy" />`;
       }
@@ -107,7 +114,12 @@ export function sanitizeRichHtml(input: string | null | undefined): string {
         const hrefMatch = rawAttrs.match(
           /\bhref\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>`]+))/i,
         );
-        const href = (hrefMatch?.[1] ?? hrefMatch?.[2] ?? hrefMatch?.[3] ?? "").trim();
+        const href = (
+          hrefMatch?.[1] ??
+          hrefMatch?.[2] ??
+          hrefMatch?.[3] ??
+          ""
+        ).trim();
         if (!/^https?:\/\/[^\s<>"]+$/i.test(href)) return "<a>";
         return `<a href="${escapeHtml(href)}" target="_blank" rel="noopener noreferrer">`;
       }

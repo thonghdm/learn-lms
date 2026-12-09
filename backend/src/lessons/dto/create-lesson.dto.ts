@@ -1,4 +1,13 @@
-import { IsString, IsNumber, IsOptional, IsUrl } from 'class-validator';
+import {
+  IsInt,
+  IsNumber,
+  IsOptional,
+  IsString,
+  IsUrl,
+  Max,
+  Min,
+  ValidateIf,
+} from 'class-validator';
 
 export class CreateLessonDto {
   @IsString()
@@ -20,4 +29,10 @@ export class CreateLessonDto {
   @IsString()
   @IsOptional()
   content?: string;
+
+  @ValidateIf((_object, value) => value !== undefined && value !== null)
+  @IsInt()
+  @Min(1)
+  @Max(86_400)
+  videoDurationSeconds?: number | null;
 }

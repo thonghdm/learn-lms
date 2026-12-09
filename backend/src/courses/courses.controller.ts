@@ -13,6 +13,7 @@ import { ApiTags } from '@nestjs/swagger';
 import { CoursesService } from './courses.service';
 import { CreateCourseDto } from './create-course.dto';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
+import { OptionalJwtAuthGuard } from '../auth/optional-jwt-auth.guard';
 
 @ApiTags('courses')
 @Controller('courses')
@@ -30,9 +31,10 @@ export class CoursesController {
     return this.coursesService.findAll();
   }
 
+  @UseGuards(OptionalJwtAuthGuard)
   @Get(':id')
-  findOne(@Param('id') id: string) {
-    return this.coursesService.findOne(id);
+  findOne(@Param('id') id: string, @Request() req: { user?: { id?: string; role?: string } | null }) {
+    return this.coursesService.findOne(id, req.user ?? null);
   }
 
   @UseGuards(JwtAuthGuard)

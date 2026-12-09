@@ -1,5 +1,5 @@
 "use client";
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { Check, Plus, X } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -10,6 +10,12 @@ import { AdminRichTextEditor } from "@/components/admin/shared/AdminRichTextEdit
 import { useBuilderMutation, useDirtyForm } from "@/hooks/useCourseBuilder";
 import { hasUnsavedChanges } from "@/lib/admin-course-builder";
 import api from "@/lib/api";
+import { mediaUrl } from "@/lib/admin-media";
+import {
+  formatVideoDuration,
+  parseVideoDuration,
+  readVideoFileDuration,
+} from "@/lib/video-duration";
 import { useLocale } from "@/lib/i18n/use-locale";
 import type {
   Chapter,
@@ -63,8 +69,10 @@ export function ChapterEditor({
     title: chapter?.title ?? "",
     description: chapter?.description ?? "",
     content: chapter?.content ?? "",
+    videoUrl: chapter?.videoUrl ?? "",
     minReadMinutes: chapter?.minReadMinutes ?? 0,
     videoCompletionPercent: chapter?.videoCompletionPercent ?? 100,
+    videoDurationSeconds: chapter?.videoDurationSeconds ?? null,
     glossaryJson: normalizeGlossary(chapter?.glossaryJson ?? []),
     primaryMediaId: chapter?.primaryMediaId ?? null,
     attachmentMediaIds: chapter?.attachmentMediaIds ?? [],
@@ -80,18 +88,43 @@ export function ChapterEditor({
   const [videoInput, setVideoInput] = useState<string>(
     String(initial.videoCompletionPercent),
   );
+  const [durationInput, setDurationInput] = useState<string>(() =>
+    initial.videoDurationSeconds !== null
+      ? formatVideoDuration(initial.videoDurationSeconds)
+      : "",
+  );
+  const [detectingDuration, setDetectingDuration] = useState(false);
+  const [autoDetectedDuration, setAutoDetectedDuration] = useState(false);
+  const durationProbeIdRef = useRef(0);
   const [primary, setPrimary] = useState(chapter?.primaryMedia ?? null);
   const [attachments, setAttachments] = useState(chapter?.attachments ?? []);
+
+  const hasVideoAsset = Boolean(primary?.mimeType.startsWith("video/"));
+  const hasEmbeddedVideo = value.videoUrl.trim() !== "";
+  const hasAnyVideo = hasVideoAsset || hasEmbeddedVideo;
+
+  const parsedDuration = useMemo(
+    () => parseVideoDuration(durationInput),
+    [durationInput],
+  );
+  const durationError =
+    parsedDuration.error === "format"
+      ? b.videoDurationInvalidFormat
+      : parsedDuration.error === "range"
+        ? b.videoDurationOutOfRange
+        : null;
 
   const normalizedValue = useMemo<ChapterPayload>(() => {
     const videoCompletionPercent =
       videoInput.trim() === "" ? 100 : clampInt(videoInput, 0, 100);
     return {
       ...value,
+      videoUrl: value.videoUrl.trim(),
       videoCompletionPercent,
+      videoDurationSeconds: hasAnyVideo ? parsedDuration.seconds : null,
       glossaryJson: normalizeGlossary(value.glossaryJson),
     };
-  }, [value, videoInput]);
+  }, [value, videoInput, hasAnyVideo, parsedDuration.seconds]);
 
   useDirtyForm(hasUnsavedChanges(initial, normalizedValue), onDirtyChange);
 
@@ -104,17 +137,23 @@ export function ChapterEditor({
   const minutes = value.minReadMinutes % 60;
 
   const resetForm = () => {
+    durationProbeIdRef.current++;
     setValue({
       title: "",
       description: "",
       content: "",
+      videoUrl: "",
       minReadMinutes: 0,
       videoCompletionPercent: 100,
+      videoDurationSeconds: null,
       glossaryJson: [{ term: "", definition: "" }],
       primaryMediaId: null,
       attachmentMediaIds: [],
     });
     setVideoInput("100");
+    setDurationInput("");
+    setDetectingDuration(false);
+    setAutoDetectedDuration(false);
     setPrimary(null);
     setAttachments([]);
     onClearInsertIndex();
@@ -125,6 +164,10 @@ export function ChapterEditor({
       className="min-w-0 space-y-5 rounded-2xl border bg-muted/25 p-5 shadow-xs"
       onSubmit={async (e) => {
         e.preventDefault();
+        if (hasAnyVideo && durationError) {
+          toast.error(durationError);
+          return;
+        }
         if (
           normalizedValue.glossaryJson.some(
             (entry) => entry.term === "" && entry.definition !== "",
@@ -314,8 +357,26 @@ export function ChapterEditor({
           primary={primary}
           attachments={attachments}
           onPrimary={(asset) => {
+            const probeId = ++durationProbeIdRef.current;
             setPrimary(asset);
             set("primaryMediaId", asset?.id ?? null);
+            setAutoDetectedDuration(false);
+            if (asset?.mimeType.startsWith("video/")) {
+              setDetectingDuration(true);
+              void readVideoFileDuration(mediaUrl(asset.url)).then((detected) => {
+                if (durationProbeIdRef.current !== probeId) return;
+                setDetectingDuration(false);
+                if (detected !== null) {
+                  setDurationInput(formatVideoDuration(detected));
+                  setAutoDetectedDuration(true);
+                }
+              });
+            } else {
+              setDetectingDuration(false);
+              if (!hasEmbeddedVideo) {
+                setDurationInput("");
+              }
+            }
           }}
           onAttachments={(assets) => {
             setAttachments(assets);
@@ -325,6 +386,68 @@ export function ChapterEditor({
             );
           }}
         />
+
+        <div className="space-y-1.5">
+          <Label htmlFor="chapter-video-url">{b.videoUrlLabel}</Label>
+          <Input
+            id="chapter-video-url"
+            type="url"
+            maxLength={2000}
+            placeholder={b.videoUrlPlaceholder}
+            value={value.videoUrl}
+            onChange={(e) => {
+              const nextUrl = e.target.value;
+              set("videoUrl", nextUrl);
+              if (!hasVideoAsset && nextUrl.trim() === "") {
+                setDurationInput("");
+                setAutoDetectedDuration(false);
+              }
+            }}
+            className="bg-card"
+          />
+          <p className="text-xs leading-relaxed text-muted-foreground">
+            {b.videoUrlHint}
+          </p>
+        </div>
+
+        {hasAnyVideo || durationInput.trim() !== "" ? (
+          <div className="space-y-1.5">
+            <Label htmlFor="chapter-video-duration">
+              {b.videoDurationLabel}
+            </Label>
+            <Input
+              id="chapter-video-duration"
+              type="text"
+              inputMode="numeric"
+              placeholder={b.videoDurationPlaceholder}
+              value={durationInput}
+              aria-invalid={Boolean(durationError)}
+              onChange={(e) => {
+                durationProbeIdRef.current++;
+                setDetectingDuration(false);
+                setAutoDetectedDuration(false);
+                setDurationInput(e.target.value);
+              }}
+              className="bg-card tabular-nums"
+            />
+            {durationError ? (
+              <p role="alert" className="text-xs font-medium text-destructive">
+                {durationError}
+              </p>
+            ) : detectingDuration ? (
+              <p className="text-xs text-muted-foreground">
+                {b.videoDurationAutoDetecting}
+              </p>
+            ) : autoDetectedDuration ? (
+              <p className="text-xs text-primary">
+                {b.videoDurationAutoDetected}
+              </p>
+            ) : null}
+            <p className="text-xs leading-relaxed text-muted-foreground">
+              {b.videoDurationHint}
+            </p>
+          </div>
+        ) : null}
 
         <AdminRichTextEditor
           id="chapter-content"

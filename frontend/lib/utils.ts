@@ -19,7 +19,10 @@ export function truncateText(text: string, maxLength: number): string {
   return text.substring(0, maxLength) + "...";
 }
 
-export function calculateProgress(currentLesson: number, totalLessons: number): number {
+export function calculateProgress(
+  currentLesson: number,
+  totalLessons: number,
+): number {
   if (totalLessons === 0) return 0;
   return Math.round((currentLesson / totalLessons) * 100);
 }

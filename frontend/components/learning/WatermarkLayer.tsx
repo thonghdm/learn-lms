@@ -13,12 +13,14 @@ export function WatermarkLayer({
   fields,
   text,
   imageUrl,
+  tone = "adaptive",
 }: {
   style: WatermarkStyle;
   opacity: WatermarkOpacity;
   fields: WatermarkField[];
   text: string;
   imageUrl: string | null;
+  tone?: "adaptive" | "on-dark";
 }) {
   const image =
     imageUrl &&
@@ -51,7 +53,9 @@ export function WatermarkLayer({
   return (
     <div
       aria-hidden
-      className={`pointer-events-none absolute inset-0 z-10 overflow-hidden select-none ${styles.layer}`}
+      className={`pointer-events-none absolute inset-0 z-10 overflow-hidden select-none ${
+        tone === "on-dark" ? styles.onDark : styles.layer
+      }`}
       style={{ opacity: { LIGHT: 0.15, MEDIUM: 0.3, DARK: 0.5 }[opacity] }}
     >
       {style === "DIAGONAL_TILE" ? (

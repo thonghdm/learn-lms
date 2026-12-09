@@ -4,18 +4,30 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useId, useRef, useState } from "react";
 import { useSession, signOut } from "next-auth/react";
-import { LogOut, Menu, User, X } from "lucide-react";
+import { Bell, ChevronDown, Globe, LogOut, Menu, User, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ThemeToggle } from "@/components/theme/theme-toggle";
+import { SUPPORTED_LOCALES } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
 import { SiteBrand } from "./site-brand";
 import { useLocale } from "@/lib/i18n/use-locale";
+import { useNotificationRealtime } from "@/components/learner/NotificationRealtimeProvider";
 
 export function MainNav() {
-  const { t } = useLocale();
+  const { locale, setLocale, t } = useLocale();
+  const { unreadCount } = useNotificationRealtime();
   const d = t.learningUi;
+  const currentLocaleMeta =
+    SUPPORTED_LOCALES.find((item) => item.value === locale) ??
+    SUPPORTED_LOCALES[0];
   const pathname = usePathname();
   const { data: session, status } = useSession();
   const [openPath, setOpenPath] = useState<string | null>(null);
@@ -41,15 +53,12 @@ export function MainNav() {
       ? pathname === "/"
       : pathname === path || pathname.startsWith(`${path}/`);
 
-  const navItems = [
-    ...(session
-      ? [
-          { name: d.dashboard, path: "/dashboard" },
-          { name: d.organizations, path: "/organizations" },
-        ]
-      : []),
-    { name: d.browse, path: "/courses" },
-  ];
+  const navItems = session
+    ? [
+        { name: d.dashboard, path: "/dashboard" },
+        { name: d.organizations, path: "/organizations" },
+      ]
+    : [];
 
   const linkClass = (active: boolean) =>
     cn(
@@ -87,11 +96,69 @@ export function MainNav() {
         </div>
 
         <div className="hidden items-center gap-2 md:flex">
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                aria-label={t.shell.header.language}
+                className="h-8 gap-1.5 rounded-full px-3 text-xs font-medium"
+              >
+                <Globe
+                  aria-hidden="true"
+                  className="size-3.5 text-muted-foreground"
+                />
+                <span>{currentLocaleMeta.label}</span>
+                <ChevronDown
+                  aria-hidden="true"
+                  className="size-3 text-muted-foreground"
+                />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="w-40">
+              {SUPPORTED_LOCALES.map((item) => (
+                <DropdownMenuItem
+                  key={item.value}
+                  onSelect={() => setLocale(item.value)}
+                  className={cn(
+                    "justify-between text-xs",
+                    locale === item.value &&
+                      "bg-accent font-medium text-accent-foreground",
+                  )}
+                >
+                  <span>{item.label}</span>
+                  <span className="font-mono text-[11px] text-muted-foreground">
+                    {item.shortLabel}
+                  </span>
+                </DropdownMenuItem>
+              ))}
+            </DropdownMenuContent>
+          </DropdownMenu>
           <ThemeToggle />
           {status === "loading" ? (
             <Skeleton className="h-9 w-40" />
           ) : status === "authenticated" ? (
             <>
+              <Button
+                variant="ghost"
+                size="icon"
+                asChild
+                className="relative text-muted-foreground hover:text-foreground"
+              >
+                <Link
+                  href="/dashboard/notifications"
+                  aria-current={isActive("/dashboard/notifications") ? "page" : undefined}
+                  aria-label={t.learningCenter.notifications.title}
+                >
+                  <Bell aria-hidden="true" className="size-4" />
+                  {unreadCount > 0 ? (
+                    <span className="absolute -top-0.5 -right-0.5 flex min-w-[1.125rem] items-center justify-center rounded-full bg-destructive px-1 py-0.5 text-[10px] font-bold leading-none text-destructive-foreground shadow-xs tabular-nums">
+                      {unreadCount > 99 ? "99+" : unreadCount}
+                    </span>
+                  ) : null}
+                </Link>
+              </Button>
               <Button
                 variant="ghost"
                 size="icon"
@@ -132,7 +199,59 @@ export function MainNav() {
         </div>
 
         <div className="flex items-center gap-1 md:hidden">
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                aria-label={t.shell.header.language}
+                className="h-8 gap-1 rounded-full px-2.5 text-xs font-medium"
+              >
+                <Globe aria-hidden="true" className="size-3.5 text-muted-foreground" />
+                <span>{currentLocaleMeta.shortLabel}</span>
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="w-40">
+              {SUPPORTED_LOCALES.map((item) => (
+                <DropdownMenuItem
+                  key={item.value}
+                  onSelect={() => setLocale(item.value)}
+                  className={cn(
+                    "justify-between text-xs",
+                    locale === item.value &&
+                      "bg-accent font-medium text-accent-foreground",
+                  )}
+                >
+                  <span>{item.label}</span>
+                  <span className="font-mono text-[11px] text-muted-foreground">
+                    {item.shortLabel}
+                  </span>
+                </DropdownMenuItem>
+              ))}
+            </DropdownMenuContent>
+          </DropdownMenu>
           <ThemeToggle />
+          {status === "authenticated" ? (
+            <Button
+              variant="ghost"
+              size="icon"
+              asChild
+              className="relative text-muted-foreground hover:text-foreground"
+            >
+              <Link
+                href="/dashboard/notifications"
+                aria-label={t.learningCenter.notifications.title}
+              >
+                <Bell aria-hidden="true" className="size-4" />
+                {unreadCount > 0 ? (
+                  <span className="absolute top-0.5 right-0.5 flex min-w-4 items-center justify-center rounded-full bg-destructive px-1 py-0.5 text-[9px] font-bold leading-none text-destructive-foreground tabular-nums">
+                    {unreadCount > 99 ? "99+" : unreadCount}
+                  </span>
+                ) : null}
+              </Link>
+            </Button>
+          ) : null}
           <Button
             ref={toggleRef}
             variant="ghost"

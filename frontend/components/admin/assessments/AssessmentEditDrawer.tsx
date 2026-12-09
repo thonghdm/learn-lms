@@ -41,6 +41,7 @@ import {
   DrawerCourseLinksTab,
   DrawerQuestionsTab,
 } from "./AssessmentDrawerTabs";
+import { DrawerAttemptsTab } from "./DrawerAttemptsTab";
 
 function toLocalDateTimeInput(date: Date) {
   const pad = (value: number) => String(value).padStart(2, "0");
@@ -606,6 +607,9 @@ export function AssessmentEditDrawer({
               <TabsTrigger className={tabTriggerClass} value="assignments">
                 {d.tabs.assignments}
               </TabsTrigger>
+              <TabsTrigger className={tabTriggerClass} value="attempts">
+                {d.tabs.attempts}
+              </TabsTrigger>
             </TabsList>
 
             <div className="min-h-0 flex-1 overflow-y-auto pt-4 pr-1">
@@ -708,6 +712,24 @@ export function AssessmentEditDrawer({
                         }}
                       />
                     ) : null}
+                  </EnterpriseState>
+                )}
+              </TabsContent>
+
+              <TabsContent value="attempts" className="mt-0">
+                {isNew ? (
+                  <SaveRequiredNotice
+                    message={d.saveRequiredHint}
+                    actionLabel={d.backToBasicButton}
+                    onBack={() => setTab("basic")}
+                  />
+                ) : (
+                  <EnterpriseState
+                    loading={resource.loading && !detail}
+                    error={resource.error}
+                    retry={resource.reload}
+                  >
+                    {detail ? <DrawerAttemptsTab assessment={detail} /> : null}
                   </EnterpriseState>
                 )}
               </TabsContent>

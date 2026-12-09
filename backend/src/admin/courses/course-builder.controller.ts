@@ -22,10 +22,17 @@ import { RequirePermission } from '../../rbac/permissions.decorator';
 import type { StorageFile } from '../../media-storage/media-storage.service';
 import { ChapterImportService } from './chapter-import.service';
 import { CourseBuilderService } from './course-builder.service';
+import { CourseReviewService } from '../../learner/course-review.service';
+import { CourseSurveyService } from '../../learner/course-survey.service';
+import {
+  AdminCourseReviewsQueryDto,
+  AdminCourseSurveyQueryDto,
+} from '../../learner/course-review.dto';
 import { MAX_SPREADSHEET_BYTES } from './spreadsheet.helpers';
 import {
   CreateChapterDto,
   AssessmentLinksReorderDto,
+  UpdateAssessmentLinkDto,
   UpdateChapterDto,
   OrderedIdsDto,
 } from './course-builder.dto';
@@ -35,6 +42,8 @@ export class CourseBuilderController {
   constructor(
     private readonly service: CourseBuilderService,
     private readonly chapterImport: ChapterImportService,
+    private readonly reviews: CourseReviewService,
+    private readonly surveys: CourseSurveyService,
   ) {}
   @Put('learner-order')
   @RequirePermission('course', 'update')
@@ -115,6 +124,24 @@ export class CourseBuilderController {
     return this.service.usage(id);
   }
 
+  @Get(':id/reviews')
+  @RequirePermission('course', 'view')
+  courseReviews(
+    @Param('id') id: string,
+    @Query() query: AdminCourseReviewsQueryDto,
+  ) {
+    return this.reviews.getAdminCourseReviews(id, query);
+  }
+
+  @Get(':id/survey-responses')
+  @RequirePermission('course', 'view')
+  courseSurveyResponses(
+    @Param('id') id: string,
+    @Query() query: AdminCourseSurveyQueryDto,
+  ) {
+    return this.surveys.getAdminCourseSurveyReport(id, query);
+  }
+
   @Get(':id/assessment-links')
   @RequirePermission('quiz', 'view')
   assessmentLinks(@Param('id') id: string) {
@@ -128,5 +155,15 @@ export class CourseBuilderController {
     @Body() dto: AssessmentLinksReorderDto,
   ) {
     return this.service.reorderAssessmentLinks(id, dto);
+  }
+
+  @Patch(':id/assessment-links/:linkId')
+  @RequirePermission('quiz', 'update')
+  updateAssessmentLink(
+    @Param('id') id: string,
+    @Param('linkId') linkId: string,
+    @Body() dto: UpdateAssessmentLinkDto,
+  ) {
+    return this.service.updateAssessmentLink(id, linkId, dto);
   }
 }

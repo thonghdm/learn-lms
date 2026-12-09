@@ -12,8 +12,10 @@ export interface WatermarkIdentity {
 
 export function ContentWatermarkOverlay({
   identity,
+  tone = "adaptive",
 }: {
   identity?: WatermarkIdentity | null;
+  tone?: "adaptive" | "on-dark";
 }) {
   const { settings } = useSiteSettings();
   const { intlTag } = useLocale();
@@ -35,6 +37,7 @@ export function ContentWatermarkOverlay({
       fields={fields}
       text={parts.join(" · ")}
       imageUrl={settings.watermarkImageUrl}
+      tone={tone}
     />
   );
 }

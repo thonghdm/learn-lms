@@ -666,6 +666,7 @@ export interface Messages {
   };
   siteSettings: SiteSettingsMessages;
   learningUi: LearningUiMessages;
+  learningCenter: LearningCenterMessages;
   notificationSettings: NotificationSettingsMessages;
   certificatesAdmin: CertificatesAdminMessages;
   certificateStudio: CertificateStudioMessages;
@@ -676,7 +677,10 @@ export interface Messages {
   courseAssignments: CourseAssignmentsMessages;
   programs: ProgramsMessages;
   courseBuilder: CourseBuilderMessages;
+  courseDetail: CourseDetailMessages;
   courseHomework: CourseHomeworkMessages;
+  courseReview: CourseReviewMessages;
+  courseSurvey: CourseSurveyMessages;
   tags: TagsMessages;
   media: MediaMessages;
   orgUnits: OrgUnitsMessages;
@@ -772,6 +776,42 @@ export interface Messages {
   courses: AdminCoursesMessages;
 }
 
+export interface CourseDetailMessages {
+  enrolledBadge: string;
+  enrolledTitle: string;
+  enrolledSubtitle: string;
+  joinTitle: string;
+  joinSubtitle: string;
+  byInstructor: string;
+  learnersCount: (count: number) => string;
+  estimatedMinutes: (minutes: number) => string;
+  lessonsCount: (count: number) => string;
+  tabOverview: string;
+  tabCurriculum: string;
+  aboutTitle: string;
+  noDescription: string;
+  whatYouLearnTitle: string;
+  whatYouLearnItems: [string, string, string, string];
+  courseContentTitle: string;
+  courseContentSummary: (lessons: number, minutes: number) => string;
+  videoLabel: string;
+  minutesShort: (minutes: number) => string;
+  lockedSrOnly: string;
+  chapterLockedBadge: string;
+  chapterLockedNotice: string;
+  noLessonsTitle: string;
+  noLessonsDescription: string;
+  lessonsSoonHint: string;
+  benefitCertificate: string;
+  benefitLifetime: string;
+  benefitDevices: string;
+  continueLearning: string;
+  enrollNow: string;
+  enrollSuccess: string;
+  alreadyEnrolled: string;
+  enrollError: string;
+}
+
 export interface CourseHomeworkMessages {
   title: string;
   description: string;
@@ -781,19 +821,36 @@ export interface CourseHomeworkMessages {
   loadError: string;
   retry: string;
   lesson: (title: string) => string;
+  courseScope: string;
   dueAt: (date: string) => string;
   noDueDate: string;
   required: string;
   optional: string;
+  notSubmitted: string;
+  scheduled: string;
+  overdue: string;
+  summaryTotal: (count: number) => string;
+  summaryDone: (count: number) => string;
+  summaryPending: (count: number) => string;
   attachments: string;
   download: string;
   chooseFile: string;
+  dropzoneTitle: string;
+  dropzoneHint: string;
+  removeFile: string;
+  expandSubmit: string;
+  collapseSubmit: string;
+  previewPdf: string;
+  hidePreview: string;
   notePlaceholder: string;
   submit: string;
   submitting: string;
   submitted: string;
   resubmit: string;
-  status: Record<"SUBMITTED" | "RETURNED" | "APPROVED" | "FAILED" | "SUPERSEDED", string>;
+  status: Record<
+    "SUBMITTED" | "RETURNED" | "APPROVED" | "FAILED" | "SUPERSEDED",
+    string
+  >;
   attempt: (number: number) => string;
   reviewNote: string;
   resubmitDue: (date: string) => string;
@@ -835,6 +892,7 @@ export interface CourseBuilderMessages {
   certificateOn: string;
   certificateOff: string;
   orgDefaultTemplate: string;
+  noSurveyTemplate: string;
   surveyEmptyHint: string;
   surveyHint: string;
   skillTags: string;
@@ -845,6 +903,8 @@ export interface CourseBuilderMessages {
   sessions: string;
   assessments: string;
   homework: string;
+  reviews: string;
+  surveys: string;
   aiUsage: string;
   autoCertificate: string;
   certificateTemplate: string;
@@ -897,6 +957,16 @@ export interface CourseBuilderMessages {
   minReadSummary: (hours: number, minutes: number) => string;
   videoThresholdLabel: string;
   videoThresholdHint: string;
+  videoUrlLabel: string;
+  videoUrlPlaceholder: string;
+  videoUrlHint: string;
+  videoDurationLabel: string;
+  videoDurationPlaceholder: string;
+  videoDurationHint: string;
+  videoDurationAutoDetecting: string;
+  videoDurationAutoDetected: string;
+  videoDurationInvalidFormat: string;
+  videoDurationOutOfRange: string;
   keyTerms: string;
   keyTermsEnterHint: string;
   termRequiredHint: string;
@@ -1008,7 +1078,12 @@ export interface CourseBuilderMessages {
       noGraders: string;
     };
     statuses: Record<
-      "ALL" | "SUBMITTED" | "RETURNED" | "APPROVED" | "FAILED" | "NOT_SUBMITTED",
+      | "ALL"
+      | "SUBMITTED"
+      | "RETURNED"
+      | "APPROVED"
+      | "FAILED"
+      | "NOT_SUBMITTED",
       string
     >;
     submissions: {
@@ -1016,7 +1091,11 @@ export interface CourseBuilderMessages {
       subtitle: string;
       disabledBanner: string;
       quickReview: (count: number) => string;
-      progressSummary: (approved: number, total: number, pending: number) => string;
+      progressSummary: (
+        approved: number,
+        total: number,
+        pending: number,
+      ) => string;
       searchPlaceholder: string;
       orgUnitFilter: string;
       allOrgUnits: string;
@@ -1036,7 +1115,11 @@ export interface CourseBuilderMessages {
     review: {
       previous: string;
       next: string;
-      attemptMeta: (attempt: number, size: string, submittedAt: string) => string;
+      attemptMeta: (
+        attempt: number,
+        size: string,
+        submittedAt: string,
+      ) => string;
       downloadFile: string;
       learnerNoteLabel: string;
       noteLabel: string;
@@ -1161,6 +1244,9 @@ export interface AssessmentSettingsMessages {
     retake: string;
     warning: string;
     emptyQuestionsWarning: string;
+    requiredToggle: string;
+    requiredBadge: string;
+    noRetakeRequiredWarning: string;
   };
   picker: {
     title: string;
@@ -1634,6 +1720,7 @@ export interface AssessmentsMessages {
       questions: string;
       links: string;
       assignments: string;
+      attempts: string;
     };
     saveRequiredHint: string;
     backToBasicButton: string;
@@ -1704,6 +1791,31 @@ export interface AssessmentsMessages {
       heading: (count: number) => string;
       emptyHint: string;
       manageButton: string;
+    };
+    attempts: {
+      intro: string;
+      unlimitedNotice: string;
+      searchPlaceholder: string;
+      emptyTitle: string;
+      emptyDescription: string;
+      attemptsCount: (used: number, max: number | null) => string;
+      extraGrantedBadge: (count: number) => string;
+      exhaustedBadge: string;
+      passedBadge: string;
+      inProgressBadge: string;
+      bestScoreLabel: (percent: number) => string;
+      grantButton: string;
+      grantTitle: (name: string) => string;
+      grantDescription: string;
+      grantAmountLabel: string;
+      grantReasonLabel: string;
+      grantReasonPlaceholder: string;
+      grantReasonRequired: string;
+      grantSubmit: string;
+      grantCancel: string;
+      grantSuccess: (name: string, count: number) => string;
+      lastGrantNote: (reason: string) => string;
+      historyToggle: (count: number) => string;
     };
   };
   bank: {
@@ -1950,6 +2062,7 @@ export interface AssessmentsMessages {
       questions: string;
       links: string;
       assignments: string;
+      attempts: string;
     };
     saveRequiredHint: string;
     backToBasicButton: string;
@@ -2020,6 +2133,31 @@ export interface AssessmentsMessages {
       heading: (count: number) => string;
       emptyHint: string;
       manageButton: string;
+    };
+    attempts: {
+      intro: string;
+      unlimitedNotice: string;
+      searchPlaceholder: string;
+      emptyTitle: string;
+      emptyDescription: string;
+      attemptsCount: (used: number, max: number | null) => string;
+      extraGrantedBadge: (count: number) => string;
+      exhaustedBadge: string;
+      passedBadge: string;
+      inProgressBadge: string;
+      bestScoreLabel: (percent: number) => string;
+      grantButton: string;
+      grantTitle: (name: string) => string;
+      grantDescription: string;
+      grantAmountLabel: string;
+      grantReasonLabel: string;
+      grantReasonPlaceholder: string;
+      grantReasonRequired: string;
+      grantSubmit: string;
+      grantCancel: string;
+      grantSuccess: (name: string, count: number) => string;
+      lastGrantNote: (reason: string) => string;
+      historyToggle: (count: number) => string;
     };
   };
   bank: {
@@ -2335,6 +2473,528 @@ export interface LearningUiMessages {
   resumeVideo: string;
   fullscreen: string;
   playerFailed: string;
+  previousLesson: string;
+  readMinutes: (minutes: number) => string;
+  videoCompletionRule: (percent: number) => string;
+  attachmentsTitle: string;
+  downloadFile: string;
+  openFile: string;
+  glossaryTitle: string;
+  chapterAssessmentsTitle: string;
+  courseAssessmentsTitle: string;
+  preCourseQuiz: string;
+  postCourseQuiz: string;
+  takeAssessment: string;
+  chapterHomeworkTitle: string;
+  emptyLessonHint: string;
+  conditionsTitle: string;
+  lessonConditionsTitle: string;
+  courseConditionsTitle: string;
+  condNone: string;
+  condReadTime: (minutes: number) => string;
+  condReadHint: string;
+  condVideoWatch: (percent: number) => string;
+  condVideoHint: string;
+  condVideoPending: string;
+  condLessonsDone: (done: number, total: number) => string;
+  condRequiredHomework: (approved: number, total: number) => string;
+  condChapterHomework: (approved: number, total: number) => string;
+  condChapterAssessments: (passed: number, total: number) => string;
+  condMet: string;
+  condPending: string;
+  condRequired: string;
+  condRecommended: string;
+  conditionsNote: string;
+  completeBlocked: (remaining: string) => string;
+  conditionsNotMetToast: string;
+  certificateReady: string;
+  certificateLocked: string;
+  lessonDoneNote: string;
+  tabContent: string;
+  tabWork: string;
+  focusMode: string;
+  showOutline: string;
+  condScrollEnd: string;
+  condScrollHint: string;
+  scrollRequiredHint: string;
+  autoCompleteVideoHint: string;
+  assessmentRequiredLocked: string;
+  assessmentRequiredToast: string;
+  homeworkRequiredLocked: string;
+  homeworkRequiredToast: string;
+  chapterLockedTitle: string;
+  chapterLockedHint: (lessonTitle: string) => string;
+  chapterLockedReturnedHomeworkHint: (
+    lessonTitle: string,
+    homeworkTitles: string,
+  ) => string;
+  chapterLockedMissingHomeworkHint: (
+    lessonTitle: string,
+    homeworkTitles: string,
+  ) => string;
+  returnedHomeworkRelockBannerTitle: string;
+  returnedHomeworkRelockBannerHint: (homeworkTitles: string) => string;
+  resubmitHomeworkAction: string;
+  goToBlockingChapterHomework: string;
+  reviewerFeedbackLabel: string;
+  preCourseLockedTitle: string;
+  preCourseLockedHint: string;
+  condChapterRequiredAssessments: (passed: number, total: number) => string;
+  condCourseRequiredAssessments: (passed: number, total: number) => string;
+  assessmentPassedBadge: string;
+  finishCourse: string;
+  leaveIncompleteTitle: string;
+  leaveIncompleteDescription: (reason: string) => string;
+  stayAndFinish: string;
+  continueWithoutComplete: string;
+}
+
+export interface LearningCenterMessages {
+  nav: {
+    dashboard: string;
+    courses: string;
+    assessments: string;
+    certificates: string;
+    registration: string;
+    notifications: string;
+    aria: string;
+  };
+  eyebrow: string;
+  title: string;
+  description: string;
+  greeting: (name: string) => string;
+  dateTime: (date: string, time: string) => string;
+  focus: {
+    label: string;
+    overdue: string;
+    dueSoon: string;
+    returnedHomework: string;
+    inProgress: string;
+    allClear: string;
+    open: string;
+  };
+  kpis: {
+    studyHours: string;
+    hoursUnit: string;
+    mandatory: string;
+    overdue: string;
+    enrolled: string;
+    completed: string;
+    mandatoryHint: (completed: number, total: number) => string;
+  };
+  mandatory: {
+    title: string;
+    description: string;
+    byGroup: string;
+    byDue: string;
+    directGroup: string;
+    roleGroup: (name: string) => string;
+    orgUnitGroup: (name: string) => string;
+    completedSummary: (completed: number, total: number) => string;
+    due: string;
+    noDueDate: string;
+    overdue: string;
+    dueSoon: string;
+    nextLesson: string;
+    openCourse: string;
+    empty: string;
+    pagination: string;
+  };
+  programs: {
+    title: string;
+    description: string;
+    viewAll: string;
+    empty: string;
+    exploreCta: string;
+    completedCourses: (completed: number, total: number) => string;
+  };
+  courseHistory: {
+    title: string;
+    description: string;
+    goToPage: string;
+    searchPlaceholder: string;
+    viewGrid: string;
+    viewList: string;
+    all: string;
+    inProgress: string;
+    completed: string;
+    notStarted: string;
+    lessons: (completed: number, total: number) => string;
+    progress: string;
+    start: string;
+    continue: string;
+    review: string;
+    certificate: string;
+    empty: string;
+    pagination: string;
+  };
+  skills: {
+    title: string;
+    description: string;
+    courseCount: (count: number) => string;
+    completedCount: (count: number) => string;
+    empty: string;
+  };
+  homework: {
+    title: string;
+    tabLabel: string;
+    searchPlaceholder: string;
+    all: string;
+    returned: string;
+    notStarted: string;
+    submitted: string;
+    approved: string;
+    failed: string;
+    scheduled: string;
+    overdue: string;
+    requiredBadge: string;
+    courseScope: string;
+    typeCourse: string;
+    typeChapter: string;
+    chapterLabel: (order: number | null, title: string) => string;
+    attempts: (used: number, max: number | null) => string;
+    due: string;
+    resubmitDue: string;
+    noDueDate: string;
+    openCourse: string;
+    submitNow: string;
+    viewSubmission: string;
+    empty: string;
+  };
+  assessments: {
+    title: string;
+    tabLabel: string;
+    description: string;
+    goToPage: string;
+    searchPlaceholder: string;
+    all: string;
+    notStarted: string;
+    inProgress: string;
+    passed: string;
+    failed: string;
+    scheduled: string;
+    overdue: string;
+    placementPreCourse: string;
+    placementChapter: string;
+    placementPostCourse: string;
+    placementStandalone: string;
+    noDueDate: string;
+    score: (score: number) => string;
+    passScore: (score: number, totalPoints?: number) => string;
+    questionsCount: (count: number) => string;
+    timeLimit: (minutes: number) => string;
+    attemptsCount: (count: number) => string;
+    noRetake: string;
+    remainingAttemptsBadge: (count: number) => string;
+    available: string;
+    due: string;
+    openCourse: string;
+    lockedScheduled: string;
+    lockedOverdue: string;
+    submitTest: string;
+    submittingTest: string;
+    retakeTest: string;
+    answeredProgress: (answered: number, total: number) => string;
+    timeRemaining: string;
+    selectOne: string;
+    selectMultiple: string;
+    pointsLabel: (points: number) => string;
+    correctAnswer: string;
+    incorrectAnswer: string;
+    explanationLabel: string;
+    previousAttempts: string;
+    noQuestions: string;
+    empty: string;
+    pagination: string;
+    exam: {
+      briefingTitle: string;
+      rulesHeading: string;
+      startExam: string;
+      resumeExam: string;
+      discardDraft: string;
+      resumeBannerTitle: string;
+      resumeBannerDesc: (answered: number, total: number) => string;
+      resumeExpiredTitle: string;
+      resumeExpiredDesc: string;
+      submitExpiredDraft: string;
+      totalPointsStat: (points: number) => string;
+      unlimitedTime: string;
+      ungradedBadge: string;
+      ungradedDesc: string;
+      unlimitedRetakes: string;
+      attemptsLeft: (remaining: number, max: number) => string;
+      singleAttemptOnly: string;
+      requiredForCourse: string;
+      backToCourse: string;
+      backToList: string;
+      attemptNumber: (n: number) => string;
+      ruleTimeLimit: (minutes: number) => string;
+      ruleNoTimeLimit: string;
+      ruleGraded: (passScore: number, totalPoints: number, pct: number) => string;
+      ruleUngraded: string;
+      ruleRevealAlways: string;
+      ruleRevealAfterPass: string;
+      ruleRevealAfterPerfect: string;
+      ruleRevealNever: string;
+      ruleRetakeUnlimited: string;
+      ruleRetakeLimited: (remaining: number, max: number) => string;
+      ruleRetakeNone: string;
+      ruleDueAt: (formatted: string) => string;
+      exitExam: string;
+      exitConfirmTitle: string;
+      exitConfirmDesc: string;
+      stayInExam: string;
+      leaveExam: string;
+      draftSaved: string;
+      elapsedTime: string;
+      timeWarning5m: string;
+      timeWarning1m: string;
+      timeUpAutoSubmit: string;
+      deadlineCappedNotice: string;
+      questionOf: (index: number, total: number) => string;
+      typeSingle: string;
+      typeMultiple: string;
+      typeBoolean: string;
+      flagQuestion: string;
+      flaggedQuestion: string;
+      clearSelection: string;
+      unansweredTag: string;
+      answeredTag: string;
+      paletteTitle: string;
+      perPageLabel: string;
+      perPageOption: (n: number) => string;
+      pageSummary: (page: number, totalPages: number) => string;
+      prevQuestion: string;
+      nextQuestion: string;
+      prevPage: string;
+      nextPage: string;
+      filterAll: (n: number) => string;
+      filterUnanswered: (n: number) => string;
+      filterFlagged: (n: number) => string;
+      answeredCountLabel: string;
+      unansweredCountLabel: string;
+      flaggedCountLabel: string;
+      jumpNextUnanswered: string;
+      jumpNextFlagged: string;
+      openPaletteMobile: (answered: number, total: number, flagged: number) => string;
+      keyboardHint: string;
+      reviewAndSubmit: string;
+      emptyFilterUnanswered: string;
+      emptyFilterFlagged: string;
+      showAllQuestions: string;
+      confirmSubmitTitle: string;
+      confirmSubmitDesc: string;
+      confirmSubmitAllDone: string;
+      confirmUnansweredWarning: (count: number) => string;
+      confirmFlaggedNotice: (count: number) => string;
+      confirmFinalAttemptWarning: string;
+      goToUnanswered: string;
+      goToFlagged: string;
+      backToReview: string;
+      confirmSubmitAction: string;
+      resultPassedTitle: string;
+      resultFailedTitle: string;
+      resultUngradedTitle: string;
+      scorePoints: (score: number, maxScore: number) => string;
+      passThresholdLabel: (passScore: number, maxScore: number) => string;
+      timeSpentLabel: string;
+      submittedAtLabel: string;
+      statCorrect: string;
+      statIncorrect: string;
+      statUnanswered: string;
+      statAnswered: string;
+      reviewQuestionsTitle: string;
+      filterCorrect: (n: number) => string;
+      filterIncorrect: (n: number) => string;
+      yourChoiceBadge: string;
+      correctChoiceBadge: string;
+      hiddenAnswersTitle: string;
+      hiddenAnswersAfterPass: string;
+      hiddenAnswersAfterPerfect: string;
+      hiddenAnswersNever: string;
+      submissionOnlyHeading: string;
+      backToOverview: string;
+      reviewAttempt: string;
+      loadingAttemptReview: string;
+      answersRevealedBadge: string;
+      answersHiddenBadge: string;
+      noMatchingReviewQuestions: string;
+      viewingAttemptBadge: (n: number) => string;
+      pointsEarned: (earned: number, max: number) => string;
+    };
+  };
+  certificates: {
+    title: string;
+    description: string;
+    summaryLine: (
+      total: number,
+      fromCourse: number,
+      fromExternal: number,
+    ) => string;
+    tabAll: string;
+    tabCourse: string;
+    tabExternal: string;
+    importButton: string;
+    importTitle: string;
+    importSubtitle: string;
+    fieldTitle: string;
+    fieldTitlePlaceholder: string;
+    fieldIssuer: string;
+    fieldIssuerPlaceholder: string;
+    fieldIssuedAt: string;
+    fieldExpiresAt: string;
+    fieldFile: string;
+    dropzoneTitle: string;
+    dropzoneHint: string;
+    cancel: string;
+    submitReview: string;
+    submitting: string;
+    submitSuccess: string;
+    statusPending: string;
+    statusApproved: string;
+    statusRejected: string;
+    issuedLabel: string;
+    expiresLabel: string;
+    viewFile: string;
+    deleteLabel: string;
+    earnedSection: string;
+    inProgressSection: string;
+    earnedCount: (count: number) => string;
+    emptyEarned: string;
+    browseCourses: string;
+    fileRequiredError: string;
+    invalidFileTypeError: string;
+    fileTooLargeError: string;
+    dateRangeError: string;
+    pageHeading: string;
+    congratsLine: (courseTitle: string) => string;
+    downloadButton: string;
+    downloading: string;
+    artworkTitle: string;
+    artworkCertifies: string;
+    artworkCompleted: string;
+    artworkInstructor: string;
+    artworkDate: string;
+    artworkProgress: string;
+  };
+  catalog: {
+    title: string;
+    subtitle: (total: number, enrolled: number) => string;
+    subtitleWithPrograms: (courses: number, programs: number) => string;
+    searchPlaceholder: string;
+    all: string;
+    programsTab: string;
+    coursesTab: string;
+    available: string;
+    enrolled: string;
+    programBadge: string;
+    stagedBadge: string;
+    stagedNotice: string;
+    lockedBadge: string;
+    unlockAfter: (courseTitle: string) => string;
+    approvalRequiredBadge: string;
+    assignedOnlyBadge: string;
+    pendingApprovalBadge: string;
+    rejectedBadge: string;
+    requestEnroll: string;
+    requestSent: string;
+    assignedOnlyNotice: string;
+    coursesInProgram: (count: number) => string;
+    programProgress: (completed: number, total: number) => string;
+    requiredProgress: (completed: number, total: number) => string;
+    electiveProgress: (completed: number, required: number) => string;
+    sortPopular: string;
+    sortLessons: string;
+    sortAlpha: string;
+    enrolledBadge: string;
+    notEnrolledBadge: string;
+    lessonsCount: (count: number) => string;
+    enrolledCount: (count: number) => string;
+    viewCourse: string;
+    viewProgram: string;
+    continueLearning: string;
+    enrollProgram: string;
+    enrolling: string;
+    enrollSuccess: string;
+    backToCatalog: string;
+    requiredCourse: string;
+    electiveCourse: string;
+    signInToEnroll: string;
+    programCoursesHeading: string;
+    perPage: string;
+    perPageOption: (size: number) => string;
+    rangeSummary: (from: number, to: number, total: number) => string;
+    empty: string;
+    emptyFiltered: string;
+    clearFilters: string;
+    loadError: string;
+  };
+  notifications: {
+    title: string;
+    description: string;
+    searchPlaceholder: string;
+    all: string;
+    unreadTab: string;
+    markAllRead: string;
+    markRead: string;
+    viewDetail: string;
+    closeDetail: string;
+    readLabel: string;
+    unreadLabel: string;
+    pinnedLabel: string;
+    senderLabel: string;
+    systemSender: string;
+    audienceLabel: string;
+    publishedAtLabel: string;
+    contentLabel: string;
+    targetAll: string;
+    targetOrgUnit: string;
+    targetRole: string;
+    targetDirect: string;
+    kindAnnouncement: string;
+    kindHomework: string;
+    kindAssessment: string;
+    kindAssignment: string;
+    kindReminder: string;
+    kindSystem: string;
+    unread: (count: number) => string;
+    none: string;
+    open: string;
+    newToastTitle: string;
+    viewNow: string;
+    prefsTitle: string;
+    prefsDescription: string;
+    prefRealtime: string;
+    prefRealtimeHint: string;
+    prefSound: string;
+    prefSoundHint: string;
+    prefToast: string;
+    prefToastHint: string;
+    testSound: string;
+  };
+  common: {
+    loading: string;
+    loadError: string;
+    retry: string;
+    back: string;
+    previous: string;
+    next: string;
+    page: (page: number, totalPages: number) => string;
+    progressLabel: (value: number) => string;
+    statusNotStarted: string;
+    statusInProgress: string;
+    statusCompleted: string;
+    lessons: string;
+    course: string;
+  };
+  imageViewer: {
+    zoomIn: string;
+    zoomOut: string;
+    reset: string;
+    openOriginal: string;
+    close: string;
+    clickToZoom: string;
+  };
 }
 
 export interface NotificationSettingsMessages {
@@ -2670,5 +3330,105 @@ export interface AnnouncementsAdminMessages {
     saveScheduled: string;
     publishNow: string;
     publishing: string;
+  };
+}
+
+export interface CourseReviewMessages {
+  rateCourseBtn: string;
+  editReviewBtn: string;
+  ratedBadge: (rating: number) => string;
+  completedBadge: string;
+  dialogTitle: string;
+  dialogEditTitle: string;
+  dialogSubtitle: string;
+  ratingLabel: string;
+  ratingRequired: string;
+  starLabel: (stars: number) => string;
+  ratingWords: [string, string, string, string, string];
+  commentLabel: string;
+  commentPlaceholder: string;
+  charCount: (current: number, max: number) => string;
+  anonymousLabel: string;
+  anonymousHint: string;
+  anonymousOnBadge: string;
+  anonymousOffBadge: string;
+  laterBtn: string;
+  submitBtn: string;
+  updateBtn: string;
+  submittingBtn: string;
+  saveSuccess: string;
+  updateSuccess: string;
+  saveError: string;
+  notCompletedError: string;
+  admin: {
+    tabTitle: string;
+    tabSubtitle: string;
+    averageRating: string;
+    totalReviews: string;
+    anonymousReviews: string;
+    distributionTitle: string;
+    starRowLabel: (stars: number) => string;
+    filterByStar: (stars: number) => string;
+    clearFilter: string;
+    reviewsCount: (count: number) => string;
+    emptyTitle: string;
+    emptyDescription: string;
+    emptyFilteredDescription: string;
+    anonymousBadge: string;
+    publicBadge: string;
+    anonymousReviewer: string;
+    noComment: string;
+    paginationAriaLabel: string;
+  };
+}
+
+export interface CourseSurveyMessages {
+  takeSurveyBtn: string;
+  editSurveyBtn: string;
+  submittedBadge: string;
+  pendingBadge: string;
+  dialogTitle: string;
+  dialogEditTitle: string;
+  dialogSubtitle: string;
+  requiredBadge: string;
+  optionalBadge: string;
+  requiredError: string;
+  answerPlaceholder: string;
+  optionsUnavailable: string;
+  starLabel: (stars: number) => string;
+  scaleLabel: (score: number) => string;
+  anonymousLabel: string;
+  anonymousHint: string;
+  anonymousOnBadge: string;
+  anonymousOffBadge: string;
+  closeBtn: string;
+  submitBtn: string;
+  updateBtn: string;
+  submittingBtn: string;
+  saveSuccess: string;
+  updateSuccess: string;
+  saveError: string;
+  notAttachedError: string;
+  admin: {
+    tabTitle: string;
+    tabSubtitle: string;
+    attachedTemplateLabel: string;
+    notAttachedBadge: string;
+    notAttachedTitle: string;
+    notAttachedDescription: string;
+    totalResponses: string;
+    anonymousResponses: string;
+    questionCountLabel: (count: number) => string;
+    questionSummaryTitle: string;
+    responsesListTitle: string;
+    responsesCount: (count: number) => string;
+    averageScoreLabel: (avg: string, max: number) => string;
+    answeredCountLabel: (count: number) => string;
+    emptyResponsesTitle: string;
+    emptyResponsesDescription: string;
+    anonymousBadge: string;
+    publicBadge: string;
+    anonymousRespondent: string;
+    paginationAriaLabel: string;
   };
 }

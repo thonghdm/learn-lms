@@ -40,6 +40,10 @@ import { createReadStream } from 'node:fs';
 import type { HomeworkZipFile } from './homework-zip';
 import { safeFilename } from '../admin/media/media-file-policy';
 import { CourseCompletionService } from '../progress/course-completion.service';
+import {
+  assertCoursePrerequisitesMet,
+  assertPreCourseAssessmentsMet,
+} from '../progress/course-gate.util';
 
 const ACADEMIC_ORGANIZATION_ID = 'default-academic';
 const ACTIVE_PURGE_STATUSES = ['PENDING', 'PROCESSING', 'FAILED'] as const;
@@ -182,9 +186,20 @@ export class HomeworkService {
         courseId,
         status: HomeworkAssignmentStatus.PUBLISHED,
       },
+      include: { lesson: { select: { order: true } } },
     });
     if (!assignment)
       throw new NotFoundException('Homework assignment not found');
+    if (assignment.lesson) {
+      await assertCoursePrerequisitesMet(
+        this.db,
+        userId,
+        courseId,
+        assignment.lesson.order,
+      );
+    } else {
+      await assertPreCourseAssessmentsMet(this.db, userId, courseId);
+    }
     if (
       assignment.availableFrom &&
       assignment.availableFrom.getTime() > Date.now()

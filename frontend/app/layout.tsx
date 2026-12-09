@@ -6,6 +6,7 @@ import { AuthProvider } from "@/components/auth/auth-provider";
 import { ThemeProvider } from "@/components/theme/theme-provider";
 import { SkipLink } from "@/components/layout/skip-link";
 import { SiteSettingsProvider } from "@/lib/site-settings-context";
+import { NotificationRealtimeProvider } from "@/components/learner/NotificationRealtimeProvider";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -49,8 +50,10 @@ export default function RootLayout({
           <SkipLink />
           <AuthProvider>
             <SiteSettingsProvider>
-              {children}
-              <Toaster richColors closeButton position="top-right" />
+              <NotificationRealtimeProvider>
+                {children}
+                <Toaster richColors closeButton position="top-right" />
+              </NotificationRealtimeProvider>
             </SiteSettingsProvider>
           </AuthProvider>
         </ThemeProvider>

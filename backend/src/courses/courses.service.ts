@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { CourseStatus } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { createLegacyDefaultHomeworkAssignment } from '../homework/homework-default';
+import { getCourseLessonLockChecker } from '../progress/course-gate.util';
 
 @Injectable()
 export class CoursesService {
@@ -50,12 +51,25 @@ export class CoursesService {
         _count: {
           select: { lessons: true, enrollments: true },
         },
+        courseTags: {
+          select: {
+            tag: {
+              select: {
+                id: true,
+                nameI18n: true,
+              },
+            },
+          },
+        },
       },
     });
   }
 
-  async findOne(id: string) {
-    return this.prisma.course.findUnique({
+  async findOne(
+    id: string,
+    viewer?: { id?: string; role?: string } | null,
+  ) {
+    const course = await this.prisma.course.findUnique({
       where: { id },
       include: {
         author: {
@@ -69,11 +83,185 @@ export class CoursesService {
             order: 'asc',
           },
         },
+        assessmentLinks: {
+          where: {
+            assessment: { status: CourseStatus.PUBLISHED },
+          },
+          orderBy: [{ order: 'asc' }, { createdAt: 'asc' }],
+          select: {
+            id: true,
+            assessmentId: true,
+            chapterId: true,
+            placement: true,
+            order: true,
+            requiredForCompletion: true,
+            assessment: {
+              select: {
+                id: true,
+                title: true,
+                description: true,
+                graded: true,
+                passScore: true,
+                timeLimitEnabled: true,
+                timeLimitMinutes: true,
+                availableFrom: true,
+                allowRetake: true,
+                _count: { select: { questions: true } },
+                questions: { select: { points: true } },
+              },
+            },
+          },
+        },
+        homeworkAssignments: {
+          where: { status: 'PUBLISHED' },
+          orderBy: [{ sortOrder: 'asc' }, { createdAt: 'asc' }],
+          select: {
+            id: true,
+            lessonId: true,
+            title: true,
+            dueAt: true,
+            availableFrom: true,
+            requiredForCompletion: true,
+          },
+        },
         _count: {
           select: { enrollments: true },
         },
+        courseTags: {
+          select: {
+            tag: {
+              select: {
+                id: true,
+                nameI18n: true,
+              },
+            },
+          },
+        },
       },
     });
+    if (!course) return null;
+
+    const isAdmin = viewer?.role === 'admin';
+    if (
+      !isAdmin &&
+      (course.organizationId !== 'default-academic' ||
+        course.status !== CourseStatus.PUBLISHED)
+    ) {
+      return null;
+    }
+
+    let isLocked: (lessonOrder: number) => boolean = () => true;
+    if (isAdmin) {
+      isLocked = () => false;
+    } else if (viewer?.id) {
+      const enrollment = await this.prisma.enrollment.findUnique({
+        where: { userId_courseId: { userId: viewer.id, courseId: course.id } },
+        select: { status: true },
+      });
+      if (enrollment?.status === 'active') {
+        isLocked = await getCourseLessonLockChecker(
+          this.prisma,
+          viewer.id,
+          course.id,
+        );
+      }
+    }
+
+    const mediaIds = Array.from(
+      new Set(
+        course.lessons.flatMap((lesson) => {
+          const ids: string[] = [];
+          if (lesson.primaryMediaId) ids.push(lesson.primaryMediaId);
+          if (!isLocked(lesson.order) && Array.isArray(lesson.attachmentMediaIds)) {
+            for (const raw of lesson.attachmentMediaIds) {
+              if (typeof raw === 'string' && raw) ids.push(raw);
+            }
+          }
+          return ids;
+        }),
+      ),
+    );
+
+    const mediaAssets = mediaIds.length
+      ? await this.prisma.mediaAsset.findMany({
+          where: { id: { in: mediaIds } },
+          select: {
+            id: true,
+            originalName: true,
+            mimeType: true,
+            sizeBytes: true,
+            category: true,
+          },
+        })
+      : [];
+
+    const mediaMap = new Map(
+      mediaAssets.map((asset) => [
+        asset.id,
+        {
+          id: asset.id,
+          originalName: asset.originalName,
+          mimeType: asset.mimeType,
+          sizeBytes: Number(asset.sizeBytes),
+          category: asset.category,
+          url: `/media/assets/${asset.id}`,
+        },
+      ]),
+    );
+
+    return {
+      ...course,
+      assessmentLinks: course.assessmentLinks.map((link) => {
+        const { questions, timeLimitEnabled, timeLimitMinutes, ...restAssessment } =
+          link.assessment;
+        return {
+          ...link,
+          assessment: {
+            ...restAssessment,
+            timeLimitMinutes: timeLimitEnabled ? timeLimitMinutes : null,
+            totalPoints: questions.reduce((sum, q) => sum + q.points, 0),
+          },
+        };
+      }),
+      lessons: course.lessons.map((lesson) => {
+        const locked = isLocked(lesson.order);
+        const primaryAsset = lesson.primaryMediaId
+          ? (mediaMap.get(lesson.primaryMediaId) ?? null)
+          : null;
+        const hasVideo = Boolean(
+          lesson.videoUrl?.trim() ||
+            primaryAsset?.mimeType.startsWith('video/'),
+        );
+
+        if (locked) {
+          return {
+            ...lesson,
+            content: null,
+            videoUrl: null,
+            primaryMediaId: null,
+            attachmentMediaIds: [],
+            glossaryJson: [],
+            primaryMedia: null,
+            attachments: [],
+            hasVideo,
+            locked: true,
+          };
+        }
+
+        return {
+          ...lesson,
+          primaryMedia: primaryAsset,
+          attachments: Array.isArray(lesson.attachmentMediaIds)
+            ? lesson.attachmentMediaIds
+                .filter((raw): raw is string => typeof raw === 'string')
+                .map((mediaId) => mediaMap.get(mediaId))
+                .filter((item): item is NonNullable<typeof item> => Boolean(item))
+            : [],
+          hasVideo,
+          locked: false,
+        };
+      }),
+    };
   }
 
   async update(id: string, data: any) {

@@ -280,11 +280,9 @@ try {
         await expect(page.getByText(group, { exact: true })).toBeVisible();
         checks++;
       }
-      const homework = page
-        .getByRole("row")
-        .filter({
-          has: page.getByText(d.modules.course_homework, { exact: true }),
-        });
+      const homework = page.getByRole("row").filter({
+        has: page.getByText(d.modules.course_homework, { exact: true }),
+      });
       await expect(homework.getByRole("checkbox")).toHaveCount(2);
       checks++;
       await expect(homework.locator("span[aria-label]")).toHaveCount(2);

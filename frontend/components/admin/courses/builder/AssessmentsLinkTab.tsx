@@ -19,6 +19,7 @@ import {
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Switch } from "@/components/ui/switch";
 import { ConfirmActionDialog } from "@/components/admin/shared/ConfirmActionDialog";
 import { EnterpriseState } from "@/components/admin/shared/EnterpriseUI";
 import { AssessmentEditDrawer } from "@/components/admin/assessments/AssessmentEditDrawer";
@@ -56,6 +57,8 @@ function AssessmentLinkCard({
   groupLength,
   intlTag,
   now,
+  toggling,
+  onToggleRequired,
   onMove,
   onEdit,
   onUnlink,
@@ -65,6 +68,8 @@ function AssessmentLinkCard({
   groupLength: number;
   intlTag: string;
   now: number;
+  toggling: boolean;
+  onToggleRequired: (next: boolean) => void;
   onMove: (delta: -1 | 1) => void;
   onEdit: () => void;
   onUnlink: () => void;
@@ -100,6 +105,9 @@ function AssessmentLinkCard({
             {assessment.title}
           </h4>
           <Badge variant={statusVariant}>{t.courses.status[assessment.status]}</Badge>
+          {link.requiredForCompletion ? (
+            <Badge variant="info">{m.status.requiredBadge}</Badge>
+          ) : null}
           {scheduledText ? (
             <Badge variant="info">
               <CalendarClock aria-hidden="true" />
@@ -143,6 +151,21 @@ function AssessmentLinkCard({
             {assessment.questionCount === 0
               ? m.status.emptyQuestionsWarning
               : m.status.warning}
+          </p>
+        ) : null}
+        <label className="inline-flex cursor-pointer items-center gap-2 pt-0.5 text-xs font-medium text-foreground">
+          <Switch
+            checked={Boolean(link.requiredForCompletion)}
+            disabled={toggling}
+            onCheckedChange={(checked) => onToggleRequired(Boolean(checked))}
+            aria-label={m.status.requiredToggle}
+          />
+          <span>{m.status.requiredToggle}</span>
+        </label>
+        {link.requiredForCompletion && !assessment.allowRetake ? (
+          <p className="flex items-start gap-1.5 text-xs leading-relaxed text-warning">
+            <AlertTriangle aria-hidden="true" className="mt-0.5 size-3.5 shrink-0" />
+            {m.status.noRetakeRequiredWarning}
           </p>
         ) : null}
       </div>
@@ -328,6 +351,26 @@ export function AssessmentsLinkTab({
     }
   };
 
+  const toggleRequired = async (
+    link: CourseAssessmentLinkSummary,
+    nextRequired: boolean,
+  ) => {
+    const key = `required:${link.id}`;
+    setBusyKey(key);
+    try {
+      await api.patch(
+        `/admin/courses/${course.id}/assessment-links/${link.id}`,
+        { requiredForCompletion: nextRequired },
+      );
+      resource.reload();
+      onSaved?.();
+    } catch (error) {
+      toast.error(enterpriseError(error, t));
+    } finally {
+      setBusyKey(null);
+    }
+  };
+
   const renderLinks = (target: PlacementTarget, group: CourseAssessmentLinkSummary[]) =>
     group.length ? (
       <div className="space-y-2.5">
@@ -339,6 +382,8 @@ export function AssessmentsLinkTab({
             groupLength={group.length}
             intlTag={intlTag}
             now={now}
+            toggling={busyKey === `required:${link.id}`}
+            onToggleRequired={(next) => void toggleRequired(link, next)}
             onMove={(delta) => void reorder(target, group, index, delta)}
             onEdit={() => {
               setDrawerTarget(null);

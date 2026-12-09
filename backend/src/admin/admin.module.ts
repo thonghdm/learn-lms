@@ -49,6 +49,7 @@ import { TagsController } from './tags/tags.controller';
 import { TagsService } from './tags/tags.service';
 import { MediaStorageModule } from '../media-storage/media-storage.module';
 import { MediaFilesModule } from './media/media-files.module';
+import { LearnerModule } from '../learner/learner.module';
 import { MediaController } from './media/media.controller';
 import { MediaAssetsController } from './media/media-assets.controller';
 import { MediaService } from './media/media.service';
@@ -63,6 +64,7 @@ import { MediaCleanupWorker } from './media/media-cleanup.worker';
     MediaFilesModule,
     AssessmentsModule,
     AiModule,
+    LearnerModule,
   ],
   controllers: [
     AdminOverviewController,
