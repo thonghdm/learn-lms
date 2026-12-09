@@ -1,15 +1,40 @@
-import { Controller, Get, Param, Post, Query, Req, UseGuards } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  Param,
+  Post,
+  Query,
+  Req,
+  Res,
+  StreamableFile,
+  UploadedFile,
+  UseGuards,
+  UseInterceptors,
+} from '@nestjs/common';
+import { FileInterceptor } from '@nestjs/platform-express';
+import type { Response } from 'express';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { OptionalJwtAuthGuard } from '../auth/optional-jwt-auth.guard';
 import { LearnerDashboardService } from './learner-dashboard.service';
 import { LearnerCatalogService } from './learner-catalog.service';
-import { CatalogQueryDto, MyCoursesQueryDto } from './learner-catalog.dto';
+import {
+  LearnerCertificatesService,
+  type UploadedCertFile,
+} from './learner-certificates.service';
+import { CatalogQueryDto, MyCoursesQueryDto, NotificationsQueryDto } from './learner-catalog.dto';
+import {
+  CertificatesQueryDto,
+  CreateExternalCertificateDto,
+} from './learner-certificates.dto';
 
 @Controller('learner')
 export class LearnerDashboardController {
   constructor(
     private readonly dashboard: LearnerDashboardService,
     private readonly catalog: LearnerCatalogService,
+    private readonly certificates: LearnerCertificatesService,
   ) {}
 
   @UseGuards(OptionalJwtAuthGuard)
@@ -56,8 +81,11 @@ export class LearnerDashboardController {
 
   @UseGuards(JwtAuthGuard)
   @Get('notifications')
-  getNotifications(@Req() request: { user: { id: string } }) {
-    return this.dashboard.getNotifications(request.user.id);
+  getNotifications(
+    @Req() request: { user: { id: string } },
+    @Query() query: NotificationsQueryDto,
+  ) {
+    return this.dashboard.getNotifications(request.user.id, query);
   }
 
   @UseGuards(JwtAuthGuard)
@@ -73,5 +101,54 @@ export class LearnerDashboardController {
   @Post('notifications/read-all')
   markAllNotificationsRead(@Req() request: { user: { id: string } }) {
     return this.dashboard.markAllNotificationsRead(request.user.id);
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Get('certificates')
+  listCertificates(
+    @Req() request: { user: { id: string } },
+    @Query() query: CertificatesQueryDto,
+  ) {
+    return this.certificates.list(request.user.id, query);
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Post('certificates/external')
+  @UseInterceptors(
+    FileInterceptor('file', {
+      limits: { fileSize: 10 * 1024 * 1024 },
+    }),
+  )
+  createExternalCertificate(
+    @Req() request: { user: { id: string } },
+    @Body() dto: CreateExternalCertificateDto,
+    @UploadedFile() file?: UploadedCertFile,
+  ) {
+    return this.certificates.createExternal(request.user.id, dto, file);
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Get('certificates/:id/file')
+  async getCertificateFile(
+    @Req() request: { user: { id: string; role?: string } },
+    @Param('id') certificateId: string,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    const file = await this.certificates.getFile(certificateId, request.user);
+    res.setHeader('Content-Type', file.mimeType);
+    res.setHeader(
+      'Content-Disposition',
+      `inline; filename="${encodeURIComponent(file.fileName)}"`,
+    );
+    return new StreamableFile(file.stream);
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Delete('certificates/:id')
+  deleteExternalCertificate(
+    @Req() request: { user: { id: string } },
+    @Param('id') certificateId: string,
+  ) {
+    return this.certificates.removeExternal(request.user.id, certificateId);
   }
 }

@@ -18,7 +18,7 @@ const ALLOWED_TAGS = new Set([
 ]);
 
 function isSafeImageSrc(src: string): boolean {
-  return /^(?:https?:\/\/[^\s<>"]+|\/(?:media|images)\/[^\s<>"]+)$/i.test(src);
+  return /^(?:https?:\/\/[^\s<>"]+|\/(?:api\/)?(?:media|images)\/[^\s<>"]+)$/i.test(src);
 }
 
 function escapeHtml(text: string): string {

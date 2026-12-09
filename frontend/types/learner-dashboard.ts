@@ -108,8 +108,51 @@ export interface LearnerNotificationItem {
   kind: string;
   subject: string;
   message: string;
+  contentHtml?: string | null;
+  senderName?: string | null;
+  targetType?: string | null;
+  pinned?: boolean;
   readAt: string | null;
   createdAt: string;
+}
+
+export interface LearnerNotificationsResponse {
+  items: LearnerNotificationItem[];
+  pagination: PaginationMeta;
+  counts: {
+    all: number;
+    unread: number;
+    totalUnread: number;
+  };
+}
+
+export interface LearnerCertificateItem {
+  id: string;
+  source: 'COURSE' | 'EXTERNAL';
+  approvalStatus: 'PENDING' | 'APPROVED' | 'REJECTED';
+  title: string;
+  courseId: string | null;
+  courseCode: string | null;
+  courseImageUrl: string | null;
+  issuerName: string | null;
+  issuedAt: string | null;
+  expiresAt: string | null;
+  reviewNote: string | null;
+  hasFile: boolean;
+  fileName: string | null;
+  fileMimeType: string | null;
+  createdAt: string;
+}
+
+export interface LearnerCertificatesResponse {
+  items: LearnerCertificateItem[];
+  pagination: PaginationMeta;
+  counts: {
+    all: number;
+    course: number;
+    external: number;
+    pending: number;
+  };
 }
 
 export type CourseEnrollmentMode = 'PUBLIC' | 'ASSIGNED_ONLY' | 'APPROVAL_REQUIRED';

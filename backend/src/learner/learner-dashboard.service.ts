@@ -1,5 +1,6 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
+import { paginateArray, type PaginationQuery } from '../common/pagination';
 import {
   AssessmentStatus,
   LearnerDashboard,
@@ -710,7 +711,12 @@ export class LearnerDashboardService {
     };
   }
 
-  async getNotifications(userId: string) {
+  async getNotifications(
+    userId: string,
+    query: PaginationQuery & { status?: 'ALL' | 'UNREAD'; q?: string } = {},
+  ) {
+    const q = (query.q ?? '').trim().toLowerCase();
+    const statusFilter = query.status === 'UNREAD' ? 'UNREAD' : 'ALL';
     const rows = await this.db.notification.findMany({
       where: {
         organizationId: ACADEMIC_ORGANIZATION_ID,
@@ -719,22 +725,125 @@ export class LearnerDashboardService {
       select: {
         id: true,
         kind: true,
+        dedupeKey: true,
         subject: true,
         message: true,
         readAt: true,
         createdAt: true,
       },
       orderBy: { createdAt: 'desc' },
-      take: 100,
+      take: 200,
     });
-    return rows.map((row) => ({
-      id: row.id,
-      kind: row.kind,
-      subject: row.subject,
-      message: row.message,
-      readAt: row.readAt?.toISOString() ?? null,
-      createdAt: row.createdAt.toISOString(),
-    }));
+
+    const announcementIds = Array.from(
+      new Set(
+        rows
+          .filter((row) => row.kind === 'announcement' && row.dedupeKey.startsWith('announcement:'))
+          .map((row) => row.dedupeKey.split(':')[1])
+          .filter((id): id is string => Boolean(id)),
+      ),
+    );
+
+    const announcements = announcementIds.length
+      ? await this.db.announcement.findMany({
+          where: { id: { in: announcementIds } },
+          select: {
+            id: true,
+            contentHtml: true,
+            targetType: true,
+            pinned: true,
+            status: true,
+            expiresAt: true,
+            publishedAt: true,
+            createdById: true,
+          },
+        })
+      : [];
+    const senderIds = Array.from(
+      new Set(
+        announcements
+          .map((a) => a.createdById)
+          .filter((id): id is string => Boolean(id)),
+      ),
+    );
+    const senders = senderIds.length
+      ? await this.db.user.findMany({
+          where: { id: { in: senderIds } },
+          select: { id: true, firstName: true, lastName: true, username: true },
+        })
+      : [];
+    const senderNameMap = new Map(
+      senders.map((u) => [
+        u.id,
+        [u.firstName, u.lastName].filter(Boolean).join(' ') || u.username,
+      ]),
+    );
+    const announcementMap = new Map(announcements.map((a) => [a.id, a]));
+    const now = new Date();
+
+    const mapped = rows
+      .filter((row) => {
+        if (row.kind !== 'announcement' || !row.dedupeKey.startsWith('announcement:')) {
+          return true;
+        }
+        const annId = row.dedupeKey.split(':')[1];
+        const ann = annId ? announcementMap.get(annId) : undefined;
+        if (!ann) return true;
+        if (ann.expiresAt && ann.expiresAt < now) return false;
+        return true;
+      })
+      .map((row) => {
+        const annId =
+          row.kind === 'announcement' && row.dedupeKey.startsWith('announcement:')
+            ? row.dedupeKey.split(':')[1]
+            : undefined;
+        const ann = annId ? announcementMap.get(annId) : undefined;
+        return {
+          id: row.id,
+          kind: row.kind,
+          subject: row.subject,
+          message: row.message,
+          contentHtml: ann?.contentHtml ?? null,
+          senderName: ann?.createdById ? (senderNameMap.get(ann.createdById) ?? null) : null,
+          targetType: ann?.targetType ?? 'DIRECT',
+          pinned: ann?.pinned ?? false,
+          readAt: row.readAt?.toISOString() ?? null,
+          createdAt: (ann?.publishedAt ?? row.createdAt).toISOString(),
+        };
+      })
+      .sort((a, b) => {
+        if (a.pinned !== b.pinned) return a.pinned ? -1 : 1;
+        return b.createdAt.localeCompare(a.createdAt);
+      });
+
+    const searched = q
+      ? mapped.filter(
+          (item) =>
+            item.subject.toLowerCase().includes(q) ||
+            item.message.toLowerCase().includes(q),
+        )
+      : mapped;
+
+    const counts = {
+      all: searched.length,
+      unread: searched.filter((item) => !item.readAt).length,
+      totalUnread: mapped.filter((item) => !item.readAt).length,
+    };
+
+    const filtered =
+      statusFilter === 'UNREAD'
+        ? searched.filter((item) => !item.readAt)
+        : searched;
+
+    const { items, pagination } = paginateArray(filtered, query, {
+      defaultPageSize: 12,
+    });
+
+    return {
+      items,
+      pagination,
+      counts,
+    };
   }
 
   async markNotificationRead(userId: string, notificationId: string) {

@@ -2,9 +2,10 @@ import axios from 'axios';
 import { getSession, signOut } from 'next-auth/react';
 import type {
   LearnerCatalogResponse,
+  LearnerCertificatesResponse,
   LearnerDashboard,
   LearnerMyCoursesResponse,
-  LearnerNotificationItem,
+  LearnerNotificationsResponse,
   LearnerProgramDetail,
 } from '@/types/learner-dashboard';
 
@@ -187,9 +188,15 @@ export const fetchLearnerDashboard = async () => {
   return response.data;
 };
 
-export const fetchLearnerNotifications = async () => {
-  const response = await api.get<LearnerNotificationItem[]>(
+export const fetchLearnerNotifications = async (params?: {
+  status?: 'ALL' | 'UNREAD';
+  q?: string;
+  page?: number;
+  pageSize?: number;
+}) => {
+  const response = await api.get<LearnerNotificationsResponse>(
     '/learner/notifications',
+    { params },
   );
   return response.data;
 };
@@ -248,6 +255,41 @@ export const fetchLearnerMyCourses = async (params: {
   const response = await api.get<LearnerMyCoursesResponse>(
     '/learner/my-courses',
     { params },
+  );
+  return response.data;
+};
+
+export const fetchLearnerCertificates = async (params?: {
+  source?: 'ALL' | 'COURSE' | 'EXTERNAL';
+  q?: string;
+  page?: number;
+  pageSize?: number;
+}) => {
+  const response = await api.get<LearnerCertificatesResponse>(
+    '/learner/certificates',
+    { params },
+  );
+  return response.data;
+};
+
+export const uploadExternalCertificate = async (formData: FormData) => {
+  const response = await api.post('/learner/certificates/external', formData, {
+    headers: { 'Content-Type': undefined },
+  });
+  return response.data;
+};
+
+export const fetchExternalCertificateFile = async (certificateId: string) => {
+  const response = await api.get<Blob>(
+    `/learner/certificates/${certificateId}/file`,
+    { responseType: 'blob' },
+  );
+  return response.data;
+};
+
+export const deleteExternalCertificate = async (certificateId: string) => {
+  const response = await api.delete<{ deleted: boolean }>(
+    `/learner/certificates/${certificateId}`,
   );
   return response.data;
 };

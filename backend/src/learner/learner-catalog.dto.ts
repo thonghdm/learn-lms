@@ -62,3 +62,28 @@ export class MyCoursesQueryDto {
   @Max(50)
   pageSize?: number;
 }
+
+export class NotificationsQueryDto {
+  @IsOptional()
+  @IsIn(['ALL', 'UNREAD'])
+  status?: 'ALL' | 'UNREAD';
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(120)
+  q?: string;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(10000)
+  page?: number;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(50)
+  pageSize?: number;
+}

@@ -12,20 +12,20 @@ import { EmptyState } from '@/components/ui/empty-state';
 import { ErrorState } from '@/components/ui/error-state';
 import { LoadingRegion, Skeleton } from '@/components/ui/skeleton';
 import { Download, Award, ArrowLeft, CheckCircle2, FileQuestion } from 'lucide-react';
+import { useLocale } from '@/lib/i18n/use-locale';
 
-// Fixed, print-safe palette for the certificate artwork (independent of theme).
+// Fixed, print-safe palette for the certificate artwork (Ocean Blue brand, independent of theme).
 const cert = {
-  bgFrom: '#f4faf7',
-  bgTo: '#e3f1ea',
-  border: '#a8d5c2',
-  accent: '#1b6b57',
-  heading: '#0f3d31',
-  body: '#1f4f42',
+  bgFrom: '#f4f8fd',
+  bgTo: '#e3effc',
+  border: '#a6c8ef',
+  accent: '#1976d2',
+  heading: '#0f2d52',
+  body: '#1e3a5f',
 };
 import { 
   fetchCourseById,
   fetchCompletionCertificate,
-  getCourseVideosProgress
 } from '@/lib/api';
 
 interface Course {
@@ -44,12 +44,12 @@ interface CertificateProps {
 
 export default function Certificate({ courseId }: CertificateProps) {
   const { data: session, status } = useSession();
+  const { t, intlTag } = useLocale();
   const router = useRouter();
   const certificateRef = useRef<HTMLDivElement>(null);
   
   const [course, setCourse] = useState<Course | null>(null);
   const [isLoading, setIsLoading] = useState(true);
-  const [progress, setProgress] = useState(0);
   const [completedAt, setCompletedAt] = useState<string>('');
   const [isGenerating, setIsGenerating] = useState(false);
   const [loadError, setLoadError] = useState(false);
@@ -59,38 +59,40 @@ export default function Certificate({ courseId }: CertificateProps) {
       setIsLoading(true);
       setLoadError(false);
 
-      const courseData = await fetchCourseById(courseId);
+      const token =
+        (session as { user?: { accessToken?: string }; accessToken?: string } | null)?.user
+          ?.accessToken ??
+        (session as { accessToken?: string } | null)?.accessToken ??
+        '';
+
+      const [courseData, record] = await Promise.all([
+        fetchCourseById(courseId),
+        fetchCompletionCertificate(courseId, token),
+      ]);
       setCourse(courseData);
-      
-      // Get video progress data
-      const progressData = await getCourseVideosProgress(courseId, session!.accessToken);
-      
-      // Calculate overall progress
-      let overallProgress = 0;
-      if (Array.isArray(progressData) && progressData.length > 0) {
-        const completedLessons = progressData.filter(p => p.completed).length;
-        overallProgress = (completedLessons / progressData.length) * 100;
-      } else if (progressData && typeof progressData === 'object' && 'overallProgress' in progressData) {
-        overallProgress = progressData.overallProgress;
-      }
-      
-      setProgress(overallProgress);
-      
-      if (overallProgress >= 100) {
-        const record = await fetchCompletionCertificate(courseId, session!.accessToken);
-        setCompletedAt(record.issuedAt ? new Date(record.issuedAt).toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' }) : 'Historical issue date unavailable');
-      } else {
-        toast.error('You need to complete all lessons to get a certificate');
-        router.push(`/courses/${courseId}`);
-      }
-      
+      setCompletedAt(
+        record.issuedAt
+          ? new Intl.DateTimeFormat(intlTag, { dateStyle: 'long' }).format(
+              new Date(record.issuedAt),
+            )
+          : '',
+      );
     } catch (error) {
+      const statusCode =
+        error && typeof error === 'object' && 'response' in error
+          ? (error as { response?: { status?: number } }).response?.status
+          : undefined;
+      if (statusCode === 404) {
+        toast.error(t.learningCenter.certificates.emptyEarned);
+        router.push(`/courses/${courseId}`);
+        return;
+      }
       console.error('Error loading certificate data:', error);
       setLoadError(true);
     } finally {
       setIsLoading(false);
     }
-  }, [courseId, session, router]);
+  }, [courseId, session, router, intlTag, t.learningCenter.certificates.emptyEarned]);
 
   useEffect(() => {
     if (status === 'loading') return;
@@ -99,7 +101,8 @@ export default function Certificate({ courseId }: CertificateProps) {
       return;
     }
     
-    loadCertificateData();
+    const timer = window.setTimeout(() => void loadCertificateData(), 0);
+    return () => window.clearTimeout(timer);
   }, [status, session, courseId, router, loadCertificateData]);
 
   const generateCertificate = async () => {
@@ -226,7 +229,7 @@ export default function Certificate({ courseId }: CertificateProps) {
                     </div>
                     <div class="detail">
                       <div class="detail-label">Progress</div>
-                      <div>${Math.round(progress)}%</div>
+                      <div>100%</div>
                     </div>
                   </div>
                   <div class="footer">
@@ -294,27 +297,27 @@ export default function Certificate({ courseId }: CertificateProps) {
     <div className='mx-auto max-w-4xl space-y-8'>
       <div className='flex flex-wrap items-center justify-between gap-3'>
         <Button variant='ghost' size='sm' asChild className='-ml-2 text-muted-foreground'>
-          <Link href={`/courses/${courseId}`}>
+          <Link href='/dashboard/certificates'>
             <ArrowLeft aria-hidden='true' />
-            Back to course
+            {t.learningCenter.certificates.title}
           </Link>
         </Button>
         <Badge variant='success'>
           <CheckCircle2 aria-hidden='true' />
-          Course completed
+          {t.learningCenter.common.statusCompleted}
         </Badge>
       </div>
 
       <div className='flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between'>
         <div>
-          <h1 className='page-title'>Your certificate</h1>
+          <h1 className='page-title'>{t.learningCenter.certificates.pageHeading}</h1>
           <p className='page-description mt-2'>
-            Congratulations on completing <span className='font-medium text-foreground'>{course.title}</span>.
+            {t.learningCenter.certificates.congratsLine(course.title)}
           </p>
         </div>
         <Button onClick={generateCertificate} disabled={isGenerating} aria-busy={isGenerating} size='lg'>
           {isGenerating ? <Spinner /> : <Download aria-hidden='true' />}
-          {isGenerating ? 'Preparing download…' : 'Download certificate'}
+          {isGenerating ? t.learningCenter.certificates.downloading : t.learningCenter.certificates.downloadButton}
         </Button>
       </div>
 
@@ -323,7 +326,7 @@ export default function Certificate({ courseId }: CertificateProps) {
         <div
           ref={certificateRef}
           role='img'
-          aria-label={`Certificate of completion: ${session?.user?.name || 'Student'} completed ${course.title}, ${completedAt}.`}
+          aria-label={`${t.learningCenter.certificates.artworkTitle}: ${session?.user?.name || 'Student'} - ${course.title} (${completedAt}).`}
           className='min-w-[36rem] rounded-xl border-4 p-8 text-center sm:p-12'
           style={{
             minHeight: '500px',
@@ -339,15 +342,15 @@ export default function Certificate({ courseId }: CertificateProps) {
             </div>
 
             <p className='mb-4 text-4xl font-bold' style={{ color: cert.heading }}>
-              Certificate of Completion
+              {t.learningCenter.certificates.artworkTitle}
             </p>
 
             <div className='text-lg' style={{ color: cert.body }}>
-              <p className='mb-2'>This certifies that</p>
+              <p className='mb-2'>{t.learningCenter.certificates.artworkCertifies}</p>
               <p className='mb-4 text-2xl font-bold' style={{ color: cert.heading }}>
                 {session?.user?.name || 'Student'}
               </p>
-              <p className='mb-2'>has successfully completed</p>
+              <p className='mb-2'>{t.learningCenter.certificates.artworkCompleted}</p>
               <p className='mb-6 text-2xl font-bold' style={{ color: cert.heading }}>
                 {course.title}
               </p>
@@ -355,16 +358,16 @@ export default function Certificate({ courseId }: CertificateProps) {
 
             <div className='flex items-center justify-center gap-8' style={{ color: cert.body }}>
               <div className='text-center'>
-                <p className='font-semibold'>Instructor</p>
+                <p className='font-semibold'>{t.learningCenter.certificates.artworkInstructor}</p>
                 <p>{course.author.username}</p>
               </div>
               <div className='text-center'>
-                <p className='font-semibold'>Date</p>
+                <p className='font-semibold'>{t.learningCenter.certificates.artworkDate}</p>
                 <p>{completedAt}</p>
               </div>
               <div className='text-center'>
-                <p className='font-semibold'>Progress</p>
-                <p>{Math.round(progress)}%</p>
+                <p className='font-semibold'>{t.learningCenter.certificates.artworkProgress}</p>
+                <p>100%</p>
               </div>
             </div>
 

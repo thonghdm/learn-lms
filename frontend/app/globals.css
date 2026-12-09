@@ -385,6 +385,14 @@
   border-radius: 0.75rem;
   border: 1px solid var(--border);
 }
+.admin-rich-content img {
+  cursor: zoom-in;
+  transition: opacity 150ms ease, box-shadow 150ms ease;
+}
+.admin-rich-content img:hover {
+  opacity: 0.94;
+  box-shadow: 0 4px 16px -4px hsl(var(--shadow-color) / 0.25);
+}
 .admin-rich-editor .tiptap img.ProseMirror-selectednode {
   outline: 2px solid var(--primary);
   outline-offset: 2px;
