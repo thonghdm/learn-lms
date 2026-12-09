@@ -1,5 +1,10 @@
 import { Type } from 'class-transformer';
-import { IsIn, IsInt, IsOptional, IsString, Max, MaxLength, Min } from 'class-validator';
+import { IsIn, IsInt, IsObject, IsOptional, IsString, Max, MaxLength, Min } from 'class-validator';
+
+export class SubmitAssessmentDto {
+  @IsObject()
+  answers: Record<string, number[]>;
+}
 
 export class LearnerAssessmentsQueryDto {
   @IsOptional()

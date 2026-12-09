@@ -489,7 +489,7 @@ function AssignmentEditorBody({
                       ref={fileInputRef}
                       type="file"
                       className="sr-only"
-                      accept=".pdf,.doc,.docx,.ppt,.pptx"
+                      accept=".pdf,.doc,.docx,.ppt,.pptx,.zip,.rar"
                       onChange={(event) => {
                         const file = event.target.files?.[0];
                         if (file) void handleUploadAttachment(file);

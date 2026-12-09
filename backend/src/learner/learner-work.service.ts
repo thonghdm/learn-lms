@@ -1,9 +1,10 @@
-import { Injectable } from '@nestjs/common';
+﻿import { ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { paginateArray } from '../common/pagination';
 import type {
   LearnerAssessmentsQueryDto,
   LearnerHomeworkQueryDto,
+  SubmitAssessmentDto,
 } from './learner-work.dto';
 
 const ACADEMIC_ORGANIZATION_ID = 'default-academic';
@@ -454,6 +455,263 @@ export class LearnerWorkService {
 
     const { items, pagination } = paginateArray(filtered, query, { defaultPageSize: 12 });
     return { items, pagination, counts };
+  }
+
+  async getAssessmentForLearner(userId: string, assessmentId: string) {
+    const context = await this.loadAccessibleAssessment(userId, assessmentId);
+    const { assessment, dueAt, attempts } = context;
+    const now = new Date();
+    const isScheduled = Boolean(assessment.availableFrom && assessment.availableFrom > now);
+    const passed = attempts.some((a) => a.passed);
+    const overdue = Boolean(!passed && dueAt && dueAt < now);
+    const noRetake = !assessment.allowRetake && attempts.length > 0;
+
+    const lockedReason = isScheduled
+      ? ('SCHEDULED' as const)
+      : overdue
+        ? ('OVERDUE' as const)
+        : noRetake
+          ? ('NO_RETAKE' as const)
+          : null;
+
+    const questions = isScheduled
+      ? []
+      : assessment.questions.map((aq) => ({
+          id: aq.question.id,
+          order: aq.order,
+          points: aq.points,
+          type: aq.question.type,
+          prompt: aq.question.prompt,
+          options: Array.isArray(aq.question.optionsJson)
+            ? aq.question.optionsJson.map((opt) => String(opt))
+            : [],
+        }));
+
+    return {
+      id: assessment.id,
+      title: assessment.title,
+      description: assessment.description,
+      graded: assessment.graded,
+      passScore: assessment.passScore,
+      allowRetake: assessment.allowRetake,
+      answerRevealRule: assessment.answerRevealRule,
+      timeLimitMinutes: assessment.timeLimitEnabled ? assessment.timeLimitMinutes : null,
+      availableFrom: assessment.availableFrom?.toISOString() ?? null,
+      dueAt: dueAt?.toISOString() ?? null,
+      lockedReason,
+      canTake: lockedReason === null,
+      questionCount: assessment.questions.length,
+      questions,
+      attempts: attempts.map((a) => ({
+        id: a.id,
+        score: a.score,
+        maxScore: a.maxScore,
+        percent: a.maxScore > 0 ? Math.round((a.score / a.maxScore) * 1000) / 10 : 100,
+        passed: a.passed,
+        submittedAt: a.submittedAt.toISOString(),
+      })),
+    };
+  }
+
+  async submitAssessment(
+    userId: string,
+    assessmentId: string,
+    dto: SubmitAssessmentDto,
+  ) {
+    const context = await this.loadAccessibleAssessment(userId, assessmentId);
+    const { assessment, dueAt, attempts } = context;
+    const now = new Date();
+
+    if (assessment.availableFrom && assessment.availableFrom > now) {
+      throw new ForbiddenException('Assessment is not open yet');
+    }
+    const alreadyPassed = attempts.some((a) => a.passed);
+    if (!alreadyPassed && dueAt && dueAt < now) {
+      throw new ForbiddenException('Assessment deadline has passed');
+    }
+    if (!assessment.allowRetake && attempts.length > 0) {
+      throw new ForbiddenException('Retakes are not allowed for this assessment');
+    }
+
+    const answersInput = dto.answers ?? {};
+    let score = 0;
+    let maxScore = 0;
+
+    const gradedDetails = assessment.questions.map((aq) => {
+      const q = aq.question;
+      const correctIndices = this.normalizeIndices(q.correctIndicesJson);
+      const selectedIndices = this.normalizeIndices(answersInput[q.id]);
+      const isCorrect =
+        correctIndices.length === selectedIndices.length &&
+        correctIndices.every((val, idx) => val === selectedIndices[idx]);
+      const earnedPoints = isCorrect ? aq.points : 0;
+      score += earnedPoints;
+      maxScore += aq.points;
+      return {
+        questionId: q.id,
+        correct: isCorrect,
+        selectedIndices,
+        correctIndices,
+        explanation: q.explanation ?? null,
+        points: aq.points,
+        earnedPoints,
+      };
+    });
+
+    const percent =
+      maxScore > 0 ? Math.round((score / maxScore) * 1000) / 10 : 100;
+    const passed = !assessment.graded || percent >= assessment.passScore;
+
+    const created = await this.db.assessmentAttempt.create({
+      data: {
+        assessmentId: assessment.id,
+        userId,
+        answersJson: answersInput,
+        score,
+        maxScore,
+        passed,
+      },
+    });
+
+    const revealAnswers =
+      assessment.answerRevealRule === 'ALWAYS' ||
+      (assessment.answerRevealRule === 'AFTER_PASS' && passed) ||
+      (assessment.answerRevealRule === 'AFTER_PERFECT' && percent >= 100);
+
+    return {
+      attemptId: created.id,
+      score,
+      maxScore,
+      percent,
+      passed,
+      passScore: assessment.passScore,
+      graded: assessment.graded,
+      allowRetake: assessment.allowRetake,
+      revealAnswers,
+      submittedAt: created.submittedAt.toISOString(),
+      results: gradedDetails.map((item) => ({
+        questionId: item.questionId,
+        correct: item.correct,
+        selectedIndices: item.selectedIndices,
+        points: item.points,
+        earnedPoints: item.earnedPoints,
+        ...(revealAnswers
+          ? {
+              correctIndices: item.correctIndices,
+              explanation: item.explanation,
+            }
+          : {}),
+      })),
+    };
+  }
+
+  private async loadAccessibleAssessment(userId: string, assessmentId: string) {
+    const [assessment, learner, orgUnits, enrollments, attempts] = await Promise.all([
+      this.db.assessment.findFirst({
+        where: { id: assessmentId, status: 'PUBLISHED' },
+        select: {
+          id: true,
+          title: true,
+          description: true,
+          visibility: true,
+          availableFrom: true,
+          graded: true,
+          passScore: true,
+          allowRetake: true,
+          answerRevealRule: true,
+          timeLimitEnabled: true,
+          timeLimitMinutes: true,
+          questions: {
+            orderBy: { order: 'asc' },
+            select: {
+              order: true,
+              points: true,
+              question: {
+                select: {
+                  id: true,
+                  type: true,
+                  prompt: true,
+                  optionsJson: true,
+                  correctIndicesJson: true,
+                  explanation: true,
+                },
+              },
+            },
+          },
+          courseLinks: {
+            select: { courseId: true },
+          },
+          assignments: {
+            select: { dueAt: true, orgUnitIds: true, roleIds: true, userIds: true },
+          },
+        },
+      }),
+      this.db.user.findUnique({
+        where: { id: userId },
+        select: { orgUnitId: true, userRoles: { select: { roleId: true } } },
+      }),
+      this.db.orgUnit.findMany({ select: { id: true, parentId: true } }),
+      this.db.enrollment.findMany({
+        where: {
+          userId,
+          status: 'active',
+          course: { organizationId: ACADEMIC_ORGANIZATION_ID, status: 'PUBLISHED' },
+        },
+        select: { courseId: true },
+      }),
+      this.db.assessmentAttempt.findMany({
+        where: { userId, assessmentId },
+        orderBy: { submittedAt: 'desc' },
+        select: { id: true, score: true, maxScore: true, passed: true, submittedAt: true },
+      }),
+    ]);
+
+    if (!assessment) {
+      throw new NotFoundException('Assessment not found');
+    }
+
+    const courseIds = new Set(enrollments.map((e) => e.courseId));
+    const roleIds = learner?.userRoles.map((r) => r.roleId) ?? [];
+    const ancestorIds = this.ancestorIds(
+      learner?.orgUnitId ?? null,
+      new Map(orgUnits.map((u) => [u.id, u])),
+    );
+
+    const linkedToEnrolledCourse = assessment.courseLinks.some((l) =>
+      courseIds.has(l.courseId),
+    );
+    const matchedAssignments = assessment.assignments.filter(
+      (a) =>
+        this.stringIds(a.userIds).includes(userId) ||
+        this.stringIds(a.roleIds).some((id) => roleIds.includes(id)) ||
+        this.stringIds(a.orgUnitIds).some((id) => ancestorIds.includes(id)),
+    );
+
+    const allowed =
+      assessment.visibility === 'PUBLIC' ||
+      linkedToEnrolledCourse ||
+      matchedAssignments.length > 0;
+    if (!allowed) {
+      throw new ForbiddenException('You do not have access to this assessment');
+    }
+
+    let dueAt: Date | null = null;
+    for (const a of matchedAssignments) {
+      if (a.dueAt && (!dueAt || a.dueAt < dueAt)) dueAt = a.dueAt;
+    }
+
+    return { assessment, dueAt, attempts };
+  }
+
+  private normalizeIndices(value: unknown): number[] {
+    if (!Array.isArray(value)) return [];
+    return Array.from(
+      new Set(
+        value
+          .map((item) => Number(item))
+          .filter((num) => Number.isInteger(num) && num >= 0),
+      ),
+    ).sort((a, b) => a - b);
   }
 
   private ancestorIds(

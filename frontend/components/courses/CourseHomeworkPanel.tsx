@@ -320,7 +320,7 @@ function HomeworkItem({
             <Input
               id={`homework-file-${assignment.id}`}
               type="file"
-              accept=".pdf,.doc,.docx,.ppt,.pptx,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.ms-powerpoint,application/vnd.openxmlformats-officedocument.presentationml.presentation"
+              accept=".pdf,.doc,.docx,.ppt,.pptx,.zip,.rar,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.ms-powerpoint,application/vnd.openxmlformats-officedocument.presentationml.presentation,application/zip,application/x-zip-compressed,application/vnd.rar,application/x-rar-compressed"
               onChange={(event) => setFile(event.target.files?.[0] ?? null)}
               aria-label={copy.chooseFile}
               disabled={busy}
@@ -351,9 +351,11 @@ function HomeworkItem({
 export function CourseHomeworkPanel({
   courseId,
   token,
+  assignmentId,
 }: {
   courseId: string;
   token: string;
+  assignmentId?: string;
 }) {
   const { t, intlTag } = useLocale();
   const copy = t.courseHomework;
@@ -376,7 +378,7 @@ export function CourseHomeworkPanel({
 
   if (error) {
     return (
-      <Card className="mt-8">
+      <Card className={assignmentId ? undefined : 'mt-8'}>
         <CardContent className="flex flex-wrap items-center justify-between gap-3 p-6">
           <p className="text-sm text-destructive">{copy.loadError}</p>
           <Button type="button" variant="outline" onClick={() => void load()}>
@@ -388,33 +390,50 @@ export function CourseHomeworkPanel({
   }
   if (!data) {
     return (
-      <p className="mt-8 text-sm text-muted-foreground">{copy.loading}</p>
+      <p
+        className={
+          assignmentId
+            ? 'text-sm text-muted-foreground'
+            : 'mt-8 text-sm text-muted-foreground'
+        }
+      >
+        {copy.loading}
+      </p>
     );
   }
-  if (data.items.length === 0) {
+
+  const visibleItems = assignmentId
+    ? data.items.filter((item) => item.id === assignmentId)
+    : data.items;
+
+  if (visibleItems.length === 0) {
     return null;
   }
 
   return (
     <section
-      className="mt-10 space-y-4"
-      aria-labelledby="course-homework-heading"
+      className={assignmentId ? 'space-y-4' : 'mt-10 space-y-4'}
+      aria-labelledby={assignmentId ? undefined : 'course-homework-heading'}
     >
-      <div>
-        <h2
-          id="course-homework-heading"
-          className="text-2xl font-semibold tracking-tight"
-        >
-          {copy.title}
-        </h2>
-        <p className="mt-1 text-sm text-muted-foreground">{copy.description}</p>
-      </div>
+      {!assignmentId ? (
+        <div>
+          <h2
+            id="course-homework-heading"
+            className="text-2xl font-semibold tracking-tight"
+          >
+            {copy.title}
+          </h2>
+          <p className="mt-1 text-sm text-muted-foreground">
+            {copy.description}
+          </p>
+        </div>
+      ) : null}
       {!data.homeworkEnabled ? (
         <div className="rounded-lg border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-sm text-amber-800 dark:text-amber-200">
           {copy.disabled}
         </div>
       ) : null}
-      {data.items.map((assignment) => (
+      {visibleItems.map((assignment) => (
         <HomeworkItem
           key={assignment.id}
           courseId={courseId}

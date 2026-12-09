@@ -233,6 +233,62 @@ export interface LearnerHomeworkResponse {
   };
 }
 
+export interface LearnerAssessmentQuestion {
+  id: string;
+  order: number;
+  points: number;
+  type: 'SINGLE_CHOICE' | 'MULTIPLE_CHOICE' | 'BOOLEAN';
+  prompt: string;
+  options: string[];
+}
+
+export interface LearnerAssessmentDetail {
+  id: string;
+  title: string;
+  description: string | null;
+  graded: boolean;
+  passScore: number;
+  allowRetake: boolean;
+  answerRevealRule: 'ALWAYS' | 'AFTER_PASS' | 'AFTER_PERFECT' | 'NEVER';
+  timeLimitMinutes: number | null;
+  availableFrom: string | null;
+  dueAt: string | null;
+  lockedReason: 'SCHEDULED' | 'OVERDUE' | 'NO_RETAKE' | null;
+  canTake: boolean;
+  questionCount: number;
+  questions: LearnerAssessmentQuestion[];
+  attempts: Array<{
+    id: string;
+    score: number;
+    maxScore: number;
+    percent: number;
+    passed: boolean;
+    submittedAt: string;
+  }>;
+}
+
+export interface LearnerAssessmentSubmitResult {
+  attemptId: string;
+  score: number;
+  maxScore: number;
+  percent: number;
+  passed: boolean;
+  passScore: number;
+  graded: boolean;
+  allowRetake: boolean;
+  revealAnswers: boolean;
+  submittedAt: string;
+  results: Array<{
+    questionId: string;
+    correct: boolean;
+    selectedIndices: number[];
+    points: number;
+    earnedPoints: number;
+    correctIndices?: number[];
+    explanation?: string | null;
+  }>;
+}
+
 export type CourseEnrollmentMode = 'PUBLIC' | 'ASSIGNED_ONLY' | 'APPROVAL_REQUIRED';
 export type EnrollmentRequestStatus = 'PENDING' | 'APPROVED' | 'REJECTED';
 

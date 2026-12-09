@@ -34,6 +34,7 @@ import {
 import {
   LearnerAssessmentsQueryDto,
   LearnerHomeworkQueryDto,
+  SubmitAssessmentDto,
 } from './learner-work.dto';
 
 @Controller('learner')
@@ -174,6 +175,25 @@ export class LearnerDashboardController {
     @Query() query: LearnerAssessmentsQueryDto,
   ) {
     return this.work.listAssessments(request.user.id, query);
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Get('assessments/:id')
+  getAssessmentDetail(
+    @Req() request: { user: { id: string } },
+    @Param('id') assessmentId: string,
+  ) {
+    return this.work.getAssessmentForLearner(request.user.id, assessmentId);
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Post('assessments/:id/submit')
+  submitAssessment(
+    @Req() request: { user: { id: string } },
+    @Param('id') assessmentId: string,
+    @Body() dto: SubmitAssessmentDto,
+  ) {
+    return this.work.submitAssessment(request.user.id, assessmentId, dto);
   }
 
   @UseGuards(JwtAuthGuard)

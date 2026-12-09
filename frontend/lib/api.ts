@@ -1,6 +1,8 @@
 import axios from "axios";
 import { getSession, signOut } from "next-auth/react";
 import type {
+  LearnerAssessmentDetail,
+  LearnerAssessmentSubmitResult,
   LearnerAssessmentsResponse,
   LearnerCatalogResponse,
   LearnerCertificatesResponse,
@@ -554,4 +556,24 @@ export const downloadCourseHomeworkFile = async (
   link.click();
   link.remove();
   window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+};
+
+export const fetchLearnerAssessmentDetail = async (
+  assessmentId: string,
+): Promise<LearnerAssessmentDetail> => {
+  const response = await api.get<LearnerAssessmentDetail>(
+    `/learner/assessments/${encodeURIComponent(assessmentId)}`,
+  );
+  return response.data;
+};
+
+export const submitLearnerAssessment = async (
+  assessmentId: string,
+  answers: Record<string, number[]>,
+): Promise<LearnerAssessmentSubmitResult> => {
+  const response = await api.post<LearnerAssessmentSubmitResult>(
+    `/learner/assessments/${encodeURIComponent(assessmentId)}/submit`,
+    { answers },
+  );
+  return response.data;
 };

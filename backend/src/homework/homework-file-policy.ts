@@ -6,23 +6,74 @@ import {
 } from '../admin/media/media-file-policy';
 import type { StorageFile } from '../media-storage/media-storage.service';
 
-const DOCUMENT_TYPES: Record<string, { mime: string; signature: Buffer }> = {
-  '.pdf': { mime: 'application/pdf', signature: Buffer.from('%PDF-') },
+interface HomeworkFileTypeRule {
+  canonicalMime: string;
+  allowedMimes: string[];
+  signatures: Buffer[];
+}
+
+const DOCUMENT_TYPES: Record<string, HomeworkFileTypeRule> = {
+  '.pdf': {
+    canonicalMime: 'application/pdf',
+    allowedMimes: ['application/pdf'],
+    signatures: [Buffer.from('%PDF-')],
+  },
   '.doc': {
-    mime: 'application/msword',
-    signature: Buffer.from('d0cf11e0a1b11ae1', 'hex'),
+    canonicalMime: 'application/msword',
+    allowedMimes: ['application/msword'],
+    signatures: [Buffer.from('d0cf11e0a1b11ae1', 'hex')],
   },
   '.docx': {
-    mime: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-    signature: Buffer.from('504b0304', 'hex'),
+    canonicalMime:
+      'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+    allowedMimes: [
+      'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+    ],
+    signatures: [Buffer.from('504b0304', 'hex')],
   },
   '.ppt': {
-    mime: 'application/vnd.ms-powerpoint',
-    signature: Buffer.from('d0cf11e0a1b11ae1', 'hex'),
+    canonicalMime: 'application/vnd.ms-powerpoint',
+    allowedMimes: ['application/vnd.ms-powerpoint'],
+    signatures: [Buffer.from('d0cf11e0a1b11ae1', 'hex')],
   },
   '.pptx': {
-    mime: 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
-    signature: Buffer.from('504b0304', 'hex'),
+    canonicalMime:
+      'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+    allowedMimes: [
+      'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+    ],
+    signatures: [Buffer.from('504b0304', 'hex')],
+  },
+  '.zip': {
+    canonicalMime: 'application/zip',
+    allowedMimes: [
+      'application/zip',
+      'application/x-zip-compressed',
+      'application/x-zip',
+      'multipart/x-zip',
+      'application/octet-stream',
+      '',
+    ],
+    signatures: [
+      Buffer.from('504b0304', 'hex'),
+      Buffer.from('504b0506', 'hex'),
+      Buffer.from('504b0708', 'hex'),
+    ],
+  },
+  '.rar': {
+    canonicalMime: 'application/vnd.rar',
+    allowedMimes: [
+      'application/vnd.rar',
+      'application/x-rar-compressed',
+      'application/x-rar',
+      'application/rar',
+      'application/octet-stream',
+      '',
+    ],
+    signatures: [
+      Buffer.from('526172211a0700', 'hex'), // RAR v4
+      Buffer.from('526172211a070100', 'hex'), // RAR v5
+    ],
   },
 };
 
@@ -42,14 +93,16 @@ export function validateHomeworkFile(file: StorageFile): StorageFile {
   const originalname = safeFilename(file.originalname);
   const extension = extname(originalname).toLowerCase();
   const documentType = DOCUMENT_TYPES[extension];
-  if (!documentType || file.mimetype?.toLowerCase() !== documentType.mime) {
+  const incomingMime = (file.mimetype ?? '').trim().toLowerCase();
+  if (!documentType || !documentType.allowedMimes.includes(incomingMime)) {
     throw new BadRequestException('Unsupported homework document type');
   }
-  if (
-    !file.buffer
-      .subarray(0, documentType.signature.length)
-      .equals(documentType.signature)
-  ) {
+  const hasValidSignature = documentType.signatures.some(
+    (sig) =>
+      file.buffer.length >= sig.length &&
+      file.buffer.subarray(0, sig.length).equals(sig),
+  );
+  if (!hasValidSignature) {
     throw new BadRequestException(
       'Homework file content does not match its type',
     );
@@ -57,7 +110,7 @@ export function validateHomeworkFile(file: StorageFile): StorageFile {
 
   return {
     originalname,
-    mimetype: documentType.mime,
+    mimetype: documentType.canonicalMime,
     buffer: file.buffer,
   };
 }

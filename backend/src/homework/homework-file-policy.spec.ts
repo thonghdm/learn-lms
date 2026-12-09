@@ -4,6 +4,8 @@ import { validateHomeworkFile } from './homework-file-policy';
 
 const oleHeader = Buffer.from('d0cf11e0a1b11ae1', 'hex');
 const zipHeader = Buffer.from('504b0304', 'hex');
+const rar4Header = Buffer.from('526172211a0700', 'hex');
+const rar5Header = Buffer.from('526172211a070100', 'hex');
 
 describe('validateHomeworkFile', () => {
   it('accepts supported document extensions with matching signatures', () => {
@@ -34,6 +36,21 @@ describe('validateHomeworkFile', () => {
         mimetype:
           'application/vnd.openxmlformats-officedocument.presentationml.presentation',
         buffer: zipHeader,
+      },
+      {
+        originalname: 'assignment.zip',
+        mimetype: 'application/zip',
+        buffer: zipHeader,
+      },
+      {
+        originalname: 'assignment-v4.rar',
+        mimetype: 'application/vnd.rar',
+        buffer: rar4Header,
+      },
+      {
+        originalname: 'assignment-v5.rar',
+        mimetype: 'application/vnd.rar',
+        buffer: rar5Header,
       },
     ];
 

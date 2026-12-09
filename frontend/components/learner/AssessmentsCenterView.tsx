@@ -15,12 +15,20 @@ import {
   Lock,
   Search,
 } from 'lucide-react';
+import { CourseHomeworkPanel } from '@/components/courses/CourseHomeworkPanel';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { ErrorState } from '@/components/ui/error-state';
 import { Input } from '@/components/ui/input';
 import { PaginationBar } from '@/components/ui/pagination-bar';
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+} from '@/components/ui/sheet';
 import { LoadingRegion, Skeleton } from '@/components/ui/skeleton';
 import { fetchLearnerAssessments, fetchLearnerHomework } from '@/lib/api';
 import { useLocale } from '@/lib/i18n/use-locale';
@@ -28,6 +36,7 @@ import { cn } from '@/lib/utils';
 import type {
   LearnerAssessmentsResponse,
   LearnerHomeworkResponse,
+  LearnerHomeworkRow,
 } from '@/types/learner-dashboard';
 import { LearningCenterShell } from './LearningCenterShell';
 
@@ -45,7 +54,12 @@ type HomeworkFilter =
 
 export function AssessmentsCenterView() {
   const router = useRouter();
-  const { status: sessionStatus } = useSession();
+  const { data: session, status: sessionStatus } = useSession();
+  const accessToken =
+    (session as { user?: { accessToken?: string }; accessToken?: string } | null)?.user
+      ?.accessToken ??
+    (session as { accessToken?: string } | null)?.accessToken ??
+    '';
   const { t, intlTag } = useLocale();
   const d = t.learningCenter;
   const a = d.assessments;
@@ -54,6 +68,7 @@ export function AssessmentsCenterView() {
   const [activeTab, setActiveTab] = useState<MainTab>('assessments');
   const [assessmentFilter, setAssessmentFilter] = useState<AssessmentFilter>('NOT_STARTED');
   const [homeworkFilter, setHomeworkFilter] = useState<HomeworkFilter>('NOT_STARTED');
+  const [selectedHomework, setSelectedHomework] = useState<LearnerHomeworkRow | null>(null);
   const [query, setQuery] = useState('');
   const [debouncedQuery, setDebouncedQuery] = useState('');
   const [page, setPage] = useState(1);
@@ -450,14 +465,14 @@ export function AssessmentsCenterView() {
                               <Lock aria-hidden='true' className='size-3.5' />
                               {a.lockedOverdue}
                             </Button>
-                          ) : item.courseId ? (
+                          ) : (
                             <Button asChild size='sm' variant={item.status === 'PASSED' ? 'outline' : 'default'}>
-                              <Link href={`/courses/${item.courseId}`}>
+                              <Link href={`/dashboard/assessments/${item.id}`}>
                                 {a.openCourse}
                                 <ArrowUpRight aria-hidden='true' className='size-4' />
                               </Link>
                             </Button>
-                          ) : null}
+                          )}
                         </div>
                       </article>
                     );
@@ -607,14 +622,13 @@ export function AssessmentsCenterView() {
                           </Button>
                         ) : (
                           <Button
-                            asChild
+                            type='button'
                             size='sm'
                             variant={item.canSubmit ? 'default' : 'outline'}
+                            onClick={() => setSelectedHomework(item)}
                           >
-                            <Link href={`/courses/${item.courseId}#course-homework-heading`}>
-                              {item.canSubmit ? hw.submitNow : hw.viewSubmission}
-                              <ArrowUpRight aria-hidden='true' className='size-4' />
-                            </Link>
+                            {item.canSubmit ? hw.submitNow : hw.viewSubmission}
+                            <ArrowUpRight aria-hidden='true' className='size-4' />
                           </Button>
                         )}
                       </div>
@@ -640,6 +654,52 @@ export function AssessmentsCenterView() {
           />
         </div>
       </main>
+
+      {/* Inline Homework Submission Drawer */}
+      <Sheet
+        open={Boolean(selectedHomework)}
+        onOpenChange={(open) => {
+          if (!open) {
+            setSelectedHomework(null);
+            void load();
+          }
+        }}
+      >
+        <SheetContent className='max-w-2xl p-0' closeLabel={d.notifications.closeDetail}>
+          {selectedHomework ? (
+            <>
+              <SheetHeader>
+                <SheetTitle>{selectedHomework.title}</SheetTitle>
+                <SheetDescription className='flex flex-wrap items-center gap-x-2 gap-y-1'>
+                  <span>{selectedHomework.courseTitle}</span>
+                  <span>·</span>
+                  <span>
+                    {selectedHomework.lessonTitle
+                      ? hw.chapterLabel(selectedHomework.lessonOrder, selectedHomework.lessonTitle)
+                      : hw.courseScope}
+                  </span>
+                  <Link
+                    href={`/courses/${selectedHomework.courseId}`}
+                    className='ml-auto inline-flex items-center gap-1 font-medium text-primary hover:underline'
+                  >
+                    {d.mandatory.openCourse}
+                    <ArrowUpRight aria-hidden='true' className='size-3.5' />
+                  </Link>
+                </SheetDescription>
+              </SheetHeader>
+              <div className='flex-1 overflow-y-auto px-6 py-5'>
+                {accessToken ? (
+                  <CourseHomeworkPanel
+                    courseId={selectedHomework.courseId}
+                    token={accessToken}
+                    assignmentId={selectedHomework.assignmentId}
+                  />
+                ) : null}
+              </div>
+            </>
+          ) : null}
+        </SheetContent>
+      </Sheet>
     </LearningCenterShell>
   );
 }
