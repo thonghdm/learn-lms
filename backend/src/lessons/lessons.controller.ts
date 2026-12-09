@@ -1,6 +1,18 @@
-import { Controller, Get, Post, Body, Patch, Param, Delete, UseGuards, Query } from '@nestjs/common';
+import {
+  Controller,
+  Get,
+  Post,
+  Body,
+  Patch,
+  Param,
+  Delete,
+  UseGuards,
+  Query,
+  Request,
+} from '@nestjs/common';
 import { LessonsService } from './lessons.service';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
+import { OptionalJwtAuthGuard } from '../auth/optional-jwt-auth.guard';
 
 @Controller('lessons')
 export class LessonsController {
@@ -12,14 +24,22 @@ export class LessonsController {
     return this.lessonsService.create(createLessonDto);
   }
 
+  @UseGuards(OptionalJwtAuthGuard)
   @Get()
-  findAll(@Query('courseId') courseId: string) {
-    return this.lessonsService.findAll(courseId);
+  findAll(
+    @Query('courseId') courseId: string,
+    @Request() req: { user?: { id?: string; role?: string } | null },
+  ) {
+    return this.lessonsService.findAll(courseId, req.user ?? null);
   }
 
+  @UseGuards(OptionalJwtAuthGuard)
   @Get(':id')
-  findOne(@Param('id') id: string) {
-    return this.lessonsService.findOne(id);
+  findOne(
+    @Param('id') id: string,
+    @Request() req: { user?: { id?: string; role?: string } | null },
+  ) {
+    return this.lessonsService.findOne(id, req.user ?? null);
   }
 
   @UseGuards(JwtAuthGuard)

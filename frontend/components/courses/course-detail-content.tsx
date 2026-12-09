@@ -35,8 +35,9 @@ interface Lesson {
   id: string;
   title: string;
   order: number;
-  videoUrl?: string;
-  content?: string;
+  videoUrl?: string | null;
+  hasVideo?: boolean;
+  content?: string | null;
   minReadMinutes?: number;
 }
 
@@ -295,7 +296,7 @@ export default function CourseDetailContent({ course }: { course: Course }) {
                               {lesson.title}
                             </span>
                             <span className="mt-0.5 flex items-center gap-1.5 text-xs text-muted-foreground">
-                              {lesson.videoUrl ? (
+                              {lesson.hasVideo || lesson.videoUrl ? (
                                 <span className="inline-flex items-center gap-1 rounded bg-muted px-1.5 py-0.5 text-[11px] font-medium">
                                   <PlayCircle
                                     aria-hidden="true"

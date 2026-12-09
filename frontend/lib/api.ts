@@ -156,9 +156,13 @@ export const fetchCourses = async () => {
   }
 };
 
-export const fetchCourseById = async (id: string) => {
+export const fetchCourseById = async (id: string, token?: string) => {
   try {
-    const response = await api.get(`/courses/${id}`);
+    if (token) setAuthToken(token);
+    const response = await api.get(
+      `/courses/${id}`,
+      token ? { headers: { Authorization: `Bearer ${token}` } } : undefined,
+    );
     return response.data;
   } catch (error) {
     console.error(`Error fetching course ${id}:`, error);

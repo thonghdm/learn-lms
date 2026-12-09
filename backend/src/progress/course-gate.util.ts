@@ -182,3 +182,104 @@ export async function assertPostCoursePrerequisitesMet(
     requiredChapterHomework.map((hw) => hw.id),
   );
 }
+
+/**
+ * Computes which lesson orders in `courseId` are locked for `userId` due to unmet
+ * prerequisite assessments (PRE_COURSE or earlier CHAPTER) or earlier CHAPTER homework.
+ * Equivalent to `assertCoursePrerequisitesMet` for every lesson in O(1) queries.
+ */
+export async function getCourseLessonLockChecker(
+  db: DbLike,
+  userId: string,
+  courseId: string,
+): Promise<(lessonOrder: number) => boolean> {
+  const [course, requiredLinks, requiredHomework] = await Promise.all([
+    db.course.findUnique({
+      where: { id: courseId },
+      select: { homeworkEnabled: true },
+    }),
+    db.courseAssessmentLink.findMany({
+      where: {
+        courseId,
+        requiredForCompletion: true,
+        assessment: { status: 'PUBLISHED' },
+        placement: { in: ['PRE_COURSE', 'CHAPTER'] },
+      },
+      select: {
+        assessmentId: true,
+        placement: true,
+        chapter: { select: { order: true } },
+      },
+    }),
+    db.homeworkAssignment.findMany({
+      where: {
+        courseId,
+        status: 'PUBLISHED',
+        requiredForCompletion: true,
+        lessonId: { not: null },
+      },
+      select: {
+        id: true,
+        lesson: { select: { order: true } },
+      },
+    }),
+  ]);
+
+  const assessmentIds = [
+    ...new Set(requiredLinks.map((l) => l.assessmentId)),
+  ];
+  const hwIds = course?.homeworkEnabled
+    ? requiredHomework.map((hw) => hw.id)
+    : [];
+
+  const [passedAttempts, doneSubmissions] = await Promise.all([
+    assessmentIds.length
+      ? db.assessmentAttempt.findMany({
+          where: {
+            userId,
+            assessmentId: { in: assessmentIds },
+            passed: true,
+          },
+          select: { assessmentId: true },
+        })
+      : Promise.resolve([]),
+    hwIds.length
+      ? db.homeworkSubmission.findMany({
+          where: {
+            userId,
+            assignmentId: { in: hwIds },
+            currentStatus: { in: ['SUBMITTED', 'APPROVED'] },
+          },
+          select: { assignmentId: true },
+        })
+      : Promise.resolve([]),
+  ]);
+
+  const passedSet = new Set(passedAttempts.map((a) => a.assessmentId));
+  const doneHwSet = new Set(doneSubmissions.map((s) => s.assignmentId));
+
+  let preCourseBlocked = false;
+  let earliestBlockingOrder = Number.POSITIVE_INFINITY;
+
+  for (const link of requiredLinks) {
+    if (passedSet.has(link.assessmentId)) continue;
+    if (link.placement === 'PRE_COURSE') {
+      preCourseBlocked = true;
+    } else if (link.placement === 'CHAPTER' && link.chapter) {
+      earliestBlockingOrder = Math.min(
+        earliestBlockingOrder,
+        link.chapter.order,
+      );
+    }
+  }
+
+  if (course?.homeworkEnabled) {
+    for (const hw of requiredHomework) {
+      if (doneHwSet.has(hw.id) || !hw.lesson) continue;
+      earliestBlockingOrder = Math.min(earliestBlockingOrder, hw.lesson.order);
+    }
+  }
+
+  return (lessonOrder: number) =>
+    preCourseBlocked || lessonOrder > earliestBlockingOrder;
+}

@@ -1,5 +1,14 @@
-import { Injectable } from '@nestjs/common';
+import {
+  ForbiddenException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
+import { CourseStatus } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
+import {
+  assertCoursePrerequisitesMet,
+  getCourseLessonLockChecker,
+} from '../progress/course-gate.util';
 
 @Injectable()
 export class LessonsService {
@@ -23,17 +32,138 @@ export class LessonsService {
     });
   }
 
-  async findAll(courseId: string) {
-    return this.prisma.lesson.findMany({
-      where: { ...(courseId ? { courseId } : {}), course: { organizationId: 'default-academic', isPublic: true } },
-      orderBy: { order: 'asc' }
+  async findAll(
+    courseId: string,
+    viewer?: { id?: string; role?: string } | null,
+  ) {
+    const isAdmin = viewer?.role === 'admin';
+    const lessons = await this.prisma.lesson.findMany({
+      where: {
+        ...(courseId ? { courseId } : {}),
+        ...(isAdmin
+          ? {}
+          : {
+              course: {
+                organizationId: 'default-academic',
+                isPublic: true,
+                status: CourseStatus.PUBLISHED,
+              },
+            }),
+      },
+      orderBy: { order: 'asc' },
+    });
+
+    if (isAdmin || !lessons.length) {
+      return lessons.map((lesson) => ({
+        ...lesson,
+        hasVideo: Boolean(lesson.videoUrl?.trim()),
+        locked: false,
+      }));
+    }
+
+    const courseIds = [...new Set(lessons.map((l) => l.courseId))];
+    const activeEnrollments = viewer?.id
+      ? await this.prisma.enrollment.findMany({
+          where: {
+            userId: viewer.id,
+            courseId: { in: courseIds },
+            status: 'active',
+          },
+          select: { courseId: true },
+        })
+      : [];
+    const enrolledCourseIds = new Set(activeEnrollments.map((e) => e.courseId));
+
+    const lockCheckers = new Map<string, (lessonOrder: number) => boolean>();
+    if (viewer?.id) {
+      await Promise.all(
+        [...enrolledCourseIds].map(async (cid) => {
+          lockCheckers.set(
+            cid,
+            await getCourseLessonLockChecker(this.prisma, viewer.id!, cid),
+          );
+        }),
+      );
+    }
+
+    return lessons.map((lesson) => {
+      const checker = lockCheckers.get(lesson.courseId);
+      const locked = checker ? checker(lesson.order) : true;
+      const hasVideo = Boolean(lesson.videoUrl?.trim());
+      if (locked) {
+        return {
+          ...lesson,
+          content: null,
+          videoUrl: null,
+          primaryMediaId: null,
+          attachmentMediaIds: [],
+          glossaryJson: [],
+          hasVideo,
+          locked: true,
+        };
+      }
+      return {
+        ...lesson,
+        hasVideo,
+        locked: false,
+      };
     });
   }
 
-  async findOne(id: string) {
-    return this.prisma.lesson.findUnique({
+  async findOne(
+    id: string,
+    viewer?: { id?: string; role?: string } | null,
+  ) {
+    const lesson = await this.prisma.lesson.findUnique({
       where: { id: id.toString() },
+      include: {
+        course: {
+          select: {
+            id: true,
+            organizationId: true,
+            status: true,
+          },
+        },
+      },
     });
+    const isAdmin = viewer?.role === 'admin';
+    if (
+      !lesson ||
+      (!isAdmin &&
+        (lesson.course.organizationId !== 'default-academic' ||
+          lesson.course.status !== CourseStatus.PUBLISHED))
+    ) {
+      throw new NotFoundException('Lesson not found');
+    }
+
+    if (!isAdmin) {
+      if (!viewer?.id) {
+        throw new ForbiddenException(
+          'Enrollment required to access lesson content',
+        );
+      }
+      const enrollment = await this.prisma.enrollment.findUnique({
+        where: {
+          userId_courseId: { userId: viewer.id, courseId: lesson.courseId },
+        },
+        select: { status: true },
+      });
+      if (enrollment?.status !== 'active') {
+        throw new ForbiddenException(
+          'Enrollment required to access lesson content',
+        );
+      }
+      await assertCoursePrerequisitesMet(
+        this.prisma,
+        viewer.id,
+        lesson.courseId,
+        lesson.order,
+      );
+    }
+
+    const { course: _course, ...lessonData } = lesson;
+    void _course;
+    return lessonData;
   }
 
   async update(id: string, data: any) {

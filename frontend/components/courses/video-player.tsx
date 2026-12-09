@@ -228,7 +228,7 @@ export default function VideoPlayer({ courseId, lessonId }: VideoPlayerProps) {
       }
 
       const [courseData, progressData, homeworkData] = await Promise.all([
-        fetchCourseById(courseId),
+        fetchCourseById(courseId, token),
         getCourseVideosProgress(courseId, token),
         fetchCourseHomework(courseId, token).catch(() => null),
       ]);

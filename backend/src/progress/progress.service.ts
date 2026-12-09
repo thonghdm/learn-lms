@@ -344,6 +344,14 @@ export default class ProgressService {
       this.prisma.lesson.findMany({
         where: { courseId },
         orderBy: { order: 'asc' },
+        select: {
+          id: true,
+          title: true,
+          order: true,
+          courseId: true,
+          minReadMinutes: true,
+          videoCompletionPercent: true,
+        },
       }),
       this.prisma.videoProgress.findMany({
         where: {
