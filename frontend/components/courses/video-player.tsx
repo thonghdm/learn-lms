@@ -18,7 +18,6 @@ import {
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
 import { Badge } from "@/components/ui/badge";
-import { Spinner } from "@/components/ui/spinner";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ErrorState } from "@/components/ui/error-state";
 import { SafeRichText } from "@/components/ui/safe-rich-text";
@@ -49,7 +48,6 @@ import {
 import {
   fetchCourseById,
   fetchCourseHomework,
-  fetchLearnerAssessments,
   getCourseVideosProgress,
   updateVideoProgress,
   checkEnrollmentStatus,
@@ -229,15 +227,11 @@ export default function VideoPlayer({ courseId, lessonId }: VideoPlayerProps) {
         return;
       }
 
-      const [courseData, progressData, homeworkData, assessmentData] =
-        await Promise.all([
-          fetchCourseById(courseId),
-          getCourseVideosProgress(courseId, token),
-          fetchCourseHomework(courseId, token).catch(() => null),
-          fetchLearnerAssessments({ status: "PASSED", pageSize: 50 }).catch(
-            () => null,
-          ),
-        ]);
+      const [courseData, progressData, homeworkData] = await Promise.all([
+        fetchCourseById(courseId),
+        getCourseVideosProgress(courseId, token),
+        fetchCourseHomework(courseId, token).catch(() => null),
+      ]);
 
       const lessonsWithProgress = courseData.lessons.map((lesson: Lesson) => {
         const progressLesson = progressData.lessons.find(
@@ -262,7 +256,11 @@ export default function VideoPlayer({ courseId, lessonId }: VideoPlayerProps) {
       setOverallProgress(progressData.overallProgress);
       setHomework(homeworkData as CourseHomeworkResponse | null);
       setPassedAssessmentIds(
-        new Set((assessmentData?.items ?? []).map((item) => item.id)),
+        new Set<string>(
+          Array.isArray(progressData.passedAssessmentIds)
+            ? progressData.passedAssessmentIds
+            : [],
+        ),
       );
 
       const current = sortedLessons.find(
@@ -414,8 +412,10 @@ export default function VideoPlayer({ courseId, lessonId }: VideoPlayerProps) {
     const required = Math.ceil((videoDuration * pct) / 100);
     if (totalSeconds >= required) {
       autoCompletedRef.current = true;
-      void markAsCompleted();
+      const timer = window.setTimeout(() => void markAsCompleted(), 0);
+      return () => window.clearTimeout(timer);
     }
+    return undefined;
   }, [
     currentHasUnmetRequiredHw,
     currentHasUnmetRequiredQuiz,
@@ -1150,6 +1150,16 @@ export default function VideoPlayer({ courseId, lessonId }: VideoPlayerProps) {
                     courseId={courseId}
                     token={token ?? ""}
                     assignments={chapterHomework}
+                    onSubmitted={async () => {
+                      if (!token) return;
+                      const updated = await fetchCourseHomework(
+                        courseId,
+                        token,
+                      ).catch(() => null);
+                      if (updated) {
+                        setHomework(updated as CourseHomeworkResponse);
+                      }
+                    }}
                   />
                 </div>
               ) : (

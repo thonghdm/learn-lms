@@ -392,6 +392,8 @@ export const en: Messages = {
         emptyQuestionsWarning: "This assessment has no questions yet.",
         requiredToggle: "Require passing to unlock next step",
         requiredBadge: "Required to pass",
+        noRetakeRequiredWarning:
+          "Note: Retakes are disabled for this test — learners who fail will be blocked from progressing.",
       },
       picker: {
         title: "Choose assessments",

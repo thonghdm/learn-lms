@@ -291,6 +291,7 @@ export class LearnerDashboardService {
         select: {
           courseId: true,
           placement: true,
+          requiredForCompletion: true,
           course: { select: { title: true } },
           chapter: { select: { title: true, order: true } },
           assessment: {
@@ -365,6 +366,17 @@ export class LearnerDashboardService {
       if (row.submissions[0]?.currentStatus === 'APPROVED') entry.approved += 1;
       requiredHomeworkByCourse.set(row.courseId, entry);
     }
+    const passedAssessmentIds = new Set(
+      attempts.filter((a) => a.passed).map((a) => a.assessmentId),
+    );
+    const requiredAssessmentsByCourse = new Map<string, Set<string>>();
+    for (const link of linkedAssessments) {
+      if (!link.requiredForCompletion) continue;
+      const set =
+        requiredAssessmentsByCourse.get(link.courseId) ?? new Set<string>();
+      set.add(link.assessment.id);
+      requiredAssessmentsByCourse.set(link.courseId, set);
+    }
     const statsByCourse = new Map<string, CourseStats>();
     const statsFor = (courseId: string) => {
       const existing = statsByCourse.get(courseId);
@@ -372,12 +384,21 @@ export class LearnerDashboardService {
       const course = coursesById.get(courseId);
       const enrollment = enrollmentByCourse.get(courseId);
       const hw = requiredHomeworkByCourse.get(courseId);
+      const reqQuizIds = requiredAssessmentsByCourse.get(courseId);
+      let reqQuizPassed = 0;
+      if (reqQuizIds) {
+        for (const id of reqQuizIds) {
+          if (passedAssessmentIds.has(id)) reqQuizPassed += 1;
+        }
+      }
       const stats = this.courseStats(
         course,
         enrollment?.progress ?? 0,
         progressByCourse.get(courseId) ?? [],
         hw?.total ?? 0,
         hw?.approved ?? 0,
+        reqQuizIds?.size ?? 0,
+        reqQuizPassed,
       );
       statsByCourse.set(courseId, stats);
       return stats;
@@ -615,6 +636,8 @@ export class LearnerDashboardService {
     rows: { lessonId: string; completed: boolean }[],
     requiredHomeworkTotal = 0,
     requiredHomeworkApproved = 0,
+    requiredAssessmentsTotal = 0,
+    requiredAssessmentsPassed = 0,
   ): CourseStats {
     const completedIds = new Set(
       rows.filter((row) => row.completed).map((row) => row.lessonId),
@@ -625,6 +648,8 @@ export class LearnerDashboardService {
       enrollmentProgress,
       requiredHomeworkTotal,
       requiredHomeworkApproved,
+      requiredAssessmentsTotal,
+      requiredAssessmentsPassed,
     });
     return {
       progress: result.progress,

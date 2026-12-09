@@ -1,6 +1,8 @@
 ﻿import { ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { paginateArray } from '../common/pagination';
+import { CourseCompletionService } from '../progress/course-completion.service';
+import { assertCoursePrerequisitesMet } from '../progress/course-gate.util';
 import type {
   LearnerAssessmentsQueryDto,
   LearnerHomeworkQueryDto,
@@ -11,7 +13,10 @@ const ACADEMIC_ORGANIZATION_ID = 'default-academic';
 
 @Injectable()
 export class LearnerWorkService {
-  constructor(private readonly db: PrismaService) {}
+  constructor(
+    private readonly db: PrismaService,
+    private readonly completion: CourseCompletionService,
+  ) {}
 
   async listAssessments(userId: string, query: LearnerAssessmentsQueryDto) {
     const [learner, orgUnits, enrollments] = await Promise.all([
@@ -562,15 +567,34 @@ export class LearnerWorkService {
       maxScore > 0 ? Math.round((score / maxScore) * 1000) / 10 : 100;
     const passed = !assessment.graded || percent >= assessment.passScore;
 
-    const created = await this.db.assessmentAttempt.create({
-      data: {
-        assessmentId: assessment.id,
-        userId,
-        answersJson: answersInput,
-        score,
-        maxScore,
-        passed,
-      },
+    const created = await this.db.$transaction(async (tx) => {
+      const attempt = await tx.assessmentAttempt.create({
+        data: {
+          assessmentId: assessment.id,
+          userId,
+          answersJson: answersInput,
+          score,
+          maxScore,
+          passed,
+        },
+      });
+      if (passed && assessment.courseLinks.length) {
+        const linkedCourseIds = [
+          ...new Set(assessment.courseLinks.map((l) => l.courseId)),
+        ];
+        const enrollments = await tx.enrollment.findMany({
+          where: {
+            userId,
+            courseId: { in: linkedCourseIds },
+            status: 'active',
+          },
+          select: { id: true },
+        });
+        for (const enrollment of enrollments) {
+          await this.completion.reconcileEnrollment(tx, enrollment.id);
+        }
+      }
+      return attempt;
     });
 
     const revealAnswers =
@@ -639,7 +663,11 @@ export class LearnerWorkService {
             },
           },
           courseLinks: {
-            select: { courseId: true },
+            select: {
+              courseId: true,
+              placement: true,
+              chapter: { select: { order: true } },
+            },
           },
           assignments: {
             select: { dueAt: true, orgUnitIds: true, roleIds: true, userIds: true },
@@ -693,6 +721,44 @@ export class LearnerWorkService {
       matchedAssignments.length > 0;
     if (!allowed) {
       throw new ForbiddenException('You do not have access to this assessment');
+    }
+
+    // If accessed strictly through chapter link(s) on enrolled course(s), enforce prerequisite gates
+    if (
+      assessment.visibility !== 'PUBLIC' &&
+      matchedAssignments.length === 0 &&
+      linkedToEnrolledCourse
+    ) {
+      const enrolledLinks = assessment.courseLinks.filter((l) =>
+        courseIds.has(l.courseId),
+      );
+      const hasUnlockedDirectPlacement = enrolledLinks.some(
+        (l) => l.placement === 'PRE_COURSE' || l.placement === 'POST_COURSE',
+      );
+      if (!hasUnlockedDirectPlacement) {
+        const chapterLinks = enrolledLinks.filter(
+          (l) => l.placement === 'CHAPTER' && l.chapter,
+        );
+        if (chapterLinks.length) {
+          let unlockedAny = false;
+          let lastError: unknown = null;
+          for (const link of chapterLinks) {
+            try {
+              await assertCoursePrerequisitesMet(
+                this.db,
+                userId,
+                link.courseId,
+                link.chapter!.order,
+              );
+              unlockedAny = true;
+              break;
+            } catch (err) {
+              lastError = err;
+            }
+          }
+          if (!unlockedAny && lastError) throw lastError;
+        }
+      }
     }
 
     let dueAt: Date | null = null;

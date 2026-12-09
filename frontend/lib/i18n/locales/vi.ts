@@ -394,6 +394,8 @@ export const vi: Messages = {
         emptyQuestionsWarning: "Bài kiểm tra này chưa có câu hỏi.",
         requiredToggle: "Bắt buộc đạt để mở bước tiếp theo",
         requiredBadge: "Bắt buộc đạt",
+        noRetakeRequiredWarning:
+          "Lưu ý: Bài kiểm tra này đang tắt Cho phép làm lại — học viên làm trượt sẽ bị khóa không thể qua chương tiếp theo.",
       },
       picker: {
         title: "Chọn bài kiểm tra",

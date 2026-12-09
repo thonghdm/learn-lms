@@ -6,6 +6,8 @@ export interface CourseProgressInput {
   enrollmentProgress: number;
   requiredHomeworkTotal?: number;
   requiredHomeworkApproved?: number;
+  requiredAssessmentsTotal?: number;
+  requiredAssessmentsPassed?: number;
 }
 
 export interface CourseProgressResult {
@@ -67,9 +69,18 @@ export function computeCourseProgress(
     requiredHomeworkTotal === 0 ||
     requiredHomeworkApproved >= requiredHomeworkTotal;
 
-  const completed = lessonsDone && homeworkDone;
+  const requiredAssessmentsTotal = input.requiredAssessmentsTotal ?? 0;
+  const requiredAssessmentsPassed = input.requiredAssessmentsPassed ?? 0;
+  const assessmentsDone =
+    requiredAssessmentsTotal === 0 ||
+    requiredAssessmentsPassed >= requiredAssessmentsTotal;
+
+  const completed = lessonsDone && homeworkDone && assessmentsDone;
   const started =
-    completedLessonCount > 0 || progress > 0 || requiredHomeworkApproved > 0;
+    completedLessonCount > 0 ||
+    progress > 0 ||
+    requiredHomeworkApproved > 0 ||
+    requiredAssessmentsPassed > 0;
   const status: LearnerDashboardStatus = completed
     ? 'COMPLETED'
     : started

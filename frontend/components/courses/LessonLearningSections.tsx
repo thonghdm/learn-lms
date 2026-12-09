@@ -354,10 +354,12 @@ export function ChapterHomeworkSection({
   courseId,
   token,
   assignments,
+  onSubmitted,
 }: {
   courseId: string;
   token: string;
   assignments: CourseHomeworkSummaryItem[];
+  onSubmitted?: () => void | Promise<void>;
 }) {
   const { t } = useLocale();
   const d = t.learningUi;
@@ -389,6 +391,7 @@ export function ChapterHomeworkSection({
             assignmentId={hw.id}
             collapsible
             defaultExpanded={false}
+            onSubmitted={onSubmitted}
           />
         ))}
       </div>

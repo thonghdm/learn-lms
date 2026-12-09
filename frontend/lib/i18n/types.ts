@@ -1229,6 +1229,7 @@ export interface AssessmentSettingsMessages {
     emptyQuestionsWarning: string;
     requiredToggle: string;
     requiredBadge: string;
+    noRetakeRequiredWarning: string;
   };
   picker: {
     title: string;

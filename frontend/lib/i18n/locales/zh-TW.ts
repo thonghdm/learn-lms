@@ -373,6 +373,8 @@ export const zhTW: Messages = {
         emptyQuestionsWarning: "此測驗尚未加入題目。",
         requiredToggle: "必須通過才能解鎖下一步",
         requiredBadge: "必過測驗",
+        noRetakeRequiredWarning:
+          "注意：此測驗未允許重考 — 未通過的學員將無法解鎖後續章節。",
       },
       picker: {
         title: "選擇測驗",

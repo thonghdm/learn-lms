@@ -667,12 +667,14 @@ export function CourseHomeworkPanel({
   assignmentId,
   collapsible,
   defaultExpanded,
+  onSubmitted,
 }: {
   courseId: string;
   token: string;
   assignmentId?: string;
   collapsible?: boolean;
   defaultExpanded?: boolean;
+  onSubmitted?: () => void | Promise<void>;
 }) {
   const { t, intlTag } = useLocale();
   const copy = t.courseHomework;
@@ -810,7 +812,10 @@ export function CourseHomeworkPanel({
               intlTag={intlTag}
               defaultExpanded={itemDefaultExpanded}
               collapsible={isCollapsible}
-              onSubmitted={load}
+              onSubmitted={async () => {
+                await load();
+                await onSubmitted?.();
+              }}
             />
           );
         })}

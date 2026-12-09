@@ -1,6 +1,5 @@
 import {
   BadRequestException,
-  ForbiddenException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
@@ -8,6 +7,7 @@ import { Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { UpdateVideoProgressDto } from './dto/update-video-progress.dto';
 import { CourseCompletionService } from './course-completion.service';
+import { assertCoursePrerequisitesMet } from './course-gate.util';
 
 /** Tolerance for client timer drift when accumulating study time. */
 const STUDY_TIME_SLACK_SECONDS = 5;
@@ -100,8 +100,8 @@ export default class ProgressService {
         throw new NotFoundException('User is not enrolled in this course');
       }
 
-      // Enforce prerequisite required assessments (PRE_COURSE and earlier chapters)
-      await this.assertPrerequisiteAssessments(
+      // Enforce prerequisite required assessments & homework (PRE_COURSE and earlier chapters)
+      await assertCoursePrerequisitesMet(
         tx,
         userId.toString(),
         dto.courseId,
@@ -217,10 +217,15 @@ export default class ProgressService {
     }
 
     const duration = dto.videoDurationSeconds ?? 0;
-    const requiredSeconds =
+    const minReadSeconds = Math.max(0, lesson.minReadMinutes) * 60;
+    const videoRequiredSeconds =
       hasVideo && duration > 0
         ? Math.ceil((duration * lesson.videoCompletionPercent) / 100)
-        : Math.max(0, lesson.minReadMinutes) * 60;
+        : 0;
+    const requiredSeconds =
+      hasVideo && duration > 0
+        ? Math.max(videoRequiredSeconds, minReadSeconds)
+        : minReadSeconds;
 
     if (watchedSeconds < requiredSeconds) {
       throw new BadRequestException({
@@ -230,83 +235,6 @@ export default class ProgressService {
         code: 'LESSON_CONDITIONS_NOT_MET',
         requiredSeconds,
         watchedSeconds,
-      });
-    }
-  }
-
-  private async assertPrerequisiteAssessments(
-    tx: Prisma.TransactionClient,
-    userId: string,
-    courseId: string,
-    lessonOrder: number,
-  ) {
-    const requiredLinks = await tx.courseAssessmentLink.findMany({
-      where: {
-        courseId,
-        requiredForCompletion: true,
-        assessment: { status: 'PUBLISHED' },
-        OR: [
-          { placement: 'PRE_COURSE' },
-          {
-            placement: 'CHAPTER',
-            chapter: { order: { lt: lessonOrder } },
-          },
-        ],
-      },
-      select: { assessmentId: true },
-    });
-    if (requiredLinks.length) {
-      const requiredIds = [...new Set(requiredLinks.map((l) => l.assessmentId))];
-      const passed = await tx.assessmentAttempt.findMany({
-        where: {
-          userId,
-          assessmentId: { in: requiredIds },
-          passed: true,
-        },
-        select: { assessmentId: true },
-      });
-      const passedSet = new Set(passed.map((p) => p.assessmentId));
-      if (requiredIds.some((id) => !passedSet.has(id))) {
-        throw new ForbiddenException({
-          statusCode: 403,
-          error: 'Forbidden',
-          message: 'Required prerequisite assessment must be passed first',
-          code: 'PREREQUISITE_ASSESSMENT_REQUIRED',
-        });
-      }
-    }
-
-    const course = await tx.course.findUnique({
-      where: { id: courseId },
-      select: { homeworkEnabled: true },
-    });
-    if (!course?.homeworkEnabled) return;
-    const prevRequiredHomework = await tx.homeworkAssignment.findMany({
-      where: {
-        courseId,
-        status: 'PUBLISHED',
-        requiredForCompletion: true,
-        lesson: { order: { lt: lessonOrder } },
-      },
-      select: { id: true },
-    });
-    if (!prevRequiredHomework.length) return;
-    const hwIds = prevRequiredHomework.map((hw) => hw.id);
-    const submissions = await tx.homeworkSubmission.findMany({
-      where: {
-        userId,
-        assignmentId: { in: hwIds },
-        currentStatus: { in: ['SUBMITTED', 'APPROVED'] },
-      },
-      select: { assignmentId: true },
-    });
-    const doneSet = new Set(submissions.map((s) => s.assignmentId));
-    if (hwIds.some((id) => !doneSet.has(id))) {
-      throw new ForbiddenException({
-        statusCode: 403,
-        error: 'Forbidden',
-        message: 'Required prerequisite chapter homework must be submitted first',
-        code: 'PREREQUISITE_HOMEWORK_REQUIRED',
       });
     }
   }
@@ -412,17 +340,39 @@ export default class ProgressService {
       throw new NotFoundException('User is not enrolled in this course');
     }
 
-    const lessons = await this.prisma.lesson.findMany({
-      where: { courseId },
-      orderBy: { order: 'asc' },
-    });
+    const [lessons, videoProgress, linkedAssessments] = await Promise.all([
+      this.prisma.lesson.findMany({
+        where: { courseId },
+        orderBy: { order: 'asc' },
+      }),
+      this.prisma.videoProgress.findMany({
+        where: {
+          userId: userId.toString(),
+          courseId,
+        },
+      }),
+      this.prisma.courseAssessmentLink.findMany({
+        where: { courseId, assessment: { status: 'PUBLISHED' } },
+        select: { assessmentId: true },
+      }),
+    ]);
 
-    const videoProgress = await this.prisma.videoProgress.findMany({
-      where: {
-        userId: userId.toString(),
-        courseId,
-      },
-    });
+    const linkedAssessmentIds = [
+      ...new Set(linkedAssessments.map((l) => l.assessmentId)),
+    ];
+    const passedAttempts = linkedAssessmentIds.length
+      ? await this.prisma.assessmentAttempt.findMany({
+          where: {
+            userId: userId.toString(),
+            assessmentId: { in: linkedAssessmentIds },
+            passed: true,
+          },
+          select: { assessmentId: true },
+        })
+      : [];
+    const passedAssessmentIds = [
+      ...new Set(passedAttempts.map((a) => a.assessmentId)),
+    ];
 
     const lessonsWithProgress = lessons.map((lesson) => {
       const progress = videoProgress.find((p) => p.lessonId === lesson.id) || {
@@ -440,6 +390,7 @@ export default class ProgressService {
     return {
       overallProgress: enrollment.progress,
       lessons: lessonsWithProgress,
+      passedAssessmentIds,
     };
   }
 }

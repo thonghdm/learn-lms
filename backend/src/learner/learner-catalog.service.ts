@@ -323,7 +323,7 @@ export class LearnerCatalogService {
     }
 
     const courseIds = program.courses.map((item) => item.course.id);
-    const [enrollments, videoProgress, requiredHomework] =
+    const [enrollments, videoProgress, requiredHomework, requiredAssessmentLinks] =
       userId && courseIds.length > 0
         ? await Promise.all([
             this.db.enrollment.findMany({
@@ -349,8 +349,38 @@ export class LearnerCatalogService {
                 },
               },
             }),
+            this.db.courseAssessmentLink.findMany({
+              where: {
+                courseId: { in: courseIds },
+                requiredForCompletion: true,
+                assessment: { status: 'PUBLISHED' },
+              },
+              select: { courseId: true, assessmentId: true },
+            }),
           ])
-        : [[], [], []];
+        : [[], [], [], []];
+
+    const requiredAssessmentIds = [
+      ...new Set(requiredAssessmentLinks.map((l) => l.assessmentId)),
+    ];
+    const passedAssessments =
+      userId && requiredAssessmentIds.length > 0
+        ? await this.db.assessmentAttempt.findMany({
+            where: {
+              userId,
+              assessmentId: { in: requiredAssessmentIds },
+              passed: true,
+            },
+            select: { assessmentId: true },
+          })
+        : [];
+    const passedAssessmentSet = new Set(
+      passedAssessments.map((a) => a.assessmentId),
+    );
+    const assessmentStatsByCourse = this.groupAssessmentStats(
+      requiredAssessmentLinks,
+      passedAssessmentSet,
+    );
 
     const enrollmentByCourse = new Map(enrollments.map((e) => [e.courseId, e]));
     const completedLessonsByCourse = new Map<string, Set<string>>();
@@ -367,6 +397,7 @@ export class LearnerCatalogService {
       const course = item.course;
       const enrollment = enrollmentByCourse.get(course.id);
       const hwStats = homeworkStatsByCourse.get(course.id);
+      const quizStats = assessmentStatsByCourse.get(course.id);
       const stats = computeCourseProgress({
         lessonIds: course.lessons.map((l) => l.id),
         completedLessonIds:
@@ -374,6 +405,8 @@ export class LearnerCatalogService {
         enrollmentProgress: enrollment?.progress ?? 0,
         requiredHomeworkTotal: hwStats?.total ?? 0,
         requiredHomeworkApproved: hwStats?.approved ?? 0,
+        requiredAssessmentsTotal: quizStats?.total ?? 0,
+        requiredAssessmentsPassed: quizStats?.passed ?? 0,
       });
 
       const locked = Boolean(
@@ -594,7 +627,7 @@ export class LearnerCatalogService {
     ]);
 
     const enrolledCourseIds = enrollments.map((e) => e.courseId);
-    const [videoProgress, requiredHomework] =
+    const [videoProgress, requiredHomework, requiredAssessmentLinks] =
       enrolledCourseIds.length > 0
         ? await Promise.all([
             this.db.videoProgress.findMany({
@@ -620,8 +653,38 @@ export class LearnerCatalogService {
                 },
               },
             }),
+            this.db.courseAssessmentLink.findMany({
+              where: {
+                courseId: { in: enrolledCourseIds },
+                requiredForCompletion: true,
+                assessment: { status: 'PUBLISHED' },
+              },
+              select: { courseId: true, assessmentId: true },
+            }),
           ])
-        : [[], []];
+        : [[], [], []];
+
+    const myRequiredAssessmentIds = [
+      ...new Set(requiredAssessmentLinks.map((l) => l.assessmentId)),
+    ];
+    const myPassedAssessments =
+      myRequiredAssessmentIds.length > 0
+        ? await this.db.assessmentAttempt.findMany({
+            where: {
+              userId,
+              assessmentId: { in: myRequiredAssessmentIds },
+              passed: true,
+            },
+            select: { assessmentId: true },
+          })
+        : [];
+    const myPassedAssessmentSet = new Set(
+      myPassedAssessments.map((a) => a.assessmentId),
+    );
+    const assessmentStatsByCourse = this.groupAssessmentStats(
+      requiredAssessmentLinks,
+      myPassedAssessmentSet,
+    );
 
     const completedByCourse = new Map<string, Set<string>>();
     for (const row of videoProgress) {
@@ -633,6 +696,7 @@ export class LearnerCatalogService {
 
     const courseItems = enrollments.map((enrollment) => {
       const hwStats = homeworkStatsByCourse.get(enrollment.courseId);
+      const quizStats = assessmentStatsByCourse.get(enrollment.courseId);
       const stats = computeCourseProgress({
         lessonIds: enrollment.course.lessons.map((l) => l.id),
         completedLessonIds:
@@ -640,6 +704,8 @@ export class LearnerCatalogService {
         enrollmentProgress: enrollment.progress,
         requiredHomeworkTotal: hwStats?.total ?? 0,
         requiredHomeworkApproved: hwStats?.approved ?? 0,
+        requiredAssessmentsTotal: quizStats?.total ?? 0,
+        requiredAssessmentsPassed: quizStats?.passed ?? 0,
       });
 
       return {
@@ -732,6 +798,27 @@ export class LearnerCatalogService {
       pagination,
       counts,
     };
+  }
+
+  private groupAssessmentStats(
+    links: Array<{ courseId: string; assessmentId: string }>,
+    passedSet: Set<string>,
+  ) {
+    const byCourse = new Map<string, Set<string>>();
+    for (const link of links) {
+      const set = byCourse.get(link.courseId) ?? new Set<string>();
+      set.add(link.assessmentId);
+      byCourse.set(link.courseId, set);
+    }
+    const map = new Map<string, { total: number; passed: number }>();
+    for (const [courseId, ids] of byCourse.entries()) {
+      let passed = 0;
+      for (const id of ids) {
+        if (passedSet.has(id)) passed += 1;
+      }
+      map.set(courseId, { total: ids.size, passed });
+    }
+    return map;
   }
 
   private groupHomeworkStats(
