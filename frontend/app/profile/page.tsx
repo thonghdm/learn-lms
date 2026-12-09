@@ -18,10 +18,12 @@ import { ErrorState } from '@/components/ui/error-state';
 import { LoadingRegion, Skeleton } from '@/components/ui/skeleton';
 import { stripHtmlToText } from '@/lib/html-text';
 import {
+  Bell,
   Mail,
   BookOpen,
   Edit3,
   Save,
+  Volume2,
   X,
   Trophy,
   Calendar,
@@ -31,6 +33,9 @@ import {
 } from 'lucide-react';
 import { MainNav } from '@/components/layout/main-nav';
 import { Footer } from '@/components/layout/footer';
+import { useNotificationRealtime } from '@/components/learner/NotificationRealtimeProvider';
+import { useLocale } from '@/lib/i18n/use-locale';
+import { cn } from '@/lib/utils';
 import { fetchEnrollments, getCourseVideosProgress } from '@/lib/api';
 
 interface Course {
@@ -67,6 +72,9 @@ interface VideoProgress {
 
 export default function ProfilePage() {
   const { data: session, status } = useSession();
+  const { t } = useLocale();
+  const { prefs, updatePrefs, playTestSound } = useNotificationRealtime();
+  const n = t.learningCenter.notifications;
   const [enrollments, setEnrollments] = useState<Enrollment[]>([]);
   const [videoProgress, setVideoProgress] = useState<
     Record<string, VideoProgress[]>
@@ -462,12 +470,45 @@ export default function ProfilePage() {
 
               <Card>
                 <CardHeader>
-                  <CardTitle>Preferences</CardTitle>
+                  <CardTitle className="flex items-center gap-2">
+                    <Bell aria-hidden="true" className="size-5 text-primary" />
+                    {n.prefsTitle}
+                  </CardTitle>
+                  <p className="text-sm text-muted-foreground">{n.prefsDescription}</p>
                 </CardHeader>
                 <CardContent className="space-y-4">
-                  <PreferenceRow title="Email notifications" description="Receive email updates about your courses." />
+                  <NotificationToggleRow
+                    title={n.prefRealtime}
+                    description={n.prefRealtimeHint}
+                    checked={prefs.realtimeEnabled}
+                    onChange={(checked) => updatePrefs({ realtimeEnabled: checked })}
+                  />
                   <Separator />
-                  <PreferenceRow title="Privacy settings" description="Manage your data and privacy preferences." />
+                  <NotificationToggleRow
+                    title={n.prefSound}
+                    description={n.prefSoundHint}
+                    checked={prefs.soundEnabled}
+                    onChange={(checked) => updatePrefs({ soundEnabled: checked })}
+                    extra={
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        onClick={playTestSound}
+                        className="h-8 gap-1.5 text-xs"
+                      >
+                        <Volume2 aria-hidden="true" className="size-3.5" />
+                        {n.testSound}
+                      </Button>
+                    }
+                  />
+                  <Separator />
+                  <NotificationToggleRow
+                    title={n.prefToast}
+                    description={n.prefToastHint}
+                    checked={prefs.toastEnabled}
+                    onChange={(checked) => updatePrefs({ toastEnabled: checked })}
+                  />
                 </CardContent>
               </Card>
             </TabsContent>
@@ -504,14 +545,47 @@ function ProfileStat({
   );
 }
 
-function PreferenceRow({ title, description }: { title: string; description: string }) {
+function NotificationToggleRow({
+  title,
+  description,
+  checked,
+  onChange,
+  extra,
+}: {
+  title: string;
+  description: string;
+  checked: boolean;
+  onChange: (checked: boolean) => void;
+  extra?: React.ReactNode;
+}) {
   return (
     <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-      <div>
-        <h4 className="font-medium">{title}</h4>
-        <p className="text-sm text-muted-foreground">{description}</p>
+      <div className="min-w-0 space-y-0.5">
+        <h4 className="text-sm font-semibold text-foreground">{title}</h4>
+        <p className="text-xs leading-relaxed text-muted-foreground">{description}</p>
       </div>
-      <Badge variant="outline" className="text-muted-foreground">Coming soon</Badge>
+      <div className="flex shrink-0 items-center gap-2.5">
+        {extra}
+        <button
+          type="button"
+          role="switch"
+          aria-checked={checked}
+          aria-label={title}
+          onClick={() => onChange(!checked)}
+          className={cn(
+            'relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full border-2 border-transparent transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+            checked ? 'bg-primary' : 'bg-muted-foreground/30',
+          )}
+        >
+          <span
+            aria-hidden="true"
+            className={cn(
+              'pointer-events-none block size-5 rounded-full bg-white shadow-xs transition-transform',
+              checked ? 'translate-x-5' : 'translate-x-0',
+            )}
+          />
+        </button>
+      </div>
     </div>
   );
 }

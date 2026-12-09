@@ -7,6 +7,7 @@ import { cn } from '@/lib/utils';
 import { MainNav } from '@/components/layout/main-nav';
 import { Footer } from '@/components/layout/footer';
 import { useLocale } from '@/lib/i18n/use-locale';
+import { useNotificationRealtime } from './NotificationRealtimeProvider';
 
 function isTabActive(pathname: string, href: string): boolean {
   if (href === '/dashboard') return pathname === '/dashboard';
@@ -21,8 +22,10 @@ export function LearningCenterShell({
   children: React.ReactNode;
 }) {
   const { t } = useLocale();
+  const { unreadCount: liveUnread } = useNotificationRealtime();
   const pathname = usePathname();
   const d = t.learningCenter;
+  const effectiveUnread = Math.max(unreadNotifications, liveUnread);
 
   const items = [
     { href: '/dashboard', label: d.nav.dashboard, icon: LayoutDashboard },
@@ -30,7 +33,7 @@ export function LearningCenterShell({
     { href: '/dashboard/assessments', label: d.nav.assessments, icon: ClipboardCheck },
     { href: '/dashboard/certificates', label: d.nav.certificates, icon: Award },
     { href: '/courses', label: d.nav.registration, icon: GraduationCap },
-    { href: '/dashboard/notifications', label: d.nav.notifications, icon: Bell, badge: unreadNotifications },
+    { href: '/dashboard/notifications', label: d.nav.notifications, icon: Bell, badge: effectiveUnread },
   ];
 
   return (

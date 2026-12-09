@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useId, useRef, useState } from "react";
 import { useSession, signOut } from "next-auth/react";
-import { ChevronDown, Globe, LogOut, Menu, User, X } from "lucide-react";
+import { Bell, ChevronDown, Globe, LogOut, Menu, User, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -19,9 +19,11 @@ import { cn } from "@/lib/utils";
 
 import { SiteBrand } from "./site-brand";
 import { useLocale } from "@/lib/i18n/use-locale";
+import { useNotificationRealtime } from "@/components/learner/NotificationRealtimeProvider";
 
 export function MainNav() {
   const { locale, setLocale, t } = useLocale();
+  const { unreadCount } = useNotificationRealtime();
   const d = t.learningUi;
   const currentLocaleMeta =
     SUPPORTED_LOCALES.find((item) => item.value === locale) ??
@@ -145,6 +147,25 @@ export function MainNav() {
                 variant="ghost"
                 size="icon"
                 asChild
+                className="relative text-muted-foreground hover:text-foreground"
+              >
+                <Link
+                  href="/dashboard/notifications"
+                  aria-current={isActive("/dashboard/notifications") ? "page" : undefined}
+                  aria-label={t.learningCenter.notifications.title}
+                >
+                  <Bell aria-hidden="true" className="size-4" />
+                  {unreadCount > 0 ? (
+                    <span className="absolute -top-0.5 -right-0.5 flex min-w-[1.125rem] items-center justify-center rounded-full bg-destructive px-1 py-0.5 text-[10px] font-bold leading-none text-destructive-foreground shadow-xs tabular-nums">
+                      {unreadCount > 99 ? "99+" : unreadCount}
+                    </span>
+                  ) : null}
+                </Link>
+              </Button>
+              <Button
+                variant="ghost"
+                size="icon"
+                asChild
                 className="text-muted-foreground hover:text-foreground"
               >
                 <Link
@@ -214,6 +235,26 @@ export function MainNav() {
             </DropdownMenuContent>
           </DropdownMenu>
           <ThemeToggle />
+          {status === "authenticated" ? (
+            <Button
+              variant="ghost"
+              size="icon"
+              asChild
+              className="relative text-muted-foreground hover:text-foreground"
+            >
+              <Link
+                href="/dashboard/notifications"
+                aria-label={t.learningCenter.notifications.title}
+              >
+                <Bell aria-hidden="true" className="size-4" />
+                {unreadCount > 0 ? (
+                  <span className="absolute top-0.5 right-0.5 flex min-w-4 items-center justify-center rounded-full bg-destructive px-1 py-0.5 text-[9px] font-bold leading-none text-destructive-foreground tabular-nums">
+                    {unreadCount > 99 ? "99+" : unreadCount}
+                  </span>
+                ) : null}
+              </Link>
+            </Button>
+          ) : null}
           <Button
             ref={toggleRef}
             variant="ghost"

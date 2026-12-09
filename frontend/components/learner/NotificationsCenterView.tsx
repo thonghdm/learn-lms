@@ -45,12 +45,14 @@ import type {
   LearnerNotificationsResponse,
 } from '@/types/learner-dashboard';
 import { LearningCenterShell } from './LearningCenterShell';
+import { useNotificationRealtime } from './NotificationRealtimeProvider';
 
 type Filter = 'ALL' | 'UNREAD';
 
 export function NotificationsCenterView() {
   const router = useRouter();
   const { status: sessionStatus } = useSession();
+  const { lastEventAt, setUnreadCount } = useNotificationRealtime();
   const { t, intlTag } = useLocale();
   const d = t.learningCenter;
   const n = d.notifications;
@@ -89,18 +91,19 @@ export function NotificationsCenterView() {
         pageSize,
       });
       setData(response);
+      setUnreadCount(response.counts.totalUnread);
     } catch {
       setError(true);
     } finally {
       setLoading(false);
     }
-  }, [filter, debouncedQuery, page, pageSize]);
+  }, [filter, debouncedQuery, page, pageSize, setUnreadCount]);
 
   useEffect(() => {
     if (sessionStatus !== 'authenticated') return;
     const timer = window.setTimeout(() => void load(), 0);
     return () => window.clearTimeout(timer);
-  }, [load, sessionStatus]);
+  }, [load, sessionStatus, lastEventAt]);
 
   const items = data?.items ?? [];
   const pagination = data?.pagination ?? { page: 1, pageSize, total: 0, totalPages: 1 };
@@ -115,13 +118,17 @@ export function NotificationsCenterView() {
         filter === 'UNREAD'
           ? prev.items.filter((item) => item.id !== id)
           : prev.items.map((item) => (item.id === id ? { ...item, readAt } : item));
+      const nextTotalUnread = wasUnread
+        ? Math.max(0, prev.counts.totalUnread - 1)
+        : prev.counts.totalUnread;
+      setUnreadCount(nextTotalUnread);
       return {
         ...prev,
         items: updatedItems,
         counts: {
           all: prev.counts.all,
           unread: wasUnread ? Math.max(0, prev.counts.unread - 1) : prev.counts.unread,
-          totalUnread: wasUnread ? Math.max(0, prev.counts.totalUnread - 1) : prev.counts.totalUnread,
+          totalUnread: nextTotalUnread,
         },
       };
     });

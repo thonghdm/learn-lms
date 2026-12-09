@@ -1,20 +1,20 @@
-import { AuthOptions } from 'next-auth';
-import CredentialsProvider from 'next-auth/providers/credentials';
-import axios from 'axios';
+import { AuthOptions } from "next-auth";
+import CredentialsProvider from "next-auth/providers/credentials";
+import axios from "axios";
 
-const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001';
+const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:3001";
 
 export const authOptions: AuthOptions = {
   providers: [
     CredentialsProvider({
-      name: 'Credentials',
+      name: "Credentials",
       credentials: {
-        username: { label: 'Username', type: 'text' },
-        password: { label: 'Password', type: 'password' },
+        username: { label: "Username", type: "text" },
+        password: { label: "Password", type: "password" },
       },
       async authorize(credentials) {
         if (!credentials?.username || !credentials?.password) {
-          throw new Error('Username and password are required');
+          throw new Error("Username and password are required");
         }
 
         try {
@@ -47,10 +47,12 @@ export const authOptions: AuthOptions = {
             throw new Error(message);
           } else if (axios.isAxiosError(error) && error.request) {
             // The request was made but no response was received
-            throw new Error('No response received from authentication server');
+            throw new Error("No response received from authentication server");
           } else {
             // Something happened in setting up the request
-            throw new Error(error instanceof Error ? error.message : 'Authentication failed');
+            throw new Error(
+              error instanceof Error ? error.message : "Authentication failed",
+            );
           }
         }
       },
@@ -80,14 +82,14 @@ export const authOptions: AuthOptions = {
     },
   },
   pages: {
-    signIn: '/auth/signin',
-    error: '/auth/error',
+    signIn: "/auth/signin",
+    error: "/auth/error",
   },
   session: {
-    strategy: 'jwt',
+    strategy: "jwt",
     maxAge: 30 * 24 * 60 * 60, // 30 days
   },
   secret:
-    process.env.NEXTAUTH_SECRET || 'your-secret-here-replace-in-production',
-  debug: process.env.NODE_ENV === 'development',
+    process.env.NEXTAUTH_SECRET || "your-secret-here-replace-in-production",
+  debug: process.env.NODE_ENV === "development",
 };

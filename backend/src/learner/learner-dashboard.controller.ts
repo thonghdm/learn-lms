@@ -8,6 +8,7 @@ import {
   Query,
   Req,
   Res,
+  Sse,
   StreamableFile,
   UploadedFile,
   UseGuards,
@@ -24,6 +25,7 @@ import {
   type UploadedCertFile,
 } from './learner-certificates.service';
 import { LearnerWorkService } from './learner-work.service';
+import { NotificationRealtimeService } from './notification-realtime.service';
 import { CatalogQueryDto, MyCoursesQueryDto, NotificationsQueryDto } from './learner-catalog.dto';
 import {
   CertificatesQueryDto,
@@ -41,6 +43,7 @@ export class LearnerDashboardController {
     private readonly catalog: LearnerCatalogService,
     private readonly certificates: LearnerCertificatesService,
     private readonly work: LearnerWorkService,
+    private readonly realtime: NotificationRealtimeService,
   ) {}
 
   @UseGuards(OptionalJwtAuthGuard)
@@ -83,6 +86,12 @@ export class LearnerDashboardController {
   @Get('dashboard')
   getDashboard(@Req() request: { user: { id: string } }) {
     return this.dashboard.getDashboard(request.user.id);
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Sse('notifications/stream')
+  streamNotifications(@Req() request: { user: { id: string } }) {
+    return this.realtime.subscribeForUser(request.user.id);
   }
 
   @UseGuards(JwtAuthGuard)

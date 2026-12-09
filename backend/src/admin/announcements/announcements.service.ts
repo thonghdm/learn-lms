@@ -19,6 +19,7 @@ import {
   UpdateAnnouncementDto,
 } from './announcement.dto';
 import { sanitizeAnnouncementHtml } from './sanitize-html';
+import { NotificationRealtimeService } from '../../learner/notification-realtime.service';
 
 const targetsOf = (a: {
   targetOrgUnitIds?: unknown;
@@ -49,6 +50,7 @@ export class AnnouncementsService implements OnModuleInit, OnModuleDestroy {
     private readonly rbac: RbacService,
     private readonly targets: EnrollmentTargetsService,
     private readonly config: ConfigService,
+    private readonly realtime: NotificationRealtimeService,
   ) {}
 
   onModuleInit() {
@@ -406,7 +408,14 @@ export class AnnouncementsService implements OnModuleInit, OnModuleDestroy {
       create: { id: 'default' },
       update: {},
     });
-    if (users.length)
+    if (users.length) {
+      const plainPreview = item.contentHtml
+        .replace(/<[^>]*>/g, ' ')
+        .replace(/&amp;/g, '&')
+        .replace(/&lt;/g, '<')
+        .replace(/&gt;/g, '>')
+        .replace(/\s+/g, ' ')
+        .trim();
       await db.notification.createMany({
         data: users.map((user) => ({
           organizationId: 'default-academic',
@@ -415,11 +424,7 @@ export class AnnouncementsService implements OnModuleInit, OnModuleDestroy {
           kind: 'announcement',
           dedupeKey: 'announcement:' + item.id + ':' + user.id,
           subject: item.title,
-          message: item.contentHtml
-            .replace(/<[^>]*>/g, ' ')
-            .replace(/&amp;/g, '&')
-            .replace(/&lt;/g, '<')
-            .replace(/&gt;/g, '>'),
+          message: plainPreview,
           emailStatus:
             item.sendEmail &&
             settings.announcementPublished &&
@@ -429,6 +434,15 @@ export class AnnouncementsService implements OnModuleInit, OnModuleDestroy {
         })),
         skipDuplicates: true,
       });
+      this.realtime.emitToUsers(
+        users.map((u) => u.id),
+        {
+          kind: 'announcement',
+          subject: item.title,
+          preview: plainPreview.slice(0, 140),
+        },
+      );
+    }
     return db.announcement.update({
       where: { id: item.id },
       data: {

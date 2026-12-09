@@ -32,34 +32,52 @@ p{color:var(--soft);line-height:1.45;text-wrap:pretty}
 `;
 
 const logo = `<svg viewBox="0 0 32 32" fill="none"><rect width="32" height="32" rx="9" fill="#1b6b57"/><g transform="translate(8 8) scale(.667)" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 7v14"/><path d="M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z"/></g></svg>`;
-const uri = (buffer) => `data:image/png;base64,${buffer.toString('base64')}`;
-const box = ({ x, y, w, t = '' }) => `left:${x}px;top:${y}px;width:${w}px;${t ? `transform:${t};` : ''}`;
+const uri = (buffer) => `data:image/png;base64,${buffer.toString("base64")}`;
+const box = ({ x, y, w, t = "" }) =>
+  `left:${x}px;top:${y}px;width:${w}px;${t ? `transform:${t};` : ""}`;
 
-export const brand = (x, y) => `<div class="brand" style="left:${x}px;top:${y}px">${logo}Let's Learn</div>`;
-export const copy = ({ x, y, w, pill, title, text, size = 54, align = 'left' }) =>
+export const brand = (x, y) =>
+  `<div class="brand" style="left:${x}px;top:${y}px">${logo}Let's Learn</div>`;
+export const copy = ({
+  x,
+  y,
+  w,
+  pill,
+  title,
+  text,
+  size = 54,
+  align = "left",
+}) =>
   `<div class="copy" style="left:${x}px;top:${y}px;width:${w}px;text-align:${align}"><span class="pill">${pill}</span><h1 style="font-size:${size}px">${title}</h1><p>${text}</p></div>`;
 export const win = (shot, at, dark = false) =>
-  `<div class="win ${dark ? 'dark' : ''}" style="${box(at)}"><div class="bar"><i></i><i></i><i></i></div><img src="${uri(shot)}"></div>`;
+  `<div class="win ${dark ? "dark" : ""}" style="${box(at)}"><div class="bar"><i></i><i></i><i></i></div><img src="${uri(shot)}"></div>`;
 export const phone = (shot, at, dark = false) =>
-  `<div class="phone" style="${box(at)}--status:${dark ? '#0f1211' : '#f8f8f5'}"><div><img src="${uri(shot)}"></div></div>`;
-export const pop = (shot, at) => `<div class="pop" style="${box(at)}"><img src="${uri(shot)}"></div>`;
+  `<div class="phone" style="${box(at)}--status:${dark ? "#0f1211" : "#f8f8f5"}"><div><img src="${uri(shot)}"></div></div>`;
+export const pop = (shot, at) =>
+  `<div class="pop" style="${box(at)}"><img src="${uri(shot)}"></div>`;
 
 /** Enlarges a captured element in place, anchored to where it sits in an untilted window. */
 export const popFrom = ({ shot, rect }, at, zoom, viewport = 1280) => {
   const scale = at.w / viewport;
   const w = rect.width * scale * zoom;
   const x = at.x + (rect.x + rect.width / 2) * scale - w / 2;
-  return pop(shot, { x: Math.max(16, Math.min(SLIDE.width - w - 16, x)), y: at.y + 34 + rect.y * scale, w });
+  return pop(shot, {
+    x: Math.max(16, Math.min(SLIDE.width - w - 16, x)),
+    y: at.y + 34 + rect.y * scale,
+    w,
+  });
 };
 
 export async function renderSlide(browser, fontFaces, theme, parts, path) {
   const page = await browser.newPage({ viewport: SLIDE, deviceScaleFactor: 2 });
-  await page.setContent(`<style>${fontFaces}${css}</style><div class="slide ${theme}">${parts.join('')}</div>`);
+  await page.setContent(
+    `<style>${fontFaces}${css}</style><div class="slide ${theme}">${parts.join("")}</div>`,
+  );
   await page.evaluate(async () => {
     await document.fonts.ready;
     await Promise.all(Array.from(document.images, (image) => image.decode()));
   });
-  await page.screenshot({ path, type: 'jpeg', quality: 90 });
+  await page.screenshot({ path, type: "jpeg", quality: 90 });
   await page.close();
 }
 
@@ -69,17 +87,31 @@ export async function appFont(page) {
     const out = [];
     for (const sheet of document.styleSheets)
       for (const rule of sheet.cssRules)
-        if (rule instanceof CSSFontFaceRule && /geist/i.test(rule.cssText) && !/mono|fallback/i.test(rule.style.fontFamily || rule.cssText)) {
+        if (
+          rule instanceof CSSFontFaceRule &&
+          /geist/i.test(rule.cssText) &&
+          !/mono|fallback/i.test(rule.style.fontFamily || rule.cssText)
+        ) {
           const url = /url\("?([^")]+)"?\)/.exec(rule.cssText)?.[1];
           if (!url) continue;
-          const bytes = new Uint8Array(await (await fetch(new URL(url, sheet.href || location.href))).arrayBuffer());
-          let binary = '';
+          const bytes = new Uint8Array(
+            await (
+              await fetch(new URL(url, sheet.href || location.href))
+            ).arrayBuffer(),
+          );
+          let binary = "";
           for (const byte of bytes) binary += String.fromCharCode(byte);
-          out.push({ data: btoa(binary), range: /unicode-range:\s*([^;}]+)/i.exec(rule.cssText)?.[1] });
+          out.push({
+            data: btoa(binary),
+            range: /unicode-range:\s*([^;}]+)/i.exec(rule.cssText)?.[1],
+          });
         }
     return out;
   });
   return faces
-    .map((f) => `@font-face{font-family:Geist;font-weight:100 900;src:url(data:font/woff2;base64,${f.data}) format("woff2");${f.range ? `unicode-range:${f.range}` : ''}}`)
-    .join('');
+    .map(
+      (f) =>
+        `@font-face{font-family:Geist;font-weight:100 900;src:url(data:font/woff2;base64,${f.data}) format("woff2");${f.range ? `unicode-range:${f.range}` : ""}}`,
+    )
+    .join("");
 }
