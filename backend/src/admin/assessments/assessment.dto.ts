@@ -103,3 +103,9 @@ export class AssessmentAssignmentDto {
   @IsOptional() @IsDateString() dueAt?: string | null;
   @IsOptional() @IsString() @MaxLength(10000) note?: string | null;
 }
+
+export class GrantAssessmentAttemptsDto {
+  @IsString() @IsNotEmpty() userId: string;
+  @Type(() => Number) @IsInt() @Min(1) @Max(20) additionalAttempts: number;
+  @IsString() @IsNotEmpty() @MaxLength(500) reason: string;
+}

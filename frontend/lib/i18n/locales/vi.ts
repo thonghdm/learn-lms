@@ -743,6 +743,9 @@ export const vi: Messages = {
     videoLabel: "Video",
     minutesShort: (minutes) => `${minutes} phút`,
     lockedSrOnly: "(đã khóa — cần ghi danh để học)",
+    chapterLockedBadge: "Đang khóa",
+    chapterLockedNotice:
+      "Hoàn thành điều kiện tiên quyết ở chương trước để mở khóa",
     noLessonsTitle: "Chưa có bài học nào",
     noLessonsDescription:
       "Giảng viên đang hoàn thiện nội dung khóa học. Vui lòng quay lại sau.",
@@ -1947,6 +1950,7 @@ export const vi: Messages = {
         questions: "Chỉnh sửa câu hỏi",
         links: "Liên kết khóa học",
         assignments: "Phân công nhân viên",
+        attempts: "Lượt làm bài",
       },
       saveRequiredHint:
         "Hãy lưu thiết lập cơ bản để tạo bài kiểm tra trước khi cấu hình mục này.",
@@ -2027,6 +2031,38 @@ export const vi: Messages = {
         heading: (count) => `Phân công hiện tại (${count})`,
         emptyHint: "Chưa có nhân viên được phân công",
         manageButton: "Mở Phân công bài kiểm tra",
+      },
+      attempts: {
+        intro:
+          "Theo dõi lịch sử làm bài của từng học viên và cấp thêm lượt làm bài (vẫn giữ nguyên toàn bộ lịch sử cũ và ghi nhật ký hệ thống).",
+        unlimitedNotice:
+          'Bài kiểm tra này đang bật "Cho phép làm lại", học viên có thể tự làm lại không giới hạn lượt.',
+        searchPlaceholder: "Tìm theo tên, tài khoản hoặc email...",
+        emptyTitle: "Chưa có lượt làm bài nào",
+        emptyDescription:
+          "Khi học viên nộp bài kiểm tra này, lịch sử lượt làm và quyền cấp thêm lượt sẽ hiển thị tại đây.",
+        attemptsCount: (used, max) =>
+          max === null ? `${used} lượt đã nộp` : `${used}/${max} lượt`,
+        extraGrantedBadge: (count) => `+${count} lượt đã cấp`,
+        exhaustedBadge: "Hết lượt",
+        passedBadge: "Đã đạt",
+        inProgressBadge: "Chưa đạt",
+        bestScoreLabel: (percent) => `Cao nhất ${percent}%`,
+        grantButton: "Cấp thêm lượt",
+        grantTitle: (name) => `Cấp thêm lượt cho ${name}`,
+        grantDescription:
+          "Lượt cũ vẫn được giữ nguyên. Hành động này sẽ được ghi nhận vào nhật ký kiểm toán.",
+        grantAmountLabel: "Số lượt cấp thêm",
+        grantReasonLabel: "Lý do cấp thêm lượt",
+        grantReasonPlaceholder:
+          "Ví dụ: Sự cố mạng khi đang làm bài, cần gia hạn cho học viên thi lại...",
+        grantReasonRequired: "Vui lòng nhập lý do cấp thêm lượt.",
+        grantSubmit: "Xác nhận cấp lượt",
+        grantCancel: "Hủy",
+        grantSuccess: (name, count) =>
+          `Đã cấp thêm ${count} lượt làm bài cho ${name}.`,
+        lastGrantNote: (reason) => `Lý do cấp gần nhất: ${reason}`,
+        historyToggle: (count) => `Lịch sử nộp bài (${count})`,
       },
     },
     bank: {
@@ -2500,6 +2536,7 @@ export const vi: Messages = {
       timeLimit: (minutes: number) => `${minutes} phút`,
       attemptsCount: (count: number) => `${count} lượt làm`,
       noRetake: "Không cho làm lại",
+      remainingAttemptsBadge: (count: number) => `Còn ${count} lượt làm lại`,
       available: "Mở từ",
       due: "Hết hạn",
       openCourse: "Vào làm bài",
@@ -2826,6 +2863,23 @@ export const vi: Messages = {
     chapterLockedTitle: "Chương này đang được khóa",
     chapterLockedHint: (lessonTitle: string) =>
       `Bạn cần làm đạt bài kiểm tra bắt buộc ở "${lessonTitle}" trước khi mở khóa chương này.`,
+    chapterLockedReturnedHomeworkHint: (
+      lessonTitle: string,
+      homeworkTitles: string,
+    ) =>
+      `Bài tập bắt buộc "${homeworkTitles}" ở "${lessonTitle}" đã bị giảng viên trả lại (cần nộp lại) nên các chương sau tạm thời bị khóa lại. Hãy quay lại nộp lại bài tập để mở khóa tiếp.`,
+    chapterLockedMissingHomeworkHint: (
+      lessonTitle: string,
+      homeworkTitles: string,
+    ) =>
+      `Bạn cần nộp bài tập bắt buộc "${homeworkTitles}" ở "${lessonTitle}" trước khi mở khóa chương này.`,
+    returnedHomeworkRelockBannerTitle:
+      "Bài tập chương này đã bị trả lại — các chương sau đang tạm khóa",
+    returnedHomeworkRelockBannerHint: (homeworkTitles: string) =>
+      `Giảng viên đã trả lại bài tập bắt buộc (${homeworkTitles}). Vui lòng xem nhận xét và nộp lại để mở khóa lại các chương tiếp theo.`,
+    resubmitHomeworkAction: "Xem & nộp lại bài tập",
+    goToBlockingChapterHomework: "Mở bài tập cần nộp lại",
+    reviewerFeedbackLabel: "Nhận xét của giảng viên",
     preCourseLockedTitle: "Cần đạt bài kiểm tra đầu khóa",
     preCourseLockedHint:
       "Hãy hoàn thành đạt bài kiểm tra đầu khóa bắt buộc bên dưới để mở khóa nội dung khóa học.",

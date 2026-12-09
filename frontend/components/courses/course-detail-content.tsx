@@ -26,7 +26,11 @@ import { Spinner } from "@/components/ui/spinner";
 import { EmptyState } from "@/components/ui/empty-state";
 import { SafeRichText } from "@/components/ui/safe-rich-text";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { enrollInCourse, checkEnrollmentStatus } from "@/lib/api";
+import {
+  enrollInCourse,
+  checkEnrollmentStatus,
+  fetchCourseById,
+} from "@/lib/api";
 import { useLocale } from "@/lib/i18n/use-locale";
 import { CourseCover } from "@/components/courses/course-cover";
 import { CourseHomeworkPanel } from "@/components/courses/CourseHomeworkPanel";
@@ -37,6 +41,7 @@ interface Lesson {
   order: number;
   videoUrl?: string | null;
   hasVideo?: boolean;
+  locked?: boolean;
   content?: string | null;
   minReadMinutes?: number;
 }
@@ -70,12 +75,13 @@ export default function CourseDetailContent({ course }: { course: Course }) {
     "PENDING" | "APPROVED" | "REJECTED" | null
   >(null);
   const [checkingEnrollment, setCheckingEnrollment] = useState(true);
+  const [lessonsData, setLessonsData] = useState<Lesson[]>(course.lessons);
   const { data: session, status } = useSession();
   const router = useRouter();
 
   const lessons = useMemo(
-    () => [...course.lessons].sort((a, b) => a.order - b.order),
-    [course.lessons],
+    () => [...lessonsData].sort((a, b) => a.order - b.order),
+    [lessonsData],
   );
 
   useEffect(() => {
@@ -90,6 +96,15 @@ export default function CourseDetailContent({ course }: { course: Course }) {
         if (cancelled) return;
         setIsEnrolled(result.isEnrolled);
         setRequestStatus(result.requestStatus ?? null);
+        if (result.isEnrolled) {
+          void fetchCourseById(course.id, session.user.accessToken)
+            .then((fresh) => {
+              if (!cancelled && Array.isArray(fresh?.lessons)) {
+                setLessonsData(fresh.lessons);
+              }
+            })
+            .catch(() => {});
+        }
       })
       .catch((error) =>
         console.error("Error checking enrollment status:", error),
@@ -115,6 +130,13 @@ export default function CourseDetailContent({ course }: { course: Course }) {
       } else {
         toast.success(cd.enrollSuccess);
         setIsEnrolled(true);
+        const fresh = await fetchCourseById(
+          course.id,
+          session.user.accessToken,
+        ).catch(() => null);
+        if (Array.isArray(fresh?.lessons)) {
+          setLessonsData(fresh.lessons);
+        }
       }
     } catch (error) {
       console.error("Error enrolling in course:", error);
@@ -136,6 +158,7 @@ export default function CourseDetailContent({ course }: { course: Course }) {
   };
 
   const firstLesson = lessons[0];
+  const continueLesson = lessons.find((lesson) => !lesson.locked) ?? firstLesson;
   const configuredMinutes = lessons.reduce(
     (sum, lesson) => sum + (lesson.minReadMinutes ?? 0),
     0,
@@ -286,14 +309,26 @@ export default function CourseDetailContent({ course }: { course: Course }) {
                 {lessons.length > 0 ? (
                   <ol className="divide-y">
                     {lessons.map((lesson, index) => {
+                      const chapterLocked =
+                        isEnrolled && lesson.locked === true;
                       const body = (
                         <>
                           <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-accent text-xs font-bold tabular-nums text-primary">
                             {index + 1}
                           </span>
                           <span className="min-w-0 flex-1">
-                            <span className="block truncate text-sm font-medium text-foreground">
-                              {lesson.title}
+                            <span className="flex items-center gap-2">
+                              <span className="truncate text-sm font-medium text-foreground">
+                                {lesson.title}
+                              </span>
+                              {chapterLocked ? (
+                                <Badge
+                                  variant="outline"
+                                  className="h-5 shrink-0 px-1.5 text-[10px]"
+                                >
+                                  {cd.chapterLockedBadge}
+                                </Badge>
+                              ) : null}
                             </span>
                             <span className="mt-0.5 flex items-center gap-1.5 text-xs text-muted-foreground">
                               {lesson.hasVideo || lesson.videoUrl ? (
@@ -313,15 +348,34 @@ export default function CourseDetailContent({ course }: { course: Course }) {
                                     : MINUTES_PER_LESSON,
                                 )}
                               </span>
+                              {chapterLocked ? (
+                                <span className="hidden truncate sm:inline">
+                                  · {cd.chapterLockedNotice}
+                                </span>
+                              ) : null}
                             </span>
                           </span>
                           {isEnrolled ? (
-                            <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-accent/80 text-primary transition-colors group-hover:bg-primary group-hover:text-primary-foreground">
-                              <PlayCircle
-                                aria-hidden="true"
-                                className="size-4"
-                              />
-                            </span>
+                            chapterLocked ? (
+                              <>
+                                <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-muted text-muted-foreground">
+                                  <Lock
+                                    aria-hidden="true"
+                                    className="size-4"
+                                  />
+                                </span>
+                                <span className="sr-only">
+                                  {cd.chapterLockedBadge}
+                                </span>
+                              </>
+                            ) : (
+                              <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-accent/80 text-primary transition-colors group-hover:bg-primary group-hover:text-primary-foreground">
+                                <PlayCircle
+                                  aria-hidden="true"
+                                  className="size-4"
+                                />
+                              </span>
+                            )
                           ) : (
                             <>
                               <Lock
@@ -426,14 +480,14 @@ export default function CourseDetailContent({ course }: { course: Course }) {
                 {checkingEnrollment ? (
                   <Skeleton className="h-11 w-full rounded-xl" />
                 ) : isEnrolled ? (
-                  firstLesson ? (
+                  continueLesson ? (
                     <Button
                       size="lg"
                       className="h-11 w-full rounded-xl font-semibold shadow-xs"
                       asChild
                     >
                       <Link
-                        href={`/courses/${course.id}/lessons/${firstLesson.id}`}
+                        href={`/courses/${course.id}/lessons/${continueLesson.id}`}
                       >
                         <PlayCircle aria-hidden="true" className="size-4" />
                         {cd.continueLearning}

@@ -704,6 +704,8 @@ export const zhTW: Messages = {
     videoLabel: "影片",
     minutesShort: (minutes) => `${minutes} 分鐘`,
     lockedSrOnly: "（已鎖定 — 報名後即可學習）",
+    chapterLockedBadge: "已鎖定",
+    chapterLockedNotice: "請先完成前一章節的必要條件以解鎖",
     noLessonsTitle: "尚無課程單元",
     noLessonsDescription: "講師正在準備課程內容，請稍後再回來查看。",
     lessonsSoonHint: "課程單元發布後將顯示於此。",
@@ -1848,6 +1850,7 @@ export const zhTW: Messages = {
         questions: "編輯題目",
         links: "關聯課程",
         assignments: "人員指派",
+        attempts: "作答次數",
       },
       saveRequiredHint: "請先儲存基本設定以建立測驗，再進行此分頁設定。",
       backToBasicButton: "返回基本設定",
@@ -1920,6 +1923,35 @@ export const zhTW: Messages = {
         heading: (count) => `目前指派（${count}）`,
         emptyHint: "尚未指派任何員工",
         manageButton: "前往測驗指派",
+      },
+      attempts: {
+        intro:
+          "檢視各學員作答紀錄並核發額外作答次數（保留所有歷史紀錄並寫入稽核日誌）。",
+        unlimitedNotice:
+          "此測驗已開啟「允許重考」，學員目前已有不限次數的重考權限。",
+        searchPlaceholder: "依姓名、帳號或電子郵件搜尋...",
+        emptyTitle: "尚無作答紀錄",
+        emptyDescription:
+          "當學員提交此測驗後，其作答次數與加發紀錄將顯示於此。",
+        attemptsCount: (used, max) =>
+          max === null ? `已作答 ${used} 次` : `${used}/${max} 次`,
+        extraGrantedBadge: (count) => `已加發 +${count} 次`,
+        exhaustedBadge: "次數已用盡",
+        passedBadge: "已通過",
+        inProgressBadge: "未通過",
+        bestScoreLabel: (percent) => `最高 ${percent}%`,
+        grantButton: "加發作答次數",
+        grantTitle: (name) => `為 ${name} 加發作答次數`,
+        grantDescription: "原有的作答紀錄會完整保留，此操作將記錄於稽核日誌。",
+        grantAmountLabel: "加發次數",
+        grantReasonLabel: "加發原因",
+        grantReasonPlaceholder: "例如：測驗途中網路中斷、經核准補考...",
+        grantReasonRequired: "請輸入加發作答次數的原因。",
+        grantSubmit: "確認加發",
+        grantCancel: "取消",
+        grantSuccess: (name, count) => `已為 ${name} 加發 ${count} 次作答機會。`,
+        lastGrantNote: (reason) => `最近加發原因：${reason}`,
+        historyToggle: (count) => `作答紀錄（${count}）`,
       },
     },
     bank: {
@@ -2368,6 +2400,7 @@ export const zhTW: Messages = {
       timeLimit: (minutes: number) => `${minutes} 分鐘`,
       attemptsCount: (count: number) => `作答 ${count} 次`,
       noRetake: "不可重考",
+      remainingAttemptsBadge: (count: number) => `剩餘 ${count} 次作答機會`,
       available: "開放時間",
       due: "截止時間",
       openCourse: "前往測驗",
@@ -2684,6 +2717,23 @@ export const zhTW: Messages = {
     chapterLockedTitle: "此單元目前為鎖定狀態",
     chapterLockedHint: (lessonTitle: string) =>
       `請先通過「${lessonTitle}」的必過測驗以解鎖此單元。`,
+    chapterLockedReturnedHomeworkHint: (
+      lessonTitle: string,
+      homeworkTitles: string,
+    ) =>
+      `「${lessonTitle}」的必交作業（${homeworkTitles}）已被講師退回補交，因此後續章節已重新鎖定。請返回該章節重新提交作業以解鎖。`,
+    chapterLockedMissingHomeworkHint: (
+      lessonTitle: string,
+      homeworkTitles: string,
+    ) =>
+      `請先提交「${lessonTitle}」的必交作業（${homeworkTitles}）以解鎖此單元。`,
+    returnedHomeworkRelockBannerTitle:
+      "此單元作業已被退回 — 後續章節已暫時鎖定",
+    returnedHomeworkRelockBannerHint: (homeworkTitles: string) =>
+      `必交作業（${homeworkTitles}）已被退回。請查看評語並重新提交，以重新解鎖後續章節。`,
+    resubmitHomeworkAction: "查看並重新提交作業",
+    goToBlockingChapterHomework: "前往補交作業",
+    reviewerFeedbackLabel: "講師評語",
     preCourseLockedTitle: "須先通過課前必過測驗",
     preCourseLockedHint:
       "請先完成並通過下方的課前必過測驗，即可解鎖課程內容。",

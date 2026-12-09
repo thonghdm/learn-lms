@@ -244,7 +244,13 @@ export function AssessmentTakerView({ assessmentId }: AssessmentTakerViewProps) 
                 ) : null}
                 {detail.graded ? <span>· {a.passScore(detail.passScore)}</span> : null}
                 {!detail.allowRetake ? (
-                  <Badge variant='outline'>{a.noRetake}</Badge>
+                  detail.remainingAttempts && detail.remainingAttempts > 0 ? (
+                    <Badge variant='info'>
+                      {a.remainingAttemptsBadge(detail.remainingAttempts)}
+                    </Badge>
+                  ) : (
+                    <Badge variant='outline'>{a.noRetake}</Badge>
+                  )
                 ) : null}
                 {detail.dueAt ? (
                   <span className='inline-flex items-center gap-1 rounded-md bg-muted px-2 py-0.5 font-medium text-foreground/80'>
@@ -301,7 +307,7 @@ export function AssessmentTakerView({ assessmentId }: AssessmentTakerViewProps) 
                 </div>
 
                 <div className='flex flex-wrap items-center gap-2'>
-                  {result.allowRetake ? (
+                  {(result.canRetake ?? result.allowRetake) ? (
                     <Button type='button' variant='default' size='sm' onClick={handleRetake}>
                       <RotateCcw aria-hidden='true' className='size-4' />
                       {a.retakeTest}

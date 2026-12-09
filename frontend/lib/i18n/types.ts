@@ -795,6 +795,8 @@ export interface CourseDetailMessages {
   videoLabel: string;
   minutesShort: (minutes: number) => string;
   lockedSrOnly: string;
+  chapterLockedBadge: string;
+  chapterLockedNotice: string;
   noLessonsTitle: string;
   noLessonsDescription: string;
   lessonsSoonHint: string;
@@ -1713,6 +1715,7 @@ export interface AssessmentsMessages {
       questions: string;
       links: string;
       assignments: string;
+      attempts: string;
     };
     saveRequiredHint: string;
     backToBasicButton: string;
@@ -1783,6 +1786,31 @@ export interface AssessmentsMessages {
       heading: (count: number) => string;
       emptyHint: string;
       manageButton: string;
+    };
+    attempts: {
+      intro: string;
+      unlimitedNotice: string;
+      searchPlaceholder: string;
+      emptyTitle: string;
+      emptyDescription: string;
+      attemptsCount: (used: number, max: number | null) => string;
+      extraGrantedBadge: (count: number) => string;
+      exhaustedBadge: string;
+      passedBadge: string;
+      inProgressBadge: string;
+      bestScoreLabel: (percent: number) => string;
+      grantButton: string;
+      grantTitle: (name: string) => string;
+      grantDescription: string;
+      grantAmountLabel: string;
+      grantReasonLabel: string;
+      grantReasonPlaceholder: string;
+      grantReasonRequired: string;
+      grantSubmit: string;
+      grantCancel: string;
+      grantSuccess: (name: string, count: number) => string;
+      lastGrantNote: (reason: string) => string;
+      historyToggle: (count: number) => string;
     };
   };
   bank: {
@@ -2029,6 +2057,7 @@ export interface AssessmentsMessages {
       questions: string;
       links: string;
       assignments: string;
+      attempts: string;
     };
     saveRequiredHint: string;
     backToBasicButton: string;
@@ -2099,6 +2128,31 @@ export interface AssessmentsMessages {
       heading: (count: number) => string;
       emptyHint: string;
       manageButton: string;
+    };
+    attempts: {
+      intro: string;
+      unlimitedNotice: string;
+      searchPlaceholder: string;
+      emptyTitle: string;
+      emptyDescription: string;
+      attemptsCount: (used: number, max: number | null) => string;
+      extraGrantedBadge: (count: number) => string;
+      exhaustedBadge: string;
+      passedBadge: string;
+      inProgressBadge: string;
+      bestScoreLabel: (percent: number) => string;
+      grantButton: string;
+      grantTitle: (name: string) => string;
+      grantDescription: string;
+      grantAmountLabel: string;
+      grantReasonLabel: string;
+      grantReasonPlaceholder: string;
+      grantReasonRequired: string;
+      grantSubmit: string;
+      grantCancel: string;
+      grantSuccess: (name: string, count: number) => string;
+      lastGrantNote: (reason: string) => string;
+      historyToggle: (count: number) => string;
     };
   };
   bank: {
@@ -2465,6 +2519,19 @@ export interface LearningUiMessages {
   homeworkRequiredToast: string;
   chapterLockedTitle: string;
   chapterLockedHint: (lessonTitle: string) => string;
+  chapterLockedReturnedHomeworkHint: (
+    lessonTitle: string,
+    homeworkTitles: string,
+  ) => string;
+  chapterLockedMissingHomeworkHint: (
+    lessonTitle: string,
+    homeworkTitles: string,
+  ) => string;
+  returnedHomeworkRelockBannerTitle: string;
+  returnedHomeworkRelockBannerHint: (homeworkTitles: string) => string;
+  resubmitHomeworkAction: string;
+  goToBlockingChapterHomework: string;
+  reviewerFeedbackLabel: string;
   preCourseLockedTitle: string;
   preCourseLockedHint: string;
   condChapterRequiredAssessments: (passed: number, total: number) => string;
@@ -2613,6 +2680,7 @@ export interface LearningCenterMessages {
     timeLimit: (minutes: number) => string;
     attemptsCount: (count: number) => string;
     noRetake: string;
+    remainingAttemptsBadge: (count: number) => string;
     available: string;
     due: string;
     openCourse: string;

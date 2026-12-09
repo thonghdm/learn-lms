@@ -5,11 +5,13 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
+import { AuditService } from '../../audit/audit.service';
 import { PrismaService } from '../../prisma/prisma.service';
 import { RbacService } from '../../rbac/rbac.service';
 import {
   academic,
   academicCourse,
+  json,
   pagination,
 } from '../courses/course-builder.helpers';
 import {
@@ -17,6 +19,7 @@ import {
   AssessmentQuestionsDto,
   CourseLinkDto,
   CreateAssessmentDto,
+  GrantAssessmentAttemptsDto,
   UpdateAssessmentDto,
 } from './assessment.dto';
 import { checkPassScore, requireAssessment } from './assessment.helpers';
@@ -37,6 +40,7 @@ export class AssessmentsService {
     private readonly db: PrismaService,
     private readonly rbac: RbacService,
     private readonly assignments: AssessmentAssignmentsService,
+    private readonly audit: AuditService,
   ) {}
   async courseOptions() {
     return this.db.course.findMany({
@@ -266,6 +270,226 @@ export class AssessmentsService {
       });
       if (!deleted.count) throw new NotFoundException('Course link not found');
       return { deleted: true };
+    });
+  }
+
+  async listLearnerAttempts(id: string, search?: string) {
+    const assessment = await requireAssessment(this.db, id);
+    const [attempts, grants] = await Promise.all([
+      this.db.assessmentAttempt.findMany({
+        where: { assessmentId: id },
+        orderBy: [{ submittedAt: 'desc' }, { id: 'desc' }],
+        select: {
+          id: true,
+          userId: true,
+          score: true,
+          maxScore: true,
+          passed: true,
+          submittedAt: true,
+        },
+      }),
+      this.db.assessmentAttemptGrant.findMany({
+        where: { assessmentId: id },
+        select: {
+          userId: true,
+          additionalAttemptsGranted: true,
+          lastReason: true,
+          lastGrantedAt: true,
+        },
+      }),
+    ]);
+
+    const userIds = Array.from(
+      new Set([
+        ...attempts.map((a) => a.userId),
+        ...grants.map((g) => g.userId),
+      ]),
+    );
+    const users = userIds.length
+      ? await this.db.user.findMany({
+          where: { id: { in: userIds } },
+          select: {
+            id: true,
+            username: true,
+            email: true,
+            firstName: true,
+            lastName: true,
+          },
+        })
+      : [];
+    const userMap = new Map(users.map((u) => [u.id, u]));
+    const grantMap = new Map(grants.map((g) => [g.userId, g]));
+    const attemptsByUser = new Map<string, typeof attempts>();
+    for (const attempt of attempts) {
+      const list = attemptsByUser.get(attempt.userId) ?? [];
+      list.push(attempt);
+      attemptsByUser.set(attempt.userId, list);
+    }
+
+    const q = search?.trim().toLowerCase() ?? '';
+    const rows = userIds
+      .map((userId) => {
+        const user = userMap.get(userId);
+        const list = attemptsByUser.get(userId) ?? [];
+        const grant = grantMap.get(userId);
+        const additionalAttemptsGranted = grant?.additionalAttemptsGranted ?? 0;
+        const passed = list.some((a) => a.passed);
+        const maxAttempts = assessment.allowRetake
+          ? null
+          : 1 + additionalAttemptsGranted;
+        const remainingAttempts =
+          maxAttempts !== null ? Math.max(0, maxAttempts - list.length) : null;
+        const exhausted =
+          !assessment.allowRetake &&
+          !passed &&
+          list.length >= 1 + additionalAttemptsGranted;
+        const bestAttempt = list.reduce<(typeof list)[number] | null>(
+          (best, cur) => {
+            const curPct = cur.maxScore > 0 ? cur.score / cur.maxScore : 1;
+            const bestPct =
+              best && best.maxScore > 0 ? best.score / best.maxScore : -1;
+            return !best || curPct > bestPct ? cur : best;
+          },
+          null,
+        );
+        const bestPercent = bestAttempt
+          ? bestAttempt.maxScore > 0
+            ? Math.round((bestAttempt.score / bestAttempt.maxScore) * 1000) / 10
+            : 100
+          : null;
+
+        return {
+          userId,
+          username: user?.username ?? userId,
+          email: user?.email ?? '',
+          firstName: user?.firstName ?? null,
+          lastName: user?.lastName ?? null,
+          attemptCount: list.length,
+          passed,
+          bestScore: bestAttempt?.score ?? null,
+          bestPercent,
+          lastSubmittedAt: list[0]?.submittedAt.toISOString() ?? null,
+          additionalAttemptsGranted,
+          maxAttempts,
+          remainingAttempts,
+          exhausted,
+          lastReason: grant?.lastReason ?? null,
+          lastGrantedAt: grant?.lastGrantedAt?.toISOString() ?? null,
+          attempts: list.map((a) => ({
+            id: a.id,
+            score: a.score,
+            maxScore: a.maxScore,
+            percent:
+              a.maxScore > 0 ? Math.round((a.score / a.maxScore) * 1000) / 10 : 100,
+            passed: a.passed,
+            submittedAt: a.submittedAt.toISOString(),
+          })),
+        };
+      })
+      .filter((row) => {
+        if (!q) return true;
+        const fullName = `${row.firstName ?? ''} ${row.lastName ?? ''}`.trim();
+        return (
+          row.username.toLowerCase().includes(q) ||
+          row.email.toLowerCase().includes(q) ||
+          fullName.toLowerCase().includes(q)
+        );
+      })
+      .sort((a, b) => {
+        if (a.exhausted !== b.exhausted) return a.exhausted ? -1 : 1;
+        return (b.lastSubmittedAt ?? '').localeCompare(a.lastSubmittedAt ?? '');
+      });
+
+    return {
+      assessment: {
+        id: assessment.id,
+        title: assessment.title,
+        allowRetake: assessment.allowRetake,
+        passScore: assessment.passScore,
+        graded: assessment.graded,
+      },
+      items: rows,
+    };
+  }
+
+  async grantAdditionalAttempts(
+    id: string,
+    actorId: string,
+    actorEmail: string | null,
+    dto: GrantAssessmentAttemptsDto,
+  ) {
+    const reason = dto.reason.trim();
+    if (!reason) {
+      throw new BadRequestException('Reason is required');
+    }
+
+    return this.db.$transaction(async (tx) => {
+      const assessment = await requireAssessment(tx, id);
+      const user = await tx.user.findUnique({
+        where: { id: dto.userId },
+        select: { id: true, username: true, email: true },
+      });
+      if (!user) throw new NotFoundException('User not found');
+
+      const now = new Date();
+      const grant = await tx.assessmentAttemptGrant.upsert({
+        where: {
+          assessmentId_userId: { assessmentId: id, userId: dto.userId },
+        },
+        create: {
+          assessmentId: id,
+          userId: dto.userId,
+          additionalAttemptsGranted: dto.additionalAttempts,
+          lastReason: reason,
+          lastGrantedById: actorId,
+          lastGrantedAt: now,
+        },
+        update: {
+          additionalAttemptsGranted: { increment: dto.additionalAttempts },
+          lastReason: reason,
+          lastGrantedById: actorId,
+          lastGrantedAt: now,
+        },
+      });
+
+      const attemptCount = await tx.assessmentAttempt.count({
+        where: { assessmentId: id, userId: dto.userId },
+      });
+
+      await this.audit.recordInTransaction(tx, {
+        actorId,
+        actorEmail,
+        action: 'ASSESSMENT.ADDITIONAL_ATTEMPTS_GRANTED',
+        resourceType: 'AssessmentAttemptGrant',
+        resourceId: grant.id,
+        resourceName: assessment.title,
+        metadataJson: json({
+          assessmentId: id,
+          targetUserId: user.id,
+          targetUsername: user.username,
+          additionalAttemptsAdded: dto.additionalAttempts,
+          totalAdditionalAttemptsGranted: grant.additionalAttemptsGranted,
+          existingAttemptCount: attemptCount,
+          reason,
+        }),
+      });
+
+      const maxAttempts = assessment.allowRetake
+        ? null
+        : 1 + grant.additionalAttemptsGranted;
+
+      return {
+        id: grant.id,
+        assessmentId: id,
+        userId: user.id,
+        additionalAttemptsGranted: grant.additionalAttemptsGranted,
+        attemptCount,
+        maxAttempts,
+        remainingAttempts:
+          maxAttempts !== null ? Math.max(0, maxAttempts - attemptCount) : null,
+        lastReason: grant.lastReason,
+        lastGrantedAt: grant.lastGrantedAt?.toISOString() ?? null,
+      };
     });
   }
 }

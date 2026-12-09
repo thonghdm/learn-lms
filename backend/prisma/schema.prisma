@@ -44,6 +44,8 @@ model User {
   enrollmentRequests EnrollmentRequest[] @relation("RequestedEnrollments")
   reviewedEnrollmentRequests EnrollmentRequest[] @relation("ReviewedEnrollments")
   aiUsageLogs AiUsageLog[]
+  assessmentAttemptGrants AssessmentAttemptGrant[]
+  grantedAssessmentAttempts AssessmentAttemptGrant[] @relation("AssessmentGrantActor")
 }
 
 enum OrgUnitType {
@@ -815,6 +817,7 @@ model Assessment {
   courseLinks CourseAssessmentLink[]
   assignments AssessmentAssignment[]
   attempts AssessmentAttempt[]
+  attemptGrants AssessmentAttemptGrant[]
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
   @@index([status, createdAt])
@@ -870,6 +873,25 @@ model AssessmentAttempt {
   passed Boolean
   submittedAt DateTime @default(now())
   @@index([assessmentId, userId])
+}
+
+model AssessmentAttemptGrant {
+  id                        String     @id @default(uuid())
+  assessmentId              String
+  assessment                Assessment @relation(fields: [assessmentId], references: [id], onDelete: Cascade)
+  userId                    String
+  user                      User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  additionalAttemptsGranted Int        @default(0)
+  lastReason                String?
+  lastGrantedById           String?
+  lastGrantedBy             User?      @relation("AssessmentGrantActor", fields: [lastGrantedById], references: [id], onDelete: SetNull)
+  lastGrantedAt             DateTime?
+  createdAt                 DateTime   @default(now())
+  updatedAt                 DateTime   @updatedAt
+
+  @@unique([assessmentId, userId])
+  @@index([assessmentId])
+  @@index([userId])
 }
 
 enum WatermarkStyle {

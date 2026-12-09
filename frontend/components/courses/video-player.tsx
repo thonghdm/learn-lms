@@ -561,6 +561,24 @@ export default function VideoPlayer({ courseId, lessonId }: VideoPlayerProps) {
           !passedAssessmentIds.has(link.assessmentId),
       )
     : [];
+  const blockingLessonHomework = blockingLesson
+    ? enabledHomeworkItems.filter(
+        (item) =>
+          item.lessonId === blockingLesson.id &&
+          item.requiredForCompletion &&
+          item.submission?.currentStatus !== "SUBMITTED" &&
+          item.submission?.currentStatus !== "APPROVED",
+      )
+    : [];
+  const blockingReturnedHomework = blockingLessonHomework.filter(
+    (item) => item.submission?.currentStatus === "RETURNED",
+  );
+  const currentChapterReturnedHomework = enabledHomeworkItems.filter(
+    (item) =>
+      item.lessonId === currentLesson.id &&
+      item.requiredForCompletion &&
+      item.submission?.currentStatus === "RETURNED",
+  );
   const nextChapterLocked =
     firstBlockingChapterIndex >= 0 && currentIndex >= firstBlockingChapterIndex;
 
@@ -990,20 +1008,60 @@ export default function VideoPlayer({ courseId, lessonId }: VideoPlayerProps) {
                 <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-warning-soft text-warning">
                   <Lock aria-hidden="true" className="size-5" />
                 </span>
-                <div className="space-y-1">
+                <div className="space-y-1.5">
                   <h2 className="text-lg font-bold text-foreground">
                     {d.chapterLockedTitle}
                   </h2>
-                  <p className="text-sm text-muted-foreground">
-                    {d.chapterLockedHint(blockingLesson.title)}
-                  </p>
+                  {blockingReturnedHomework.length > 0 ? (
+                    <p className="text-sm text-muted-foreground">
+                      {d.chapterLockedReturnedHomeworkHint(
+                        blockingLesson.title,
+                        blockingReturnedHomework.map((hw) => hw.title).join(", "),
+                      )}
+                    </p>
+                  ) : blockingLessonHomework.length > 0 &&
+                    blockingLessonQuizzes.length === 0 ? (
+                    <p className="text-sm text-muted-foreground">
+                      {d.chapterLockedMissingHomeworkHint(
+                        blockingLesson.title,
+                        blockingLessonHomework.map((hw) => hw.title).join(", "),
+                      )}
+                    </p>
+                  ) : (
+                    <p className="text-sm text-muted-foreground">
+                      {d.chapterLockedHint(blockingLesson.title)}
+                    </p>
+                  )}
                 </div>
               </div>
+              {blockingReturnedHomework.some(
+                (hw) => hw.submission?.attempts?.[0]?.reviewNote?.trim(),
+              ) ? (
+                <div className="space-y-1.5 rounded-xl border border-warning/30 bg-warning-soft/30 px-4 py-3 text-xs">
+                  <p className="font-semibold text-foreground">
+                    {d.reviewerFeedbackLabel}
+                  </p>
+                  {blockingReturnedHomework.map((hw) => {
+                    const note = hw.submission?.attempts?.[0]?.reviewNote?.trim();
+                    if (!note) return null;
+                    return (
+                      <p key={hw.id} className="text-muted-foreground">
+                        <span className="font-medium text-foreground">
+                          {hw.title}:
+                        </span>{" "}
+                        {note}
+                      </p>
+                    );
+                  })}
+                </div>
+              ) : null}
               <div className="flex flex-wrap items-center gap-2.5">
                 <Button asChild size="sm" variant="outline" className="rounded-lg">
                   <Link href={`/courses/${courseId}/lessons/${blockingLesson.id}`}>
                     <ChevronLeft aria-hidden="true" className="size-4" />
-                    {blockingLesson.title}
+                    {blockingReturnedHomework.length > 0
+                      ? d.goToBlockingChapterHomework
+                      : blockingLesson.title}
                   </Link>
                 </Button>
                 {blockingLessonQuizzes.map((link) => (
@@ -1023,6 +1081,40 @@ export default function VideoPlayer({ courseId, lessonId }: VideoPlayerProps) {
             </section>
           ) : (
             <>
+              {currentChapterReturnedHomework.length > 0 ? (
+                <div
+                  role="alert"
+                  className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-warning/40 bg-warning-soft/35 px-4 py-3.5"
+                >
+                  <div className="flex min-w-0 items-start gap-2.5">
+                    <Lock
+                      aria-hidden="true"
+                      className="mt-0.5 size-4 shrink-0 text-warning"
+                    />
+                    <div className="min-w-0 space-y-0.5 text-xs">
+                      <p className="font-semibold text-foreground">
+                        {d.returnedHomeworkRelockBannerTitle}
+                      </p>
+                      <p className="text-muted-foreground">
+                        {d.returnedHomeworkRelockBannerHint(
+                          currentChapterReturnedHomework
+                            .map((hw) => hw.title)
+                            .join(", "),
+                        )}
+                      </p>
+                    </div>
+                  </div>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={() => setActiveTab("work")}
+                    className="shrink-0 rounded-lg bg-card"
+                  >
+                    {d.resubmitHomeworkAction}
+                  </Button>
+                </div>
+              ) : null}
               {/* Primary Media Stage */}
               {effectiveVideoUrl ? (
                 <LessonMedia

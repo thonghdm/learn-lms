@@ -113,6 +113,9 @@ export interface LearnerDashboard {
     timeLimitMinutes?: number | null;
     attemptCount?: number;
     allowRetake?: boolean;
+    additionalAttemptsGranted?: number;
+    maxAttempts?: number | null;
+    remainingAttempts?: number | null;
     availableFrom: string | null;
     dueAt: string | null;
     bestScore: number | null;
@@ -269,6 +272,9 @@ export interface LearnerAssessmentDetail {
   graded: boolean;
   passScore: number;
   allowRetake: boolean;
+  additionalAttemptsGranted?: number;
+  maxAttempts?: number | null;
+  remainingAttempts?: number | null;
   answerRevealRule: "ALWAYS" | "AFTER_PASS" | "AFTER_PERFECT" | "NEVER";
   timeLimitMinutes: number | null;
   availableFrom: string | null;
@@ -296,6 +302,8 @@ export interface LearnerAssessmentSubmitResult {
   passScore: number;
   graded: boolean;
   allowRetake: boolean;
+  canRetake?: boolean;
+  remainingAttempts?: number | null;
   revealAnswers: boolean;
   submittedAt: string;
   results: Array<{

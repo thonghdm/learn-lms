@@ -741,6 +741,9 @@ export const en: Messages = {
     videoLabel: "Video",
     minutesShort: (minutes) => `${minutes} min`,
     lockedSrOnly: "(locked — enroll to access)",
+    chapterLockedBadge: "Locked",
+    chapterLockedNotice:
+      "Complete the previous chapter's required gate to unlock",
     noLessonsTitle: "No lessons yet",
     noLessonsDescription:
       "The instructor is still preparing this course. Check back soon.",
@@ -1948,6 +1951,7 @@ export const en: Messages = {
         questions: "Questions",
         links: "Course Links",
         assignments: "Assignments",
+        attempts: "Attempts",
       },
       saveRequiredHint:
         "Save Basic Settings to create this assessment before configuring this tab.",
@@ -2029,6 +2033,38 @@ export const en: Messages = {
         heading: (count) => `Current assignments (${count})`,
         emptyHint: "No employees assigned yet",
         manageButton: "Open Assessment Assignments",
+      },
+      attempts: {
+        intro:
+          "Review learner attempt history and grant extra attempts without overwriting existing attempts (all grants are written to the audit log).",
+        unlimitedNotice:
+          '"Allow retakes" is enabled for this assessment, so learners already have unlimited retakes.',
+        searchPlaceholder: "Search by name, username, or email...",
+        emptyTitle: "No attempts yet",
+        emptyDescription:
+          "Once learners submit this assessment, their attempt history and extra-attempt grants will appear here.",
+        attemptsCount: (used, max) =>
+          max === null ? `${used} submitted` : `${used}/${max} attempts`,
+        extraGrantedBadge: (count) => `+${count} granted`,
+        exhaustedBadge: "Exhausted",
+        passedBadge: "Passed",
+        inProgressBadge: "Not passed",
+        bestScoreLabel: (percent) => `Best ${percent}%`,
+        grantButton: "Grant attempts",
+        grantTitle: (name) => `Grant extra attempts to ${name}`,
+        grantDescription:
+          "Previous attempt records are preserved. This action is recorded in the audit log.",
+        grantAmountLabel: "Extra attempts to add",
+        grantReasonLabel: "Reason",
+        grantReasonPlaceholder:
+          "e.g. Network disconnect during attempt, approved retake...",
+        grantReasonRequired: "Please enter a reason for granting extra attempts.",
+        grantSubmit: "Confirm grant",
+        grantCancel: "Cancel",
+        grantSuccess: (name, count) =>
+          `Granted ${count} extra attempt(s) to ${name}.`,
+        lastGrantNote: (reason) => `Last grant reason: ${reason}`,
+        historyToggle: (count) => `Attempt history (${count})`,
       },
     },
     bank: {
@@ -2499,6 +2535,8 @@ export const en: Messages = {
       timeLimit: (minutes: number) => `${minutes} min`,
       attemptsCount: (count: number) => `${count} attempts`,
       noRetake: "No retakes",
+      remainingAttemptsBadge: (count: number) =>
+        `${count} attempt(s) remaining`,
       available: "Opens",
       due: "Due",
       openCourse: "Open test",
@@ -2825,6 +2863,23 @@ export const en: Messages = {
     chapterLockedTitle: "This chapter is locked",
     chapterLockedHint: (lessonTitle: string) =>
       `Pass the required test in "${lessonTitle}" to unlock this chapter.`,
+    chapterLockedReturnedHomeworkHint: (
+      lessonTitle: string,
+      homeworkTitles: string,
+    ) =>
+      `Required homework "${homeworkTitles}" in "${lessonTitle}" was returned by the reviewer, so later chapters have been re-locked. Open that chapter to resubmit.`,
+    chapterLockedMissingHomeworkHint: (
+      lessonTitle: string,
+      homeworkTitles: string,
+    ) =>
+      `Submit the required homework "${homeworkTitles}" in "${lessonTitle}" to unlock this chapter.`,
+    returnedHomeworkRelockBannerTitle:
+      "Homework returned — later chapters are temporarily locked",
+    returnedHomeworkRelockBannerHint: (homeworkTitles: string) =>
+      `Your required homework (${homeworkTitles}) was returned. Review the feedback and resubmit to unlock the next chapters.`,
+    resubmitHomeworkAction: "Review & resubmit homework",
+    goToBlockingChapterHomework: "Go to homework to resubmit",
+    reviewerFeedbackLabel: "Reviewer feedback",
     preCourseLockedTitle: "Pre-course test required",
     preCourseLockedHint:
       "Pass the required pre-course test below to unlock the course lessons.",
