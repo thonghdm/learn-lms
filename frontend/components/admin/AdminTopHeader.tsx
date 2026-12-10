@@ -1,7 +1,6 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
 import {
   Bell,
   ChevronDown,
@@ -24,17 +23,20 @@ import { ThemeToggle } from "@/components/theme/theme-toggle";
 import { useAuth } from "@/hooks/useAuth";
 import { SUPPORTED_LOCALES } from "@/lib/i18n";
 import { useLocale } from "@/lib/i18n/use-locale";
+import type { WorkspaceNavItem } from "@/hooks/useWorkspaceNav";
 import { cn } from "@/lib/utils";
 import { SiteBrand } from "@/components/layout/site-brand";
+import { WorkspaceTabs } from "@/components/layout/WorkspaceTabs";
 
 export function AdminTopHeader({
+  navItems,
   mobileMenuOpen,
   onToggleMobileMenu,
 }: {
+  navItems: WorkspaceNavItem[];
   mobileMenuOpen: boolean;
   onToggleMobileMenu: () => void;
 }) {
-  const pathname = usePathname();
   const { user, logout } = useAuth();
   const { locale, setLocale, t } = useLocale();
   const dict = t.shell;
@@ -43,31 +45,9 @@ export function AdminTopHeader({
     SUPPORTED_LOCALES.find((item) => item.value === locale) ??
     SUPPORTED_LOCALES[0];
 
-  const workspaces = [
-    {
-      key: "learning",
-      href: "/dashboard",
-      label: dict.workspaces.learning,
-      active: false,
-    },
-    {
-      key: "group",
-      href: "/organizations",
-      label: dict.workspaces.group,
-      active: false,
-    },
-    {
-      key: "console",
-      href: "/admin",
-      label: dict.workspaces.console,
-      active: pathname.startsWith("/admin"),
-    },
-  ];
-
   return (
     <header className="sticky top-0 z-40 h-14 border-b bg-card/95 backdrop-blur-md">
       <div className="mx-auto flex h-full max-w-[1440px] items-center justify-between gap-3 px-4 sm:px-6">
-        {/* Left: Mobile toggle + Brand + 3 Workspace tabs */}
         <div className="flex min-w-0 items-center gap-2 sm:gap-4">
           <Button
             type="button"
@@ -94,26 +74,7 @@ export function AdminTopHeader({
             <SiteBrand compact />
           </Link>
 
-          <nav
-            aria-label={t.common.workspacesLabel}
-            className="hidden items-center gap-1 rounded-lg bg-muted/70 p-0.5 md:flex"
-          >
-            {workspaces.map((ws) => (
-              <Link
-                key={ws.key}
-                href={ws.href}
-                aria-current={ws.active ? "page" : undefined}
-                className={cn(
-                  "rounded-md px-3 py-1.5 text-xs font-medium transition-colors",
-                  ws.active
-                    ? "bg-card text-foreground shadow-xs"
-                    : "text-muted-foreground hover:text-foreground",
-                )}
-              >
-                {ws.label}
-              </Link>
-            ))}
-          </nav>
+          <WorkspaceTabs items={navItems} label={t.common.workspacesLabel} />
         </div>
 
         {/* Right: Language switcher + Theme + Bell + User profile badge */}

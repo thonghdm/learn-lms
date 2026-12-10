@@ -7,6 +7,7 @@ import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { ADMIN_NAV_ITEMS } from '@/lib/admin-nav';
 import { useLocale } from '@/lib/i18n/use-locale';
+import type { WorkspaceNavItem } from '@/hooks/useWorkspaceNav';
 import { cn } from '@/lib/utils';
 
 function isNavItemActive(pathname: string, href: string): boolean {
@@ -15,9 +16,11 @@ function isNavItemActive(pathname: string, href: string): boolean {
 }
 
 export function AdminSubNav({
+  navItems,
   mobileMenuOpen,
   onCloseMobileMenu,
 }: {
+  navItems: WorkspaceNavItem[];
   mobileMenuOpen: boolean;
   onCloseMobileMenu: () => void;
 }) {
@@ -105,32 +108,27 @@ export function AdminSubNav({
       <Sheet open={mobileMenuOpen} onOpenChange={open => !open && onCloseMobileMenu()}>
         <SheetContent closeLabel={dict.header.closeMenu} className='max-w-xs'>
           <SheetHeader>
-            <SheetTitle>{dict.workspaces.console}</SheetTitle>
+            <SheetTitle>{t.attendance.admin}</SheetTitle>
           </SheetHeader>
           <div className='flex-1 space-y-5 overflow-y-auto px-4 py-4'>
-            <div className='flex flex-wrap gap-1.5 border-b pb-4'>
-              <Link
-                href='/dashboard'
-                onClick={onCloseMobileMenu}
-                className='rounded-md border px-2.5 py-1 text-xs font-medium text-muted-foreground hover:bg-muted hover:text-foreground'
-              >
-                {dict.workspaces.learning}
-              </Link>
-              <Link
-                href='/organizations'
-                onClick={onCloseMobileMenu}
-                className='rounded-md border px-2.5 py-1 text-xs font-medium text-muted-foreground hover:bg-muted hover:text-foreground'
-              >
-                {dict.workspaces.group}
-              </Link>
-              <Link
-                href='/admin'
-                onClick={onCloseMobileMenu}
-                className='rounded-md bg-accent px-2.5 py-1 text-xs font-medium text-accent-foreground'
-              >
-                {dict.workspaces.console}
-              </Link>
-            </div>
+            <nav aria-label={t.common.workspacesLabel} className='flex flex-wrap gap-1.5 border-b pb-4'>
+              {navItems.map(({ path, name }) => (
+                <Link
+                  key={path}
+                  href={path}
+                  onClick={onCloseMobileMenu}
+                  aria-current={path === '/admin' ? 'page' : undefined}
+                  className={cn(
+                    'rounded-md px-2.5 py-1 text-xs font-medium',
+                    path === '/admin'
+                      ? 'bg-accent text-accent-foreground'
+                      : 'border text-muted-foreground hover:bg-muted hover:text-foreground',
+                  )}
+                >
+                  {name}
+                </Link>
+              ))}
+            </nav>
 
             <nav aria-label={dict.workspaces.console} className='space-y-1'>
               {ADMIN_NAV_ITEMS.map(item => {

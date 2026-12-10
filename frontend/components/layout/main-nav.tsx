@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useId, useRef, useState } from "react";
-import { useSession, signOut } from "next-auth/react";
+import { signOut } from "next-auth/react";
 import { Bell, ChevronDown, Globe, LogOut, Menu, User, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -15,11 +15,11 @@ import {
 import { Skeleton } from "@/components/ui/skeleton";
 import { ThemeToggle } from "@/components/theme/theme-toggle";
 import { SUPPORTED_LOCALES } from "@/lib/i18n";
-import { useSiteSettings } from "@/lib/site-settings-context";
 import { cn } from "@/lib/utils";
-import { fetchTeamNavScope } from "@/lib/team-center";
+import { useWorkspaceNav } from "@/hooks/useWorkspaceNav";
 
 import { SiteBrand } from "./site-brand";
+import { WorkspaceTabs } from "./WorkspaceTabs";
 import { useLocale } from "@/lib/i18n/use-locale";
 import { useNotificationRealtime } from "@/components/learner/NotificationRealtimeProvider";
 
@@ -27,43 +27,11 @@ export function MainNav() {
   const { locale, setLocale, t } = useLocale();
   const { unreadCount } = useNotificationRealtime();
   const d = t.learningUi;
-  const { settings } = useSiteSettings();
   const currentLocaleMeta =
     SUPPORTED_LOCALES.find((item) => item.value === locale) ??
     SUPPORTED_LOCALES[0];
   const pathname = usePathname();
-  const { data: session, status } = useSession();
-  const [teamAccess, setTeamAccess] = useState<{
-    userId: string;
-    hasAccess: boolean;
-    canAccessConsole: boolean;
-    attendanceOnly: boolean;
-  } | null>(null);
-  const userId = session?.user?.id;
-  const token = session?.accessToken;
-  useEffect(() => {
-    if (status !== "authenticated" || !userId || !token) return;
-    let active = true;
-    fetchTeamNavScope(userId, token)
-      .then((scope) => {
-        if (active)
-          setTeamAccess({
-            userId,
-            hasAccess: scope.hasAccess,
-            canAccessConsole: scope.canAccessConsole,
-            attendanceOnly:
-              scope.hasAttendanceAccess &&
-              !scope.hasDashboardAccess &&
-              !scope.hasCertificatesAccess,
-          });
-      })
-      .catch(() => {
-        if (active) setTeamAccess(null);
-      });
-    return () => {
-      active = false;
-    };
-  }, [status, userId, token]);
+  const { navItems, status } = useWorkspaceNav();
   const [openPath, setOpenPath] = useState<string | null>(null);
   const mobileMenuOpen = openPath === pathname;
   const menuId = useId();
@@ -87,27 +55,6 @@ export function MainNav() {
       ? pathname === "/"
       : pathname === path || pathname.startsWith(`${path}/`);
 
-  const navItems = session
-    ? [
-        { name: t.attendance.learningCenter, path: "/dashboard" },
-        ...(settings.showLegacyOrganizationsNav
-          ? [{ name: d.organizations, path: "/organizations" }]
-          : []),
-        ...(status === "authenticated" &&
-        teamAccess?.userId === userId &&
-        teamAccess?.hasAccess
-          ? [
-              {
-                name: teamAccess.attendanceOnly
-                  ? t.attendance.navTitle
-                  : d.teamCenter,
-                path: "/team-center",
-              },
-            ]
-          : []),
-      ]
-    : [];
-
   const linkClass = (active: boolean) =>
     cn(
       "rounded-md px-3 py-2 text-sm font-medium transition-colors",
@@ -119,28 +66,11 @@ export function MainNav() {
   return (
     <header className="sticky top-0 z-50 w-full border-b bg-background/85 backdrop-blur-md supports-[backdrop-filter]:bg-background/70">
       <div className="container-page flex h-16 items-center justify-between gap-4">
-        <div className="flex items-center gap-8">
+        <div className="flex items-center gap-4">
           <Link href="/" className="flex items-center gap-2 rounded-md">
             <SiteBrand />
           </Link>
-          <nav
-            aria-label={d.navMain}
-            className="hidden items-center gap-1 md:flex"
-          >
-            {navItems.map((item) => {
-              const active = isActive(item.path);
-              return (
-                <Link
-                  key={item.path}
-                  href={item.path}
-                  aria-current={active ? "page" : undefined}
-                  className={linkClass(active)}
-                >
-                  {item.name}
-                </Link>
-              );
-            })}
-          </nav>
+          <WorkspaceTabs items={navItems} label={d.navMain} />
         </div>
 
         <div className="hidden items-center gap-2 md:flex">
@@ -184,11 +114,6 @@ export function MainNav() {
             </DropdownMenuContent>
           </DropdownMenu>
           <ThemeToggle />
-          {teamAccess?.userId === userId && teamAccess?.canAccessConsole ? (
-            <Button variant="ghost" size="sm" asChild>
-              <Link href="/admin">{t.attendance.admin}</Link>
-            </Button>
-          ) : null}
           {status === "loading" ? (
             <Skeleton className="h-9 w-40" />
           ) : status === "authenticated" ? (
@@ -290,11 +215,6 @@ export function MainNav() {
             </DropdownMenuContent>
           </DropdownMenu>
           <ThemeToggle />
-          {teamAccess?.userId === userId && teamAccess?.canAccessConsole ? (
-            <Button variant="ghost" size="sm" asChild>
-              <Link href="/admin">{t.attendance.admin}</Link>
-            </Button>
-          ) : null}
           {status === "authenticated" ? (
             <Button
               variant="ghost"

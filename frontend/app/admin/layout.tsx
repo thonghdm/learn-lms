@@ -8,6 +8,7 @@ import { LoadingRegion, Skeleton } from "@/components/ui/skeleton";
 import { useAuth } from "@/hooks/useAuth";
 import { useLocale } from "@/lib/i18n/use-locale";
 import { useAdminResource } from "@/hooks/useAdminResource";
+import { useWorkspaceNav } from "@/hooks/useWorkspaceNav";
 
 export default function AdminLayout({
   children,
@@ -36,6 +37,7 @@ export default function AdminLayout({
   const allowed =
     user?.role === "admin" ||
     Boolean(probeUrl && access.data && !access.error && !access.loading);
+  const { navItems } = useWorkspaceNav(allowed);
   const checkingAccess = isLoading || Boolean(probeUrl && access.loading);
 
   useEffect(() => {
@@ -89,10 +91,12 @@ export default function AdminLayout({
   return (
     <div className="admin-console-theme min-h-screen w-full bg-background text-foreground">
       <AdminTopHeader
+        navItems={navItems}
         mobileMenuOpen={mobileMenuOpen}
         onToggleMobileMenu={() => setMobileMenuOpen((open) => !open)}
       />
       <AdminSubNav
+        navItems={navItems}
         mobileMenuOpen={mobileMenuOpen}
         onCloseMobileMenu={() => setMobileMenuOpen(false)}
       />
