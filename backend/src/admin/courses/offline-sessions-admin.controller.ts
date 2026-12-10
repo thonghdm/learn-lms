@@ -226,4 +226,13 @@ export class OfflineSessionsAdminController {
   ) {
     return this.sessions.roster(courseId, id, dto);
   }
+  @Delete(':sessionId/roster/:userId')
+  @RequirePermission('course', 'update')
+  unassign(
+    @Param('courseId') courseId: string,
+    @Param('sessionId') id: string,
+    @Param('userId') userId: string,
+  ) {
+    return this.sessions.unassign(courseId, id, userId);
+  }
 }

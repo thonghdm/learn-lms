@@ -267,7 +267,11 @@ export class OfflineSessionsService {
         update: { status: 'REGISTERED' },
         create: { sessionId: session.id, userId },
       });
-    return { registeredCount: existing.length + additions.length };
+    return {
+      registeredCount: existing.length + additions.length,
+      addedCount: additions.length,
+      alreadyRegisteredCount: ids.length - additions.length,
+    };
   }
   register(id: string, userId: string) {
     return this.db.$transaction(async (tx) => {
@@ -331,10 +335,37 @@ export class OfflineSessionsService {
             select: { id: true },
           })
         : [];
-      return this.registerIn(tx, session, [
+      const ids = [...new Set([
         ...(dto.userIds ?? []),
         ...users.map((u) => u.id),
-      ]);
+      ])];
+      if (ids.length === 0)
+        throw new BadRequestException(
+          'No active course enrollees were found in the selected learners or units',
+        );
+      return this.registerIn(tx, session, ids);
+    });
+  }
+  /** Remove a registered learner who has not checked in yet. */
+  unassign(courseId: string, id: string, userId: string) {
+    return this.db.$transaction(async (tx) => {
+      const session = await this.access.session(tx, id, true);
+      if (session.courseId !== courseId)
+        throw new NotFoundException('Session not found');
+      if (!['SCHEDULED', 'CHECK_IN_OPEN'].includes(session.status))
+        throw new ConflictException('Registration is closed');
+      const row = await tx.offlineAttendance.findUnique({
+        where: { sessionId_userId: { sessionId: id, userId } },
+      });
+      if (!row || row.status === 'CANCELLED')
+        throw new NotFoundException('Registration not found');
+      if (row.checkedInAt || row.status !== 'REGISTERED')
+        throw new ConflictException('Attendance history cannot be removed');
+      await tx.offlineAttendance.update({
+        where: { id: row.id },
+        data: { status: 'CANCELLED' },
+      });
+      return { removed: true };
     });
   }
 }

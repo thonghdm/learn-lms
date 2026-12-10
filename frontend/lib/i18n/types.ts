@@ -3655,4 +3655,16 @@ export interface OfflineCourseAdminMessages {
   printHint: string;
   printError: string;
   enrolledOnly: string;
+  assignedLearners: (count: number) => string;
+  noAssignedLearners: string;
+  unitEnrolledCount: (name: string, count: number) => string;
+  assignmentResult: (added: number, alreadyRegistered: number) => string;
+  addLearners: string;
+  selectAll: string;
+  clearSelection: string;
+  allAssigned: string;
+  unitRemainingCount: (name: string, count: number) => string;
+  assignSelected: (count: number) => string;
+  removeAssigned: string;
+  removedFromSession: string;
 }

@@ -46,6 +46,22 @@ export const zhTW: Messages = {
     printHint: "請在瀏覽器列印視窗選擇印表機或另存為 PDF。",
     printError: "無法載入完整點名表與簽名，請重試。",
     enrolledOnly: "僅顯示本課程的有效註冊學員。",
+    assignedLearners: (count) => `已指派（${count}）`,
+    noAssignedLearners: "此場次尚未指派學員。",
+    unitEnrolledCount: (name, count) => `${name}（${count} 位已註冊學員）`,
+    assignmentResult: (added, alreadyRegistered) =>
+      alreadyRegistered > 0
+        ? `已新增 ${added} 位學員（${alreadyRegistered} 位先前已指派）。`
+        : `已新增 ${added} 位學員至此場次。`,
+    addLearners: "新增學員",
+    selectAll: "全選",
+    clearSelection: "清除",
+    allAssigned: "所有註冊學員皆已指派至此場次。",
+    unitRemainingCount: (name, count) => `${name} · 尚餘 ${count} 位未指派`,
+    assignSelected: (count) =>
+      count > 0 ? `指派至場次（${count}）` : "指派至場次",
+    removeAssigned: "從場次移除",
+    removedFromSession: "已從場次移除學員。",
   },
   attendance: {
     title: "實體課程出勤",

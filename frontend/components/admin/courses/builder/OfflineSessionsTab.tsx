@@ -3,8 +3,6 @@ import { useEffect, useState } from "react";
 import { useSession } from "next-auth/react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { MultiPicker } from "./BuilderUI";
-import { resolveMultiLang } from "@/components/admin/shared/MultiLangInput";
 import { EnterpriseSelect } from "@/components/admin/shared/EnterpriseUI";
 import { ConfirmActionDialog } from "@/components/admin/shared/ConfirmActionDialog";
 import { useAdminResource } from "@/hooks/useAdminResource";
@@ -21,13 +19,14 @@ import type {
 
 import { OfflineSessionForm } from "./OfflineSessionForm";
 import { OfflineSessionCard } from "./OfflineSessionCard";
+import { OfflineSessionAssignModal } from "./OfflineSessionAssignModal";
 import { AttendanceQrModal } from "@/components/team-center/attendance-qr-modal";
 import { AttendanceSignatureModal } from "@/components/team-center/attendance-signature-modal";
 import { AttendanceRosterModal } from "@/components/team-center/attendance-roster-modal";
 import { AttendanceSheetPreview } from "./AttendanceSheetPreview";
 
 export function OfflineSessionsTab({ courseId }: { courseId: string }) {
-  const { t, locale } = useLocale();
+  const { t } = useLocale();
   const { data: auth } = useSession();
   const d = t.attendance;
   const o = t.offlineCourseAdmin;
@@ -37,8 +36,6 @@ export function OfflineSessionsTab({ courseId }: { courseId: string }) {
   const [editing, setEditing] = useState<OfflineSession | "new" | null>(null);
   const [removing, setRemoving] = useState<OfflineSession | null>(null);
   const [assigning, setAssigning] = useState<OfflineSession | null>(null);
-  const [userIds, setUserIds] = useState<string[]>([]);
-  const [orgUnitIds, setOrgUnitIds] = useState<string[]>([]);
   const options = useAdminResource<SessionOptions>(`${url}/options`);
   const permissions = options.data?.permissions ?? {
     create: auth?.user?.role === "admin",
@@ -81,18 +78,6 @@ export function OfflineSessionsTab({ courseId }: { courseId: string }) {
     if (action === "start-checkin") setModal({ id: s.id, kind: "qr" });
     return true;
   };
-  const userOptions =
-    options.data?.users
-      .filter((u) => u.isEnrolled)
-      .map((u) => ({
-        value: u.id,
-        label: [u.username, u.employeeCode].filter(Boolean).join(" · "),
-      })) ?? [];
-  const unitOptions =
-    options.data?.units.map((u) => ({
-      value: u.id,
-      label: resolveMultiLang(u.nameI18n, locale) || u.code,
-    })) ?? [];
   const save = async (value: SessionInput) => {
     if (
       await run(() =>
@@ -203,55 +188,18 @@ export function OfflineSessionsTab({ courseId }: { courseId: string }) {
         </AttendanceDialog>
       ) : null}
       {assigning ? (
-        <AttendanceDialog
-          title={d.assign}
-          description={assigning.title}
-          onClose={() => {
-            if (!busy) setAssigning(null);
-          }}
-        >
-          <TeamState
-            loading={options.loading}
-            error={options.error}
-            retry={options.reload}
-          >
-            <p className="text-xs text-muted-foreground">{o.enrolledOnly}</p>
-            <MultiPicker
-              label={t.teamCenter.employee}
-              options={userOptions}
-              value={userIds}
-              onChange={setUserIds}
-              disabled={busy}
-            />
-            <MultiPicker
-              label={t.teamCenter.unit}
-              options={unitOptions}
-              value={orgUnitIds}
-              onChange={setOrgUnitIds}
-              disabled={busy}
-            />
-          </TeamState>
-          <Button
-            disabled={busy || (!userIds.length && !orgUnitIds.length)}
-            onClick={async () => {
-              if (
-                await run(() =>
-                  api.post(`${url}/${assigning.id}/roster`, {
-                    userIds,
-                    orgUnitIds,
-                  }),
-                )
-              ) {
-                setAssigning(null);
-                setUserIds([]);
-                setOrgUnitIds([]);
-                resource.reload();
-              }
-            }}
-          >
-            {d.assign}
-          </Button>
-        </AttendanceDialog>
+        <OfflineSessionAssignModal
+          basePath={url}
+          session={assigning}
+          options={options.data ?? { users: [], units: [] }}
+          optionsLoading={options.loading}
+          optionsError={options.error}
+          onRetryOptions={options.reload}
+          busy={busy}
+          run={run}
+          onAssigned={resource.reload}
+          onClose={() => setAssigning(null)}
+        />
       ) : null}
       {selected && modal ? (
         <>

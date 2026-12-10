@@ -53,6 +53,22 @@ export const en: Messages = {
     printError:
       "Could not load the complete sheet and signatures. Please retry.",
     enrolledOnly: "Only active course enrollees are shown.",
+    assignedLearners: (count) => `Assigned (${count})`,
+    noAssignedLearners: "No learners have been assigned to this session.",
+    unitEnrolledCount: (name, count) => `${name} (${count} enrolled)`,
+    assignmentResult: (added, alreadyRegistered) =>
+      alreadyRegistered > 0
+        ? `Assigned ${added} learners (${alreadyRegistered} already assigned).`
+        : `Assigned ${added} learners to session.`,
+    addLearners: "Add learners",
+    selectAll: "Select all",
+    clearSelection: "Clear",
+    allAssigned: "All enrolled learners are already assigned to this session.",
+    unitRemainingCount: (name, count) => `${name} · ${count} unassigned`,
+    assignSelected: (count) =>
+      count > 0 ? `Assign to session (${count})` : "Assign to session",
+    removeAssigned: "Remove from session",
+    removedFromSession: "Removed learner from session.",
   },
   attendance: {
     title: "Classroom attendance",

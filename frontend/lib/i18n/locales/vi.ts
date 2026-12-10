@@ -54,6 +54,22 @@ export const vi: Messages = {
       "Chọn máy in hoặc Lưu dưới dạng PDF trong hộp thoại in của trình duyệt.",
     printError: "Không thể tải đủ bảng điểm danh và chữ ký. Vui lòng thử lại.",
     enrolledOnly: "Chỉ hiển thị học viên đang ghi danh khóa học.",
+    assignedLearners: (count) => `Đã gán (${count})`,
+    noAssignedLearners: "Chưa có học viên nào được gán vào buổi học này.",
+    unitEnrolledCount: (name, count) => `${name} (${count} học viên ghi danh)`,
+    assignmentResult: (added, alreadyRegistered) =>
+      alreadyRegistered > 0
+        ? `Đã gán thêm ${added} học viên (${alreadyRegistered} đã có sẵn).`
+        : `Đã gán thêm ${added} học viên vào buổi học.`,
+    addLearners: "Thêm học viên",
+    selectAll: "Chọn tất cả",
+    clearSelection: "Bỏ chọn",
+    allAssigned: "Tất cả học viên ghi danh đã được gán vào buổi học này.",
+    unitRemainingCount: (name, count) => `${name} · Còn ${count} chưa gán`,
+    assignSelected: (count) =>
+      count > 0 ? `Gán vào buổi học (${count})` : "Gán vào buổi học",
+    removeAssigned: "Gỡ khỏi buổi học",
+    removedFromSession: "Đã gỡ học viên khỏi buổi học.",
   },
   attendance: {
     title: "Điểm danh lớp trực tiếp",
