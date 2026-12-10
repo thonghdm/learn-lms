@@ -1,6 +1,6 @@
 import { AdminLogsService } from './logs/admin-logs.service';
 import { AdminLogsController } from './logs/admin-logs.controller';
-import { ReportDataService } from './overview/report-data.service';
+import { AdminOverviewModule } from './overview/admin-overview.module';
 import { AdminOverviewService } from './overview/admin-overview.service';
 import { AdminOverviewController } from './overview/admin-overview.controller';
 import { AnnouncementsService } from './announcements/announcements.service';
@@ -59,6 +59,7 @@ import { MediaCleanupWorker } from './media/media-cleanup.worker';
 @Module({
   imports: [
     PrismaModule,
+    AdminOverviewModule,
     AuthModule,
     MediaStorageModule,
     MediaFilesModule,
@@ -90,7 +91,6 @@ import { MediaCleanupWorker } from './media/media-cleanup.worker';
   ],
   providers: [
     AdminOverviewService,
-    ReportDataService,
     AdminLogsService,
     SiteSettingsService,
     NotificationSettingsService,
