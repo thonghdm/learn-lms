@@ -3,6 +3,14 @@ import { OrgUnitType, Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 
 export const ACADEMIC_ORGANIZATION_ID = 'default-academic';
+export const activeAcademicMembership = {
+  organizationId: ACADEMIC_ORGANIZATION_ID,
+  active: true,
+} satisfies Prisma.MembershipWhereInput;
+export const activeAcademicUser = {
+  active: true,
+  memberships: { some: activeAcademicMembership },
+} satisfies Prisma.UserWhereInput;
 
 export interface TeamScopeSummary {
   hasAccess: boolean;
@@ -29,7 +37,11 @@ export class TeamScopeService {
 
   getManagedRootUnits(userId: string) {
     return this.db.orgUnit.findMany({
-      where: { managerUserId: userId, active: true },
+      where: {
+        managerUserId: userId,
+        active: true,
+        manager: activeAcademicUser,
+      },
       select: {
         id: true,
         code: true,
@@ -44,9 +56,12 @@ export class TeamScopeService {
   async getManagedOrgUnitIds(userId: string): Promise<string[]> {
     const rows = await this.db.$queryRaw<{ id: string }[]>(Prisma.sql`
       WITH RECURSIVE tree AS (
-        SELECT id, ARRAY[id] AS path, 1 AS depth
-        FROM "OrgUnit"
-        WHERE "managerUserId" = ${userId} AND "active" = TRUE
+        SELECT u.id, ARRAY[u.id] AS path, 1 AS depth
+        FROM "OrgUnit" u
+        JOIN "User" m ON m.id = u."managerUserId" AND m.active
+        JOIN "Membership" a ON a."userId" = m.id
+          AND a."organizationId" = ${ACADEMIC_ORGANIZATION_ID} AND a.active
+        WHERE u."managerUserId" = ${userId} AND u.active
         UNION
         SELECT o.id, tree.path || o.id, tree.depth + 1
         FROM "OrgUnit" o
@@ -68,6 +83,7 @@ export class TeamScopeService {
         this.db.offlineSession.count({
           where: {
             proctorUserId: userId,
+            proctor: activeAcademicUser,
             status: { not: 'CANCELLED' },
             course: { organizationId: ACADEMIC_ORGANIZATION_ID },
           },
@@ -98,11 +114,8 @@ export class TeamScopeService {
     }
     const totalEmployees = await this.db.user.count({
       where: {
-        active: true,
+        ...activeAcademicUser,
         orgUnitId: { in: managedUnitIds },
-        memberships: {
-          some: { organizationId: ACADEMIC_ORGANIZATION_ID, active: true },
-        },
       },
     });
     return {

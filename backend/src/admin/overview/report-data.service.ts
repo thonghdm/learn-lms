@@ -3,6 +3,7 @@ import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
 import { pagination } from '../courses/course-builder.helpers';
 import { csvCell } from '../../organizations/training-policy';
+import { activeAcademicUser } from '../../team-center/team-scope.service';
 import { ReportQueryDto } from './overview.dto';
 import { UnitTreeReportService, UnitTreeRow } from './unit-tree-report.service';
 
@@ -58,7 +59,7 @@ export class ReportDataService {
   private users(q: ReportQueryDto, scope?: ReportScope): Prisma.UserWhereInput {
     const search = q.search?.trim();
     return {
-      ...academicUser,
+      ...(scope?.allowedOrgUnitIds ? activeAcademicUser : academicUser),
       ...(scope?.allowedOrgUnitIds
         ? { AND: [{ orgUnitId: { in: scope.allowedOrgUnitIds } }] }
         : {}),

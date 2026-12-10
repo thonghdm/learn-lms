@@ -155,6 +155,42 @@ async function run() {
     assert.equal(generated.approvalStatus, 'PENDING'); assert.equal(generated.issuedAt, null);
     certs = await ok('mgr_north', 'certificates?source=COURSE&status=PENDING'); assert.ok(certs.items.some(c => c.id === generated.id));
     pass('Certificates: self/cross-scope/query 403, source/search/status, approve/reject/409, autoIssue=false creates visible pending');
+
+    const membership = name => ({
+      organizationId_userId: { organizationId: 'default-academic', userId: f.users[name].id },
+    });
+    await db.membership.update({ where: membership('mgr_north'), data: { active: false } });
+    assert.equal((await ok('mgr_north', 'scope')).hasAccess, false);
+    for (const route of ['filters', 'reports/units', 'reports/repeat-views/export.csv', 'certificates'])
+      assert.equal((await request('mgr_north', route)).status, 403);
+    await db.membership.update({ where: membership('mgr_north'), data: { active: true } });
+
+    await db.user.update({ where: { id: f.users.store_01_1.id }, data: { active: false } });
+    await db.membership.update({ where: membership('store_02_1'), data: { active: false } });
+    assert.equal((await ok('mgr_north', 'reports/repeat-views')).summary.total, 2);
+    assert.equal((await ok('mgr_north', 'reports/satisfaction')).summary.totalResponses, 0);
+    assert.ok(!(await request('mgr_north', 'reports/repeat-views/export.csv')).text.includes('store_01_1'));
+    await db.membership.update({ where: membership('store_01_2'), data: { active: false } });
+    const historical = await ok('mgr_north', 'certificates?search=TC_store_01_2');
+    assert.ok(historical.items.some(c => c.id === generated.id && !c.canReview));
+    assert.equal((await request('mgr_north', `certificates/${generated.id}/approve`, 'POST')).status, 403);
+    assert.equal((await request('mgr_north', `certificates/${generated.id}/preview`)).status, 200);
+    const history = await db.auditLog.findMany({ where: {
+      resourceType: 'Certificate', resourceId: { in: [f.certificates.pending.id, f.certificates.reject.id, generated.id] },
+    } });
+    assert.equal(history.length, 2);
+    assert.deepEqual(sorted(history.map(row => row.action)), ['CERTIFICATE_APPROVE', 'CERTIFICATE_REJECT']);
+    assert.ok(history.every(row => row.actorId === f.users.mgr_north.id &&
+      row.actorEmail === f.users.mgr_north.email && row.metadataJson.previousStatus === 'PENDING'));
+    await db.user.update({ where: { id: f.users.staff_plain.id }, data: { role: 'admin' } });
+    const adminReview = await fetch(`${base}/admin/certificates/approvals/${generated.id}/approve`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${jwt.sign({ sub: f.users.staff_plain.id })}`, 'Content-Type': 'application/json' },
+      body: '{}',
+    });
+    assert.ok(adminReview.ok, `Admin review returned ${adminReview.status}`);
+    assert.equal((await adminReview.json()).approvalStatus, 'APPROVED');
+    pass('Membership revocation, active report population, read-only certificate history, transactional review audit');
     await app.close(); app = null;
     // Preserve prior regression scenarios: cycle defense, fixed query count, admin compatibility,
     // additional report privacy cases and both auto-issue settings.
