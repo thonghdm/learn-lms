@@ -25,13 +25,7 @@ function OrderForm({
   onSaved: () => void;
 }) {
   const { t } = useLocale();
-  const [items, setItems] = useState(() =>
-    [...courses].sort(
-      (a, b) =>
-        a.learnerDisplayOrder - b.learnerDisplayOrder ||
-        a.title.localeCompare(b.title),
-    ),
-  );
+  const [items, setItems] = useState(courses);
   const { busy, run } = useBuilderMutation();
 
   return (
@@ -70,7 +64,7 @@ function OrderForm({
       ) : (
         <p className="text-sm text-muted-foreground">{t.common.admin.empty}</p>
       )}
-      <FormActions busy={busy} />
+      {items.length > 0 ? <FormActions busy={busy} /> : null}
     </form>
   );
 }
@@ -83,7 +77,7 @@ export function LearnerOrderModal({
   onSaved: () => void;
 }) {
   const { t } = useLocale();
-  const resource = useAdminResource<CourseBuilderItem[]>("/admin/courses");
+  const resource = useAdminResource<CourseBuilderItem[]>("/admin/courses?sort=display_order");
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
       <DialogContent

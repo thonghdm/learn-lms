@@ -34,7 +34,7 @@ import type { LearnerCatalogResponse } from '@/types/learner-dashboard';
 
 type TypeFilter = 'all' | 'program' | 'course';
 type EnrollmentFilter = 'all' | 'available' | 'enrolled';
-type SortKey = 'popular' | 'lessons' | 'alphabetical';
+type SortKey = 'display_order' | 'popular' | 'lessons' | 'alphabetical';
 type ViewMode = 'grid' | 'list';
 
 export function RegistrationCenterView() {
@@ -51,7 +51,7 @@ export function RegistrationCenterView() {
   const [debouncedQuery, setDebouncedQuery] = useState('');
   const [typeFilter, setTypeFilter] = useState<TypeFilter>('all');
   const [enrollmentFilter, setEnrollmentFilter] = useState<EnrollmentFilter>('all');
-  const [sortBy, setSortBy] = useState<SortKey>('popular');
+  const [sortBy, setSortBy] = useState<SortKey>('display_order');
   const [viewMode, setViewMode] = useState<ViewMode>('grid');
   const [pageSize, setPageSize] = useState<number>(12);
   const [page, setPage] = useState(1);
@@ -95,6 +95,7 @@ export function RegistrationCenterView() {
 
   const sortOptions = useMemo(
     () => [
+      { value: 'display_order', label: c.sortDisplayOrder },
       { value: 'popular', label: c.sortPopular },
       { value: 'lessons', label: c.sortLessons },
       { value: 'alphabetical', label: c.sortAlpha },

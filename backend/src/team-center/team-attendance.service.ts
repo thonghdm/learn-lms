@@ -35,6 +35,9 @@ export class TeamAttendanceService {
           select: {
             id: true,
             title: true,
+            code: true,
+            learnerDisplayOrder: true,
+            createdAt: true,
             deliveryMode: true,
             organization: { select: { timezone: true } },
           },

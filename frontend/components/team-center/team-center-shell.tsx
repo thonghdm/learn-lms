@@ -1,6 +1,7 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
+import { useSearchParams } from "next/navigation";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { Badge } from "@/components/ui/badge";
 import { useLocale } from "@/lib/i18n/use-locale";
@@ -20,6 +21,8 @@ export function TeamCenterShell({
   pendingCount?: number;
 }) {
   const { t } = useLocale();
+  const params = useSearchParams();
+  const [selectedTab, setSelectedTab] = useState<string>();
   const d = t.teamCenter;
   const tabs = [
     {
@@ -41,6 +44,10 @@ export function TeamCenterShell({
       allowed: scope.hasCertificatesAccess,
     },
   ].filter((tab) => tab.allowed);
+  if (tabs.length === 1 && tabs[0].id === "attendance") {
+    return <main className="container-page py-5 sm:py-6">{attendance}</main>;
+  }
+
   return (
     <main className="container-page space-y-6 py-8">
       <header className="space-y-2">
@@ -49,7 +56,28 @@ export function TeamCenterShell({
           {d.scopeSummary(scope.totalEmployees, scope.totalUnits)}
         </p>
       </header>
-      <Tabs defaultValue={tabs[0]?.id} className="gap-6">
+      <Tabs
+        value={
+          scope.hasAttendanceAccess &&
+          (params.has("attendanceCourse") || params.get("tab") === "attendance")
+            ? "attendance"
+            : (selectedTab ?? tabs[0]?.id ?? "")
+        }
+        onValueChange={(tab) => {
+          setSelectedTab(tab);
+          if (
+            tab !== "attendance" &&
+            (params.has("attendanceCourse") ||
+              params.get("tab") === "attendance")
+          ) {
+            const url = new URL(window.location.href);
+            url.searchParams.delete("attendanceCourse");
+            url.searchParams.delete("tab");
+            window.history.replaceState(null, "", url);
+          }
+        }}
+        className="gap-6"
+      >
         <TabsList
           className="h-auto w-full flex-wrap justify-start sm:w-fit"
           aria-label={d.title}

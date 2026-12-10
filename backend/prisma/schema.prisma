@@ -183,7 +183,7 @@ model Course {
   primaryLanguage String @default("vi")
   certificateTemplateId String?
   surveyTemplateId String?
-  learnerDisplayOrder Int @default(0)
+  learnerDisplayOrder Int @default(2147483647)
   publishedAt DateTime?
   homeworkEnabled Boolean @default(false)
   homeworkPrompt String?

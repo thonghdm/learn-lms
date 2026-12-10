@@ -21,7 +21,13 @@ const session = {
   endsAt: new Date(Date.now() + 3600000).toISOString(),
   proctorUserId: "proctor",
   proctor: { id: "proctor", username: "Instructor" },
-  course: { id: "course", title: "Safety course", deliveryMode: "OFFLINE" },
+  course: {
+    id: "course",
+    title: "Safety course",
+    code: "SAFE-101",
+    learnerDisplayOrder: 1,
+    deliveryMode: "OFFLINE",
+  },
   requireLearnerSignature: true,
   requireCheckOut: true,
   status: "SCHEDULED",
@@ -34,6 +40,27 @@ const session = {
   presentCount: 0,
   absentCount: 0,
   canStartCheckIn: true,
+};
+const nextSession = {
+  ...session,
+  id: "next-session",
+  title: "Follow-up workshop",
+  startsAt: new Date(Date.now() + 172800000).toISOString(),
+  endsAt: new Date(Date.now() + 176400000).toISOString(),
+  canStartCheckIn: false,
+};
+const otherCourseSession = {
+  ...nextSession,
+  id: "other-session",
+  title: session.title,
+  courseId: "other-course",
+  course: {
+    id: "other-course",
+    title: "Đào tạo tại lớp",
+    code: "CLASS-202",
+    learnerDisplayOrder: 0,
+    deliveryMode: "OFFLINE",
+  },
 };
 const member = {
   id: "record",
@@ -132,7 +159,12 @@ async function run() {
           },
         });
       if (p === "/team-center/attendance/sessions")
-        return route.fulfill({ json: [session] });
+        return route.fulfill({
+          json: [session, nextSession, otherCourseSession].map((item) => ({
+            ...item,
+            serverNow: new Date().toISOString(),
+          })),
+        });
       if (p.endsWith("/start-checkin")) {
         session.status = "CHECK_IN_OPEN";
         session.canStartCheckIn = false;
@@ -270,7 +302,15 @@ async function run() {
     };
     await page.goto(base + "/team-center");
     await expect(
-      page.getByRole("tab", { name: "Điểm danh lớp trực tiếp", exact: true }),
+      page.getByRole("heading", {
+        name: "Điểm danh lớp trực tiếp",
+        exact: true,
+        level: 1,
+      }),
+    ).toBeVisible();
+    await expect(page.getByRole("tablist")).toHaveCount(0);
+    await expect(
+      page.getByRole("link", { name: "Điểm danh", exact: true }),
     ).toBeVisible();
     await expect(
       page.getByRole("tab", { name: "Bảng điều khiển nhóm", exact: true }),
@@ -278,6 +318,32 @@ async function run() {
     await expect(
       page.getByRole("link", { name: "Tổ chức", exact: true }),
     ).toHaveCount(0);
+    const courseSearch = page.getByRole("searchbox", {
+      name: "Tìm theo tên hoặc mã khóa học",
+    });
+    await expect(
+      page.getByRole("heading", { name: "Buổi học hôm nay" }),
+    ).toBeVisible();
+    await expect(page.getByRole("link", { name: /SAFE-101/ })).toHaveCount(1);
+    await expect(
+      page.getByRole("link", { name: /SAFE-101|CLASS-202/ }).first(),
+    ).toHaveText(/CLASS-202/);
+    await courseSearch.fill("dao tao");
+    await expect(page.getByRole("link", { name: /SAFE-101/ })).toHaveCount(0);
+    await expect(page.getByRole("link", { name: /CLASS-202/ })).toBeVisible();
+    await courseSearch.fill("SAFE-101");
+    await page.getByRole("link", { name: /SAFE-101/ }).click();
+    await expect(page).toHaveURL(/attendanceCourse=course/);
+    await expect(
+      page.getByRole("heading", { name: "Safety course", exact: true }),
+    ).toBeVisible();
+    await expect(
+      page.getByRole("heading", { name: "Follow-up workshop" }),
+    ).toBeVisible();
+    await page
+      .getByRole("link", { name: "Quay lại danh sách khóa học" })
+      .click();
+    await expect(courseSearch).toHaveValue("SAFE-101");
     await page
       .getByRole("button", { name: "Bắt đầu điểm danh", exact: true })
       .click();
@@ -303,7 +369,9 @@ async function run() {
     await draw();
     await page.getByRole("button", { name: "Lưu", exact: true }).click();
     await expect(page.getByRole("dialog")).toHaveCount(0);
-    await expect(page.getByText("Đã ký", { exact: true })).toBeVisible();
+    await expect(
+      page.locator('[data-slot="badge"]').filter({ hasText: /^Đã ký$/ }),
+    ).toBeVisible();
     await page
       .getByRole("button", { name: "Danh sách điểm danh", exact: true })
       .click();
@@ -347,6 +415,17 @@ async function run() {
       .getByRole("alertdialog")
       .getByRole("button", { name: "Kết thúc điểm danh", exact: true })
       .click();
+    await expect(
+      page.getByText("Bạn không có buổi học cần điểm danh hôm nay."),
+    ).toBeVisible();
+    await page.getByRole("link", { name: /SAFE-101/ }).click();
+    await expect(page).toHaveURL(/attendanceCourse=course/);
+    await page.reload();
+    await expect(
+      page.getByRole("heading", { name: "Safety course", exact: true }),
+    ).toBeVisible();
+    await expect(page.getByText("Đã kết thúc", { exact: true })).toBeHidden();
+    await page.getByText(/Lịch sử buổi học/).click();
     await expect(page.getByText("Đã kết thúc", { exact: true })).toBeVisible();
     await expect(
       page.getByRole("button", { name: "Hiển thị mã QR", exact: true }),
@@ -391,6 +470,9 @@ async function run() {
     const captures = path.join(root, "test-results", "attendance");
     await fs.mkdir(captures, { recursive: true });
     await page.goto(base + "/team-center");
+    await expect(
+      page.getByRole("heading", { name: "Khóa học được phân công" }),
+    ).toBeVisible();
     await page.screenshot({
       path: path.join(captures, "desktop-light.png"),
       fullPage: true,

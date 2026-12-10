@@ -1,4 +1,5 @@
 "use client";
+import { Suspense } from "react";
 import Link from "next/link";
 import { useSession } from "next-auth/react";
 import { MainNav } from "@/components/layout/main-nav";
@@ -39,12 +40,21 @@ export default function TeamCenterPage() {
             />
           </main>
         ) : resource.data?.hasAccess && token ? (
-          <TeamCenterShell
-            scope={resource.data}
-            dashboard={<TeamDashboardPanel token={token} />}
-            attendance={<TeamAttendancePanel />}
-            certificates={<TeamCertificatesPanel token={token} />}
-          />
+          <Suspense>
+            <TeamCenterShell
+              scope={resource.data}
+              dashboard={<TeamDashboardPanel token={token} />}
+              attendance={
+                <TeamAttendancePanel
+                  standalone={
+                    !resource.data.hasDashboardAccess &&
+                    !resource.data.hasCertificatesAccess
+                  }
+                />
+              }
+              certificates={<TeamCertificatesPanel token={token} />}
+            />
+          </Suspense>
         ) : (
           <main className="container-page py-10">
             <TeamState

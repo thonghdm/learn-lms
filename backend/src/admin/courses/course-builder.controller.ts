@@ -45,8 +45,8 @@ export class CourseBuilderController {
     private readonly reviews: CourseReviewService,
     private readonly surveys: CourseSurveyService,
   ) {}
+  // Without a delegated permission, PermissionsGuard requires a system admin.
   @Put('learner-order')
-  @RequirePermission('course', 'update')
   order(@Body() dto: OrderedIdsDto) {
     return this.service.learnerOrder(dto.orderedIds);
   }

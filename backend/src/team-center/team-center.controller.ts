@@ -2,6 +2,7 @@ import { Body, Controller, Get, Header, HttpCode, Param, Post, Query, Req, UseGu
 import { CertificatesAdminService } from '../admin/certificates/certificates-admin.service';
 import { ApprovalsQueryDto, ReviewCertificateDto } from '../admin/certificates/template.dto';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
+import { courseDisplayOrder } from '../courses/course-display-order';
 import {
   filterValue,
   ReportDataService,
@@ -57,7 +58,7 @@ export class TeamCenterController {
           status: 'PUBLISHED',
         },
         select: { id: true, title: true, code: true },
-        orderBy: { title: 'asc' },
+        orderBy: courseDisplayOrder,
       }),
     ]);
     return { units, courses };

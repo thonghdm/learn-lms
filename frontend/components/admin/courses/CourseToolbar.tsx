@@ -54,6 +54,7 @@ export function CourseToolbar({
   ];
 
   const sortOptions: { value: AdminCourseSort; label: string }[] = [
+    { value: 'display_order', label: dict.toolbar.sortOptions.display_order },
     { value: 'updated_desc', label: dict.toolbar.sortOptions.updated_desc },
     { value: 'created_desc', label: dict.toolbar.sortOptions.created_desc },
     { value: 'title_asc', label: dict.toolbar.sortOptions.title_asc },

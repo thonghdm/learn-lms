@@ -71,6 +71,7 @@ async function run() {
     const course = await db.course.create({
       data: {
         title: 'Offline course',
+        code: 'SAFE-101',
         deliveryMode: 'OFFLINE',
         requireAttendanceForCompletion: false,
         certificationEnabled: true,
@@ -146,6 +147,41 @@ async function run() {
         status: 'PUBLISHED',
       },
     });
+    const orderPath = '/admin/courses/learner-order';
+    const orderedIds = [online.id, course.id];
+    assert.equal((await request(proctor, orderPath, 'PUT', { orderedIds })).status, 403);
+    await request(proctor, `/courses/${course.id}`, 'PATCH', { learnerDisplayOrder: 42 });
+    await request(admin, `/courses/${course.id}`, 'PATCH', { learnerDisplayOrder: 42 });
+    assert.notEqual(
+      (await db.course.findUniqueOrThrow({ where: { id: course.id } })).learnerDisplayOrder,
+      42,
+    );
+    const initialCourses = await request(admin, '/admin/courses?paginated=true');
+    assert.deepEqual(initialCourses.data.items.map(({ id }) => id), [course.id, online.id]);
+    assert.equal((await request(admin, orderPath, 'PUT', { orderedIds })).status, 200);
+    const appended = await db.course.create({
+      data: {
+        title: 'A newly created course',
+        price: 0,
+        authorId: admin.id,
+        status: 'PUBLISHED',
+        isPublic: true,
+      },
+    });
+    const expectedOrder = [...orderedIds, appended.id];
+    for (const [route, paginated] of [
+      ['/admin/courses?paginated=true', true],
+      ['/admin/courses', false],
+      ['/courses', false],
+      ['/learner/catalog?type=course', true],
+    ]) {
+      const result = await request(admin, route);
+      assert.equal(result.status, 200);
+      assert.deepEqual((paginated ? result.data.items : result.data).map(({ id }) => id), expectedOrder);
+    }
+    const orderedSessions = await request(proctor, '/team-center/attendance/sessions');
+    assert.equal(orderedSessions.data.find(({ id }) => id === session.id).course.learnerDisplayOrder, 1);
+    console.log('[PASS] Admin-only course ordering, new course append, catalog and attendance order');
     const input = {
       title: 'Admin class',
       startsAt: session.startsAt.toISOString(),
@@ -257,6 +293,12 @@ async function run() {
     assert.equal(reg.filter((r) => r.status === 409).length, 4);
     const learner = learners[reg.findIndex((r) => r.status === 201)];
     const prefix = `/team-center/attendance/sessions/${session.id}`;
+    const assigned = await request(proctor, '/team-center/attendance/sessions');
+    assert.equal(assigned.status, 200);
+    assert.equal(assigned.data.find((item) => item.id === session.id)?.course.code, 'SAFE-101');
+    const unassigned = await request(other, '/team-center/attendance/sessions');
+    assert.equal(unassigned.status, 200);
+    assert.ok(unassigned.data.every((item) => item.courseId !== course.id));
     assert.equal(
       (await request(other, prefix + '/start-checkin', 'POST', {})).status,
       403,

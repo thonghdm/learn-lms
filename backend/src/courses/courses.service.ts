@@ -1,8 +1,9 @@
-import { Injectable } from '@nestjs/common';
+import { BadRequestException, Injectable } from '@nestjs/common';
 import { CourseStatus } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { createLegacyDefaultHomeworkAssignment } from '../homework/homework-default';
 import { getCourseLessonLockChecker } from '../progress/course-gate.util';
+import { courseDisplayOrder } from './course-display-order';
 
 @Injectable()
 export class CoursesService {
@@ -36,6 +37,7 @@ export class CoursesService {
 
   async findAll() {
     return this.prisma.course.findMany({
+      orderBy: courseDisplayOrder,
       where: {
         organizationId: 'default-academic',
         isPublic: true,
@@ -265,6 +267,8 @@ export class CoursesService {
   }
 
   async update(id: string, data: any) {
+    if (data && Object.hasOwn(data, 'learnerDisplayOrder'))
+      throw new BadRequestException('Use the admin course ordering endpoint');
     return this.prisma.course.update({
       where: { id },
       data,

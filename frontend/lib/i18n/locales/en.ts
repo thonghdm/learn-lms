@@ -71,6 +71,20 @@ export const en: Messages = {
     removedFromSession: "Removed learner from session.",
   },
   attendance: {
+    navTitle: "Attendance",
+    today: "Today's sessions",
+    noSessionsToday: "You have no sessions to take attendance for today.",
+    assignedCourses: "Assigned courses",
+    searchCourses: "Search by course name or code",
+    noMatchingCourses: "No matching courses.",
+    courseUnavailable: "You have no assigned sessions for this course.",
+    backToCourses: "Back to courses",
+    sessionCount: (count) => `${count} ${count === 1 ? "session" : "sessions"}`,
+    nextSession: "Next session",
+    latestSession: "Latest session",
+    inProgress: "In progress",
+    upcoming: "Upcoming",
+    pastSessions: "Session history",
     title: "Classroom attendance",
     subtitle:
       "Sessions assigned to you; display the QR code in class for attendance.",
@@ -406,8 +420,8 @@ export const en: Messages = {
     tags: "Course tags",
     allTags: "All tags",
     allLanguages: "All languages",
-    learnerOrder: "Learner order",
-    orderHint: "Drag and drop the ⋮⋮ handle to order courses for learners.",
+    learnerOrder: "Reorder courses",
+    orderHint: "Drag the ⋮⋮ handle to change the display order. New courses appear at the end.",
     manual: "Manual course",
     aiWizard: "AI course wizard",
     aiRoadmap:
@@ -1763,6 +1777,7 @@ export const en: Messages = {
       instructorAll: "All instructors",
       sortLabel: "Sort by",
       sortOptions: {
+        display_order: "Display order",
         updated_desc: "Recently updated",
         created_desc: "Newest created",
         title_asc: "Title A–Z",
@@ -3038,6 +3053,7 @@ export const en: Messages = {
         `Required ${completed}/${total}`,
       electiveProgress: (completed: number, required: number) =>
         `Elective ${completed}/${required}`,
+      sortDisplayOrder: "Display order",
       sortPopular: "Most popular",
       sortLessons: "Most lessons",
       sortAlpha: "Title A–Z",

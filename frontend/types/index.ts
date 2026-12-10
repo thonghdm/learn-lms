@@ -114,6 +114,7 @@ export interface Lesson {
 export type CourseStatus = "DRAFT" | "PUBLISHED" | "ARCHIVED";
 
 export type AdminCourseSort =
+  | "display_order"
   | "updated_desc"
   | "created_desc"
   | "title_asc"

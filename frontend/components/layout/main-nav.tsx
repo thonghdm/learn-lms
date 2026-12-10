@@ -37,6 +37,7 @@ export function MainNav() {
     userId: string;
     hasAccess: boolean;
     canAccessConsole: boolean;
+    attendanceOnly: boolean;
   } | null>(null);
   const userId = session?.user?.id;
   const token = session?.accessToken;
@@ -50,11 +51,14 @@ export function MainNav() {
             userId,
             hasAccess: scope.hasAccess,
             canAccessConsole: scope.canAccessConsole,
+            attendanceOnly:
+              scope.hasAttendanceAccess &&
+              !scope.hasDashboardAccess &&
+              !scope.hasCertificatesAccess,
           });
       })
       .catch(() => {
-        if (active)
-          setTeamAccess({ userId, hasAccess: false, canAccessConsole: false });
+        if (active) setTeamAccess(null);
       });
     return () => {
       active = false;
@@ -92,7 +96,14 @@ export function MainNav() {
         ...(status === "authenticated" &&
         teamAccess?.userId === userId &&
         teamAccess?.hasAccess
-          ? [{ name: d.teamCenter, path: "/team-center" }]
+          ? [
+              {
+                name: teamAccess.attendanceOnly
+                  ? t.attendance.navTitle
+                  : d.teamCenter,
+                path: "/team-center",
+              },
+            ]
           : []),
       ]
     : [];

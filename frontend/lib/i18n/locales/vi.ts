@@ -72,6 +72,20 @@ export const vi: Messages = {
     removedFromSession: "Đã gỡ học viên khỏi buổi học.",
   },
   attendance: {
+    navTitle: "Điểm danh",
+    today: "Buổi học hôm nay",
+    noSessionsToday: "Bạn không có buổi học cần điểm danh hôm nay.",
+    assignedCourses: "Khóa học được phân công",
+    searchCourses: "Tìm theo tên hoặc mã khóa học",
+    noMatchingCourses: "Không tìm thấy khóa học phù hợp.",
+    courseUnavailable: "Khóa học này không có buổi nào được phân công cho bạn.",
+    backToCourses: "Quay lại danh sách khóa học",
+    sessionCount: (count) => `${count} buổi`,
+    nextSession: "Buổi tiếp theo",
+    latestSession: "Buổi gần nhất",
+    inProgress: "Đang diễn ra",
+    upcoming: "Sắp tới",
+    pastSessions: "Lịch sử buổi học",
     title: "Điểm danh lớp trực tiếp",
     subtitle:
       "Các buổi học do bạn phụ trách; mở mã QR tại lớp để học viên điểm danh.",
@@ -407,9 +421,9 @@ export const vi: Messages = {
     tags: "Thẻ khóa học",
     allTags: "Tất cả thẻ",
     allLanguages: "Tất cả ngôn ngữ",
-    learnerOrder: "Thứ tự cho học viên",
+    learnerOrder: "Sắp xếp khóa học",
     orderHint:
-      "Kéo thả biểu tượng ⋮⋮ để sắp xếp thứ tự khóa học hiển thị cho học viên.",
+      "Kéo thả biểu tượng ⋮⋮ để đổi thứ tự hiển thị. Khóa học mới mặc định nằm cuối danh sách.",
     manual: "Tạo khóa học thủ công",
     aiWizard: "Trình tạo khóa học AI",
     aiRoadmap:
@@ -1764,6 +1778,7 @@ export const vi: Messages = {
       instructorAll: "Tất cả giảng viên",
       sortLabel: "Sắp xếp",
       sortOptions: {
+        display_order: "Thứ tự hiển thị",
         updated_desc: "Mới cập nhật",
         created_desc: "Mới tạo",
         title_asc: "Tên A–Z",
@@ -3040,6 +3055,7 @@ export const vi: Messages = {
         `Bắt buộc ${completed}/${total}`,
       electiveProgress: (completed: number, required: number) =>
         `Tự chọn ${completed}/${required}`,
+      sortDisplayOrder: "Thứ tự hiển thị",
       sortPopular: "Phổ biến nhất",
       sortLessons: "Nhiều bài học nhất",
       sortAlpha: "Tên A–Z",

@@ -39,14 +39,20 @@ export const formatSessionDateTime = (
   timeZone = "UTC",
   variant: "short" | "medium" = "short",
 ) => {
+  const localZone =
+    typeof Intl !== "undefined"
+      ? Intl.DateTimeFormat().resolvedOptions().timeZone
+      : undefined;
+  const resolvedZone =
+    !timeZone || timeZone === "UTC" ? localZone || "UTC" : timeZone;
   const options: Intl.DateTimeFormatOptions = {
     year: variant === "medium" ? "numeric" : "2-digit",
     month: variant === "medium" ? "short" : "2-digit",
     day: variant === "medium" ? "numeric" : "2-digit",
     hour: "2-digit",
     minute: "2-digit",
-    timeZone,
-    timeZoneName: "short",
+    timeZone: resolvedZone,
+    timeZoneName: variant === "short" ? "short" : undefined,
   };
   try {
     return new Intl.DateTimeFormat(intlTag, options).format(new Date(value));

@@ -49,6 +49,7 @@ export interface AdminCoursesMessages {
     instructorAll: string;
     sortLabel: string;
     sortOptions: {
+      display_order: string;
       updated_desc: string;
       created_desc: string;
       title_asc: string;
@@ -2916,6 +2917,7 @@ export interface LearningCenterMessages {
     programProgress: (completed: number, total: number) => string;
     requiredProgress: (completed: number, total: number) => string;
     electiveProgress: (completed: number, required: number) => string;
+    sortDisplayOrder: string;
     sortPopular: string;
     sortLessons: string;
     sortAlpha: string;
@@ -3528,6 +3530,20 @@ export interface TeamCenterMessages {
 }
 
 export interface AttendanceMessages {
+  navTitle: string;
+  today: string;
+  noSessionsToday: string;
+  assignedCourses: string;
+  searchCourses: string;
+  noMatchingCourses: string;
+  courseUnavailable: string;
+  backToCourses: string;
+  sessionCount: (count: number) => string;
+  nextSession: string;
+  latestSession: string;
+  inProgress: string;
+  upcoming: string;
+  pastSessions: string;
   title: string;
   subtitle: string;
   classTitle: string;

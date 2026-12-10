@@ -6,6 +6,7 @@ import {
 import { PrismaService } from '../../prisma/prisma.service';
 import { Db, RbacService } from '../../rbac/rbac.service';
 import { serializeAsset } from '../media/media.service';
+import { courseDisplayOrder } from '../../courses/course-display-order';
 import {
   academic,
   academicCourse,
@@ -59,19 +60,31 @@ export class CourseBuilderService {
     };
   }
   learnerOrder(ids: string[]) {
+    if (!ids.length) return { orderedIds: ids };
     return this.rbac.mutate(async (db) => {
-      if (
-        (await db.course.count({
-          where: { id: { in: ids }, organizationId: academic },
-        })) !== ids.length
-      )
+      const courses = await db.course.findMany({
+        where: { organizationId: academic },
+        orderBy: courseDisplayOrder,
+        select: { id: true, learnerDisplayOrder: true },
+      });
+      const requested = new Set(ids);
+      if (courses.filter(({ id }) => requested.has(id)).length !== ids.length)
         throw new NotFoundException('Course not found');
-      for (const [order, id] of ids.entries())
+      const orderedIds = [
+        ...ids,
+        ...courses.filter(({ id }) => !requested.has(id)).map(({ id }) => id),
+      ];
+      const existingOrder = new Map(
+        courses.map(({ id, learnerDisplayOrder }) => [id, learnerDisplayOrder]),
+      );
+      for (const [order, id] of orderedIds.entries()) {
+        if (existingOrder.get(id) === order) continue;
         await db.course.update({
           where: { id },
           data: { learnerDisplayOrder: order },
         });
-      return { orderedIds: ids };
+      }
+      return { orderedIds };
     });
   }
   private async media(db: Db, dto: UpdateChapterDto) {

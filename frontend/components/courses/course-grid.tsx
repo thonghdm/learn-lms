@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useId, useMemo, useState } from "react";
 import { SearchX } from "lucide-react";
 import { fetchCourses } from "@/lib/api";
+import { useLocale } from "@/lib/i18n/use-locale";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ErrorState } from "@/components/ui/error-state";
@@ -15,20 +16,15 @@ import {
   type CourseFilters,
 } from "@/components/courses/filter-sidebar";
 
-const sortOptions = [
-  { value: "popular", label: "Most popular" },
-  { value: "lessons", label: "Most lessons" },
-  { value: "alphabetical", label: "Title A–Z" },
-];
-
 const emptyFilters: CourseFilters = { query: "", lengths: [] };
 
 /** Course catalog: owns data loading, filtering, and sorting. */
 export function CourseGrid() {
+  const { t } = useLocale();
   const [courses, setCourses] = useState<CourseSummary[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState(false);
-  const [sortBy, setSortBy] = useState("popular");
+  const [sortBy, setSortBy] = useState("display_order");
   const [filters, setFilters] = useState<CourseFilters>(emptyFilters);
   const sortId = useId();
 
@@ -94,7 +90,12 @@ export function CourseGrid() {
               className="w-44"
               value={sortBy}
               onValueChange={setSortBy}
-              options={sortOptions}
+              options={[
+                { value: "display_order", label: t.courses.toolbar.sortOptions.display_order },
+                { value: "popular", label: t.learningCenter.catalog.sortPopular },
+                { value: "lessons", label: t.learningCenter.catalog.sortLessons },
+                { value: "alphabetical", label: t.learningCenter.catalog.sortAlpha },
+              ]}
             />
           </div>
         </div>

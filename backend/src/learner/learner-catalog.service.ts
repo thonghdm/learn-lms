@@ -9,6 +9,7 @@ import {
   EnrollmentRequestStatus,
 } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
+import { courseDisplayOrder } from '../courses/course-display-order';
 import { paginateArray, type PaginationQuery } from '../common/pagination';
 import {
   computeCourseProgress,
@@ -21,7 +22,7 @@ export interface CatalogQuery extends PaginationQuery {
   type?: 'all' | 'program' | 'course';
   enrollment?: 'all' | 'enrolled' | 'available';
   q?: string;
-  sort?: 'popular' | 'lessons' | 'alphabetical';
+  sort?: 'display_order' | 'popular' | 'lessons' | 'alphabetical';
 }
 
 export interface MyCoursesQuery extends PaginationQuery {
@@ -57,10 +58,7 @@ export class LearnerCatalogService {
       (query.enrollment === 'enrolled' || query.enrollment === 'available')
         ? query.enrollment
         : 'all';
-    const sort =
-      query.sort === 'lessons' || query.sort === 'alphabetical'
-        ? query.sort
-        : 'popular';
+    const sort = query.sort ?? 'display_order';
     const q = (query.q ?? '').trim().toLowerCase();
 
     const [programs, courses, enrollments, enrollmentRequests] =
@@ -103,6 +101,7 @@ export class LearnerCatalogService {
           },
         }),
         this.db.course.findMany({
+          orderBy: courseDisplayOrder,
           where: {
             organizationId: ACADEMIC_ORGANIZATION_ID,
             isPublic: true,
@@ -257,12 +256,11 @@ export class LearnerCatalogService {
       if (sort === 'alphabetical') return a.title.localeCompare(b.title);
       if (sort === 'lessons')
         return b.lessonCount - a.lessonCount || a.title.localeCompare(b.title);
-      // default 'popular': programs first when type==='all', then by enrollmentCount
       if (type === 'all' && a.kind !== b.kind)
         return a.kind === 'program' ? -1 : 1;
-      return (
-        b.enrollmentCount - a.enrollmentCount || a.title.localeCompare(b.title)
-      );
+      if (sort === 'popular')
+        return b.enrollmentCount - a.enrollmentCount || a.title.localeCompare(b.title);
+      return 0;
     });
 
     const { items, pagination } = paginateArray(filtered, query, {
@@ -586,7 +584,7 @@ export class LearnerCatalogService {
             status: CourseStatus.PUBLISHED,
           },
         },
-        orderBy: { createdAt: 'desc' },
+        orderBy: courseDisplayOrder.map((order) => ({ course: order })),
         select: {
           courseId: true,
           progress: true,

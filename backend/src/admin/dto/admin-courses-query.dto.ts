@@ -17,6 +17,7 @@ import {
 } from 'class-validator';
 
 export const ADMIN_COURSE_SORTS = [
+  'display_order',
   'updated_desc',
   'created_desc',
   'title_asc',

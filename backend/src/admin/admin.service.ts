@@ -15,6 +15,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { createLegacyDefaultHomeworkAssignment } from '../homework/homework-default';
 import { CreateCourseDto } from '../courses/dto/create-course.dto';
 import { UpdateCourseDto } from '../courses/dto/update-course.dto';
+import { courseDisplayOrder } from '../courses/course-display-order';
 import { CreateLessonDto } from '../lessons/dto/create-lesson.dto';
 import {
   AdminCourseSort,
@@ -72,8 +73,9 @@ function resolveCourseOrderBy(
     case 'title_desc':
       return [{ title: 'desc' }, { updatedAt: 'desc' }];
     case 'updated_desc':
-    default:
       return [{ updatedAt: 'desc' }, { createdAt: 'desc' }];
+    default:
+      return courseDisplayOrder;
   }
 }
 
