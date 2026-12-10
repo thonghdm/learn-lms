@@ -1,4 +1,3 @@
-import { offlineAttendanceStates } from './offline-progress';
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { paginateArray, type PaginationQuery } from '../common/pagination';
@@ -133,11 +132,6 @@ export class LearnerDashboardService {
     if (!learner) throw new NotFoundException('Learner not found');
 
     const courseIds = enrollments.map((enrollment) => enrollment.courseId);
-    const attendance = await offlineAttendanceStates(
-      this.db,
-      [userId],
-      courseIds,
-    );
     const [
       videoProgress,
       rules,
@@ -411,7 +405,6 @@ export class LearnerDashboardService {
         hw?.approved ?? 0,
         reqQuizIds?.size ?? 0,
         reqQuizPassed,
-        attendance.get(`${userId}:${courseId}`),
       );
       statsByCourse.set(courseId, stats);
       return stats;
@@ -651,13 +644,11 @@ export class LearnerDashboardService {
     requiredHomeworkApproved = 0,
     requiredAssessmentsTotal = 0,
     requiredAssessmentsPassed = 0,
-    attendanceCompleted?: boolean,
   ): CourseStats {
     const completedIds = new Set(
       rows.filter((row) => row.completed).map((row) => row.lessonId),
     );
     const result = computeCourseProgress({
-      attendanceCompleted,
       lessonIds: course?.lessons.map((l) => l.id) ?? [],
       completedLessonIds: completedIds,
       enrollmentProgress,

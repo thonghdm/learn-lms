@@ -20,6 +20,7 @@ import { AttendanceTokenDto } from '../attendance/attendance.dto';
 import { LearnerAttendanceService } from './learner-attendance.service';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { OfflineSessionsService } from '../attendance/offline-sessions.service';
+import { extractClientIp } from '../audit/audit.service';
 
 @Controller('learner')
 @UseGuards(JwtAuthGuard)
@@ -31,10 +32,20 @@ export class LearnerAttendanceController {
   @Get('attendance/resolve')
   @Header('Cache-Control', 'no-store')
   resolve(
-    @Req() req: { user: { id: string } },
+    @Req() req: {
+      user: { id: string };
+      headers: Record<string, string | string[] | undefined>;
+      ip?: string;
+      socket?: { remoteAddress?: string };
+      url: string;
+    },
     @Query() dto: AttendanceTokenDto,
   ) {
-    return this.attendance.resolve(req.user.id, dto.token);
+    return this.attendance.resolve(req.user.id, dto.token, {
+      ipAddress: extractClientIp(req),
+      userAgent: req.headers['user-agent'],
+      path: '/learner/attendance/resolve',
+    });
   }
   @Post('attendance/submit')
   @UseFilters(SignatureSizeFilter)

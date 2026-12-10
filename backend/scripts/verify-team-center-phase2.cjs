@@ -72,7 +72,7 @@ async function run() {
       data: {
         title: 'Offline course',
         deliveryMode: 'OFFLINE',
-        requireAttendanceForCompletion: true,
+        requireAttendanceForCompletion: false,
         certificationEnabled: true,
         price: 0,
         authorId: proctor.id,
@@ -96,6 +96,9 @@ async function run() {
         endsAt: new Date(Date.now() + 3600000),
         capacity: 1,
       },
+    });
+    const completionLesson = await db.lesson.create({
+      data: { courseId: course.id, title: 'Required lesson', order: 1 },
     });
     for (const learner of learners)
       await db.enrollment.create({
@@ -342,6 +345,12 @@ async function run() {
       ).status,
       400,
     );
+    assert.equal(
+      await db.auditLog.count({
+        where: { action: 'ATTENDANCE_QR_SCAN', resourceId: session.id },
+      }),
+      3,
+    );
     const png = Buffer.from(
       'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jYxoAAAAASUVORK5CYII=',
       'base64',
@@ -473,6 +482,22 @@ async function run() {
     console.log(
       '[PASS] Capacity race (1/5), hours, assigned proctor, QR phase/signature/expiry, PNG storage/stream/limits, idempotence, checkout prerequisite, absent on close',
     );
+    await db.videoProgress.create({
+      data: {
+        userId: learner.id,
+        courseId: course.id,
+        lessonId: completionLesson.id,
+        completed: true,
+      },
+    });
+    const learnerEnrollment = await db.enrollment.findUniqueOrThrow({
+      where: { userId_courseId: { userId: learner.id, courseId: course.id } },
+    });
+    await db.$transaction((tx) =>
+      app
+        .get(dist('progress/course-completion.service').CourseCompletionService)
+        .reconcileEnrollment(tx, learnerEnrollment.id),
+    );
     const candidate = await db.certificate.findFirst({
       where: { userId: learner.id, courseId: course.id },
     });
@@ -487,7 +512,7 @@ async function run() {
           },
         })
       ).progress,
-      100,
+      0,
     );
     const unit = await db.orgUnit.create({
       data: { code: 'OFFLINE_TEST', nameI18n: {}, managerUserId: other.id },
@@ -509,7 +534,7 @@ async function run() {
     const myCourses = await request(learner, '/learner/my-courses');
     assert.equal(myCourses.status, 200);
     assert.ok(JSON.stringify(myCourses.data).includes('COMPLETED'));
-    // A session without check-out completes at check-in; required coursework still gates certificates.
+    // Self-reported attendance does not gate completion; lessons and homework do.
     const noOut = await db.offlineSession.create({
       data: {
         ...sessionData,
@@ -559,11 +584,27 @@ async function run() {
       }),
       0,
     );
+    assert.equal(
+      (
+        await db.enrollment.findUnique({
+          where: { userId_courseId: { userId: next.id, courseId: course.id } },
+        })
+      ).progress,
+      0,
+    );
     await db.homeworkSubmission.create({
       data: {
         userId: next.id,
         assignmentId: homework.id,
         currentStatus: 'APPROVED',
+      },
+    });
+    await db.videoProgress.create({
+      data: {
+        userId: next.id,
+        courseId: course.id,
+        lessonId: completionLesson.id,
+        completed: true,
       },
     });
     const enrollment = await db.enrollment.findUnique({
@@ -620,6 +661,34 @@ async function run() {
     assert.equal(
       (
         await request(
+          proctor,
+          mp + `/roster/${absent.id}`,
+          'PATCH',
+          { status: 'CHECKED_IN', note: 'Duplicate check-in' },
+        )
+      ).status,
+      409,
+    );
+    assert.equal(
+      (
+        await request(
+          proctor,
+          mp + `/roster/${absent.id}/cancel`,
+          'PATCH',
+          { note: 'Wrong learner scanned the displayed code' },
+        )
+      ).status,
+      200,
+    );
+    assert.equal(
+      await db.auditLog.count({
+        where: { action: 'ATTENDANCE_CANCELLED', actorId: proctor.id },
+      }),
+      1,
+    );
+    assert.equal(
+      (
+        await request(
           admin,
           `/admin/courses/${course.id}/sessions/${manualSession.id}`,
           'DELETE',
@@ -634,7 +703,7 @@ async function run() {
       1,
     );
     console.log(
-      '[PASS] OFFLINE completion/candidate certificate/report/My Courses; no early checkout certificate; homework gate; manual audit; retained history',
+      '[PASS] Learner self-report QR audit/idempotence/cancellation; completion and certificates follow lessons/coursework, not attendance',
     );
     const expiredOpen = await db.offlineSession.create({
       data: {

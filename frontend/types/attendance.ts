@@ -27,7 +27,7 @@ export interface OfflineSession {
   absentCount: number;
   canStartCheckIn: boolean;
   expired: boolean;
-  course?: { id: string; title: string; deliveryMode: string };
+  course?: { id: string; title: string; deliveryMode: string; timezone?: string };
   proctor?: {
     id: string;
     username: string;

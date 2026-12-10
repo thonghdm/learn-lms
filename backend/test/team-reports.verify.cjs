@@ -37,6 +37,7 @@ async function run() {
   const { AppModule } = dist('app.module');
   const { PrismaService } = dist('prisma/prisma.service');
   const { ReportDataService } = dist('admin/overview/report-data.service');
+  const { REPORT_CSV_MAX_ROWS } = dist('admin/overview/report-data.service');
   const { jwtConstants } = dist('auth/constants');
 
   const app = await NestFactory.create(AppModule, { logger: ['error'] });
@@ -173,8 +174,43 @@ async function run() {
     assert.ok(!r.text.includes('n_u2') && !r.text.includes('s_u3'));
     pass('satisfaction is real data, anonymous reviewer hidden, NPS from SCALE/rating fallback');
 
-    // admin path (service-level): units flat items + tree, satisfaction unscoped
     const reports = app.get(ReportDataService);
+    const originalRows = reports.rows;
+    const originalRepeatCount = reports.repeatViewsCount;
+    const originalSatisfactionCount = reports.satisfactionCount;
+    let countScope;
+    reports.rows = async () => {
+      throw new Error('CSV rows were materialized before enforcing the limit');
+    };
+    reports.repeatViewsCount = async (query, scope) => {
+      countScope = { query, scope };
+      return REPORT_CSV_MAX_ROWS + 1;
+    };
+    r = await get(mgrN, `/team-center/reports/repeat-views/export.csv?minViews=5&orgUnitId=${store1.id}`);
+    assert.equal(r.status, 413);
+    assert.match(r.text, /10,000/);
+    assert.equal(countScope.query.minViews, 5);
+    assert.ok(countScope.scope.allowedOrgUnitIds.includes(store1.id));
+    reports.repeatViewsCount = originalRepeatCount;
+    reports.satisfactionCount = async () => REPORT_CSV_MAX_ROWS + 1;
+    r = await get(mgrN, '/team-center/reports/satisfaction/export.csv?search=Course');
+    assert.equal(r.status, 413);
+    assert.match(r.text, /10,000/);
+    reports.rows = originalRows;
+    reports.satisfactionCount = originalSatisfactionCount;
+    reports.repeatViewsCount = async () => REPORT_CSV_MAX_ROWS;
+    r = await get(mgrN, '/team-center/reports/repeat-views/export.csv?minViews=5');
+    assert.equal(r.status, 200, 'exactly 10,000 rows stays exportable');
+    assert.equal(r.bom, true);
+    reports.satisfactionCount = async () => REPORT_CSV_MAX_ROWS;
+    r = await get(mgrN, '/team-center/reports/satisfaction/export.csv');
+    assert.equal(r.status, 200, 'exactly 10,000 rows stays exportable');
+    assert.equal(r.bom, true);
+    reports.repeatViewsCount = originalRepeatCount;
+    reports.satisfactionCount = originalSatisfactionCount;
+    pass('repeat-view and satisfaction exports enforce a 10,000-row limit and remain exportable at the boundary');
+
+    // admin path (service-level): units flat items + tree, satisfaction unscoped
     const q = { page: 1, pageSize: 50, mode: 'course', minViews: 2 };
     const units = await reports.report('units', q);
     assert.ok(units.items.every((i) => 'unitId' in i && 'totalUsers' in i && 'averageProgress' in i));

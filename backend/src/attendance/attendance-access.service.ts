@@ -48,7 +48,13 @@ export class AttendanceAccessService {
       where: { id, course: { organizationId: academic } },
       include: {
         course: {
-          select: { id: true, title: true, deliveryMode: true, status: true },
+          select: {
+            id: true,
+            title: true,
+            deliveryMode: true,
+            status: true,
+            organization: { select: { timezone: true } },
+          },
         },
         proctor: {
           select: { id: true, username: true, firstName: true, lastName: true },

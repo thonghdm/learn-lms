@@ -302,16 +302,15 @@ async function run() {
     await page
       .getByRole("spinbutton", { name: "Số giờ học", exact: true })
       .fill("3.5");
-    await page
-      .getByRole("combobox", { name: "Ngôn ngữ chính", exact: true })
-      .click();
-    await page.getByRole("option", { name: "繁體中文", exact: true }).click();
+    await expect(
+      page.getByRole("combobox", { name: "Ngôn ngữ chính", exact: true }),
+    ).toHaveCount(0);
     await page
       .getByRole("button", { name: "Lưu thay đổi", exact: true })
       .click();
     await expect.poll(() => saved.length).toBe(1);
     assert.equal(saved[0].trainingHours, 3.5);
-    assert.equal(saved[0].primaryLanguage, "zh-TW");
+    assert.equal(saved[0].primaryLanguage, "vi");
     await expect(
       page.getByRole("spinbutton", { name: "Số giờ học", exact: true }),
     ).toHaveValue("3.5");

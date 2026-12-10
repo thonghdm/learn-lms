@@ -18,7 +18,7 @@ export function TeamSatisfactionTab({ token, filters }: { token: string; filters
   const s = resource.data?.summary;
   return <div className="space-y-5">
     <TeamReportFilters filters={filters} query={query} onChange={setQuery} />
-    <div className="flex justify-end"><TeamExport token={token} report="satisfaction" query={effective} /></div>
+    <div className="flex justify-end"><TeamExport token={token} report="satisfaction" query={effective} locale={locale} /></div>
     <TeamState {...resource} retry={resource.reload}>
       {s ? <TeamKpis items={[{ label: d.averageRating, value: s.averageRating }, { label: d.npsScore, value: s.npsScore }, { label: d.totalResponses, value: s.totalResponses }]} /> : null}
       <TeamState loading={false} empty={resource.data?.items.length === 0} retry={resource.reload}>

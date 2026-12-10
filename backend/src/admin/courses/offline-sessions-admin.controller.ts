@@ -30,6 +30,7 @@ import {
   SessionRosterDto,
   AttendanceRosterQuery,
   ManualAttendanceDto,
+  CancelAttendanceDto,
 } from '../../attendance/attendance.dto';
 
 @Controller('admin/courses/:courseId/sessions')
@@ -79,6 +80,17 @@ export class OfflineSessionsAdminController {
     @Body() dto: ManualAttendanceDto,
   ) {
     return this.attendance.manual(req.user.id, id, userId, dto, courseId);
+  }
+  @Patch(':sessionId/roster/:userId/cancel')
+  @RequirePermission('course', 'update')
+  cancelAttendance(
+    @Param('courseId') courseId: string,
+    @Param('sessionId') id: string,
+    @Param('userId') userId: string,
+    @Req() req: { user: { id: string } },
+    @Body() dto: CancelAttendanceDto,
+  ) {
+    return this.attendance.cancel(req.user.id, id, userId, dto.note, courseId);
   }
   @Post(':sessionId/start-checkin')
   @RequirePermission('course', 'update')

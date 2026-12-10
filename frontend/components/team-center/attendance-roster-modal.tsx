@@ -19,7 +19,12 @@ import {
 } from "@/components/admin/shared/EnterpriseUI";
 import { resolveMultiLang } from "@/components/admin/shared/MultiLangInput";
 import { useAdminResource, useDebouncedValue } from "@/hooks/useAdminResource";
-import { attendancePath, manualAttendance } from "@/lib/attendance";
+import {
+  attendancePath,
+  cancelAttendance,
+  formatSessionDateTime,
+  manualAttendance,
+} from "@/lib/attendance";
 import { useLocale } from "@/lib/i18n/use-locale";
 import type {
   AttendanceRoster,
@@ -66,6 +71,8 @@ export function AttendanceRosterModal({
   const [editing, setEditing] = useState<AttendanceRosterItem | null>(null);
   const [note, setNote] = useState("");
   const [status, setStatus] = useState<AttendanceStatus>("CHECKED_IN");
+  const [cancelling, setCancelling] = useState<AttendanceRosterItem | null>(null);
+  const [cancelNote, setCancelNote] = useState("");
   const [busy, setBusy] = useState(false);
   const update = async () => {
     if (!editing || !note.trim()) return;
@@ -88,13 +95,28 @@ export function AttendanceRosterModal({
       setBusy(false);
     }
   };
+  const cancel = async () => {
+    if (!cancelling || !cancelNote.trim()) return;
+    setBusy(true);
+    try {
+      await cancelAttendance(session.id, cancelling.userId, cancelNote, basePath);
+      setCancelling(null);
+      setCancelNote("");
+      resource.reload();
+      onUpdated();
+    } catch {
+      toast.error(d.error);
+    } finally {
+      setBusy(false);
+    }
+  };
   const summary = resource.data?.summary;
   const open =
     !readOnly && ["CHECK_IN_OPEN", "CHECK_OUT_OPEN"].includes(session.status);
   return (
     <AttendanceDialog
       title={d.roster}
-      description={`${session.course?.title ?? ""} · ${session.title} · ${new Intl.DateTimeFormat(intlTag, { dateStyle: "short", timeStyle: "short" }).format(new Date(session.startsAt))}`}
+      description={`${session.course?.title ?? ""} · ${session.title} · ${formatSessionDateTime(session.startsAt, intlTag, session.course?.timezone ?? "UTC")}`}
       onClose={() => {
         if (!busy) onClose();
       }}
@@ -108,6 +130,9 @@ export function AttendanceRosterModal({
           {session.proctorSigned ? d.signed : d.notSigned}
         </Badge>
       </div>
+      <p className="rounded-lg border border-muted bg-muted/30 p-3 text-sm text-muted-foreground">
+        {d.selfReported}
+      </p>
       {summary ? (
         <TeamKpis
           items={[
@@ -176,7 +201,9 @@ export function AttendanceRosterModal({
                 <TableCell>
                   <Badge
                     variant={
-                      r.status === "ABSENT"
+                      r.status === "CANCELLED"
+                        ? "destructive"
+                        : r.status === "ABSENT"
                         ? "destructive"
                         : r.status === "REGISTERED"
                           ? "secondary"
@@ -206,6 +233,18 @@ export function AttendanceRosterModal({
                       }}
                     >
                       {d.manual}
+                    </Button>
+                  ) : null}
+                  {!readOnly && ["CHECKED_IN", "CHECKED_OUT"].includes(r.status) ? (
+                    <Button
+                      size="sm"
+                      variant="destructive"
+                      onClick={() => {
+                        setCancelling(r);
+                        setCancelNote("");
+                      }}
+                    >
+                      {d.cancelAttendance}
                     </Button>
                   ) : null}
                 </TableCell>
@@ -238,6 +277,34 @@ export function AttendanceRosterModal({
           <Button disabled={busy || !note.trim()} onClick={() => void update()}>
             {d.save}
           </Button>
+        </div>
+      ) : null}
+      {cancelling ? (
+        <div className="space-y-3 rounded-lg border border-destructive/40 p-3">
+          <p className="text-sm text-muted-foreground">{d.cancelAttendanceHint}</p>
+          <Textarea
+            aria-label={d.note}
+            value={cancelNote}
+            onChange={(event) => setCancelNote(event.target.value)}
+            maxLength={10000}
+            required
+          />
+          <div className="flex gap-2">
+            <Button
+              variant="destructive"
+              disabled={busy || !cancelNote.trim()}
+              onClick={() => void cancel()}
+            >
+              {d.cancelAttendanceAction}
+            </Button>
+            <Button
+              variant="outline"
+              disabled={busy}
+              onClick={() => setCancelling(null)}
+            >
+              {t.common.admin.cancel}
+            </Button>
+          </div>
         </div>
       ) : null}
       {resource.data ? (

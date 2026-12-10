@@ -1,4 +1,3 @@
-import { CourseCompletionService } from '../progress/course-completion.service';
 import {
   BadRequestException,
   ConflictException,
@@ -26,14 +25,20 @@ export class TeamAttendanceService {
     private readonly db: PrismaService,
     private readonly access: AttendanceAccessService,
     private readonly signatures: AttendanceSignaturesService,
-    private readonly completion: CourseCompletionService,
   ) {}
   async list(actorId: string) {
     await this.access.member(this.db, actorId);
     const sessions = await this.db.offlineSession.findMany({
       where: { proctorUserId: actorId, course: { organizationId: academic } },
       include: {
-        course: { select: { id: true, title: true, deliveryMode: true } },
+        course: {
+          select: {
+            id: true,
+            title: true,
+            deliveryMode: true,
+            organization: { select: { timezone: true } },
+          },
+        },
         proctor: { select: { id: true, username: true } },
         attendances: { select: { status: true } },
       },
@@ -49,6 +54,11 @@ export class TeamAttendanceService {
       const { attendances, ...session } = publicSession(s);
       return {
         ...session,
+        course: {
+          ...session.course,
+          timezone: s.course.organization.timezone,
+          organization: undefined,
+        },
         serverNow: now,
         registeredCount: rows.length,
         remainingSeats:
@@ -210,7 +220,7 @@ export class TeamAttendanceService {
   ) {
     const s = await this.access.operator(this.db, id, actorId, courseId);
     const rows = await this.db.offlineAttendance.findMany({
-      where: { sessionId: id, status: { not: 'CANCELLED' } },
+      where: { sessionId: id },
       include: {
         user: {
           select: {
@@ -227,11 +237,12 @@ export class TeamAttendanceService {
     });
     const present = (status: string) =>
       ['CHECKED_IN', 'CHECKED_OUT'].includes(status);
+    const activeRows = rows.filter((r) => r.status !== 'CANCELLED');
     const summary = {
-      expected: rows.length,
-      present: rows.filter((r) => present(r.status)).length,
-      absent: rows.filter((r) => r.status === 'ABSENT').length,
-      checkedOut: rows.filter((r) => r.status === 'CHECKED_OUT').length,
+      expected: activeRows.length,
+      present: activeRows.filter((r) => present(r.status)).length,
+      absent: activeRows.filter((r) => r.status === 'ABSENT').length,
+      checkedOut: activeRows.filter((r) => r.status === 'CHECKED_OUT').length,
     };
     const search = q.search?.trim().toLowerCase();
     const filtered = rows.filter(
@@ -326,13 +337,18 @@ export class TeamAttendanceService {
         throw new NotFoundException('Registration not found');
       if (dto.status === 'CHECKED_IN' && s.status !== 'CHECK_IN_OPEN')
         throw new ConflictException('Check-in is closed');
+      if (dto.status === 'CHECKED_IN' && record.status !== 'REGISTERED')
+        throw new ConflictException('Check-in is already recorded');
       if (
         dto.status === 'CHECKED_OUT' &&
         (!s.requireCheckOut ||
           s.status !== 'CHECK_OUT_OPEN' ||
+          record.status !== 'CHECKED_IN' ||
           !record.checkedInAt)
       )
         throw new ConflictException('Check-in is required before check-out');
+      if (dto.status === 'ABSENT' && record.status !== 'REGISTERED')
+        throw new ConflictException('Recorded attendance must be cancelled with a reason');
       const updated = await tx.offlineAttendance.update({
         where: { id: record.id },
         data: {
@@ -365,11 +381,51 @@ export class TeamAttendanceService {
           },
         },
       });
-      const enrollment = await tx.enrollment.findUnique({
-        where: { userId_courseId: { userId, courseId: s.courseId } },
+      return { id: updated.id, status: updated.status };
+    });
+  }
+  cancel(
+    actorId: string,
+    id: string,
+    userId: string,
+    note: string,
+    courseId?: string,
+  ) {
+    return this.db.$transaction(async (tx) => {
+      const session = await this.access.operator(
+        tx,
+        id,
+        actorId,
+        courseId,
+        'update',
+        true,
+      );
+      if (session.status === 'CANCELLED')
+        throw new ConflictException('Session is cancelled');
+      const record = await tx.offlineAttendance.findUnique({
+        where: { sessionId_userId: { sessionId: id, userId } },
       });
-      if (enrollment)
-        await this.completion.reconcileOfflineEnrollment(tx, enrollment.id);
+      if (!record || !['CHECKED_IN', 'CHECKED_OUT'].includes(record.status))
+        throw new ConflictException('No recorded attendance to cancel');
+      const updated = await tx.offlineAttendance.update({
+        where: { id: record.id },
+        data: { status: 'CANCELLED', note, updatedById: actorId },
+      });
+      await tx.auditLog.create({
+        data: {
+          actorId,
+          action: 'ATTENDANCE_CANCELLED',
+          resourceType: 'OfflineAttendance',
+          resourceId: record.id,
+          metadataJson: {
+            sessionId: id,
+            userId,
+            previousStatus: record.status,
+            status: 'CANCELLED',
+            note,
+          },
+        },
+      });
       return { id: updated.id, status: updated.status };
     });
   }

@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { AttendanceDialog } from "@/components/team-center/attendance-dialog";
 import { resolveMultiLang } from "@/components/admin/shared/MultiLangInput";
 import api from "@/lib/api";
+import { formatSessionDateTime } from "@/lib/attendance";
 import { useLocale } from "@/lib/i18n/use-locale";
 import type { AttendanceRoster, OfflineSession } from "@/types/attendance";
 import styles from "./attendance-sheet.module.css";
@@ -134,10 +135,7 @@ function SheetContent({
   const meta = sheet.roster.sessionMeta;
   const date = (s: string | null) =>
     s
-      ? new Intl.DateTimeFormat(intlTag, {
-          dateStyle: "short",
-          timeStyle: "short",
-        }).format(new Date(s))
+      ? formatSessionDateTime(s, intlTag, session.course?.timezone ?? "UTC")
       : "—";
   const proctor =
     [session.proctor?.firstName, session.proctor?.lastName]

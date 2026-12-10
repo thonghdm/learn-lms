@@ -15,8 +15,9 @@ export const fetchTeamCertificatePreview = (token: string, id: string) => get<Te
 export async function reviewTeamCertificate(token: string, id: string, action: 'approve' | 'reject', reviewNote: string) {
   await api.post(`/team-center/certificates/${encodeURIComponent(id)}/${action}`, { reviewNote }, config(token));
 }
-export async function exportTeamReportCsv(token: string, report: TeamReportName, query?: TeamQuery) {
-  const response = await api.get<Blob>(`/team-center/reports/${report}/export.csv`, { ...config(token, query), responseType: 'blob' });
+export async function exportTeamReportCsv(token: string, report: TeamReportName, query?: TeamQuery, locale = 'vi') {
+  const params = { ...query, locale };
+  const response = await api.get<Blob>(`/team-center/reports/${report}/export.csv`, { ...config(token, params), responseType: 'blob' });
   const url = URL.createObjectURL(response.data);
   const link = document.createElement('a');
   link.href = url;

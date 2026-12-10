@@ -2,6 +2,7 @@
 import type { ReactNode } from "react";
 import { useState } from "react";
 import { toast } from "sonner";
+import { isAxiosError } from "axios";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -134,19 +135,25 @@ export function TeamExport({
   token,
   report,
   query,
+  locale,
 }: {
   token: string;
   report: TeamReportName;
   query: TeamQuery;
+  locale: string;
 }) {
   const { t } = useLocale();
   const [busy, setBusy] = useState(false);
   const download = async () => {
     setBusy(true);
     try {
-      await exportTeamReportCsv(token, report, query);
-    } catch {
-      toast.error(t.teamCenter.exportError);
+      await exportTeamReportCsv(token, report, query, locale);
+    } catch (error) {
+      toast.error(
+        isAxiosError(error) && error.response?.status === 413
+          ? t.teamCenter.exportLimitError
+          : t.teamCenter.exportError,
+      );
     } finally {
       setBusy(false);
     }

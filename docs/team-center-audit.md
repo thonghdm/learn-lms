@@ -1,27 +1,30 @@
 # Rà soát Team Center và điểm danh trực tiếp
 
-Ngày 10/12/2026 (UTC+7). Mã sản phẩm được kiểm tra ở `228047a`. Dữ liệu tổng hợp
-chạy trên PostgreSQL schema `team_center_demo_20261210`, backend localhost:3311
-và frontend localhost:3310. Các kết luận về phạm vi truy cập dựa trên tài khoản
-demo có quyền được cấp trước. Mọi đề xuất sửa bên dưới vẫn chờ triển khai.
+Ngày 10/12/2026 (UTC+7). Audit gốc kiểm tra mã `228047a`; phần hoàn tất được
+đối chiếu với commit TC-05 `cd20e72` và working tree hiện tại (TC-06–TC-10).
+Schema demo dự kiến là `team_center_demo_20261210`; backend localhost:3311 và
+frontend localhost:3310. Các kết luận live bên dưới chỉ áp dụng cho dữ liệu
+demo và các lần kiểm tra được ghi rõ, không đại diện production.
 
 ## Bảng tóm tắt
 
-| Mã | Mức | Phát hiện | Bằng chứng |
+| Mã | Mức | Phát hiện | Trạng thái sau xử lý |
 | --- | --- | --- | --- |
-| TC-01 | P1 | Quản lý vẫn truy cập Team Center sau khi membership học viện bị vô hiệu hóa | API thật |
-| TC-02 | P1 | Báo cáo lượt xem và hài lòng tính cả người ngoài tập nhân viên đang hoạt động | API thật và tệp đáp án |
-| TC-03 | P1 | Quản lý vẫn xem và duyệt chứng chỉ của nhân viên đã ngừng hoạt động | API thật |
-| TC-04 | P1 | Duyệt chứng chỉ từ Team Center thiếu sự kiện trong nhật ký kiểm toán | API và PostgreSQL |
-| TC-05 | P2 | Buổi quá giờ vẫn hiển thị đang điểm danh và cho mở hộp QR | Trình duyệt và API thật |
-| TC-06 | P2 | QR hợp lệ xác thực đăng ký và thời gian, chưa xác nhận có mặt tại lớp | Hai tài khoản demo và đọc mã |
-| TC-07 | P2 | CSV đơn vị trộn tiếng Anh và tiếng Việt | CSV thật và đọc mã |
-| TC-08 | P2 | Hai báo cáo chi tiết tải toàn bộ bản ghi trước khi trả một trang | Đọc mã, kiểm tra index và đối chiếu API |
-| TC-09 | P2 | Lịch điểm danh đổi ngày theo thiết bị nhưng không ghi múi giờ | Hai múi giờ trong Chromium |
-| TC-10 | P2 | Trang quét mở trực tiếp báo lỗi tải chung khi thiếu mã QR | Trình duyệt và API thật |
+| TC-01 | P1 | Quản lý vẫn truy cập Team Center sau khi membership học viện bị vô hiệu hóa | Đã sửa; Phase 1 isolated verifier đạt, chưa kiểm tra live lại |
+| TC-02 | P1 | Báo cáo lượt xem và hài lòng tính cả người ngoài tập nhân viên đang hoạt động | Đã sửa; báo cáo active và scope đạt Phase 1 verifier |
+| TC-03 | P1 | Quản lý vẫn xem và duyệt chứng chỉ của nhân viên đã ngừng hoạt động | Đã sửa; lịch sử chỉ đọc đạt Phase 1 verifier |
+| TC-04 | P1 | Duyệt chứng chỉ từ Team Center thiếu sự kiện trong nhật ký kiểm toán | Đã sửa; audit giao dịch duyệt đạt Phase 1 verifier |
+| TC-05 | P2 | Buổi quá giờ vẫn hiển thị đang điểm danh và cho mở hộp QR | Đã sửa và commit `cd20e72` |
+| TC-06 | P2 | QR là tự khai báo, không chứng minh có mặt tại lớp | Đã xử lý theo chính sách; còn giới hạn cố ý, xem quyết định bên dưới |
+| TC-07 | P2 | CSV đơn vị trộn tiếng Anh và tiếng Việt | Đã sửa trong working tree; API CSV nhận locale và bản địa hóa nhãn |
+| TC-08 | P2 | Hai báo cáo chi tiết tải toàn bộ bản ghi trước khi trả một trang | Đã sửa: phân trang DB và CSV có preflight count, trần 10.000 dòng, HTTP 413 nếu vượt |
+| TC-09 | P2 | Lịch điểm danh đổi ngày theo thiết bị nhưng không ghi múi giờ | Đã sửa trong working tree; API trả timezone tổ chức, UI hiển thị timezone |
+| TC-10 | P2 | Trang quét mở trực tiếp báo lỗi tải chung khi thiếu mã QR | Đã sửa trong working tree; thiếu/hết hạn/kết nối có trạng thái riêng |
 
-**Tổng số đã xác nhận** · P0 **0**, P1 **4**, P2 **6**. P0 bằng 0 chỉ phản ánh
-các ca trong phạm vi lần rà soát này.
+**Tổng phát hiện gốc** · P0 **0**, P1 **4**, P2 **6**. Cả 10 phát hiện đã được
+xử lý: 9 bằng code, TC-06 bằng quyết định chấp nhận giới hạn tự khai báo và
+biện pháp audit/cancel tương ứng. CSV bị giới hạn 10.000 dòng; không streaming.
+TC-01–TC-04 đã qua regression trên PostgreSQL cô lập; chưa chạy lại trên demo live.
 
 ## Chi tiết phát hiện
 
@@ -103,6 +106,13 @@ các ca trong phạm vi lần rà soát này.
 
 ### TC-06 · P2 · Mức đảm bảo có mặt của QR
 
+**Cập nhật xử lý** · Giao diện roster và learner scan nêu đây là tự khai báo.
+Resolve QR ghi audit cho cả thành công và thất bại với thời điểm, IP và
+user-agent. Giám thị có thể hủy check-in/out đã ghi với lý do bắt buộc; cập
+nhật và audit cùng transaction. Check-in/out thủ công lặp lại bị từ chối, QR
+gửi lặp giữ idempotent. Chưa có bằng chứng hiện diện vật lý; đây là giới hạn
+đã chấp nhận trong chính sách.
+
 - **Vai trò và tái hiện** · Giám thị mở QR đang có hiệu lực trong ca demo.
   Dùng hai trình duyệt đăng nhập hai học viên đã đăng ký và kiểm tra cùng
   một QR từ ca đó.
@@ -120,6 +130,10 @@ các ca trong phạm vi lần rà soát này.
 
 ### TC-07 · P2 · Ngôn ngữ của CSV
 
+**Cập nhật xử lý** · Frontend gửi locale; DTO chỉ nhận `vi`, `en`, `zh-TW`.
+Tiêu đề, tên đơn vị và nhãn trực thuộc được bản địa hóa. Handoff ghi nhận CSV
+English có tiêu đề tiếng Anh trên API demo.
+
 - **Vai trò và tái hiện** · Quản lý mở báo cáo đơn vị bằng tiếng Anh hoặc
   tiếng Hoa phồn thể rồi xuất CSV có hàng trực thuộc.
 - **Thực tế** · CSV dùng tiêu đề cột tiếng Anh và hậu tố `(trực thuộc)`.
@@ -133,6 +147,14 @@ các ca trong phạm vi lần rà soát này.
   thuộc, giữ một hợp đồng cột ổn định nếu có tích hợp nhập tự động.
 
 ### TC-08 · P2 · Tải toàn tập trước khi phân trang
+
+**Cập nhật xử lý** · API trang repeat-views dùng count/aggregate cùng `skip`/
+`take`; satisfaction deduplicate, tổng hợp, tìm kiếm, sắp thứ tự ổn định và
+phân trang bằng PostgreSQL CTE. CSV của cả hai báo cáo đếm ở PostgreSQL trước;
+nếu quá 10.000 dòng trả HTTP 413 và không dựng file. Tải dữ liệu có `take` dự
+phòng để giữ bộ nhớ hữu hạn trong trường hợp dữ liệu thay đổi sau count. Mốc
+10.000 được chấp nhận; 10.001 bị từ chối trong Phase 1 verifier. Không dùng
+streaming; người dùng thu hẹp bộ lọc để xuất báo cáo lớn.
 
 - **Vai trò và tái hiện** · Với `hq.manager`, mở báo cáo lượt xem hoặc hài lòng
   và đổi trang. Đối chiếu truy vấn Prisma với điểm cắt trang ở service.
@@ -153,6 +175,12 @@ các ca trong phạm vi lần rà soát này.
 
 ### TC-09 · P2 · Múi giờ của buổi học
 
+**Cập nhật xử lý** · API danh sách session cung cấp timezone của organization;
+Team Center, admin cards, roster, attendance sheet và scan formatter dùng giá
+trị đó thay timezone thiết bị qua helper `formatSessionDateTime`. Demo đang báo
+`UTC`; API trả field timezone đã được kiểm tra và `verify-team-attendance-ui.mjs`
+đã chạy đạt sau khi sửa lỗi kết hợp `dateStyle`/`timeStyle` với `timeZoneName`.
+
 - **Vai trò và tái hiện** · Mở cùng một buổi bằng `proctor1` trong hai phiên
   Chromium dùng `Asia/Ho_Chi_Minh` và `America/Los_Angeles`, giữ cùng locale vi.
 - **Thực tế** · Ca quá giờ hiện **10:00–13:00 ngày 09/12** ở Việt Nam và
@@ -168,6 +196,10 @@ các ca trong phạm vi lần rà soát này.
 
 ### TC-10 · P2 · Thiếu ngữ cảnh khi mở trang quét
 
+**Cập nhật xử lý** · Không gọi resolve nếu URL thiếu token; thiếu mã, mã hết
+hạn/không hợp lệ và lỗi kết nối có nội dung riêng theo locale. Nguồn hiện tại
+đã đối chiếu các nhánh UI; browser verifier chưa xác nhận được do error boundary.
+
 - **Vai trò và tái hiện** · Đăng nhập `learner.one` trên màn hình 390 px.
   Mở `/attendance/scan` từ thanh địa chỉ mà không có QR.
 - **Thực tế** · Client gửi token rỗng, API trả 400 `token should not be empty`.
@@ -180,28 +212,44 @@ các ca trong phạm vi lần rà soát này.
 - **Đề xuất** · Hiển thị trạng thái riêng cho thiếu mã và mã hết hạn bằng i18n
   vi/en/zh-TW. Giữ nút thử lại cho lỗi có thể khôi phục.
 
-## Các câu hỏi chính sách
+## Quyết định chính sách đã chốt
+
+- QR điểm danh là **học viên tự khai báo**. QR hợp lệ xác thực danh tính/đăng ký
+  và thời hạn, nhưng không chứng minh học viên có mặt vật lý trong phòng; UI
+  roster và màn hình quét phải nói rõ giới hạn này.
+- Ghi audit cho **mọi lần quét QR**, thành công hoặc thất bại, gồm thời điểm,
+  địa chỉ IP và user-agent/thiết bị.
+- Giám thị có quyền hủy một lượt ghi nhận với lý do bắt buộc; thay đổi trạng
+  thái và audit entry phải cùng transaction.
+- Mỗi học viên chỉ check-in một lần và check-out một lần cho mỗi phase. Gửi QR
+  lặp lại giữ tính idempotent; thao tác thủ công lặp lại bị từ chối.
+- Điểm danh **không** là điều kiện hoàn tất khóa học hoặc cấp chứng chỉ. Nếu sau
+  này attendance là điều kiện chứng chỉ, session phải dùng chế độ giám thị xác
+  nhận. Chưa triển khai chế độ đó.
+- **Backlog**: thêm cờ per-session `requireProctorConfirm`, mặc định `false`,
+  chỉ khi có yêu cầu nghiệp vụ mới cho phép cấu hình xác nhận của giám thị.
+
+## Câu hỏi chính sách còn mở
 
 1. Sau khi tắt membership học viện, việc thu hồi quyền quản lý có phải có hiệu
    lực tức thì với phiên đang mở không? Đề xuất mặc định là có.
 2. Nhà quản lý cần xem lịch sử của nhân viên inactive hoặc đã chuyển đi đến mức
    nào? Ai được phép xử lý chứng chỉ còn PENDING của người đã nghỉ?
-3. QR cần chứng minh có mặt tại phòng hay đủ để xác nhận từ học viên có đăng ký?
-   Giám thị được chỉnh thủ công sau giờ trong khoảng bao lâu?
+3. Giám thị được chỉnh thủ công sau giờ trong khoảng bao lâu?
 4. Báo cáo và phiếu lớp hiển thị theo múi giờ của buổi học hay của thiết bị?
    Dữ liệu phản hồi ẩn danh có cần ẩn nhóm nhỏ, nội dung tự do và mốc thời gian?
    Khả năng tái nhận diện trong nhóm nhỏ **chưa xác nhận**.
-5. CSV dùng nhãn theo ngôn ngữ người tải hay schema cột cố định cho nhập liệu?
+5. CSV báo cáo khác đơn vị dùng nhãn theo ngôn ngữ người tải hay schema cột
+   cố định cho nhập liệu?
 
-## Thứ tự vá đề xuất
+## Việc còn lại
 
-1. Thu hồi quyền actor ở TC-01, sau đó sửa tập dữ liệu và quyền xử lý hồ sơ ở
-   TC-02 và TC-03.
-2. Ghi audit review trong giao dịch ở TC-04.
-3. Đồng bộ trạng thái quá giờ ở TC-05, bổ sung hướng dẫn quét TC-10 và hiển
-   thị múi giờ rõ ràng ở TC-09. Chỉ mở rộng xác thực hiện diện ở TC-06 sau khi
-   chốt chính sách.
-4. Đo và cải thiện phân trang TC-08. Chốt định dạng CSV TC-07 cùng chủ sở hữu báo cáo.
+1. Chưa kiểm tra tải production hoặc xuất CSV trên dataset lớn thực tế; giới hạn
+   hiện tại là 10.000 dòng mỗi CSV repeat-views/satisfaction.
+2. Chỉ xây chế độ giám thị xác nhận nếu nghiệp vụ attendance thành điều kiện
+   chứng chỉ; backlog dự kiến dùng cờ session `requireProctorConfirm=false`.
+3. Các câu hỏi lưu trữ nhân viên inactive, giờ điều chỉnh thủ công, timezone
+   báo cáo/phiếu lớp, ẩn danh nhóm nhỏ và schema CSV chuẩn hóa vẫn cần quyết định.
 
 ## Các mục đã kiểm tra và đúng
 
@@ -239,6 +287,30 @@ các ca trong phạm vi lần rà soát này.
   trong lượt thử song song ở dev. Lỗi này **chưa xác nhận** khi chạy tuần tự.
 
 ## Lệnh kiểm chứng và giới hạn
+
+### Lượt xác minh cập nhật ngày 10/12/2026
+
+| Lệnh / thao tác | Kết quả |
+| --- | --- |
+| `pnpm --filter lets-learn build` (backend) | Đạt; Node 22.16.0 phát cảnh báo repo yêu cầu Node >=24 <25 |
+| `pnpm exec tsc --noEmit --incremental false` (backend) | Đạt trong cùng lệnh build backend |
+| `pnpm exec prisma migrate status` với `DATABASE_URL` đặt schema `team_center_demo_20261210` | Đạt; 26 migrations, schema up to date |
+| `GET http://localhost:3311` | HTTP 200 ở lần kiểm tra audit; sau đó `dist` được build lại. Export mới được xác minh bằng verifier cô lập, chưa restart demo API để kiểm tra trực tiếp |
+| `GET http://localhost:3310` và `/attendance/scan` | Root request lần đầu timeout 4 giây; route scan trả HTTP 200 khi retry sau đó |
+| `pnpm --filter lets-learn-web-frontend lint` | Đạt; 0 lỗi, 23 cảnh báo |
+| `pnpm exec tsc --noEmit --incremental false` (frontend) | Đạt khi chạy lại sau production build |
+| `pnpm --filter lets-learn-web-frontend build --webpack` | Đạt; compile, TypeScript, 40 trang tĩnh và trace hoàn tất |
+| `node scripts/verify-team-center-phase2.cjs` (backend) | Đạt trong lượt trước và chạy lại sau build mới; mọi assertion về quyền/attendance qua |
+| `node scripts/verify-team-center-phase1.cjs` (backend) | Đạt; scope/membership, tập nhân viên active, audit chứng chỉ, reports, export 10.000/10.001 dòng, certificate review; temporary schemas được drop |
+| Playwright trên `http://localhost:3310/attendance/scan` với auth/API fixture | Đạt: thiếu QR không gọi resolve API; token hết hạn hiển thị trạng thái riêng |
+| `node scripts/verify-team-attendance-ui.mjs` (frontend) | Đạt sau khi sửa `Intl.DateTimeFormat` qua `formatSessionDateTime`: qua toàn bộ luồng proctor, QR, chữ ký, roster, locale và dark/light |
+| `git diff --check` | Đạt; chỉ có cảnh báo đổi line ending CRLF/LF |
+
+Node đang dùng là 22.16.0 trong khi repo yêu cầu >=24 <25. Production build,
+lint và typecheck đạt trên Node 22; verifier Phase 1/2 dùng schema PostgreSQL
+cô lập và dọn schema sau chạy. Múi giờ API/UI được xác nhận trong code và API
+demo ở lượt trước; chưa có xác nhận trực quan browser trong lượt này. Tải
+production chưa kiểm tra.
 
 | Lệnh | Kết quả |
 | --- | --- |

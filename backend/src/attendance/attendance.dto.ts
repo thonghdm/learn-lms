@@ -63,3 +63,6 @@ export class ManualAttendanceDto {
     'CHECKED_IN' | 'CHECKED_OUT' | 'ABSENT';
   @IsString() @IsNotEmpty() @MaxLength(10000) note: string;
 }
+export class CancelAttendanceDto {
+  @IsString() @IsNotEmpty() @MaxLength(10000) note: string;
+}

@@ -1,5 +1,4 @@
 import { Injectable } from '@nestjs/common';
-import { offlineAttendanceStates } from '../../learner/offline-progress';
 import { PrismaService } from '../../prisma/prisma.service';
 import type { LearnerDashboardStatus } from '../../learner/learner-dashboard.types';
 import { computeCourseProgress } from '../../learner/learning-progress.util';
@@ -36,7 +35,7 @@ export class CourseProgressBatchService {
     const userIds = [...new Set(enrollments.map((e) => e.userId))];
     const courseIds = [...new Set(enrollments.map((e) => e.courseId))];
 
-    const [lessons, videoProgress, homework, links, attendance] =
+    const [lessons, videoProgress, homework, links] =
       await Promise.all([
         this.db.lesson.findMany({
           where: { courseId: { in: courseIds } },
@@ -84,7 +83,6 @@ export class CourseProgressBatchService {
             },
           },
         }),
-        offlineAttendanceStates(this.db, userIds, courseIds),
       ]);
 
     const lessonsByCourse = new Map<string, string[]>();
@@ -119,7 +117,6 @@ export class CourseProgressBatchService {
       const hw = homeworkByCourse.get(e.courseId)?.approvedBy ?? [];
       const quiz = assessmentsByCourse.get(e.courseId)?.passedBy ?? [];
       const computed = computeCourseProgress({
-        attendanceCompleted: attendance.get(`${e.userId}:${e.courseId}`),
         lessonIds: lessonsByCourse.get(e.courseId) ?? [],
         completedLessonIds:
           completedLessons.get(`${e.userId}:${e.courseId}`) ?? new Set(),

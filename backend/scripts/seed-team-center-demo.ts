@@ -207,7 +207,7 @@ function dataset(anchor: Date, passwordHash: string) {
       title: 'Sơ cứu trực tiếp',
       deliveryMode: 'OFFLINE',
       trainingHours: 3,
-      requireAttendanceForCompletion: true,
+      requireAttendanceForCompletion: false,
     },
     { id: practice, code: 'SEED-PRACTICE', title: 'Ôn tập và thi cuối khóa' },
   ].map((course): Prisma.CourseCreateManyInput => ({

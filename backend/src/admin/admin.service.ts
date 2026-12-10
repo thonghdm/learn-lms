@@ -310,8 +310,7 @@ export class AdminService {
           primaryLanguage: courseData.primaryLanguage,
           trainingHours: courseData.trainingHours,
           certificationEnabled: courseData.certificationEnabled,
-          requireAttendanceForCompletion:
-            courseData.requireAttendanceForCompletion,
+          requireAttendanceForCompletion: false,
           certificateTemplateId: courseData.certificateTemplateId,
           surveyTemplateId: courseData.surveyTemplateId,
           courseTags: { create: (tagIds ?? []).map((tagId) => ({ tagId })) },
@@ -375,7 +374,6 @@ export class AdminService {
         'enrollmentMode',
         'primaryLanguage',
         'certificationEnabled',
-        'requireAttendanceForCompletion',
         'certificateTemplateId',
         'surveyTemplateId',
       ] as const) {

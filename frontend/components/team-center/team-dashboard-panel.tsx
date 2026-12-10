@@ -13,7 +13,7 @@ import { TeamSatisfactionTab } from './team-satisfaction-tab';
 import type { TeamFilters, TeamQuery } from '@/types/team-center';
 
 function TeamUnitsTab({ token, filters }: { token: string; filters: TeamFilters }) {
-  const { t } = useLocale(); const d = t.teamCenter;
+  const { t, locale } = useLocale(); const d = t.teamCenter;
   const [query, setQuery] = useState<TeamQuery>({});
   const search = useDebouncedValue(query.search || '');
   const effective = { ...query, search };
@@ -21,7 +21,7 @@ function TeamUnitsTab({ token, filters }: { token: string; filters: TeamFilters 
   const s = resource.data?.summary;
   return <div className="space-y-5">
     <TeamReportFilters filters={filters} query={query} onChange={setQuery} />
-    <div className="flex justify-end"><TeamExport token={token} report="units" query={effective} /></div>
+    <div className="flex justify-end"><TeamExport token={token} report="units" query={effective} locale={locale} /></div>
     <TeamState {...resource} retry={resource.reload}>
       {s ? <TeamKpis items={[
         { label: d.completionRate, value: <span className="inline-flex items-center gap-2"><CheckCircle2 className="size-5 text-success" aria-hidden />{s.completionRate}%</span> },

@@ -18,7 +18,7 @@ export function TeamRepeatViewsTab({ token, filters }: { token: string; filters:
   const resource = useTeamResource(token, effective, fetchTeamRepeatViews);
   return <div className="space-y-5">
     <TeamReportFilters filters={filters} query={query} onChange={setQuery} minViews />
-    <div className="flex justify-end"><TeamExport token={token} report="repeat-views" query={effective} /></div>
+    <div className="flex justify-end"><TeamExport token={token} report="repeat-views" query={effective} locale={locale} /></div>
     <TeamState {...resource} empty={resource.data?.items.length === 0} retry={resource.reload}>
       <Table><TableHeader><TableRow>{[d.employeeCode, d.employee, d.unit, d.course, d.chapter, d.viewCount, d.watchTime, d.status].map(h => <TableHead key={h}>{h}</TableHead>)}</TableRow></TableHeader><TableBody>{resource.data?.items.map(item => <TableRow key={item.id}>
         <TableCell>{item.employeeCode || d.unknown}</TableCell><TableCell>{item.username}</TableCell><TableCell>{resolveMultiLang(item.orgUnitName, locale) || d.unknown}</TableCell><TableCell>{item.courseTitle}</TableCell><TableCell>{item.chapterTitle}</TableCell><TableCell>{item.viewCount}</TableCell><TableCell>{item.watchTime}</TableCell><TableCell><Badge variant={item.completed ? 'success' : 'secondary'}>{item.completed ? d.completedEnrollments : d.notCompletedEnrollments}</Badge></TableCell>

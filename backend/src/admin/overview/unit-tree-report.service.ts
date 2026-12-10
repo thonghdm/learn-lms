@@ -63,9 +63,9 @@ interface UserEntry {
   orgUnitId: string;
 }
 
-const unitName = (nameI18n: unknown, fallback: string) => {
+const unitName = (nameI18n: unknown, fallback: string, locale: string) => {
   const n = (nameI18n ?? {}) as Record<string, unknown>;
-  for (const key of ['vi', 'en', 'zh-TW'])
+  for (const key of [locale, 'vi', 'en', 'zh-TW'])
     if (typeof n[key] === 'string' && n[key]) return n[key] as string;
   return fallback;
 };
@@ -268,22 +268,50 @@ export class UnitTreeReportService {
     };
   }
 
-  flattenForCsv(tree: UnitTreeRow[], directLabel = '(trực thuộc)'): string {
-    const header = [
-      'Unit',
-      'Employees',
-      'Required enrollments',
-      'Completed',
-      'Not completed',
-      'Completion rate (%)',
-      'Overdue',
-      'Average progress (%)',
-    ];
+  flattenForCsv(
+    tree: UnitTreeRow[],
+    locale: 'vi' | 'en' | 'zh-TW' = 'vi',
+    directLabel = '(trực thuộc)',
+  ): string {
+    const headers = {
+      vi: [
+        'Đơn vị',
+        'Nhân viên',
+        'Ghi danh bắt buộc',
+        'Hoàn thành',
+        'Chưa hoàn thành',
+        'Tỷ lệ hoàn thành (%)',
+        'Quá hạn',
+        'Tiến độ trung bình (%)',
+      ],
+      en: [
+        'Unit',
+        'Employees',
+        'Required enrollments',
+        'Completed',
+        'Not completed',
+        'Completion rate (%)',
+        'Overdue',
+        'Average progress (%)',
+      ],
+      'zh-TW': [
+        '單位',
+        '員工',
+        '必要選課數',
+        '已完成',
+        '未完成',
+        '完成率 (%)',
+        '已逾期',
+        '平均進度 (%)',
+      ],
+    }[locale];
+    const header = [...headers];
     const lines: string[] = [header.map(csvCell).join(',')];
     const walk = (rows: UnitTreeRow[]) => {
       for (const r of rows) {
         const name =
-          unitName(r.nameI18n, r.code) + (r.isDirectRow ? ` ${directLabel}` : '');
+          unitName(r.nameI18n, r.code, locale) +
+          (r.isDirectRow ? ` ${directLabel}` : '');
         lines.push(
           [
             `${'  '.repeat(r.depth)}${name}`,

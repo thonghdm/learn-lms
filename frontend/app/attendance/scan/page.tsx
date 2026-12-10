@@ -9,7 +9,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { MainNav } from "@/components/layout/main-nav";
 import { useAdminResource } from "@/hooks/useAdminResource";
 import { TeamState } from "@/components/team-center/team-shared";
-import { submitAttendance } from "@/lib/attendance";
+import { formatSessionDateTime, submitAttendance } from "@/lib/attendance";
 import { useLocale } from "@/lib/i18n/use-locale";
 import type { AttendanceResolve } from "@/types/attendance";
 
@@ -23,7 +23,7 @@ function AttendanceScanContent({ token }: { token: string }) {
   const { t, intlTag } = useLocale();
   const d = t.attendance;
   const resource = useAdminResource<AttendanceResolve>(
-    status === "authenticated"
+    status === "authenticated" && token
       ? `/learner/attendance/resolve?${new URLSearchParams({ token })}`
       : null,
   );
@@ -32,6 +32,15 @@ function AttendanceScanContent({ token }: { token: string }) {
   const [done, setDone] = useState<string | null>(null);
   const [error, setError] = useState(false);
   const record = resource.data;
+  const apiError = resource.error as {
+    response?: { status?: number; data?: { message?: string | string[] } };
+  } | null;
+  const badToken = apiError?.response?.status === 400;
+  const tokenMessage = apiError?.response?.data?.message;
+  const expiredToken = badToken &&
+    (Array.isArray(tokenMessage) ? tokenMessage.join(" ") : tokenMessage ?? "")
+      .toLowerCase()
+      .includes("expired");
   const completed =
     record &&
     (record.phase === "IN"
@@ -79,6 +88,17 @@ function AttendanceScanContent({ token }: { token: string }) {
             }
           />
         ) : (
+          !token ? (
+            <EmptyState
+              title={d.scanMissingTitle}
+              description={d.scanMissingHint}
+            />
+          ) : badToken ? (
+            <EmptyState
+              title={expiredToken ? d.scanExpiredTitle : d.scanInvalidTitle}
+              description={expiredToken ? d.scanExpiredHint : d.scanInvalidHint}
+            />
+          ) : (
           <TeamState
             loading={status === "loading" || resource.loading}
             error={resource.error}
@@ -99,10 +119,14 @@ function AttendanceScanContent({ token }: { token: string }) {
                   </h2>
                   <p>{record.session.location}</p>
                   <p className="text-sm">
-                    {new Intl.DateTimeFormat(intlTag, {
-                      dateStyle: "short",
-                      timeStyle: "short",
-                    }).format(new Date(record.session.startsAt))}
+                    {formatSessionDateTime(
+                      record.session.startsAt,
+                      intlTag,
+                      record.session.course?.timezone ?? "UTC",
+                    )}
+                  </p>
+                  <p className="mt-2 text-sm text-muted-foreground">
+                    {d.selfReported}
                   </p>
                 </div>
                 {record.requireLearnerSignature ? (
@@ -127,6 +151,7 @@ function AttendanceScanContent({ token }: { token: string }) {
               </section>
             ) : null}
           </TeamState>
+          )
         )}
       </main>
     </>

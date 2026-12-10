@@ -1,6 +1,5 @@
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
-import { offlineAttendanceStates } from '../learner/offline-progress';
 import type { PrismaService } from '../prisma/prisma.service';
 
 const ACADEMIC_ORGANIZATION_ID = 'default-academic';
@@ -14,7 +13,6 @@ export type CourseCompletionFailureReason =
   | 'LESSONS_INCOMPLETE'
   | 'HOMEWORK_INCOMPLETE'
   | 'ASSESSMENTS_INCOMPLETE'
-  | 'ATTENDANCE_INCOMPLETE';
 
 export interface CourseCompletionEvaluation {
   eligible: boolean;
@@ -39,8 +37,6 @@ export class CourseCompletionService {
       select: {
         id: true,
         homeworkEnabled: true,
-        deliveryMode: true,
-        requireAttendanceForCompletion: true,
       },
     });
     if (!course) {
@@ -103,23 +99,7 @@ export class CourseCompletionService {
       }),
     ]);
 
-    const offlineRequired =
-      course.deliveryMode === 'OFFLINE' &&
-      course.requireAttendanceForCompletion;
     if (
-      offlineRequired &&
-      !(await offlineAttendanceStates(db, [userId], [courseId])).get(
-        `${userId}:${courseId}`,
-      )
-    )
-      return {
-        eligible: false,
-        reason: 'ATTENDANCE_INCOMPLETE',
-        totalLessons,
-        completedLessons,
-      };
-    if (
-      !offlineRequired &&
       (totalLessons === 0 || completedLessons < totalLessons)
     ) {
       return {
@@ -219,8 +199,6 @@ export class CourseCompletionService {
             organizationId: true,
             homeworkEnabled: true,
             certificationEnabled: true,
-            deliveryMode: true,
-            requireAttendanceForCompletion: true,
             organization: { select: { modules: true } },
           },
         },
@@ -249,13 +227,6 @@ export class CourseCompletionService {
     )
       return;
 
-    if (
-      enrollment.course.deliveryMode === 'OFFLINE' &&
-      enrollment.course.requireAttendanceForCompletion
-    ) {
-      await this.reconcileOfflineEnrollment(tx, enrollmentId);
-      return;
-    }
 
     const modules: unknown = JSON.parse(enrollment.course.organization.modules);
     if (
@@ -359,67 +330,6 @@ export class CourseCompletionService {
           organizationId: ACADEMIC_ORGANIZATION_ID,
           userId: enrollment.user.id,
           courseId: enrollment.course.id,
-          courseTitle: enrollment.course.title,
-          approvalStatus: autoIssue ? 'APPROVED' : 'PENDING',
-          issuedAt: autoIssue ? new Date() : null,
-        },
-      ],
-      skipDuplicates: true,
-    });
-  }
-  async reconcileOfflineEnrollment(
-    tx: Prisma.TransactionClient,
-    enrollmentId: string,
-  ): Promise<void> {
-    const enrollment = await tx.enrollment.findUnique({
-      where: { id: enrollmentId },
-      include: { course: { include: { organization: true } } },
-    });
-    if (
-      !enrollment ||
-      enrollment.status !== 'ACTIVE' ||
-      enrollment.course.organizationId !== ACADEMIC_ORGANIZATION_ID ||
-      enrollment.course.deliveryMode !== 'OFFLINE' ||
-      !enrollment.course.requireAttendanceForCompletion
-    )
-      return;
-    const evaluation = await this.evaluateCourseCompletion(
-      tx,
-      enrollment.userId,
-      enrollment.courseId,
-    );
-    await tx.enrollment.update({
-      where: { id: enrollmentId },
-      data: { progress: evaluation.eligible ? 100 : 0 },
-    });
-    if (
-      !evaluation.eligible ||
-      !enrollment.course.certificationEnabled ||
-      !JSON.parse(enrollment.course.organization.modules).includes(
-        'certifications',
-      )
-    )
-      return;
-    const existing = await tx.certificate.findFirst({
-      where: {
-        userId: enrollment.userId,
-        courseId: enrollment.courseId,
-        organizationId: ACADEMIC_ORGANIZATION_ID,
-      },
-    });
-    if (existing) return;
-    const settings = await tx.siteSettings.findUnique({
-      where: { id: 'default' },
-      select: { autoIssueCertificates: true },
-    });
-    const autoIssue = settings?.autoIssueCertificates ?? true;
-    await tx.certificate.createMany({
-      data: [
-        {
-          id: `academic-${enrollment.id}`,
-          organizationId: ACADEMIC_ORGANIZATION_ID,
-          userId: enrollment.userId,
-          courseId: enrollment.courseId,
           courseTitle: enrollment.course.title,
           approvalStatus: autoIssue ? 'APPROVED' : 'PENDING',
           issuedAt: autoIssue ? new Date() : null,

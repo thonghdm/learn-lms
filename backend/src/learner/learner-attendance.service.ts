@@ -1,4 +1,3 @@
-import { CourseCompletionService } from '../progress/course-completion.service';
 import {
   BadRequestException,
   ConflictException,
@@ -17,6 +16,8 @@ import {
   verifyAttendanceToken,
 } from '../attendance/attendance-qr';
 import type { StorageFile } from '../media-storage/media-storage.service';
+import { AuditService } from '../audit/audit.service';
+import { AuditStatus } from '@prisma/client';
 
 @Injectable()
 export class LearnerAttendanceService {
@@ -24,7 +25,7 @@ export class LearnerAttendanceService {
     private readonly db: PrismaService,
     private readonly access: AttendanceAccessService,
     private readonly signatures: AttendanceSignaturesService,
-    private readonly completion: CourseCompletionService,
+    private readonly audit: AuditService,
   ) {}
   private async resolveIn(
     db: Prisma.TransactionClient,
@@ -55,21 +56,56 @@ export class LearnerAttendanceService {
       throw new NotFoundException('You have not registered for this session');
     return { session, record, phase };
   }
-  async resolve(userId: string, token: string) {
-    const { session, record, phase } = await this.resolveIn(
-      this.db,
-      userId,
-      token,
-    );
-    return {
-      session: publicSession(session),
-      phase,
-      requireLearnerSignature:
-        session.requireLearnerSignature &&
-        !record.learnerSignatureKey &&
-        phase === 'IN',
-      status: record.status,
-    };
+  async resolve(
+    userId: string,
+    token: string,
+    request: { ipAddress: string | null; userAgent?: string | string[]; path?: string },
+  ) {
+    let sessionId: string | undefined;
+    let phase: string | undefined;
+    try {
+      const parsed = parseAttendanceToken(token);
+      sessionId = parsed.id;
+      phase = parsed.phase;
+      const { session, record } = await this.resolveIn(
+        this.db,
+        userId,
+        token,
+      );
+      await this.audit.record({
+        actorId: userId,
+        action: 'ATTENDANCE_QR_SCAN',
+        resourceType: 'OfflineSession',
+        resourceId: session.id,
+        ipAddress: request.ipAddress,
+        httpMethod: 'GET',
+        path: request.path,
+        metadataJson: { phase, userAgent: request.userAgent ?? null },
+      });
+      return {
+        session: publicSession(session),
+        phase,
+        requireLearnerSignature:
+          session.requireLearnerSignature &&
+          !record.learnerSignatureKey &&
+          phase === 'IN',
+        status: record.status,
+      };
+    } catch (error) {
+      await this.audit.record({
+        actorId: userId,
+        action: 'ATTENDANCE_QR_SCAN',
+        resourceType: 'OfflineSession',
+        resourceId: sessionId,
+        ipAddress: request.ipAddress,
+        httpMethod: 'GET',
+        path: request.path,
+        status: AuditStatus.FAILED,
+        errorMessage: error instanceof Error ? error.message : 'Scan failed',
+        metadataJson: { phase: phase ?? null, userAgent: request.userAgent ?? null },
+      });
+      throw error;
+    }
   }
   async submit(userId: string, token: string, file?: StorageFile) {
     if (file) this.signatures.validate(file);
@@ -121,11 +157,6 @@ export class LearnerAttendanceService {
                 : {}),
             },
           });
-          const enrollment = await tx.enrollment.findUnique({
-            where: { userId_courseId: { userId, courseId: session.courseId } },
-          });
-          if (enrollment)
-            await this.completion.reconcileOfflineEnrollment(tx, enrollment.id);
           return { status: updated.status, alreadyRecorded: false };
         },
         { timeout: 30000 },

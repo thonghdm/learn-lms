@@ -84,6 +84,7 @@ export class OfflineSessionsService {
   async course(courseId: string) {
     const course = await this.db.course.findFirst({
       where: { id: courseId, organizationId: academic },
+      include: { organization: { select: { timezone: true } } },
     });
     if (!course) throw new NotFoundException('Course not found');
     if (course.deliveryMode !== 'OFFLINE')
@@ -137,6 +138,7 @@ export class OfflineSessionsService {
         id: course.id,
         title: course.title,
         deliveryMode: course.deliveryMode,
+        timezone: course.organization.timezone,
       },
       checkedInCount: countOf(row.id, ['CHECKED_IN']),
       checkedOutCount: countOf(row.id, ['CHECKED_OUT']),

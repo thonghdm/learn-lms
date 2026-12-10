@@ -3,7 +3,6 @@ import { useId, type ReactNode } from "react";
 import { CourseCoverInput } from "@/components/admin/media/CourseCoverInput";
 import { AdminRichTextEditor } from "@/components/admin/shared/AdminRichTextEditor";
 import {
-  ToggleField,
   EnterpriseSelect,
   TextField,
 } from "@/components/admin/shared/EnterpriseUI";
@@ -185,18 +184,6 @@ export function CourseSettingsFields({
                   </p>
                 </div>
               ) : null}
-              {offline ? (
-                <EnterpriseSelect
-                  label={o.language}
-                  value={value.primaryLanguage}
-                  onValueChange={(v) => set("primaryLanguage", v)}
-                  options={[
-                    { value: "vi", label: o.viLanguage },
-                    { value: "en", label: o.enLanguage },
-                    { value: "zh-TW", label: o.zhLanguage },
-                  ]}
-                />
-              ) : null}
             </div>
           </SettingsSection>
           <SettingsSection
@@ -204,21 +191,6 @@ export function CourseSettingsFields({
             title={o.completionSection}
             hint={o.completionHint}
           >
-            {offline ? (
-              <div className="space-y-2 rounded-xl border bg-muted/20 p-4">
-                <ToggleField
-                  id={`${id}-attendance`}
-                  label={t.attendance.requireAttendance}
-                  checked={value.requireAttendanceForCompletion}
-                  onChange={(next) =>
-                    set("requireAttendanceForCompletion", next)
-                  }
-                />
-                <p className="text-xs leading-5 text-muted-foreground">
-                  {o.attendanceHint}
-                </p>
-              </div>
-            ) : null}
             <div className="space-y-3">
               <Label htmlFor={`${id}-certificate`}>{b.autoCertificate}</Label>
               <div className="flex items-center gap-3">

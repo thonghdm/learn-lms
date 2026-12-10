@@ -626,6 +626,7 @@ export interface Messages {
     score: string;
     maxScore: string;
     submittedAt: string;
+    csvExportLimit: string;
     emailTitle: string;
     emailHint: string;
     startDate: string;
@@ -3509,6 +3510,7 @@ export interface TeamCenterMessages {
   error: string;
   reviewError: string;
   exportError: string;
+  exportLimitError: string;
   empty: string;
   emptyHint: string;
   loading: string;
@@ -3564,6 +3566,16 @@ export interface AttendanceMessages {
   outsideHours: string;
   expired: string;
   expiredQr: string;
+  selfReported: string;
+  cancelAttendance: string;
+  cancelAttendanceHint: string;
+  cancelAttendanceAction: string;
+  scanMissingTitle: string;
+  scanMissingHint: string;
+  scanExpiredTitle: string;
+  scanExpiredHint: string;
+  scanInvalidTitle: string;
+  scanInvalidHint: string;
   showQr: string;
   qrHint: string;
   expires: string;

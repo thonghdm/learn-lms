@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { ConfirmActionDialog } from "@/components/admin/shared/ConfirmActionDialog";
 import { useAdminResource } from "@/hooks/useAdminResource";
-import { changeAttendanceState } from "@/lib/attendance";
+import { changeAttendanceState, formatSessionDateTime } from "@/lib/attendance";
 import { useLocale } from "@/lib/i18n/use-locale";
 import type { OfflineSession } from "@/types/attendance";
 import { TeamState } from "./team-shared";
@@ -46,11 +46,8 @@ export function TeamAttendancePanel() {
       setBusy(false);
     }
   };
-  const date = (s: string) =>
-    new Intl.DateTimeFormat(intlTag, {
-      dateStyle: "short",
-      timeStyle: "short",
-    }).format(new Date(s));
+  const date = (value: string, timezone = "UTC") =>
+    formatSessionDateTime(value, intlTag, timezone);
   return (
     <section className="space-y-5">
       <header className="flex flex-wrap justify-between gap-3">
@@ -103,7 +100,7 @@ export function TeamAttendancePanel() {
                 </p>
                 <h3 className="text-lg font-semibold">{s.title}</h3>
                 <p className="mt-1 text-sm">
-                  {date(s.startsAt)} – {date(s.endsAt)}
+                  {date(s.startsAt, s.course?.timezone)} – {date(s.endsAt, s.course?.timezone)}
                 </p>
                 {s.location ? (
                   <p className="text-sm text-muted-foreground">{s.location}</p>

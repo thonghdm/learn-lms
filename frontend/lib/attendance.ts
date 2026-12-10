@@ -33,6 +33,36 @@ export const manualAttendance = (
     status,
     note,
   });
+export const formatSessionDateTime = (
+  value: string,
+  intlTag: string,
+  timeZone = "UTC",
+  variant: "short" | "medium" = "short",
+) => {
+  const options: Intl.DateTimeFormatOptions = {
+    year: variant === "medium" ? "numeric" : "2-digit",
+    month: variant === "medium" ? "short" : "2-digit",
+    day: variant === "medium" ? "numeric" : "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    timeZone,
+    timeZoneName: "short",
+  };
+  try {
+    return new Intl.DateTimeFormat(intlTag, options).format(new Date(value));
+  } catch {
+    return new Intl.DateTimeFormat(intlTag, { ...options, timeZone: "UTC" }).format(
+      new Date(value),
+    );
+  }
+};
+export const cancelAttendance = (
+  id: string,
+  userId: string,
+  note: string,
+  basePath = attendancePath(id),
+) =>
+  api.patch(`${basePath}/roster/${encodeURIComponent(userId)}/cancel`, { note });
 export async function saveProctorSignature(
   id: string,
   signature: Blob,

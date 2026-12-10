@@ -11,6 +11,7 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { formatSessionDateTime } from "@/lib/attendance";
 import { useLocale } from "@/lib/i18n/use-locale";
 import type { OfflineSession } from "@/types/attendance";
 export function OfflineSessionCard({
@@ -34,11 +35,8 @@ export function OfflineSessionCard({
 }) {
   const { t, intlTag } = useLocale();
   const d = t.attendance;
-  const date = (value: string) =>
-    new Intl.DateTimeFormat(intlTag, {
-      dateStyle: "medium",
-      timeStyle: "short",
-    }).format(new Date(value));
+  const date = (value: string, timezone = "UTC") =>
+    formatSessionDateTime(value, intlTag, timezone, "medium");
   const open = s.status === "CHECK_IN_OPEN" || s.status === "CHECK_OUT_OPEN";
   return (
     <article className="overflow-hidden rounded-xl border bg-card shadow-xs">
@@ -102,7 +100,7 @@ export function OfflineSessionCard({
               className="mt-0.5 size-4 shrink-0"
             />
             <span>
-              {date(s.startsAt)} – {date(s.endsAt)}
+              {date(s.startsAt, s.course?.timezone)} – {date(s.endsAt, s.course?.timezone)}
             </span>
           </p>
           {s.location ? (

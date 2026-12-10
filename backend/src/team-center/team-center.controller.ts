@@ -77,7 +77,13 @@ export class TeamCenterController {
     const { tree } = await this.unitTree.buildUnitReport(
       await this.unitParams(req, q),
     );
-    return this.unitTree.flattenForCsv(tree);
+    const directLabels = {
+      vi: '(trực thuộc)',
+      en: '(direct)',
+      'zh-TW': '(直屬)',
+    } as const;
+    const locale = q.locale ?? 'vi';
+    return this.unitTree.flattenForCsv(tree, locale, directLabels[locale]);
   }
 
   @Get('reports/repeat-views')

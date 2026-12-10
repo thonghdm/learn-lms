@@ -23,6 +23,7 @@ import { TeamAttendanceService } from './team-attendance.service';
 import {
   AttendanceRosterQuery,
   ManualAttendanceDto,
+  CancelAttendanceDto,
 } from '../attendance/attendance.dto';
 type Request = { user: { id: string } };
 // Every service method checks the assigned proctor; this intentionally does not use TeamManagerGuard.
@@ -96,5 +97,13 @@ export class TeamAttendanceController {
     @Body() dto: ManualAttendanceDto,
   ) {
     return this.service.manual(req.user.id, id, userId, dto);
+  }
+  @Patch(':id/roster/:userId/cancel') cancel(
+    @Req() req: Request,
+    @Param('id') id: string,
+    @Param('userId') userId: string,
+    @Body() dto: CancelAttendanceDto,
+  ) {
+    return this.service.cancel(req.user.id, id, userId, dto.note);
   }
 }
