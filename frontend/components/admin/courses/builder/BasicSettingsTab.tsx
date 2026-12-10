@@ -33,7 +33,7 @@ export function BasicSettingsTab({
 
   return (
     <form
-      className="mx-auto max-w-3xl space-y-6 rounded-2xl border bg-card p-6 shadow-xs sm:p-8"
+      className="@container w-full min-w-0 overflow-hidden rounded-2xl border bg-card shadow-xs"
       onSubmit={async (e) => {
         e.preventDefault();
         if (!value.title.trim() || !stripHtmlToText(value.description)) {
@@ -61,19 +61,23 @@ export function BasicSettingsTab({
       }}
     >
       {course.deliveryMode !== "OFFLINE" ? (
-        <h2 className="text-lg font-semibold tracking-tight text-foreground">
-          {b.basicInfoTitle}
-        </h2>
+        <div className="border-b bg-muted/30 px-4 py-4 sm:px-8">
+          <h2 className="text-lg font-semibold tracking-tight text-foreground">
+            {b.basicInfoTitle}
+          </h2>
+        </div>
       ) : null}
 
-      <fieldset disabled={busy} className="space-y-6">
-        <CourseSettingsFields
-          value={value}
-          onChange={setValue}
-          deliveryMode={course.deliveryMode}
-        />
+      <fieldset disabled={busy} className="min-w-0">
+        <div className="px-4 py-6 sm:p-8">
+            <CourseSettingsFields
+              value={value}
+              onChange={setValue}
+              deliveryMode={course.deliveryMode}
+            />
+        </div>
 
-        <div className="flex flex-wrap items-center justify-end gap-2.5 border-t pt-5">
+        <div className="flex flex-wrap items-center justify-end gap-2.5 border-t bg-muted/30 px-4 py-4 sm:px-8">
           <Button
             type="button"
             variant="outline"

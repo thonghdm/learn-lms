@@ -69,44 +69,52 @@ export function CourseSettingsFields({
         title={o.basicSection}
         hint={o.basicHint}
       >
-        <div className="space-y-2">
-          <Label htmlFor={`${id}-cover`}>{fields.imageUrl}</Label>
-          <CourseCoverInput
-            id={`${id}-cover`}
-            value={value.imageUrl}
-            onValueChange={(v) => set("imageUrl", v)}
-          />
+        <div
+          className={
+            creation
+              ? "space-y-5"
+              : "grid items-start gap-5 @3xl:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] @3xl:gap-8"
+          }
+        >
+          <div className="min-w-0 space-y-2">
+            <Label htmlFor={`${id}-cover`}>{fields.imageUrl}</Label>
+            <CourseCoverInput
+              id={`${id}-cover`}
+              value={value.imageUrl}
+              onValueChange={(v) => set("imageUrl", v)}
+            />
+          </div>
+
+          <div className="min-w-0 space-y-5">
+            <TextField
+              id={`${id}-title`}
+              label={fields.title}
+              required
+              maxLength={200}
+              placeholder={fields.titlePlaceholder}
+              value={value.title}
+              onChange={(e) => set("title", e.target.value)}
+            />
+
+            <AdminRichTextEditor
+              id={`${id}-description`}
+              label={fields.description}
+              required
+              placeholder={fields.descriptionPlaceholder}
+              value={value.description}
+              onChange={(html) => set("description", html)}
+            />
+          </div>
         </div>
-
-        <TextField
-          id={`${id}-title`}
-          label={fields.title}
-          required
-          maxLength={200}
-          placeholder={fields.titlePlaceholder}
-          value={value.title}
-          onChange={(e) => set("title", e.target.value)}
-        />
-
-        <AdminRichTextEditor
-          id={`${id}-description`}
-          label={fields.description}
-          required
-          placeholder={fields.descriptionPlaceholder}
-          value={value.description}
-          onChange={(html) => set("description", html)}
-        />
       </SettingsSection>
       {!creation ? (
         <>
           <SettingsSection
-            enabled={offline}
+            enabled
             title={o.deliverySection}
-            hint={o.deliveryHint}
+            hint={offline ? o.deliveryHint : undefined}
           >
-            <div
-              className={offline ? "grid gap-5 sm:grid-cols-2" : "space-y-6"}
-            >
+            <div className="grid gap-5 @xl:grid-cols-2 @4xl:grid-cols-3">
               {deliveryMode ? (
                 <div className="space-y-1.5">
                   <p className="text-sm font-medium text-foreground">
@@ -123,7 +131,7 @@ export function CourseSettingsFields({
                 </div>
               ) : null}
 
-              <div className="w-full sm:max-w-xs">
+              <div className="min-w-0">
                 <EnterpriseSelect
                   label={b.publishStatus}
                   value={value.status}
@@ -141,7 +149,7 @@ export function CourseSettingsFields({
               </div>
 
               <div className="space-y-1.5">
-                <div className="w-full sm:max-w-xs">
+                <div className="min-w-0">
                   <EnterpriseSelect
                     label={b.enrollmentMode}
                     value={value.enrollmentMode}
@@ -187,9 +195,9 @@ export function CourseSettingsFields({
             </div>
           </SettingsSection>
           <SettingsSection
-            enabled={offline}
+            enabled
             title={o.completionSection}
-            hint={o.completionHint}
+            hint={offline ? o.completionHint : undefined}
           >
             <div className="space-y-3">
               <Label htmlFor={`${id}-certificate`}>{b.autoCertificate}</Label>
@@ -237,51 +245,59 @@ export function CourseSettingsFields({
         </>
       ) : null}
       <SettingsSection
-        enabled={offline}
+        enabled={!creation}
         title={o.enrichmentSection}
-        hint={o.enrichmentHint}
+        hint={offline ? o.enrichmentHint : undefined}
       >
-        <div className="space-y-2">
-          <p className="text-sm font-medium text-foreground">
-            {b.surveyTemplate}
-          </p>
-          {activeSurveyTemplates.length > 0 ? (
-            <div className="w-full sm:max-w-sm">
-              <EnterpriseSelect
-                aria-label={b.surveyTemplate}
-                value={value.surveyTemplateId ?? DEFAULT_TEMPLATE_VALUE}
-                onValueChange={(v) =>
-                  set(
-                    "surveyTemplateId",
-                    v === DEFAULT_TEMPLATE_VALUE ? null : v,
-                  )
-                }
-                options={[
-                  {
-                    value: DEFAULT_TEMPLATE_VALUE,
-                    label: b.noSurveyTemplate,
-                  },
-                  ...activeSurveyTemplates.map((tpl) => ({
-                    value: tpl.id,
-                    label: resolveMultiLang(tpl.nameI18n, locale),
-                  })),
-                ]}
-              />
-            </div>
-          ) : (
-            <p className="text-xs leading-5 text-muted-foreground">
-              {b.surveyEmptyHint}
+        <div
+          className={
+            creation
+              ? "space-y-5"
+              : "grid gap-5 @3xl:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] @3xl:gap-8"
+          }
+        >
+          <div className="space-y-2">
+            <p className="text-sm font-medium text-foreground">
+              {b.surveyTemplate}
             </p>
-          )}
-          <p className="text-xs leading-5 text-muted-foreground">
-            {b.surveyHint}
-          </p>
-        </div>
+            {activeSurveyTemplates.length > 0 ? (
+              <div className="w-full sm:max-w-sm">
+                <EnterpriseSelect
+                  aria-label={b.surveyTemplate}
+                  value={value.surveyTemplateId ?? DEFAULT_TEMPLATE_VALUE}
+                  onValueChange={(v) =>
+                    set(
+                      "surveyTemplateId",
+                      v === DEFAULT_TEMPLATE_VALUE ? null : v,
+                    )
+                  }
+                  options={[
+                    {
+                      value: DEFAULT_TEMPLATE_VALUE,
+                      label: b.noSurveyTemplate,
+                    },
+                    ...activeSurveyTemplates.map((tpl) => ({
+                      value: tpl.id,
+                      label: resolveMultiLang(tpl.nameI18n, locale),
+                    })),
+                  ]}
+                />
+              </div>
+            ) : (
+              <p className="text-xs leading-5 text-muted-foreground">
+                {b.surveyEmptyHint}
+              </p>
+            )}
+            <p className="text-xs leading-5 text-muted-foreground">
+              {b.surveyHint}
+            </p>
+          </div>
 
-        <CourseSkillTagsField
-          tagIds={value.tagIds}
-          onChange={(tagIds) => set("tagIds", tagIds)}
-        />
+          <CourseSkillTagsField
+            tagIds={value.tagIds}
+            onChange={(tagIds) => set("tagIds", tagIds)}
+          />
+        </div>
       </SettingsSection>
     </div>
   );
@@ -295,7 +311,7 @@ function SettingsSection({
 }: {
   enabled: boolean;
   title: string;
-  hint: string;
+  hint?: string;
   children: ReactNode;
 }) {
   if (!enabled) return <>{children}</>;
@@ -303,7 +319,9 @@ function SettingsSection({
     <section className="space-y-5 border-t pt-6 first:border-t-0 first:pt-0">
       <div>
         <h3 className="font-semibold tracking-tight">{title}</h3>
-        <p className="mt-1 text-sm leading-6 text-muted-foreground">{hint}</p>
+        {hint ? (
+          <p className="mt-1 text-sm leading-6 text-muted-foreground">{hint}</p>
+        ) : null}
       </div>
       {children}
     </section>

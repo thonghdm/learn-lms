@@ -77,7 +77,11 @@ function formatCompactDate(iso: string): string {
   return `${y}/${m}/${day}`;
 }
 
-function CourseDeliveryBadge({ mode }: { mode: AdminCourseItem["deliveryMode"] }) {
+function CourseDeliveryBadge({
+  mode,
+}: {
+  mode: AdminCourseItem["deliveryMode"];
+}) {
   const { t } = useLocale();
   const delivery = mode ?? "ONLINE";
   const isOffline = delivery === "OFFLINE";
@@ -186,6 +190,7 @@ export function CourseTable({
                     <div className="flex min-w-0 items-center gap-3">
                       <button
                         type="button"
+                        title={course.title}
                         onClick={() => onView(course)}
                         className="shrink-0 rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                         aria-label={`${dict.actions.viewDetails}: ${course.title}`}
@@ -208,10 +213,18 @@ export function CourseTable({
                             {course.title}
                           </span>
                         </button>
+                        {course.code ? (
+                          <p className="font-mono text-xs wrap-anywhere whitespace-normal text-muted-foreground">
+                            {course.code}
+                          </p>
+                        ) : null}
                         <div className="sm:hidden">
                           <div className="flex flex-wrap items-center gap-1.5">
                             <CourseDeliveryBadge mode={course.deliveryMode} />
-                            <CourseStatusBadge status={course.status} dict={dict} />
+                            <CourseStatusBadge
+                              status={course.status}
+                              dict={dict}
+                            />
                           </div>
                           <p className="mt-1 text-xs text-muted-foreground">
                             {dict.table.learnersCount(learnersCount)}
@@ -264,13 +277,19 @@ export function CourseTable({
                     <div className="flex flex-col gap-1">
                       {isOffline ? (
                         <span className="inline-flex items-center gap-1.5">
-                          <CalendarDays aria-hidden="true" className="size-3.5 shrink-0" />
+                          <CalendarDays
+                            aria-hidden="true"
+                            className="size-3.5 shrink-0"
+                          />
                           {dict.table.sessionsCount(sessionsCount)}
                         </span>
                       ) : null}
                       {!isOffline || chaptersCount > 0 ? (
                         <span className="inline-flex items-center gap-1.5">
-                          <List aria-hidden="true" className="size-3.5 shrink-0" />
+                          <List
+                            aria-hidden="true"
+                            className="size-3.5 shrink-0"
+                          />
                           {dict.table.chaptersCount(chaptersCount)}
                         </span>
                       ) : null}

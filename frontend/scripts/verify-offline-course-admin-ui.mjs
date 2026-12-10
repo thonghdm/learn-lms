@@ -210,6 +210,7 @@ async function run() {
               {
                 ...course,
                 id: "online",
+                code: null,
                 title: longOnlineTitle,
                 deliveryMode: "ONLINE",
                 _count: { ...course._count, lessons: 5, offlineSessions: 0 },
@@ -324,6 +325,8 @@ async function run() {
       table.getByRole("columnheader", { name: /^(Phương thức tạo|Cập nhật)$/ }),
     ).toHaveCount(0);
     const offlineRow = table.getByRole("row").filter({ hasText: course.title });
+    await expect(offlineRow.getByText(course.code, { exact: true })).toBeVisible();
+    await expect(table.getByRole("img")).toHaveCount(0);
     const onlineRow = table
       .getByRole("row")
       .filter({ hasText: longOnlineTitle });
