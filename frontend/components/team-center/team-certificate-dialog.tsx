@@ -1,0 +1,53 @@
+'use client';
+import { useCallback, useState } from 'react';
+import { toast } from 'sonner';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
+import { Button } from '@/components/ui/button';
+import { Label } from '@/components/ui/label';
+import { Textarea } from '@/components/ui/textarea';
+import { Badge } from '@/components/ui/badge';
+import { CertificateRenderer } from '@/components/admin/certificates/designer/CertificateRenderer';
+import { resolveMultiLang } from '@/components/admin/shared/MultiLangInput';
+import { normalizeLayout, starterLayout, type CertificateValues } from '@/lib/certificate-layout';
+import { fetchTeamCertificatePreview, reviewTeamCertificate } from '@/lib/team-center';
+import { useLocale } from '@/lib/i18n/use-locale';
+import type { TeamCertificateItem } from '@/types/team-center';
+import { useTeamResource } from './use-team-resource';
+import { TeamState } from './team-shared';
+
+export function TeamCertificateDialog({ token, item, onClose, onReviewed }: { token: string; item: TeamCertificateItem; onClose: () => void; onReviewed: () => void }) {
+  const { t, locale, intlTag } = useLocale(); const d = t.teamCenter;
+  const load = useCallback((accessToken: string) => fetchTeamCertificatePreview(accessToken, item.id), [item.id]);
+  const resource = useTeamResource(token, {}, load);
+  const [note, setNote] = useState(''); const [busy, setBusy] = useState(false);
+  const date = (value: string | null) => value ? new Intl.DateTimeFormat(intlTag, { dateStyle: 'medium' }).format(new Date(value)) : d.unknown;
+  const actual = resource.data?.values;
+  const values: CertificateValues | null = actual ? {
+    studentName: actual.studentName, employeeCode: actual.employeeCode || d.unknown,
+    orgUnitName: resolveMultiLang(actual.orgUnitNameI18n, locale) || d.unknown,
+    courseTitle: actual.courseTitle, courseHours: actual.courseHours === null ? d.unknown : String(actual.courseHours),
+    issuedDate: date(actual.issuedAt), expiryDate: date(actual.expiresAt), certificateCode: actual.certificateCode,
+  } : null;
+  const config = resource.data?.template?.configJson;
+  const layoutConfig = config && typeof config === 'object' && !Array.isArray(config) ? config as Record<string, unknown> : {};
+  const canReview = item.canReview && resource.data?.approvalStatus === 'PENDING';
+  const review = async (action: 'approve' | 'reject') => {
+    setBusy(true);
+    try { await reviewTeamCertificate(token, item.id, action, note); toast.success(d.reviewSuccess); onReviewed(); }
+    catch { toast.error(d.reviewError); }
+    finally { setBusy(false); }
+  };
+  return <Dialog open onOpenChange={open => { if (!open && !busy) onClose(); }}><DialogContent closeLabel={d.close} className="max-h-[95dvh] overflow-y-auto sm:max-w-5xl">
+    <DialogHeader><DialogTitle>{item.canReview ? d.review : d.preview}</DialogTitle><DialogDescription>{d.certificateHint}</DialogDescription></DialogHeader>
+    <TeamState {...resource} retry={resource.reload}>
+      {resource.data && values ? <div className="space-y-4">
+        {resource.data.approvalStatus === 'PENDING' ? <Badge variant="warning">{d.pending}</Badge> : null}
+        {!resource.data.template ? <p className="text-sm text-muted-foreground">{d.noTemplate}</p> : null}
+        <div className="overflow-hidden rounded-lg border"><CertificateRenderer layout={normalizeLayout(layoutConfig, starterLayout('classic', t.certificateStudio.starterCopy))} backgroundUrl={resource.data.template?.backgroundUrl} values={values} /></div>
+        {item.isSelf && resource.data.approvalStatus === 'PENDING' ? <p className="text-sm text-warning">{d.cannotSelfReview}</p> : null}
+        {canReview ? <div className="space-y-2"><Label htmlFor="team-review-note">{d.reviewNote}</Label><Textarea id="team-review-note" maxLength={10000} value={note} onChange={e => setNote(e.target.value)} disabled={busy} /></div> : null}
+      </div> : null}
+    </TeamState>
+    <div className="flex flex-wrap justify-end gap-2"><Button variant="outline" onClick={onClose} disabled={busy}>{d.close}</Button>{canReview ? <><Button variant="destructive" disabled={busy} onClick={() => void review('reject')}>{d.reject}</Button><Button disabled={busy} onClick={() => void review('approve')}>{d.approve}</Button></> : null}</div>
+  </DialogContent></Dialog>;
+}

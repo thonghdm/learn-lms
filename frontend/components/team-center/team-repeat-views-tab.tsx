@@ -1,0 +1,29 @@
+'use client';
+import { useState } from 'react';
+import { Table, TableHeader, TableHead, TableBody, TableRow, TableCell } from '@/components/ui/table';
+import { Badge } from '@/components/ui/badge';
+import { resolveMultiLang } from '@/components/admin/shared/MultiLangInput';
+import { useDebouncedValue } from '@/hooks/useAdminResource';
+import { useLocale } from '@/lib/i18n/use-locale';
+import { fetchTeamRepeatViews } from '@/lib/team-center';
+import type { TeamFilters, TeamQuery } from '@/types/team-center';
+import { useTeamResource } from './use-team-resource';
+import { TeamState, TeamReportFilters, TeamExport, TeamPagination } from './team-shared';
+
+export function TeamRepeatViewsTab({ token, filters }: { token: string; filters: TeamFilters }) {
+  const { t, locale } = useLocale(); const d = t.teamCenter;
+  const [query, setQuery] = useState<TeamQuery>({ page: 1, pageSize: 10, minViews: 2 });
+  const search = useDebouncedValue(query.search || '');
+  const effective = { ...query, search };
+  const resource = useTeamResource(token, effective, fetchTeamRepeatViews);
+  return <div className="space-y-5">
+    <TeamReportFilters filters={filters} query={query} onChange={setQuery} minViews />
+    <div className="flex justify-end"><TeamExport token={token} report="repeat-views" query={effective} /></div>
+    <TeamState {...resource} empty={resource.data?.items.length === 0} retry={resource.reload}>
+      <Table><TableHeader><TableRow>{[d.employeeCode, d.employee, d.unit, d.course, d.chapter, d.viewCount, d.watchTime, d.status].map(h => <TableHead key={h}>{h}</TableHead>)}</TableRow></TableHeader><TableBody>{resource.data?.items.map(item => <TableRow key={item.id}>
+        <TableCell>{item.employeeCode || d.unknown}</TableCell><TableCell>{item.username}</TableCell><TableCell>{resolveMultiLang(item.orgUnitName, locale) || d.unknown}</TableCell><TableCell>{item.courseTitle}</TableCell><TableCell>{item.chapterTitle}</TableCell><TableCell>{item.viewCount}</TableCell><TableCell>{item.watchTime}</TableCell><TableCell><Badge variant={item.completed ? 'success' : 'secondary'}>{item.completed ? d.completedEnrollments : d.notCompletedEnrollments}</Badge></TableCell>
+      </TableRow>)}</TableBody></Table>
+    </TeamState>
+    {resource.data ? <TeamPagination pagination={resource.data.pagination} onPage={page => setQuery(q => ({ ...q, page }))} onSize={pageSize => setQuery(q => ({ ...q, page: 1, pageSize }))} /> : null}
+  </div>;
+}
