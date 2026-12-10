@@ -52,8 +52,8 @@ export function AdminSubNav({
   return (
     <>
       {/* Desktop / Tablet Tier-2 Horizontal Sub-Navigation (14 Modules) */}
-      <div className='sticky top-14 z-30 hidden border-b bg-card lg:block'>
-        <div className='relative mx-auto flex h-12 max-w-[1440px] items-center px-6'>
+      <div className='sticky top-16 z-30 hidden border-b bg-card/95 backdrop-blur-sm lg:block'>
+        <div className='container-page relative flex h-12 items-center'>
           {canScrollLeft ? (
             <button
               type='button'
@@ -69,7 +69,7 @@ export function AdminSubNav({
             ref={scrollRef}
             onScroll={updateScrollIndicators}
             aria-label={dict.workspaces.console}
-            className='no-scrollbar flex flex-1 items-center gap-1 overflow-x-auto py-1.5'
+            className='no-scrollbar flex min-w-0 flex-1 items-center gap-1 overflow-x-auto py-1.5'
           >
             {ADMIN_NAV_ITEMS.map(item => {
               const active = isNavItemActive(pathname, item.href);

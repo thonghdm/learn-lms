@@ -63,14 +63,18 @@ export default function AdminLayout({
         label={t.common.loadingAdmin}
         className="admin-console-theme min-h-screen bg-background"
       >
-        <div className="flex h-14 items-center justify-between border-b bg-card px-6">
-          <Skeleton className="h-6 w-44" />
-          <Skeleton className="h-8 w-36" />
+        <div className="border-b bg-background">
+          <div className="container-page flex h-16 items-center justify-between">
+            <Skeleton className="h-6 w-44" />
+            <Skeleton className="h-8 w-36" />
+          </div>
         </div>
-        <div className="hidden h-12 items-center gap-3 border-b bg-card px-6 lg:flex">
-          {Array.from({ length: 8 }).map((_, i) => (
-            <Skeleton key={i} className="h-6 w-24" />
-          ))}
+        <div className="hidden border-b bg-card lg:block">
+          <div className="container-page flex h-12 items-center gap-3">
+            {Array.from({ length: 8 }).map((_, i) => (
+              <Skeleton key={i} className="h-6 w-24" />
+            ))}
+          </div>
         </div>
         <div className="mx-auto max-w-7xl space-y-6 px-4 py-8 sm:px-6 lg:px-8">
           <Skeleton className="h-8 w-56" />
