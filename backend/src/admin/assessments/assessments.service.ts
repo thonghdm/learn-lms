@@ -13,6 +13,7 @@ import {
   academicCourse,
   json,
   pagination,
+  requireCourseSession,
 } from '../courses/course-builder.helpers';
 import {
   AssessmentsQueryDto,
@@ -29,6 +30,7 @@ import { hasFilter, questionInclude, questionView } from './question.helpers';
 const courseLinkInclude = {
   course: { select: { id: true, title: true } },
   chapter: { select: { id: true, title: true } },
+  session: { select: { id: true, title: true } },
 } as const;
 const assessmentOrder = [
   { createdAt: 'desc' },
@@ -49,6 +51,12 @@ export class AssessmentsService {
       select: {
         id: true,
         title: true,
+        deliveryMode: true,
+        offlineSessions: {
+          where: { status: { not: 'CANCELLED' } },
+          orderBy: [{ displayOrder: 'asc' }, { startsAt: 'asc' }, { id: 'asc' }],
+          select: { id: true, title: true },
+        },
         lessons: {
           orderBy: [{ order: 'asc' }, { id: 'asc' }],
           select: { id: true, title: true, order: true },
@@ -219,8 +227,17 @@ export class AssessmentsService {
   addCourseLink(id: string, dto: CourseLinkDto) {
     return this.rbac.mutate(async (db) => {
       await requireAssessment(db, id);
-      await academicCourse(db, dto.courseId);
+      const course = await academicCourse(db, dto.courseId);
+      if (dto.placement === 'SESSION') {
+        if (!dto.sessionId)
+          throw new BadRequestException('sessionId is required for session placement');
+        await requireCourseSession(db, dto.courseId, dto.sessionId);
+      } else if (dto.sessionId) {
+        throw new BadRequestException('sessionId is only valid for session placement');
+      }
       if (dto.placement === 'CHAPTER') {
+        if (course.deliveryMode === 'OFFLINE')
+          throw new BadRequestException('Choose an offline session instead of a chapter');
         if (!dto.chapterId)
           throw new BadRequestException(
             'chapterId is required for chapter placement',
@@ -240,6 +257,7 @@ export class AssessmentsService {
         courseId: dto.courseId,
         placement: dto.placement,
         chapterId: dto.chapterId ?? null,
+        sessionId: dto.sessionId ?? null,
       };
       if (await db.courseAssessmentLink.findFirst({ where }))
         throw new ConflictException(
@@ -250,6 +268,7 @@ export class AssessmentsService {
           courseId: dto.courseId,
           placement: dto.placement,
           chapterId: dto.chapterId ?? null,
+          sessionId: dto.sessionId ?? null,
         },
         _max: { order: true },
       });

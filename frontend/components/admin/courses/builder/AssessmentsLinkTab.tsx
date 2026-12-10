@@ -39,6 +39,7 @@ import { CourseAssessmentPickerModal } from "./CourseAssessmentPickerModal";
 type PlacementTarget = {
   placement: AssessmentPlacement;
   chapterId?: string;
+  sessionId?: string;
   chapterTitle?: string;
 };
 
@@ -46,6 +47,8 @@ const placementStyles: Record<AssessmentPlacement, string> = {
   PRE_COURSE:
     "border-purple-500/20 bg-purple-500/10 text-purple-700 dark:border-purple-400/25 dark:bg-purple-500/20 dark:text-purple-300",
   CHAPTER:
+    "border-sky-500/20 bg-sky-500/10 text-sky-700 dark:border-sky-400/25 dark:bg-sky-500/20 dark:text-sky-300",
+  SESSION:
     "border-sky-500/20 bg-sky-500/10 text-sky-700 dark:border-sky-400/25 dark:bg-sky-500/20 dark:text-sky-300",
   POST_COURSE:
     "border-emerald-500/20 bg-emerald-500/10 text-emerald-700 dark:border-emerald-400/25 dark:bg-emerald-500/20 dark:text-emerald-300",
@@ -271,6 +274,8 @@ export function AssessmentsLinkTab({
   const { t, intlTag } = useLocale();
   const router = useRouter();
   const m = t.courseBuilder.assessmentSettings;
+  const o = t.offlineCourseAdmin;
+  const offline = course.deliveryMode === "OFFLINE";
   const [pickerTarget, setPickerTarget] = useState<PlacementTarget | null>(null);
   const [drawerId, setDrawerId] = useState<string | "new" | null>(null);
   const [drawerTarget, setDrawerTarget] = useState<PlacementTarget | null>(null);
@@ -283,17 +288,40 @@ export function AssessmentsLinkTab({
   const [now] = useState(() => Date.now());
 
   const groupLinks = useCallback(
-    (placement: AssessmentPlacement, chapterId?: string) =>
+    (placement: AssessmentPlacement, targetId?: string) =>
       links.filter(
         (link) =>
           link.placement === placement &&
-          (placement !== "CHAPTER" || link.chapterId === chapterId),
+          (placement !== "CHAPTER" || link.chapterId === targetId) &&
+          (placement !== "SESSION" || link.sessionId === targetId),
       ),
     [links],
   );
   const preCourseLinks = useMemo(() => groupLinks("PRE_COURSE"), [groupLinks]);
   const postCourseLinks = useMemo(() => groupLinks("POST_COURSE"), [groupLinks]);
   const chapterCount = links.filter((link) => link.placement === "CHAPTER").length;
+  const sessionCount = links.filter((link) => link.placement === "SESSION").length;
+  const chapters = course.lessons.flatMap((chapter, index) =>
+    !offline || groupLinks("CHAPTER", chapter.id).length
+      ? [{
+          placement: "CHAPTER" as const,
+          chapterId: chapter.id,
+          chapterTitle: m.sections.chapter.chapterHeading(index + 1, chapter.title),
+          canAttach: !offline,
+        }]
+      : [],
+  );
+  const sessions = (course.offlineSessions ?? []).flatMap((session, index) =>
+    session.status !== "CANCELLED" || groupLinks("SESSION", session.id).length
+      ? [{
+          placement: "SESSION" as const,
+          sessionId: session.id,
+          chapterTitle: o.sessionHeading(index + 1, session.title),
+          canAttach: session.status !== "CANCELLED",
+        }]
+      : [],
+  );
+  const targets = offline ? [...sessions, ...chapters] : chapters;
 
   const openPicker = (target: PlacementTarget) => setPickerTarget(target);
   const openCreator = (target: PlacementTarget) => {
@@ -302,13 +330,14 @@ export function AssessmentsLinkTab({
   };
 
   const linkAssessments = async (assessmentIds: string[], target: PlacementTarget) => {
-    setBusyKey(`link:${target.placement}:${target.chapterId ?? "course"}`);
+    setBusyKey(`link:${target.placement}:${target.sessionId ?? target.chapterId ?? "course"}`);
     try {
       for (const assessmentId of assessmentIds) {
         await api.post(`/admin/assessments/${assessmentId}/course-links`, {
           courseId: course.id,
           placement: target.placement,
-          ...(target.placement === "CHAPTER" ? { chapterId: target.chapterId } : {}),
+          chapterId: target.chapterId,
+          sessionId: target.sessionId,
         });
       }
       toast.success(m.toast.linked(assessmentIds.length));
@@ -333,12 +362,13 @@ export function AssessmentsLinkTab({
     if (toIndex < 0 || toIndex >= group.length || busyKey) return;
     const next = [...group];
     [next[index], next[toIndex]] = [next[toIndex], next[index]];
-    const key = `reorder:${target.placement}:${target.chapterId ?? "course"}`;
+    const key = `reorder:${target.placement}:${target.sessionId ?? target.chapterId ?? "course"}`;
     setBusyKey(key);
     try {
       await api.put(`/admin/courses/${course.id}/assessment-links/reorder`, {
         placement: target.placement,
-        chapterId: target.placement === "CHAPTER" ? target.chapterId : null,
+        chapterId: target.chapterId,
+        sessionId: target.sessionId,
         orderedLinkIds: next.map((link) => link.id),
       });
       toast.success(m.toast.reordered);
@@ -399,12 +429,14 @@ export function AssessmentsLinkTab({
           ? m.sections.preCourse.empty
           : target.placement === "POST_COURSE"
             ? m.sections.postCourse.empty
-            : m.sections.chapter.empty}
+            : target.placement === "SESSION"
+              ? o.noSessionAssessments
+              : m.sections.chapter.empty}
       </p>
     );
 
   const currentPickerLinks = pickerTarget
-    ? groupLinks(pickerTarget.placement, pickerTarget.chapterId)
+    ? groupLinks(pickerTarget.placement, pickerTarget.sessionId ?? pickerTarget.chapterId)
     : [];
   const drawerCreated = async (assessmentId: string) => {
     if (!drawerTarget) return;
@@ -425,7 +457,7 @@ export function AssessmentsLinkTab({
                 {m.title}
               </h1>
               <p className="max-w-3xl text-sm leading-relaxed text-muted-foreground">
-                {m.description}
+                {offline ? o.offlineAssessmentIntro : m.description}
               </p>
             </div>
             <div className="flex shrink-0 flex-wrap items-center gap-2">
@@ -433,7 +465,9 @@ export function AssessmentsLinkTab({
                 {m.summary.preCourse(resource.data?.counts.preCourse ?? preCourseLinks.length)}
               </Badge>
               <Badge className={cn("border", placementStyles.CHAPTER)}>
-                {m.summary.chapter(resource.data?.counts.chapter ?? chapterCount)}
+                {offline
+                  ? o.sessionAssessmentCount(resource.data?.counts.session ?? sessionCount)
+                  : m.summary.chapter(resource.data?.counts.chapter ?? chapterCount)}
               </Badge>
               <Badge className={cn("border", placementStyles.POST_COURSE)}>
                 {m.summary.postCourse(resource.data?.counts.postCourse ?? postCourseLinks.length)}
@@ -467,25 +501,26 @@ export function AssessmentsLinkTab({
           <section className="space-y-4 rounded-2xl border bg-card p-5 shadow-xs sm:p-6">
             <SectionHeader
               step={2}
-              title={m.sections.chapter.title}
-              description={m.sections.chapter.description}
+              title={offline ? o.sessionAssessments : m.sections.chapter.title}
+              description={offline ? o.sessionAssessmentHint : m.sections.chapter.description}
               showActions={false}
             />
-            {course.lessons.length === 0 ? (
+            {offline && sessions.length === 0 ? (
+              <p className="rounded-xl border border-dashed bg-muted/20 px-4 py-4 text-sm text-muted-foreground">
+                {o.noCourseworkSessions}
+              </p>
+            ) : null}
+            {targets.length === 0 && !offline ? (
               <p className="rounded-xl border border-dashed bg-muted/20 px-4 py-4 text-sm text-muted-foreground">
                 {m.sections.chapter.noChapters}
               </p>
             ) : (
               <div className="space-y-3">
-                {course.lessons.map((chapter, index) => {
-                  const target = {
-                    placement: "CHAPTER" as const,
-                    chapterId: chapter.id,
-                    chapterTitle: m.sections.chapter.chapterHeading(index + 1, chapter.title),
-                  };
-                  const chapterLinks = groupLinks("CHAPTER", chapter.id);
+                {targets.map((target) => {
+                  const targetId = "sessionId" in target ? target.sessionId : target.chapterId;
+                  const chapterLinks = groupLinks(target.placement, targetId);
                   return (
-                    <div key={chapter.id} className="space-y-3 rounded-xl border bg-muted/[0.12] p-4">
+                    <div key={targetId} className="space-y-3 rounded-xl border bg-muted/[0.12] p-4">
                       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                         <div className="min-w-0 flex items-center gap-2">
                           <h3 className="min-w-0 truncate text-sm font-semibold text-foreground">
@@ -494,8 +529,11 @@ export function AssessmentsLinkTab({
                           <Badge variant="secondary" className="shrink-0">
                             {m.sections.chapter.linkedCount(chapterLinks.length)}
                           </Badge>
+                          {offline && target.placement === "CHAPTER" ? (
+                            <Badge variant="outline">{o.legacyChapterLinks}</Badge>
+                          ) : null}
                         </div>
-                        <div className="flex shrink-0 gap-2">
+                        {target.canAttach ? <div className="flex shrink-0 gap-2">
                           <Button type="button" size="sm" variant="outline" onClick={() => openPicker(target)}>
                             <Plus aria-hidden="true" className="size-4" />
                             {m.actions.attach}
@@ -504,7 +542,7 @@ export function AssessmentsLinkTab({
                             <Plus aria-hidden="true" className="size-4" />
                             {m.actions.createNew}
                           </Button>
-                        </div>
+                        </div> : null}
                       </div>
                       {renderLinks(target, chapterLinks)}
                     </div>
@@ -529,7 +567,7 @@ export function AssessmentsLinkTab({
 
       {pickerTarget ? (
         <CourseAssessmentPickerModal
-          key={`${pickerTarget.placement}:${pickerTarget.chapterId ?? "course"}`}
+          key={`${pickerTarget.placement}:${pickerTarget.sessionId ?? pickerTarget.chapterId ?? "course"}`}
           open
           placement={pickerTarget.placement}
           chapterTitle={pickerTarget.chapterTitle}

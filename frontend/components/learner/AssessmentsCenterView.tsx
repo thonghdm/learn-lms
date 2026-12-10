@@ -454,7 +454,11 @@ export function AssessmentsCenterView() {
                       item.status === "SCHEDULED" || item.status === "OVERDUE";
 
                     const placementLabel =
-                      item.placement === "PRE_COURSE"
+                      item.placement === "SESSION"
+                        ? item.sessionTitle
+                          ? t.offlineCourseAdmin.sessionLabel(item.sessionTitle)
+                          : t.assessments.placements.SESSION
+                        : item.placement === "PRE_COURSE"
                         ? a.placementPreCourse
                         : item.placement === "CHAPTER"
                           ? a.placementChapter
@@ -767,7 +771,9 @@ export function AssessmentsCenterView() {
                                 className="size-3.5 shrink-0"
                               />
                               <span className="truncate">
-                                {item.lessonTitle
+                                {item.sessionTitle
+                                  ? t.offlineCourseAdmin.sessionLabel(item.sessionTitle)
+                                  : item.lessonTitle
                                   ? hw.chapterLabel(
                                       item.lessonOrder,
                                       item.lessonTitle,
@@ -912,7 +918,9 @@ export function AssessmentsCenterView() {
                   <span>{selectedHomework.courseTitle}</span>
                   <span>·</span>
                   <span>
-                    {selectedHomework.lessonTitle
+                    {selectedHomework.sessionTitle
+                      ? t.offlineCourseAdmin.sessionLabel(selectedHomework.sessionTitle)
+                      : selectedHomework.lessonTitle
                       ? hw.chapterLabel(
                           selectedHomework.lessonOrder,
                           selectedHomework.lessonTitle,

@@ -5,11 +5,13 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { EnterpriseSelect } from "@/components/admin/shared/EnterpriseUI";
 import { ConfirmActionDialog } from "@/components/admin/shared/ConfirmActionDialog";
+import { AdminSortableList } from "@/components/admin/shared/AdminSortable";
 import { useAdminResource } from "@/hooks/useAdminResource";
 import { useBuilderMutation } from "@/hooks/useCourseBuilder";
 import { AttendanceDialog } from "@/components/team-center/attendance-dialog";
 import { TeamState } from "@/components/team-center/team-shared";
 import api from "@/lib/api";
+import { moveItem } from "@/lib/admin-course-builder";
 import { useLocale } from "@/lib/i18n/use-locale";
 import type {
   OfflineSession,
@@ -25,7 +27,7 @@ import { AttendanceSignatureModal } from "@/components/team-center/attendance-si
 import { AttendanceRosterModal } from "@/components/team-center/attendance-roster-modal";
 import { AttendanceSheetPreview } from "./AttendanceSheetPreview";
 
-export function OfflineSessionsTab({ courseId }: { courseId: string }) {
+export function OfflineSessionsTab({ courseId, onSaved }: { courseId: string; onSaved?: () => void }) {
   const { t } = useLocale();
   const { data: auth } = useSession();
   const d = t.attendance;
@@ -44,6 +46,7 @@ export function OfflineSessionsTab({ courseId }: { courseId: string }) {
   };
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState("ALL");
+  const filtered = status !== "ALL" || Boolean(search.trim());
   const [modal, setModal] = useState<{
     id: string;
     kind: "qr" | "signature" | "roster" | "sheet";
@@ -88,7 +91,15 @@ export function OfflineSessionsTab({ courseId }: { courseId: string }) {
     ) {
       setEditing(null);
       resource.reload();
+      onSaved?.();
     }
+  };
+  const reorder = async (from: number, to: number) => {
+    if (!permissions.update || busy || resource.loading || filtered || !resource.data)
+      return;
+    const orderedIds = moveItem(resource.data, from, to).map(({ id }) => id);
+    if (await run(() => api.put(`${url}/reorder`, { orderedIds }))) onSaved?.();
+    reload();
   };
   return (
     <section className="space-y-5">
@@ -145,11 +156,20 @@ export function OfflineSessionsTab({ courseId }: { courseId: string }) {
         empty={Boolean(resource.data?.length && visible?.length === 0)}
         retry={resource.reload}
       >
-        <div className="space-y-3">
-          {visible?.map((s) => (
+        <AdminSortableList
+          items={visible ?? []}
+          getKey={(s) => s.id}
+          onReorder={reorder}
+          disabled={busy || resource.loading || filtered || !permissions.update}
+          showIndex={false}
+          getLabel={(s) => o.reorderSession(s.title)}
+          className="space-y-3"
+          itemClassName="rounded-xl"
+          renderItem={(s, _index, { handle, isDropTarget }) => (
             <OfflineSessionCard
-              key={s.id}
               session={s}
+              reorderHandle={permissions.update && (visible?.length ?? 0) > 1 ? handle : null}
+              isDropTarget={isDropTarget}
               permissions={permissions}
               busy={busy}
               onEdit={() => setEditing(s)}
@@ -160,8 +180,8 @@ export function OfflineSessionsTab({ courseId }: { courseId: string }) {
                 action === "close" ? setClosing(s) : void act(s, action)
               }
             />
-          ))}
-        </div>
+          )}
+        />
       </TeamState>
       {editing ? (
         <AttendanceDialog
@@ -270,9 +290,10 @@ export function OfflineSessionsTab({ courseId }: { courseId: string }) {
           if (
             removing &&
             (await run(() => api.delete(`${url}/${removing.id}`)))
-          )
+          ) {
             resource.reload();
-          else throw new Error();
+            onSaved?.();
+          } else throw new Error();
         }}
       />
     </section>

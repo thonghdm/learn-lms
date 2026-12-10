@@ -2,6 +2,17 @@ import { Messages } from "../types";
 
 export const vi: Messages = {
   offlineCourseAdmin: {
+    sessionScope: "Buổi học",
+    sessionAssessments: "Kiểm tra theo buổi học",
+    sessionAssessmentHint: "Gắn bài kiểm tra vào từng buổi học trực tiếp.",
+    offlineAssessmentIntro: "Gắn bài kiểm tra vào đầu khóa, từng buổi học hoặc cuối khóa.",
+    noCourseworkSessions: "Chưa có buổi học. Hãy tạo buổi trong tab Quản lý buổi học.",
+    noSessionAssessments: "Chưa gắn bài kiểm tra cho buổi này.",
+    sessionAssessmentCount: (count) => `Theo buổi (${count})`,
+    legacyChapterLinks: "Bài kiểm tra và bài tập theo chương cũ",
+    sessionHeading: (index, title) => `Buổi học ${index} · ${title}`,
+    sessionLabel: (title) => `Buổi học · ${title}`,
+    sessionHasCoursework: "Không thể xóa buổi học đang có bài kiểm tra hoặc bài tập. Hãy gỡ liên kết trước.",
     basicSection: "Thông tin khóa học",
     basicHint: "Ảnh bìa, tên và nội dung giới thiệu hiển thị cho học viên.",
     deliverySection: "Tổ chức đào tạo",
@@ -25,6 +36,7 @@ export const vi: Messages = {
     emptySessionsHint:
       "Tạo buổi học, chọn người phụ trách rồi gán học viên đã ghi danh khóa học.",
     searchSessions: "Tìm buổi học, địa điểm hoặc người phụ trách",
+    reorderSession: (title) => `Sắp xếp ${title} bằng cách kéo hoặc dùng phím mũi tên lên và xuống`,
     dateRangeInvalid: "Thời gian kết thúc phải sau thời gian bắt đầu.",
     titlePlaceholder: "Ví dụ: Đào tạo hội nhập — Đợt 1",
     locationPlaceholder: "Ví dụ: Phòng đào tạo, tầng 2",
@@ -1632,7 +1644,20 @@ export const vi: Messages = {
       notFound: "Không tìm thấy bản ghi.",
       conflict:
         "Dữ liệu trùng, đang được sử dụng, quản trị viên duy nhất hoặc đã hết hạn mức.",
-      invalid: "Kiểm tra các trường bắt buộc và quan hệ đơn vị.",
+      invalid: "Dữ liệu chưa hợp lệ. Vui lòng kiểm tra thông tin đã nhập.",
+      errorDetails: {
+        unitCodeRequired: "Vui lòng nhập mã đơn vị.",
+        nameRequired: "Vui lòng nhập tên bằng ít nhất một ngôn ngữ.",
+        parentMissing: "Đơn vị cấp trên không còn tồn tại. Vui lòng chọn lại.",
+        parentCycle: "Hãy chọn đơn vị cấp trên khác. Không thể chọn chính đơn vị này hoặc đơn vị trực thuộc.",
+        managerChoice: "Hãy chọn người quản lý hiện có hoặc tạo tài khoản mới. Chỉ chọn một cách.",
+        unitInUse: "Không thể xóa đơn vị còn đơn vị trực thuộc hoặc người dùng được phân vào.",
+        offlineCourseRequired: "Chỉ khóa học trực tiếp mới có thể quản lý buổi học tại lớp.",
+        sessionDates: "Giờ kết thúc buổi học phải sau giờ bắt đầu.",
+        sessionOrderChanged: "Danh sách buổi học đã thay đổi. Vui lòng tải lại danh sách rồi sắp xếp lại.",
+        sessionEditClosed: "Chỉ có thể sửa thông tin buổi học còn ở trạng thái Chưa mở.",
+        sessionCapacity: "Sức chứa phải bằng hoặc lớn hơn số học viên đã đăng ký.",
+      },
       saved: "Đã lưu thay đổi",
       deleted: "Đã xóa bản ghi",
       up: "Di chuyển lên",
@@ -2159,6 +2184,7 @@ export const vi: Messages = {
     placements: {
       PRE_COURSE: "Bài kiểm tra trước khóa",
       CHAPTER: "Bài kiểm tra chương",
+      SESSION: "Bài kiểm tra theo buổi",
       POST_COURSE: "Bài kiểm tra sau khóa",
     },
     questionTypes: {
@@ -2191,6 +2217,7 @@ export const vi: Messages = {
       placementShort: {
         PRE_COURSE: "Đầu khóa",
         CHAPTER: "Cổng chương",
+        SESSION: "Theo buổi",
         POST_COURSE: "Cuối khóa",
       },
       manageAssignments: "Phân công bài kiểm tra",

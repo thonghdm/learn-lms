@@ -14,7 +14,7 @@ export type AnswerRevealRule =
   | "AFTER_PASS"
   | "AFTER_PERFECT"
   | "NEVER";
-export type AssessmentPlacement = "PRE_COURSE" | "CHAPTER" | "POST_COURSE";
+export type AssessmentPlacement = "PRE_COURSE" | "CHAPTER" | "SESSION" | "POST_COURSE";
 export type AssessmentTabKey =
   | "assessments"
   | "questions"
@@ -49,6 +49,7 @@ export const ANSWER_REVEAL_RULES: readonly AnswerRevealRule[] = [
 export const ASSESSMENT_PLACEMENTS: readonly AssessmentPlacement[] = [
   "PRE_COURSE",
   "CHAPTER",
+  "SESSION",
   "POST_COURSE",
 ];
 
@@ -122,6 +123,7 @@ export interface CourseAssessmentLink {
   createdAt: string;
   course: { id: string; title: string };
   chapter: { id: string; title: string } | null;
+  session?: { id: string; title: string } | null;
 }
 
 export interface CourseAssessmentLinkSummary {
@@ -130,6 +132,7 @@ export interface CourseAssessmentLinkSummary {
   courseId: string;
   placement: AssessmentPlacement;
   chapterId: string | null;
+  sessionId?: string | null;
   order: number;
   requiredForCompletion?: boolean;
   createdAt: string;
@@ -156,6 +159,7 @@ export interface CourseAssessmentLinksResponse {
     total: number;
     preCourse: number;
     chapter: number;
+    session: number;
     postCourse: number;
   };
 }
@@ -210,6 +214,7 @@ export interface CourseLinkPayload {
   courseId: string;
   placement: AssessmentPlacement;
   chapterId?: string;
+  sessionId?: string;
 }
 
 export interface AssessmentAssignmentPayload {

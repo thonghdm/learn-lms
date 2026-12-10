@@ -31,6 +31,7 @@ import {
   academic,
   academicCourse,
   json,
+  requireCourseSession,
 } from '../admin/courses/course-builder.helpers';
 import { validateHomeworkFile } from './homework-file-policy';
 import { NotificationsService } from '../organizations/notifications.service';
@@ -286,6 +287,7 @@ export class HomeworkService {
       orderBy: [{ sortOrder: 'asc' }, { createdAt: 'asc' }, { id: 'asc' }],
       include: {
         lesson: { select: { id: true, title: true, order: true } },
+        session: { select: { id: true, title: true } },
         attachments: {
           where: { id: { notIn: purgingAttachmentIds } },
           select: {
@@ -1122,6 +1124,7 @@ export class HomeworkService {
       orderBy: [{ sortOrder: 'asc' }, { createdAt: 'asc' }, { id: 'asc' }],
       include: {
         lesson: { select: { id: true, title: true, order: true } },
+        session: { select: { id: true, title: true } },
         attachments: {
           where: { id: { notIn: purgingAttachmentIds } },
           select: {
@@ -2106,7 +2109,12 @@ export class HomeworkService {
     dto: CreateHomeworkAssignmentDto,
   ) {
     return this.rbac.mutate(async (db) => {
-      await academicCourse(db, courseId);
+      const course = await academicCourse(db, courseId);
+      if (course.deliveryMode === 'OFFLINE' && dto.lessonId)
+        throw new BadRequestException('Choose an offline session instead of a chapter');
+      if (dto.sessionId && dto.lessonId)
+        throw new BadRequestException('Choose a chapter or a session');
+      if (dto.sessionId) await requireCourseSession(db, courseId, dto.sessionId);
       await this.validateLesson(db, courseId, dto.lessonId);
       await this.validateGraders(db, dto.graderIds);
       const nextAvailableFrom = dateValue(dto.availableFrom) ?? null;
@@ -2116,6 +2124,7 @@ export class HomeworkService {
         data: {
           courseId,
           lessonId: dto.lessonId ?? null,
+          sessionId: dto.sessionId ?? null,
           title: dto.title.trim(),
           prompt: dto.prompt,
           status: dto.status ?? HomeworkAssignmentStatus.DRAFT,
@@ -2140,6 +2149,7 @@ export class HomeworkService {
           'title',
           'prompt',
           'lessonId',
+          'sessionId',
           'dueAt',
           'requiredForCompletion',
           'allowResubmitBeforeReview',
@@ -2162,7 +2172,7 @@ export class HomeworkService {
     dto: UpdateHomeworkAssignmentDto,
   ) {
     return this.rbac.mutate(async (db) => {
-      await academicCourse(db, courseId);
+      const course = await academicCourse(db, courseId);
       const assignment = await db.homeworkAssignment.findFirst({
         where: { id: assignmentId, courseId },
       });
@@ -2172,6 +2182,19 @@ export class HomeworkService {
         throw new BadRequestException(
           'Update the legacy-default assignment through the compatibility endpoint',
         );
+      const lessonId =
+        dto.lessonId === undefined ? assignment.lessonId : dto.lessonId;
+      const sessionId =
+        dto.sessionId === undefined ? assignment.sessionId : dto.sessionId;
+      if (lessonId && sessionId)
+        throw new BadRequestException('Choose a chapter or a session');
+      if (
+        dto.lessonId &&
+        dto.lessonId !== assignment.lessonId &&
+        course.deliveryMode === 'OFFLINE'
+      )
+        throw new BadRequestException('Choose an offline session instead of a chapter');
+      if (dto.sessionId) await requireCourseSession(db, courseId, dto.sessionId);
       await this.validateLesson(db, courseId, dto.lessonId);
       await this.validateGraders(db, dto.graderIds);
 
@@ -2220,6 +2243,7 @@ export class HomeworkService {
         title: dto.title === undefined ? undefined : dto.title.trim(),
         prompt: dto.prompt,
         lessonId: dto.lessonId === undefined ? undefined : dto.lessonId,
+        sessionId: dto.sessionId,
         availableFrom: dateValue(dto.availableFrom),
         dueAt: dateValue(dto.dueAt),
         requiredForCompletion: dto.requiredForCompletion,

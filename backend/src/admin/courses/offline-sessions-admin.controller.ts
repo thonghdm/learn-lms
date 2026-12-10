@@ -6,6 +6,7 @@ import {
   Param,
   Patch,
   Post,
+  Put,
   Req,
   Res,
   Query,
@@ -27,6 +28,7 @@ import { OfflineSessionsService } from '../../attendance/offline-sessions.servic
 import {
   CreateOfflineSessionDto,
   UpdateOfflineSessionDto,
+  ReorderOfflineSessionsDto,
   SessionRosterDto,
   AttendanceRosterQuery,
   ManualAttendanceDto,
@@ -40,6 +42,14 @@ export class OfflineSessionsAdminController {
     private readonly sessions: OfflineSessionsService,
     private readonly attendance: TeamAttendanceService,
   ) {}
+  @Put('reorder')
+  @RequirePermission('course', 'update')
+  reorder(
+    @Param('courseId') courseId: string,
+    @Body() dto: ReorderOfflineSessionsDto,
+  ) {
+    return this.sessions.reorder(courseId, dto.orderedIds);
+  }
   @Get(':sessionId/qr')
   @RequirePermission('course', 'update')
   @Header('Cache-Control', 'no-store')

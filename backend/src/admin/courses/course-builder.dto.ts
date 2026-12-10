@@ -12,6 +12,7 @@ import {
   IsOptional,
   ValidateIf,
   IsString,
+  IsUUID,
   Max,
   MaxLength,
   Min,
@@ -36,6 +37,10 @@ export class AssessmentLinksReorderDto {
   @IsString()
   @IsNotEmpty()
   chapterId?: string | null;
+
+  @IsOptional()
+  @IsUUID()
+  sessionId?: string | null;
 
   @IsArray()
   @ArrayUnique()

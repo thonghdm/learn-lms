@@ -36,6 +36,12 @@ export class UpdateOfflineSessionDto extends PartialType(
   CreateOfflineSessionDto,
   { skipNullProperties: false },
 ) {}
+export class ReorderOfflineSessionsDto {
+  @IsArray()
+  @ArrayUnique()
+  @IsUUID(undefined, { each: true })
+  orderedIds: string[];
+}
 export class SessionRosterDto {
   @IsOptional()
   @IsArray()

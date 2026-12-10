@@ -126,7 +126,9 @@ function AssessmentRow({
     : statusCopy(assessment.status, a);
 
   const placementLabel =
-    assessment.placement === "PRE_COURSE"
+    assessment.placement === "SESSION"
+      ? t.assessments.placements.SESSION
+      : assessment.placement === "PRE_COURSE"
       ? a.placementPreCourse
       : assessment.placement === "CHAPTER"
         ? a.placementChapter

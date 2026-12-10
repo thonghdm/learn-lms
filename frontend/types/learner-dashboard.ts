@@ -185,6 +185,7 @@ export interface LearnerAssessmentRow {
   courseId: string | null;
   courseTitle: string | null;
   chapterTitle: string | null;
+  sessionTitle?: string | null;
   chapterOrder: number | null;
   placement: string | null;
   status: "NOT_STARTED" | "SCHEDULED" | "PASSED" | "FAILED" | "OVERDUE";
@@ -221,6 +222,7 @@ export interface LearnerHomeworkRow {
   courseTitle: string;
   lessonId: string | null;
   lessonTitle: string | null;
+  sessionTitle?: string | null;
   lessonOrder: number | null;
   title: string;
   status:
@@ -270,9 +272,10 @@ export interface LearnerAssessmentQuestion {
 export interface LearnerAssessmentLinkedCourse {
   courseId: string;
   courseTitle: string;
-  placement: "PRE_COURSE" | "CHAPTER" | "POST_COURSE";
+  placement: "PRE_COURSE" | "CHAPTER" | "SESSION" | "POST_COURSE";
   chapterId: string | null;
   chapterTitle: string | null;
+  sessionTitle?: string | null;
   chapterOrder: number | null;
   requiredForCompletion: boolean;
 }

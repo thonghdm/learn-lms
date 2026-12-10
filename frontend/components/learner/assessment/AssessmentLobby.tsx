@@ -210,7 +210,11 @@ export function AssessmentLobby({
     : null;
 
   const placementLabel =
-    detail.linkedCourse?.placement === "PRE_COURSE"
+    detail.linkedCourse?.placement === "SESSION"
+      ? detail.linkedCourse.sessionTitle
+        ? t.offlineCourseAdmin.sessionLabel(detail.linkedCourse.sessionTitle)
+        : t.assessments.placements.SESSION
+      : detail.linkedCourse?.placement === "PRE_COURSE"
       ? a.placementPreCourse
       : detail.linkedCourse?.placement === "CHAPTER"
         ? a.placementChapter

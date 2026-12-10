@@ -227,6 +227,19 @@ export interface AdminCommonMessages {
   notFound: string;
   conflict: string;
   invalid: string;
+  errorDetails: {
+    unitCodeRequired: string;
+    nameRequired: string;
+    parentMissing: string;
+    parentCycle: string;
+    managerChoice: string;
+    unitInUse: string;
+    offlineCourseRequired: string;
+    sessionDates: string;
+    sessionOrderChanged: string;
+    sessionEditClosed: string;
+    sessionCapacity: string;
+  };
   saved: string;
   deleted: string;
   up: string;
@@ -1705,7 +1718,7 @@ export interface AssessmentsMessages {
     byCourseVisibility: string;
     expandLinks: string;
     collapseLinks: string;
-    placementShort: Record<"PRE_COURSE" | "CHAPTER" | "POST_COURSE", string>;
+    placementShort: Record<import("@/types/admin-assessments").AssessmentPlacement, string>;
     manageAssignments: string;
     scoringSummary: (
       questions: number,
@@ -2047,7 +2060,7 @@ export interface AssessmentsMessages {
     byCourseVisibility: string;
     expandLinks: string;
     collapseLinks: string;
-    placementShort: Record<"PRE_COURSE" | "CHAPTER" | "POST_COURSE", string>;
+    placementShort: Record<import("@/types/admin-assessments").AssessmentPlacement, string>;
     manageAssignments: string;
     scoringSummary: (
       questions: number,
@@ -3631,6 +3644,17 @@ export interface AttendanceMessages {
 }
 
 export interface OfflineCourseAdminMessages {
+  sessionScope: string;
+  sessionAssessments: string;
+  sessionAssessmentHint: string;
+  offlineAssessmentIntro: string;
+  noCourseworkSessions: string;
+  noSessionAssessments: string;
+  sessionAssessmentCount: (count: number) => string;
+  legacyChapterLinks: string;
+  sessionHeading: (index: number, title: string) => string;
+  sessionLabel: (title: string) => string;
+  sessionHasCoursework: string;
   basicSection: string;
   basicHint: string;
   deliverySection: string;
@@ -3651,6 +3675,7 @@ export interface OfflineCourseAdminMessages {
   emptySessions: string;
   emptySessionsHint: string;
   searchSessions: string;
+  reorderSession: (title: string) => string;
   dateRangeInvalid: string;
   titlePlaceholder: string;
   locationPlaceholder: string;

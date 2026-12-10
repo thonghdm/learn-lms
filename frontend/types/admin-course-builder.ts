@@ -56,6 +56,7 @@ export interface HomeworkSettings {
 export interface CourseBuilderDetail
   extends CourseBuilderItem, HomeworkSettings {
   lessons: Chapter[];
+  offlineSessions?: { id: string; title: string; status: string }[];
   unvectorizedCount: number;
 }
 export interface CourseSettingsPayload {

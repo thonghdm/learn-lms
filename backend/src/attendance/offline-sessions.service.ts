@@ -108,7 +108,12 @@ export class OfflineSessionsService {
           select: { status: true },
         },
       },
-      orderBy: { startsAt: 'asc' },
+      orderBy: [
+        { displayOrder: 'asc' },
+        { startsAt: 'asc' },
+        { createdAt: 'asc' },
+        { id: 'asc' },
+      ],
     });
     const grouped = userId
       ? []
@@ -156,6 +161,39 @@ export class OfflineSessionsService {
     if (new Date(dto.startsAt) >= new Date(dto.endsAt))
       throw new BadRequestException('startsAt must be before endsAt');
   }
+  private async lockOfflineCourse(tx: Prisma.TransactionClient, courseId: string) {
+    const [course] = await tx.$queryRaw<{ deliveryMode: string }[]>`
+      SELECT "deliveryMode" FROM "Course"
+      WHERE "id" = ${courseId} AND "organizationId" = ${academic}
+      FOR NO KEY UPDATE
+    `;
+    if (!course) throw new NotFoundException('Course not found');
+    if (course.deliveryMode !== 'OFFLINE')
+      throw new BadRequestException('Offline course required');
+  }
+  reorder(courseId: string, orderedIds: string[]) {
+    return this.db.$transaction(async (tx) => {
+      await this.lockOfflineCourse(tx, courseId);
+      const rows = await tx.offlineSession.findMany({
+        where: { courseId },
+        select: { id: true, displayOrder: true },
+      });
+      const current = new Map(rows.map((row) => [row.id, row.displayOrder]));
+      const positions = new Map(orderedIds.map((id, index) => [id, index]));
+      if (
+        positions.size !== orderedIds.length ||
+        positions.size !== current.size ||
+        orderedIds.some((id) => !current.has(id))
+      ) {
+        throw new ConflictException('Session list changed. Reload and try again.');
+      }
+      for (const [id, displayOrder] of positions) {
+        if (current.get(id) !== displayOrder)
+          await tx.offlineSession.update({ where: { id }, data: { displayOrder } });
+      }
+      return { orderedIds };
+    });
+  }
   async create(
     courseId: string,
     actorId: string,
@@ -164,16 +202,22 @@ export class OfflineSessionsService {
     await this.course(courseId);
     this.validate(dto);
     await this.access.member(this.db, dto.proctorUserId);
-    return publicSession(
-      await this.db.offlineSession.create({
+    return this.db.$transaction(async (tx) => {
+      await this.lockOfflineCourse(tx, courseId);
+      const { _max } = await tx.offlineSession.aggregate({
+        where: { courseId },
+        _max: { displayOrder: true },
+      });
+      return publicSession(await tx.offlineSession.create({
         data: {
           ...dto,
           courseId,
+          displayOrder: (_max.displayOrder ?? -1) + 1,
           createdById: actorId,
           qrSecret: randomBytes(32).toString('hex'),
         },
-      }),
-    );
+      }));
+    });
   }
   update(courseId: string, id: string, dto: UpdateOfflineSessionDto) {
     return this.db.$transaction(async (tx) => {
@@ -199,9 +243,16 @@ export class OfflineSessionsService {
   }
   remove(courseId: string, id: string) {
     return this.db.$transaction(async (tx) => {
+      await this.lockOfflineCourse(tx, courseId);
       const session = await this.access.session(tx, id, true);
       if (session.courseId !== courseId)
         throw new NotFoundException('Session not found');
+      const linked = await tx.offlineSession.findUniqueOrThrow({
+        where: { id },
+        select: { _count: { select: { homeworkAssignments: true, assessmentLinks: true } } },
+      });
+      if (linked._count.homeworkAssignments || linked._count.assessmentLinks)
+        throw new ConflictException('Session has linked coursework');
       const attended = await tx.offlineAttendance.count({
         where: {
           sessionId: id,

@@ -138,8 +138,8 @@ export async function assertCoursePrerequisitesMet(
 /**
  * Verifies that all prerequisite gates for a POST_COURSE assessment are met
  * (consistent with A2: gates on required assessments & homework, not lesson completion):
- * - All required PRE_COURSE and CHAPTER assessments are PASSED
- * - All required CHAPTER homework (when homeworkEnabled) are SUBMITTED or APPROVED
+ * - All required PRE_COURSE, CHAPTER and SESSION assessments are PASSED
+ * - Required chapter and session homework is SUBMITTED or APPROVED when enabled
  */
 export async function assertPostCoursePrerequisitesMet(
   db: DbLike,
@@ -151,7 +151,7 @@ export async function assertPostCoursePrerequisitesMet(
       courseId,
       requiredForCompletion: true,
       assessment: { status: 'PUBLISHED' },
-      placement: { in: ['PRE_COURSE', 'CHAPTER'] },
+      placement: { in: ['PRE_COURSE', 'CHAPTER', 'SESSION'] },
     },
     select: { assessmentId: true },
   });
@@ -172,7 +172,7 @@ export async function assertPostCoursePrerequisitesMet(
       courseId,
       status: 'PUBLISHED',
       requiredForCompletion: true,
-      lessonId: { not: null },
+      OR: [{ lessonId: { not: null } }, { sessionId: { not: null } }],
     },
     select: { id: true },
   });

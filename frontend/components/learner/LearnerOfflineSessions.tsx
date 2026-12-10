@@ -1,5 +1,6 @@
 "use client";
 import { useSession } from "next-auth/react";
+import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { useAdminResource } from "@/hooks/useAdminResource";
 import { useBuilderMutation } from "@/hooks/useCourseBuilder";
@@ -7,8 +8,34 @@ import { TeamState } from "@/components/team-center/team-shared";
 import { useLocale } from "@/lib/i18n/use-locale";
 import api from "@/lib/api";
 import type { OfflineSession } from "@/types/attendance";
+import type { CourseAssessmentLinkItem, CourseHomeworkSummaryItem } from "@/types";
 
-export function LearnerOfflineSessions({ courseId }: { courseId: string }) {
+function AssessmentLinks({ links }: { links: CourseAssessmentLinkItem[] }) {
+  if (!links.length) return null;
+  return (
+    <ul className="space-y-2">
+      {links.map((link) => (
+        <li key={link.id}>
+          <Button asChild variant="outline" size="sm">
+            <Link href={`/dashboard/assessments/${link.assessmentId}`}>
+              {link.assessment.title}
+            </Link>
+          </Button>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+export function LearnerOfflineSessions({
+  courseId,
+  assessmentLinks = [],
+  homework = [],
+}: {
+  courseId: string;
+  assessmentLinks?: CourseAssessmentLinkItem[];
+  homework?: CourseHomeworkSummaryItem[];
+}) {
   const { status } = useSession();
   const { t, intlTag } = useLocale();
   const d = t.attendance;
@@ -24,9 +51,17 @@ export function LearnerOfflineSessions({ courseId }: { courseId: string }) {
       <h2 className="text-xl font-semibold">{d.title}</h2>
       <TeamState
         {...resource}
-        empty={resource.data?.length === 0}
+        empty={resource.data?.length === 0 && !assessmentLinks.some(
+          (link) => link.placement === "PRE_COURSE" || link.placement === "POST_COURSE",
+        )}
         retry={resource.reload}
       >
+        {resource.data && assessmentLinks.some((link) => link.placement === "PRE_COURSE") ? (
+          <section className="space-y-2">
+            <h3 className="font-medium">{t.assessments.placements.PRE_COURSE}</h3>
+            <AssessmentLinks links={assessmentLinks.filter((link) => link.placement === "PRE_COURSE")} />
+          </section>
+        ) : null}
         {resource.data?.map((s) => (
           <article
             key={s.id}
@@ -72,8 +107,20 @@ export function LearnerOfflineSessions({ courseId }: { courseId: string }) {
                   : d.register}
               </Button>
             ) : null}
+            <AssessmentLinks links={assessmentLinks.filter((link) => link.sessionId === s.id)} />
+            {homework.filter((item) => item.sessionId === s.id).map((item) => (
+              <Button asChild key={item.id} variant="outline" size="sm">
+                <a href={`#homework-assignment-${item.id}`}>{item.title}</a>
+              </Button>
+            ))}
           </article>
         ))}
+        {resource.data && assessmentLinks.some((link) => link.placement === "POST_COURSE") ? (
+          <section className="space-y-2">
+            <h3 className="font-medium">{t.assessments.placements.POST_COURSE}</h3>
+            <AssessmentLinks links={assessmentLinks.filter((link) => link.placement === "POST_COURSE")} />
+          </section>
+        ) : null}
       </TeamState>
     </section>
   );

@@ -126,7 +126,7 @@ export default function CourseBuilderPage() {
               </TabsContent>
               <TabsContent value="chapters" className="pt-5">
                 {course.deliveryMode === "OFFLINE" ? (
-                  <OfflineSessionsTab courseId={id} />
+                  <OfflineSessionsTab courseId={id} onSaved={saved} />
                 ) : (
                   <ChaptersTab
                     course={course}

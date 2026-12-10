@@ -222,6 +222,41 @@ async function run() {
     );
     assert.equal(adminSession.status, 201);
     assert.ok(!('qrSecret' in adminSession.data));
+    const adminSessionsPath = `/admin/courses/${course.id}/sessions`;
+    const learnerSessionsPath = `/learner/courses/${course.id}/sessions`;
+    const sessionIds = async (actor, endpoint) => {
+      const result = await request(actor, endpoint);
+      assert.equal(result.status, 200);
+      return result.data.map(({ id }) => id);
+    };
+    const sessionOrder = [adminSession.data.id, session.id];
+    const reorderPath = adminSessionsPath + '/reorder';
+    assert.deepEqual(await sessionIds(admin, adminSessionsPath), [...sessionOrder].reverse());
+    assert.equal(
+      (await request(learners[0], reorderPath, 'PUT', { orderedIds: sessionOrder })).status,
+      403,
+    );
+    assert.equal(
+      (await request(admin, reorderPath, 'PUT', { orderedIds: sessionOrder.slice(0, 1) })).status,
+      409,
+    );
+    assert.equal(
+      (await request(admin, reorderPath, 'PUT', { orderedIds: sessionOrder })).status,
+      200,
+    );
+    const earlier = await request(admin, adminSessionsPath, 'POST', {
+      ...input,
+      startsAt: new Date(session.startsAt.getTime() - 3600000).toISOString(),
+    });
+    assert.equal(earlier.status, 201);
+    const expectedSessionOrder = [...sessionOrder, earlier.data.id];
+    assert.deepEqual(await sessionIds(admin, adminSessionsPath), expectedSessionOrder);
+    assert.deepEqual(await sessionIds(learners[0], learnerSessionsPath), expectedSessionOrder);
+    assert.equal(
+      (await request(admin, `${adminSessionsPath}/${earlier.data.id}`, 'DELETE')).status,
+      200,
+    );
+    console.log('[PASS] Offline session order is shared by admin and learner, including append');
     const adminPrefix = `/admin/courses/${course.id}/sessions/${adminSession.data.id}`;
     assert.equal(
       (await request(admin, adminPrefix, 'PATCH', { title: 'Edited class' }))
@@ -802,6 +837,65 @@ async function run() {
     console.log(
       '[PASS] Absent-only attendance history is preserved on session deletion',
     );
+    const courseworkSession = await request(admin, adminSessionsPath, 'POST', input);
+    assert.equal(courseworkSession.status, 201);
+    const sessionId = courseworkSession.data.id;
+    const assessment = await db.assessment.create({
+      data: { title: 'Session assessment', status: 'PUBLISHED', visibility: 'ASSIGNED_ONLY' },
+    });
+    const linkPath = `/admin/assessments/${assessment.id}/course-links`;
+    const linkPayload = { courseId: course.id, placement: 'SESSION', sessionId };
+    assert.equal((await request(learner, linkPath, 'POST', linkPayload)).status, 403);
+    assert.equal(
+      (await request(admin, linkPath, 'POST', { ...linkPayload, courseId: online.id })).status,
+      404,
+    );
+    const link = await request(admin, linkPath, 'POST', linkPayload);
+    assert.equal(link.status, 201);
+    assert.equal(link.data.session.id, sessionId);
+    const assessmentLinksPath = `/admin/courses/${course.id}/assessment-links`;
+    assert.equal((await request(admin, assessmentLinksPath)).data.counts.session, 1);
+    assert.equal((await request(admin, assessmentLinksPath + '/reorder', 'PUT', {
+      placement: 'SESSION', sessionId, orderedLinkIds: [link.data.id],
+    })).status, 200);
+    const homeworkPath = `/admin/courses/${course.id}/homework/assignments`;
+    const homeworkInput = { title: 'Session homework', prompt: 'Submit your work', status: 'PUBLISHED', sessionId };
+    assert.equal(
+      (await request(admin, `/admin/courses/${online.id}/homework/assignments`, 'POST', homeworkInput)).status,
+      404,
+    );
+    const sessionHomework = await request(admin, homeworkPath, 'POST', homeworkInput);
+    assert.equal(sessionHomework.status, 201);
+    assert.equal((await request(admin, homeworkPath)).data.items.find((item) => item.id === sessionHomework.data.id).session.id, sessionId);
+    const learnerCourse = await request(learner, `/courses/${course.id}`);
+    assert.equal(learnerCourse.data.assessmentLinks.find((item) => item.id === link.data.id).sessionId, sessionId);
+    const learnerHomework = await request(learner, `/courses/${course.id}/homework`);
+    assert.equal(learnerHomework.data.items.find((item) => item.id === sessionHomework.data.id).session.id, sessionId);
+    const learnerAssessment = await request(learner, `/learner/assessments/${assessment.id}`);
+    assert.equal(learnerAssessment.status, 200);
+    assert.equal(learnerAssessment.data.linkedCourse.sessionTitle, courseworkSession.data.title);
+    assert.equal((await request(admin, `${adminSessionsPath}/${sessionId}`, 'DELETE')).status, 409);
+    console.log('[PASS] Admin and learner session coursework, scoped links, and deletion protection');
+
+    const onlineLesson = await db.lesson.create({
+      data: { courseId: online.id, title: 'Online chapter', order: 1 },
+    });
+    const chapterLink = await request(admin, linkPath, 'POST', {
+      placement: 'CHAPTER', courseId: online.id, chapterId: onlineLesson.id,
+    });
+    assert.equal(chapterLink.status, 201);
+    assert.equal(chapterLink.data.chapterId, onlineLesson.id);
+    const chapterHomework = await request(admin, `/admin/courses/${online.id}/homework/assignments`, 'POST', {
+      title: 'Chapter homework', prompt: 'Submit your work', lessonId: onlineLesson.id,
+    });
+    assert.equal(chapterHomework.status, 201);
+    assert.equal(chapterHomework.data.lessonId, onlineLesson.id);
+    const movedHomework = await request(admin, `${homeworkPath}/${sessionHomework.data.id}`, 'PATCH', {
+      sessionId: null,
+    });
+    assert.equal(movedHomework.status, 200);
+    assert.equal(movedHomework.data.sessionId, null);
+    console.log('[PASS] Online chapter coursework and changing homework scope');
     if (process.env.TEAM_CENTER_BROWSER_VERIFY === 'true')
       await require('./team-center-browser.verify.cjs')({
         db,

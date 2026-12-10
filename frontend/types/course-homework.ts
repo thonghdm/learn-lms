@@ -45,6 +45,8 @@ export interface HomeworkAttachment {
 export interface CourseHomeworkAssignment {
   id: string;
   lessonId: string | null;
+  sessionId?: string | null;
+  session?: { id: string; title: string } | null;
   title: string;
   prompt: string;
   status: HomeworkAssignmentStatus;
@@ -68,6 +70,8 @@ export interface AdminHomeworkAssignment {
   id: string;
   courseId: string;
   lessonId: string | null;
+  sessionId?: string | null;
+  session?: { id: string; title: string } | null;
   assignmentKey: string | null;
   title: string;
   prompt: string;

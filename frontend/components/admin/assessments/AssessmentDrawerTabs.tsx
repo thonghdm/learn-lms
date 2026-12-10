@@ -34,6 +34,8 @@ import { AssessmentQuestionsPicker } from "./AssessmentQuestionsPicker";
 interface CourseLinkOption {
   id: string;
   title: string;
+  deliveryMode: "ONLINE" | "OFFLINE";
+  offlineSessions: { id: string; title: string }[];
   lessons: { id: string; title: string; order: number }[];
 }
 
@@ -273,6 +275,9 @@ export function DrawerCourseLinksTab({
 
   const selectedCourse = (courses.data ?? []).find((c) => c.id === courseId);
   const chapters = selectedCourse?.lessons ?? [];
+  const sessions = selectedCourse?.offlineSessions ?? [];
+  const offline = selectedCourse?.deliveryMode === "OFFLINE";
+  const scoped = placement === "CHAPTER" || placement === "SESSION";
 
   const handleAdd = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -280,8 +285,8 @@ export function DrawerCourseLinksTab({
       toast.error(t.common.admin.required);
       return;
     }
-    if (placement === "CHAPTER" && !chapterId) {
-      toast.error(lm.chapterRequired);
+    if (scoped && !chapterId) {
+      toast.error(offline ? t.common.admin.required : lm.chapterRequired);
       return;
     }
     setBusy(true);
@@ -290,6 +295,7 @@ export function DrawerCourseLinksTab({
         courseId,
         placement,
         ...(placement === "CHAPTER" ? { chapterId } : {}),
+        ...(placement === "SESSION" ? { sessionId: chapterId } : {}),
       };
       await api.post(
         `/admin/assessments/${assessment.id}/course-links`,
@@ -346,6 +352,10 @@ export function DrawerCourseLinksTab({
                 onValueChange={(next) => {
                   setCourseId(next);
                   setChapterId("");
+                  if (scoped) {
+                    const nextCourse = courses.data?.find((course) => course.id === next);
+                    setPlacement(nextCourse?.deliveryMode === "OFFLINE" ? "SESSION" : "CHAPTER");
+                  }
                 }}
                 options={(courses.data ?? []).map((course) => ({
                   value: course.id,
@@ -361,24 +371,26 @@ export function DrawerCourseLinksTab({
                 setPlacement(next as AssessmentPlacement);
                 setChapterId("");
               }}
-              options={ASSESSMENT_PLACEMENTS.map((value) => ({
+              options={ASSESSMENT_PLACEMENTS.filter((value) =>
+                value === "CHAPTER" ? !offline : value !== "SESSION" || offline,
+              ).map((value) => ({
                 value,
                 label: t.assessments.placements[value],
               }))}
             />
           </div>
 
-          {placement === "CHAPTER" && courseId ? (
+          {scoped && courseId ? (
             <EnterpriseSelect
-              label={lm.chapterLabel}
+              label={offline ? t.offlineCourseAdmin.sessionScope : lm.chapterLabel}
               searchable
               required
               value={chapterId}
               onValueChange={setChapterId}
-              emptyMessage={lm.noChapters}
-              options={chapters.map((chapter, idx) => ({
+              emptyMessage={offline ? t.offlineCourseAdmin.noCourseworkSessions : lm.noChapters}
+              options={(offline ? sessions : chapters).map((chapter, idx) => ({
                 value: chapter.id,
-                label: `${idx + 1}. ${chapter.title}`,
+                label: offline ? t.offlineCourseAdmin.sessionHeading(idx + 1, chapter.title) : `${idx + 1}. ${chapter.title}`,
               }))}
             />
           ) : null}
@@ -427,10 +439,10 @@ export function DrawerCourseLinksTab({
                   </span>
                   <span className="min-w-0 leading-snug text-foreground">
                     {link.course.title}
-                    {link.chapter ? (
+                    {link.session || link.chapter ? (
                       <span className="text-muted-foreground">
                         {" "}
-                        ({link.chapter.title})
+                        ({link.session?.title ?? link.chapter?.title})
                       </span>
                     ) : null}
                   </span>

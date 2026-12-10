@@ -2,6 +2,17 @@ import { Messages } from "../types";
 
 export const zhTW: Messages = {
   offlineCourseAdmin: {
+    sessionScope: "場次",
+    sessionAssessments: "場次測驗",
+    sessionAssessmentHint: "將測驗連結到各個實體場次。",
+    offlineAssessmentIntro: "將測驗連結至課前、各個場次或課後。",
+    noCourseworkSessions: "請先在「管理場次」分頁建立場次。",
+    noSessionAssessments: "此場次尚未連結測驗。",
+    sessionAssessmentCount: (count) => `依場次 (${count})`,
+    legacyChapterLinks: "原有章節連結",
+    sessionHeading: (index, title) => `第 ${index} 場 · ${title}`,
+    sessionLabel: (title) => `場次 · ${title}`,
+    sessionHasCoursework: "請先解除測驗與作業的連結，再刪除此場次。",
     basicSection: "課程資訊",
     basicHint: "學員可見的封面、標題與課程簡介。",
     deliverySection: "培訓設定",
@@ -22,6 +33,7 @@ export const zhTW: Messages = {
     emptySessions: "尚無場次",
     emptySessionsHint: "新增場次、選擇負責人，再指派已註冊本課程的學員。",
     searchSessions: "搜尋場次、地點或負責人",
+    reorderSession: (title) => `拖曳或使用方向鍵上下移動「${title}」`,
     dateRangeInvalid: "結束時間必須晚於開始時間。",
     titlePlaceholder: "例如：新人培訓 — 第一期",
     locationPlaceholder: "例如：二樓培訓室",
@@ -1541,7 +1553,20 @@ export const zhTW: Messages = {
       unauthorized: "登入已逾期或帳號已停用。",
       notFound: "找不到此筆資料。",
       conflict: "資料重複、已有關聯、唯一管理員或額度已滿。",
-      invalid: "請檢查必填欄位與組織關係。",
+      invalid: "資料有誤，請檢查輸入內容後再試一次。",
+      errorDetails: {
+        unitCodeRequired: "請輸入單位代碼。",
+        nameRequired: "請至少輸入一種語言的名稱。",
+        parentMissing: "上層單位已不存在，請重新選擇。",
+        parentCycle: "請選擇其他上層單位。不可選擇自身或所屬下層單位。",
+        managerChoice: "請選擇現有主管或建立新帳號，擇一即可。",
+        unitInUse: "請先移轉下層單位及已分派的使用者，再刪除此單位。",
+        offlineCourseRequired: "僅實體課程可管理實體場次。",
+        sessionDates: "場次結束時間必須晚於開始時間。",
+        sessionOrderChanged: "場次清單已變更，請重新載入後再排序。",
+        sessionEditClosed: "僅可編輯尚未開放的場次。",
+        sessionCapacity: "名額不得少於已報名的人數。",
+      },
       saved: "已儲存變更",
       deleted: "已刪除資料",
       up: "向上移動",
@@ -2043,6 +2068,7 @@ export const zhTW: Messages = {
     placements: {
       PRE_COURSE: "課前測驗",
       CHAPTER: "章節測驗",
+      SESSION: "場次測驗",
       POST_COURSE: "課後測驗",
     },
     questionTypes: {
@@ -2075,6 +2101,7 @@ export const zhTW: Messages = {
       placementShort: {
         PRE_COURSE: "課前測驗",
         CHAPTER: "章節關卡",
+        SESSION: "場次",
         POST_COURSE: "課後測驗",
       },
       manageAssignments: "指派測驗",

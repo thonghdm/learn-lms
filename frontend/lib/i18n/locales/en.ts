@@ -2,6 +2,17 @@ import { Messages } from "../types";
 
 export const en: Messages = {
   offlineCourseAdmin: {
+    sessionScope: "Session",
+    sessionAssessments: "Assessments by session",
+    sessionAssessmentHint: "Link assessments to individual in-person sessions.",
+    offlineAssessmentIntro: "Link assessments before the course, to individual sessions, or after the course.",
+    noCourseworkSessions: "Create a session in the Manage sessions tab first.",
+    noSessionAssessments: "No assessments linked to this session.",
+    sessionAssessmentCount: (count) => `By session (${count})`,
+    legacyChapterLinks: "Previous chapter links",
+    sessionHeading: (index, title) => `Session ${index} · ${title}`,
+    sessionLabel: (title) => `Session · ${title}`,
+    sessionHasCoursework: "Unlink the assessments and homework before deleting this session.",
     basicSection: "Course information",
     basicHint: "Cover, title and introduction shown to learners.",
     deliverySection: "Training setup",
@@ -25,6 +36,7 @@ export const en: Messages = {
     emptySessionsHint:
       "Create a session, select a proctor and assign enrolled learners.",
     searchSessions: "Search sessions, locations or proctors",
+    reorderSession: (title) => `Reorder ${title} with drag or the up and down arrow keys`,
     dateRangeInvalid: "End time must be after start time.",
     titlePlaceholder: "Example: Onboarding — Session 1",
     locationPlaceholder: "Example: Training room, floor 2",
@@ -1625,7 +1637,20 @@ export const en: Messages = {
       notFound: "Record not found.",
       conflict:
         "Duplicate or referenced data, sole administrator protection, or quota reached.",
-      invalid: "Check required fields and organization relationships.",
+      invalid: "Some information is invalid. Review your entries and try again.",
+      errorDetails: {
+        unitCodeRequired: "Enter the unit code.",
+        nameRequired: "Enter a name in at least one language.",
+        parentMissing: "The parent unit no longer exists. Select another one.",
+        parentCycle: "Select a different parent unit. A unit cannot be its own parent or use a subordinate as its parent.",
+        managerChoice: "Select an existing manager or create a new account. Choose one option.",
+        unitInUse: "Move the subordinate units and assigned users before deleting this unit.",
+        offlineCourseRequired: "In-person sessions can only be managed for in-person courses.",
+        sessionDates: "The session must end after it starts.",
+        sessionOrderChanged: "The session list has changed. Reload it and reorder the sessions again.",
+        sessionEditClosed: "You can only edit sessions that are still scheduled.",
+        sessionCapacity: "Capacity must be at least the number of registered learners.",
+      },
       saved: "Changes saved",
       deleted: "Record deleted",
       up: "Move up",
@@ -2151,6 +2176,7 @@ export const en: Messages = {
     placements: {
       PRE_COURSE: "Pre-course assessment",
       CHAPTER: "Chapter assessment",
+      SESSION: "Session assessment",
       POST_COURSE: "Post-course assessment",
     },
     questionTypes: {
@@ -2183,6 +2209,7 @@ export const en: Messages = {
       placementShort: {
         PRE_COURSE: "Pre-course",
         CHAPTER: "Chapter gate",
+        SESSION: "Session",
         POST_COURSE: "Post-course",
       },
       manageAssignments: "Manage assignments",

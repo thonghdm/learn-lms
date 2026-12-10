@@ -94,6 +94,7 @@ export class CoursesService {
             id: true,
             assessmentId: true,
             chapterId: true,
+            sessionId: true,
             placement: true,
             order: true,
             requiredForCompletion: true,
@@ -120,6 +121,7 @@ export class CoursesService {
           select: {
             id: true,
             lessonId: true,
+            sessionId: true,
             title: true,
             dueAt: true,
             availableFrom: true,

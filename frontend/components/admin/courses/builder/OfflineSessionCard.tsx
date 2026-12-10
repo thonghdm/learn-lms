@@ -1,6 +1,7 @@
 "use client";
 
 import { FileText, Pencil, Trash2 } from "lucide-react";
+import type { ReactNode } from "react";
 import { AttendanceSessionCard } from "@/components/attendance/attendance-session-card";
 import { Button } from "@/components/ui/button";
 import { useLocale } from "@/lib/i18n/use-locale";
@@ -10,6 +11,8 @@ export function OfflineSessionCard({
   session: s,
   busy,
   permissions,
+  reorderHandle,
+  isDropTarget,
   onEdit,
   onAssign,
   onRemove,
@@ -19,6 +22,8 @@ export function OfflineSessionCard({
   session: OfflineSession;
   busy: boolean;
   permissions: { update: boolean; delete: boolean };
+  reorderHandle: ReactNode;
+  isDropTarget: boolean;
   onEdit: () => void;
   onAssign: () => void;
   onRemove: () => void;
@@ -29,6 +34,7 @@ export function OfflineSessionCard({
   const d = t.attendance;
 
   return (
+    <div className={isDropTarget ? "rounded-xl ring-2 ring-primary" : undefined}>
     <AttendanceSessionCard
       session={s}
       busy={busy}
@@ -37,6 +43,7 @@ export function OfflineSessionCard({
       onOpen={onModal}
       managementActions={
         <>
+          {reorderHandle}
           {permissions.update ? (
             <>
               <Button
@@ -102,5 +109,6 @@ export function OfflineSessionCard({
         </>
       }
     />
+    </div>
   );
 }

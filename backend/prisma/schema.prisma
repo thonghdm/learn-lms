@@ -257,6 +257,8 @@ model HomeworkAssignment {
   course                    Course                   @relation(fields: [courseId], references: [id], onDelete: Cascade)
   lessonId                  String?
   lesson                    Lesson?                  @relation(fields: [lessonId], references: [id], onDelete: SetNull)
+  sessionId                 String?
+  session                   OfflineSession?          @relation(fields: [sessionId], references: [id], onDelete: NoAction)
   assignmentKey             String?
   title                     String
   prompt                    String
@@ -277,6 +279,7 @@ model HomeworkAssignment {
   @@unique([courseId, assignmentKey])
   @@index([courseId, status, sortOrder])
   @@index([lessonId, status])
+  @@index([sessionId])
 }
 
 model HomeworkAssignmentAttachment {
@@ -796,6 +799,7 @@ enum AnswerRevealRule {
 enum AssessmentPlacement {
   PRE_COURSE
   CHAPTER
+  SESSION
   POST_COURSE
 }
 model Question {
@@ -860,6 +864,7 @@ model CourseAssessmentLink {
   assessmentId String
   courseId String
   chapterId String?
+  sessionId String?
   placement AssessmentPlacement
   order Int @default(0)
   requiredForCompletion Boolean @default(false)
@@ -867,9 +872,11 @@ model CourseAssessmentLink {
   assessment Assessment @relation(fields: [assessmentId], references: [id], onDelete: Cascade)
   course Course @relation(fields: [courseId], references: [id], onDelete: Cascade)
   chapter Lesson? @relation(fields: [chapterId], references: [id], onDelete: Cascade)
+  session OfflineSession? @relation(fields: [sessionId], references: [id], onDelete: NoAction)
   @@index([assessmentId])
   @@index([courseId])
   @@index([chapterId])
+  @@index([sessionId])
 }
 model AssessmentAssignment {
   id String @id @default(uuid())
@@ -1100,6 +1107,7 @@ model OfflineSession {
   title String
   location String?
   startsAt DateTime
+  displayOrder Int @default(0)
   endsAt DateTime
   capacity Int?
   proctorUserId String
@@ -1116,9 +1124,12 @@ model OfflineSession {
   proctorSignedAt DateTime?
   createdById String?
   attendances OfflineAttendance[]
+  assessmentLinks CourseAssessmentLink[]
+  homeworkAssignments HomeworkAssignment[]
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
   @@index([courseId, startsAt])
+  @@index([courseId, displayOrder])
   @@index([proctorUserId, status, startsAt])
   @@index([status, startsAt])
 }

@@ -62,6 +62,8 @@ function formatYmd(iso: string | null | undefined): string {
 }
 
 const PLACEMENT_STYLES: Record<AssessmentPlacement, string> = {
+  SESSION:
+    "border-sky-500/20 bg-sky-500/12 text-sky-700 dark:border-sky-400/25 dark:bg-sky-500/20 dark:text-sky-300",
   CHAPTER:
     "border-sky-500/20 bg-sky-500/12 text-sky-700 dark:border-sky-400/25 dark:bg-sky-500/20 dark:text-sky-300",
   PRE_COURSE:

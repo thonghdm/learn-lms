@@ -45,7 +45,11 @@ export default async function CourseDetailPage({
         <CourseDetailContent course={course} />
         {course.deliveryMode === "OFFLINE" ? (
           <div className="container-page pb-8">
-            <LearnerOfflineSessions courseId={id} />
+            <LearnerOfflineSessions
+              courseId={id}
+              assessmentLinks={course.assessmentLinks}
+              homework={course.homeworkEnabled ? course.homeworkAssignments : undefined}
+            />
           </div>
         ) : null}
       </main>
