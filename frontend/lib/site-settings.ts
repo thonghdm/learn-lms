@@ -8,6 +8,7 @@ export const DEFAULT_SITE_SETTINGS: PublicSiteSettings = {
   siteName: "Let's Learn LMS",
   companySubdomain: null,
   showLogo: true,
+  showLegacyOrganizationsNav: false,
   logoUrl: null,
   defaultCourseCoverUrl: null,
   defaultProgramCoverUrl: null,

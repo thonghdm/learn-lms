@@ -40,7 +40,7 @@ export class LearnerWorkService {
       this.db.enrollment.findMany({
         where: {
           userId,
-          status: 'active',
+          status: 'ACTIVE',
           course: { organizationId: ACADEMIC_ORGANIZATION_ID, status: 'PUBLISHED' },
         },
         select: { courseId: true },
@@ -86,6 +86,7 @@ export class LearnerWorkService {
                   placement: true,
                   course: { select: { title: true } },
                   chapter: { select: { id: true, title: true, order: true } },
+                  session: { select: { title: true } },
                 },
               },
             },
@@ -103,6 +104,7 @@ export class LearnerWorkService {
               placement: true,
               course: { select: { title: true } },
               chapter: { select: { id: true, title: true, order: true } },
+              session: { select: { title: true } },
               assessment: {
                 select: {
                   id: true,
@@ -158,6 +160,7 @@ export class LearnerWorkService {
       courseId: string | null;
       courseTitle: string | null;
       chapterTitle: string | null;
+      sessionTitle: string | null;
       chapterOrder: number | null;
       placement: string | null;
       dueAt: Date | null;
@@ -179,6 +182,7 @@ export class LearnerWorkService {
         courseId: existing.courseId ?? entry.courseId,
         courseTitle: existing.courseTitle ?? entry.courseTitle,
         chapterTitle: existing.chapterTitle ?? entry.chapterTitle,
+        sessionTitle: existing.sessionTitle ?? entry.sessionTitle,
         chapterOrder: existing.chapterOrder ?? entry.chapterOrder,
         placement: existing.placement ?? entry.placement,
         dueAt: nextDueAt,
@@ -191,6 +195,7 @@ export class LearnerWorkService {
         courseId: row.courseId,
         courseTitle: row.course.title,
         chapterTitle: row.chapter?.title ?? null,
+        sessionTitle: row.session?.title ?? null,
         chapterOrder: row.chapter?.order ?? null,
         placement: row.placement,
         dueAt: null,
@@ -213,6 +218,7 @@ export class LearnerWorkService {
             courseId: link.courseId,
             courseTitle: link.course.title,
             chapterTitle: link.chapter?.title ?? null,
+            sessionTitle: link.session?.title ?? null,
             chapterOrder: link.chapter?.order ?? null,
             placement: link.placement,
             dueAt: assignment.dueAt,
@@ -224,6 +230,7 @@ export class LearnerWorkService {
           courseId: null,
           courseTitle: null,
           chapterTitle: null,
+          sessionTitle: null,
           chapterOrder: null,
           placement: null,
           dueAt: assignment.dueAt,
@@ -233,7 +240,7 @@ export class LearnerWorkService {
 
     const now = new Date();
     const mapped = [...merged.values()]
-      .map(({ assessment, courseId, courseTitle, chapterTitle, chapterOrder, placement, dueAt }) => {
+      .map(({ assessment, courseId, courseTitle, chapterTitle, sessionTitle, chapterOrder, placement, dueAt }) => {
         const list = attemptMap.get(assessment.id) ?? [];
         const passed = list.some((a) => a.passed);
         const bestScore = list.length
@@ -273,6 +280,7 @@ export class LearnerWorkService {
           courseId,
           courseTitle,
           chapterTitle,
+          sessionTitle,
           chapterOrder,
           placement,
           status,
@@ -332,7 +340,7 @@ export class LearnerWorkService {
     const enrollments = await this.db.enrollment.findMany({
       where: {
         userId,
-        status: 'active',
+        status: 'ACTIVE',
         course: { organizationId: ACADEMIC_ORGANIZATION_ID, status: 'PUBLISHED' },
       },
       select: { courseId: true },
@@ -357,6 +365,7 @@ export class LearnerWorkService {
               maxAttempts: true,
               course: { select: { title: true } },
               lesson: { select: { id: true, title: true, order: true } },
+              session: { select: { title: true } },
               submissions: {
                 where: { userId },
                 select: {
@@ -425,6 +434,7 @@ export class LearnerWorkService {
           courseTitle: row.course.title,
           lessonId: row.lesson?.id ?? null,
           lessonTitle: row.lesson?.title ?? null,
+          sessionTitle: row.session?.title ?? null,
           lessonOrder: row.lesson?.order ?? null,
           title: row.title,
           status,
@@ -467,7 +477,8 @@ export class LearnerWorkService {
           (item) =>
             item.title.toLowerCase().includes(q) ||
             item.courseTitle.toLowerCase().includes(q) ||
-            (item.lessonTitle?.toLowerCase().includes(q) ?? false),
+            (item.lessonTitle?.toLowerCase().includes(q) ?? false) ||
+            (item.sessionTitle?.toLowerCase().includes(q) ?? false),
         )
       : mapped;
 
@@ -762,7 +773,7 @@ export class LearnerWorkService {
               where: {
                 userId,
                 courseId: { in: linkedCourseIds },
-                status: 'active',
+                status: 'ACTIVE',
               },
               select: { id: true },
             });
@@ -866,6 +877,7 @@ export class LearnerWorkService {
               requiredForCompletion: true,
               course: { select: { title: true } },
               chapter: { select: { id: true, title: true, order: true } },
+              session: { select: { title: true } },
             },
           },
           assignments: {
@@ -881,7 +893,7 @@ export class LearnerWorkService {
       this.db.enrollment.findMany({
         where: {
           userId,
-          status: 'active',
+          status: 'ACTIVE',
           course: { organizationId: ACADEMIC_ORGANIZATION_ID, status: 'PUBLISHED' },
         },
         select: { courseId: true },
@@ -937,10 +949,10 @@ export class LearnerWorkService {
       const enrolledLinks = assessment.courseLinks.filter((l) =>
         courseIds.has(l.courseId),
       );
-      const hasUnlockedPreCourse = enrolledLinks.some(
-        (l) => l.placement === 'PRE_COURSE',
+      const hasUngatedPlacement = enrolledLinks.some(
+        (l) => l.placement === 'PRE_COURSE' || l.placement === 'SESSION',
       );
-      if (!hasUnlockedPreCourse) {
+      if (!hasUngatedPlacement) {
         const gatedLinks = enrolledLinks.filter(
           (l) =>
             (l.placement === 'CHAPTER' && l.chapter) ||
@@ -991,6 +1003,7 @@ export class LearnerWorkService {
           placement: firstEnrolledLink.placement,
           chapterId: firstEnrolledLink.chapter?.id ?? null,
           chapterTitle: firstEnrolledLink.chapter?.title ?? null,
+          sessionTitle: firstEnrolledLink.session?.title ?? null,
           chapterOrder: firstEnrolledLink.chapter?.order ?? null,
           requiredForCompletion: firstEnrolledLink.requiredForCompletion,
         }

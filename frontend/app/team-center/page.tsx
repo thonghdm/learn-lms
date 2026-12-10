@@ -1,0 +1,83 @@
+"use client";
+import { Suspense } from "react";
+import Link from "next/link";
+import { useSession } from "next-auth/react";
+import { MainNav } from "@/components/layout/main-nav";
+import { Footer } from "@/components/layout/footer";
+import { Button } from "@/components/ui/button";
+import { EmptyState } from "@/components/ui/empty-state";
+import { TeamCenterShell } from "@/components/team-center/team-center-shell";
+import { TeamAttendancePanel } from "@/components/team-center/team-attendance-panel";
+import { TeamDashboardPanel } from "@/components/team-center/team-dashboard-panel";
+import { TeamCertificatesPanel } from "@/components/team-center/team-certificates-panel";
+import { TeamState } from "@/components/team-center/team-shared";
+import { useTeamResource } from "@/components/team-center/use-team-resource";
+import { fetchTeamScope } from "@/lib/team-center";
+import { useLocale } from "@/lib/i18n/use-locale";
+
+export default function TeamCenterPage() {
+  const { data: session, status } = useSession();
+  const { t } = useLocale();
+  const d = t.teamCenter;
+  const token = status === "authenticated" ? session?.accessToken : undefined;
+  const resource = useTeamResource(token, {}, fetchTeamScope);
+  return (
+    <div className="flex min-h-screen flex-col bg-background text-foreground">
+      <MainNav />
+      <div id="main-content" className="flex-1">
+        {status === "unauthenticated" ? (
+          <main className="container-page py-10">
+            <EmptyState
+              title={d.signIn}
+              description={d.signInHint}
+              action={
+                <Button asChild>
+                  <Link href="/auth/signin?callbackUrl=%2Fteam-center">
+                    {d.signIn}
+                  </Link>
+                </Button>
+              }
+            />
+          </main>
+        ) : resource.data?.hasAccess && token ? (
+          <Suspense>
+            <TeamCenterShell
+              scope={resource.data}
+              dashboard={<TeamDashboardPanel token={token} />}
+              attendance={
+                <TeamAttendancePanel
+                  standalone={
+                    !resource.data.hasDashboardAccess &&
+                    !resource.data.hasCertificatesAccess
+                  }
+                />
+              }
+              certificates={<TeamCertificatesPanel token={token} />}
+            />
+          </Suspense>
+        ) : (
+          <main className="container-page py-10">
+            <TeamState
+              loading={status === "loading" || resource.loading}
+              error={resource.error}
+              retry={resource.reload}
+            >
+              {resource.data && !resource.data.hasAccess ? (
+                <EmptyState
+                  title={d.forbidden}
+                  description={d.forbiddenHint}
+                  action={
+                    <Button asChild>
+                      <Link href="/dashboard">{d.back}</Link>
+                    </Button>
+                  }
+                />
+              ) : null}
+            </TeamState>
+          </main>
+        )}
+      </div>
+      <Footer />
+    </div>
+  );
+}

@@ -556,7 +556,7 @@ describe('admin course homework assignments (e2e)', () => {
           userId_courseId: { userId: learner.id, courseId: course.body.id },
         },
       }),
-    ).toMatchObject({ status: 'active' });
+    ).toMatchObject({ status: 'ACTIVE' });
     expect(
       await db.course.findUnique({ where: { id: course.body.id } }),
     ).toMatchObject({ organizationId: 'default-academic' });

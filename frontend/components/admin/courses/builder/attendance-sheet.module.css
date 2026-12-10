@@ -1,0 +1,126 @@
+.printRoot {
+  display: none;
+}
+.paper {
+  width: 100%;
+  min-width: 860px;
+  padding: 28px;
+  background: white;
+  color: #111827;
+  font:
+    12px/1.5 Arial,
+    sans-serif;
+}
+.paper header {
+  text-align: center;
+  margin-bottom: 20px;
+}
+.paper h1 {
+  font-size: 23px;
+  font-weight: 700;
+  margin: 4px 0 8px;
+}
+.paper h2 {
+  font-size: 16px;
+  font-weight: 600;
+  margin: 0 0 4px;
+}
+.eyebrow {
+  text-transform: uppercase;
+  font-size: 10px;
+  letter-spacing: 0.12em;
+  color: #475569;
+}
+.metadata {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px 24px;
+  margin-bottom: 16px;
+}
+.metadata p {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.note {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  margin-bottom: 16px;
+}
+.paper table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+}
+.paper th,
+.paper td {
+  border: 1px solid #94a3b8;
+  padding: 8px 6px;
+  text-align: left;
+  vertical-align: middle;
+  overflow-wrap: anywhere;
+}
+.paper th {
+  background: #f1f5f9;
+  font-weight: 700;
+}
+.paper th:first-child {
+  width: 36px;
+}
+.paper td img {
+  width: 100%;
+  height: 40px;
+  object-fit: contain;
+}
+.paper footer {
+  display: flex;
+  justify-content: flex-end;
+  padding-top: 24px;
+  break-inside: avoid;
+}
+.paper footer div {
+  text-align: center;
+  min-width: 220px;
+}
+.paper footer img {
+  display: block;
+  height: 70px;
+  width: 200px;
+  object-fit: contain;
+  margin: 12px auto;
+}
+@media print {
+  @page {
+    size: A4 landscape;
+    margin: 12mm;
+  }
+  :global(html):has(.printRoot) {
+    background: white !important;
+    color-scheme: light !important;
+  }
+  :global(body):has(.printRoot) {
+    background: white !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    overflow: visible !important;
+  }
+  :global(body):has(.printRoot) > :not(.printRoot) {
+    display: none !important;
+  }
+  .printRoot {
+    display: block !important;
+    width: 100%;
+  }
+  .paper {
+    min-width: 0;
+    padding: 0;
+    font-size: 10px;
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+  .paper thead {
+    display: table-header-group;
+  }
+  .paper tr {
+    break-inside: avoid;
+  }
+}

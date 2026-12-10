@@ -1,0 +1,2 @@
+ALTER TABLE "Course" ADD COLUMN "trainingHours" DOUBLE PRECISION;
+ALTER TABLE "OfflineSession" ADD COLUMN "note" TEXT;

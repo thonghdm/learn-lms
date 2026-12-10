@@ -13,6 +13,7 @@ import {
   IsNotEmpty,
   IsOptional,
   IsString,
+  IsUUID,
   Max,
   MaxLength,
   Min,
@@ -81,6 +82,10 @@ export class CreateHomeworkAssignmentDto {
   @IsOptional()
   @IsString()
   lessonId?: string | null;
+
+  @IsOptional()
+  @IsUUID()
+  sessionId?: string | null;
 
   @IsOptional()
   @IsDateString()

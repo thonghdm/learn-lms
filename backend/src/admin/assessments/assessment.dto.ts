@@ -21,6 +21,7 @@ import {
   IsNumber,
   IsOptional,
   IsString,
+  IsUUID,
   Matches,
   Max,
   MaxLength,
@@ -79,6 +80,7 @@ export class CourseLinkDto {
   @IsString() @IsNotEmpty() courseId: string;
   @IsEnum(AssessmentPlacement) placement: AssessmentPlacement;
   @IsOptional() @IsString() @IsNotEmpty() chapterId?: string | null;
+  @IsOptional() @IsUUID() sessionId?: string | null;
 }
 export class AssessmentAssignmentDto {
   @IsEnum(AssignmentTargetType) targetType: AssignmentTargetType;

@@ -12,7 +12,7 @@ export type CourseCompletionFailureReason =
   | 'INACTIVE_USER'
   | 'LESSONS_INCOMPLETE'
   | 'HOMEWORK_INCOMPLETE'
-  | 'ASSESSMENTS_INCOMPLETE';
+  | 'ASSESSMENTS_INCOMPLETE'
 
 export interface CourseCompletionEvaluation {
   eligible: boolean;
@@ -69,7 +69,7 @@ export class CourseCompletionService {
       }),
     ]);
 
-    if (!enrollment || enrollment.status !== 'active') {
+    if (!enrollment || enrollment.status !== 'ACTIVE') {
       return {
         eligible: false,
         reason: 'NOT_ENROLLED',
@@ -99,7 +99,9 @@ export class CourseCompletionService {
       }),
     ]);
 
-    if (totalLessons === 0 || completedLessons < totalLessons) {
+    if (
+      (totalLessons === 0 || completedLessons < totalLessons)
+    ) {
       return {
         eligible: false,
         reason: 'LESSONS_INCOMPLETE',
@@ -218,12 +220,13 @@ export class CourseCompletionService {
     });
     if (
       !enrollment ||
-      enrollment.status !== 'active' ||
+      enrollment.status !== 'ACTIVE' ||
       !enrollment.user.active ||
       !enrollment.user.memberships.length ||
       enrollment.course.organizationId !== ACADEMIC_ORGANIZATION_ID
     )
       return;
+
 
     const modules: unknown = JSON.parse(enrollment.course.organization.modules);
     if (
@@ -315,6 +318,11 @@ export class CourseCompletionService {
       }
     }
 
+    const settings = await tx.siteSettings.findUnique({
+      where: { id: 'default' },
+      select: { autoIssueCertificates: true },
+    });
+    const autoIssue = settings?.autoIssueCertificates ?? true;
     await tx.certificate.createMany({
       data: [
         {
@@ -323,7 +331,8 @@ export class CourseCompletionService {
           userId: enrollment.user.id,
           courseId: enrollment.course.id,
           courseTitle: enrollment.course.title,
-          issuedAt: new Date(),
+          approvalStatus: autoIssue ? 'APPROVED' : 'PENDING',
+          issuedAt: autoIssue ? new Date() : null,
         },
       ],
       skipDuplicates: true,

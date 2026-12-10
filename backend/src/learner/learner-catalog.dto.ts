@@ -16,8 +16,8 @@ export class CatalogQueryDto {
   q?: string;
 
   @IsOptional()
-  @IsIn(['popular', 'lessons', 'alphabetical'])
-  sort?: 'popular' | 'lessons' | 'alphabetical';
+  @IsIn(['display_order', 'popular', 'lessons', 'alphabetical'])
+  sort?: 'display_order' | 'popular' | 'lessons' | 'alphabetical';
 
   @IsOptional()
   @Type(() => Number)

@@ -28,6 +28,7 @@
     "test:e2e": "node --experimental-vm-modules node_modules/jest/bin/jest.js --config ./test/jest-e2e.json",
     "admin:create": "node scripts/create-admin.cjs",
     "seed:demo": "node scripts/seed-demo.cjs",
+    "seed:offline": "node scripts/seed-offline-sessions.cjs",
     "seed:sample": "pnpm run db:migrate && pnpm run build && node scripts/seed-sample-data.cjs",
     "preview:organizations": "pnpm run build && node scripts/preview-organizations.cjs"
   },

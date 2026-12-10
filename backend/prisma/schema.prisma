@@ -8,6 +8,8 @@ datasource db {
 }
 
 model User {
+  proctoredOfflineSessions OfflineSession[] @relation("OfflineSessionProctor")
+  offlineAttendances OfflineAttendance[]
   id             String          @id @default(uuid())
   username       String          @unique
   email          String          @unique
@@ -48,6 +50,8 @@ model User {
   grantedAssessmentAttempts AssessmentAttemptGrant[] @relation("AssessmentGrantActor")
   courseReviews CourseReview[]
   courseSurveyResponses CourseSurveyResponse[]
+
+  @@index([orgUnitId])
 }
 
 enum OrgUnitType {
@@ -170,13 +174,16 @@ enum HomeworkFileDeletionStatus {
 }
 
 model Course {
+  trainingHours Float?
+  requireAttendanceForCompletion Boolean @default(false)
+  offlineSessions OfflineSession[]
   deliveryMode CourseDeliveryMode @default(ONLINE)
   enrollmentMode CourseEnrollmentMode @default(PUBLIC)
   creationMethod CourseCreationMethod @default(MANUAL)
   primaryLanguage String @default("vi")
   certificateTemplateId String?
   surveyTemplateId String?
-  learnerDisplayOrder Int @default(0)
+  learnerDisplayOrder Int @default(2147483647)
   publishedAt DateTime?
   homeworkEnabled Boolean @default(false)
   homeworkPrompt String?
@@ -250,6 +257,8 @@ model HomeworkAssignment {
   course                    Course                   @relation(fields: [courseId], references: [id], onDelete: Cascade)
   lessonId                  String?
   lesson                    Lesson?                  @relation(fields: [lessonId], references: [id], onDelete: SetNull)
+  sessionId                 String?
+  session                   OfflineSession?          @relation(fields: [sessionId], references: [id], onDelete: NoAction)
   assignmentKey             String?
   title                     String
   prompt                    String
@@ -270,6 +279,7 @@ model HomeworkAssignment {
   @@unique([courseId, assignmentKey])
   @@index([courseId, status, sortOrder])
   @@index([lessonId, status])
+  @@index([sessionId])
 }
 
 model HomeworkAssignmentAttachment {
@@ -430,6 +440,7 @@ model CourseAssignmentRule {
   note String?
   createdById String?
   createdAt DateTime @default(now())
+  enrollments Enrollment[]
   @@index([courseId])
   @@index([programId])
 }
@@ -469,18 +480,28 @@ model AiUsageLog {
   @@index([courseId, createdAt])
 }
 
+enum EnrollmentStatus {
+  ACTIVE
+  CANCELLED
+}
+
 model Enrollment {
-  id        String   @id @default(uuid())
-  userId    String
-  courseId  String
-  status    String   @default("active")
-  progress  Float    @default(0)
-  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  course    Course   @relation(fields: [courseId], references: [id], onDelete: Cascade)
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  id               String                @id @default(uuid())
+  userId           String
+  courseId         String
+  status           EnrollmentStatus      @default(ACTIVE)
+  progress         Float                 @default(0)
+  dueAt            DateTime?
+  assignmentRuleId String?
+  user             User                  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  course           Course                @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  assignmentRule   CourseAssignmentRule? @relation(fields: [assignmentRuleId], references: [id], onDelete: SetNull)
+  createdAt        DateTime              @default(now())
+  updatedAt        DateTime              @updatedAt
 
   @@unique([userId, courseId])
+  @@index([courseId, status])
+  @@index([dueAt])
 }
 
 model VideoProgress {
@@ -721,6 +742,7 @@ model CourseTag {
 }
 
 enum MediaCategory {
+  ATTENDANCE_SIGNATURE
   MEDIA
   VIDEO_TRANSCODE
   HOMEWORK_SIGNATURE
@@ -777,6 +799,7 @@ enum AnswerRevealRule {
 enum AssessmentPlacement {
   PRE_COURSE
   CHAPTER
+  SESSION
   POST_COURSE
 }
 model Question {
@@ -841,6 +864,7 @@ model CourseAssessmentLink {
   assessmentId String
   courseId String
   chapterId String?
+  sessionId String?
   placement AssessmentPlacement
   order Int @default(0)
   requiredForCompletion Boolean @default(false)
@@ -848,9 +872,11 @@ model CourseAssessmentLink {
   assessment Assessment @relation(fields: [assessmentId], references: [id], onDelete: Cascade)
   course Course @relation(fields: [courseId], references: [id], onDelete: Cascade)
   chapter Lesson? @relation(fields: [chapterId], references: [id], onDelete: Cascade)
+  session OfflineSession? @relation(fields: [sessionId], references: [id], onDelete: NoAction)
   @@index([assessmentId])
   @@index([courseId])
   @@index([chapterId])
+  @@index([sessionId])
 }
 model AssessmentAssignment {
   id String @id @default(uuid())
@@ -939,6 +965,7 @@ enum AnnouncementStatus {
 }
 
 model SiteSettings {
+ showLegacyOrganizationsNav Boolean @default(false)
  id String @id @default("default")
  siteName String @default("Let's Learn LMS")
  companySubdomain String?
@@ -1051,4 +1078,80 @@ model Announcement {
  updatedAt DateTime @updatedAt
  @@index([status, scheduledAt])
  @@index([pinned, publishedAt])
+}
+
+
+enum OfflineSessionStatus {
+  SCHEDULED
+  CHECK_IN_OPEN
+  CHECK_OUT_OPEN
+  CLOSED
+  CANCELLED
+}
+enum AttendanceRecordStatus {
+  REGISTERED
+  CHECKED_IN
+  CHECKED_OUT
+  ABSENT
+  CANCELLED
+}
+enum AttendanceMethod {
+  QR
+  MANUAL
+}
+model OfflineSession {
+  note String?
+  id String @id @default(uuid())
+  courseId String
+  course Course @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  title String
+  location String?
+  startsAt DateTime
+  displayOrder Int @default(0)
+  endsAt DateTime
+  capacity Int?
+  proctorUserId String
+  proctor User @relation("OfflineSessionProctor", fields: [proctorUserId], references: [id], onDelete: Restrict)
+  requireLearnerSignature Boolean @default(true)
+  requireCheckOut Boolean @default(true)
+  status OfflineSessionStatus @default(SCHEDULED)
+  qrSecret String
+  checkInOpenedAt DateTime?
+  checkOutOpenedAt DateTime?
+  closedAt DateTime?
+  proctorSignatureDriver String?
+  proctorSignatureKey String?
+  proctorSignedAt DateTime?
+  createdById String?
+  attendances OfflineAttendance[]
+  assessmentLinks CourseAssessmentLink[]
+  homeworkAssignments HomeworkAssignment[]
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  @@index([courseId, startsAt])
+  @@index([courseId, displayOrder])
+  @@index([proctorUserId, status, startsAt])
+  @@index([status, startsAt])
+}
+model OfflineAttendance {
+  id String @id @default(uuid())
+  sessionId String
+  session OfflineSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  userId String
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  status AttendanceRecordStatus @default(REGISTERED)
+  checkedInAt DateTime?
+  checkedOutAt DateTime?
+  checkInMethod AttendanceMethod?
+  checkOutMethod AttendanceMethod?
+  learnerSignatureDriver String?
+  learnerSignatureKey String?
+  learnerSignedAt DateTime?
+  note String?
+  updatedById String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  @@unique([sessionId, userId])
+  @@index([sessionId, status])
+  @@index([userId, status])
 }

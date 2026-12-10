@@ -33,11 +33,23 @@ export function BasicSettingsTab({
 
   return (
     <form
-      className="mx-auto max-w-3xl space-y-6 rounded-2xl border bg-card p-6 shadow-xs sm:p-8"
+      className="@container w-full min-w-0 overflow-hidden rounded-2xl border bg-card shadow-xs"
       onSubmit={async (e) => {
         e.preventDefault();
         if (!value.title.trim() || !stripHtmlToText(value.description)) {
           toast.error(t.common.admin.required);
+          return;
+        }
+        if (
+          value.trainingHours != null &&
+          (!Number.isFinite(value.trainingHours) ||
+            value.trainingHours < 0.01 ||
+            value.trainingHours > 10000 ||
+            Math.abs(
+              value.trainingHours * 100 - Math.round(value.trainingHours * 100),
+            ) > 0.000001)
+        ) {
+          toast.error(t.offlineCourseAdmin.hoursInvalid);
           return;
         }
         if (value.imageUrl && !IMAGE_URL_REGEX.test(value.imageUrl)) {
@@ -48,18 +60,24 @@ export function BasicSettingsTab({
           onSaved();
       }}
     >
-      <h2 className="text-lg font-semibold tracking-tight text-foreground">
-        {b.basicInfoTitle}
-      </h2>
+      {course.deliveryMode !== "OFFLINE" ? (
+        <div className="border-b bg-muted/30 px-4 py-4 sm:px-8">
+          <h2 className="text-lg font-semibold tracking-tight text-foreground">
+            {b.basicInfoTitle}
+          </h2>
+        </div>
+      ) : null}
 
-      <fieldset disabled={busy} className="space-y-6">
-        <CourseSettingsFields
-          value={value}
-          onChange={setValue}
-          deliveryMode={course.deliveryMode}
-        />
+      <fieldset disabled={busy} className="min-w-0">
+        <div className="px-4 py-6 sm:p-8">
+            <CourseSettingsFields
+              value={value}
+              onChange={setValue}
+              deliveryMode={course.deliveryMode}
+            />
+        </div>
 
-        <div className="flex flex-wrap items-center justify-end gap-2.5 border-t pt-5">
+        <div className="flex flex-wrap items-center justify-end gap-2.5 border-t bg-muted/30 px-4 py-4 sm:px-8">
           <Button
             type="button"
             variant="outline"
@@ -69,7 +87,11 @@ export function BasicSettingsTab({
             {t.common.admin.close}
           </Button>
           <Button type="submit" disabled={busy}>
-            {busy ? <Spinner /> : <Check aria-hidden="true" className="size-4" />}
+            {busy ? (
+              <Spinner />
+            ) : (
+              <Check aria-hidden="true" className="size-4" />
+            )}
             {busy ? t.common.admin.saving : b.saveChanges}
           </Button>
         </div>

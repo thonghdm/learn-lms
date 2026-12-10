@@ -258,18 +258,148 @@ export class EnrollmentTargetsService {
     }
     return results;
   }
-  async enroll(db: Db, users: { id: string }[], courses: string[]) {
+  async enroll(
+    db: Db,
+    users: { id: string }[],
+    courses: string[],
+    options?: { dueAt?: Date | null; assignmentRuleId?: string | null },
+  ) {
+    if (!users.length || !courses.length) return 0;
+    const userIds = users.map((u) => u.id);
+    const existingList = await db.enrollment.findMany({
+      where: {
+        userId: { in: userIds },
+        courseId: { in: courses },
+      },
+      select: {
+        id: true,
+        userId: true,
+        courseId: true,
+        dueAt: true,
+        assignmentRuleId: true,
+      },
+    });
+    const existingMap = new Map(
+      existingList.map((e) => [`${e.userId}:${e.courseId}`, e]),
+    );
+    const nextDueAt = options?.dueAt ?? null;
+    const nextRuleId = options?.assignmentRuleId ?? null;
     let enrolledCount = 0;
-    for (const user of users)
+    for (const user of users) {
       for (const courseId of courses) {
-        await db.enrollment.upsert({
-          where: { userId_courseId: { userId: user.id, courseId } },
-          create: { userId: user.id, courseId, status: 'active' },
-          update: { status: 'active' },
-        });
+        const existing = existingMap.get(`${user.id}:${courseId}`);
+        if (!existing) {
+          await db.enrollment.create({
+            data: {
+              userId: user.id,
+              courseId,
+              status: 'ACTIVE',
+              dueAt: nextDueAt,
+              assignmentRuleId: nextRuleId,
+            },
+          });
+        } else {
+          let resolvedDueAt = existing.dueAt;
+          let resolvedRuleId = existing.assignmentRuleId;
+          if (
+            nextDueAt &&
+            (!existing.dueAt || nextDueAt.getTime() < existing.dueAt.getTime())
+          ) {
+            resolvedDueAt = nextDueAt;
+            resolvedRuleId = nextRuleId ?? existing.assignmentRuleId;
+          } else if (!resolvedRuleId && nextRuleId) {
+            resolvedRuleId = nextRuleId;
+          }
+          await db.enrollment.update({
+            where: { id: existing.id },
+            data: {
+              status: 'ACTIVE',
+              dueAt: resolvedDueAt,
+              assignmentRuleId: resolvedRuleId,
+            },
+          });
+        }
         enrolledCount++;
       }
+    }
     return enrolledCount;
+  }
+
+  async findEarliestDueRuleForUser(
+    db: Db,
+    userId: string,
+    courseIds: string[],
+    programId?: string | null,
+  ): Promise<{ dueAt: Date; assignmentRuleId: string } | null> {
+    if (!courseIds.length && !programId) return null;
+    const [user, rules, units] = await Promise.all([
+      db.user.findUnique({
+        where: { id: userId },
+        select: {
+          id: true,
+          orgUnitId: true,
+          userRoles: { select: { roleId: true } },
+        },
+      }),
+      db.courseAssignmentRule.findMany({
+        where: {
+          dueAt: { not: null },
+          OR: [
+            ...(courseIds.length ? [{ courseId: { in: courseIds } }] : []),
+            ...(programId ? [{ programId }] : []),
+          ],
+        },
+        orderBy: [{ dueAt: 'asc' }, { createdAt: 'asc' }],
+        select: {
+          id: true,
+          targetType: true,
+          orgUnitIds: true,
+          roleIds: true,
+          userIds: true,
+          dueAt: true,
+        },
+      }),
+      db.orgUnit.findMany({ select: { id: true, parentId: true } }),
+    ]);
+    if (!user || !rules.length) return null;
+    const childrenMap = new Map<string, string[]>();
+    for (const unit of units) {
+      if (!unit.parentId) continue;
+      const list = childrenMap.get(unit.parentId) ?? [];
+      list.push(unit.id);
+      childrenMap.set(unit.parentId, list);
+    }
+    const userRoleSet = new Set(user.userRoles.map((r) => r.roleId));
+    for (const rule of rules) {
+      if (!rule.dueAt) continue;
+      if (rule.targetType === 'INDIVIDUAL') {
+        if (ids(rule.userIds).includes(user.id)) {
+          return { dueAt: rule.dueAt, assignmentRuleId: rule.id };
+        }
+        continue;
+      }
+      const roleMatch = ids(rule.roleIds).some((rid) => userRoleSet.has(rid));
+      if (roleMatch) {
+        return { dueAt: rule.dueAt, assignmentRuleId: rule.id };
+      }
+      if (user.orgUnitId) {
+        const expanded = new Set(ids(rule.orgUnitIds));
+        const queue = [...expanded];
+        while (queue.length) {
+          const curr = queue.shift()!;
+          for (const childId of childrenMap.get(curr) ?? []) {
+            if (!expanded.has(childId)) {
+              expanded.add(childId);
+              queue.push(childId);
+            }
+          }
+        }
+        if (expanded.has(user.orgUnitId)) {
+          return { dueAt: rule.dueAt, assignmentRuleId: rule.id };
+        }
+      }
+    }
+    return null;
   }
   async audienceOptions(db: Db) {
     const [allUnits, orgUnitCounts, roles, roleCounts, users] =

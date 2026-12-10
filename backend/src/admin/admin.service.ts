@@ -15,6 +15,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { createLegacyDefaultHomeworkAssignment } from '../homework/homework-default';
 import { CreateCourseDto } from '../courses/dto/create-course.dto';
 import { UpdateCourseDto } from '../courses/dto/update-course.dto';
+import { courseDisplayOrder } from '../courses/course-display-order';
 import { CreateLessonDto } from '../lessons/dto/create-lesson.dto';
 import {
   AdminCourseSort,
@@ -35,6 +36,7 @@ const ADMIN_COURSE_INCLUDE = {
   _count: {
     select: {
       lessons: true,
+      offlineSessions: true,
       enrollments: true,
       assignments: true,
       assignmentRules: true,
@@ -72,8 +74,9 @@ function resolveCourseOrderBy(
     case 'title_desc':
       return [{ title: 'desc' }, { updatedAt: 'desc' }];
     case 'updated_desc':
-    default:
       return [{ updatedAt: 'desc' }, { createdAt: 'desc' }];
+    default:
+      return courseDisplayOrder;
   }
 }
 
@@ -283,6 +286,18 @@ export class AdminService {
     const code = normalizeCourseCode(rawCode);
     await this.ensureUniqueCourseCode(code);
 
+    if (
+      courseData.requireAttendanceForCompletion &&
+      courseData.deliveryMode !== 'OFFLINE'
+    )
+      throw new BadRequestException(
+        'Attendance completion requires an OFFLINE course',
+      );
+    if (
+      courseData.trainingHours != null &&
+      courseData.deliveryMode !== 'OFFLINE'
+    )
+      throw new BadRequestException('Training hours require an OFFLINE course');
     const status = resolveCourseStatus(
       requestedStatus,
       isPublished,
@@ -296,7 +311,9 @@ export class AdminService {
           deliveryMode: courseData.deliveryMode,
           enrollmentMode: courseData.enrollmentMode,
           primaryLanguage: courseData.primaryLanguage,
+          trainingHours: courseData.trainingHours,
           certificationEnabled: courseData.certificationEnabled,
+          requireAttendanceForCompletion: false,
           certificateTemplateId: courseData.certificateTemplateId,
           surveyTemplateId: courseData.surveyTemplateId,
           courseTags: { create: (tagIds ?? []).map((tagId) => ({ tagId })) },
@@ -342,7 +359,20 @@ export class AdminService {
 
       if (deliveryMode !== undefined && deliveryMode !== course.deliveryMode)
         throw new BadRequestException('deliveryMode is immutable');
+      if (
+        rest.requireAttendanceForCompletion &&
+        course.deliveryMode !== 'OFFLINE'
+      )
+        throw new BadRequestException(
+          'Attendance completion requires an OFFLINE course',
+        );
+      if (rest.trainingHours != null && course.deliveryMode !== 'OFFLINE')
+        throw new BadRequestException(
+          'Training hours require an OFFLINE course',
+        );
       const data: Prisma.CourseUpdateInput = {};
+      if (rest.trainingHours !== undefined)
+        data.trainingHours = rest.trainingHours;
       for (const key of [
         'enrollmentMode',
         'primaryLanguage',

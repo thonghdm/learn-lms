@@ -49,6 +49,7 @@ export interface AdminCoursesMessages {
     instructorAll: string;
     sortLabel: string;
     sortOptions: {
+      display_order: string;
       updated_desc: string;
       created_desc: string;
       title_asc: string;
@@ -63,12 +64,16 @@ export interface AdminCoursesMessages {
       course: string;
       code: string;
       content: string;
+      deliveryMode: string;
+      enrollments: string;
       status: string;
       updatedAt: string;
       actions: string;
     };
     noCode: string;
     unassignedInstructor: string;
+    chaptersCount: (count: number) => string;
+    sessionsCount: (count: number) => string;
     lessonsCount: (count: number) => string;
     learnersCount: (count: number) => string;
     free: string;
@@ -222,6 +227,19 @@ export interface AdminCommonMessages {
   notFound: string;
   conflict: string;
   invalid: string;
+  errorDetails: {
+    unitCodeRequired: string;
+    nameRequired: string;
+    parentMissing: string;
+    parentCycle: string;
+    managerChoice: string;
+    unitInUse: string;
+    offlineCourseRequired: string;
+    sessionDates: string;
+    sessionOrderChanged: string;
+    sessionEditClosed: string;
+    sessionCapacity: string;
+  };
   saved: string;
   deleted: string;
   up: string;
@@ -626,6 +644,7 @@ export interface Messages {
     score: string;
     maxScore: string;
     submittedAt: string;
+    csvExportLimit: string;
     emailTitle: string;
     emailHint: string;
     startDate: string;
@@ -665,6 +684,9 @@ export interface Messages {
     headline: (users: number, units: number, roles: number) => string;
   };
   siteSettings: SiteSettingsMessages;
+  offlineCourseAdmin: OfflineCourseAdminMessages;
+  attendance: AttendanceMessages;
+  teamCenter: TeamCenterMessages;
   learningUi: LearningUiMessages;
   learningCenter: LearningCenterMessages;
   notificationSettings: NotificationSettingsMessages;
@@ -1696,7 +1718,7 @@ export interface AssessmentsMessages {
     byCourseVisibility: string;
     expandLinks: string;
     collapseLinks: string;
-    placementShort: Record<"PRE_COURSE" | "CHAPTER" | "POST_COURSE", string>;
+    placementShort: Record<import("@/types/admin-assessments").AssessmentPlacement, string>;
     manageAssignments: string;
     scoringSummary: (
       questions: number,
@@ -2038,7 +2060,7 @@ export interface AssessmentsMessages {
     byCourseVisibility: string;
     expandLinks: string;
     collapseLinks: string;
-    placementShort: Record<"PRE_COURSE" | "CHAPTER" | "POST_COURSE", string>;
+    placementShort: Record<import("@/types/admin-assessments").AssessmentPlacement, string>;
     manageAssignments: string;
     scoringSummary: (
       questions: number,
@@ -2419,6 +2441,7 @@ export interface SiteSettingsMessages {
 export interface LearningUiMessages {
   navMain: string;
   dashboard: string;
+  teamCenter: string;
   organizations: string;
   browse: string;
   profile: string;
@@ -2730,7 +2753,11 @@ export interface LearningCenterMessages {
       attemptNumber: (n: number) => string;
       ruleTimeLimit: (minutes: number) => string;
       ruleNoTimeLimit: string;
-      ruleGraded: (passScore: number, totalPoints: number, pct: number) => string;
+      ruleGraded: (
+        passScore: number,
+        totalPoints: number,
+        pct: number,
+      ) => string;
       ruleUngraded: string;
       ruleRevealAlways: string;
       ruleRevealAfterPass: string;
@@ -2776,7 +2803,11 @@ export interface LearningCenterMessages {
       flaggedCountLabel: string;
       jumpNextUnanswered: string;
       jumpNextFlagged: string;
-      openPaletteMobile: (answered: number, total: number, flagged: number) => string;
+      openPaletteMobile: (
+        answered: number,
+        total: number,
+        flagged: number,
+      ) => string;
       keyboardHint: string;
       reviewAndSubmit: string;
       emptyFilterUnanswered: string;
@@ -2903,6 +2934,7 @@ export interface LearningCenterMessages {
     programProgress: (completed: number, total: number) => string;
     requiredProgress: (completed: number, total: number) => string;
     electiveProgress: (completed: number, required: number) => string;
+    sortDisplayOrder: string;
     sortPopular: string;
     sortLessons: string;
     sortAlpha: string;
@@ -3431,4 +3463,253 @@ export interface CourseSurveyMessages {
     anonymousRespondent: string;
     paginationAriaLabel: string;
   };
+}
+
+export interface TeamCenterMessages {
+  title: string;
+  dashboard: string;
+  certificates: string;
+  reports: string;
+  units: string;
+  repeatViews: string;
+  satisfaction: string;
+  completionRate: string;
+  distinctEmployees: string;
+  distinctHint: string;
+  totalEnrollments: string;
+  completedEnrollments: string;
+  notCompletedEnrollments: string;
+  overdueEnrollments: string;
+  averageProgress: string;
+  unit: string;
+  course: string;
+  allUnits: string;
+  allCourses: string;
+  direct: string;
+  expand: string;
+  collapse: string;
+  exportCsv: string;
+  exportUnits: string;
+  search: string;
+  minViews: string;
+  employee: string;
+  employeeCode: string;
+  chapter: string;
+  viewCount: string;
+  watchTime: string;
+  status: string;
+  averageRating: string;
+  npsScore: string;
+  totalResponses: string;
+  anonymous: string;
+  rating: string;
+  comment: string;
+  submittedAt: string;
+  allStatuses: string;
+  pending: string;
+  approved: string;
+  rejected: string;
+  source: string;
+  allSources: string;
+  courseSource: string;
+  externalSource: string;
+  refresh: string;
+  issuedAt: string;
+  createdAt: string;
+  expiresAt: string;
+  actions: string;
+  preview: string;
+  review: string;
+  cannotSelfReview: string;
+  reviewNote: string;
+  approve: string;
+  reject: string;
+  close: string;
+  reviewSuccess: string;
+  error: string;
+  reviewError: string;
+  exportError: string;
+  exportLimitError: string;
+  empty: string;
+  emptyHint: string;
+  loading: string;
+  retry: string;
+  forbidden: string;
+  forbiddenHint: string;
+  signIn: string;
+  signInHint: string;
+  back: string;
+  certificateHint: string;
+  noTemplate: string;
+  unknown: string;
+  scopeSummary: (employees: number, units: number) => string;
+  total: (count: number) => string;
+}
+
+export interface AttendanceMessages {
+  navTitle: string;
+  today: string;
+  noSessionsToday: string;
+  assignedCourses: string;
+  searchCourses: string;
+  noMatchingCourses: string;
+  courseUnavailable: string;
+  backToCourses: string;
+  sessionCount: (count: number) => string;
+  nextSession: string;
+  latestSession: string;
+  inProgress: string;
+  upcoming: string;
+  pastSessions: string;
+  title: string;
+  subtitle: string;
+  classTitle: string;
+  location: string;
+  startsAt: string;
+  endsAt: string;
+  capacity: string;
+  proctor: string;
+  requireSignature: string;
+  requireCheckout: string;
+  requireAttendance: string;
+  create: string;
+  edit: string;
+  save: string;
+  remove: string;
+  removeConfirm: string;
+  roster: string;
+  assign: string;
+  userIds: string;
+  orgUnitIds: string;
+  register: string;
+  cancelRegistration: string;
+  registered: string;
+  remaining: string;
+  unlimited: string;
+  expected: string;
+  present: string;
+  absent: string;
+  checkedOut: string;
+  checkedIn: string;
+  all: string;
+  start: string;
+  checkout: string;
+  close: string;
+  closeConfirm: string;
+  outsideHours: string;
+  expired: string;
+  expiredQr: string;
+  selfReported: string;
+  cancelAttendance: string;
+  cancelAttendanceHint: string;
+  cancelAttendanceAction: string;
+  scanMissingTitle: string;
+  scanMissingHint: string;
+  scanExpiredTitle: string;
+  scanExpiredHint: string;
+  scanInvalidTitle: string;
+  scanInvalidHint: string;
+  showQr: string;
+  qrHint: string;
+  expires: string;
+  signature: string;
+  signed: string;
+  notSigned: string;
+  learnerSigned: string;
+  drawSignature: string;
+  clearSignature: string;
+  emptySignature: string;
+  scanTitle: string;
+  submitIn: string;
+  submitOut: string;
+  success: string;
+  error: string;
+  note: string;
+  manual: string;
+  alreadyRecorded: string;
+  showLegacyNav: string;
+  learningCenter: string;
+  admin: string;
+  status: {
+    SCHEDULED: string;
+    CHECK_IN_OPEN: string;
+    CHECK_OUT_OPEN: string;
+    CLOSED: string;
+    CANCELLED: string;
+    REGISTERED: string;
+    CHECKED_IN: string;
+    CHECKED_OUT: string;
+    ABSENT: string;
+  };
+}
+
+export interface OfflineCourseAdminMessages {
+  sessionScope: string;
+  sessionAssessments: string;
+  sessionAssessmentHint: string;
+  offlineAssessmentIntro: string;
+  noCourseworkSessions: string;
+  noSessionAssessments: string;
+  sessionAssessmentCount: (count: number) => string;
+  legacyChapterLinks: string;
+  sessionHeading: (index: number, title: string) => string;
+  sessionLabel: (title: string) => string;
+  sessionHasCoursework: string;
+  basicSection: string;
+  basicHint: string;
+  deliverySection: string;
+  deliveryHint: string;
+  completionSection: string;
+  completionHint: string;
+  enrichmentSection: string;
+  enrichmentHint: string;
+  configurationHint: string;
+  trainingHours: string;
+  trainingHoursHint: string;
+  hoursInvalid: string;
+  language: string;
+  viLanguage: string;
+  enLanguage: string;
+  zhLanguage: string;
+  sessionIntro: string;
+  emptySessions: string;
+  emptySessionsHint: string;
+  searchSessions: string;
+  reorderSession: (title: string) => string;
+  dateRangeInvalid: string;
+  titlePlaceholder: string;
+  locationPlaceholder: string;
+  proctorSearch: string;
+  proctorHint: string;
+  proctorRequired: string;
+  unassigned: string;
+  noPeople: string;
+  peopleCount: string;
+  selected: string;
+  sessionNote: string;
+  sessionNoteHint: string;
+  signatureHint: string;
+  checkoutHint: string;
+  attendanceHint: string;
+  previewSheet: string;
+  printPdf: string;
+  sheetTitle: string;
+  sheetHint: string;
+  signatureColumn: string;
+  number: string;
+  printHint: string;
+  printError: string;
+  enrolledOnly: string;
+  assignedLearners: (count: number) => string;
+  noAssignedLearners: string;
+  unitEnrolledCount: (name: string, count: number) => string;
+  assignmentResult: (added: number, alreadyRegistered: number) => string;
+  addLearners: string;
+  selectAll: string;
+  clearSelection: string;
+  allAssigned: string;
+  unitRemainingCount: (name: string, count: number) => string;
+  assignSelected: (count: number) => string;
+  removeAssigned: string;
+  removedFromSession: string;
 }

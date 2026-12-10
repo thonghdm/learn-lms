@@ -1,10 +1,10 @@
 import { AdminLogsService } from './logs/admin-logs.service';
 import { AdminLogsController } from './logs/admin-logs.controller';
-import { ReportDataService } from './overview/report-data.service';
+import { AdminOverviewModule } from './overview/admin-overview.module';
 import { AdminOverviewService } from './overview/admin-overview.service';
 import { AdminOverviewController } from './overview/admin-overview.controller';
 import { AnnouncementsService } from './announcements/announcements.service';
-import { CertificatesAdminService } from './certificates/certificates-admin.service';
+import { CertificatesModule } from './certificates/certificates.module';
 import { TemplatesService } from './certificates/templates.service';
 import { NotificationSettingsService } from './settings/notification-settings.service';
 import { SiteSettingsService } from './settings/site-settings.service';
@@ -32,6 +32,8 @@ import { EnrollmentRequestsController } from './assignments/enrollment-requests.
 import { EnrollmentRequestsService } from './assignments/enrollment-requests.service';
 import { EnrollmentTargetsService } from './assignments/enrollment-targets.service';
 import { Module } from '@nestjs/common';
+import { AttendanceModule } from '../attendance/attendance.module';
+import { OfflineSessionsAdminController } from './courses/offline-sessions-admin.controller';
 import { AdminController } from './admin.controller';
 import { AdminService } from './admin.service';
 import { PrismaModule } from '../prisma/prisma.module';
@@ -58,7 +60,10 @@ import { MediaCleanupWorker } from './media/media-cleanup.worker';
 
 @Module({
   imports: [
+    AttendanceModule,
     PrismaModule,
+    AdminOverviewModule,
+    CertificatesModule,
     AuthModule,
     MediaStorageModule,
     MediaFilesModule,
@@ -67,6 +72,7 @@ import { MediaCleanupWorker } from './media/media-cleanup.worker';
     LearnerModule,
   ],
   controllers: [
+    OfflineSessionsAdminController,
     AdminOverviewController,
     AdminLogsController,
     SiteSettingsController,
@@ -90,12 +96,10 @@ import { MediaCleanupWorker } from './media/media-cleanup.worker';
   ],
   providers: [
     AdminOverviewService,
-    ReportDataService,
     AdminLogsService,
     SiteSettingsService,
     NotificationSettingsService,
     TemplatesService,
-    CertificatesAdminService,
     AnnouncementsService,
     AiCourseWizardService,
     ChapterImportService,

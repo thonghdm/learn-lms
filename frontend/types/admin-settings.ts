@@ -8,10 +8,7 @@ export type TemplateStatus = "ACTIVE" | "ARCHIVED";
 export type CertificateApprovalStatus = "PENDING" | "APPROVED" | "REJECTED";
 export type AnnouncementTargetType = "ALL" | "CUSTOM";
 export type AnnouncementStatus =
-  | "DRAFT"
-  | "SCHEDULED"
-  | "PUBLISHED"
-  | "UNPUBLISHED";
+  "DRAFT" | "SCHEDULED" | "PUBLISHED" | "UNPUBLISHED";
 
 export const WATERMARK_STYLES: readonly WatermarkStyle[] = [
   "DIAGONAL_TILE",
@@ -54,6 +51,7 @@ export interface SiteSettings {
   siteName: string;
   companySubdomain: string | null;
   showLogo: boolean;
+  showLegacyOrganizationsNav: boolean;
   logoUrl: string | null;
   defaultCourseCoverUrl: string | null;
   defaultProgramCoverUrl: string | null;
@@ -74,6 +72,7 @@ export interface SiteSettingsPayload {
   siteName: string;
   companySubdomain: string | null;
   showLogo: boolean;
+  showLegacyOrganizationsNav: boolean;
   logoUrl: string | null;
   defaultCourseCoverUrl: string | null;
   defaultProgramCoverUrl: string | null;

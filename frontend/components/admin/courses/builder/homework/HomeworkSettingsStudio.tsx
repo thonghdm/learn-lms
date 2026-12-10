@@ -52,6 +52,7 @@ interface AssignmentDraft {
   title: string;
   prompt: string;
   lessonId: string | null;
+  sessionId: string | null;
   status: HomeworkAssignmentStatus;
   availableFrom: string;
   dueAt: string;
@@ -97,6 +98,7 @@ function draftFromAssignment(a: AdminHomeworkAssignment): AssignmentDraft {
     title: a.title,
     prompt: a.prompt ?? "",
     lessonId: a.lessonId ?? null,
+    sessionId: a.sessionId ?? null,
     status: a.status,
     availableFrom: localDateTime(a.availableFrom),
     dueAt: localDateTime(a.dueAt),
@@ -113,6 +115,7 @@ function emptyDraft(): AssignmentDraft {
     title: "",
     prompt: "",
     lessonId: null,
+    sessionId: null,
     status: "PUBLISHED",
     availableFrom: "",
     dueAt: "",
@@ -184,6 +187,11 @@ function AssignmentEditorBody({
   );
   const selectedLesson =
     selectedLessonIndex >= 0 ? course.lessons[selectedLessonIndex] : null;
+  const offline = course.deliveryMode === "OFFLINE";
+  const sessions = course.offlineSessions ?? [];
+  const selectedSessionIndex = sessions.findIndex((item) => item.id === value.sessionId);
+  const selectedSession = sessions[selectedSessionIndex];
+  const o = t.offlineCourseAdmin;
 
   const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -238,6 +246,7 @@ function AssignmentEditorBody({
           }
         : {}),
       lessonId: value.lessonId,
+      sessionId: value.sessionId,
       status: value.status,
       availableFrom: value.availableFrom
         ? new Date(value.availableFrom).toISOString()
@@ -348,7 +357,9 @@ function AssignmentEditorBody({
                   : "border-sky-500/30 bg-sky-500/10 text-sky-700 dark:text-sky-300"
               }
             >
-              {selectedLesson
+              {selectedSession
+                ? o.sessionHeading(selectedSessionIndex + 1, selectedSession.title)
+                : selectedLesson
                 ? hw.multi.chapterOption(
                     selectedLessonIndex + 1,
                     selectedLesson.title,
@@ -412,13 +423,18 @@ function AssignmentEditorBody({
             {!isLegacyDefault ? (
               <div className="space-y-1.5">
                 <span className="block text-sm font-medium">
-                  {hw.multi.scopeLabel}
+                  {offline ? o.sessionScope : hw.multi.scopeLabel}
                 </span>
                 <Select
-                  value={value.lessonId ?? COURSE_WIDE_VALUE}
-                  onValueChange={(next) =>
-                    set("lessonId", next === COURSE_WIDE_VALUE ? null : next)
-                  }
+                  value={value.sessionId ?? value.lessonId ?? COURSE_WIDE_VALUE}
+                  onValueChange={(next) => {
+                    const id = next === COURSE_WIDE_VALUE ? null : next;
+                    setValue((prev) => ({
+                      ...prev,
+                      lessonId: offline ? null : id,
+                      sessionId: offline ? id : null,
+                    }));
+                  }}
                 >
                   <SelectTrigger className="h-10 w-full">
                     <SelectValue />
@@ -427,7 +443,18 @@ function AssignmentEditorBody({
                     <SelectItem value={COURSE_WIDE_VALUE}>
                       {hw.multi.courseWide}
                     </SelectItem>
-                    {course.lessons.map((lesson, idx) => (
+                    {offline && selectedLesson ? (
+                      <SelectItem value={selectedLesson.id} disabled>
+                        {hw.multi.chapterOption(selectedLessonIndex + 1, selectedLesson.title)}
+                      </SelectItem>
+                    ) : null}
+                    {offline ? sessions.map((item, index) =>
+                      item.status !== "CANCELLED" || item.id === value.sessionId ? (
+                        <SelectItem key={item.id} value={item.id}>
+                          {o.sessionHeading(index + 1, item.title)}
+                        </SelectItem>
+                      ) : null
+                    ) : course.lessons.map((lesson, idx) => (
                       <SelectItem key={lesson.id} value={lesson.id}>
                         {hw.multi.chapterOption(idx + 1, lesson.title)}
                       </SelectItem>
@@ -1013,7 +1040,9 @@ export function HomeworkSettingsStudio({
                             : "border-sky-500/30 bg-sky-500/10 text-sky-700 dark:text-sky-300"
                         }`}
                       >
-                        {item.lesson
+                        {item.session
+                          ? t.offlineCourseAdmin.sessionLabel(item.session.title)
+                          : item.lesson
                           ? lessonNum
                             ? hw.multi.chapterOption(lessonNum, item.lesson.title)
                             : item.lesson.title

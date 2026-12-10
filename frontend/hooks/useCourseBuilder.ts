@@ -36,15 +36,15 @@ export function useCourseOptions<T>(url: string | null) {
 export function useBuilderMutation() {
   const { t } = useLocale();
   const [busy, setBusy] = useState(false);
-  const run = async (
-    work: () => Promise<unknown>,
-    success = t.common.admin.saved,
+  const run = async <T,>(
+    work: () => Promise<T>,
+    success: string | ((result: T) => string) = t.common.admin.saved,
   ) => {
     if (busy) return false;
     setBusy(true);
     try {
-      await work();
-      toast.success(success);
+      const result = await work();
+      toast.success(typeof success === "function" ? success(result) : success);
       return true;
     } catch (error) {
       toast.error(enterpriseError(error, t));

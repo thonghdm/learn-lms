@@ -3,9 +3,11 @@ import { EnterpriseSelect } from "@/components/admin/shared/EnterpriseUI";
 import { resolveMultiLang } from "@/components/admin/shared/MultiLangInput";
 import { useCourseOptions } from "@/hooks/useCourseBuilder";
 import { useAdminResource } from "@/hooks/useAdminResource";
+import { useAuth } from "@/hooks/useAuth";
 import { enterpriseError } from "@/lib/admin-enterprise";
 import { LearnerOrderModal } from "./LearnerOrderModal";
 import type { Tag } from "@/types/admin-tags-media";
+import type { EnterpriseUser } from "@/types/admin-org-rbac";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
@@ -31,6 +33,7 @@ import {
 
 const VALID_STATUSES = new Set(["ALL", "DRAFT", "PUBLISHED", "ARCHIVED"]);
 const VALID_SORTS = new Set<AdminCourseSort>([
+  "display_order",
   "updated_desc",
   "created_desc",
   "title_asc",
@@ -44,6 +47,12 @@ export function CourseListTab() {
   const searchParams = useSearchParams();
   const { intlTag, locale, t } = useLocale();
   const dict = t.courses;
+  const { user } = useAuth();
+  const actor = useAdminResource<EnterpriseUser>(
+    user && user.role !== "admin" ? `/admin/users/${user.id}` : null,
+  );
+  const canReorder = user?.role === "admin" ||
+    actor.data?.roles?.some((role) => role.isSystemAdmin);
 
   // Parse canonical state from URL query parameters
   const urlSearch = searchParams.get("search") ?? "";
@@ -57,7 +66,7 @@ export function CourseListTab() {
   const instructorId = searchParams.get("instructorId") ?? "";
   const rawSort = searchParams.get("sort") as AdminCourseSort | null;
   const sort: AdminCourseSort =
-    rawSort && VALID_SORTS.has(rawSort) ? rawSort : "updated_desc";
+    rawSort && VALID_SORTS.has(rawSort) ? rawSort : "display_order";
   const parsedPage = Number(searchParams.get("page") ?? "1");
   const page = Number.isInteger(parsedPage) && parsedPage > 0 ? parsedPage : 1;
   const parsedPageSize = Number(searchParams.get("pageSize") ?? "10");
@@ -89,7 +98,7 @@ export function CourseListTab() {
           value === null ||
           value === "" ||
           (key === "status" && value === "ALL") ||
-          (key === "sort" && value === "updated_desc") ||
+          (key === "sort" && value === "display_order") ||
           (key === "page" && Number(value) <= 1) ||
           (key === "pageSize" && Number(value) === 10)
         ) {
@@ -165,7 +174,7 @@ export function CourseListTab() {
         status !== "ALL" ||
         instructorId ||
         tagId ||
-        sort !== "updated_desc",
+        sort !== "display_order",
       ),
     [
       searchInput,
@@ -254,14 +263,14 @@ export function CourseListTab() {
             })),
           ]}
         />
-        <Button
+        {canReorder ? <Button
           variant="outline"
           className="sm:ml-auto"
           onClick={() => setOrderOpen(true)}
         >
           <ArrowUpDown aria-hidden />
           {t.courseBuilder.learnerOrder}
-        </Button>
+        </Button> : null}
       </div>
       <CourseToolbar
         dict={dict}
@@ -353,12 +362,13 @@ export function CourseListTab() {
         intlTag={intlTag}
       />
 
-      {orderOpen ? (
+      {canReorder && orderOpen ? (
         <LearnerOrderModal
           onClose={() => setOrderOpen(false)}
           onSaved={() => {
             setOrderOpen(false);
-            void reload();
+            if (sort === "display_order") reload();
+            else updateQueryParams({ sort: "display_order" }, true);
           }}
         />
       ) : null}

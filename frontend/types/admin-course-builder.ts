@@ -10,10 +10,7 @@ export type DeliveryMode = "ONLINE" | "OFFLINE";
 export type EnrollmentMode = "PUBLIC" | "ASSIGNED_ONLY" | "APPROVAL_REQUIRED";
 export type CreationMethod = "MANUAL" | "AI";
 export type AiFeature =
-  | "COURSE_WIZARD"
-  | "QUESTION_GEN"
-  | "VECTORIZE"
-  | "STUDY_COACH";
+  "COURSE_WIZARD" | "QUESTION_GEN" | "VECTORIZE" | "STUDY_COACH";
 export type CourseTag = Pick<Tag, "id" | "nameI18n">;
 export interface CourseBuilderItem extends AdminCourseItem {
   deliveryMode: DeliveryMode;
@@ -21,6 +18,8 @@ export interface CourseBuilderItem extends AdminCourseItem {
   creationMethod: CreationMethod;
   primaryLanguage: string;
   certificationEnabled: boolean;
+  trainingHours?: number | null;
+  requireAttendanceForCompletion: boolean;
   certificateTemplateId: string | null;
   surveyTemplateId: string | null;
   learnerDisplayOrder: number;
@@ -57,6 +56,7 @@ export interface HomeworkSettings {
 export interface CourseBuilderDetail
   extends CourseBuilderItem, HomeworkSettings {
   lessons: Chapter[];
+  offlineSessions?: { id: string; title: string; status: string }[];
   unvectorizedCount: number;
 }
 export interface CourseSettingsPayload {
@@ -70,6 +70,8 @@ export interface CourseSettingsPayload {
   enrollmentMode: EnrollmentMode;
   primaryLanguage: string;
   certificationEnabled: boolean;
+  trainingHours?: number | null;
+  requireAttendanceForCompletion: boolean;
   certificateTemplateId: string | null;
   surveyTemplateId: string | null;
   tagIds: string[];
@@ -192,9 +194,7 @@ export interface PersonSummary {
   lastName: string | null;
 }
 export type AssignmentPolicy =
-  | "AUTO_ENROLL"
-  | "SELF_ENROLL"
-  | "APPROVAL_REQUIRED";
+  "AUTO_ENROLL" | "SELF_ENROLL" | "APPROVAL_REQUIRED";
 export interface AssignmentCourseOption {
   id: string;
   code: string | null;

@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useId, useRef, useState } from "react";
-import { useSession, signOut } from "next-auth/react";
+import { signOut } from "next-auth/react";
 import { Bell, ChevronDown, Globe, LogOut, Menu, User, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -16,8 +16,10 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { ThemeToggle } from "@/components/theme/theme-toggle";
 import { SUPPORTED_LOCALES } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
+import { useWorkspaceNav } from "@/hooks/useWorkspaceNav";
 
 import { SiteBrand } from "./site-brand";
+import { WorkspaceTabs } from "./WorkspaceTabs";
 import { useLocale } from "@/lib/i18n/use-locale";
 import { useNotificationRealtime } from "@/components/learner/NotificationRealtimeProvider";
 
@@ -29,7 +31,7 @@ export function MainNav() {
     SUPPORTED_LOCALES.find((item) => item.value === locale) ??
     SUPPORTED_LOCALES[0];
   const pathname = usePathname();
-  const { data: session, status } = useSession();
+  const { navItems, status } = useWorkspaceNav();
   const [openPath, setOpenPath] = useState<string | null>(null);
   const mobileMenuOpen = openPath === pathname;
   const menuId = useId();
@@ -53,13 +55,6 @@ export function MainNav() {
       ? pathname === "/"
       : pathname === path || pathname.startsWith(`${path}/`);
 
-  const navItems = session
-    ? [
-        { name: d.dashboard, path: "/dashboard" },
-        { name: d.organizations, path: "/organizations" },
-      ]
-    : [];
-
   const linkClass = (active: boolean) =>
     cn(
       "rounded-md px-3 py-2 text-sm font-medium transition-colors",
@@ -71,28 +66,11 @@ export function MainNav() {
   return (
     <header className="sticky top-0 z-50 w-full border-b bg-background/85 backdrop-blur-md supports-[backdrop-filter]:bg-background/70">
       <div className="container-page flex h-16 items-center justify-between gap-4">
-        <div className="flex items-center gap-8">
+        <div className="flex items-center gap-4">
           <Link href="/" className="flex items-center gap-2 rounded-md">
             <SiteBrand />
           </Link>
-          <nav
-            aria-label={d.navMain}
-            className="hidden items-center gap-1 md:flex"
-          >
-            {navItems.map((item) => {
-              const active = isActive(item.path);
-              return (
-                <Link
-                  key={item.path}
-                  href={item.path}
-                  aria-current={active ? "page" : undefined}
-                  className={linkClass(active)}
-                >
-                  {item.name}
-                </Link>
-              );
-            })}
-          </nav>
+          <WorkspaceTabs items={navItems} label={d.navMain} />
         </div>
 
         <div className="hidden items-center gap-2 md:flex">
@@ -148,7 +126,9 @@ export function MainNav() {
               >
                 <Link
                   href="/dashboard/notifications"
-                  aria-current={isActive("/dashboard/notifications") ? "page" : undefined}
+                  aria-current={
+                    isActive("/dashboard/notifications") ? "page" : undefined
+                  }
                   aria-label={t.learningCenter.notifications.title}
                 >
                   <Bell aria-hidden="true" className="size-4" />
@@ -208,7 +188,10 @@ export function MainNav() {
                 aria-label={t.shell.header.language}
                 className="h-8 gap-1 rounded-full px-2.5 text-xs font-medium"
               >
-                <Globe aria-hidden="true" className="size-3.5 text-muted-foreground" />
+                <Globe
+                  aria-hidden="true"
+                  className="size-3.5 text-muted-foreground"
+                />
                 <span>{currentLocaleMeta.shortLabel}</span>
               </Button>
             </DropdownMenuTrigger>

@@ -1,8 +1,9 @@
-import { Injectable } from '@nestjs/common';
+import { BadRequestException, Injectable } from '@nestjs/common';
 import { CourseStatus } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { createLegacyDefaultHomeworkAssignment } from '../homework/homework-default';
 import { getCourseLessonLockChecker } from '../progress/course-gate.util';
+import { courseDisplayOrder } from './course-display-order';
 
 @Injectable()
 export class CoursesService {
@@ -36,6 +37,7 @@ export class CoursesService {
 
   async findAll() {
     return this.prisma.course.findMany({
+      orderBy: courseDisplayOrder,
       where: {
         organizationId: 'default-academic',
         isPublic: true,
@@ -92,6 +94,7 @@ export class CoursesService {
             id: true,
             assessmentId: true,
             chapterId: true,
+            sessionId: true,
             placement: true,
             order: true,
             requiredForCompletion: true,
@@ -118,6 +121,7 @@ export class CoursesService {
           select: {
             id: true,
             lessonId: true,
+            sessionId: true,
             title: true,
             dueAt: true,
             availableFrom: true,
@@ -158,7 +162,7 @@ export class CoursesService {
         where: { userId_courseId: { userId: viewer.id, courseId: course.id } },
         select: { status: true },
       });
-      if (enrollment?.status === 'active') {
+      if (enrollment?.status === 'ACTIVE') {
         isLocked = await getCourseLessonLockChecker(
           this.prisma,
           viewer.id,
@@ -265,6 +269,8 @@ export class CoursesService {
   }
 
   async update(id: string, data: any) {
+    if (data && Object.hasOwn(data, 'learnerDisplayOrder'))
+      throw new BadRequestException('Use the admin course ordering endpoint');
     return this.prisma.course.update({
       where: { id },
       data,

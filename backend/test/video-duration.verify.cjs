@@ -106,7 +106,7 @@ async function runBehaviorChecks(pass) {
       },
     });
     await db.enrollment.create({
-      data: { userId: learner.id, courseId: course.id, status: 'active' },
+      data: { userId: learner.id, courseId: course.id, status: 'ACTIVE' },
     });
 
     const videoAsset = await db.mediaAsset.create({

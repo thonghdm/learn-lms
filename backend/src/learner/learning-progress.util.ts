@@ -55,14 +55,14 @@ export function computeCourseProgress(
   const completedLessonCount = input.lessonIds.filter((id) =>
     input.completedLessonIds.has(id),
   ).length;
-  const rawProgress =
-    lessonCount > 0
-      ? Math.round((completedLessonCount / lessonCount) * 100)
-      : Math.round(input.enrollmentProgress);
+  const rawProgress = lessonCount > 0
+    ? Math.round((completedLessonCount / lessonCount) * 100)
+    : Math.round(input.enrollmentProgress);
   const progress = Math.max(0, Math.min(100, rawProgress));
 
-  const lessonsDone =
-    lessonCount > 0 ? completedLessonCount >= lessonCount : progress >= 100;
+  const lessonsDone = lessonCount > 0
+    ? completedLessonCount >= lessonCount
+    : progress >= 100;
   const requiredHomeworkTotal = input.requiredHomeworkTotal ?? 0;
   const requiredHomeworkApproved = input.requiredHomeworkApproved ?? 0;
   const homeworkDone =

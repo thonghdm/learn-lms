@@ -182,7 +182,7 @@ async function run() {
     });
 
     await db.enrollment.create({
-      data: { userId: learner.id, courseId: course.id, status: 'active' },
+      data: { userId: learner.id, courseId: course.id, status: 'ACTIVE' },
     });
 
     // 1) Guest on GET /courses/:id -> metadata visible, content/videoUrl redacted

@@ -33,7 +33,8 @@ export interface CourseAssessmentLinkItem {
   id: string;
   assessmentId: string;
   chapterId: string | null;
-  placement: "PRE_COURSE" | "CHAPTER" | "POST_COURSE";
+  placement: "PRE_COURSE" | "CHAPTER" | "SESSION" | "POST_COURSE";
+  sessionId?: string | null;
   order: number;
   requiredForCompletion?: boolean;
   assessment: {
@@ -53,6 +54,7 @@ export interface CourseAssessmentLinkItem {
 export interface CourseHomeworkSummaryItem {
   id: string;
   lessonId: string | null;
+  sessionId?: string | null;
   title: string;
   dueAt: string | null;
   availableFrom: string | null;
@@ -69,6 +71,7 @@ export interface Course {
   isPublished?: boolean;
   certificationEnabled?: boolean;
   deliveryMode?: string;
+  homeworkEnabled?: boolean;
   author: {
     id: number;
     username: string;
@@ -114,6 +117,7 @@ export interface Lesson {
 export type CourseStatus = "DRAFT" | "PUBLISHED" | "ARCHIVED";
 
 export type AdminCourseSort =
+  | "display_order"
   | "updated_desc"
   | "created_desc"
   | "title_asc"
@@ -154,6 +158,7 @@ export interface AdminCourseItem {
     lessons: number;
     enrollments: number;
     assignments: number;
+    offlineSessions?: number;
   };
 }
 

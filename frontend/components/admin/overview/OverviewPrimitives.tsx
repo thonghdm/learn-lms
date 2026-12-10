@@ -2,6 +2,7 @@
 import type { ReactNode } from "react";
 import { useState } from "react";
 import { Download } from "lucide-react";
+import { isAxiosError } from "axios";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -78,7 +79,11 @@ export function ExportButton({
       const r = await api.get<Blob>(url, { responseType: "blob" });
       downloadCsv(r.data, filename);
     } catch (e) {
-      toast.error(enterpriseError(e, t));
+      toast.error(
+        isAxiosError(e) && e.response?.status === 413
+          ? t.overviewLogs.csvExportLimit
+          : enterpriseError(e, t),
+      );
     } finally {
       setBusy(false);
     }

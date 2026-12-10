@@ -20,6 +20,7 @@ import { MediaStorageModule } from './media-storage/media-storage.module';
 import { HomeworkModule } from './homework/homework.module';
 import { LearnerModule } from './learner/learner.module';
 import { NotificationRealtimeModule } from './learner/notification-realtime.service';
+import { TeamCenterModule } from './team-center/team-center.module';
 
 @Module({
   imports: [
@@ -41,6 +42,7 @@ import { NotificationRealtimeModule } from './learner/notification-realtime.serv
     LearnerModule,
     AiModule,
     MediaStorageModule,
+    TeamCenterModule,
   ],
   controllers: [AppController],
   providers: [

@@ -93,8 +93,20 @@ export class EnrollmentRequestsService {
         },
         include,
       });
-      if (approve)
-        await this.targets.enroll(db, [{ id: request.userId }], courses);
+      if (approve) {
+        const earliestRule = await this.targets.findEarliestDueRuleForUser(
+          db,
+          request.userId,
+          courses,
+          request.programId,
+        );
+        await this.targets.enroll(
+          db,
+          [{ id: request.userId }],
+          courses,
+          earliestRule ?? undefined,
+        );
+      }
       return reviewed;
     });
   }

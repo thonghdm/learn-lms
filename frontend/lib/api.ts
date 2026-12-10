@@ -235,7 +235,7 @@ export const fetchLearnerCatalog = async (params: {
   type?: "all" | "program" | "course";
   enrollment?: "all" | "enrolled" | "available";
   q?: string;
-  sort?: "popular" | "lessons" | "alphabetical";
+  sort?: "display_order" | "popular" | "lessons" | "alphabetical";
   page?: number;
   pageSize?: number;
 }) => {

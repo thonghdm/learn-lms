@@ -293,8 +293,9 @@ function HomeworkItem({
 
   return (
     <Card
+      id={`homework-assignment-${assignment.id}`}
       className={cn(
-        "overflow-hidden rounded-2xl border-l-[3.5px] shadow-xs transition-shadow hover:shadow-sm",
+        "scroll-mt-24 overflow-hidden rounded-2xl border-l-[3.5px] shadow-xs transition-shadow hover:shadow-sm",
         statusDisplay.accent,
       )}
     >
@@ -333,7 +334,9 @@ function HomeworkItem({
               <span className="inline-flex items-center gap-1.5 rounded-md bg-muted/70 px-2 py-0.5 font-medium text-foreground/80">
                 <Layers aria-hidden="true" className="size-3.5 text-primary" />
                 <span>
-                  {assignment.lesson
+                  {assignment.session
+                    ? t.offlineCourseAdmin.sessionLabel(assignment.session.title)
+                    : assignment.lesson
                     ? copy.lesson(assignment.lesson.title)
                     : copy.courseScope}
                 </span>

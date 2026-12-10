@@ -1,0 +1,1 @@
+ALTER TABLE "Course" ALTER COLUMN "learnerDisplayOrder" SET DEFAULT 2147483647;

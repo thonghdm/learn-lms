@@ -100,7 +100,7 @@ export class LearnerDashboardService {
       this.db.enrollment.findMany({
         where: {
           userId,
-          status: 'active',
+          status: 'ACTIVE',
           course: {
             organizationId: ACADEMIC_ORGANIZATION_ID,
             status: 'PUBLISHED',

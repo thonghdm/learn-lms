@@ -331,7 +331,7 @@ export class CourseSurveyService {
       ]);
 
     const activeEnrolled =
-      enrollment?.status === 'active' &&
+      enrollment?.status === 'ACTIVE' &&
       Boolean(user?.active) &&
       Boolean(user?.memberships.length);
 
@@ -389,7 +389,7 @@ export class CourseSurveyService {
     ]);
 
     if (
-      enrollment?.status !== 'active' ||
+      enrollment?.status !== 'ACTIVE' ||
       !user?.active ||
       !user.memberships.length
     ) {

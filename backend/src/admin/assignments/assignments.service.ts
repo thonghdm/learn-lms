@@ -278,6 +278,7 @@ export class AssignmentsService {
             db,
             users,
             item.courseIds,
+            { dueAt: rule.dueAt, assignmentRuleId: rule.id },
           );
       }
       return {

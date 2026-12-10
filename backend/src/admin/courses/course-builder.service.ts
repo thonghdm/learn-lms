@@ -6,11 +6,13 @@ import {
 import { PrismaService } from '../../prisma/prisma.service';
 import { Db, RbacService } from '../../rbac/rbac.service';
 import { serializeAsset } from '../media/media.service';
+import { courseDisplayOrder } from '../../courses/course-display-order';
 import {
   academic,
   academicCourse,
   contentSnapshot,
   json,
+  requireCourseSession,
 } from './course-builder.helpers';
 import {
   AssessmentLinksReorderDto,
@@ -25,11 +27,20 @@ export class CourseBuilderService {
     private readonly rbac: RbacService,
   ) {}
   async detail(id: string) {
-    await academicCourse(this.db, id);
-    const lessons = await this.db.lesson.findMany({
-      where: { courseId: id },
-      orderBy: [{ order: 'asc' }, { id: 'asc' }],
-    });
+    const course = await academicCourse(this.db, id);
+    const [lessons, offlineSessions] = await Promise.all([
+      this.db.lesson.findMany({
+        where: { courseId: id },
+        orderBy: [{ order: 'asc' }, { id: 'asc' }],
+      }),
+      course.deliveryMode === 'OFFLINE'
+        ? this.db.offlineSession.findMany({
+            where: { courseId: id },
+            select: { id: true, title: true, status: true },
+            orderBy: [{ displayOrder: 'asc' }, { startsAt: 'asc' }, { createdAt: 'asc' }, { id: 'asc' }],
+          })
+        : [],
+    ]);
     const ids = lessons
       .flatMap((l) => [
         l.primaryMediaId,
@@ -41,6 +52,7 @@ export class CourseBuilderService {
     });
     const media = new Map(assets.map((a) => [a.id, serializeAsset(a, true)]));
     return {
+      offlineSessions,
       lessons: lessons.map((l) => ({
         ...l,
         primaryMedia: l.primaryMediaId
@@ -59,19 +71,31 @@ export class CourseBuilderService {
     };
   }
   learnerOrder(ids: string[]) {
+    if (!ids.length) return { orderedIds: ids };
     return this.rbac.mutate(async (db) => {
-      if (
-        (await db.course.count({
-          where: { id: { in: ids }, organizationId: academic },
-        })) !== ids.length
-      )
+      const courses = await db.course.findMany({
+        where: { organizationId: academic },
+        orderBy: courseDisplayOrder,
+        select: { id: true, learnerDisplayOrder: true },
+      });
+      const requested = new Set(ids);
+      if (courses.filter(({ id }) => requested.has(id)).length !== ids.length)
         throw new NotFoundException('Course not found');
-      for (const [order, id] of ids.entries())
+      const orderedIds = [
+        ...ids,
+        ...courses.filter(({ id }) => !requested.has(id)).map(({ id }) => id),
+      ];
+      const existingOrder = new Map(
+        courses.map(({ id, learnerDisplayOrder }) => [id, learnerDisplayOrder]),
+      );
+      for (const [order, id] of orderedIds.entries()) {
+        if (existingOrder.get(id) === order) continue;
         await db.course.update({
           where: { id },
           data: { learnerDisplayOrder: order },
         });
-      return { orderedIds: ids };
+      }
+      return { orderedIds };
     });
   }
   private async media(db: Db, dto: UpdateChapterDto) {
@@ -284,6 +308,7 @@ export class CourseBuilderService {
     const placementOrder = {
       PRE_COURSE: 0,
       CHAPTER: 1,
+      SESSION: 1,
       POST_COURSE: 2,
     } as const;
     const sorted = [...links].sort(
@@ -307,6 +332,7 @@ export class CourseBuilderService {
         preCourse: links.filter((link) => link.placement === 'PRE_COURSE')
           .length,
         chapter: links.filter((link) => link.placement === 'CHAPTER').length,
+        session: links.filter((link) => link.placement === 'SESSION').length,
         postCourse: links.filter((link) => link.placement === 'POST_COURSE')
           .length,
       },
@@ -318,6 +344,11 @@ export class CourseBuilderService {
       await academicCourse(db, id);
       const chapterId =
         dto.placement === 'CHAPTER' ? (dto.chapterId ?? null) : null;
+      const sessionId =
+        dto.placement === 'SESSION' ? (dto.sessionId ?? null) : null;
+      if (dto.placement === 'SESSION' && !sessionId)
+        throw new BadRequestException('sessionId is required for session placement');
+      if (sessionId) await requireCourseSession(db, id, sessionId);
       if (dto.placement === 'CHAPTER' && !chapterId)
         throw new BadRequestException(
           'chapterId is required for chapter placement',
@@ -330,7 +361,7 @@ export class CourseBuilderService {
         if (!chapter) throw new NotFoundException('Chapter not found');
       }
       const current = await db.courseAssessmentLink.findMany({
-        where: { courseId: id, placement: dto.placement, chapterId },
+        where: { courseId: id, placement: dto.placement, chapterId, sessionId },
         select: { id: true },
       });
       const expected = new Set(current.map((link) => link.id));
