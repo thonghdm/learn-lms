@@ -49,6 +49,9 @@ export function OfflineSessionCard({
               <Badge variant={open ? "success" : "secondary"}>
                 {d.status[s.status]}
               </Badge>
+              {s.expired && open ? (
+                <Badge variant="warning">{d.expired}</Badge>
+              ) : null}
               {s.requireLearnerSignature ? (
                 <Badge variant="outline">{d.requireSignature}</Badge>
               ) : null}
@@ -157,11 +160,14 @@ export function OfflineSessionCard({
             {d.start}
           </Button>
         ) : null}
-        {permissions.update && open ? (
+        {permissions.update && open && !s.expired ? (
           <Button onClick={() => onModal("qr")}>
             <QrCode aria-hidden="true" className="size-4" />
             {d.showQr}
           </Button>
+        ) : null}
+        {s.expired && open ? (
+          <p className="w-full text-sm text-muted-foreground">{d.expired}</p>
         ) : null}
         {permissions.update &&
         s.status === "CHECK_IN_OPEN" &&

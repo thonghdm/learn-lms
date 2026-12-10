@@ -39,6 +39,7 @@ export class TeamAttendanceService {
       },
       orderBy: { startsAt: 'desc' },
     });
+    const now = new Date();
     return sessions.map((s) => {
       const rows = s.attendances.filter((a) => a.status !== 'CANCELLED');
       const checkedInCount = rows.filter(
@@ -48,6 +49,7 @@ export class TeamAttendanceService {
       const { attendances, ...session } = publicSession(s);
       return {
         ...session,
+        serverNow: now,
         registeredCount: rows.length,
         remainingSeats:
           s.capacity === null ? null : Math.max(0, s.capacity - rows.length),
@@ -57,8 +59,9 @@ export class TeamAttendanceService {
         absentCount: rows.filter((a) => a.status === 'ABSENT').length,
         canStartCheckIn:
           s.status === 'SCHEDULED' &&
-          s.startsAt <= new Date() &&
-          s.endsAt >= new Date(),
+          s.startsAt <= now &&
+          s.endsAt >= now,
+        expired: now > s.endsAt,
       };
     });
   }

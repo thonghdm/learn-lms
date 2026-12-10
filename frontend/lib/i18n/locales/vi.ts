@@ -95,6 +95,8 @@ export const vi: Messages = {
     closeConfirm:
       "Kết thúc phiên điểm danh? Người chưa điểm danh sẽ được đánh dấu vắng.",
     outsideHours: "Chỉ có thể bắt đầu điểm danh trong thời gian buổi học",
+    expired: "Buổi học đã quá giờ kết thúc. Bạn vẫn có thể hoàn tất hoặc đối soát điểm danh.",
+    expiredQr: "Buổi học đã quá giờ kết thúc. Mã QR không còn khả dụng.",
     showQr: "Hiển thị mã QR",
     qrHint:
       "Quét mã bằng camera điện thoại để mở trang điểm danh. Mã tự làm mới mỗi 45 giây.",

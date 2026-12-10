@@ -11,6 +11,7 @@ export interface OfflineSession {
   note?: string | null;
   startsAt: string;
   endsAt: string;
+  serverNow: string;
   capacity: number | null;
   proctorUserId: string;
   requireLearnerSignature: boolean;
@@ -25,6 +26,7 @@ export interface OfflineSession {
   checkedOutCount: number;
   absentCount: number;
   canStartCheckIn: boolean;
+  expired: boolean;
   course?: { id: string; title: string; deliveryMode: string };
   proctor?: {
     id: string;

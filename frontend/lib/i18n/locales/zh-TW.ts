@@ -84,6 +84,8 @@ export const zhTW: Messages = {
     close: "結束點名",
     closeConfirm: "結束點名嗎？尚未簽到的學員將標記為缺席。",
     outsideHours: "僅能在課堂時間內開始點名",
+    expired: "此課堂已超過結束時間。您仍可完成或核對出勤紀錄。",
+    expiredQr: "此課堂已超過結束時間，QR 碼已無法使用。",
     showQr: "顯示 QR 碼",
     qrHint: "請用手機相機掃碼開啟點名頁面。QR 碼每 45 秒更新。",
     expires: "到期倒數（秒）",

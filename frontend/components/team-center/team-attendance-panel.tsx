@@ -90,6 +90,9 @@ export function TeamAttendancePanel() {
                 >
                   {d.status[s.status]}
                 </Badge>
+                {s.expired && ["CHECK_IN_OPEN", "CHECK_OUT_OPEN"].includes(s.status) ? (
+                  <Badge variant="warning">{d.expired}</Badge>
+                ) : null}
                 {s.requireLearnerSignature ? (
                   <Badge variant="outline">{d.requireSignature}</Badge>
                 ) : null}
@@ -134,7 +137,7 @@ export function TeamAttendancePanel() {
                     {d.start}
                   </Button>
                 ) : null}
-                {["CHECK_IN_OPEN", "CHECK_OUT_OPEN"].includes(s.status) ? (
+                {["CHECK_IN_OPEN", "CHECK_OUT_OPEN"].includes(s.status) && !s.expired ? (
                   <Button
                     variant="outline"
                     onClick={() => setModal({ id: s.id, kind: "qr" })}
@@ -175,6 +178,9 @@ export function TeamAttendancePanel() {
                   {d.signature}
                 </Button>
               </div>
+              {s.expired && ["CHECK_IN_OPEN", "CHECK_OUT_OPEN"].includes(s.status) ? (
+                <p className="text-sm text-muted-foreground">{d.expired}</p>
+              ) : null}
               {s.status === "SCHEDULED" && !s.canStartCheckIn ? (
                 <p className="text-sm text-muted-foreground">
                   {d.outsideHours}

@@ -3562,6 +3562,8 @@ export interface AttendanceMessages {
   close: string;
   closeConfirm: string;
   outsideHours: string;
+  expired: string;
+  expiredQr: string;
   showQr: string;
   qrHint: string;
   expires: string;

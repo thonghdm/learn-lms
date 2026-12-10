@@ -123,8 +123,10 @@ export class OfflineSessionsService {
       grouped
         .filter((g) => g.sessionId === sessionId && statuses.includes(g.status))
         .reduce((sum, g) => sum + g._count._all, 0);
+    const now = new Date();
     return rows.map((row) => ({
       ...publicSession(row),
+      serverNow: now,
       registeredCount: row._count.attendances,
       remainingSeats:
         row.capacity === null
@@ -142,8 +144,9 @@ export class OfflineSessionsService {
       absentCount: countOf(row.id, ['ABSENT']),
       canStartCheckIn:
         row.status === 'SCHEDULED' &&
-        row.startsAt <= new Date() &&
-        row.endsAt >= new Date(),
+        row.startsAt <= now &&
+        row.endsAt >= now,
+      expired: now > row.endsAt,
       attendances: undefined,
     }));
   }

@@ -94,6 +94,8 @@ export const en: Messages = {
     closeConfirm:
       "Close attendance? Learners who have not checked in will be marked absent.",
     outsideHours: "Attendance can only start during session hours",
+    expired: "This session has passed its end time. You can still finish or reconcile attendance.",
+    expiredQr: "This session has passed its end time. Its QR code is no longer available.",
     showQr: "Show QR code",
     qrHint:
       "Scan with your phone camera to open attendance. The code refreshes every 45 seconds.",
