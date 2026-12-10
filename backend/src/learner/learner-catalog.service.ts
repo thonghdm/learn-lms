@@ -124,7 +124,7 @@ export class LearnerCatalogService {
         }),
         userId
           ? this.db.enrollment.findMany({
-              where: { userId, status: 'active' },
+              where: { userId, status: 'ACTIVE' },
               select: { courseId: true, progress: true },
             })
           : Promise.resolve([]),
@@ -327,7 +327,7 @@ export class LearnerCatalogService {
       userId && courseIds.length > 0
         ? await Promise.all([
             this.db.enrollment.findMany({
-              where: { userId, status: 'active', courseId: { in: courseIds } },
+              where: { userId, status: 'ACTIVE', courseId: { in: courseIds } },
               select: { courseId: true, progress: true },
             }),
             this.db.videoProgress.findMany({
@@ -547,7 +547,7 @@ export class LearnerCatalogService {
         data: courseIds.map((courseId) => ({
           userId,
           courseId,
-          status: 'active',
+          status: 'ACTIVE',
           progress: 0,
         })),
         skipDuplicates: true,
@@ -575,7 +575,7 @@ export class LearnerCatalogService {
       this.db.enrollment.findMany({
         where: {
           userId,
-          status: 'active',
+          status: 'ACTIVE',
           course: {
             organizationId: ACADEMIC_ORGANIZATION_ID,
             status: CourseStatus.PUBLISHED,

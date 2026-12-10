@@ -40,7 +40,7 @@ export class LearnerWorkService {
       this.db.enrollment.findMany({
         where: {
           userId,
-          status: 'active',
+          status: 'ACTIVE',
           course: { organizationId: ACADEMIC_ORGANIZATION_ID, status: 'PUBLISHED' },
         },
         select: { courseId: true },
@@ -332,7 +332,7 @@ export class LearnerWorkService {
     const enrollments = await this.db.enrollment.findMany({
       where: {
         userId,
-        status: 'active',
+        status: 'ACTIVE',
         course: { organizationId: ACADEMIC_ORGANIZATION_ID, status: 'PUBLISHED' },
       },
       select: { courseId: true },
@@ -762,7 +762,7 @@ export class LearnerWorkService {
               where: {
                 userId,
                 courseId: { in: linkedCourseIds },
-                status: 'active',
+                status: 'ACTIVE',
               },
               select: { id: true },
             });
@@ -881,7 +881,7 @@ export class LearnerWorkService {
       this.db.enrollment.findMany({
         where: {
           userId,
-          status: 'active',
+          status: 'ACTIVE',
           course: { organizationId: ACADEMIC_ORGANIZATION_ID, status: 'PUBLISHED' },
         },
         select: { courseId: true },

@@ -69,7 +69,7 @@ export class CourseCompletionService {
       }),
     ]);
 
-    if (!enrollment || enrollment.status !== 'active') {
+    if (!enrollment || enrollment.status !== 'ACTIVE') {
       return {
         eligible: false,
         reason: 'NOT_ENROLLED',
@@ -218,7 +218,7 @@ export class CourseCompletionService {
     });
     if (
       !enrollment ||
-      enrollment.status !== 'active' ||
+      enrollment.status !== 'ACTIVE' ||
       !enrollment.user.active ||
       !enrollment.user.memberships.length ||
       enrollment.course.organizationId !== ACADEMIC_ORGANIZATION_ID

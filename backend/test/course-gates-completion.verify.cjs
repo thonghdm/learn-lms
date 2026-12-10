@@ -167,7 +167,7 @@ async function run() {
       data: { courseId: course1.id, title: 'Ch2', order: 2, minReadMinutes: 0 },
     });
     const c1Enrollment = await db.enrollment.create({
-      data: { userId: learner.id, courseId: course1.id, status: 'active' },
+      data: { userId: learner.id, courseId: course1.id, status: 'ACTIVE' },
     });
 
     const pre = await makeAssessment('Pre-Course Exam');
@@ -379,8 +379,8 @@ async function run() {
     const courseBPre = await makeAssessment('Course B Pre-Course');
     await db.enrollment.createMany({
       data: [
-        { userId: learner.id, courseId: courseA.id, status: 'active' },
-        { userId: learner.id, courseId: courseB.id, status: 'active' },
+        { userId: learner.id, courseId: courseA.id, status: 'ACTIVE' },
+        { userId: learner.id, courseId: courseB.id, status: 'ACTIVE' },
       ],
     });
     await db.courseAssessmentLink.createMany({
@@ -430,7 +430,7 @@ async function run() {
       data: { courseId: courseNoCert.id, title: 'L1', order: 1, minReadMinutes: 0 },
     });
     await db.enrollment.create({
-      data: { userId: learner.id, courseId: courseNoCert.id, status: 'active' },
+      data: { userId: learner.id, courseId: courseNoCert.id, status: 'ACTIVE' },
     });
     await progressService.updateVideoProgress(learner.id, {
       courseId: courseNoCert.id,

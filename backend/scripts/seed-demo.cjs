@@ -506,12 +506,12 @@ async function seedAcademicEnrollment({ userId, course, completedCount, daysAgo,
 
   await db.enrollment.upsert({
     where: { userId_courseId: { userId, courseId: course.id } },
-    update: { status: 'active', progress },
+    update: { status: 'ACTIVE', progress },
     create: {
       id: enrollmentId,
       userId,
       courseId: course.id,
-      status: 'active',
+      status: 'ACTIVE',
       progress,
       createdAt: new Date(now.getTime() - daysAgo * DAY),
     },

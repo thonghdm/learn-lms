@@ -158,7 +158,7 @@ export class CoursesService {
         where: { userId_courseId: { userId: viewer.id, courseId: course.id } },
         select: { status: true },
       });
-      if (enrollment?.status === 'active') {
+      if (enrollment?.status === 'ACTIVE') {
         isLocked = await getCourseLessonLockChecker(
           this.prisma,
           viewer.id,

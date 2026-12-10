@@ -48,6 +48,8 @@ model User {
   grantedAssessmentAttempts AssessmentAttemptGrant[] @relation("AssessmentGrantActor")
   courseReviews CourseReview[]
   courseSurveyResponses CourseSurveyResponse[]
+
+  @@index([orgUnitId])
 }
 
 enum OrgUnitType {
@@ -430,6 +432,7 @@ model CourseAssignmentRule {
   note String?
   createdById String?
   createdAt DateTime @default(now())
+  enrollments Enrollment[]
   @@index([courseId])
   @@index([programId])
 }
@@ -469,18 +472,28 @@ model AiUsageLog {
   @@index([courseId, createdAt])
 }
 
+enum EnrollmentStatus {
+  ACTIVE
+  CANCELLED
+}
+
 model Enrollment {
-  id        String   @id @default(uuid())
-  userId    String
-  courseId  String
-  status    String   @default("active")
-  progress  Float    @default(0)
-  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  course    Course   @relation(fields: [courseId], references: [id], onDelete: Cascade)
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  id               String                @id @default(uuid())
+  userId           String
+  courseId         String
+  status           EnrollmentStatus      @default(ACTIVE)
+  progress         Float                 @default(0)
+  dueAt            DateTime?
+  assignmentRuleId String?
+  user             User                  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  course           Course                @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  assignmentRule   CourseAssignmentRule? @relation(fields: [assignmentRuleId], references: [id], onDelete: SetNull)
+  createdAt        DateTime              @default(now())
+  updatedAt        DateTime              @updatedAt
 
   @@unique([userId, courseId])
+  @@index([courseId, status])
+  @@index([dueAt])
 }
 
 model VideoProgress {

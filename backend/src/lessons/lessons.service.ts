@@ -67,7 +67,7 @@ export class LessonsService {
           where: {
             userId: viewer.id,
             courseId: { in: courseIds },
-            status: 'active',
+            status: 'ACTIVE',
           },
           select: { courseId: true },
         })
@@ -148,7 +148,7 @@ export class LessonsService {
         },
         select: { status: true },
       });
-      if (enrollment?.status !== 'active') {
+      if (enrollment?.status !== 'ACTIVE') {
         throw new ForbiddenException(
           'Enrollment required to access lesson content',
         );

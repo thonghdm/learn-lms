@@ -128,7 +128,7 @@ async function evaluateUserCourseCompletionOld(
       : Promise.resolve([]),
   ]);
 
-  if (!enrollment || enrollment.status !== 'active') return false;
+  if (!enrollment || enrollment.status !== 'ACTIVE') return false;
 
   const oldStats = computeCourseProgress({
     lessonIds: courseInfo.lessonIds,
@@ -288,7 +288,7 @@ async function main(): Promise<void> {
     while (true) {
       const batch = await prisma.enrollment.findMany({
         where: {
-          status: 'active',
+          status: 'ACTIVE',
           course: { organizationId: ACADEMIC_ORGANIZATION_ID },
         },
         orderBy: { id: 'asc' },
@@ -516,7 +516,7 @@ async function main(): Promise<void> {
                 where: {
                   userId: enrollment.userId,
                   courseId: { in: laterCourseIds },
-                  status: 'active',
+                  status: 'ACTIVE',
                 },
                 select: { id: true },
               });

@@ -203,8 +203,8 @@ async function run() {
 
     await db.enrollment.createMany({
       data: [
-        { userId: learner1.id, courseId: course.id, status: 'active' },
-        { userId: learner2.id, courseId: course.id, status: 'active' },
+        { userId: learner1.id, courseId: course.id, status: 'ACTIVE' },
+        { userId: learner2.id, courseId: course.id, status: 'ACTIVE' },
       ],
     });
 

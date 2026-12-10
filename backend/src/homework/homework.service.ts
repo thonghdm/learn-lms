@@ -167,7 +167,7 @@ export class HomeworkService {
         select: { status: true },
       }),
     ]);
-    if (!membership?.active || enrollment?.status !== 'active')
+    if (!membership?.active || enrollment?.status !== 'ACTIVE')
       throw new NotFoundException('Course not found');
     return course;
   }
@@ -388,7 +388,7 @@ export class HomeworkService {
           ]);
           if (
             !membership?.active ||
-            enrollment?.status !== 'active' ||
+            enrollment?.status !== 'ACTIVE' ||
             !learner
           )
             throw new NotFoundException('Course not found');
@@ -973,7 +973,7 @@ export class HomeworkService {
 
   private async reconcileCourseEnrollments(db: Db, courseId: string) {
     const enrollments = await db.enrollment.findMany({
-      where: { courseId, status: 'active' },
+      where: { courseId, status: 'ACTIVE' },
       select: { id: true },
     });
     for (const enrollment of enrollments)
@@ -993,7 +993,7 @@ export class HomeworkService {
     const enrollments = await db.enrollment.findMany({
       where: {
         courseId,
-        status: 'active',
+        status: 'ACTIVE',
         user: {
           active: true,
           memberships: {
@@ -1206,7 +1206,7 @@ export class HomeworkService {
 
     const where: Prisma.Sql[] = [
       Prisma.sql`e."courseId" = ${courseId}`,
-      Prisma.sql`e."status" = 'active'`,
+      Prisma.sql`e."status" = 'ACTIVE'::"EnrollmentStatus"`,
       Prisma.sql`u."active" = TRUE`,
       Prisma.sql`m."organizationId" = ${ACADEMIC_ORGANIZATION_ID}`,
       Prisma.sql`m."active" = TRUE`,
