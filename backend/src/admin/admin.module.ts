@@ -4,7 +4,7 @@ import { AdminOverviewModule } from './overview/admin-overview.module';
 import { AdminOverviewService } from './overview/admin-overview.service';
 import { AdminOverviewController } from './overview/admin-overview.controller';
 import { AnnouncementsService } from './announcements/announcements.service';
-import { CertificatesAdminService } from './certificates/certificates-admin.service';
+import { CertificatesModule } from './certificates/certificates.module';
 import { TemplatesService } from './certificates/templates.service';
 import { NotificationSettingsService } from './settings/notification-settings.service';
 import { SiteSettingsService } from './settings/site-settings.service';
@@ -60,6 +60,7 @@ import { MediaCleanupWorker } from './media/media-cleanup.worker';
   imports: [
     PrismaModule,
     AdminOverviewModule,
+    CertificatesModule,
     AuthModule,
     MediaStorageModule,
     MediaFilesModule,
@@ -95,7 +96,6 @@ import { MediaCleanupWorker } from './media/media-cleanup.worker';
     SiteSettingsService,
     NotificationSettingsService,
     TemplatesService,
-    CertificatesAdminService,
     AnnouncementsService,
     AiCourseWizardService,
     ChapterImportService,

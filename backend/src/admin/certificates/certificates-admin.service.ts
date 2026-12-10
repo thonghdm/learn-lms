@@ -1,5 +1,6 @@
 import {
   ConflictException,
+  ForbiddenException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
@@ -8,23 +9,31 @@ import { PrismaService } from '../../prisma/prisma.service';
 import { RbacService } from '../../rbac/rbac.service';
 import { pagination, userSummary } from '../courses/course-builder.helpers';
 import { ApprovalsQueryDto, ReviewCertificateDto } from './template.dto';
+export interface CertificateScope {
+  allowedOrgUnitIds?: string[];
+  actorId?: string;
+  enforceNonSelfReview?: boolean;
+}
 @Injectable()
 export class CertificatesAdminService {
   constructor(
     private readonly db: PrismaService,
     private readonly rbac: RbacService,
   ) {}
-  async list(query: ApprovalsQueryDto) {
+  async list(query: ApprovalsQueryDto, scope?: CertificateScope) {
     const { page, pageSize, status, search } = query;
     const where: Prisma.CertificateWhereInput = {
       organizationId: 'default-academic',
+      ...(scope?.allowedOrgUnitIds ? { user: { orgUnitId: { in: scope.allowedOrgUnitIds } } } : {}),
+      ...(query.source && query.source !== 'ALL' ? { source: query.source } : {}),
       ...(search?.trim()
         ? {
             OR: [
+              { id: { contains: search.trim(), mode: 'insensitive' } },
               { courseTitle: { contains: search.trim(), mode: 'insensitive' } },
               {
                 user: {
-                  OR: ['username', 'email', 'firstName', 'lastName'].map(
+                  OR: ['username', 'email', 'firstName', 'lastName', 'employeeCode'].map(
                     (key) => ({
                       [key]: { contains: search.trim(), mode: 'insensitive' },
                     }),
@@ -42,7 +51,7 @@ export class CertificatesAdminService {
     const [items, total, grouped] = await this.db.$transaction([
       this.db.certificate.findMany({
         where: filtered,
-        include: { user: { select: userSummary } },
+        include: { user: { select: { ...userSummary, employeeCode: true, orgUnit: { select: { nameI18n: true } } } } },
         skip: (page - 1) * pageSize,
         take: pageSize,
         orderBy: { id: 'asc' },
@@ -57,9 +66,9 @@ export class CertificatesAdminService {
     const counts = { PENDING: 0, APPROVED: 0, REJECTED: 0 };
     for (const group of grouped)
       counts[group.approvalStatus] = group._count._all;
-    return { items, pagination: pagination(page, pageSize, total), counts };
+    return { items: scope ? items.map(item => ({ ...item, canReview: item.approvalStatus === 'PENDING' && item.userId !== scope.actorId, isSelf: item.userId === scope.actorId })) : items, pagination: pagination(page, pageSize, total), counts };
   }
-  async preview(id: string) {
+  async preview(id: string, scope?: CertificateScope) {
     const certificate = await this.db.certificate.findFirst({
       where: { id, organizationId: 'default-academic' },
       include: {
@@ -67,12 +76,14 @@ export class CertificatesAdminService {
           select: {
             ...userSummary,
             employeeCode: true,
+            orgUnitId: true,
             orgUnit: { select: { nameI18n: true } },
           },
         },
       },
     });
     if (!certificate) throw new NotFoundException('Certificate not found');
+    this.assertScope(certificate.user.orgUnitId, scope);
     const template = await this.db.certificateTemplate.findFirst({
       where: { isDefault: true, status: 'ACTIVE' },
     });
@@ -99,12 +110,17 @@ export class CertificatesAdminService {
     actorId: string,
     status: CertificateApprovalStatus,
     dto: ReviewCertificateDto,
+    scope?: CertificateScope,
   ) {
     return this.rbac.mutate(async (db) => {
       const certificate = await db.certificate.findFirst({
         where: { id, organizationId: 'default-academic' },
+        include: { user: { select: { orgUnitId: true } } },
       });
       if (!certificate) throw new NotFoundException('Certificate not found');
+      this.assertScope(certificate.user.orgUnitId, scope);
+      if (scope?.enforceNonSelfReview && certificate.userId === actorId)
+        throw new ForbiddenException('Managers cannot approve or reject their own certificate');
       if (certificate.approvalStatus !== 'PENDING')
         throw new ConflictException('Certificate is already reviewed');
       return db.certificate.update({
@@ -118,5 +134,9 @@ export class CertificatesAdminService {
         },
       });
     });
+  }
+  private assertScope(orgUnitId: string | null, scope?: CertificateScope) {
+    if (scope?.allowedOrgUnitIds && (!orgUnitId || !scope.allowedOrgUnitIds.includes(orgUnitId)))
+      throw new ForbiddenException('Certificate is outside the managed scope');
   }
 }

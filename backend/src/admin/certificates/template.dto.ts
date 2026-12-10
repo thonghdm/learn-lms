@@ -1,5 +1,5 @@
 import { PartialType } from '@nestjs/swagger';
-import { CertificateApprovalStatus } from '@prisma/client';
+import { CertificateApprovalStatus, CertificateSource } from '@prisma/client';
 import {
   IsArray,
   IsIn,
@@ -32,6 +32,9 @@ export class ReviewCertificateDto {
   @IsOptional() @IsString() @MaxLength(10000) reviewNote?: string | null;
 }
 export class ApprovalsQueryDto extends PageQueryDto {
+  @IsOptional() @IsIn(['ALL', ...Object.values(CertificateSource)])
+  source?: CertificateSource | 'ALL';
+  @IsOptional() @IsString() orgUnitId?: string;
   @IsOptional()
   @IsIn(['', 'ALL', ...Object.values(CertificateApprovalStatus)])
   status?: CertificateApprovalStatus | '' | 'ALL';

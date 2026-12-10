@@ -315,6 +315,11 @@ export class CourseCompletionService {
       }
     }
 
+    const settings = await tx.siteSettings.findUnique({
+      where: { id: 'default' },
+      select: { autoIssueCertificates: true },
+    });
+    const autoIssue = settings?.autoIssueCertificates ?? true;
     await tx.certificate.createMany({
       data: [
         {
@@ -323,7 +328,8 @@ export class CourseCompletionService {
           userId: enrollment.user.id,
           courseId: enrollment.course.id,
           courseTitle: enrollment.course.title,
-          issuedAt: new Date(),
+          approvalStatus: autoIssue ? 'APPROVED' : 'PENDING',
+          issuedAt: autoIssue ? new Date() : null,
         },
       ],
       skipDuplicates: true,

@@ -1,4 +1,6 @@
-import { Controller, Get, Header, Query, Req, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, Header, HttpCode, Param, Post, Query, Req, UseGuards } from '@nestjs/common';
+import { CertificatesAdminService } from '../admin/certificates/certificates-admin.service';
+import { ApprovalsQueryDto, ReviewCertificateDto } from '../admin/certificates/template.dto';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import {
   filterValue,
@@ -26,6 +28,7 @@ export class TeamCenterController {
     private readonly reports: ReportDataService,
     private readonly unitTree: UnitTreeReportService,
     private readonly db: PrismaService,
+    private readonly certificates: CertificatesAdminService,
   ) {}
 
   @Get('scope')
@@ -119,6 +122,39 @@ export class TeamCenterController {
       courseId: filterValue(q.courseId) ? q.courseId : undefined,
       search: q.search,
     };
+  }
+
+  @Get('certificates')
+  @UseGuards(TeamManagerGuard)
+  async certificateList(@Req() req: TeamRequest, @Query() q: ApprovalsQueryDto) {
+    return this.certificates.list(q, await this.certificateScope(req, q.orgUnitId));
+  }
+
+  @Get('certificates/:id/preview')
+  @UseGuards(TeamManagerGuard)
+  async certificatePreview(@Req() req: TeamRequest, @Param('id') id: string, @Query() q: ApprovalsQueryDto) {
+    return this.certificates.preview(id, await this.certificateScope(req, q.orgUnitId));
+  }
+
+  @Post('certificates/:id/approve')
+  @HttpCode(200)
+  @UseGuards(TeamManagerGuard)
+  async certificateApprove(@Req() req: TeamRequest, @Param('id') id: string, @Body() dto: ReviewCertificateDto, @Query() q: ApprovalsQueryDto) {
+    return this.certificates.review(id, req.user.id, 'APPROVED', dto, await this.certificateScope(req, q.orgUnitId));
+  }
+
+  @Post('certificates/:id/reject')
+  @HttpCode(200)
+  @UseGuards(TeamManagerGuard)
+  async certificateReject(@Req() req: TeamRequest, @Param('id') id: string, @Body() dto: ReviewCertificateDto, @Query() q: ApprovalsQueryDto) {
+    return this.certificates.review(id, req.user.id, 'REJECTED', dto, await this.certificateScope(req, q.orgUnitId));
+  }
+
+  private async certificateScope(req: TeamRequest, orgUnitId?: string) {
+    const allowedOrgUnitIds = filterValue(orgUnitId)
+      ? await this.scope.assertOrgUnitInScope(req.user.id, orgUnitId!, req.managedOrgUnitIds)
+      : req.managedOrgUnitIds;
+    return { allowedOrgUnitIds, actorId: req.user.id, enforceNonSelfReview: true };
   }
 
   /** Narrows the scope to the requested unit subtree (403 when outside the manager's scope). */
