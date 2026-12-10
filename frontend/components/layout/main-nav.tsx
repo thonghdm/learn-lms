@@ -16,6 +16,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { ThemeToggle } from "@/components/theme/theme-toggle";
 import { SUPPORTED_LOCALES } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
+import { fetchTeamNavScope } from "@/lib/team-center";
 
 import { SiteBrand } from "./site-brand";
 import { useLocale } from "@/lib/i18n/use-locale";
@@ -30,6 +31,17 @@ export function MainNav() {
     SUPPORTED_LOCALES[0];
   const pathname = usePathname();
   const { data: session, status } = useSession();
+  const [teamAccess, setTeamAccess] = useState<{ userId: string; hasAccess: boolean } | null>(null);
+  const userId = session?.user?.id;
+  const token = session?.accessToken;
+  useEffect(() => {
+    if (status !== 'authenticated' || !userId || !token) return;
+    let active = true;
+    fetchTeamNavScope(userId, token).then(scope => {
+      if (active) setTeamAccess({ userId, hasAccess: scope.hasAccess });
+    }).catch(() => { if (active) setTeamAccess({ userId, hasAccess: false }); });
+    return () => { active = false; };
+  }, [status, userId, token]);
   const [openPath, setOpenPath] = useState<string | null>(null);
   const mobileMenuOpen = openPath === pathname;
   const menuId = useId();
@@ -57,6 +69,7 @@ export function MainNav() {
     ? [
         { name: d.dashboard, path: "/dashboard" },
         { name: d.organizations, path: "/organizations" },
+        ...(status === 'authenticated' && teamAccess?.userId === userId && teamAccess?.hasAccess ? [{ name: d.teamCenter, path: '/team-center' }] : []),
       ]
     : [];
 
