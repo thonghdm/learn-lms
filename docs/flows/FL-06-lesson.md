@@ -1,0 +1,51 @@
+# FL-06 — Đọc nội dung và tiến độ video
+
+[Quay về tổng quan](../PROJECT_OVERVIEW.md#6-sơ-đồ-điều-hướng-toàn-app-và-các-flow)
+
+**Màn hình** [S-11](../PROJECT_OVERVIEW.md#s-11), [S-10](../PROJECT_OVERVIEW.md#s-10).
+
+## Điều kiện và kết quả
+
+- **Đầu vào** Learner có phiên, khóa/bài hợp lệ, thỏa điều kiện học.
+- **Đầu ra** Nội dung đủ quyền được hiển thị, VideoProgress được lưu, Enrollment được đối soát.
+
+```mermaid
+sequenceDiagram
+  actor U as Học viên
+  participant W as VideoPlayer
+  participant A as Courses và Progress API
+  participant D as PostgreSQL
+  U->>W: Mở bài học
+  W->>A: Đọc khóa và tiến độ
+  A->>D: Đọc enrollment và điều kiện khóa bài
+  alt Có quyền nội dung
+    A-->>W: Nội dung và thông tin học
+    W->>A: Ghi thời gian hoặc hoàn thành
+    A->>D: Kiểm điều kiện và cập nhật VideoProgress
+    A->>D: Đối soát Enrollment và Certificate
+    A-->>W: Tiến độ đã lưu hoặc lỗi
+  else Không được học bài
+    A-->>W: Dữ liệu đã lược bớt hoặc lỗi
+  end
+```
+
+## Các bước và nhánh lỗi
+
+| Bước | Xử lý | Nhánh lỗi và việc cần đối soát | Bằng chứng |
+| --- | --- | --- | --- |
+| 1 | Tải course/lesson, media và UI khóa bài | Xử lý thiếu bài, thiếu quyền và link qua bài khác. | `frontend/components/courses/video-player.tsx:122` |
+| 2 | Tính access và chọn thông tin bài có thể đọc | Khóa/lỗi truy cập trả nhánh giới hạn, kiểm tra nội dung đã bị lược bỏ. | `backend/src/courses/courses.service.ts:76` |
+| 3 | Kiểm tra lesson/course và điều kiện, lưu video progress | Tiến độ phải dùng duration DB khi có, test cập nhật đồng thời và điều kiện khóa. | `backend/src/progress/progress.service.ts:82` |
+| 4 | Tính hoàn thành từ dữ liệu học và đối soát chứng chỉ | Điều kiện chưa đủ giữ trạng thái tương ứng, không lấy riêng số phần trăm UI. | `backend/src/progress/course-completion.service.ts:188` |
+
+**Dữ liệu biên** Video chưa có duration, bài không video, homework bị trả lại, assessment bắt buộc, khác tab.
+
+## Checklist QA
+
+- [ ] **Happy path** — Xem video và học hết bài.
+- [ ] **Validation** — ID không thuộc khóa, giá trị xem ngoài phạm vi/quá dài.
+- [ ] **Mất mạng hoặc timeout** — Mất mạng khi cập nhật và tải lại.
+- [ ] **Phân quyền** — Học viên chưa enroll hoặc bị khóa không đọc mục hạn chế.
+- [ ] **Thao tác lặp** — Hai tab cập nhật sát nhau.
+- [ ] **Dữ liệu cũ hoặc rỗng** — Lesson cũ hoặc danh sách rỗng.
+- [ ] **Ca đặc thù** — Ma trận bài tập/bài kiểm tra/điều kiện qua chương và duration DB.

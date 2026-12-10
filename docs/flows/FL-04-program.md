@@ -1,0 +1,64 @@
+# FL-04 — Lộ trình và Khóa học của tôi
+
+[Quay về tổng quan](../PROJECT_OVERVIEW.md#6-sơ-đồ-điều-hướng-toàn-app-và-các-flow)
+
+**Màn hình** [S-13](../PROJECT_OVERVIEW.md#s-13), [S-15](../PROJECT_OVERVIEW.md#s-15). **Phát hiện** [B-005](../BUGS.md#b-005), [B-011](../BUGS.md#b-011).
+
+## Điều kiện và kết quả
+
+- **Đầu vào** Khách có thể xem chi tiết. Đăng ký yêu cầu học viên đăng nhập và chương trình đã xuất bản. Chương trình cần duyệt có yêu cầu riêng.
+- **Đầu ra** Cấp khóa tự đăng ký, mở yêu cầu riêng cho khóa cần duyệt và chờ phân công với khóa chỉ giao. Tiến độ hiện có được giữ.
+
+```mermaid
+flowchart TD
+  A["Bắt đầu"] --> B["Kiểm tra điều kiện"]
+  B --> C{"Điều kiện phù hợp?"}
+  C -->|Có| D["Thực hiện các bước ghi bên dưới"]
+  S1["Tải chi tiết và hiển thị khóa bắt buộc/tự chọn"]
+  S2["Xử lý đăng ký các khóa của chương trình"]
+  S3["Tổng hợp và phân trang lộ trình/khóa"]
+  C -->|Có| S1
+  C -->|Không| E["Trả trạng thái lỗi hoặc rỗng"]
+  S1 --> S2
+  S2 --> P{"Chương trình cần duyệt?"}
+  P -->|Có, chưa được duyệt| Q["Tạo hoặc giữ yêu cầu chương trình đang chờ"]
+  Q -->|Được duyệt| K{"Chính sách từng khóa đã xuất bản"}
+  P -->|Được tự đăng ký hoặc đã duyệt| K
+  K -->|PUBLIC| U["Tạo enrollment nếu chưa có"]
+  K -->|APPROVAL_REQUIRED| V["Tạo hoặc giữ yêu cầu duyệt riêng"]
+  K -->|ASSIGNED_ONLY| W["Chờ phân công riêng"]
+  U --> S3
+  V --> S3
+  W --> S3
+  S3 --> F["Hiển thị hoặc lưu kết quả"]
+```
+
+## Các bước và nhánh lỗi
+
+| Bước | Xử lý | Nhánh lỗi và việc cần đối soát | Bằng chứng |
+| --- | --- | --- | --- |
+| 1 | Tải chi tiết và hiển thị khóa bắt buộc/tự chọn | Lỗi hiện trạng thái tải lại. | `frontend/components/learner/ProgramDetailView.tsx:33` |
+| 2 | Xử lý đăng ký các khóa của chương trình | Kiểm tra dữ liệu nguồn và điều kiện đăng ký từng khóa. | `backend/src/enrollments/program-registration.ts:36` |
+| 3 | Tổng hợp và phân trang lộ trình/khóa | Danh sách có thể trống hoặc được lọc về trống. | `backend/src/enrollments/program-registration.ts:36` |
+
+**Dữ liệu biên** Khóa tùy chọn, khóa chưa mở, khóa bị archive sau đăng ký.
+
+## Hành vi trên worktree
+
+Tự đăng ký và duyệt chương trình áp cùng chính sách khóa. Duyệt chương trình chưa cấp quyền cho khóa cần duyệt riêng. Nhãn chính sách nằm trên từng khóa chưa có enrollment. API giữ status ENROLLED sau khi xử lý và trả enrolledCourseCount để biểu thị số khóa đang học thực tế. Giao theo gói là thao tác phân công có quyền riêng. [B-005](../BUGS.md#b-005), [B-011](../BUGS.md#b-011).
+
+## Checklist QA
+
+- [ ] **Happy path** — Mở và đăng ký lộ trình nhiều khóa.
+- [ ] **Validation** — ID sai và query quá dài.
+- [ ] **Mất mạng hoặc timeout** — Timeout đăng ký.
+- [ ] **Phân quyền** — Khách chỉ xem và cần signin để ghi.
+- [ ] **Thao tác lặp** — Đăng ký lặp.
+- [ ] **Dữ liệu cũ hoặc rỗng** — Lộ trình rỗng và enrollment từ trước.
+- [ ] **Ca đặc thù** — Kiểm tra hiển thị khóa bắt buộc chưa hoàn thành.
+
+### Ca hồi quy đã chạy trên worktree
+
+- [x] **PASS** · B-011 · Jest admin-courses.e2e-spec.ts bốn POST cùng chương trình, một PENDING.
+
+- [x] **PASS** · B-005 · Jest admin-courses.e2e-spec.ts kiểm lộ trình trộn chính sách, giữ tiến độ và yêu cầu riêng. Playwright mock kiểm thông báo hạn chế và đăng ký khóa PUBLIC mới sau duyệt.

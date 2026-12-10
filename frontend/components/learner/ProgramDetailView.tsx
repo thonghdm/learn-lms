@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useSession } from 'next-auth/react';
+import { toast } from 'sonner';
 import {
   ArrowLeft,
   ArrowRight,
@@ -41,6 +42,12 @@ export function ProgramDetailView({ programId }: { programId: string }) {
   const [error, setError] = useState(false);
   const [enrolling, setEnrolling] = useState(false);
   const [notice, setNotice] = useState<'ENROLLED' | 'PENDING' | null>(null);
+  const needsCourseApprovalOrAssignment = program?.courses.some((course) =>
+    !course.enrolled && (course.enrollmentMode === 'APPROVAL_REQUIRED' || course.enrollmentMode === 'ASSIGNED_ONLY'),
+  );
+  const canApplyCourseRegistration = program?.courses.some((course) =>
+    !course.enrolled && course.enrollmentMode !== 'ASSIGNED_ONLY',
+  );
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -66,6 +73,8 @@ export function ProgramDetailView({ programId }: { programId: string }) {
       const result = await enrollInLearnerProgram(programId);
       setNotice(result.status);
       await load();
+    } catch {
+      toast.error(t.courseDetail.enrollError);
     } finally {
       setEnrolling(false);
     }
@@ -110,7 +119,7 @@ export function ProgramDetailView({ programId }: { programId: string }) {
                 </Badge>
                 {program.code ? <Badge variant='outline'>{program.code}</Badge> : null}
                 {program.staged ? <Badge variant='secondary'>{c.stagedBadge}</Badge> : null}
-                {program.enrollmentMode === 'APPROVAL_REQUIRED' && !program.enrolled ? (
+                {program.enrollmentMode === 'APPROVAL_REQUIRED' && program.requestStatus !== 'APPROVED' && !program.enrolled ? (
                   <Badge variant='warning'>{c.approvalRequiredBadge}</Badge>
                 ) : program.enrollmentMode === 'ASSIGNED_ONLY' && !program.enrolled ? (
                   <Badge variant='outline'>{c.assignedOnlyBadge}</Badge>
@@ -163,10 +172,14 @@ export function ProgramDetailView({ programId }: { programId: string }) {
                 ) : null}
               </div>
 
-              {notice === 'ENROLLED' ? (
+              {notice === 'ENROLLED' && program.enrolled ? (
                 <p className='inline-flex items-center gap-1.5 text-sm font-medium text-success'>
                   <CheckCircle2 aria-hidden='true' className='size-4' />
                   {c.enrollSuccess}
+                </p>
+              ) : (notice === 'ENROLLED' || program.requestStatus === 'APPROVED') && needsCourseApprovalOrAssignment ? (
+                <p className='text-sm text-muted-foreground' role='status'>
+                  {c.programCoursePolicyNotice}
                 </p>
               ) : notice === 'PENDING' ? (
                 <p className='inline-flex items-center gap-1.5 text-sm font-medium text-warning'>
@@ -187,7 +200,7 @@ export function ProgramDetailView({ programId }: { programId: string }) {
                       <Link href='/auth/signin'>{c.signInToEnroll}</Link>
                     </Button>
                   )
-                ) : program.enrolled ? null : program.enrollmentMode === 'ASSIGNED_ONLY' ? (
+                ) : program.enrolled || (program.requestStatus === 'APPROVED' && !canApplyCourseRegistration) ? null : program.enrollmentMode === 'ASSIGNED_ONLY' ? (
                   <p className='inline-flex items-center gap-1.5 text-sm text-muted-foreground'>
                     <Lock aria-hidden='true' className='size-4' />
                     {c.assignedOnlyNotice}
@@ -200,7 +213,7 @@ export function ProgramDetailView({ programId }: { programId: string }) {
                   <Button type='button' disabled={enrolling} onClick={handleEnroll}>
                     {enrolling
                       ? c.enrolling
-                      : program.enrollmentMode === 'APPROVAL_REQUIRED'
+                      : program.enrollmentMode === 'APPROVAL_REQUIRED' && program.requestStatus !== 'APPROVED'
                         ? c.requestEnroll
                         : c.enrollProgram}
                     <ArrowRight aria-hidden='true' className='size-4' />
@@ -278,6 +291,11 @@ export function ProgramDetailView({ programId }: { programId: string }) {
                         <Badge variant={course.isRequired ? 'secondary' : 'outline'}>
                           {course.isRequired ? c.requiredCourse : c.electiveCourse}
                         </Badge>
+                        {!course.enrolled && course.enrollmentMode === 'APPROVAL_REQUIRED' ? (
+                          <Badge variant='warning'>{c.approvalRequiredBadge}</Badge>
+                        ) : !course.enrolled && course.enrollmentMode === 'ASSIGNED_ONLY' ? (
+                          <Badge variant='outline'>{c.assignedOnlyBadge}</Badge>
+                        ) : null}
                         {locked ? (
                           <Badge variant='outline' className='gap-1 border-warning/40 text-warning'>
                             <Lock aria-hidden='true' className='size-3' />

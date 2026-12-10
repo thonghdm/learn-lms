@@ -1,15 +1,15 @@
 import axios from "axios";
 
 interface CourseResponse {
-  id: number;
+  id: string;
   title: string;
   description: string | null;
   author: {
-    id: number;
+    id: string;
     username: string;
   };
   lessons: {
-    id: number;
+    id: string;
     title: string;
     order: number;
   }[];
@@ -20,9 +20,9 @@ interface CourseResponse {
 }
 
 interface EnrollmentResponse {
-  id: number;
-  userId: number;
-  courseId: number;
+  id: string;
+  userId: string;
+  courseId: string;
   createdAt: string;
 }
 
@@ -33,7 +33,7 @@ interface RegisterUserRequest {
 }
 
 interface RegisterUserResponse {
-  id: number;
+  id: string;
   username: string;
   email: string;
 }
@@ -127,7 +127,7 @@ export const fetchCourses = async (): Promise<CourseResponse[]> => {
 };
 
 export const enrollInCourse = async (
-  courseId: number,
+  courseId: string,
   token: string,
 ): Promise<EnrollmentResponse> => {
   setAuthToken(token);

@@ -83,7 +83,12 @@ describe('organization learning workflows', () => {
   });
   it('creates independent assignments, validates manager scope, and deduplicates repeat assignments', async () => {
     await call('manager', 'post', url('/assignments'), { courseId, userIds: [outsider] }).expect(403);
-    const result = await call('manager', 'post', url('/assignments'), { courseId, userIds: [employee], dueAt: new Date(Date.now() + 6 * DAY).toISOString() }).expect(201); assignmentId = result.body[0].id;
+    const assign = () => call('manager', 'post', url('/assignments'), { courseId, userIds: [employee], dueAt: new Date(Date.now() + 6 * DAY).toISOString() }).expect(201);
+    const results = await Promise.all([assign(), assign()]);
+    assignmentId = results[0].body[0].id;
+    expect(results.map(({ body }) => body[0].id)).toEqual([assignmentId, assignmentId]);
+    expect(results.map(({ body }) => body[0].existing).sort()).toEqual([false, true]);
+    expect(await db.trainingCycle.count({ where: { assignment: { courseId, userId: employee } } })).toBe(1);
     expect((await call('manager', 'post', url('/assignments'), { courseId, userIds: [employee] }).expect(201)).body[0].existing).toBe(true);
     const mine = await call('employee', 'get', url('/training')).expect(200); cycleId = mine.body[0].id;
     expect(mine.body[0].snapshot.quiz.questions[0]).not.toHaveProperty('correctIndex');

@@ -175,14 +175,16 @@ export function AssessmentLobby({
       ).length
     : 0;
 
-  const draftDeadline = existingDraft
-    ? computeEffectiveDeadlineMs(
+  const draftDeadline = detail.session
+    ? { deadlineMs: Date.parse(detail.session.expiresAt) }
+    : existingDraft
+      ? computeEffectiveDeadlineMs(
         existingDraft.startedAt,
         detail.timeLimitMinutes,
         detail.dueAt,
         alreadyPassed,
       )
-    : { deadlineMs: null, cappedByDueAt: false };
+      : { deadlineMs: null };
 
   const draftRemainingSec =
     draftDeadline.deadlineMs !== null
@@ -413,7 +415,7 @@ export function AssessmentLobby({
                 </p>
               ) : null}
             </div>
-          ) : detail.questions.length === 0 ? (
+          ) : detail.questionCount === 0 ? (
             <div className="rounded-xl border border-dashed px-4 py-8 text-center text-sm text-muted-foreground">
               {a.noQuestions}
             </div>
@@ -435,7 +437,7 @@ export function AssessmentLobby({
                   </h3>
                   <p className="text-xs leading-relaxed text-muted-foreground">
                     {isDraftExpired
-                      ? ex.resumeExpiredDesc
+                      ? detail.session ? ex.timedSessionExpired : ex.resumeExpiredDesc
                       : ex.resumeBannerDesc(
                           draftAnsweredCount,
                           detail.questions.length,
@@ -450,7 +452,7 @@ export function AssessmentLobby({
               </div>
 
               <div className="flex flex-wrap items-center gap-2.5">
-                {isDraftExpired ? (
+                {isDraftExpired ? !detail.session && (
                   <Button
                     type="button"
                     disabled={submittingExpiredDraft}

@@ -15,6 +15,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { createLegacyDefaultHomeworkAssignment } from '../homework/homework-default';
 import { CreateCourseDto } from '../courses/dto/create-course.dto';
 import { UpdateCourseDto } from '../courses/dto/update-course.dto';
+import { deleteUnusedAcademicCourse, lockAcademicCourse, publicationUpdate, resolveCourseStatus } from '../courses/academic-course-lifecycle';
 import { courseDisplayOrder } from '../courses/course-display-order';
 import { CreateLessonDto } from '../lessons/dto/create-lesson.dto';
 import {
@@ -49,18 +50,6 @@ function normalizeCourseCode(code?: string | null): string | null {
   if (code === undefined || code === null) return null;
   const trimmed = code.trim().toUpperCase();
   return trimmed.length ? trimmed : null;
-}
-
-function resolveCourseStatus(
-  status?: CourseStatus,
-  isPublished?: boolean,
-  fallback: CourseStatus = CourseStatus.DRAFT,
-): CourseStatus {
-  if (status) return status;
-  if (typeof isPublished === 'boolean') {
-    return isPublished ? CourseStatus.PUBLISHED : CourseStatus.DRAFT;
-  }
-  return fallback;
 }
 
 function resolveCourseOrderBy(
@@ -286,12 +275,9 @@ export class AdminService {
     const code = normalizeCourseCode(rawCode);
     await this.ensureUniqueCourseCode(code);
 
-    if (
-      courseData.requireAttendanceForCompletion &&
-      courseData.deliveryMode !== 'OFFLINE'
-    )
+    if (courseData.requireAttendanceForCompletion)
       throw new BadRequestException(
-        'Attendance completion requires an OFFLINE course',
+        'Attendance-based course completion is not enabled',
       );
     if (
       courseData.trainingHours != null &&
@@ -338,13 +324,7 @@ export class AdminService {
 
   async updateCourse(id: string, updateDto: UpdateCourseDto) {
     return this.rbac.mutate(async (db) => {
-      const course = await db.course.findFirst({
-        where: { id, organizationId: 'default-academic' },
-      });
-
-      if (!course) {
-        throw new NotFoundException('Course not found');
-      }
+      const course = await lockAcademicCourse(db, id);
 
       const {
         instructorId,
@@ -359,12 +339,9 @@ export class AdminService {
 
       if (deliveryMode !== undefined && deliveryMode !== course.deliveryMode)
         throw new BadRequestException('deliveryMode is immutable');
-      if (
-        rest.requireAttendanceForCompletion &&
-        course.deliveryMode !== 'OFFLINE'
-      )
+      if (rest.requireAttendanceForCompletion)
         throw new BadRequestException(
-          'Attendance completion requires an OFFLINE course',
+          'Attendance-based course completion is not enabled',
         );
       if (rest.trainingHours != null && course.deliveryMode !== 'OFFLINE')
         throw new BadRequestException(
@@ -410,17 +387,7 @@ export class AdminService {
           isPublished,
           course.status,
         );
-        if (
-          nextStatus === CourseStatus.PUBLISHED &&
-          course.status !== CourseStatus.PUBLISHED &&
-          course.deliveryMode === 'ONLINE'
-        ) {
-          await this.assertNoEmptyChaptersForPublish(db, id);
-        }
-        data.status = nextStatus;
-        data.isPublic = nextStatus === CourseStatus.PUBLISHED;
-        if (nextStatus === CourseStatus.PUBLISHED && !course.publishedAt)
-          data.publishedAt = new Date();
+        Object.assign(data, await publicationUpdate(db, course, nextStatus));
       }
 
       await validateTags(db, tagIds);
@@ -438,66 +405,12 @@ export class AdminService {
     });
   }
 
-  private async assertNoEmptyChaptersForPublish(db: Db, courseId: string) {
-    const lessons = await db.lesson.findMany({
-      where: { courseId },
-      select: {
-        title: true,
-        content: true,
-        videoUrl: true,
-        primaryMediaId: true,
-      },
-      orderBy: [{ order: 'asc' }, { id: 'asc' }],
-    });
-    const emptyTitles = lessons
-      .filter((lesson) => {
-        if (lesson.primaryMediaId || lesson.videoUrl?.trim()) return false;
-        const plain = (lesson.content ?? '')
-          .replace(/<[^>]+>/g, ' ')
-          .replace(/&nbsp;/gi, ' ')
-          .trim();
-        return plain.length === 0;
-      })
-      .map((lesson) => lesson.title);
-
-    if (emptyTitles.length > 0) {
-      const sample = emptyTitles.slice(0, 3).join(', ');
-      const suffix =
-        emptyTitles.length > 3 ? ` (+${emptyTitles.length - 3})` : '';
-      throw new BadRequestException(
-        `Không thể xuất bản: có ${emptyTitles.length} chương chưa có tài liệu hoặc nội dung (${sample}${suffix}).`,
-      );
-    }
-  }
-
   async updateCourseStatus(id: string, status: CourseStatus) {
     return this.rbac.mutate(async (db) => {
-      const course = await db.course.findFirst({
-        where: { id, organizationId: 'default-academic' },
-      });
-
-      if (!course) {
-        throw new NotFoundException('Course not found');
-      }
-
-      if (
-        status === CourseStatus.PUBLISHED &&
-        course.status !== CourseStatus.PUBLISHED &&
-        course.deliveryMode === 'ONLINE'
-      ) {
-        await this.assertNoEmptyChaptersForPublish(db, id);
-      }
-
+      const course = await lockAcademicCourse(db, id);
       const updated = await db.course.update({
         where: { id },
-        data: {
-          status,
-          isPublic: status === CourseStatus.PUBLISHED,
-          publishedAt:
-            status === CourseStatus.PUBLISHED && !course.publishedAt
-              ? new Date()
-              : course.publishedAt,
-        },
+        data: await publicationUpdate(db, course, status),
         include: ADMIN_COURSE_INCLUDE,
       });
 
@@ -550,53 +463,7 @@ export class AdminService {
   }
 
   async deleteCourse(id: string): Promise<void> {
-    return this.rbac.mutate(async (db) => {
-      const course = await db.course.findFirst({
-        where: { id, organizationId: 'default-academic' },
-        include: {
-          _count: {
-            select: {
-              enrollments: true,
-              assignments: true,
-              assignmentRules: true,
-              enrollmentRequests: { where: { status: 'PENDING' } },
-            },
-          },
-        },
-      });
-
-      if (!course) {
-        throw new NotFoundException('Course not found');
-      }
-
-      if (
-        course._count.enrollments > 0 ||
-        course._count.assignments > 0 ||
-        course._count.assignmentRules > 0 ||
-        course._count.enrollmentRequests > 0
-      ) {
-        throw new ConflictException(
-          'Cannot delete a course that already has learners or training assignments. Archive it instead to preserve learning records.',
-        );
-      }
-
-      const [attachmentCount, attemptFileCount] = await Promise.all([
-        db.homeworkAssignmentAttachment.count({
-          where: { assignment: { courseId: id } },
-        }),
-        db.homeworkSubmissionAttempt.count({
-          where: { submission: { assignment: { courseId: id } } },
-        }),
-      ]);
-      if (attachmentCount || attemptFileCount)
-        throw new ConflictException(
-          'Delete homework files explicitly before deleting this course. Archive it instead to preserve learning records.',
-        );
-
-      await db.course.delete({
-        where: { id },
-      });
-    });
+    await this.rbac.mutate((db) => deleteUnusedAcademicCourse(db, id));
   }
 
   async getAllLessons() {
@@ -623,9 +490,10 @@ export class AdminService {
       throw new NotFoundException('Course not found');
     }
 
-    // Get the next order number for lessons in this course
-    const lessonsCount = await this.prisma.lesson.count({
-      where: { courseId: courseId },
+    const lastLesson = await this.prisma.lesson.findFirst({
+      where: { courseId },
+      orderBy: { order: 'desc' },
+      select: { order: true },
     });
 
     return this.prisma.lesson.create({
@@ -633,7 +501,7 @@ export class AdminService {
         title: lessonData.title,
         content: lessonData.description, // Map description to content
         videoUrl: lessonData.videoUrl,
-        order: lessonsCount + 1, // Auto-increment order
+        order: (lastLesson?.order ?? 0) + 1,
         courseId: courseId,
       },
       include: {

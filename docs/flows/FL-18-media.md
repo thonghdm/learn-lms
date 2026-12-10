@@ -1,0 +1,58 @@
+# FL-18 — Media, tệp và thu gom
+
+[Quay về tổng quan](../PROJECT_OVERVIEW.md#6-sơ-đồ-điều-hướng-toàn-app-và-các-flow)
+
+**Màn hình** [S-39](../PROJECT_OVERVIEW.md#s-39), [S-31](../PROJECT_OVERVIEW.md#s-31). **Phát hiện** [B-022](../BUGS.md#b-022).
+
+## Điều kiện và kết quả
+
+- **Đầu vào** Có quyền thư viện hoặc asset visibility tương ứng, có driver lưu trữ.
+- **Đầu ra** Tệp quản lý được, URL hoặc stream phù hợp quyền, dọn tài sản theo worker.
+
+```mermaid
+sequenceDiagram
+  actor R as Quản trị
+  participant A as Media API
+  participant F as B2 hoặc filesystem
+  participant D as PostgreSQL
+  R->>A: Upload hoặc quản lý asset
+  A->>D: Kiểm metadata và folder
+  alt Upload hợp lệ
+    A->>F: Lưu tệp
+    A->>D: Ghi MediaAsset
+    A-->>R: Trả asset
+  else Tệp hoặc driver lỗi
+    A-->>R: Trả lỗi
+  end
+  R->>A: Xem asset hoặc lên lịch xóa
+  A->>F: Stream, ký URL hoặc dọn theo điều kiện
+```
+
+## Các bước và nhánh lỗi
+
+| Bước | Xử lý | Nhánh lỗi và việc cần đối soát | Bằng chứng |
+| --- | --- | --- | --- |
+| 1 | Thực hiện upload và thao tác folder/asset | Kiểm file quá lớn, MIME và lỗi lưu. | `backend/src/admin/media/media.controller.ts:60` |
+| 2 | Đọc hoặc stream tệp theo driver | Xử lý upstream lỗi và timeout ở nhánh fetch. | `backend/src/admin/media/media-files.service.ts:33` |
+| 3 | Trả asset theo policy media | Kiểm quyền và bản ghi asset vắng. | `backend/src/admin/media/media-assets.controller.ts:13` |
+| 4 | Worker xử lý dọn tài sản | Kiểm trạng thái lặp và driver lỗi. | `backend/src/admin/media/media-cleanup.worker.ts:20` |
+
+**Dữ liệu biên** Local/B2, folder có con, asset đang dùng, filename Unicode.
+
+## Hành vi trên worktree
+
+Danh mục fixture có ATTENDANCE_SIGNATURE. [B-022](../BUGS.md#b-022).
+
+## Checklist QA
+
+- [ ] **Happy path** — Upload, move/copy, preview và xóa.
+- [ ] **Validation** — Tệp rỗng/sai MIME/quá giới hạn.
+- [ ] **Mất mạng hoặc timeout** — Timeout storage.
+- [ ] **Phân quyền** — User không được cấp quyền dùng fixture.
+- [ ] **Thao tác lặp** — Nhấp upload/xóa lặp.
+- [ ] **Dữ liệu cũ hoặc rỗng** — Folder rỗng và asset bị mất tệp.
+- [ ] **Ca đặc thù** — Kiểm cleanup rồi truy cập nội dung đã tham chiếu.
+
+### Ca hồi quy đã chạy trên worktree
+
+- [x] **PASS** · B-022 · Jest admin-tags-media.e2e-spec.ts kiểm category ATTENDANCE_SIGNATURE.

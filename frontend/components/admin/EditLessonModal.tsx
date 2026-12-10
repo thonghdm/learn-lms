@@ -22,64 +22,43 @@ import {
 } from '@/components/ui/form';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
-import { SelectField } from '@/components/ui/select-field';
+import { useLocale } from '@/lib/i18n/use-locale';
+import type { UpdateLessonData } from '@/types';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm } from 'react-hook-form';
 import * as z from 'zod';
 
-interface Course {
-  id: number;
-  title: string;
-}
-
 interface Lesson {
-  id: number;
   title: string;
-  description: string;
-  duration: number;
-  courseId: string;
-  videoUrl?: string;
-  course?: Course;
-}
-
-interface EditLessonData {
-  title: string;
-  description: string;
-  duration: number;
-  courseId: string;
-  videoUrl?: string;
+  content: string | null;
+  videoUrl?: string | null;
 }
 
 interface EditLessonModalProps {
   lesson: Lesson;
-  courses: Course[];
   isOpen: boolean;
   onClose: () => void;
-  onSubmit: (data: EditLessonData) => Promise<void>;
+  onSubmit: (data: UpdateLessonData) => Promise<void>;
 }
-
-const formSchema = z.object({
-  title: z.string().min(1, 'Title is required'),
-  description: z.string().min(1, 'Description is required'),
-  duration: z.coerce.number<number>().min(1, 'Duration must be at least 1 minute'),
-  courseId: z.string().min(1, 'Course is required'),
-  videoUrl: z.string().optional(),
-});
 
 export function EditLessonModal({
   lesson,
-  courses,
   isOpen,
   onClose,
   onSubmit,
 }: EditLessonModalProps) {
+  const { t } = useLocale();
+  const l = t.legacyLessons;
+  const formSchema = z.object({
+    title: z.string().trim().min(1, t.common.admin.required),
+    description: z.string(),
+    videoUrl: z.string(),
+  });
   const form = useForm<z.input<typeof formSchema>, unknown, z.output<typeof formSchema>>({
     resolver: zodResolver(formSchema),
     defaultValues: {
       title: lesson.title,
-      description: lesson.description,
-      duration: lesson.duration,
-      courseId: lesson.courseId,
+      description: lesson.content ?? '',
       videoUrl: lesson.videoUrl || '',
     },
   });
@@ -88,9 +67,7 @@ export function EditLessonModal({
     if (isOpen) {
       form.reset({
         title: lesson.title,
-        description: lesson.description,
-        duration: lesson.duration,
-        courseId: lesson.courseId,
+        description: lesson.content ?? '',
         videoUrl: lesson.videoUrl || '',
       });
     }
@@ -102,9 +79,9 @@ export function EditLessonModal({
   const handleSubmit = async (values: z.infer<typeof formSchema>) => {
     setSubmitError(null);
     try {
-      await onSubmit(values);
+      await onSubmit({ title: values.title, content: values.description, videoUrl: values.videoUrl.trim() || null });
     } catch (error) {
-      setSubmitError(error instanceof Error ? error.message : "We couldn't save changes to this lesson.");
+      setSubmitError(error instanceof Error ? error.message : l.saveFailed);
     }
   };
 
@@ -112,8 +89,8 @@ export function EditLessonModal({
     <Dialog open={isOpen} onOpenChange={(open) => !open && !isSubmitting && onClose()}>
       <DialogContent className='max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-lg'>
         <DialogHeader>
-          <DialogTitle>Edit lesson</DialogTitle>
-          <DialogDescription>Changes are visible to learners as soon as you save.</DialogDescription>
+          <DialogTitle>{l.edit}</DialogTitle>
+          <DialogDescription>{l.editHint}</DialogDescription>
         </DialogHeader>
         <Form {...form}>
           <form onSubmit={form.handleSubmit(handleSubmit)} className="space-y-4">
@@ -123,9 +100,9 @@ export function EditLessonModal({
               name="title"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Title</FormLabel>
+                  <FormLabel>{l.title}</FormLabel>
                   <FormControl>
-                    <Input placeholder="Enter lesson title" {...field} />
+                    <Input {...field} />
                   </FormControl>
                   <FormMessage />
                 </FormItem>
@@ -135,53 +112,11 @@ export function EditLessonModal({
               name="description"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Description</FormLabel>
+                  <FormLabel>{l.description}</FormLabel>
                   <FormControl>
                     <Textarea 
-                      placeholder="Enter lesson description" 
                       {...field}
                       rows={5}
-                    />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-
-            <FormField
-              control={form.control}
-              name="courseId"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Course</FormLabel>
-                  <FormControl>
-                    <SelectField
-                      ref={field.ref}
-                      value={field.value || ''}
-                      onValueChange={field.onChange}
-                      onBlur={field.onBlur}
-                      placeholder='Select a course'
-                      emptyMessage='Create a course first'
-                      options={courses.map((course) => ({ value: String(course.id), label: course.title }))}
-                    />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-
-            <FormField
-              control={form.control}
-              name="duration"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Duration (minutes)</FormLabel>
-                  <FormControl>
-                    <Input 
-                      type="number" 
-                      placeholder="Enter lesson duration in minutes" 
-                      {...field}
-                      value={field.value || ''}
                     />
                   </FormControl>
                   <FormMessage />
@@ -194,11 +129,10 @@ export function EditLessonModal({
               name="videoUrl"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Video URL (optional)</FormLabel>
+                  <FormLabel>{l.optionalVideo}</FormLabel>
                   <FormControl>
                     <Input 
                       type="url"
-                      placeholder="Enter video URL" 
                       {...field}
                     />
                   </FormControl>
@@ -208,11 +142,11 @@ export function EditLessonModal({
             />
             <DialogFooter className='pt-2'>
               <Button variant='outline' onClick={onClose} type='button' disabled={isSubmitting}>
-                Cancel
+                {t.common.admin.cancel}
               </Button>
               <Button type='submit' disabled={isSubmitting}>
                 {isSubmitting ? <Spinner /> : null}
-                {isSubmitting ? 'Saving…' : 'Save changes'}
+                {t.common.admin.save}
               </Button>
             </DialogFooter>
           </form>

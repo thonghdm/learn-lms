@@ -1,9 +1,13 @@
 import {
   ConflictException,
+  ForbiddenException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { Prisma } from '@prisma/client';
+import { CourseEnrollmentMode, Prisma } from '@prisma/client';
+import { lockEnrollmentRequestTarget } from '../../enrollments/pending-enrollment-request';
+import { assertCourseRegistrationAllowed, loadPublishedCourseRegistrationMode } from '../../enrollments/course-registration-policy';
+import { applyProgramCourseRegistration, loadPublishedProgramForRegistration } from '../../enrollments/program-registration';
 import { PrismaService } from '../../prisma/prisma.service';
 import { RbacService } from '../../rbac/rbac.service';
 import { pagination, userSummary } from '../courses/course-builder.helpers';
@@ -83,6 +87,25 @@ export class EnrollmentRequestsService {
         request.courseId,
         request.programId,
       );
+      if (request.programId) {
+        await lockEnrollmentRequestTarget(db, request.userId, { programId: request.programId });
+        if (approve) {
+          const program = await loadPublishedProgramForRegistration(db, request.programId);
+          if (program.enrollmentMode === CourseEnrollmentMode.ASSIGNED_ONLY)
+            throw new ForbiddenException('This program requires an assignment');
+          await applyProgramCourseRegistration(db, request.userId, program.courses, async (courseIds) => {
+            const schedule = await this.targets.findEarliestDueRuleForUser(db, request.userId, courseIds, program.id);
+            await this.targets.enroll(db, [{ id: request.userId }], courseIds, {
+              ...schedule,
+              preserveEnrollmentStatus: true,
+            });
+          });
+        }
+      } else if (request.courseId) {
+        if (approve)
+          assertCourseRegistrationAllowed(await loadPublishedCourseRegistrationMode(db, request.courseId));
+        await lockEnrollmentRequestTarget(db, request.userId, { courseId: request.courseId });
+      }
       const reviewed = await db.enrollmentRequest.update({
         where: { id },
         data: {
@@ -93,12 +116,11 @@ export class EnrollmentRequestsService {
         },
         include,
       });
-      if (approve) {
+      if (approve && request.courseId) {
         const earliestRule = await this.targets.findEarliestDueRuleForUser(
           db,
           request.userId,
           courses,
-          request.programId,
         );
         await this.targets.enroll(
           db,

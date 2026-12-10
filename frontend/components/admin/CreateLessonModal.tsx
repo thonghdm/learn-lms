@@ -27,10 +27,11 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm } from 'react-hook-form';
 import * as z from 'zod';
 
+import { useLocale } from '@/lib/i18n/use-locale';
 import { CreateLessonData } from '@/types';
 
 interface Course {
-  id: number;
+  id: string;
   title: string;
 }
 
@@ -41,30 +42,27 @@ interface CreateLessonModalProps {
   courses: Course[];
 }
 
-const formSchema = z.object({
-  title: z.string().min(1, 'Title is required'),
-  description: z.string().min(1, 'Description is required'),
-  duration: z.coerce.number<number>().min(1, 'Duration must be at least 1 minute'),
-  courseId: z.string().min(1, 'Course is required'),
-  videoUrl: z.string().optional(),
-  order: z.coerce.number<number>().min(1, 'Order must be at least 1'),
-});
-
 export default function CreateLessonModal({
   isOpen,
   onClose,
   onSubmit,
   courses,
 }: CreateLessonModalProps) {
+  const { t } = useLocale();
+  const l = t.legacyLessons;
+  const formSchema = z.object({
+    title: z.string().trim().min(1, t.common.admin.required),
+    description: z.string().trim().min(1, t.common.admin.required),
+    courseId: z.string().min(1, t.common.admin.required),
+    videoUrl: z.string(),
+  });
   const form = useForm<z.input<typeof formSchema>, unknown, z.output<typeof formSchema>>({
     resolver: zodResolver(formSchema),
     defaultValues: {
       title: '',
       description: '',
-      duration: 0,
       courseId: '',
       videoUrl: '',
-      order: 1,
     },
   });
 
@@ -76,11 +74,11 @@ export default function CreateLessonModal({
     try {
       await onSubmit({
         ...values,
-        courseId: parseInt(values.courseId),
+        videoUrl: values.videoUrl.trim() || undefined,
       });
       form.reset();
     } catch (error) {
-      setSubmitError(error instanceof Error ? error.message : "We couldn't create this lesson.");
+      setSubmitError(error instanceof Error ? error.message : l.createFailed);
     }
   };
 
@@ -88,8 +86,8 @@ export default function CreateLessonModal({
     <Dialog open={isOpen} onOpenChange={(open) => !open && !isSubmitting && onClose()}>
       <DialogContent className='max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-lg'>
         <DialogHeader>
-          <DialogTitle>Add lesson</DialogTitle>
-          <DialogDescription>Lessons appear in the order you set.</DialogDescription>
+          <DialogTitle>{l.add}</DialogTitle>
+          <DialogDescription>{l.addHint}</DialogDescription>
         </DialogHeader>
         <Form {...form}>
           <form
@@ -102,9 +100,9 @@ export default function CreateLessonModal({
               name='title'
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Title</FormLabel>
+                  <FormLabel>{l.title}</FormLabel>
                   <FormControl>
-                    <Input placeholder='Enter lesson title' {...field} />
+                    <Input {...field} />
                   </FormControl>
                   <FormMessage />
                 </FormItem>
@@ -116,10 +114,9 @@ export default function CreateLessonModal({
               name='description'
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Description</FormLabel>
+                  <FormLabel>{l.description}</FormLabel>
                   <FormControl>
                     <Textarea
-                      placeholder='Enter lesson description'
                       {...field}
                       rows={5}
                     />
@@ -134,54 +131,16 @@ export default function CreateLessonModal({
               name='courseId'
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Course</FormLabel>
+                  <FormLabel>{l.course}</FormLabel>
                   <FormControl>
                     <SelectField
                       ref={field.ref}
                       value={field.value || ''}
                       onValueChange={field.onChange}
                       onBlur={field.onBlur}
-                      placeholder='Select a course'
-                      emptyMessage='Create a course first'
+                      placeholder={l.selectCourse}
+                      emptyMessage={l.createCourseFirst}
                       options={courses.map((course) => ({ value: String(course.id), label: course.title }))}
-                    />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-
-            <FormField
-              control={form.control}
-              name='duration'
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Duration (minutes)</FormLabel>
-                  <FormControl>
-                    <Input
-                      type='number'
-                      placeholder='Enter lesson duration in minutes'
-                      {...field}
-                      value={field.value || ''}
-                    />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-
-            <FormField
-              control={form.control}
-              name='order'
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Order</FormLabel>
-                  <FormControl>
-                    <Input
-                      type='number'
-                      placeholder='Enter lesson order'
-                      {...field}
-                      value={field.value || ''}
                     />
                   </FormControl>
                   <FormMessage />
@@ -194,11 +153,10 @@ export default function CreateLessonModal({
               name='videoUrl'
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Video URL (optional)</FormLabel>
+                  <FormLabel>{l.optionalVideo}</FormLabel>
                   <FormControl>
                     <Input
                       type='url'
-                      placeholder='Enter video URL'
                       {...field}
                       value={field.value || ''}
                     />
@@ -210,11 +168,11 @@ export default function CreateLessonModal({
 
             <DialogFooter className='pt-2'>
               <Button variant='outline' onClick={onClose} type='button' disabled={isSubmitting}>
-                Cancel
+                {t.common.admin.cancel}
               </Button>
               <Button type='submit' disabled={isSubmitting}>
                 {isSubmitting ? <Spinner /> : null}
-                {isSubmitting ? 'Adding…' : 'Add lesson'}
+                {l.add}
               </Button>
             </DialogFooter>
           </form>

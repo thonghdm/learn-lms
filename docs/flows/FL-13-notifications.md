@@ -1,0 +1,51 @@
+# FL-13 — Thông báo realtime, gửi email và lịch phát
+
+[Quay về tổng quan](../PROJECT_OVERVIEW.md#6-sơ-đồ-điều-hướng-toàn-app-và-các-flow)
+
+**Màn hình** [S-19](../PROJECT_OVERVIEW.md#s-19), [S-35](../PROJECT_OVERVIEW.md#s-35), [S-38](../PROJECT_OVERVIEW.md#s-38), [S-40](../PROJECT_OVERVIEW.md#s-40). **Phát hiện** —.
+
+## Điều kiện và kết quả
+
+- **Đầu vào** Có người nhận phù hợp, SMTP cấu hình khi dùng email.
+- **Đầu ra** Thông báo đến người đúng scope, trạng thái đọc/gửi cập nhật.
+
+```mermaid
+sequenceDiagram
+  actor R as Quản trị
+  participant S as Announcement và worker
+  participant D as PostgreSQL
+  participant E as SMTP
+  actor U as Người nhận
+  R->>S: Soạn và phát hoặc đặt lịch
+  S->>D: Lưu announcement và record người nhận
+  S-->>U: Sự kiện SSE khi có cập nhật
+  U->>S: Đọc hoặc đánh dấu đã đọc
+  S->>D: Đọc hoặc cập nhật readAt
+  opt Có cấu hình gửi email
+    S->>E: Gửi từ hàng đợi
+    E-->>S: Trạng thái giao hoặc lỗi
+    S->>D: Lưu kết quả hoặc lịch retry
+  end
+```
+
+## Các bước và nhánh lỗi
+
+| Bước | Xử lý | Nhánh lỗi và việc cần đối soát | Bằng chứng |
+| --- | --- | --- | --- |
+| 1 | Lịch worker và phát announcement | Kiểm dữ liệu đến lịch, ngừng phát hoặc target rỗng. | `backend/src/admin/announcements/announcements.service.ts:56` |
+| 2 | Tải và lọc thông báo của learner | Kiểm rỗng và lọc unread. | `backend/src/learner/learner-dashboard.service.ts:1094` |
+| 3 | Kết nối SSE để đồng bộ UI | Kiểm khi reconnect và token hết hạn. | `frontend/components/learner/NotificationRealtimeProvider.tsx:226` |
+| 4 | Claim các email chờ gửi và ghi kết quả SMTP | Có lỗi gửi, trạng thái retry và timeout cơ bản. | `backend/src/organizations/notifications.service.ts:66` |
+| 5 | Quản trị yêu cầu gửi lại bản ghi lỗi | Kiểm quyền và email không thuộc điều kiện retry. | `backend/src/admin/logs/admin-logs.controller.ts:29` |
+
+**Dữ liệu biên** Bật/tắt email, hai worker, đọc lại, reconnect, gửi lỗi.
+
+## Checklist QA
+
+- [ ] **Happy path** — Phát announcement tới đúng nhóm và đánh dấu đọc.
+- [ ] **Validation** — Tiêu đề rỗng/sai lịch/quá dài.
+- [ ] **Mất mạng hoặc timeout** — Ngắt SSE và SMTP.
+- [ ] **Phân quyền** — Sai user không đọc/sửa hoặc retry bản ghi ngoài quyền.
+- [ ] **Thao tác lặp** — Publish/mark-all/retry hai lần.
+- [ ] **Dữ liệu cũ hoặc rỗng** — Thông báo lịch sử, không có unread.
+- [ ] **Ca đặc thù** — Kiểm dedupe, rollback, email lỗi và khôi phục worker.

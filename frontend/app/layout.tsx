@@ -5,6 +5,8 @@ import { Toaster } from "@/components/ui/sonner";
 import { AuthProvider } from "@/components/auth/auth-provider";
 import { ThemeProvider } from "@/components/theme/theme-provider";
 import { SkipLink } from "@/components/layout/skip-link";
+import { DEFAULT_LOCALE } from "@/lib/i18n/types";
+import { DEFAULT_SITE_SETTINGS } from "@/lib/site-settings";
 import { SiteSettingsProvider } from "@/lib/site-settings-context";
 import { NotificationRealtimeProvider } from "@/components/learner/NotificationRealtimeProvider";
 
@@ -22,8 +24,8 @@ const geistMono = Geist_Mono({
 
 export const metadata: Metadata = {
   title: {
-    default: "Let's Learn — Online Learning Platform",
-    template: "%s · Let's Learn",
+    default: DEFAULT_SITE_SETTINGS.siteName,
+    template: `%s · ${DEFAULT_SITE_SETTINGS.siteName}`,
   },
   description:
     "A focused platform for learning and teaching practical skills online.",
@@ -42,7 +44,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" suppressHydrationWarning>
+    <html lang={DEFAULT_LOCALE} suppressHydrationWarning>
       <body
         className={`${geistSans.variable} ${geistMono.variable} antialiased`}
       >

@@ -40,6 +40,7 @@ import { LoadingRegion, Skeleton } from "@/components/ui/skeleton";
 import {
   fetchLearnerAssessmentAttemptReview,
   fetchLearnerAssessmentDetail,
+  startLearnerAssessment,
   submitLearnerAssessment,
 } from "@/lib/api";
 import { useLocale } from "@/lib/i18n/use-locale";
@@ -109,6 +110,8 @@ export function AssessmentTakerView({ assessmentId }: AssessmentTakerViewProps) 
   const answersRef = useRef(answers);
   const startedAtRef = useRef(startedAt);
   const submittingRef = useRef(false);
+  const startingRef = useRef(false);
+  const serverOffset = useRef(0);
   const autoSubmittedRef = useRef(false);
   const warned5mRef = useRef(false);
   const warned1mRef = useRef(false);
@@ -131,12 +134,13 @@ export function AssessmentTakerView({ assessmentId }: AssessmentTakerViewProps) 
     try {
       const data = await fetchLearnerAssessmentDetail(assessmentId);
       setDetail(data);
+      serverOffset.current = data.serverTime ? Date.parse(data.serverTime) - Date.now() : 0;
       const validIds = new Set(data.questions.map((q) => q.id));
       const draft = data.canTake
         ? loadExamDraft(userId, assessmentId, validIds)
         : null;
-      setExistingDraft(draft);
-      setNowMs(Date.now());
+      setExistingDraft(draft?.sessionId === data.session?.id && (!data.timeLimitEnabled || data.session) ? draft : null);
+      setNowMs(Date.now() + serverOffset.current);
     } catch {
       setError(true);
     } finally {
@@ -158,6 +162,10 @@ export function AssessmentTakerView({ assessmentId }: AssessmentTakerViewProps) 
   const deadlineInfo = useMemo(() => {
     if (!detail || startedAt === null) {
       return { deadlineMs: null, cappedByDueAt: false };
+    }
+    if (detail.session) {
+      const deadlineMs = Date.parse(detail.session.expiresAt);
+      return { deadlineMs, cappedByDueAt: detail.dueAt === detail.session.expiresAt };
     }
     return computeEffectiveDeadlineMs(
       startedAt,
@@ -188,13 +196,13 @@ export function AssessmentTakerView({ assessmentId }: AssessmentTakerViewProps) 
       setSubmitDialogOpen(false);
       setExitDialogOpen(false);
       try {
-        const res = await submitLearnerAssessment(detail.id, payloadAnswers);
+        const res = await submitLearnerAssessment(detail.id, payloadAnswers, detail.session?.id);
         clearExamDraft(userId, detail.id);
         setExistingDraft(null);
         setResult(res);
         setElapsedSeconds(
           sessionStartMs !== null
-            ? Math.max(1, Math.round((Date.now() - sessionStartMs) / 1000))
+            ? Math.max(1, Math.round((Date.now() + serverOffset.current - sessionStartMs) / 1000))
             : null,
         );
         setPhase("result");
@@ -218,7 +226,7 @@ export function AssessmentTakerView({ assessmentId }: AssessmentTakerViewProps) 
   useEffect(() => {
     if (phase !== "taking") return;
     const interval = window.setInterval(() => {
-      setNowMs(Date.now());
+      setNowMs(Date.now() + serverOffset.current);
     }, 1000);
     return () => window.clearInterval(interval);
   }, [phase]);
@@ -247,6 +255,15 @@ export function AssessmentTakerView({ assessmentId }: AssessmentTakerViewProps) 
 
     if (remainingSeconds <= 0 && !autoSubmittedRef.current) {
       autoSubmittedRef.current = true;
+      if (detail?.session) {
+        const timer = window.setTimeout(() => {
+          toast.error(ex.timedSessionExpired);
+          clearExamDraft(userId, detail.id);
+          setPhase("lobby");
+          void load();
+        }, 0);
+        return () => window.clearTimeout(timer);
+      }
       toast.info(ex.timeUpAutoSubmit);
       const timer = window.setTimeout(() => {
         void submitAnswers(answersRef.current, startedAtRef.current);
@@ -255,13 +272,17 @@ export function AssessmentTakerView({ assessmentId }: AssessmentTakerViewProps) 
     }
     return undefined;
   }, [
+    detail,
+    ex.timedSessionExpired,
     ex.timeUpAutoSubmit,
     ex.timeWarning1m,
     ex.timeWarning5m,
+    load,
     phase,
     remainingSeconds,
     submitAnswers,
     submitting,
+    userId,
   ]);
 
   // Persist draft in localStorage while taking
@@ -271,6 +292,7 @@ export function AssessmentTakerView({ assessmentId }: AssessmentTakerViewProps) 
       version: 1,
       assessmentId: detail.id,
       startedAt,
+      sessionId: detail.session?.id,
       answers,
       flaggedIds,
       pageSize,
@@ -382,9 +404,28 @@ export function AssessmentTakerView({ assessmentId }: AssessmentTakerViewProps) 
     totalPages,
   ]);
 
-  const beginFreshExam = () => {
-    if (!detail || !detail.canTake || detail.questions.length === 0) return;
-    const now = Date.now();
+  const beginFreshExam = async () => {
+    if (!detail?.canTake || detail.questionCount === 0 || startingRef.current) return;
+    let exam = detail;
+    if (detail.timeLimitEnabled) {
+      startingRef.current = true;
+      try {
+        exam = await startLearnerAssessment(detail.id);
+        if (!exam.session || !exam.canTake) {
+          toast.error(d.common.loadError);
+          return;
+        }
+        serverOffset.current = exam.serverTime ? Date.parse(exam.serverTime) - Date.now() : 0;
+        setDetail(exam);
+      } catch {
+        toast.error(d.common.loadError);
+        void load();
+        return;
+      } finally {
+        startingRef.current = false;
+      }
+    }
+    const now = Date.now() + serverOffset.current;
     clearExamDraft(userId, detail.id);
     setExistingDraft(null);
     setAnswers({});
@@ -393,7 +434,7 @@ export function AssessmentTakerView({ assessmentId }: AssessmentTakerViewProps) 
     setCurrentPage(1);
     setResult(null);
     setElapsedSeconds(null);
-    setStartedAt(now);
+    setStartedAt(exam.session ? Date.parse(exam.session.startedAt) : now);
     setNowMs(now);
     autoSubmittedRef.current = false;
     warned5mRef.current = false;
@@ -411,8 +452,8 @@ export function AssessmentTakerView({ assessmentId }: AssessmentTakerViewProps) 
     setPaletteFilter("ALL");
     setResult(null);
     setElapsedSeconds(null);
-    setStartedAt(existingDraft.startedAt);
-    setNowMs(Date.now());
+    setStartedAt(detail.session ? Date.parse(detail.session.startedAt) : existingDraft.startedAt);
+    setNowMs(Date.now() + serverOffset.current);
     autoSubmittedRef.current = false;
     warned5mRef.current = false;
     warned1mRef.current = false;
@@ -1015,12 +1056,13 @@ export function AssessmentTakerView({ assessmentId }: AssessmentTakerViewProps) 
             <AlertDialogCancel>{ex.stayInExam}</AlertDialogCancel>
             <AlertDialogAction
               onClick={() => {
-                const exitNow = Date.now();
+                const exitNow = Date.now() + serverOffset.current;
                 if (detail && startedAt !== null) {
                   const snapshot: ExamDraft = {
                     version: 1,
                     assessmentId: detail.id,
                     startedAt,
+                    sessionId: detail.session?.id,
                     answers,
                     flaggedIds,
                     pageSize,

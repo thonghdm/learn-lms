@@ -1,4 +1,6 @@
 import { Metadata } from "next";
+import { isAxiosError } from "axios";
+import { cache } from "react";
 import { notFound } from "next/navigation";
 import { fetchCourseById } from "@/lib/api";
 import { stripHtmlToText } from "@/lib/html-text";
@@ -7,6 +9,17 @@ import { Footer } from "@/components/layout/footer";
 import { MainNav } from "@/components/layout/main-nav";
 import { LearnerOfflineSessions } from "@/components/learner/LearnerOfflineSessions";
 
+const loadCourse = cache(async (id: string) => {
+  try {
+    const course = await fetchCourseById(id);
+    if (!course) notFound();
+    return course;
+  } catch (error) {
+    if (isAxiosError(error) && error.response?.status === 404) notFound();
+    throw error;
+  }
+});
+
 export async function generateMetadata({
   params,
 }: {
@@ -14,21 +27,10 @@ export async function generateMetadata({
 }): Promise<Metadata> {
   const { id } = await params;
 
-  try {
-    const course = await fetchCourseById(id);
-
-    return {
-      title: course.title,
-      description:
-        stripHtmlToText(course.description) ||
-        "Join this course on Let's Learn platform",
-    };
-  } catch {
-    return {
-      title: "Course not found",
-      description: "The requested course could not be found.",
-    };
-  }
+  // The page renders the route boundary if the request fails.
+  const course = await loadCourse(id).catch(() => null);
+  if (!course) return {};
+  return { title: course.title, description: stripHtmlToText(course.description) };
 }
 
 export default async function CourseDetailPage({
@@ -37,7 +39,7 @@ export default async function CourseDetailPage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
-  const course = await fetchCourseById(id).catch(() => notFound());
+  const course = await loadCourse(id);
   return (
     <div className="flex min-h-screen flex-col bg-background">
       <MainNav />

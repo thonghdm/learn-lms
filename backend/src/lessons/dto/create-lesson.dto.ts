@@ -16,8 +16,9 @@ export class CreateLessonDto {
   @IsString()
   description: string;
 
+  @IsOptional()
   @IsNumber()
-  duration: number;
+  duration?: number;
 
   @IsString()
   courseId: string;

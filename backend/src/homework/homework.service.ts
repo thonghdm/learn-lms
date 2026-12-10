@@ -2085,7 +2085,7 @@ export class HomeworkService {
     const publishedCount = await db.homeworkAssignment.count({
       where: { courseId, status: HomeworkAssignmentStatus.PUBLISHED },
     });
-    await db.course.update({
+    return db.course.update({
       where: { id: courseId },
       data: { homeworkEnabled: publishedCount > 0 },
     });
@@ -2389,8 +2389,9 @@ export class HomeworkService {
           'The new assignment deadline must be later than the current deadline',
         );
 
+      const legacyEnabled = dto.homeworkEnabled ??
+        (assignment ? assignment.status === HomeworkAssignmentStatus.PUBLISHED : course.homeworkEnabled);
       const courseData: Prisma.CourseUpdateInput = {
-        homeworkEnabled: dto.homeworkEnabled,
         homeworkPrompt: dto.homeworkPrompt,
         homeworkDueAt: dateValue(dto.homeworkDueAt),
         homeworkRequiredForCompletion: dto.homeworkRequiredForCompletion,
@@ -2409,9 +2410,9 @@ export class HomeworkService {
       const assignmentData = {
         title: nextTitle,
         prompt: updatedCourse.homeworkPrompt ?? '',
-        status: updatedCourse.homeworkEnabled
-          ? HomeworkAssignmentStatus.PUBLISHED
-          : HomeworkAssignmentStatus.DRAFT,
+        status: dto.homeworkEnabled === undefined && assignment
+          ? assignment.status
+          : legacyEnabled ? HomeworkAssignmentStatus.PUBLISHED : HomeworkAssignmentStatus.DRAFT,
         availableFrom: nextAvailableFrom,
         dueAt: updatedCourse.homeworkDueAt,
         requiredForCompletion: updatedCourse.homeworkRequiredForCompletion,
@@ -2429,10 +2430,10 @@ export class HomeworkService {
             where: { id: assignment.id },
             data: assignmentData,
           })
-        : await createLegacyDefaultHomeworkAssignment(db, updatedCourse);
-      await this.syncCourseHomeworkEnabled(db, courseId);
+        : await createLegacyDefaultHomeworkAssignment(db, { ...updatedCourse, homeworkEnabled: legacyEnabled });
+      const syncedCourse = await this.syncCourseHomeworkEnabled(db, courseId);
       if (
-        updatedCourse.homeworkEnabled &&
+        updatedAssignment.status === HomeworkAssignmentStatus.PUBLISHED &&
         assignment?.status !== HomeworkAssignmentStatus.PUBLISHED
       )
         await this.notifyPublishedAssignment(db, courseId, updatedAssignment);
@@ -2459,7 +2460,7 @@ export class HomeworkService {
         },
       );
       await this.reconcileCourseEnrollments(db, courseId);
-      return updatedCourse;
+      return syncedCourse;
     });
   }
 }

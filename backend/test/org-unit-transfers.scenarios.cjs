@@ -44,7 +44,8 @@ async function verifyOrgUnitTransfers(app, db, secret, transfers) {
       },
       ...(body === undefined ? {} : { body: JSON.stringify(body) }),
     });
-    const payload = await response.json();
+    // Decode the HTTP response in the same realm as the fixture when run by Jest.
+    const payload = JSON.parse(await response.text());
     equal(
       JSON.stringify(payload).includes('never-exposed'),
       false,

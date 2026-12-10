@@ -1603,7 +1603,40 @@ export const en: Messages = {
       dashboard: "Dashboard",
     },
   },
+  legacyLessons: {
+    add: "Add lesson",
+    addHint: "The new lesson is appended to the course.",
+    edit: "Edit lesson",
+    editHint: "Your changes are visible after saving.",
+    title: "Title",
+    description: "Description",
+    course: "Course",
+    selectCourse: "Select a course",
+    createCourseFirst: "Create a course first",
+    optionalVideo: "Video URL (optional)",
+    createFailed: "Could not create the lesson",
+    saveFailed: "Could not save the lesson",
+  },
+  profileSettings: {
+    title: "Your profile",
+    account: "Account information",
+    edit: "Edit",
+    name: "Name",
+    firstName: "First name",
+    lastName: "Last name",
+    email: "Email",
+    role: "Role",
+    save: "Save changes",
+    saved: "Profile saved",
+    loadFailed: "Could not load your profile",
+    saveFailed: "Could not save your profile",
+    coursesLoadFailed: "Could not load your courses",
+    completedLessons: "Completed lessons",
+    totalLessons: (total) => `Out of ${total} total`,
+  },
   common: {
+    home: "Go to homepage",
+    errorReference: (reference) => `Reference ${reference}`,
     admin: {
       optionCount: (count: number) =>
         `${count} ${count === 1 ? "option" : "options"}`,
@@ -2906,6 +2939,7 @@ export const en: Messages = {
         timeWarning5m: "5 minutes remaining in your test.",
         timeWarning1m:
           "1 minute remaining! The test will auto-submit when time runs out.",
+        timedSessionExpired: "Time is up. Answers that were not submitted will not be graded.",
         timeUpAutoSubmit:
           "Time is up! Submitting your answers automatically...",
         deadlineCappedNotice:
@@ -3096,6 +3130,7 @@ export const en: Messages = {
       viewProgram: "View program",
       continueLearning: "Open course",
       enrollProgram: "Enroll in program",
+      programCoursePolicyNotice: "Some courses still require their own approval or assignment before you can start.",
       enrolling: "Enrolling...",
       enrollSuccess: "Enrolled in all courses in this program.",
       backToCatalog: "Back to Registration center",

@@ -1,6 +1,7 @@
 import { Controller, Get, Put, Body, Param, UseGuards, Request } from '@nestjs/common';
 import { UsersService } from './users.service';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
+import { UpdateProfileDto } from './dto/update-profile.dto';
 
 @Controller('users')
 export class UsersController {
@@ -10,6 +11,15 @@ export class UsersController {
   @Get('profile')
   getProfile(@Request() req) {
     return req.user;
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Put('profile')
+  updateProfile(@Request() req: { user: { id: string } }, @Body() dto: UpdateProfileDto) {
+    return this.usersService.update(req.user.id, {
+      firstName: dto.firstName?.trim(),
+      lastName: dto.lastName?.trim(),
+    });
   }
 
   @UseGuards(JwtAuthGuard)

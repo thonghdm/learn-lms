@@ -8,6 +8,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
+import { useLocale } from "./i18n/use-locale";
 import { DEFAULT_SITE_SETTINGS } from "./site-settings";
 import type { PublicSiteSettings } from "@/types/admin-settings";
 
@@ -23,6 +24,8 @@ const SettingsContext = createContext<SettingsValue>({
 });
 
 export function SiteSettingsProvider({ children }: { children: ReactNode }) {
+  const { locale } = useLocale();
+  useEffect(() => { document.documentElement.lang = locale; }, [locale]);
   const [settings, setSettings] = useState(DEFAULT_SITE_SETTINGS);
   const [loaded, setLoaded] = useState(false);
   const sequence = useRef(0);
@@ -68,9 +71,21 @@ export function SiteSettingsProvider({ children }: { children: ReactNode }) {
     void refreshSiteSettings();
   }, [refreshSiteSettings]);
   useEffect(() => {
+    const defaultName = DEFAULT_SITE_SETTINGS.siteName;
+    const addBrand = (title: string) => {
+      if (title === defaultName) return settings.siteName;
+      const suffix = ` · ${defaultName}`;
+      return title.endsWith(suffix) ? `${title.slice(0, -suffix.length)} · ${settings.siteName}` : title;
+    };
+    let original = document.title;
+    let lastWritten: string | undefined;
     const synchronize = () => {
-      if (document.title !== settings.siteName)
-        document.title = settings.siteName;
+      if (document.title !== lastWritten) original = document.title;
+      const title = addBrand(original);
+      if (document.title !== title) {
+        lastWritten = title;
+        document.title = title;
+      }
     };
     synchronize();
     const observer = new MutationObserver(synchronize);
@@ -79,7 +94,10 @@ export function SiteSettingsProvider({ children }: { children: ReactNode }) {
       subtree: true,
       characterData: true,
     });
-    return () => observer.disconnect();
+    return () => {
+      observer.disconnect();
+      if (lastWritten === document.title) document.title = original;
+    };
   }, [settings.siteName]);
   return (
     <SettingsContext.Provider value={{ settings, loaded, refreshSiteSettings }}>

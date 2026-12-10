@@ -708,7 +708,40 @@ export interface Messages {
   orgUnits: OrgUnitsMessages;
   users: UsersMessages;
   roles: RolesMessages;
+  legacyLessons: {
+    add: string;
+    addHint: string;
+    edit: string;
+    editHint: string;
+    title: string;
+    description: string;
+    course: string;
+    selectCourse: string;
+    createCourseFirst: string;
+    optionalVideo: string;
+    createFailed: string;
+    saveFailed: string;
+  };
+  profileSettings: {
+    title: string;
+    account: string;
+    edit: string;
+    name: string;
+    firstName: string;
+    lastName: string;
+    email: string;
+    role: string;
+    save: string;
+    saved: string;
+    loadFailed: string;
+    saveFailed: string;
+    coursesLoadFailed: string;
+    completedLessons: string;
+    totalLessons: (total: number) => string;
+  };
   common: {
+    home: string;
+    errorReference: (reference: string) => string;
     admin: AdminCommonMessages;
     loadingAdmin: string;
     workspacesLabel: string;
@@ -2776,6 +2809,7 @@ export interface LearningCenterMessages {
       elapsedTime: string;
       timeWarning5m: string;
       timeWarning1m: string;
+      timedSessionExpired: string;
       timeUpAutoSubmit: string;
       deadlineCappedNotice: string;
       questionOf: (index: number, total: number) => string;
@@ -2946,6 +2980,7 @@ export interface LearningCenterMessages {
     viewProgram: string;
     continueLearning: string;
     enrollProgram: string;
+    programCoursePolicyNotice: string;
     enrolling: string;
     enrollSuccess: string;
     backToCatalog: string;

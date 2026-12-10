@@ -2,9 +2,13 @@
 
 import { useEffect, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
+import { isAxiosError } from "axios";
+import Link from "next/link";
 import { AdminSubNav } from "@/components/admin/AdminSubNav";
 import { AdminTopHeader } from "@/components/admin/AdminTopHeader";
 import { LoadingRegion, Skeleton } from "@/components/ui/skeleton";
+import { Button } from "@/components/ui/button";
+import { ErrorState } from "@/components/ui/error-state";
 import { useAuth } from "@/hooks/useAuth";
 import { useLocale } from "@/lib/i18n/use-locale";
 import { useAdminResource } from "@/hooks/useAdminResource";
@@ -39,12 +43,14 @@ export default function AdminLayout({
     Boolean(probeUrl && access.data && !access.error && !access.loading);
   const { navItems } = useWorkspaceNav(allowed);
   const checkingAccess = isLoading || Boolean(probeUrl && access.loading);
+  const probeStatus = isAxiosError(access.error) ? access.error.response?.status : undefined;
+  const denied = !probeUrl || probeStatus === 403 || probeStatus === 404;
 
   useEffect(() => {
-    if (!checkingAccess && !allowed) {
-      router.push("/auth/signin");
+    if (!checkingAccess && (!user || probeStatus === 401)) {
+      router.replace("/auth/signin");
     }
-  }, [allowed, checkingAccess, router]);
+  }, [checkingAccess, probeStatus, router, user]);
 
   useEffect(() => {
     document.body.classList.add("admin-console-theme");
@@ -88,9 +94,18 @@ export default function AdminLayout({
     );
   }
 
-  if (!user || !allowed) {
-    return null;
-  }
+  if (!user || probeStatus === 401) return null;
+  if (!allowed) return (
+    <main className="container-page py-10">
+      <ErrorState
+        title={denied ? t.common.admin.forbidden : t.common.admin.errorTitle}
+        message={denied ? t.common.admin.forbidden : t.learningCenter.common.loadError}
+        onRetry={denied ? undefined : access.reload}
+        retryLabel={t.learningCenter.common.retry}
+        action={<Button asChild variant="outline"><Link href="/dashboard">{t.attendance.learningCenter}</Link></Button>}
+      />
+    </main>
+  );
 
   return (
     <div className="admin-console-theme min-h-screen w-full bg-background text-foreground">

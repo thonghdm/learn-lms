@@ -10,6 +10,7 @@ export interface ExamDraft {
   version: 1;
   assessmentId: string;
   startedAt: number;
+  sessionId?: string;
   answers: Record<string, number[]>;
   flaggedIds: string[];
   pageSize: ExamPageSize;

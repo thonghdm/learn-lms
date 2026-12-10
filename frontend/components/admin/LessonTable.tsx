@@ -11,42 +11,35 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
+import type { UpdateLessonData } from '@/types';
 import { formatDate, truncateText } from '@/lib/utils';
 import { EditLessonModal } from '@/components/admin/EditLessonModal';
 import { RowActions, TableSurface } from './admin-ui';
 
 interface Course {
-  id: number;
+  id: string;
   title: string;
 }
 
 interface Lesson {
-  id: number;
+  id: string;
   title: string;
-  description: string;
-  duration: number;
+  content: string | null;
+  videoDurationSeconds?: number | null;
   courseId: string;
-  videoUrl?: string;
+  videoUrl?: string | null;
   course?: Course;
   createdAt: string;
-}
-
-interface EditLessonData {
-  title: string;
-  description: string;
-  duration: number;
-  courseId: string;
-  videoUrl?: string;
 }
 
 interface LessonTableProps {
   lessons: Lesson[];
   courses: Course[];
-  onUpdate: (id: number, data: EditLessonData) => Promise<void>;
-  onDelete: (id: number) => Promise<void>;
+  onUpdate: (id: string, data: UpdateLessonData) => Promise<void>;
+  onDelete: (id: string) => Promise<void>;
 }
 
-export function LessonTable({ lessons, courses, onUpdate, onDelete }: LessonTableProps) {
+export function LessonTable({ lessons, onUpdate, onDelete }: LessonTableProps) {
   const [editingLesson, setEditingLesson] = useState<Lesson | null>(null);
 
   return (
@@ -75,13 +68,13 @@ export function LessonTable({ lessons, courses, onUpdate, onDelete }: LessonTabl
                       <Video aria-label='Has video' className='size-3.5 shrink-0 text-muted-foreground' />
                     ) : null}
                   </p>
-                  {lesson.description ? (
-                    <p className='text-muted-foreground'>{truncateText(lesson.description, 80)}</p>
+                  {lesson.content ? (
+                    <p className='text-muted-foreground'>{truncateText(lesson.content, 80)}</p>
                   ) : null}
                 </TableCell>
                 <TableCell>{lesson.course?.title || 'Unknown course'}</TableCell>
                 <TableCell className='whitespace-nowrap text-right tabular-nums'>
-                  {lesson.duration ? `${lesson.duration} min` : '—'}
+                  {lesson.videoDurationSeconds ? `${Math.ceil(lesson.videoDurationSeconds / 60)} min` : '—'}
                 </TableCell>
                 <TableCell className='whitespace-nowrap text-muted-foreground'>
                   {formatDate(lesson.createdAt)}
@@ -104,7 +97,6 @@ export function LessonTable({ lessons, courses, onUpdate, onDelete }: LessonTabl
       {editingLesson && (
         <EditLessonModal
           lesson={editingLesson}
-          courses={courses}
           isOpen={!!editingLesson}
           onClose={() => setEditingLesson(null)}
           onSubmit={async (data) => {

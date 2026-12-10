@@ -144,11 +144,14 @@ export async function organizationRequest<T>(
   path: string,
   method = "GET",
   body?: unknown,
+  signal?: AbortSignal,
 ): Promise<T> {
+  const timeout = AbortSignal.timeout(15_000);
   const response = await fetch(
     `${process.env.NEXT_PUBLIC_API_URL || "http://localhost:3001"}/organizations${path}`,
     {
       method,
+      signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
       headers: {
         Authorization: `Bearer ${token}`,
         "Content-Type": "application/json",
@@ -157,7 +160,10 @@ export async function organizationRequest<T>(
     },
   );
   if (!response.ok) {
-    const error = await response.json().catch(() => ({}));
+    const error = await response.json().catch((error: unknown) => {
+      if (signal?.aborted || timeout.aborted) throw error;
+      return {};
+    });
     throw new Error(
       Array.isArray(error.message)
         ? error.message.join(". ")

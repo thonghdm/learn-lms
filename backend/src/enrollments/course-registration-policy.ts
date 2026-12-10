@@ -1,0 +1,25 @@
+import { ForbiddenException, NotFoundException } from '@nestjs/common';
+import { CourseEnrollmentMode, type Prisma } from '@prisma/client';
+
+export async function loadPublishedCourseRegistrationMode(
+  db: Prisma.TransactionClient,
+  courseId: string,
+) {
+  const [course] = await db.$queryRaw<
+    Array<{ enrollmentMode: CourseEnrollmentMode }>
+  >`
+    SELECT "enrollmentMode" FROM "Course"
+    WHERE "id" = ${courseId} AND "organizationId" = 'default-academic'
+      AND "status" = 'PUBLISHED'
+    FOR SHARE
+  `;
+  if (!course) throw new NotFoundException('Course not found');
+  return course.enrollmentMode;
+}
+
+export function assertCourseRegistrationAllowed(mode: CourseEnrollmentMode) {
+  if (mode === CourseEnrollmentMode.ASSIGNED_ONLY)
+    throw new ForbiddenException(
+      'This course is assigned-only and cannot be self-enrolled',
+    );
+}

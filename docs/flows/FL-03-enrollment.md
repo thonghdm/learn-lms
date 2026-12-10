@@ -1,0 +1,63 @@
+# FL-03 — Đăng ký học và duyệt yêu cầu
+
+[Quay về tổng quan](../PROJECT_OVERVIEW.md#6-sơ-đồ-điều-hướng-toàn-app-và-các-flow)
+
+**Màn hình** [S-10](../PROJECT_OVERVIEW.md#s-10), [S-28](../PROJECT_OVERVIEW.md#s-28). **Phát hiện** [B-005](../BUGS.md#b-005), [B-011](../BUGS.md#b-011).
+
+## Điều kiện và kết quả
+
+- **Đầu vào** Khóa được hiển thị, learner có phiên để thực hiện ghi.
+- **Đầu ra** Enrollment hoặc EnrollmentRequest có trạng thái tương ứng.
+
+```mermaid
+sequenceDiagram
+  actor U as Học viên
+  participant A as Enrollments API
+  participant D as PostgreSQL
+  actor R as Người duyệt
+  U->>A: Đăng ký khóa bằng CTA
+  A->>D: Kiểm khóa đã xuất bản, chính sách và enrollment đã có
+  Note over A,D: Đăng ký chương trình và duyệt chương trình cũng áp chính sách từng khóa
+  alt Tự đăng ký
+    A->>D: Tạo Enrollment
+    A-->>U: Enrollment
+  else Cần duyệt
+    A->>D: Tạo hoặc đọc EnrollmentRequest
+    A-->>U: Yêu cầu đang chờ
+    R->>A: Duyệt hoặc từ chối yêu cầu
+    A->>D: Cập nhật yêu cầu và enrollment nếu duyệt
+  else Chỉ giao học hoặc không đủ quyền
+    A-->>U: Trả lỗi
+  end
+```
+
+## Các bước và nhánh lỗi
+
+| Bước | Xử lý | Nhánh lỗi và việc cần đối soát | Bằng chứng |
+| --- | --- | --- | --- |
+| 1 | Chọn CTA đăng ký | Khách được dẫn tới signin và lỗi ghi hiện phản hồi. | `frontend/components/courses/course-detail-content.tsx:78` |
+| 2 | Kiểm tra điều kiện và xử lý chế độ đăng ký | Kiểm thử khóa đã dừng, enrollment đã tồn tại và policy không cho tự đăng ký. | `backend/src/enrollments/enrollments.service.ts:19` |
+| 3 | Quản trị duyệt hoặc từ chối | Quyền module và điều kiện trạng thái quyết định thao tác. | `backend/src/admin/assignments/enrollment-requests.controller.ts:25` |
+| 4 | Xử lý hủy qua API | Cần QA bảo toàn lịch sử và trạng thái đã xử lý. | `backend/src/enrollments/enrollments.service.ts:134` |
+
+**Dữ liệu biên** Tự đăng ký, cần duyệt, ID thiếu, hai lần duyệt/đăng ký, hủy.
+
+## Hành vi trên worktree
+
+Hai yêu cầu duyệt đồng thời cho cùng học viên và khóa giữ một yêu cầu PENDING. Từ chương trình, yêu cầu khóa cần duyệt dùng chung quy tắc này. Duyệt một yêu cầu cũ cho khóa đã chuyển sang chỉ phân công trả 403. [B-011](../BUGS.md#b-011).
+
+## Checklist QA
+
+- [ ] **Happy path** — Tạo enrollment và duyệt request.
+- [ ] **Validation** — ID rỗng sai dài.
+- [ ] **Mất mạng hoặc timeout** — Timeout sau lưu rồi tải lại.
+- [ ] **Phân quyền** — Người thiếu quyền không duyệt.
+- [ ] **Thao tác lặp** — Double-click đăng ký/duyệt.
+- [ ] **Dữ liệu cũ hoặc rỗng** — Request cũ đã reject/approve.
+- [ ] **Ca đặc thù** — Kiểm tra học khi request còn pending và sau approve.
+
+### Ca hồi quy đã chạy trên worktree
+
+- [x] **PASS** · B-011 · Jest admin-courses.e2e-spec.ts bốn POST cùng khóa, một PENDING.
+
+- [x] **PASS** · B-005 · Jest admin-courses.e2e-spec.ts kiểm yêu cầu khóa từ chương trình, đăng ký trực tiếp đồng thời và từ chối duyệt yêu cầu cũ của khóa chỉ giao.

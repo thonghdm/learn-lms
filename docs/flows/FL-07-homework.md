@@ -1,0 +1,62 @@
+# FL-07 — Giao, nộp, chấm, mở lại bài tập
+
+[Quay về tổng quan](../PROJECT_OVERVIEW.md#6-sơ-đồ-điều-hướng-toàn-app-và-các-flow)
+
+**Màn hình** [S-31](../PROJECT_OVERVIEW.md#s-31), [S-11](../PROJECT_OVERVIEW.md#s-11), [S-16](../PROJECT_OVERVIEW.md#s-16). **Phát hiện** [B-023](../BUGS.md#b-023), [B-024](../BUGS.md#b-024).
+
+## Điều kiện và kết quả
+
+- **Đầu vào** Bài tập thuộc khóa, learner đủ điều kiện, người chấm trong scope.
+- **Đầu ra** Attempt nộp lưu cùng trạng thái, review có audit và tiến độ đối soát.
+
+```mermaid
+sequenceDiagram
+  actor G as Người ra đề hoặc chấm
+  actor U as Học viên
+  participant A as Homework API
+  participant D as PostgreSQL
+  participant F as Media storage
+  G->>A: Tạo hoặc công bố bài tập
+  A->>D: Lưu HomeworkAssignment
+  U->>A: Nộp tệp
+  A->>D: Kiểm deadline, scope và điều kiện
+  alt Đủ điều kiện
+    A->>F: Lưu tệp
+    A->>D: Ghi submission và attempt
+    A-->>U: Biên nhận hoặc lỗi lưu
+    G->>A: Review hoặc mở lại
+    A->>D: Sửa trạng thái, audit và đối soát
+  else Thiếu điều kiện
+    A-->>U: Lỗi nộp bài
+  end
+```
+
+## Các bước và nhánh lỗi
+
+| Bước | Xử lý | Nhánh lỗi và việc cần đối soát | Bằng chứng |
+| --- | --- | --- | --- |
+| 1 | Tạo bài, xác thực lịch, lesson và graders | Lịch sai hoặc lesson không thuộc khóa bị chặn. | `backend/src/homework/homework.service.ts:2106` |
+| 2 | Kiểm tra hạn/điều kiện, lưu tệp và nhận attempt | Rà tệp không đúng hoặc lỗi lưu và quá hạn. | `backend/src/homework/homework.service.ts:349` |
+| 3 | Review, cập nhật trạng thái, thông báo, đối soát | Phạm vi người chấm và trạng thái hiện tại được kiểm tra. | `backend/src/homework/homework.service.ts:1398` |
+| 4 | Mở lại, kiểm quyền và làm mới điều kiện | Kiểm thử nhiều chuyển tiếp cạnh tranh và dữ liệu cũ. | `backend/src/homework/homework.service.ts:1543` |
+
+**Dữ liệu biên** Draft, không có bài, deadline, tệp lỗi, RETURNED/FAILED, extension, retry purge.
+
+## Hành vi trên worktree
+
+PATCH homeworkEnabled trên settings legacy đổi trạng thái bài mặc định. Cờ ở khóa tổng hợp các bài PUBLISHED. PATCH bỏ field giữ trạng thái bài mặc định. Lịch sử nộp còn sau khi lưu trữ bài. [B-023](../BUGS.md#b-023), [B-024](../BUGS.md#b-024).
+
+## Checklist QA
+
+- [ ] **Happy path** — Tạo và publish, nộp, approve qua khóa.
+- [ ] **Validation** — Nộp rỗng/sai loại/quá dung lượng.
+- [ ] **Mất mạng hoặc timeout** — Timeout giữa lưu tệp và DB.
+- [ ] **Phân quyền** — Người chấm/learner sai scope với fixture kiểm thử.
+- [ ] **Thao tác lặp** — Nộp trùng và review đồng thời.
+- [ ] **Dữ liệu cũ hoặc rỗng** — Bài archive, attempt cũ hoặc không có bài.
+- [ ] **Ca đặc thù** — Bài bị trả khóa lại chương và thử nộp lại.
+- [ ] **Ca đặc thù** — Kiểm tra CSV/tệp bulk theo scope và không còn tệp orphan.
+
+### Ca hồi quy đã chạy trên worktree
+
+- [x] **PASS** · B-023/B-024 · Jest homework.e2e-spec.ts kiểm legacy toggle, lịch sử và chứng chỉ sau khi bỏ gate.

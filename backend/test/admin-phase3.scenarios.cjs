@@ -163,10 +163,10 @@ async function verifyPhase3(app, db, secret) {
   assert.equal(detail.lessons[0].id, ch2.id);
   assert.equal(detail.unvectorizedCount, 2);
   assert.equal(detail.quizJson, undefined);
-  const vector = await api('POST', `/admin/courses/${id}/vectorize`, {}, 201);
-  assert.equal(vector.vectorizedCount, 2);
-  assert.ok(vector.totalTokens > 0);
-  assert.equal(vector.points, vector.totalTokens / 10000);
+  const analysis = await api('POST', `/admin/courses/${id}/analyze-content`, {}, 201);
+  assert.equal(analysis.analyzedCount, 2);
+  assert.ok(analysis.estimatedTokens > 0);
+  assert.equal(analysis.estimatedPoints, analysis.estimatedTokens / 10000);
   assert.equal(
     (await api('POST', `/admin/courses/${id}/vectorize`, {}, 201))
       .vectorizedCount,
@@ -659,22 +659,25 @@ async function verifyPhase3(app, db, secret) {
     },
     201,
   );
-  assert.equal(assigned.enrolledCount, 6);
+  assert.equal(assigned.enrolledCount, 4);
+  assert.equal(await db.enrollment.count({ where: { userId: viewer.id } }), 0);
+  assert.equal(await db.enrollment.count({ where: { userId: u1.id } }), 2);
+  assert.equal(await db.enrollment.count({ where: { userId: u2.id } }), 2);
   assert.equal(
     await db.enrollment.count({ where: { userId: inactive.id } }),
     0,
   );
-  assert.equal(await db.enrollment.count(), 6);
+  assert.equal(await db.enrollment.count(), 4);
   const rules = await api(
     'GET',
     '/admin/course-assignments?type=program&search=Updated',
   );
-  assert.equal(rules.items[0].matchedUserCount, 3);
+  assert.equal(rules.items[0].matchedUserCount, 2);
   assert.equal(rules.items[0].targets.orgUnits[0].id, parent.id);
   await api('DELETE', `/admin/programs/${program.id}`, undefined, 409);
   await api('DELETE', `/admin/courses/${id}`, undefined, 409);
   await api('DELETE', `/admin/course-assignments/${assigned.rule.id}`);
-  assert.equal(await db.enrollment.count(), 6);
+  assert.equal(await db.enrollment.count(), 4);
   const self = await api(
     'POST',
     '/admin/course-assignments',
@@ -763,7 +766,13 @@ async function verifyPhase3(app, db, secret) {
   assert.equal(approved.status, 'APPROVED');
   assert.equal(approved.reviewer.id, admin.id);
   assert.equal(approved.user.password, undefined);
-  assert.equal(await db.enrollment.count({ where: { userId: admin.id } }), 2);
+  assert.deepEqual(
+    (await db.enrollment.findMany({
+      where: { userId: admin.id },
+      select: { courseId: true },
+    })).map(({ courseId }) => courseId),
+    [id],
+  );
   await api(
     'POST',
     `/admin/enrollment-requests/${request.id}/approve`,
@@ -1055,7 +1064,7 @@ async function verifyPhase3(app, db, secret) {
   assert.equal(await db.courseTag.count({ where: { courseId: id } }), 0);
   await db.enrollment.update({
     where: { userId_courseId: { userId: u1.id, courseId: id } },
-    data: { progress: 75, status: 'completed' },
+    data: { progress: 75, status: 'ACTIVE' },
   });
   const repeat = await api(
     'POST',

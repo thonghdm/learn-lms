@@ -1,0 +1,57 @@
+# FL-14 — Người dùng, vai trò và phân quyền
+
+[Quay về tổng quan](../PROJECT_OVERVIEW.md#6-sơ-đồ-điều-hướng-toàn-app-và-các-flow)
+
+**Màn hình** [S-46](../PROJECT_OVERVIEW.md#s-46), [S-47](../PROJECT_OVERVIEW.md#s-47), [S-42](../PROJECT_OVERVIEW.md#s-42), [S-43](../PROJECT_OVERVIEW.md#s-43). **Phát hiện** [B-014](../BUGS.md#b-014), [B-022](../BUGS.md#b-022), [B-026](../BUGS.md#b-026).
+
+## Điều kiện và kết quả
+
+- **Đầu vào** Có actor quản trị với quyền theo module/action.
+- **Đầu ra** Tài khoản và quyền cập nhật, giới hạn ghi giữa các vai trò.
+
+```mermaid
+flowchart TD
+  A["Bắt đầu"] --> B["Kiểm tra điều kiện"]
+  B --> C{"Điều kiện phù hợp?"}
+  C -->|Có| D["Thực hiện các bước ghi bên dưới"]
+  S1["Admin list/export, create, import và đổi trạng thái"]
+  S2["Quản lý role, quyền, role mặc định và sắp xếp"]
+  S3["Đọc metadata và quyền thực tế"]
+  S4["Chuyển admin qua đường xử lý riêng"]
+  C -->|Có| S1
+  C -->|Không| E["Trả trạng thái lỗi hoặc rỗng"]
+  S1 --> S2
+  S2 --> S3
+  S3 --> S4
+  S4 --> F["Hiển thị hoặc lưu kết quả"]
+```
+
+## Các bước và nhánh lỗi
+
+| Bước | Xử lý | Nhánh lỗi và việc cần đối soát | Bằng chứng |
+| --- | --- | --- | --- |
+| 1 | Admin list/export, create, import và đổi trạng thái | Rà filter, CSV dài, lỗi input và quyền từng action. | `backend/src/admin/admin.controller.ts:71` |
+| 2 | Quản lý role, quyền, role mặc định và sắp xếp | Kiểm vai trò bảo vệ và thay đổi thứ bậc. | `backend/src/admin/roles/roles.controller.ts:17` |
+| 3 | Đọc metadata và quyền thực tế | JWT và quyền thiếu bị từ chối hoặc kiểm nội bộ theo route. | `backend/src/rbac/permissions.guard.ts:17` |
+| 4 | Chuyển admin qua đường xử lý riêng | Kiểm tác vụ lặp, nguồn/đích và audit. | `backend/src/admin/admin.controller.ts:97` |
+
+**Dữ liệu biên** Vai trò mặc định, user inactive, chuyển admin lặp, CSV trùng/dòng sai.
+
+## Hành vi trên worktree
+
+Màn hình admin hiển thị quyền bị từ chối với 403/404, lỗi hạ tầng có thử lại, thiếu phiên hoặc 401 đi tới đăng nhập. Ma trận course_homework có view/update/review/delete. Fixture MBTI parse JSON trong cùng realm trước khi so sánh. [B-014](../BUGS.md#b-014), [B-022](../BUGS.md#b-022), [B-026](../BUGS.md#b-026).
+
+## Checklist QA
+
+- [ ] **Happy path** — Tạo tài khoản và cấp role đúng.
+- [ ] **Validation** — Email trống/sai/quá dài.
+- [ ] **Mất mạng hoặc timeout** — Timeout import và đổi role.
+- [ ] **Phân quyền** — Grant thấp không sửa quyền cao trong fixture.
+- [ ] **Thao tác lặp** — Gửi tạo/transfer hai lần.
+- [ ] **Dữ liệu cũ hoặc rỗng** — Tài khoản cũ và danh sách rỗng.
+- [ ] **Ca đặc thù** — Kiểm password không nằm trong DTO response và session ngừng hiệu lực sau suspend.
+
+### Ca hồi quy đã chạy trên worktree
+
+- [x] **PASS** · B-014 · Playwright mock probe 503 và retry 200.
+- [x] **PASS** · B-022/B-026 · Jest admin-org-rbac.e2e-spec.ts và org-unit-transfers.e2e-spec.ts.

@@ -1,80 +1,41 @@
 import {
   ConflictException,
-  ForbiddenException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
 import {
   CourseEnrollmentMode,
-  CourseStatus,
   EnrollmentRequestStatus,
 } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
+import { ensurePendingEnrollmentRequest, lockEnrollmentRequestTarget } from './pending-enrollment-request';
+import { assertCourseRegistrationAllowed, loadPublishedCourseRegistrationMode } from './course-registration-policy';
 
 @Injectable()
 export class EnrollmentsService {
   constructor(private prisma: PrismaService) {}
 
-  async enroll(userId: number, courseId: string) {
-    // Check if enrollment already exists
-    const existingEnrollment = await this.prisma.enrollment.findFirst({
-      where: {
-        userId: userId.toString(),
-        courseId: courseId,
-      },
-    });
-
-    if (existingEnrollment) {
-      throw new ConflictException('User is already enrolled in this course');
-    }
-
-    // Check if course exists & is published
-    const course = await this.prisma.course.findUnique({
-      where: { id: courseId },
-    });
-
-    if (!course || course.status !== CourseStatus.PUBLISHED) {
-      throw new NotFoundException('Course not found');
-    }
-
-    if (course.enrollmentMode === CourseEnrollmentMode.ASSIGNED_ONLY) {
-      throw new ForbiddenException(
-        'This course is assigned-only and cannot be self-enrolled',
-      );
-    }
-
-    if (course.enrollmentMode === CourseEnrollmentMode.APPROVAL_REQUIRED) {
-      const existingPending = await this.prisma.enrollmentRequest.findFirst({
-        where: {
-          userId: userId.toString(),
-          courseId,
-          status: EnrollmentRequestStatus.PENDING,
-        },
+  async enroll(userId: string, courseId: string) {
+    return this.prisma.$transaction(async (db) => {
+      const mode = await loadPublishedCourseRegistrationMode(db, courseId);
+      await lockEnrollmentRequestTarget(db, userId, { courseId });
+      const where = { userId, courseId };
+      const existing = await db.enrollment.findUnique({
+        where: { userId_courseId: where },
+        select: { id: true },
       });
-      if (!existingPending) {
-        await this.prisma.enrollmentRequest.create({
-          data: {
-            userId: userId.toString(),
-            courseId,
-            status: EnrollmentRequestStatus.PENDING,
-          },
-        });
-      }
-      return {
-        pendingApproval: true,
-        requestStatus: EnrollmentRequestStatus.PENDING,
-        courseId,
-      };
-    }
+      if (existing)
+        throw new ConflictException('User is already enrolled in this course');
+      assertCourseRegistrationAllowed(mode);
 
-    return this.prisma.enrollment.create({
-      data: {
-        userId: userId.toString(),
-        courseId: courseId,
-      },
-      include: {
-        course: true,
-      },
+      if (mode === CourseEnrollmentMode.APPROVAL_REQUIRED) {
+        await ensurePendingEnrollmentRequest(db, userId, { courseId });
+        return { pendingApproval: true, requestStatus: EnrollmentRequestStatus.PENDING, courseId };
+      }
+      const inserted = await db.enrollment.createMany({ data: where, skipDuplicates: true });
+      if (!inserted.count)
+        throw new ConflictException('User is already enrolled in this course');
+      return db.enrollment.findUniqueOrThrow({ where: { userId_courseId: where }, include: { course: true } });
     });
   }
 
@@ -103,9 +64,9 @@ export class EnrollmentsService {
     };
   }
 
-  async getUserEnrollments(userId: number) {
-    return this.prisma.enrollment.findMany({
-      where: { userId: userId.toString(), course: { organizationId: 'default-academic', isPublic: true } },
+  async getUserEnrollments(userId: string) {
+    const enrollments = await this.prisma.enrollment.findMany({
+      where: { userId, course: { organizationId: 'default-academic', isPublic: true } },
       include: {
         course: {
           include: {
@@ -122,6 +83,9 @@ export class EnrollmentsService {
                 id: true,
                 title: true,
                 order: true,
+                _count: {
+                  select: { videoProgress: { where: { userId, completed: true } } },
+                },
               },
               orderBy: {
                 order: 'asc',
@@ -131,6 +95,14 @@ export class EnrollmentsService {
         },
       },
     });
+    return enrollments.map(({ course, ...enrollment }) => ({
+      ...enrollment,
+      completedLessonCount: course.lessons.reduce((count, lesson) => count + lesson._count.videoProgress, 0),
+      course: {
+        ...course,
+        lessons: course.lessons.map(({ id, title, order }) => ({ id, title, order })),
+      },
+    }));
   }
 
   async updateProgress(userId: number, courseId: string, progress: number) {

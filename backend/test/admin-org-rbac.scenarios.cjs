@@ -302,10 +302,10 @@ async function verifyAdminOrgRbac(app, db, secret) {
   await api('DELETE', `/admin/org-units/${sibling.id}`);
   const matrix = await api('GET', '/admin/roles');
   assert.equal(matrix.items.length, 6);
-  assert.deepEqual(matrix.modules.course_homework, ['view', 'update']);
+  assert.deepEqual(matrix.modules.course_homework, ['view', 'update', 'review', 'delete']);
   const singleRole = await api('GET', `/admin/roles/${role('hr').id}`);
   assert.equal(singleRole.code, 'hr');
-  assert.deepEqual(singleRole.modules.course_homework, ['view', 'update']);
+  assert.deepEqual(singleRole.modules.course_homework, ['view', 'update', 'review', 'delete']);
   await api('GET', '/admin/roles/non-existent-role-id', undefined, 404);
   const partialRole = await api(
     'POST',

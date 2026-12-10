@@ -1,4 +1,5 @@
-import { Injectable, UnauthorizedException } from '@nestjs/common';
+import { ConflictException, Injectable } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
 import { JwtService } from '@nestjs/jwt';
 import { PrismaService } from '../prisma/prisma.service';
 import * as bcrypt from 'bcrypt';
@@ -34,6 +35,8 @@ export class AuthService {
         username: user.username,
         email: user.email,
         role: user.role,
+        firstName: user.firstName,
+        lastName: user.lastName,
       },
     };
   }
@@ -53,7 +56,7 @@ export class AuthService {
     });
 
     if (existingUser) {
-      throw new UnauthorizedException('Username or email already exists');
+      throw new ConflictException('Username or email already exists');
     }
 
     // Hash password
@@ -64,23 +67,28 @@ export class AuthService {
       this.prisma.orgUnit.findUnique({ where: { code: 'HQ' }, select: { id: true } }),
     ]);
 
-    // Create new user
-    const newUser = await this.prisma.user.create({
-      data: {
-        username: userData.username,
-        email: userData.email.toLowerCase(),
-        password: hashedPassword,
-        firstName: userData.firstName,
-        lastName: userData.lastName,
-        orgUnitId: hq?.id,
-        ...(defaultRole
-          ? { userRoles: { create: { roleId: defaultRole.id } } }
-          : {}),
-        memberships: { create: { organizationId: 'default-academic', role: 'learner' } },
-      },
-    });
+    try {
+      const newUser = await this.prisma.user.create({
+        data: {
+          username: userData.username,
+          email: userData.email.toLowerCase(),
+          password: hashedPassword,
+          firstName: userData.firstName,
+          lastName: userData.lastName,
+          orgUnitId: hq?.id,
+          ...(defaultRole
+            ? { userRoles: { create: { roleId: defaultRole.id } } }
+            : {}),
+          memberships: { create: { organizationId: 'default-academic', role: 'learner' } },
+        },
+      });
 
-    const { password, ...result } = newUser;
-    return result;
+      const { password, ...result } = newUser;
+      return result;
+    } catch (error) {
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002')
+        throw new ConflictException('Username or email already exists');
+      throw error;
+    }
   }
 }

@@ -122,41 +122,50 @@ export default function OrganizationPage({ params }: { params: Promise<{ id: str
   const [coach, setCoach] = useState('');
   const tabRefs = useRef<Record<string, HTMLButtonElement | null>>({});
   const token = session?.accessToken || '';
+  const loadRequest = useRef<AbortController | null>(null);
 
   const api = useCallback(
-    <T,>(path: string, method = 'GET', body?: unknown) => organizationRequest<T>(token, `/${id}${path}`, method, body),
+    <T,>(path: string, method = 'GET', body?: unknown, signal?: AbortSignal) => organizationRequest<T>(token, `/${id}${path}`, method, body, signal),
     [token, id]
   );
 
   const load = useCallback(async () => {
     if (!token) return;
-    const org = await api<Organization>('');
+    loadRequest.current?.abort();
+    const controller = new AbortController();
+    loadRequest.current = controller;
+    const get = <T,>(path: string) => api<T>(path, 'GET', undefined, controller.signal);
+    const org = await get<Organization>('');
     const managing = ['admin', 'manager'].includes(org.role);
     const admin = org.role === 'admin';
     const [organizations, courses, cycles, members, teams, departments, certificates, notices, deliveries, assignments] =
       await Promise.all([
-        organizationRequest<Organization[]>(token, ''),
-        api<Course[]>('/courses'),
-        api<Cycle[]>('/training'),
-        managing ? api<Member[]>('/members') : [],
-        org.modules.includes('teams') ? api<Team[]>('/teams') : [],
-        managing && org.modules.includes('teams') ? api<Department[]>('/departments') : [],
-        org.modules.includes('certifications') ? api<Certificate[]>('/certificates') : [],
-        org.modules.includes('reminders') ? api<Notice[]>('/notifications') : [],
-        admin ? api<Delivery[]>('/deliveries') : [],
-        managing && org.modules.includes('teams') ? api<Assignment[]>('/assignments') : [],
+        organizationRequest<Organization[]>(token, '', 'GET', undefined, controller.signal),
+        get<Course[]>('/courses'),
+        get<Cycle[]>('/training'),
+        managing ? get<Member[]>('/members') : [],
+        org.modules.includes('teams') ? get<Team[]>('/teams') : [],
+        managing && org.modules.includes('teams') ? get<Department[]>('/departments') : [],
+        org.modules.includes('certifications') ? get<Certificate[]>('/certificates') : [],
+        org.modules.includes('reminders') ? get<Notice[]>('/notifications') : [],
+        admin ? get<Delivery[]>('/deliveries') : [],
+        managing && org.modules.includes('teams') ? get<Assignment[]>('/assignments') : [],
       ]);
+    if (controller.signal.aborted) return;
     setData({ org, organizations, courses, cycles, members, teams, departments, certificates, notices, deliveries, assignments });
   }, [api, token]);
 
   const initialLoad = useCallback(() => {
     setData(null);
     setLoadError('');
-    void load().catch((e) => setLoadError(e.message));
+    void load().catch((e) => {
+      if (e.name !== 'AbortError') setLoadError(e.message);
+    });
   }, [load]);
 
   useEffect(() => {
     initialLoad();
+    return () => loadRequest.current?.abort();
   }, [initialLoad]);
 
   const query = new URLSearchParams(Object.entries(filters).filter(([, value]) => value)).toString();
@@ -164,17 +173,15 @@ export default function OrganizationPage({ params }: { params: Promise<{ id: str
   useEffect(() => {
     if (tab === 'reports' && data?.org.modules.includes('reports')) {
       setReport(null);
-      let current = true;
-      void api<Report>(`/reports?${query}`)
+      const controller = new AbortController();
+      void api<Report>(`/reports?${query}`, 'GET', undefined, controller.signal)
         .then((result) => {
-          if (current) setReport(result);
+          if (!controller.signal.aborted) setReport(result);
         })
         .catch((e) => {
-          if (current) setError(e.message);
+          if (!controller.signal.aborted) setError(e.message);
         });
-      return () => {
-        current = false;
-      };
+      return () => controller.abort();
     }
   }, [tab, query, api, data]);
 

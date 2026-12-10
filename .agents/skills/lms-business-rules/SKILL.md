@@ -1,8 +1,9 @@
 ---
 name: lms-business-rules
-description: Dùng khi sửa hoặc rà soát logic khóa chương, hoàn thành khóa, cấp chứng chỉ, bài tập, bài kiểm tra, cấp thêm lượt thi, báo cáo Trung tâm nhóm hoặc điểm danh. Chứa các quyết định nghiệp vụ đã chốt; code làm khác là bug.
+description: Dùng khi sửa hoặc rà soát đăng ký và phân công chương trình, logic khóa chương, hoàn thành khóa, cấp chứng chỉ, bài tập, bài kiểm tra, cấp thêm lượt thi, báo cáo Trung tâm nhóm hoặc điểm danh. Chứa các quyết định nghiệp vụ đã chốt; code làm khác là bug.
 ---
 # Quyết định đã chốt
+- Tự đăng ký chương trình và duyệt yêu cầu chương trình áp chính sách từng khóa đã xuất bản. `PUBLIC` cấp quyền tự đăng ký, `APPROVAL_REQUIRED` cần duyệt yêu cầu riêng cấp khóa, `ASSIGNED_ONLY` cần được phân công. Phân công chủ động theo gói cần quyền `course_assignment:create` trên phạm vi khóa thành viên. Giữ enrollment và tiến độ hiện có.
 - Qua chương: bài tập bắt buộc phải ở SUBMITTED hoặc APPROVED; RETURNED, FAILED
   hoặc chưa nộp thì bị chặn.
 - Cấp chứng chỉ: 100% bài học + 100% bài tập bắt buộc APPROVED + 100% bài kiểm

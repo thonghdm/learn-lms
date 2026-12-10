@@ -13,9 +13,11 @@ import { PrismaModule } from '../prisma/prisma.module';
     UsersModule,
     PrismaModule,
     PassportModule,
-    JwtModule.register({
-      secret: jwtConstants.secret,
-      signOptions: { expiresIn: jwtConstants.expiresIn },
+    JwtModule.registerAsync({
+      useFactory: () => ({
+        secret: jwtConstants.secret,
+        signOptions: { expiresIn: jwtConstants.expiresIn },
+      }),
     }),
   ],
   providers: [AuthService, LocalStrategy, JwtStrategy],

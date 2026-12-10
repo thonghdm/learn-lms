@@ -4,6 +4,12 @@ import { PrismaService } from '../prisma/prisma.service';
 import { createLegacyDefaultHomeworkAssignment } from '../homework/homework-default';
 import { getCourseLessonLockChecker } from '../progress/course-gate.util';
 import { courseDisplayOrder } from './course-display-order';
+import {
+  deleteUnusedAcademicCourse,
+  lockAcademicCourse,
+  publicationUpdate,
+  resolveCourseStatus,
+} from './academic-course-lifecycle';
 
 @Injectable()
 export class CoursesService {
@@ -271,15 +277,27 @@ export class CoursesService {
   async update(id: string, data: any) {
     if (data && Object.hasOwn(data, 'learnerDisplayOrder'))
       throw new BadRequestException('Use the admin course ordering endpoint');
-    return this.prisma.course.update({
-      where: { id },
-      data,
+    const { title, description, price, imageUrl, code, instructorId, status, isPublished } = data;
+    if (instructorId !== undefined)
+      throw new BadRequestException('Use the admin endpoint to change the course instructor');
+    if (status !== undefined && !Object.values(CourseStatus).includes(status))
+      throw new BadRequestException('Invalid course status');
+    if (isPublished !== undefined && typeof isPublished !== 'boolean')
+      throw new BadRequestException('Invalid publication flag');
+    return this.prisma.$transaction(async (db) => {
+      const course = await lockAcademicCourse(db, id);
+      const publication =
+        status !== undefined || isPublished !== undefined
+          ? await publicationUpdate(db, course, resolveCourseStatus(status, isPublished, course.status))
+          : { isPublic: course.status === CourseStatus.PUBLISHED };
+      return db.course.update({
+        where: { id },
+        data: { title, description, price, imageUrl, code, ...publication },
+      });
     });
   }
 
   async remove(id: string) {
-    return this.prisma.course.delete({
-      where: { id },
-    });
+    return this.prisma.$transaction((db) => deleteUnusedAcademicCourse(db, id));
   }
 }

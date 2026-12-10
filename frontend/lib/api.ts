@@ -257,6 +257,7 @@ export const enrollInLearnerProgram = async (programId: string) => {
     programId: string;
     status: "ENROLLED" | "PENDING";
     totalCourses: number;
+    enrolledCourseCount?: number;
   }>(`/learner/programs/${programId}/enroll`);
   return response.data;
 };
@@ -580,13 +581,21 @@ export const fetchLearnerAssessmentDetail = async (
   return response.data;
 };
 
+export const startLearnerAssessment = async (assessmentId: string) => {
+  const response = await api.post<LearnerAssessmentDetail>(
+    `/learner/assessments/${encodeURIComponent(assessmentId)}/start`,
+  );
+  return response.data;
+};
+
 export const submitLearnerAssessment = async (
   assessmentId: string,
   answers: Record<string, number[]>,
+  sessionId?: string,
 ): Promise<LearnerAssessmentSubmitResult> => {
   const response = await api.post<LearnerAssessmentSubmitResult>(
     `/learner/assessments/${encodeURIComponent(assessmentId)}/submit`,
-    { answers },
+    { answers, sessionId },
   );
   return response.data;
 };

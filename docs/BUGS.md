@@ -1,0 +1,236 @@
+# Bảng phát hiện QA
+
+[Quay về tổng quan](PROJECT_OVERVIEW.md#10-bảng-bug-đã-phát-hiện)
+
+**27 phát hiện theo mức độ** · 🔴 Critical 1 · 🟠 High 4 · 🟡 Medium 18 · 🟢 Low 4.
+
+**Cách đọc**. Các mô tả và vị trí dựa trên source tại commit `d4b7c9255545fcfea20b2dc0fabe2cff0fd73749`. Ca tái hiện là đặc tả hồi quy để chạy với dữ liệu giả trong môi trường tách biệt. Bảng giữ bằng chứng snapshot. Mục xử lý bên dưới dẫn đến dòng hiện tại, ca kiểm chứng và quyết định còn mở.
+
+| ID                      | Mức độ      | Flow/Màn hình                                                                                                                                   | File:dòng                                                                                                                                                                                                                                                   | Mô tả                                                                                                                                                                                                         | Cách tái hiện / ca hồi quy                                                                                                                    | Đề xuất                                                                                                                                | Trạng thái                         |
+| ----------------------- | ----------- | ----------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------- |
+| <a id="b-001"></a>B-001 | 🔴 Critical | [FL-16](flows/FL-16-course-admin.md) / S-28, S-29, S-31, S-32                                                                                   | `backend/src/courses/courses.controller.ts:47`, `backend/src/courses/courses.service.ts:280`, `backend/src/admin/admin.service.ts:552`, `backend/prisma/schema.prisma:497`                                                                                  | Đường xóa legacy gọi course.delete trực tiếp. Nếu quan hệ còn lại cho phép xóa, cascade xóa enrollment và tiến độ. Đường admin kiểm tra enrollments/assignments trước khi xóa.                                | Ca hồi quy trên fixture riêng với khóa đã có enrollment phải trả 409 và giữ các bản ghi liên quan cho mọi đường xóa.                          | Dùng chung nghiệp vụ delete/archive, kiểm các phụ thuộc trong transaction và kiểm thử toàn bộ entry point.                             | Đã sửa · đã kiểm chứng |
+| <a id="b-002"></a>B-002 | 🟠 High     | [FL-01](flows/FL-01-auth.md) / S-08, S-07                                                                                                       | `backend/src/auth/constants.ts:2`, `frontend/lib/auth.ts:93`, `backend/src/auth/jwt.strategy.ts:13`                                                                                                                                                         | Backend JWT và NextAuth đều có fallback secret cố định trong source khi biến cấu hình trống. Deploy thiếu biến vẫn có đường sử dụng mặc định.                                                                 | Khởi động cấu hình production fixture thiếu từng biến bắt buộc và kiểm app phải từ chối startup hoặc auth.                                    | Bắt buộc secret mạnh qua validation khi bootstrap, luân chuyển nếu triển khai từng dùng giá trị mặc định.                              | Đã sửa · đã kiểm chứng |
+| <a id="b-004"></a>B-004 | 🟠 High     | [FL-08](flows/FL-08-assessment.md) / S-16, S-17, S-33                                                                                           | `frontend/components/learner/AssessmentTakerView.tsx:164`, `frontend/components/learner/AssessmentTakerView.tsx:414`, `backend/src/learner/learner-work.dto.ts:4`, `backend/src/learner/learner-work.service.ts:679`                                        | Time limit của từng lượt được tính từ đồng hồ client và nháp. Submit server kiểm availableFrom/dueAt và quota nhưng thiếu phiên thi với start/deadline riêng.                                                 | Dùng đồng hồ giả trong test service của một đề có time limit và dueAt xa hơn. Kiểm kết quả khi phiên thi đã hết thời lượng.                   | Tạo attempt session có startedAt/expiresAt do server cấp, gắn vào ghi điểm và xác minh idempotency.                                    | Đã sửa · đã kiểm chứng |
+| <a id="b-005"></a>B-005 | 🟠 High     | [FL-04](flows/FL-04-program.md), [FL-03](flows/FL-03-enrollment.md) / S-13, S-15, S-10, S-28                                                    | `backend/src/learner/learner-catalog.service.ts:493`, `backend/src/learner/learner-catalog.service.ts:549`, `backend/src/enrollments/enrollments.service.ts:40`                                                                                             | Program áp policy cấp program rồi tạo enrollment cho các khóa PUBLISHED, không áp policy riêng từng khóa. Hành vi cũ có thể cấp khóa ASSIGNED_ONLY hoặc APPROVAL_REQUIRED qua chương trình.       | Dùng fixture chương trình tự đăng ký chứa khóa yêu cầu duyệt, đối soát với yêu cầu nghiệp vụ và ghi trạng thái kỳ vọng.                       | Áp chính sách từng khóa trong hai đường đăng ký và tách quyền phân công chủ động.                       | Đã sửa · đã kiểm chứng |
+| <a id="b-006"></a>B-006 | 🟠 High     | [FL-16](flows/FL-16-course-admin.md) / S-28, S-29, S-31, S-32                                                                                   | `backend/src/courses/courses.service.ts:271`, `backend/src/organizations/legacy-access.interceptor.ts:127`, `backend/src/admin/admin.service.ts:421`                                                                                                        | Đường PATCH legacy cho phép status nhưng ghi data trực tiếp, có thể để status và isPublic lệch nhau.                                                                                                          | Đổi trạng thái qua mỗi controller trên fixture khóa mặc định rồi tra cả status, isPublic và khả năng hiển thị public.                         | Đưa transition vào service dùng chung và luôn derive isPublic từ status cho default-academic.                                          | Đã sửa · đã kiểm chứng |
+| <a id="b-007"></a>B-007 | 🟡 Medium   | [FL-05](flows/FL-05-dashboard-profile.md) / S-14, S-20                                                                                          | `frontend/app/profile/page.tsx:151`, `frontend/app/profile/page.tsx:418`, `backend/src/users/users.controller.ts:28`, `backend/src/organizations/legacy-access.interceptor.ts:27`                                                                           | Form lưu hồ sơ chỉ bật toast thông báo tính năng chưa có và đóng chế độ sửa. Tên/email đang nhập không được gửi hoặc lưu.                                                                                     | Nhập tên mới, lưu, tải lại. Giá trị lấy từ phiên ban đầu.                                                                                     | Nối các trường đã được chính sách cho phép vào DTO profile, cập nhật session sau lưu và xử lý email theo luồng quyền riêng.            | Đã sửa · đã kiểm chứng |
+| <a id="b-008"></a>B-008 | 🟡 Medium   | [FL-02](flows/FL-02-catalog.md) / S-01, S-09, S-10                                                                                              | `frontend/app/courses/[id]/page.tsx:40`, `frontend/lib/api.ts:167`                                                                                                                                                                                          | SSR trả trang not-found cho mọi lỗi tải khóa, kể cả timeout và 5xx.                                                                                                                                           | Mock detail API lần lượt 404, 500 và timeout, kiểm 404 khác lỗi có thể thử lại.                                                               | Chỉ gọi notFound khi 404. Chuyển các lỗi khác vào boundary phù hợp.                                                                    | Đã sửa · đã kiểm chứng |
+| <a id="b-009"></a>B-009 | 🟡 Medium   | [FL-26](flows/FL-26-ai.md) / S-10, S-11, S-30, S-33                                                                                             | `backend/src/ai/ai.service.ts:49`, `backend/src/ai/ai-json.service.ts:56`                                                                                                                                                                                   | Study Coach không thiết lập timeout tại lần gọi provider, trong khi nhánh AI JSON có deadline cụ thể.                                                                                                         | Dùng upstream mock chậm và kiểm request kết thúc trong thời gian ứng dụng cam kết.                                                            | Thêm AbortSignal timeout, chuẩn hóa response lỗi và quan sát latency theo provider.                                                    | Đã sửa · đã kiểm chứng |
+| <a id="b-010"></a>B-010 | 🟡 Medium   | [FL-01](flows/FL-01-auth.md) / S-08, S-07                                                                                                       | `backend/src/auth/auth.service.ts:49`, `backend/src/auth/auth.service.ts:68`, `backend/prisma/schema.prisma:14`                                                                                                                                             | Hai đăng ký cùng username/email có thể cùng qua bước đọc. Unique index chặn ghi trùng, nhưng register không ánh xạ lỗi unique lúc create thành lỗi trùng thân thiện.                                          | Chạy hai đăng ký đồng thời với dữ liệu demo giống nhau, kỳ vọng lỗi trùng ổn định cho request thua.                                           | Bắt P2002 ngay tại create, trả mã lỗi API nhất quán và kiểm thử concurrency.                                                           | Đã sửa · đã kiểm chứng |
+| <a id="b-011"></a>B-011 | 🟡 Medium   | [FL-03](flows/FL-03-enrollment.md), [FL-04](flows/FL-04-program.md) / S-10, S-28, S-13, S-15                                                    | `backend/src/enrollments/enrollments.service.ts:47`, `backend/src/learner/learner-catalog.service.ts:524`, `backend/prisma/schema.prisma:447`, `backend/prisma/migrations/20261207150000_course_builder_programs_homework/migration.sql:139`                | Cả hai đường approval dùng findFirst rồi create, schema Prisma không có unique cho một yêu cầu PENDING trên từng target và learner.                                                                           | Đồng bộ hai yêu cầu PENDING trong test DB riêng, kiểm chỉ có một hàng PENDING cho mỗi đối tượng.                                              | Áp unique có điều kiện hoặc khóa theo learner/target, làm create idempotent. Đối chiếu migration hiện hành.                            | Đã sửa · đã kiểm chứng |
+| <a id="b-012"></a>B-012 | 🟡 Medium   | [FL-05](flows/FL-05-dashboard-profile.md) / S-14, S-20                                                                                          | `frontend/app/profile/page.tsx:118`, `frontend/app/profile/page.tsx:131`, `frontend/lib/api.ts:454`                                                                                                                                                         | Hồ sơ gửi N request tiến độ tuần tự. Lỗi ở một khóa bị ánh xạ vào mảng rỗng, khiến UI có thể hiển thị như chưa có tiến độ.                                                                                    | Fixture nhiều khóa, trì hoãn một response và để một response trả lỗi, quan sát thời gian và số liệu.                                          | Trả tiến độ theo batch hoặc trong projections enrollment, thể hiện lỗi riêng thay vì số liệu rỗng.                                     | Đã sửa · đã kiểm chứng |
+| <a id="b-013"></a>B-013 | 🟡 Medium   | [FL-02](flows/FL-02-catalog.md) / S-01, S-09, S-10                                                                                              | `backend/src/learner/learner-catalog.service.ts:66`, `backend/src/learner/learner-catalog.service.ts:266`                                                                                                                                                   | Danh mục đọc tập khóa/lộ trình rồi lọc, sort và paginate trong bộ nhớ. Giới hạn pageSize không giới hạn dữ liệu đọc.                                                                                          | Đo query rows, heap và thời gian với fixture lớn, yêu cầu trang đầu có pageSize nhỏ.                                                          | Đưa điều kiện tìm kiếm/phân trang vào DB và tính counts bằng aggregate theo policy.                                                    | Đã sửa · đã kiểm chứng |
+| <a id="b-014"></a>B-014 | 🟡 Medium   | [FL-14](flows/FL-14-accounts-rbac.md), [FL-16](flows/FL-16-course-admin.md) / S-46, S-47, S-42, S-43, S-28, S-29, S-31, S-32                    | `frontend/app/admin/layout.tsx:26`, `frontend/app/admin/layout.tsx:45`, `frontend/hooks/useAdminResource.ts:55`                                                                                                                                             | Admin layout dùng request probe để quyết định quyền. Timeout hoặc 5xx khiến người đã đăng nhập bị đưa sang signin, giống lỗi quyền.                                                                           | Giả lập request probe của tài khoản RBAC được cấp trả 503 và kiểm trang hiển thị lỗi có retry.                                                | Tách trạng thái auth, 403 và lỗi hạ tầng. Dùng khả năng truy cập có kiểu thay cho probe dữ liệu nặng.                                  | Đã sửa · đã kiểm chứng |
+| <a id="b-015"></a>B-015 | 🟡 Medium   | [FL-21](flows/FL-21-workspace.md) / S-21, S-22, S-23                                                                                            | `frontend/lib/organizations.ts:148`, `frontend/app/organizations/[id]/page.tsx:155`                                                                                                                                                                         | Client workspace dùng fetch không truyền signal hoặc timeout, nên tải hoặc thao tác có thể chờ lâu khi upstream không kết thúc.                                                                               | Giữ response ở mocked network rồi điều hướng khỏi workspace. Kiểm timeout, hủy request và phản hồi lỗi.                                       | Dùng API wrapper có timeout và hủy khi unmount, phân biệt network/HTTP/abort.                                                          | Đã sửa · đã kiểm chứng |
+| <a id="b-016"></a>B-016 | 🟡 Medium   | [FL-22](flows/FL-22-org-training.md) / S-23, S-24                                                                                               | `backend/src/organizations/training.service.ts:52`, `backend/src/organizations/training.service.ts:54`, `backend/prisma/schema.prisma:598`                                                                                                                  | Giao đào tạo kiểm assignment hiện có rồi tạo trong transaction nhưng chưa thấy unique active-assignment hay khóa cùng target. Hai giao việc đồng thời có thể cùng tạo cycle.                                  | Fixture hai thao tác assign đồng thời cùng user/khóa. Kiểm số assignment còn hiệu lực và thông báo.                                           | Thêm unique có điều kiện/khoá ghi và xử lý tái thử an toàn.                                                                            | Đã sửa · đã kiểm chứng |
+| <a id="b-017"></a>B-017 | 🟡 Medium   | [FL-16](flows/FL-16-course-admin.md), [FL-25](flows/FL-25-attendance.md) / S-28, S-29, S-31, S-32, S-25, S-26                                   | `backend/src/admin/admin.service.ts:290`, `backend/src/admin/admin.service.ts:316`, `backend/src/progress/course-completion.service.ts:26`                                                                                                                  | Field requireAttendanceForCompletion đi qua DTO và có validation, nhưng create ép false và completion không đọc field. Cần chốt việc duy trì contract hiện tại vì tính năng chưa nối.                         | Bài kiểm tra hợp đồng kiểm input, dữ liệu đọc lại và hiệu ứng điểm danh lên trạng thái hoàn thành.                                            | Nếu chưa triển khai, làm rõ field/đáp ứng API. Nếu bật, triển khai state machine và chỉ dùng chế độ xác nhận hợp lệ.                   | Đã sửa · đã kiểm chứng |
+| <a id="b-018"></a>B-018 | 🟢 Low      | [FL-19](flows/FL-19-site-config.md), [FL-28](flows/FL-28-support.md) / S-44, S-20, S-11, S-01, S-02, S-03, S-04, S-05, S-06                     | `frontend/app/layout.tsx:45`, `frontend/lib/i18n/use-locale.ts:37`, `frontend/components/admin/CreateLessonModal.tsx:107`                                                                                                                                   | Root html vẫn khai báo en khi đổi locale. Một số form legacy có UI tiếng Anh cố định.                                                                                                                         | Chuyển vi/zh-TW, đọc document.documentElement.lang và mở form lesson.                                                                         | Đồng bộ lang từ locale và chuyển copy của form còn lại vào dictionary.                                                                 | Đã sửa · đã kiểm chứng |
+| <a id="b-019"></a>B-019 | 🟢 Low      | [FL-19](flows/FL-19-site-config.md), [FL-02](flows/FL-02-catalog.md) / S-44, S-20, S-11, S-01, S-09, S-10                                       | `frontend/lib/site-settings-context.tsx:73`, `frontend/app/courses/[id]/page.tsx:10`                                                                                                                                                                        | Provider global gán document.title bằng siteName và observer ghi lại khi title route thay đổi, có thể xóa title khóa trên client.                                                                             | Đi qua hai trang khóa khác nhau sau khi mount và so sánh metadata route với tiêu đề tab.                                                      | Đưa siteName vào metadata template hoặc chỉ cập nhật nhánh mặc định khi page không có title.                                           | Đã sửa · đã kiểm chứng |
+| <a id="b-020"></a>B-020 | 🟢 Low      | [FL-01](flows/FL-01-auth.md), [FL-02](flows/FL-02-catalog.md) / S-08, S-07, S-01, S-09, S-10                                                    | `frontend/lib/api-client.ts:3`, `frontend/lib/api-client.ts:25`, `backend/prisma/schema.prisma:176`                                                                                                                                                         | Client Axios cũ khai báo ID kiểu number và chưa thấy import runtime. Có nguy cơ sai kiểu nếu dùng lại.                                                                                                        | Tìm import/static references toàn repo và kiểm contract với Course.id UUID trước khi dùng module.                                             | Xóa module khi xác nhận không có entry point ngoài repo, hoặc chuẩn hóa dùng API client hiện hành và string IDs.                       | Đã sửa · đã kiểm chứng |
+| <a id="b-021"></a>B-021 | 🟢 Low      | [FL-26](flows/FL-26-ai.md) / S-10, S-11, S-30, S-33                                                                                             | `backend/src/admin/courses/course-builder.service.ts:213`, `backend/src/admin/courses/course-builder.service.ts:226`, `backend/src/admin/courses/course-builder.service.ts:245`                                                                             | Route báo vectorizedCount và lưu timestamp từ snapshot/hash, không có lời gọi embedding hay kho vector trong method.                                                                                          | Fixture chạy action vectorize và đối chiếu write set với kỳ vọng embedding thực tế.                                                           | Đổi tên action nếu chỉ thống kê nội dung, hoặc triển khai pipeline với trạng thái xử lý thực.                                          | Đã sửa · đã kiểm chứng |
+| <a id="b-022"></a>B-022 | 🟡 Medium   | [FL-27](flows/FL-27-startup-jobs.md), [FL-18](flows/FL-18-media.md), [FL-14](flows/FL-14-accounts-rbac.md) / S-39, S-31, S-46, S-47, S-42, S-43 | `backend/test/migration.e2e-spec.ts:6`, `backend/prisma/schema.prisma:1136`, `backend/test/admin-tags-media.scenarios.cjs:160`, `backend/prisma/schema.prisma:745`, `backend/test/admin-org-rbac.scenarios.cjs:305`, `backend/src/rbac/rbac.constants.ts:9` | Ba kỳ vọng fixture đã lệch source. Migration thiếu 11 bảng trong danh sách expected, media thiếu ATTENDANCE_SIGNATURE, và ma trận course_homework thiếu review/delete.                                        | Đã chạy Jest trên PostgreSQL riêng với Node 24. Các assertion tương ứng đều thất bại ở danh sách expected.                                    | Đồng bộ expected tables, category và policy permissions với migration/schema/luật nghiệp vụ, giữ kiểm tra phát hiện drift có chủ đích. | Đã sửa · đã kiểm chứng |
+| <a id="b-023"></a>B-023 | 🟡 Medium   | [FL-07](flows/FL-07-homework.md) / S-31, S-11, S-16                                                                                             | `backend/test/homework.e2e-spec.ts:1130`, `backend/src/homework/homework.service.ts:2090`, `backend/src/homework/homework.service.ts:2427`, `frontend/components/admin/courses/builder/homework/HomeworkSettingsStudio.tsx:209`                             | Khi course còn assignment PUBLISHED, cập nhật legacy homeworkEnabled=false vẫn dẫn tới course flag true sau tính lại. E2E kỳ vọng tạm dừng toàn khóa, editor hiện gửi flag từ trạng thái assignment mặc định. | Đã thấy GET trả true trong Jest sau khi PATCH trả 200. Dùng khóa fixture có bài tập thường và legacy để chốt kết quả đúng.                    | Quy định rõ công tắc là theo course hay chỉ assignment mặc định, thống nhất tên/contract và test lịch sử nộp sau đổi cờ.               | Đã sửa · đã kiểm chứng |
+| <a id="b-024"></a>B-024 | 🟡 Medium   | [FL-07](flows/FL-07-homework.md), [FL-10](flows/FL-10-certificates.md) / S-31, S-11, S-16, S-12, S-18, S-37, S-25                               | `backend/test/homework.e2e-spec.ts:1188`, `backend/test/homework.e2e-spec.ts:1274`, `backend/test/homework.e2e-spec.ts:1340`, `backend/prisma/schema.prisma:206`, `backend/src/progress/course-completion.service.ts:233`                                   | Hai kịch bản chứng chỉ homework tạo khóa mà không bật certificationEnabled. Chúng kỳ vọng bản ghi chứng chỉ dù khóa fixture dùng mặc định false của Prisma.                                                   | Jest chạy ra không có Certificate ở hai assertion. Script riêng pass khi có cờ đúng và kiểm cả ca tắt cấp chứng chỉ.                          | Bật cờ trong fixture kịch bản phải cấp, giữ ca chứng minh hoàn thành khóa vẫn được tính khi tắt cấp chứng chỉ.                         | Đã sửa · đã kiểm chứng |
+| <a id="b-025"></a>B-025 | 🟡 Medium   | [FL-17](flows/FL-17-training-rules.md) / S-28, S-45, S-14                                                                                       | `backend/test/admin-phase3.scenarios.cjs:662`, `backend/src/admin/assignments/assignments.service.ts:253`, `backend/src/admin/assignments/assignments.service.ts:256`                                                                                       | Kịch bản gửi userIds cùng targetType GROUP, service chỉ giữ userIds cho INDIVIDUAL. Jest quan sát enrolledCount 4 trong khi test đòi 6, cần chốt semantics target kết hợp.                                    | Đã có assertion thất bại với fixture course builder. Đối soát thành viên theo điều kiện GROUP và số enrollment sau một lần giao.              | Định nghĩa tường minh GROUP có nhận danh sách user bổ sung không. Đồng bộ DTO, UI và assertions theo quyết định.                       | Đã sửa · đã kiểm chứng |
+| <a id="b-026"></a>B-026 | 🟡 Medium | [FL-14](flows/FL-14-accounts-rbac.md) / S-41 | `backend/test/org-unit-transfers.scenarios.cjs:87` | So sánh object JSON MBTI bằng strict deep equality trong Jest có thể thất bại khi payload đến từ realm khác. | Chạy `org-unit-transfers.e2e-spec.ts` trong Jest VM và giữ đối chiếu đầy đủ các trường. | Parse HTTP JSON trong realm của fixture. | Đã sửa · đã kiểm chứng |
+| <a id="b-027"></a>B-027 | 🟡 Medium | [FL-16](flows/FL-16-course-admin.md) / S-32 | `frontend/components/admin/CreateLessonModal.tsx:79`, `backend/src/lessons/dto/create-lesson.dto.ts:18`, `frontend/components/admin/EditLessonModal.tsx:112` | Form legacy ép UUID khóa sang số. Interceptor lọc duration trong khi DTO tạo yêu cầu duration. Form sửa đọc/gửi description nhưng Lesson lưu content. | Tạo bài bằng UUID, sửa nội dung qua API, đọc lại cùng khóa. | Giữ UUID xuyên suốt, hiển thị các trường có API lưu được. | Đã sửa · đã kiểm chứng |
+| <a id="b-028"></a>B-028 | 🟡 Medium | [FL-17](flows/FL-17-training-rules.md) / S-28, S-45 | `backend/test/admin-phase3.scenarios.cjs:1061` | Fixture giao lại khóa ghi status completed, trái enum EnrollmentStatus hiện tại. | Chạy Jest Phase 3, Prisma dừng ở lệnh update trước assertion bảo toàn tiến độ. | Dùng ACTIVE và giữ kiểm tra progress=75 sau giao lại. | Đã sửa · đã kiểm chứng |
+
+## Xử lý trên worktree
+
+Các thay đổi bên dưới hiện nằm trong worktree. Node `24.24.0` khớp `.nvmrc` và pnpm `10.28.2` được gọi qua `node24 pnpm.cjs`. Jest dùng PostgreSQL 16 tại cổng host `55439`, mỗi suite tự tạo schema tạm.
+
+### B-001
+
+Xóa legacy bỏ qua quan hệ cascade. Hai route chạy cùng kiểm tra phụ thuộc dưới khóa hàng Course trước khi xóa. GET/DELETE legacy vẫn theo phạm vi public hiện tại. `backend/src/courses/academic-course-lifecycle.ts:80`, `backend/test/admin-courses.e2e-spec.ts:208`.
+
+Ca legacy trước sửa trả 200 thay cho 409. PASS hai đường trả 409 và giữ enrollment, VideoProgress. Suite admin-courses kiểm cả xóa khóa admin chưa sử dụng.
+
+### B-002
+
+Bootstrap Nest từ chối JWT_SECRET production trống, ngắn hoặc giá trị mặc định. NextAuth từ chối cấu hình tương tự khi xử lý auth production. Bí mật runtime phải độc lập và có tối thiểu 32 byte. `backend/src/auth/constants.ts:2`, `backend/src/main.ts:11`, `frontend/lib/auth.ts:11`.
+
+PASS fixture production. Nest từ chối khởi động với JWT_SECRET trống, NextAuth trả 500 khi NEXTAUTH_SECRET trống và 200 với secret fixture hợp lệ. Môi trường triển khai thật chưa kiểm chứng.
+
+### B-004
+
+Submit trước đây chấm cả khi chưa có phiên. Start tạo hoặc trả lại cùng phiên cho cùng học viên/đề, chặn lộ câu trước start, lưu hạn theo giờ server và chặn nộp quá hạn. Phiên hết hạn tính vào quota với đề giới hạn lượt. Gửi lại sessionId đã chấm trả attempt cũ. Nháp timed chỉ dùng lại cho cùng phiên. `backend/src/learner/learner-work.service.ts:530`, `backend/src/learner/learner-work.service.ts:737`, `backend/test/admin-courses.e2e-spec.ts:243`, `backend/test/migration.e2e-spec.ts:64`.
+
+Ca trước sửa trả 201 thay cho 403 khi nộp thiếu phiên. PASS API thiếu/sai/hết hạn session, start đồng thời, cấp thêm lượt, chống chấm lặp. Migration PASS trên schema sạch và fixture có attempt sẵn. PASS Playwright mock start, reload, resume cùng mã phiên và hết hạn.
+
+### B-005
+
+Đăng ký và duyệt chương trình trước đây cấp enrollment theo danh sách khóa thành viên. Hai luồng hiện chạy cùng chính sách cấp khóa đã xuất bản của workspace mặc định. `PUBLIC` biểu diễn tự đăng ký và tạo enrollment nếu còn thiếu. `APPROVAL_REQUIRED` dùng yêu cầu duyệt riêng của khóa. `ASSIGNED_ONLY` cần đường phân công. Quyền `course_assignment:create` cho phép giao theo gói đối với chương trình thuộc phạm vi workspace mặc định. Giữ enrollment và tiến độ sẵn có. `backend/src/enrollments/program-registration.ts:36`, `backend/src/learner/learner-catalog.service.ts:430`, `backend/src/admin/assignments/enrollment-requests.service.ts:79`, `backend/test/admin-courses.e2e-spec.ts:86`.
+
+Ca hồi quy trước bản sửa thất bại vì duyệt chương trình cấp cả khóa hạn chế và khóa nháp. PASS ca sau sửa kiểm tự đăng ký, duyệt chương trình, yêu cầu duyệt riêng, thao tác lặp, quyền duyệt tách khỏi phân công, giữ progress và cập nhật hạn sớm hơn theo rule. PASS Playwright với API mock kiểm thông báo khóa còn hạn chế và nút đăng ký sau khi thêm khóa tự đăng ký.
+
+### B-006
+
+PATCH legacy ghi status trực tiếp. Hai đường dùng chung publicationUpdate để cập nhật isPublic và giữ ngày xuất bản đã có. Legacy chấp nhận status hoặc isPublished trong phạm vi hiện tại. `backend/src/courses/academic-course-lifecycle.ts:31`, `backend/src/courses/courses.service.ts:277`, `backend/test/admin-courses.e2e-spec.ts:208`.
+
+Ca API kiểm ARCHIVED, isPublic=false và không còn trong GET /courses.
+
+### B-007
+
+Settings trước đây không gửi form. PUT /users/profile lấy ID từ JWT, cập nhật firstName/lastName. Email hiển thị chỉ đọc. NextAuth lấy tên từ backend khi làm mới phiên. `backend/src/users/users.controller.ts:17`, `frontend/app/profile/page.tsx:132`, `backend/test/admin-courses.e2e-spec.ts:113`.
+
+API kiểm ghi/truy xuất tên, bỏ qua email/role/id gửi kèm và trả 401 khi thiếu JWT. PASS Playwright với API/session mock, lưu và tải lại trang hiện tên mới.
+
+### B-008
+
+Route khóa từng quy mọi lỗi sang notFound. Dữ liệu vắng hoặc HTTP 404 đi đúng trang not-found, lỗi hạ tầng được giữ để boundary xử lý. `frontend/app/courses/[id]/page.tsx:12`, `frontend/app/error.tsx:10`.
+
+PASS Playwright với upstream 404, 500 và timeout. Chỉ 404 hiển thị trang khóa vắng, hai lỗi còn lại hiện nút thử lại.
+
+### B-009
+
+Fetch và đọc body OpenRouter có cùng deadline 30 giây. Trả 504 khi hết hạn và 502 khi lỗi provider. `backend/src/ai/ai.service.ts:51`, `backend/test/admin-courses.e2e-spec.ts:86`.
+
+Ca API dùng upstream mock và deadline rút ngắn, không gọi provider thật.
+
+### B-010
+
+Kiểm trùng trước ghi chỉ giúp lỗi sớm. Prisma P2002 lúc create cũng được ánh xạ 409 và giữ nguyên thông báo. `backend/src/auth/auth.service.ts:89`, `backend/test/admin-courses.e2e-spec.ts:113`.
+
+Ca API gửi đồng thời cùng username/email và kiểm 201/409.
+
+### B-011
+
+Tạo PENDING đi qua helper chung. Khóa giao dịch theo học viên và loại/ID đối tượng bao quanh read/create. Dữ liệu lịch sử giữ nguyên. `backend/src/enrollments/pending-enrollment-request.ts:5`, `backend/test/admin-courses.e2e-spec.ts:133`.
+
+Ca API gửi bốn yêu cầu đồng thời trên từng target và kiểm một PENDING.
+
+### B-012
+
+Hồ sơ dùng completedLessonCount trong projections enrollment, lọc theo người gọi. Lỗi tải enrollment đi qua trạng thái lỗi có retry, toàn bộ số liệu không bị quy về 0. `backend/src/enrollments/enrollments.service.ts:125`, `frontend/app/profile/page.tsx:178`, `backend/test/admin-courses.e2e-spec.ts:157`.
+
+Ca API đối chiếu hai học viên cùng bài. PASS Playwright với API 503 hiện lỗi/thử lại và không hiển thị thống kê rỗng.
+
+### B-013
+
+PostgreSQL lọc scope, tìm kiếm, đếm và chọn trang. API tải card đã chọn trong cùng snapshot. Thứ tự chữ dùng collation của DB, ID làm thứ tự phụ cố định. `backend/src/learner/catalog-page.ts:8`, `backend/src/learner/learner-catalog.service.ts:41`, `backend/test/admin-courses.e2e-spec.ts:157`.
+
+Ca API kiểm từ khóa qua HTML, khóa ASSIGNED_ONLY, counts, lọc enrolled và clamp trang. PASS benchmark HTTP trên 5.000 khóa: trả 5 mục và chỉ đọc chi tiết 5 ID. Một request đã làm nóng mất 50,7 ms, heap Node tăng khoảng 1.013 KiB và Prisma ghi 8 truy vấn.
+
+### B-014
+
+Probe phân biệt thiếu phiên hoặc 401, từ chối quyền/phạm vi 403 hoặc 404, và lỗi hạ tầng có nút thử lại. Tiếp tục dùng quyền của endpoint hiện hành. `frontend/app/admin/layout.tsx:46`, `frontend/hooks/useAdminResource.ts:18`.
+
+PASS Playwright với probe 503, giữ URL admin và thử lại thành công khi upstream trả 200.
+
+### B-015
+
+Wrapper dùng deadline 15 giây, kết hợp AbortSignal của người gọi. Trang chi tiết hủy tải workspace và báo cáo cũ khi đổi scope hoặc rời màn hình. `frontend/lib/organizations.ts:149`, `frontend/app/organizations/[id]/page.tsx:125`.
+
+PASS Playwright giữ response để kiểm deadline 15 giây và xác nhận trình duyệt hủy request khi điều hướng.
+
+### B-016
+
+Luật hiện tại tái sử dụng assignment chưa hủy. Khóa theo org/course/user, lấy khóa theo thứ tự ổn định cho batch, rồi mới kiểm và tạo cycle/notice. `backend/src/organizations/training.service.ts:53`, `backend/test/organizations.e2e-spec.ts:84`.
+
+Ca API hai yêu cầu song song nhận cùng assignment và chỉ tạo một cycle.
+
+### B-017
+
+Migration đã tắt cờ và luật nghiệp vụ giữ điểm danh ngoài điều kiện hoàn thành. Admin create/update trả 400 cho true, tiếp tục nhận false và đọc field cũ. `backend/src/admin/admin.service.ts:278`, `backend/prisma/migrations/20261219100000_disable_attendance_completion_gate/migration.sql:1`.
+
+PASS ca API offline create/update trả 400 khi bật và giữ false.
+
+### B-018
+
+Root HTML dùng default locale của repo và đồng bộ lang khi đổi locale. Form tạo và sửa bài legacy dùng dictionary vi, zh-TW, en. `frontend/app/layout.tsx:47`, `frontend/lib/site-settings-context.tsx:28`, `frontend/components/admin/CreateLessonModal.tsx:52`.
+
+PASS Playwright đọc HTML lang và mở form ở vi và zh-TW từ giao diện en.
+
+### B-019
+
+Metadata mặc định dùng tên hệ thống. Provider cập nhật phần tên thương hiệu của title khi khớp template và giữ phần tên khóa. `frontend/app/layout.tsx:28`, `frontend/lib/site-settings-context.tsx:75`.
+
+PASS Playwright với hai khóa và thương hiệu thay đổi. Cả hai title mang tên từng khóa.
+
+### B-020
+
+git grep không thấy import runtime của module. Giữ đường dẫn và export cho consumer chưa biết, đổi kiểu ID khóa, enrollment và tài khoản thành string theo Prisma. `frontend/lib/api-client.ts:3`, `frontend/lib/api-client.ts:129`.
+
+PASS đối chiếu `git grep -n api-client -- frontend` và TypeScript frontend.
+
+### B-021
+
+Dữ liệu ghi là hash và timestamp snapshot. Route analyze-content báo số chương phân tích và ước lượng token/point. Route vectorize và shape cũ được giữ làm alias. `backend/src/admin/courses/course-builder.controller.ts:116`, `backend/src/admin/courses/course-builder.service.ts:213`, `backend/test/admin-phase3.scenarios.cjs:166`.
+
+Fixture API kiểm write set, thống kê và alias.
+
+### B-022
+
+Expected bảng, category và quyền đã lệch schema/migration/ma trận. Fixture dùng danh sách tường minh để tiếp tục phát hiện drift. `backend/test/migration.e2e-spec.ts:6`, `backend/test/admin-tags-media.scenarios.cjs:161`, `backend/test/admin-org-rbac.scenarios.cjs:305`.
+
+Kiểm bằng ba suite migration, admin-tags-media và admin-org-rbac.
+
+### B-023
+
+Editor gửi cờ theo bài legacy mặc định, service tính Course.homeworkEnabled từ các assignment đã publish. Bản sửa giữ trạng thái legacy khi PATCH bỏ field và trả cờ tổng hợp sau đồng bộ. `backend/src/homework/homework.service.ts:2392`, `backend/test/homework.e2e-spec.ts:1126`.
+
+Fixture giữ bài riêng đã publish khi tắt legacy và giữ lịch sử khi bỏ xuất bản các bài còn lại.
+
+### B-024
+
+Fixture kỳ vọng cấp chứng chỉ nhưng khóa dùng mặc định false. Bật certificationEnabled cho các khóa fixture cần cấp. Ca tắt cờ vẫn nằm trong script kiểm hoàn thành khóa. `backend/test/homework.e2e-spec.ts:1209`, `backend/test/course-gates-completion.verify.cjs:418`.
+
+Kiểm bằng suite homework và script course-gates-completion.
+
+### B-025
+
+UI chọn GROUP hoặc INDIVIDUAL. GROUP lấy hợp đơn vị/cây con và vai trò, INDIVIDUAL lấy userIds. Fixture giữ user ngoài scope để kiểm không được cấp enrollment khi gửi kèm GROUP. `backend/src/admin/assignments/assignments.service.ts:253`, `backend/test/admin-phase3.scenarios.cjs:662`.
+
+Fixture hai người × hai khóa, bỏ qua tài khoản không nằm trong nhóm.
+
+### B-026
+
+Node fetch trả object JSON từ realm khác Jest. Parse text bằng JSON.parse trong fixture để giữ strict equality với expected. `backend/test/org-unit-transfers.scenarios.cjs:48`.
+
+Kiểm bằng suite org-unit-transfers.
+
+### B-027
+
+Form gửi UUID string, không còn trường duration/order không được ghi. Admin append sau order lớn nhất. Form sửa đọc content và ghi content. `frontend/components/admin/CreateLessonModal.tsx:72`, `frontend/components/admin/EditLessonModal.tsx:82`, `backend/src/admin/admin.service.ts:493`, `backend/test/admin-courses.e2e-spec.ts:181`.
+
+Ca API tạo/sửa bài bằng UUID. PASS Playwright mở form localized. Ca ghi thông qua trình duyệt chưa kiểm chứng.
+
+### B-028
+
+Fixture giờ dùng trạng thái ACTIVE hợp lệ và kiểm progress 75 sau khi giao lại. `backend/test/admin-phase3.scenarios.cjs:1061`.
+
+Đã tái hiện fixture cũ lỗi Prisma khi ghi completed.
+
+## Lệnh kiểm chứng worktree
+
+`$auditNode` trỏ đến executable Node 24.24.0 tại `%TEMP%/lets-learn-audit-d4b7c925/tools/node_modules/node/bin/node.exe`. `$pnpmEntry` trỏ đến `%APPDATA%/npm/node_modules/pnpm/bin/pnpm.cjs` (pnpm 10.28.2). Cả hai lần build pnpm chạy với thư mục Node 24 ở đầu PATH.
+
+| Kiểm tra | Lệnh PowerShell | Kết quả |
+| --- | --- | --- |
+| Backend build | `& $auditNode $pnpmEntry --filter lets-learn build` | PASS |
+| Backend TypeScript | `& $auditNode node_modules/typescript/bin/tsc --noEmit` tại backend | PASS |
+| Frontend lint | `& $auditNode $pnpmEntry --filter lets-learn-web-frontend lint` | PASS, 0 lỗi, 22 cảnh báo |
+| Frontend build | `& $auditNode $pnpmEntry --filter lets-learn-web-frontend build` | PASS |
+| Frontend TypeScript | `& $auditNode node_modules/typescript/bin/tsc --noEmit` tại frontend | PASS |
+| Toàn bộ Jest E2E | `& $auditNode --experimental-vm-modules node_modules/jest/bin/jest.js --config test/jest-e2e.json --runInBand --watchman=false --testTimeout=15000` tại backend | PASS, 10 suite, 39 ca |
+| Cửa học và chứng chỉ | `& $auditNode test/course-gates-completion.verify.cjs` tại backend | PASS, 9 ca |
+| Luật đề thi | `& $auditNode test/assessment-exam-rules.verify.cjs` tại backend | PASS, 5 ca |
+| Secret production Nest | `$env:NODE_ENV='production'; $env:JWT_SECRET=' '; & $auditNode dist/main.js` tại backend | PASS, ứng dụng từ chối startup với exit 1 |
+| NextAuth và luồng giao diện | `& $auditNode "$env:TEMP/lets-learn-bugs-browser.cjs"`, `& $auditNode "$env:TEMP/lets-learn-bugs-browser-extra.cjs"` và `& $auditNode "$env:TEMP/lets-learn-bugs-browser-resume.cjs"` tại repo, Chromium local, API mock | PASS với từng ca ghi ở các flow |
+| Benchmark danh mục | `& $auditNode --expose-gc "$env:TEMP/lets-learn-bugs-catalog.cjs"` với API và PostgreSQL riêng | PASS, 5.000 khóa, pageSize 5 |
+| Mermaid | `& $auditNode "$env:TEMP/lets-learn-audit-d4b7c925/verify-mermaid.mjs" (Resolve-Path docs).Path` | PASS, 31 sơ đồ |
+| Liên kết và bằng chứng | `python "$env:TEMP/lets-learn-bugs-docs.py"` | PASS, 30 file, 85 bảng, 311 liên kết, vị trí dẫn chiếu worktree hợp lệ |
+
+Một lượt Jest chạy đồng thời với build chạm timeout mặc định 5 giây ở kịch bản homework dài. Kiểm lại toàn bộ suite bằng `--testTimeout=15000` sau khi build đã kết thúc và đạt 39/39 ca. Các assertion và bản vá giữ nguyên.
+
+### Lần kiểm lại B-005
+
+| Kiểm tra | Lệnh | Kết quả |
+| --- | --- | --- |
+| Jest E2E PostgreSQL cổng 55439 | `& $auditNode --experimental-vm-modules node_modules/jest/bin/jest.js --config test/jest-e2e.json --runInBand --watchman=false --testTimeout=20000` tại backend | PASS, 10 suite, 40 ca |
+| Build backend và frontend | `& $auditNode $pnpmEntry --filter lets-learn build` và `& $auditNode $pnpmEntry --filter lets-learn-web-frontend build` | PASS cả hai |
+| TypeScript backend và frontend | `& $auditNode node_modules/typescript/bin/tsc --noEmit` tại từng package | PASS cả hai |
+| Frontend lint | `& $auditNode $pnpmEntry --filter lets-learn-web-frontend lint` | PASS, 0 lỗi, 22 cảnh báo hiện có |
+| Giao diện lộ trình | `& $auditNode "$env:TEMP/lets-learn-b005-browser.cjs"` | PASS Playwright với API mock |
+| Tài liệu và flow | `python "$env:TEMP/lets-learn-b005-docs.py"` và parse Mermaid | PASS, 27 ID, 31 sơ đồ |

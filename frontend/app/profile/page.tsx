@@ -36,7 +36,7 @@ import { Footer } from '@/components/layout/footer';
 import { useNotificationRealtime } from '@/components/learner/NotificationRealtimeProvider';
 import { useLocale } from '@/lib/i18n/use-locale';
 import { cn } from '@/lib/utils';
-import { fetchEnrollments, getCourseVideosProgress } from '@/lib/api';
+import api, { fetchEnrollments } from '@/lib/api';
 
 interface Course {
   id: string;
@@ -60,32 +60,31 @@ interface Enrollment {
   id: string;
   status: string;
   progress: number;
+  completedLessonCount: number;
   course: Course;
   createdAt: string;
 }
 
-interface VideoProgress {
-  lessonId: string;
-  completed: boolean;
-  watchTime: number;
+interface ProfileName {
+  username: string;
+  firstName: string | null;
+  lastName: string | null;
 }
 
 export default function ProfilePage() {
-  const { data: session, status } = useSession();
+  const { data: session, status, update } = useSession();
   const { t } = useLocale();
   const { prefs, updatePrefs, playTestSound } = useNotificationRealtime();
   const n = t.learningCenter.notifications;
+  const p = t.profileSettings;
+  const token = session?.accessToken;
   const [enrollments, setEnrollments] = useState<Enrollment[]>([]);
-  const [videoProgress, setVideoProgress] = useState<
-    Record<string, VideoProgress[]>
-  >({});
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [isEditing, setIsEditing] = useState(false);
-  const [editData, setEditData] = useState({
-    name: '',
-    email: '',
-  });
+  const [profile, setProfile] = useState<ProfileName | null>(null);
+  const [editData, setEditData] = useState({ firstName: '', lastName: '' });
+  const [saving, setSaving] = useState(false);
 
   useEffect(() => {
     if (status === 'unauthenticated') {
@@ -93,14 +92,22 @@ export default function ProfilePage() {
     }
   }, [status]);
 
-  useEffect(() => {
-    if (session?.user) {
-      setEditData({
-        name: session.user.name || '',
-        email: session.user.email || '',
+  const beginEditing = async () => {
+    if (!token || saving) return;
+    setSaving(true);
+    try {
+      const { data } = await api.get<ProfileName>('/users/profile', {
+        headers: { Authorization: `Bearer ${token}` },
       });
+      setProfile(data);
+      setEditData({ firstName: data.firstName ?? '', lastName: data.lastName ?? '' });
+      setIsEditing(true);
+    } catch {
+      toast.error(p.loadFailed);
+    } finally {
+      setSaving(false);
     }
-  }, [session]);
+  };
 
   const loadEnrollments = useCallback(async () => {
     if (!session?.accessToken) {
@@ -110,58 +117,34 @@ export default function ProfilePage() {
     setLoading(true);
     setLoadError(null);
     try {
-      const data = await fetchEnrollments(session.accessToken);
-      setEnrollments(data);
-
-      // Fetch video progress for each enrolled course
-      const progressData: Record<string, VideoProgress[]> = {};
-      for (const enrollment of data) {
-        try {
-          const progress = await getCourseVideosProgress(
-            enrollment.course.id,
-            session.accessToken
-          );
-
-          // Handle different response formats
-          if (Array.isArray(progress)) {
-            progressData[enrollment.course.id] = progress;
-          } else if (progress && typeof progress === 'object') {
-            progressData[enrollment.course.id] = progress.data || progress.progress || [];
-          } else {
-            progressData[enrollment.course.id] = [];
-          }
-        } catch (error) {
-          console.error(`Error fetching progress for course ${enrollment.course.id}:`, error);
-          progressData[enrollment.course.id] = [];
-        }
-      }
-      setVideoProgress(progressData);
-    } catch (error) {
-      console.error('Error loading enrollments:', error);
-      setLoadError('We couldn’t load your courses. Check your connection and try again.');
+      setEnrollments(await fetchEnrollments(session.accessToken));
+    } catch {
+      setLoadError(p.coursesLoadFailed);
     } finally {
       setLoading(false);
     }
-  }, [session?.accessToken]);
+  }, [session?.accessToken, p.coursesLoadFailed]);
 
   useEffect(() => {
     if (status === 'authenticated') loadEnrollments();
   }, [status, loadEnrollments]);
 
   const handleSave = async () => {
-    // Profile updates aren't persisted by the API yet; be explicit with the user.
-    toast.info('Profile editing isn’t available yet', {
-      description: 'Your name and email can’t be changed from here right now.',
-    });
-    setIsEditing(false);
-  };
-
-  const handleCancel = () => {
-    setEditData({
-      name: session?.user?.name || '',
-      email: session?.user?.email || '',
-    });
-    setIsEditing(false);
+    if (!token || saving) return;
+    setSaving(true);
+    try {
+      const { data } = await api.put<ProfileName>('/users/profile', editData, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      setProfile(data);
+      setIsEditing(false);
+      toast.success(p.saved);
+      await update({}).catch(() => null);
+    } catch {
+      toast.error(p.saveFailed);
+    } finally {
+      setSaving(false);
+    }
   };
 
   if (status === 'loading' || !session) {
@@ -192,18 +175,16 @@ export default function ProfilePage() {
 
   const completedCourses = (enrollments || []).filter(e => e.progress >= 100).length;
   const totalLessons = (enrollments || []).reduce((acc, e) => acc + (e.course.lessons?.length || 0), 0);
-  const completedLessons = (enrollments || []).reduce((acc, e) => {
-    const courseProgress = videoProgress[e.course.id] || [];
-    if (!Array.isArray(courseProgress)) return acc;
-    const completed = courseProgress.filter(p => p.completed).length;
-    return acc + completed;
-  }, 0);
+  const completedLessons = enrollments.reduce((sum, enrollment) => sum + enrollment.completedLessonCount, 0);
+  const displayName = profile
+    ? [profile.firstName, profile.lastName].filter(Boolean).join(' ') || profile.username
+    : session.user.name;
   const memberSince = new Date(session.user.email ? '2024-01-01' : Date.now()).toLocaleDateString('en-US', {
     year: 'numeric',
     month: 'long',
   });
 
-  const initials = (session.user.name || session.user.email || 'U')
+  const initials = (displayName || session.user.email || 'U')
     .split(/\s+/)
     .map((part) => part[0])
     .join('')
@@ -233,7 +214,7 @@ export default function ProfilePage() {
   );
 
   const loadErrorState = loadError ? (
-    <ErrorState title="Couldn’t load your courses" message={loadError} onRetry={loadEnrollments} />
+    <ErrorState title={p.coursesLoadFailed} message={t.learningCenter.common.loadError} onRetry={loadEnrollments} retryLabel={t.learningCenter.common.retry} />
   ) : null;
 
   return (
@@ -249,7 +230,7 @@ export default function ProfilePage() {
               {initials}
             </span>
             <div className="min-w-0 space-y-2">
-              <h1 className="page-title truncate">{session.user.name || 'Your profile'}</h1>
+              <h1 className="page-title truncate">{displayName || p.title}</h1>
               <p className="flex items-center gap-2 text-sm text-muted-foreground">
                 <Mail aria-hidden="true" className="size-4 shrink-0" />
                 <span className="truncate">{session.user.email}</span>
@@ -289,7 +270,7 @@ export default function ProfilePage() {
                   <dl className="grid gap-4 sm:grid-cols-3">
                     <ProfileStat icon={BookOpen} label="Enrolled courses" value={(enrollments || []).length} hint="Active learning paths" />
                     <ProfileStat icon={Trophy} label="Completed courses" value={completedCourses} hint="Certificates earned" />
-                    <ProfileStat icon={CheckCircle} label="Completed lessons" value={completedLessons} hint={`Out of ${totalLessons} total`} />
+                    <ProfileStat icon={CheckCircle} label={p.completedLessons} value={completedLessons} hint={p.totalLessons(totalLessons)} />
                   </dl>
 
                   <Card>
@@ -402,11 +383,11 @@ export default function ProfilePage() {
               <h2 className="sr-only">Settings</h2>
               <Card>
                 <CardHeader className="flex flex-row items-center justify-between gap-4 space-y-0">
-                  <CardTitle>Account information</CardTitle>
+                  <CardTitle>{p.account}</CardTitle>
                   {!isEditing && (
-                    <Button variant="outline" size="sm" onClick={() => setIsEditing(true)}>
+                    <Button variant="outline" size="sm" onClick={() => void beginEditing()} disabled={saving}>
                       <Edit3 aria-hidden="true" />
-                      Edit
+                      {p.edit}
                     </Button>
                   )}
                 </CardHeader>
@@ -419,48 +400,46 @@ export default function ProfilePage() {
                     }}
                   >
                     <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+                      {isEditing ? (
+                        <>
+                          <div className="space-y-2">
+                            <Label htmlFor="profile-first-name">{p.firstName}</Label>
+                            <Input id="profile-first-name" autoComplete="given-name" maxLength={200}
+                              value={editData.firstName} disabled={saving}
+                              onChange={(e) => setEditData({ ...editData, firstName: e.target.value })} />
+                          </div>
+                          <div className="space-y-2">
+                            <Label htmlFor="profile-last-name">{p.lastName}</Label>
+                            <Input id="profile-last-name" autoComplete="family-name" maxLength={200}
+                              value={editData.lastName} disabled={saving}
+                              onChange={(e) => setEditData({ ...editData, lastName: e.target.value })} />
+                          </div>
+                        </>
+                      ) : (
+                        <div className="space-y-2">
+                          <p className="text-sm font-medium">{p.name}</p>
+                          <p className="rounded-md bg-muted px-3 py-2 text-sm">{displayName || '—'}</p>
+                        </div>
+                      )}
                       <div className="space-y-2">
-                        {isEditing ? <Label htmlFor="name">Name</Label> : <p className="text-sm font-medium">Name</p>}
-                        {isEditing ? (
-                          <Input
-                            id="name"
-                            autoComplete="name"
-                            value={editData.name}
-                            onChange={(e) => setEditData({ ...editData, name: e.target.value })}
-                          />
-                        ) : (
-                          <p className="rounded-md bg-muted px-3 py-2 text-sm">{session.user.name || '—'}</p>
-                        )}
-                      </div>
-                      <div className="space-y-2">
-                        {isEditing ? <Label htmlFor="email">Email</Label> : <p className="text-sm font-medium">Email</p>}
-                        {isEditing ? (
-                          <Input
-                            id="email"
-                            type="email"
-                            autoComplete="email"
-                            value={editData.email}
-                            onChange={(e) => setEditData({ ...editData, email: e.target.value })}
-                          />
-                        ) : (
-                          <p className="break-all rounded-md bg-muted px-3 py-2 text-sm">{session.user.email}</p>
-                        )}
+                        <p className="text-sm font-medium">{p.email}</p>
+                        <p className="break-all rounded-md bg-muted px-3 py-2 text-sm">{session.user.email}</p>
                       </div>
                     </div>
                     <div className="space-y-2">
-                      <p className="text-sm font-medium">Role</p>
+                      <p className="text-sm font-medium">{p.role}</p>
                       <p className="rounded-md bg-muted px-3 py-2 text-sm capitalize">{session.user.role}</p>
                     </div>
 
                     {isEditing && (
                       <div className="flex flex-wrap gap-2 pt-2">
-                        <Button type="submit" size="sm">
+                        <Button type="submit" size="sm" disabled={saving}>
                           <Save aria-hidden="true" />
-                          Save changes
+                          {p.save}
                         </Button>
-                        <Button type="button" variant="outline" onClick={handleCancel} size="sm">
+                        <Button type="button" variant="outline" onClick={() => setIsEditing(false)} disabled={saving} size="sm">
                           <X aria-hidden="true" />
-                          Cancel
+                          {t.common.admin.cancel}
                         </Button>
                       </div>
                     )}

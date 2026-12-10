@@ -61,7 +61,7 @@ export default function LessonsManagement() {
     }
   };
 
-  const handleUpdateLesson = async (id: number, lessonData: UpdateLessonData) => {
+  const handleUpdateLesson = async (id: string, lessonData: UpdateLessonData) => {
     try {
       await api.patch(`/admin/lessons/${id}`, lessonData);
       toast.success('Lesson updated');
@@ -71,7 +71,7 @@ export default function LessonsManagement() {
     }
   };
 
-  const handleDeleteLesson = async (id: number) => {
+  const handleDeleteLesson = async (id: string) => {
     try {
       await api.delete(`/admin/lessons/${id}`);
       toast.success('Lesson deleted');

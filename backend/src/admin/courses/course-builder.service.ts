@@ -210,11 +210,11 @@ export class CourseBuilderService {
       return { orderedIds: ids };
     });
   }
-  vectorize(id: string, userId: string) {
+  analyzeContent(id: string, userId: string) {
     return this.rbac.mutate(async (db) => {
       await academicCourse(db, id);
       const chapters = await db.lesson.findMany({ where: { courseId: id } });
-      let vectorizedCount = 0,
+      let analyzedCount = 0,
         chars = 0;
       const now = new Date();
       for (const chapter of chapters) {
@@ -225,24 +225,24 @@ export class CourseBuilderService {
           where: { id: chapter.id },
           data: { contentHash: snapshot.hash, vectorizedAt: now },
         });
-        vectorizedCount++;
+        analyzedCount++;
         chars += snapshot.text.length;
       }
       const totalTokens = Math.ceil(chars / 4),
         points = totalTokens / 10000;
-      if (vectorizedCount)
+      if (analyzedCount)
         await db.aiUsageLog.create({
           data: {
             courseId: id,
             userId,
             feature: 'VECTORIZE',
-            model: 'local-chunker-v1',
+            model: 'local-content-snapshot-v1',
             promptTokens: totalTokens,
             totalTokens,
             points,
           },
         });
-      return { vectorizedCount, totalTokens, points };
+      return { analyzedCount, estimatedTokens: totalTokens, estimatedPoints: points };
     });
   }
   async usage(id: string) {

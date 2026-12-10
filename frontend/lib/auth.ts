@@ -4,6 +4,24 @@ import axios from "axios";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:3001";
 
+function profileName(user: { firstName?: string; lastName?: string; username: string }) {
+  return [user.firstName, user.lastName].filter(Boolean).join(" ") || user.username;
+}
+
+export function getNextAuthSecret() {
+  const secret = process.env.NEXTAUTH_SECRET?.trim();
+  if (
+    process.env.NODE_ENV === "production" &&
+    (!secret ||
+      Buffer.byteLength(secret) < 32 ||
+      secret === "your-secret-here-replace-in-production" ||
+      secret === "replace-with-your-own-random-secret")
+  ) {
+    throw new Error("NEXTAUTH_SECRET must be a unique random secret of at least 32 bytes in production");
+  }
+  return secret || undefined;
+}
+
 export const authOptions: AuthOptions = {
   providers: [
     CredentialsProvider({
@@ -30,7 +48,7 @@ export const authOptions: AuthOptions = {
             return {
               id: data.user.id.toString(),
               email: data.user.email,
-              name: data.user.username,
+              name: profileName(data.user),
               role: data.user.role,
               accessToken: data.access_token,
             };
@@ -59,7 +77,7 @@ export const authOptions: AuthOptions = {
     }),
   ],
   callbacks: {
-    async jwt({ token, user }) {
+    async jwt({ token, user, trigger }) {
       // Initial sign in
       if (user) {
         token.id = user.id;
@@ -67,6 +85,17 @@ export const authOptions: AuthOptions = {
         token.name = user.name;
         token.role = user.role;
         token.accessToken = user.accessToken;
+      }
+      if (trigger === "update" && typeof token.accessToken === "string") {
+        try {
+          const { data } = await axios.get(`${API_URL}/users/profile`, {
+            headers: { Authorization: `Bearer ${token.accessToken}` },
+            timeout: 10_000,
+          });
+          token.name = profileName(data);
+        } catch {
+          // Keep the current session if its display name cannot be refreshed.
+        }
       }
       return token;
     },
@@ -89,7 +118,5 @@ export const authOptions: AuthOptions = {
     strategy: "jwt",
     maxAge: 30 * 24 * 60 * 60, // 30 days
   },
-  secret:
-    process.env.NEXTAUTH_SECRET || "your-secret-here-replace-in-production",
   debug: process.env.NODE_ENV === "development",
 };

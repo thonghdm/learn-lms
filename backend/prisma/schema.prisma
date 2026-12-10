@@ -47,6 +47,7 @@ model User {
   reviewedEnrollmentRequests EnrollmentRequest[] @relation("ReviewedEnrollments")
   aiUsageLogs AiUsageLog[]
   assessmentAttemptGrants AssessmentAttemptGrant[]
+  assessmentTimers AssessmentTimer[]
   grantedAssessmentAttempts AssessmentAttemptGrant[] @relation("AssessmentGrantActor")
   courseReviews CourseReview[]
   courseSurveyResponses CourseSurveyResponse[]
@@ -845,6 +846,7 @@ model Assessment {
   assignments AssessmentAssignment[]
   attempts AssessmentAttempt[]
   attemptGrants AssessmentAttemptGrant[]
+  timers AssessmentTimer[]
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
   @@index([status, createdAt])
@@ -903,6 +905,20 @@ model AssessmentAttempt {
   passed Boolean
   submittedAt DateTime @default(now())
   @@index([assessmentId, userId])
+}
+
+model AssessmentTimer {
+  assessmentId String
+  userId String
+  assessment Assessment @relation(fields: [assessmentId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  sessionId String?
+  startedAt DateTime?
+  expiresAt DateTime?
+  expiredCount Int @default(0)
+
+  @@id([assessmentId, userId])
+  @@index([userId])
 }
 
 model AssessmentAttemptGrant {
