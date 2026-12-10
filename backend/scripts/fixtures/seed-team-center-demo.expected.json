@@ -1,0 +1,1120 @@
+{
+  "anchor": "2026-12-10T05:00:00.000Z",
+  "definitions": {
+    "eligible": "Nhân viên active, membership default-academic active, thuộc cây active quan sát được.",
+    "deadlines": "Đến hạn trước anchor và chưa hoàn thành. Không cộng trùng người trong các gốc quản lý lồng nhau.",
+    "feedback": "Gộp đánh giá và khảo sát theo người/khóa, ưu tiên điểm SCALE. Lượt xem lặp mặc định từ hai lượt mỗi bài."
+  },
+  "totals": {
+    "accounts": 501,
+    "employees": 500,
+    "orgUnits": 31
+  },
+  "courses": [
+    {
+      "id": "a083b406-65e4-4eba-a109-89fc044663b2",
+      "code": "SEED-ONLINE",
+      "title": "An toàn thông tin tại nơi làm việc"
+    },
+    {
+      "id": "9a5056eb-f655-49a9-a79d-5bbf7857872c",
+      "code": "SEED-OFFLINE",
+      "title": "Sơ cứu trực tiếp"
+    },
+    {
+      "id": "59a477b9-a5d0-4970-a38f-0b670b2f54a1",
+      "code": "SEED-PRACTICE",
+      "title": "Ôn tập và thi cuối khóa"
+    }
+  ],
+  "roles": {
+    "admin": {
+      "email": "admin@seed.test",
+      "access": "Console quản trị khóa học, chứng chỉ và điểm danh",
+      "roots": [],
+      "unitCount": 0,
+      "units": {
+        "distinctEmployees": 0,
+        "totalEnrollments": 0,
+        "completedEnrollments": 0,
+        "overdueEnrollments": 0,
+        "completionRate": 0,
+        "averageProgress": 0
+      },
+      "onlineUnits": {
+        "distinctEmployees": 0,
+        "totalEnrollments": 0,
+        "completedEnrollments": 0,
+        "overdueEnrollments": 0,
+        "completionRate": 0,
+        "averageProgress": 0
+      },
+      "directRows": [],
+      "repeatViews": {
+        "total": 0,
+        "totalViews": 0
+      },
+      "satisfaction": {
+        "totalResponses": 0,
+        "averageRating": 0,
+        "npsScore": 0
+      },
+      "certificates": {
+        "PENDING": 0,
+        "APPROVED": 0,
+        "REJECTED": 0
+      },
+      "sessions": []
+    },
+    "hq.manager": {
+      "email": "hq.manager@seed.test",
+      "access": "Báo cáo và chứng chỉ toàn cây đang hoạt động",
+      "roots": [
+        "SEED-HQ"
+      ],
+      "unitCount": 27,
+      "units": {
+        "distinctEmployees": 458,
+        "totalEnrollments": 453,
+        "completedEnrollments": 162,
+        "overdueEnrollments": 286,
+        "completionRate": 36,
+        "averageProgress": 49
+      },
+      "onlineUnits": {
+        "distinctEmployees": 458,
+        "totalEnrollments": 445,
+        "completedEnrollments": 159,
+        "overdueEnrollments": 286,
+        "completionRate": 36,
+        "averageProgress": 49
+      },
+      "directRows": [
+        {
+          "unitId": "9a988eff-e83c-4762-af6d-54e7e92af191",
+          "code": "SEED-HQ",
+          "counts": {
+            "distinctEmployees": 14,
+            "totalEnrollments": 13,
+            "completedEnrollments": 7,
+            "overdueEnrollments": 6,
+            "completionRate": 54,
+            "averageProgress": 65
+          }
+        },
+        {
+          "unitId": "5db0c013-a085-4036-aa03-be797219af24",
+          "code": "SEED-B1",
+          "counts": {
+            "distinctEmployees": 12,
+            "totalEnrollments": 12,
+            "completedEnrollments": 5,
+            "overdueEnrollments": 7,
+            "completionRate": 42,
+            "averageProgress": 63
+          }
+        },
+        {
+          "unitId": "235c6b37-4675-44ac-a211-8e63dce3d3a6",
+          "code": "SEED-B1-A1",
+          "counts": {
+            "distinctEmployees": 9,
+            "totalEnrollments": 8,
+            "completedEnrollments": 2,
+            "overdueEnrollments": 6,
+            "completionRate": 25,
+            "averageProgress": 38
+          }
+        },
+        {
+          "unitId": "3aa6a9b8-a349-4ede-aed8-bbf1ca2fd118",
+          "code": "SEED-B1-A2",
+          "counts": {
+            "distinctEmployees": 10,
+            "totalEnrollments": 10,
+            "completedEnrollments": 5,
+            "overdueEnrollments": 5,
+            "completionRate": 50,
+            "averageProgress": 70
+          }
+        },
+        {
+          "unitId": "44c83aa2-4fac-409e-af22-b57033cd53f3",
+          "code": "SEED-B1-A3",
+          "counts": {
+            "distinctEmployees": 4,
+            "totalEnrollments": 4,
+            "completedEnrollments": 0,
+            "overdueEnrollments": 4,
+            "completionRate": 0,
+            "averageProgress": 13
+          }
+        },
+        {
+          "unitId": "51edb2b0-e87b-4407-a1f2-43502f54bdb2",
+          "code": "SEED-B2",
+          "counts": {
+            "distinctEmployees": 14,
+            "totalEnrollments": 14,
+            "completedEnrollments": 5,
+            "overdueEnrollments": 9,
+            "completionRate": 36,
+            "averageProgress": 46
+          }
+        },
+        {
+          "unitId": "fcb58fd6-4033-4d56-a7c5-594327832208",
+          "code": "SEED-B2-A1",
+          "counts": {
+            "distinctEmployees": 14,
+            "totalEnrollments": 13,
+            "completedEnrollments": 3,
+            "overdueEnrollments": 10,
+            "completionRate": 23,
+            "averageProgress": 42
+          }
+        },
+        {
+          "unitId": "c46ea467-b659-44f7-a413-efe5e62f2476",
+          "code": "SEED-B2-A2",
+          "counts": {
+            "distinctEmployees": 12,
+            "totalEnrollments": 12,
+            "completedEnrollments": 5,
+            "overdueEnrollments": 7,
+            "completionRate": 42,
+            "averageProgress": 54
+          }
+        },
+        {
+          "unitId": "58c65a17-f943-4f66-a3e0-6c9d25faa092",
+          "code": "SEED-B3",
+          "counts": {
+            "distinctEmployees": 12,
+            "totalEnrollments": 12,
+            "completedEnrollments": 4,
+            "overdueEnrollments": 8,
+            "completionRate": 33,
+            "averageProgress": 50
+          }
+        },
+        {
+          "unitId": "09aa31cc-b266-4ea3-a252-6134753c19e3",
+          "code": "SEED-B3-A1",
+          "counts": {
+            "distinctEmployees": 7,
+            "totalEnrollments": 7,
+            "completedEnrollments": 4,
+            "overdueEnrollments": 3,
+            "completionRate": 57,
+            "averageProgress": 64
+          }
+        },
+        {
+          "unitId": "63896944-7c5e-4d3c-ad36-cb28d9346f06",
+          "code": "SEED-B3-A2",
+          "counts": {
+            "distinctEmployees": 14,
+            "totalEnrollments": 14,
+            "completedEnrollments": 6,
+            "overdueEnrollments": 8,
+            "completionRate": 43,
+            "averageProgress": 61
+          }
+        },
+        {
+          "unitId": "3cb734de-f688-4e22-a7c2-61465fbd7990",
+          "code": "SEED-B3-A3",
+          "counts": {
+            "distinctEmployees": 8,
+            "totalEnrollments": 8,
+            "completedEnrollments": 0,
+            "overdueEnrollments": 8,
+            "completionRate": 0,
+            "averageProgress": 31
+          }
+        }
+      ],
+      "repeatViews": {
+        "total": 584,
+        "totalViews": 2026
+      },
+      "satisfaction": {
+        "totalResponses": 42,
+        "averageRating": 3.29,
+        "npsScore": -50
+      },
+      "certificates": {
+        "PENDING": 32,
+        "APPROVED": 27,
+        "REJECTED": 24
+      },
+      "sessions": []
+    },
+    "b1.manager": {
+      "email": "b1.manager@seed.test",
+      "access": "Hai gốc lồng nhau B1 và B1-A1, có chứng chỉ của chính mình",
+      "roots": [
+        "SEED-B1",
+        "SEED-B1-A1"
+      ],
+      "unitCount": 10,
+      "units": {
+        "distinctEmployees": 251,
+        "totalEnrollments": 247,
+        "completedEnrollments": 90,
+        "overdueEnrollments": 154,
+        "completionRate": 36,
+        "averageProgress": 49
+      },
+      "onlineUnits": {
+        "distinctEmployees": 251,
+        "totalEnrollments": 243,
+        "completedEnrollments": 89,
+        "overdueEnrollments": 154,
+        "completionRate": 37,
+        "averageProgress": 50
+      },
+      "directRows": [
+        {
+          "unitId": "5db0c013-a085-4036-aa03-be797219af24",
+          "code": "SEED-B1",
+          "counts": {
+            "distinctEmployees": 12,
+            "totalEnrollments": 12,
+            "completedEnrollments": 5,
+            "overdueEnrollments": 7,
+            "completionRate": 42,
+            "averageProgress": 63
+          }
+        },
+        {
+          "unitId": "235c6b37-4675-44ac-a211-8e63dce3d3a6",
+          "code": "SEED-B1-A1",
+          "counts": {
+            "distinctEmployees": 9,
+            "totalEnrollments": 8,
+            "completedEnrollments": 2,
+            "overdueEnrollments": 6,
+            "completionRate": 25,
+            "averageProgress": 38
+          }
+        },
+        {
+          "unitId": "3aa6a9b8-a349-4ede-aed8-bbf1ca2fd118",
+          "code": "SEED-B1-A2",
+          "counts": {
+            "distinctEmployees": 10,
+            "totalEnrollments": 10,
+            "completedEnrollments": 5,
+            "overdueEnrollments": 5,
+            "completionRate": 50,
+            "averageProgress": 70
+          }
+        },
+        {
+          "unitId": "44c83aa2-4fac-409e-af22-b57033cd53f3",
+          "code": "SEED-B1-A3",
+          "counts": {
+            "distinctEmployees": 4,
+            "totalEnrollments": 4,
+            "completedEnrollments": 0,
+            "overdueEnrollments": 4,
+            "completionRate": 0,
+            "averageProgress": 13
+          }
+        }
+      ],
+      "repeatViews": {
+        "total": 319,
+        "totalViews": 1109
+      },
+      "satisfaction": {
+        "totalResponses": 29,
+        "averageRating": 3.24,
+        "npsScore": -59
+      },
+      "certificates": {
+        "PENDING": 18,
+        "APPROVED": 14,
+        "REJECTED": 19
+      },
+      "sessions": []
+    },
+    "b2.manager": {
+      "email": "b2.manager@seed.test",
+      "access": "Nhánh B2, có nhân viên đang chuyển đến",
+      "roots": [
+        "SEED-B2"
+      ],
+      "unitCount": 7,
+      "units": {
+        "distinctEmployees": 100,
+        "totalEnrollments": 100,
+        "completedEnrollments": 36,
+        "overdueEnrollments": 62,
+        "completionRate": 36,
+        "averageProgress": 48
+      },
+      "onlineUnits": {
+        "distinctEmployees": 100,
+        "totalEnrollments": 96,
+        "completedEnrollments": 34,
+        "overdueEnrollments": 62,
+        "completionRate": 35,
+        "averageProgress": 48
+      },
+      "directRows": [
+        {
+          "unitId": "51edb2b0-e87b-4407-a1f2-43502f54bdb2",
+          "code": "SEED-B2",
+          "counts": {
+            "distinctEmployees": 14,
+            "totalEnrollments": 14,
+            "completedEnrollments": 5,
+            "overdueEnrollments": 9,
+            "completionRate": 36,
+            "averageProgress": 46
+          }
+        },
+        {
+          "unitId": "fcb58fd6-4033-4d56-a7c5-594327832208",
+          "code": "SEED-B2-A1",
+          "counts": {
+            "distinctEmployees": 14,
+            "totalEnrollments": 13,
+            "completedEnrollments": 3,
+            "overdueEnrollments": 10,
+            "completionRate": 23,
+            "averageProgress": 42
+          }
+        },
+        {
+          "unitId": "c46ea467-b659-44f7-a413-efe5e62f2476",
+          "code": "SEED-B2-A2",
+          "counts": {
+            "distinctEmployees": 12,
+            "totalEnrollments": 12,
+            "completedEnrollments": 5,
+            "overdueEnrollments": 7,
+            "completionRate": 42,
+            "averageProgress": 54
+          }
+        }
+      ],
+      "repeatViews": {
+        "total": 124,
+        "totalViews": 433
+      },
+      "satisfaction": {
+        "totalResponses": 8,
+        "averageRating": 3.57,
+        "npsScore": -25
+      },
+      "certificates": {
+        "PENDING": 8,
+        "APPROVED": 8,
+        "REJECTED": 2
+      },
+      "sessions": []
+    },
+    "b3.manager": {
+      "email": "b3.manager@seed.test",
+      "access": "Nhánh B3, ngoài phạm vi B1 và B2",
+      "roots": [
+        "SEED-B3"
+      ],
+      "unitCount": 9,
+      "units": {
+        "distinctEmployees": 93,
+        "totalEnrollments": 93,
+        "completedEnrollments": 29,
+        "overdueEnrollments": 64,
+        "completionRate": 31,
+        "averageProgress": 48
+      },
+      "onlineUnits": {
+        "distinctEmployees": 93,
+        "totalEnrollments": 93,
+        "completedEnrollments": 29,
+        "overdueEnrollments": 64,
+        "completionRate": 31,
+        "averageProgress": 48
+      },
+      "directRows": [
+        {
+          "unitId": "58c65a17-f943-4f66-a3e0-6c9d25faa092",
+          "code": "SEED-B3",
+          "counts": {
+            "distinctEmployees": 12,
+            "totalEnrollments": 12,
+            "completedEnrollments": 4,
+            "overdueEnrollments": 8,
+            "completionRate": 33,
+            "averageProgress": 50
+          }
+        },
+        {
+          "unitId": "09aa31cc-b266-4ea3-a252-6134753c19e3",
+          "code": "SEED-B3-A1",
+          "counts": {
+            "distinctEmployees": 7,
+            "totalEnrollments": 7,
+            "completedEnrollments": 4,
+            "overdueEnrollments": 3,
+            "completionRate": 57,
+            "averageProgress": 64
+          }
+        },
+        {
+          "unitId": "63896944-7c5e-4d3c-ad36-cb28d9346f06",
+          "code": "SEED-B3-A2",
+          "counts": {
+            "distinctEmployees": 14,
+            "totalEnrollments": 14,
+            "completedEnrollments": 6,
+            "overdueEnrollments": 8,
+            "completionRate": 43,
+            "averageProgress": 61
+          }
+        },
+        {
+          "unitId": "3cb734de-f688-4e22-a7c2-61465fbd7990",
+          "code": "SEED-B3-A3",
+          "counts": {
+            "distinctEmployees": 8,
+            "totalEnrollments": 8,
+            "completedEnrollments": 0,
+            "overdueEnrollments": 8,
+            "completionRate": 0,
+            "averageProgress": 31
+          }
+        }
+      ],
+      "repeatViews": {
+        "total": 119,
+        "totalViews": 407
+      },
+      "satisfaction": {
+        "totalResponses": 5,
+        "averageRating": 3,
+        "npsScore": -40
+      },
+      "certificates": {
+        "PENDING": 5,
+        "APPROVED": 4,
+        "REJECTED": 3
+      },
+      "sessions": []
+    },
+    "leaf.manager": {
+      "email": "leaf.manager@seed.test",
+      "access": "Một đơn vị lá B1-A1-L1",
+      "roots": [
+        "SEED-B1-A1-L1"
+      ],
+      "unitCount": 1,
+      "units": {
+        "distinctEmployees": 124,
+        "totalEnrollments": 122,
+        "completedEnrollments": 47,
+        "overdueEnrollments": 72,
+        "completionRate": 39,
+        "averageProgress": 50
+      },
+      "onlineUnits": {
+        "distinctEmployees": 124,
+        "totalEnrollments": 118,
+        "completedEnrollments": 46,
+        "overdueEnrollments": 72,
+        "completionRate": 39,
+        "averageProgress": 51
+      },
+      "directRows": [],
+      "repeatViews": {
+        "total": 152,
+        "totalViews": 528
+      },
+      "satisfaction": {
+        "totalResponses": 13,
+        "averageRating": 3.3,
+        "npsScore": -54
+      },
+      "certificates": {
+        "PENDING": 9,
+        "APPROVED": 9,
+        "REJECTED": 10
+      },
+      "sessions": []
+    },
+    "multi.manager": {
+      "email": "multi.manager@seed.test",
+      "access": "Hai nhánh rời nhau B1-A2 và B3-A1",
+      "roots": [
+        "SEED-B1-A2",
+        "SEED-B3-A1"
+      ],
+      "unitCount": 6,
+      "units": {
+        "distinctEmployees": 110,
+        "totalEnrollments": 110,
+        "completedEnrollments": 39,
+        "overdueEnrollments": 71,
+        "completionRate": 35,
+        "averageProgress": 49
+      },
+      "onlineUnits": {
+        "distinctEmployees": 110,
+        "totalEnrollments": 110,
+        "completedEnrollments": 39,
+        "overdueEnrollments": 71,
+        "completionRate": 35,
+        "averageProgress": 49
+      },
+      "directRows": [
+        {
+          "unitId": "3aa6a9b8-a349-4ede-aed8-bbf1ca2fd118",
+          "code": "SEED-B1-A2",
+          "counts": {
+            "distinctEmployees": 10,
+            "totalEnrollments": 10,
+            "completedEnrollments": 5,
+            "overdueEnrollments": 5,
+            "completionRate": 50,
+            "averageProgress": 70
+          }
+        },
+        {
+          "unitId": "09aa31cc-b266-4ea3-a252-6134753c19e3",
+          "code": "SEED-B3-A1",
+          "counts": {
+            "distinctEmployees": 7,
+            "totalEnrollments": 7,
+            "completedEnrollments": 4,
+            "overdueEnrollments": 3,
+            "completionRate": 57,
+            "averageProgress": 64
+          }
+        }
+      ],
+      "repeatViews": {
+        "total": 139,
+        "totalViews": 481
+      },
+      "satisfaction": {
+        "totalResponses": 14,
+        "averageRating": 2.9,
+        "npsScore": -71
+      },
+      "certificates": {
+        "PENDING": 7,
+        "APPROVED": 4,
+        "REJECTED": 4
+      },
+      "sessions": []
+    },
+    "proctor1": {
+      "email": "proctor1@seed.test",
+      "access": "Buổi chưa mở, đang vào, đã kết thúc và quá giờ",
+      "roots": [],
+      "unitCount": 0,
+      "units": {
+        "distinctEmployees": 0,
+        "totalEnrollments": 0,
+        "completedEnrollments": 0,
+        "overdueEnrollments": 0,
+        "completionRate": 0,
+        "averageProgress": 0
+      },
+      "onlineUnits": {
+        "distinctEmployees": 0,
+        "totalEnrollments": 0,
+        "completedEnrollments": 0,
+        "overdueEnrollments": 0,
+        "completionRate": 0,
+        "averageProgress": 0
+      },
+      "directRows": [],
+      "repeatViews": {
+        "total": 0,
+        "totalViews": 0
+      },
+      "satisfaction": {
+        "totalResponses": 0,
+        "averageRating": 0,
+        "npsScore": 0
+      },
+      "certificates": {
+        "PENDING": 0,
+        "APPROVED": 0,
+        "REJECTED": 0
+      },
+      "sessions": [
+        "d11a8e84-46d0-441a-a240-abbfca2a902d",
+        "c471b04d-3f8b-46ea-aafe-c24c8a29c336",
+        "d8d0ecdb-eda3-4d0f-a123-9da47d14576c",
+        "15df1682-e1a0-4032-a44c-c43eddc1713e"
+      ]
+    },
+    "proctor2": {
+      "email": "proctor2@seed.test",
+      "access": "Buổi đang ra và ca không cần chữ ký",
+      "roots": [],
+      "unitCount": 0,
+      "units": {
+        "distinctEmployees": 0,
+        "totalEnrollments": 0,
+        "completedEnrollments": 0,
+        "overdueEnrollments": 0,
+        "completionRate": 0,
+        "averageProgress": 0
+      },
+      "onlineUnits": {
+        "distinctEmployees": 0,
+        "totalEnrollments": 0,
+        "completedEnrollments": 0,
+        "overdueEnrollments": 0,
+        "completionRate": 0,
+        "averageProgress": 0
+      },
+      "directRows": [],
+      "repeatViews": {
+        "total": 0,
+        "totalViews": 0
+      },
+      "satisfaction": {
+        "totalResponses": 0,
+        "averageRating": 0,
+        "npsScore": 0
+      },
+      "certificates": {
+        "PENDING": 0,
+        "APPROVED": 0,
+        "REJECTED": 0
+      },
+      "sessions": [
+        "8019d354-68e5-4b3b-a2ea-ce6f94cb24eb",
+        "a5684ead-25d6-4334-aa70-d4d99f2d5ddc"
+      ]
+    },
+    "plain.employee": {
+      "email": "plain.employee@seed.test",
+      "access": "Tài khoản học viên thông thường, không có quyền Team Center",
+      "roots": [],
+      "unitCount": 0,
+      "units": {
+        "distinctEmployees": 0,
+        "totalEnrollments": 0,
+        "completedEnrollments": 0,
+        "overdueEnrollments": 0,
+        "completionRate": 0,
+        "averageProgress": 0
+      },
+      "onlineUnits": {
+        "distinctEmployees": 0,
+        "totalEnrollments": 0,
+        "completedEnrollments": 0,
+        "overdueEnrollments": 0,
+        "completionRate": 0,
+        "averageProgress": 0
+      },
+      "directRows": [],
+      "repeatViews": {
+        "total": 0,
+        "totalViews": 0
+      },
+      "satisfaction": {
+        "totalResponses": 0,
+        "averageRating": 0,
+        "npsScore": 0
+      },
+      "certificates": {
+        "PENDING": 0,
+        "APPROVED": 0,
+        "REJECTED": 0
+      },
+      "sessions": []
+    },
+    "learner.one": {
+      "email": "learner.one@seed.test",
+      "access": "Đăng ký buổi đang vào, đã có lượt thi bổ sung",
+      "roots": [],
+      "unitCount": 0,
+      "units": {
+        "distinctEmployees": 0,
+        "totalEnrollments": 0,
+        "completedEnrollments": 0,
+        "overdueEnrollments": 0,
+        "completionRate": 0,
+        "averageProgress": 0
+      },
+      "onlineUnits": {
+        "distinctEmployees": 0,
+        "totalEnrollments": 0,
+        "completedEnrollments": 0,
+        "overdueEnrollments": 0,
+        "completionRate": 0,
+        "averageProgress": 0
+      },
+      "directRows": [],
+      "repeatViews": {
+        "total": 0,
+        "totalViews": 0
+      },
+      "satisfaction": {
+        "totalResponses": 0,
+        "averageRating": 0,
+        "npsScore": 0
+      },
+      "certificates": {
+        "PENDING": 0,
+        "APPROVED": 0,
+        "REJECTED": 0
+      },
+      "sessions": []
+    },
+    "learner.two": {
+      "email": "learner.two@seed.test",
+      "access": "Đã vào, có chữ ký, chưa ra, còn lượt bổ sung",
+      "roots": [],
+      "unitCount": 0,
+      "units": {
+        "distinctEmployees": 0,
+        "totalEnrollments": 0,
+        "completedEnrollments": 0,
+        "overdueEnrollments": 0,
+        "completionRate": 0,
+        "averageProgress": 0
+      },
+      "onlineUnits": {
+        "distinctEmployees": 0,
+        "totalEnrollments": 0,
+        "completedEnrollments": 0,
+        "overdueEnrollments": 0,
+        "completionRate": 0,
+        "averageProgress": 0
+      },
+      "directRows": [],
+      "repeatViews": {
+        "total": 0,
+        "totalViews": 0
+      },
+      "satisfaction": {
+        "totalResponses": 0,
+        "averageRating": 0,
+        "npsScore": 0
+      },
+      "certificates": {
+        "PENDING": 0,
+        "APPROVED": 0,
+        "REJECTED": 0
+      },
+      "sessions": []
+    },
+    "learner.locked": {
+      "email": "learner.locked@seed.test",
+      "access": "Đã dùng hết lượt thi",
+      "roots": [],
+      "unitCount": 0,
+      "units": {
+        "distinctEmployees": 0,
+        "totalEnrollments": 0,
+        "completedEnrollments": 0,
+        "overdueEnrollments": 0,
+        "completionRate": 0,
+        "averageProgress": 0
+      },
+      "onlineUnits": {
+        "distinctEmployees": 0,
+        "totalEnrollments": 0,
+        "completedEnrollments": 0,
+        "overdueEnrollments": 0,
+        "completionRate": 0,
+        "averageProgress": 0
+      },
+      "directRows": [],
+      "repeatViews": {
+        "total": 0,
+        "totalViews": 0
+      },
+      "satisfaction": {
+        "totalResponses": 0,
+        "averageRating": 0,
+        "npsScore": 0
+      },
+      "certificates": {
+        "PENDING": 0,
+        "APPROVED": 0,
+        "REJECTED": 0
+      },
+      "sessions": []
+    },
+    "learner.transfer": {
+      "email": "learner.transfer@seed.test",
+      "access": "Đang chuyển từ B1 sang B2",
+      "roots": [],
+      "unitCount": 0,
+      "units": {
+        "distinctEmployees": 0,
+        "totalEnrollments": 0,
+        "completedEnrollments": 0,
+        "overdueEnrollments": 0,
+        "completionRate": 0,
+        "averageProgress": 0
+      },
+      "onlineUnits": {
+        "distinctEmployees": 0,
+        "totalEnrollments": 0,
+        "completedEnrollments": 0,
+        "overdueEnrollments": 0,
+        "completionRate": 0,
+        "averageProgress": 0
+      },
+      "directRows": [],
+      "repeatViews": {
+        "total": 0,
+        "totalViews": 0
+      },
+      "satisfaction": {
+        "totalResponses": 0,
+        "averageRating": 0,
+        "npsScore": 0
+      },
+      "certificates": {
+        "PENDING": 0,
+        "APPROVED": 0,
+        "REJECTED": 0
+      },
+      "sessions": []
+    },
+    "learner.inactive": {
+      "email": "learner.inactive@seed.test",
+      "access": "Tài khoản ngừng hoạt động",
+      "roots": [],
+      "unitCount": 0,
+      "units": {
+        "distinctEmployees": 0,
+        "totalEnrollments": 0,
+        "completedEnrollments": 0,
+        "overdueEnrollments": 0,
+        "completionRate": 0,
+        "averageProgress": 0
+      },
+      "onlineUnits": {
+        "distinctEmployees": 0,
+        "totalEnrollments": 0,
+        "completedEnrollments": 0,
+        "overdueEnrollments": 0,
+        "completionRate": 0,
+        "averageProgress": 0
+      },
+      "directRows": [],
+      "repeatViews": {
+        "total": 0,
+        "totalViews": 0
+      },
+      "satisfaction": {
+        "totalResponses": 0,
+        "averageRating": 0,
+        "npsScore": 0
+      },
+      "certificates": {
+        "PENDING": 0,
+        "APPROVED": 0,
+        "REJECTED": 0
+      },
+      "sessions": []
+    }
+  },
+  "transfer": {
+    "createdAt": "2026-11-10T05:00:00.000Z",
+    "updatedAt": "2026-11-10T05:00:00.000Z",
+    "id": "d066da0f-dad8-460c-a7fa-eea6f1eb9e21",
+    "userId": "7c6a8996-bcc8-4ab2-a169-bb6a0fcf76e4",
+    "fromOrgUnitId": "21d99b99-a99d-400a-a11c-9074f058668d",
+    "toOrgUnitId": "87d8951f-64ec-443b-a692-59929c50c608",
+    "status": "ACTIVE",
+    "startDate": "2026-12-08T05:00:00.000Z",
+    "endDate": null,
+    "createdById": "a7eb9055-3347-4e31-aa81-2baf02de9020"
+  },
+  "attendance": [
+    {
+      "id": "d11a8e84-46d0-441a-a240-abbfca2a902d",
+      "title": "Chưa mở",
+      "status": "SCHEDULED",
+      "startsAt": "2026-12-11T05:00:00.000Z",
+      "endsAt": "2026-12-11T08:00:00.000Z",
+      "proctorId": "d7d60972-2b50-4854-a1be-43a5727f38d9",
+      "proctorSigned": false,
+      "records": [
+        {
+          "learner": "learner.locked",
+          "userId": "5a309cc5-1e58-43ef-a6b4-77e270f9916b",
+          "status": "REGISTERED",
+          "signed": false,
+          "checkInMethod": null,
+          "checkOutMethod": null
+        }
+      ]
+    },
+    {
+      "id": "c471b04d-3f8b-46ea-aafe-c24c8a29c336",
+      "title": "Đang điểm danh vào",
+      "status": "CHECK_IN_OPEN",
+      "startsAt": "2026-12-10T03:00:00.000Z",
+      "endsAt": "2026-12-10T09:00:00.000Z",
+      "proctorId": "d7d60972-2b50-4854-a1be-43a5727f38d9",
+      "proctorSigned": false,
+      "records": [
+        {
+          "learner": "learner.one",
+          "userId": "12dd505e-916a-40c9-acee-9eb69afe78bc",
+          "status": "REGISTERED",
+          "signed": false,
+          "checkInMethod": null,
+          "checkOutMethod": null
+        },
+        {
+          "learner": "learner.two",
+          "userId": "0e3fbbce-7e72-4dcf-a79e-9fb438ad5071",
+          "status": "CHECKED_IN",
+          "signed": true,
+          "checkInMethod": "QR",
+          "checkOutMethod": null
+        }
+      ]
+    },
+    {
+      "id": "8019d354-68e5-4b3b-a2ea-ce6f94cb24eb",
+      "title": "Đang điểm danh ra",
+      "status": "CHECK_OUT_OPEN",
+      "startsAt": "2026-12-10T02:00:00.000Z",
+      "endsAt": "2026-12-10T08:00:00.000Z",
+      "proctorId": "8262b9d0-d25b-4278-a5c9-bc9cb9c827ca",
+      "proctorSigned": false,
+      "records": [
+        {
+          "learner": "learner.one",
+          "userId": "12dd505e-916a-40c9-acee-9eb69afe78bc",
+          "status": "CHECKED_IN",
+          "signed": true,
+          "checkInMethod": "QR",
+          "checkOutMethod": null
+        },
+        {
+          "learner": "learner.transfer",
+          "userId": "7c6a8996-bcc8-4ab2-a169-bb6a0fcf76e4",
+          "status": "CHECKED_OUT",
+          "signed": false,
+          "checkInMethod": "MANUAL",
+          "checkOutMethod": "MANUAL"
+        }
+      ]
+    },
+    {
+      "id": "d8d0ecdb-eda3-4d0f-a123-9da47d14576c",
+      "title": "Đã kết thúc",
+      "status": "CLOSED",
+      "startsAt": "2026-12-07T05:00:00.000Z",
+      "endsAt": "2026-12-07T08:00:00.000Z",
+      "proctorId": "d7d60972-2b50-4854-a1be-43a5727f38d9",
+      "proctorSigned": true,
+      "records": [
+        {
+          "learner": "learner.two",
+          "userId": "0e3fbbce-7e72-4dcf-a79e-9fb438ad5071",
+          "status": "CHECKED_OUT",
+          "signed": true,
+          "checkInMethod": "QR",
+          "checkOutMethod": "QR"
+        },
+        {
+          "learner": "learner.locked",
+          "userId": "5a309cc5-1e58-43ef-a6b4-77e270f9916b",
+          "status": "ABSENT",
+          "signed": false,
+          "checkInMethod": null,
+          "checkOutMethod": null
+        }
+      ]
+    },
+    {
+      "id": "15df1682-e1a0-4032-a44c-c43eddc1713e",
+      "title": "Quá giờ chưa đóng",
+      "status": "CHECK_IN_OPEN",
+      "startsAt": "2026-12-09T03:00:00.000Z",
+      "endsAt": "2026-12-09T06:00:00.000Z",
+      "proctorId": "d7d60972-2b50-4854-a1be-43a5727f38d9",
+      "proctorSigned": false,
+      "records": [
+        {
+          "learner": "learner.one",
+          "userId": "12dd505e-916a-40c9-acee-9eb69afe78bc",
+          "status": "CHECKED_IN",
+          "signed": true,
+          "checkInMethod": "QR",
+          "checkOutMethod": null
+        },
+        {
+          "learner": "learner.two",
+          "userId": "0e3fbbce-7e72-4dcf-a79e-9fb438ad5071",
+          "status": "REGISTERED",
+          "signed": false,
+          "checkInMethod": null,
+          "checkOutMethod": null
+        }
+      ]
+    },
+    {
+      "id": "a5684ead-25d6-4334-aa70-d4d99f2d5ddc",
+      "title": "Không cần ký",
+      "status": "CHECK_IN_OPEN",
+      "startsAt": "2026-12-10T04:00:00.000Z",
+      "endsAt": "2026-12-10T08:00:00.000Z",
+      "proctorId": "8262b9d0-d25b-4278-a5c9-bc9cb9c827ca",
+      "proctorSigned": false,
+      "records": [
+        {
+          "learner": "learner.locked",
+          "userId": "5a309cc5-1e58-43ef-a6b4-77e270f9916b",
+          "status": "CHECKED_IN",
+          "signed": false,
+          "checkInMethod": "MANUAL",
+          "checkOutMethod": null
+        }
+      ]
+    }
+  ],
+  "certificateCases": {
+    "b1.manager": "5494b91b-8fb2-47a4-ac39-e9de01012f47",
+    "learner.one": "f9f719c7-1bef-4979-aa81-b8e952a4afc9",
+    "learner.two": "1091d530-9f8f-4588-ade8-c8d656e667f2",
+    "learner.transfer": "5012a60b-f966-46b0-aa2b-4e5337380e27",
+    "learner.locked": "78395c01-d5a6-48bb-a4b6-3b72d0fa4bd9",
+    "learner.inactive": "1efbc440-d186-4a2d-ad9f-7493fc6b7340"
+  },
+  "assessment": {
+    "id": "7a975023-7349-4d0e-a145-5a9de6b0a985",
+    "attempts": [
+      {
+        "name": "learner.one",
+        "attempts": 2,
+        "granted": 2,
+        "remaining": 1
+      },
+      {
+        "name": "learner.two",
+        "attempts": 1,
+        "granted": 1,
+        "remaining": 1
+      },
+      {
+        "name": "learner.locked",
+        "attempts": 1,
+        "granted": 0,
+        "remaining": 0
+      }
+    ]
+  }
+}
