@@ -36,6 +36,7 @@ const ADMIN_COURSE_INCLUDE = {
   _count: {
     select: {
       lessons: true,
+      offlineSessions: true,
       enrollments: true,
       assignments: true,
       assignmentRules: true,

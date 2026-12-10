@@ -9,6 +9,8 @@ const require = createRequire(import.meta.url),
   root = fileURLToPath(new URL("..", import.meta.url)),
   base = "http://localhost:3120";
 const out = path.join(root, "test-results/offline-course-admin");
+const longOnlineTitle =
+  "Python for Everyday Automation (Copy) (Copy) (Copy) — Advanced Workflows for Business Operations";
 
 const course = {
   id: "course",
@@ -27,6 +29,7 @@ const course = {
   primaryLanguage: "vi",
   price: 0,
   trainingHours: null,
+  _count: { lessons: 0, offlineSessions: 1, enrollments: 24, assignments: 0 },
   updatedAt: "2026-12-10T00:00:00Z",
 };
 const session = {
@@ -201,8 +204,22 @@ async function run() {
         return route.fulfill({ json: { items: [], unreadCount: 0 } });
       if (p === "/admin/courses")
         return route.fulfill({
-          json: { items: [course], pagination: { total: 1 } },
+          json: {
+            items: [
+              course,
+              {
+                ...course,
+                id: "online",
+                title: longOnlineTitle,
+                deliveryMode: "ONLINE",
+                _count: { ...course._count, lessons: 5, offlineSessions: 0 },
+              },
+            ],
+            pagination: { page: 1, pageSize: 10, total: 2, totalPages: 1 },
+            counts: { all: 2, published: 2, draft: 0, archived: 0 },
+          },
         });
+      if (p === "/admin/users") return route.fulfill({ json: [] });
       if (p === "/admin/courses/course") {
         if (method === "PATCH") {
           saved.push(req.postDataJSON());
@@ -295,6 +312,72 @@ async function run() {
     const page = await context.newPage();
     page.setDefaultTimeout(12000);
     page.on("pageerror", (e) => errors.push(e.message));
+    await page.goto(base + "/admin/courses");
+    const table = page.getByRole("table");
+    await expect(
+      table.getByRole("columnheader", { name: "Loại khóa học" }),
+    ).toBeVisible();
+    await expect(
+      table.getByRole("columnheader", { name: "Lượt đăng ký" }),
+    ).toBeVisible();
+    await expect(
+      table.getByRole("columnheader", { name: /^(Phương thức tạo|Cập nhật)$/ }),
+    ).toHaveCount(0);
+    const offlineRow = table.getByRole("row").filter({ hasText: course.title });
+    const onlineRow = table
+      .getByRole("row")
+      .filter({ hasText: longOnlineTitle });
+    await expect(
+      offlineRow.getByRole("cell", { name: "Trực tiếp", exact: true }),
+    ).toBeVisible();
+    await expect(
+      onlineRow.getByRole("cell", { name: "Trực tuyến", exact: true }),
+    ).toBeVisible();
+    await expect(
+      offlineRow.getByRole("cell", { name: "24", exact: true }),
+    ).toBeVisible();
+    await expect(
+      offlineRow.getByRole("cell", { name: "1 buổi", exact: true }),
+    ).toBeVisible();
+    await expect(
+      onlineRow.getByRole("cell", { name: "5 chương", exact: true }),
+    ).toBeVisible();
+    await page.screenshot({ path: path.join(out, "course-list-desktop.png") });
+    const onlineTitle = onlineRow.getByRole("button", {
+      name: longOnlineTitle,
+      exact: true,
+    });
+    const checkTitleFits = async () => {
+      await expect(onlineTitle).toHaveJSProperty("title", longOnlineTitle);
+      assert.ok(
+        await onlineTitle.locator("span").evaluate((label) => {
+          const cell = label.closest("td");
+          return (
+            label.scrollWidth <= label.clientWidth &&
+            label.getBoundingClientRect().right <= cell.getBoundingClientRect().right &&
+            getComputedStyle(label).whiteSpace === "normal"
+          );
+        }),
+      );
+    };
+    await checkTitleFits();
+    await page.setViewportSize({ width: 390, height: 844 });
+    await checkTitleFits();
+    await expect(
+      offlineRow
+        .locator('[data-slot="badge"]:visible')
+        .filter({ hasText: /^Trực tiếp$/ }),
+    ).toBeVisible();
+    await expect(
+      offlineRow.getByText("24 học viên", { exact: true }),
+    ).toBeVisible();
+    await expect(
+      offlineRow
+        .getByText("Đã xuất bản", { exact: true })
+        .filter({ visible: true }),
+    ).toBeVisible();
+    await page.screenshot({ path: path.join(out, "course-list-mobile.png") });
+    await page.setViewportSize({ width: 1440, height: 1000 });
     await page.goto(base + "/admin/courses/course");
     await expect(
       page.getByRole("heading", { name: "Thông tin khóa học", exact: true }),
@@ -453,8 +536,14 @@ async function run() {
       path: path.join(out, "attendance-preview.png"),
       fullPage: true,
     });
-    await page.emulateMedia({media:"print"});
-    assert.deepEqual(await page.evaluate(()=>({scheme:getComputedStyle(document.documentElement).colorScheme,background:getComputedStyle(document.documentElement).backgroundColor})),{scheme:"light",background:"rgb(255, 255, 255)"});
+    await page.emulateMedia({ media: "print" });
+    assert.deepEqual(
+      await page.evaluate(() => ({
+        scheme: getComputedStyle(document.documentElement).colorScheme,
+        background: getComputedStyle(document.documentElement).backgroundColor,
+      })),
+      { scheme: "light", background: "rgb(255, 255, 255)" },
+    );
     await page.pdf({
       path: path.join(out, "attendance-sheet.pdf"),
       preferCSSPageSize: true,

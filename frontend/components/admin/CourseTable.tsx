@@ -2,15 +2,18 @@
 import { useState } from "react";
 import {
   Archive,
+  CalendarDays,
   CheckCircle2,
   Copy,
   Eye,
   FileEdit,
   List,
+  MonitorPlay,
   MoreVertical,
   Pencil,
   RotateCcw,
   Trash2,
+  UsersRound,
 } from "lucide-react";
 import {
   AlertDialog,
@@ -74,6 +77,22 @@ function formatCompactDate(iso: string): string {
   return `${y}/${m}/${day}`;
 }
 
+function CourseDeliveryBadge({ mode }: { mode: AdminCourseItem["deliveryMode"] }) {
+  const { t } = useLocale();
+  const delivery = mode ?? "ONLINE";
+  const isOffline = delivery === "OFFLINE";
+  const Icon = isOffline ? UsersRound : MonitorPlay;
+  return (
+    <Badge
+      variant={isOffline ? "info" : "outline"}
+      className="gap-1.5 px-2.5 py-1"
+    >
+      <Icon aria-hidden="true" />
+      {t.courseBuilder.delivery[delivery]}
+    </Badge>
+  );
+}
+
 export function CourseTable({
   courses,
   dict,
@@ -121,25 +140,25 @@ export function CourseTable({
               <TableHead className="whitespace-nowrap">
                 {dict.table.columns.course}
               </TableHead>
+              <TableHead className="hidden whitespace-nowrap sm:table-cell">
+                {dict.table.columns.deliveryMode}
+              </TableHead>
               <TableHead className="hidden whitespace-nowrap md:table-cell">
                 {b.tags}
               </TableHead>
               <TableHead className="hidden whitespace-nowrap sm:table-cell">
                 {dict.table.columns.content}
               </TableHead>
-              <TableHead className="hidden whitespace-nowrap lg:table-cell">
-                {b.creationMethod}
+              <TableHead className="hidden whitespace-nowrap text-right sm:table-cell">
+                {dict.table.columns.enrollments}
               </TableHead>
-              <TableHead className="whitespace-nowrap">
+              <TableHead className="hidden whitespace-nowrap sm:table-cell">
                 {dict.table.columns.status}
               </TableHead>
               <TableHead className="hidden whitespace-nowrap xl:table-cell">
                 {b.publishedAt}
               </TableHead>
-              <TableHead className="hidden whitespace-nowrap lg:table-cell">
-                {dict.table.columns.updatedAt}
-              </TableHead>
-              <TableHead className="sticky right-0 z-20 w-32 whitespace-nowrap border-l border-border/70 bg-muted text-right shadow-[-6px_0_12px_-6px_rgba(15,23,42,0.08)] dark:shadow-[-6px_0_12px_-6px_rgba(0,0,0,0.35)]">
+              <TableHead className="sticky right-0 z-20 whitespace-nowrap border-l border-border/70 bg-muted text-right shadow-[-6px_0_12px_-6px_rgba(15,23,42,0.08)] sm:w-32 dark:shadow-[-6px_0_12px_-6px_rgba(0,0,0,0.35)]">
                 <span className="sr-only">{dict.table.columns.actions}</span>
               </TableHead>
             </TableRow>
@@ -147,12 +166,13 @@ export function CourseTable({
           <TableBody className="[&_td]:border-b [&_td]:border-border/70 [&_tr:last-child_td]:border-b-0">
             {courses.map((course) => {
               const isRowBusy = busyCourseId === course.id;
-              const lessonsCount = course._count?.lessons ?? 0;
+              const chaptersCount = course._count?.lessons ?? 0;
+              const sessionsCount = course._count?.offlineSessions ?? 0;
+              const isOffline = course.deliveryMode === "OFFLINE";
               const learnersCount = course._count?.enrollments ?? 0;
               const tags = course.tags ?? [];
               const visibleTags = tags.slice(0, 2);
               const hiddenTags = tags.slice(2);
-              const isAi = course.creationMethod === "AI";
 
               return (
                 <TableRow
@@ -162,7 +182,7 @@ export function CourseTable({
                     isRowBusy && "opacity-65",
                   )}
                 >
-                  <TableCell className="min-w-52 max-w-xs py-3">
+                  <TableCell className="min-w-44 max-w-xs py-3">
                     <div className="flex min-w-0 items-center gap-3">
                       <button
                         type="button"
@@ -177,15 +197,32 @@ export function CourseTable({
                           size="sm"
                         />
                       </button>
-                      <button
-                        type="button"
-                        title={course.title}
-                        onClick={() => onView(course)}
-                        className="min-w-0 flex-1 truncate text-left text-sm font-medium text-foreground transition-colors hover:text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                      >
-                        {course.title}
-                      </button>
+                      <div className="min-w-0 flex-1 space-y-1.5">
+                        <button
+                          type="button"
+                          title={course.title}
+                          onClick={() => onView(course)}
+                          className="block w-full text-left text-sm font-medium whitespace-normal text-foreground transition-colors hover:text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                        >
+                          <span className="line-clamp-2 wrap-anywhere">
+                            {course.title}
+                          </span>
+                        </button>
+                        <div className="sm:hidden">
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <CourseDeliveryBadge mode={course.deliveryMode} />
+                            <CourseStatusBadge status={course.status} dict={dict} />
+                          </div>
+                          <p className="mt-1 text-xs text-muted-foreground">
+                            {dict.table.learnersCount(learnersCount)}
+                          </p>
+                        </div>
+                      </div>
                     </div>
+                  </TableCell>
+
+                  <TableCell className="hidden whitespace-nowrap py-3 sm:table-cell">
+                    <CourseDeliveryBadge mode={course.deliveryMode} />
                   </TableCell>
 
                   <TableCell className="hidden whitespace-nowrap py-3 md:table-cell">
@@ -223,31 +260,28 @@ export function CourseTable({
                     )}
                   </TableCell>
 
+                  <TableCell className="hidden whitespace-nowrap py-3 text-sm tabular-nums text-muted-foreground sm:table-cell">
+                    <div className="flex flex-col gap-1">
+                      {isOffline ? (
+                        <span className="inline-flex items-center gap-1.5">
+                          <CalendarDays aria-hidden="true" className="size-3.5 shrink-0" />
+                          {dict.table.sessionsCount(sessionsCount)}
+                        </span>
+                      ) : null}
+                      {!isOffline || chaptersCount > 0 ? (
+                        <span className="inline-flex items-center gap-1.5">
+                          <List aria-hidden="true" className="size-3.5 shrink-0" />
+                          {dict.table.chaptersCount(chaptersCount)}
+                        </span>
+                      ) : null}
+                    </div>
+                  </TableCell>
+
+                  <TableCell className="hidden whitespace-nowrap py-3 text-right text-sm font-medium tabular-nums sm:table-cell">
+                    {learnersCount.toLocaleString(locale)}
+                  </TableCell>
+
                   <TableCell className="hidden whitespace-nowrap py-3 sm:table-cell">
-                    <span
-                      className="inline-flex items-center gap-1.5 text-sm font-medium tabular-nums text-muted-foreground"
-                      title={`${dict.table.lessonsCount(lessonsCount)} · ${dict.table.learnersCount(learnersCount)}`}
-                    >
-                      <List aria-hidden="true" className="size-3.5 shrink-0" />
-                      {lessonsCount}
-                    </span>
-                  </TableCell>
-
-                  <TableCell className="hidden whitespace-nowrap py-3 lg:table-cell">
-                    <Badge
-                      variant="outline"
-                      className={cn(
-                        "whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-medium",
-                        isAi
-                          ? "border-primary/20 bg-primary/10 text-primary"
-                          : "border-transparent bg-muted text-muted-foreground",
-                      )}
-                    >
-                      {b.creation[course.creationMethod ?? "MANUAL"]}
-                    </Badge>
-                  </TableCell>
-
-                  <TableCell className="whitespace-nowrap py-3">
                     <CourseStatusBadge status={course.status} dict={dict} />
                   </TableCell>
 
@@ -257,17 +291,13 @@ export function CourseTable({
                       : "—"}
                   </TableCell>
 
-                  <TableCell className="hidden whitespace-nowrap py-3 text-sm tabular-nums text-muted-foreground lg:table-cell">
-                    {formatCompactDate(course.updatedAt)}
-                  </TableCell>
-
                   <TableCell className="sticky right-0 z-10 whitespace-nowrap border-l border-border/70 bg-card py-3 text-right shadow-[-6px_0_12px_-6px_rgba(15,23,42,0.08)] transition-colors group-hover:bg-muted dark:shadow-[-6px_0_12px_-6px_rgba(0,0,0,0.35)]">
                     <div className="inline-flex items-center justify-end gap-1.5 whitespace-nowrap">
                       <Button
                         type="button"
                         variant="outline"
                         size="icon-sm"
-                        className="rounded-full"
+                        className="hidden rounded-full sm:inline-flex"
                         disabled={isRowBusy}
                         aria-label={dict.actions.viewDetails}
                         onClick={() => onView(course)}
@@ -278,7 +308,7 @@ export function CourseTable({
                         type="button"
                         variant="outline"
                         size="icon-sm"
-                        className="rounded-full"
+                        className="hidden rounded-full sm:inline-flex"
                         disabled={isRowBusy}
                         aria-label={dict.actions.edit}
                         onClick={() => onEdit(course)}

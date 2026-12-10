@@ -125,14 +125,18 @@ export const vi: Messages = {
     closeConfirm:
       "Kết thúc phiên điểm danh? Người chưa điểm danh sẽ được đánh dấu vắng.",
     outsideHours: "Chỉ có thể bắt đầu điểm danh trong thời gian buổi học",
-    expired: "Buổi học đã quá giờ kết thúc. Bạn vẫn có thể hoàn tất hoặc đối soát điểm danh.",
+    expired:
+      "Buổi học đã quá giờ kết thúc. Bạn vẫn có thể hoàn tất hoặc đối soát điểm danh.",
     expiredQr: "Buổi học đã quá giờ kết thúc. Mã QR không còn khả dụng.",
-    selfReported: "Điểm danh QR là do học viên tự xác nhận, không phải bằng chứng có mặt tại phòng.",
+    selfReported:
+      "Điểm danh QR là do học viên tự xác nhận, không phải bằng chứng có mặt tại phòng.",
     cancelAttendance: "Hủy điểm danh",
-    cancelAttendanceHint: "Nhập lý do hủy. Thao tác được ghi vào nhật ký kiểm toán.",
+    cancelAttendanceHint:
+      "Nhập lý do hủy. Thao tác được ghi vào nhật ký kiểm toán.",
     cancelAttendanceAction: "Xác nhận hủy điểm danh",
     scanMissingTitle: "Chưa có mã QR điểm danh",
-    scanMissingHint: "Hãy mở trang này bằng cách quét mã QR do giám thị hiển thị tại lớp.",
+    scanMissingHint:
+      "Hãy mở trang này bằng cách quét mã QR do giám thị hiển thị tại lớp.",
     scanExpiredTitle: "Mã QR đã hết hạn",
     scanExpiredHint: "Hãy quét mã QR hiện tại trên màn hình của giám thị.",
     scanInvalidTitle: "Mã QR không hợp lệ hoặc buổi điểm danh đã đóng",
@@ -236,7 +240,8 @@ export const vi: Messages = {
     error: "Không thể tải dữ liệu. Vui lòng thử lại.",
     reviewError: "Không thể cập nhật chứng chỉ. Hãy làm mới và thử lại.",
     exportError: "Không thể xuất CSV. Vui lòng thử lại.",
-    exportLimitError: "Báo cáo vượt quá 10.000 dòng. Hãy thêm bộ lọc rồi thử lại.",
+    exportLimitError:
+      "Báo cáo vượt quá 10.000 dòng. Hãy thêm bộ lọc rồi thử lại.",
     empty: "Chưa có dữ liệu phù hợp",
     emptyHint: "Thử thay đổi bộ lọc hoặc làm mới dữ liệu.",
     loading: "Đang tải dữ liệu",
@@ -354,14 +359,15 @@ export const vi: Messages = {
     chapterTitle: "Chương",
     assessmentTitle: "Bài kiểm tra",
     unitNameI18n: "Đơn vị",
-    totalEnrollments: "Lượt ghi danh",
+    totalEnrollments: "Lượt đăng ký",
     completedEnrollments: "Lượt hoàn thành",
     watchTime: "Thời gian xem (giây)",
     viewCount: "Lượt xem",
     score: "Điểm",
     maxScore: "Điểm tối đa",
     submittedAt: "Thời gian nộp",
-    csvExportLimit: "Báo cáo vượt quá 10.000 dòng. Hãy thêm bộ lọc rồi thử lại.",
+    csvExportLimit:
+      "Báo cáo vượt quá 10.000 dòng. Hãy thêm bộ lọc rồi thử lại.",
     emailTitle: "Nhật ký email",
     emailHint:
       "Đã gửi nghĩa là SMTP đã chấp nhận thư. Kết quả gửi đến được theo dõi riêng và không xác nhận người nhận đã đọc.",
@@ -1082,7 +1088,7 @@ export const vi: Messages = {
     matchedUsers: "Người học phù hợp",
     search: "Tìm phân công",
     deleteTitle: "Xóa quy tắc phân công?",
-    deleteHint: "Các lượt ghi danh đã tạo được giữ lại.",
+    deleteHint: "Các Lượt đăng ký đã tạo được giữ lại.",
     targetRequired: "Chọn ít nhất một đơn vị, vai trò hoặc người học.",
     unionHint:
       "Người học đang hoạt động thuộc bất kỳ đối tượng đã chọn sẽ được phân công; mỗi người chỉ tính một lần.",
@@ -1797,6 +1803,8 @@ export const vi: Messages = {
         course: "Khóa học",
         code: "Mã khóa",
         content: "Nội dung",
+        deliveryMode: "Loại khóa học",
+        enrollments: "Lượt đăng ký",
         status: "Trạng thái",
         updatedAt: "Cập nhật",
         actions: "Thao tác",
@@ -1805,6 +1813,8 @@ export const vi: Messages = {
       unassignedInstructor: "Chưa phân công",
       lessonsCount: (count) => `${count} bài học`,
       learnersCount: (count) => `${count} học viên`,
+      chaptersCount: (count) => `${count} chương`,
+      sessionsCount: (count) => `${count} buổi`,
       free: "Miễn phí",
       loadingLabel: "Đang tải danh sách khóa học",
     },

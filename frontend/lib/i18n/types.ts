@@ -64,12 +64,16 @@ export interface AdminCoursesMessages {
       course: string;
       code: string;
       content: string;
+      deliveryMode: string;
+      enrollments: string;
       status: string;
       updatedAt: string;
       actions: string;
     };
     noCode: string;
     unassignedInstructor: string;
+    chaptersCount: (count: number) => string;
+    sessionsCount: (count: number) => string;
     lessonsCount: (count: number) => string;
     learnersCount: (count: number) => string;
     free: string;

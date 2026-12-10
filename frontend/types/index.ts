@@ -155,6 +155,7 @@ export interface AdminCourseItem {
     lessons: number;
     enrollments: number;
     assignments: number;
+    offlineSessions?: number;
   };
 }
 

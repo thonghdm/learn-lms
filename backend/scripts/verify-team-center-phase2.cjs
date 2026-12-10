@@ -158,6 +158,9 @@ async function run() {
     );
     const initialCourses = await request(admin, '/admin/courses?paginated=true');
     assert.deepEqual(initialCourses.data.items.map(({ id }) => id), [course.id, online.id]);
+    assert.equal(initialCourses.data.items[0]._count.offlineSessions, 1);
+    assert.equal(initialCourses.data.items[0]._count.lessons, 1);
+    assert.equal(initialCourses.data.items[1]._count.offlineSessions, 0);
     assert.equal((await request(admin, orderPath, 'PUT', { orderedIds })).status, 200);
     const appended = await db.course.create({
       data: {
