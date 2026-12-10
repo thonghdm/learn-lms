@@ -51,8 +51,163 @@ model User {
   grantedAssessmentAttempts AssessmentAttemptGrant[] @relation("AssessmentGrantActor")
   courseReviews CourseReview[]
   courseSurveyResponses CourseSurveyResponse[]
+  personalityAttempts PersonalityAttempt[]
+  personalityPreference PersonalityPreference?
 
   @@index([orgUnitId])
+}
+
+enum PersonalityDimension {
+  EI
+  SN
+  TF
+  JP
+}
+
+enum PersonalityVersionStatus {
+  DRAFT
+  PUBLISHED
+  ARCHIVED
+}
+
+enum PersonalityAttemptStatus {
+  IN_PROGRESS
+  COMPLETED
+  ABANDONED
+}
+
+enum PersonalityInvitationDecision {
+  DEFERRED
+  DECLINED
+}
+
+model PersonalityQuestion {
+  id String @id @default(uuid())
+  code String @unique
+  prompt Json
+  dimension PersonalityDimension
+  trait String
+  active Boolean @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  items PersonalityItem[]
+
+  @@index([dimension, active])
+}
+
+model PersonalityAssessment {
+  id String @id @default(uuid())
+  key String? @unique
+  createdAt DateTime @default(now())
+  versions PersonalityVersion[]
+}
+
+model PersonalityVersion {
+  id String @id @default(uuid())
+  assessmentId String
+  assessment PersonalityAssessment @relation(fields: [assessmentId], references: [id], onDelete: Restrict)
+  number Int
+  name Json
+  description Json
+  minimumMinutes Int @default(5)
+  maximumMinutes Int @default(7)
+  scoringVersion Int @default(1)
+  status PersonalityVersionStatus @default(DRAFT)
+  publishedAt DateTime?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  items PersonalityItem[]
+  attempts PersonalityAttempt[]
+  settings PersonalitySettings?
+
+  @@unique([assessmentId, number])
+}
+
+model PersonalityItem {
+  id String @id @default(uuid())
+  versionId String
+  version PersonalityVersion @relation(fields: [versionId], references: [id], onDelete: Restrict)
+  questionId String
+  question PersonalityQuestion @relation(fields: [questionId], references: [id], onDelete: Restrict)
+  sortOrder Int
+  prompt Json?
+  dimension PersonalityDimension?
+  trait String?
+  answers PersonalityAnswer[]
+
+  @@unique([versionId, questionId])
+  @@unique([versionId, sortOrder])
+  @@unique([id, versionId])
+}
+
+model PersonalityAttempt {
+  id String @id @default(uuid())
+  userId String
+  user User @relation(fields: [userId], references: [id], onDelete: Restrict)
+  versionId String
+  version PersonalityVersion @relation(fields: [versionId], references: [id], onDelete: Restrict)
+  status PersonalityAttemptStatus @default(IN_PROGRESS)
+  questionOrder String[]
+  startedAt DateTime @default(now())
+  completedAt DateTime?
+  updatedAt DateTime @updatedAt
+  answers PersonalityAnswer[]
+  result PersonalityResult?
+
+  @@unique([id, versionId])
+  @@index([userId, completedAt])
+  @@index([versionId, completedAt])
+}
+
+model PersonalityAnswer {
+  id String @id @default(uuid())
+  attemptId String
+  itemId String
+  versionId String
+  attempt PersonalityAttempt @relation(fields: [attemptId, versionId], references: [id, versionId], onDelete: Restrict)
+  item PersonalityItem @relation(fields: [itemId, versionId], references: [id, versionId], onDelete: Restrict)
+  score Int
+  revision Int @default(1)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([attemptId, itemId])
+}
+
+model PersonalityResult {
+  id String @id @default(uuid())
+  attemptId String @unique
+  attempt PersonalityAttempt @relation(fields: [attemptId], references: [id], onDelete: Restrict)
+  personalityType String
+  eiScore Int
+  snScore Int
+  tfScore Int
+  jpScore Int
+  createdAt DateTime @default(now())
+}
+
+model PersonalityPreference {
+  userId String @id
+  user User @relation(fields: [userId], references: [id], onDelete: Restrict)
+  firstLoginAt DateTime?
+  invitedAt DateTime?
+  decision PersonalityInvitationDecision?
+  decidedAt DateTime?
+  shareAggregates Boolean @default(false)
+}
+
+model PersonalitySettings {
+  id String @id @default("default-academic")
+  rolloutAt DateTime @default(now())
+  enabled Boolean @default(false)
+  inviteOnLogin Boolean @default(false)
+  targetOrgUnitIds String[]
+  defaultVersionId String? @unique
+  defaultVersion PersonalityVersion? @relation(fields: [defaultVersionId], references: [id], onDelete: Restrict)
+  allowRetake Boolean @default(true)
+  retakeAfterDays Int?
+  remindAfterDays Int?
+  retentionDays Int?
 }
 
 enum OrgUnitType {
