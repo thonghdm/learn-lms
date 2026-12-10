@@ -27,15 +27,20 @@ export const manualAttendance = (
   userId: string,
   status: AttendanceStatus,
   note: string,
+  basePath = attendancePath(id),
 ) =>
-  api.patch(`${attendancePath(id)}/roster/${encodeURIComponent(userId)}`, {
+  api.patch(`${basePath}/roster/${encodeURIComponent(userId)}`, {
     status,
     note,
   });
-export async function saveProctorSignature(id: string, signature: Blob) {
+export async function saveProctorSignature(
+  id: string,
+  signature: Blob,
+  basePath = attendancePath(id),
+) {
   const form = new FormData();
   form.set("signature", signature, "signature.png");
-  await api.post(`${attendancePath(id)}/proctor-signature`, form, {
+  await api.post(`${basePath}/proctor-signature`, form, {
     headers: { "Content-Type": undefined },
   });
 }

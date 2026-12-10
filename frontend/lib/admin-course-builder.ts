@@ -73,6 +73,7 @@ export function settingsFor(
     status: course?.status ?? "DRAFT",
     enrollmentMode: course?.enrollmentMode ?? "PUBLIC",
     primaryLanguage: course?.primaryLanguage ?? "vi",
+    trainingHours: course?.trainingHours ?? null,
     certificationEnabled: course?.certificationEnabled ?? false,
     requireAttendanceForCompletion:
       course?.requireAttendanceForCompletion ?? false,

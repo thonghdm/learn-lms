@@ -1,6 +1,60 @@
 import { Messages } from "../types";
 
 export const vi: Messages = {
+  offlineCourseAdmin: {
+    basicSection: "Thông tin khóa học",
+    basicHint: "Ảnh bìa, tên và nội dung giới thiệu hiển thị cho học viên.",
+    deliverySection: "Tổ chức đào tạo",
+    deliveryHint: "Thiết lập thời lượng, xuất bản và cách đăng ký.",
+    completionSection: "Điều kiện hoàn thành",
+    completionHint: "Kết nối điểm danh với tiến độ học tập và chứng chỉ.",
+    enrichmentSection: "Khảo sát và kỹ năng",
+    enrichmentHint: "Thu thập phản hồi và phân loại năng lực sau khóa học.",
+    configurationHint:
+      "Cấu hình khóa trực tiếp và quản lý các buổi học tại lớp.",
+    trainingHours: "Số giờ học",
+    trainingHoursHint:
+      "Thời lượng đào tạo, dùng trên chứng chỉ khi có. Để trống nếu chưa xác định.",
+    hoursInvalid: "Nhập số giờ từ 0,01 đến 10.000, tối đa 2 chữ số thập phân.",
+    language: "Ngôn ngữ chính",
+    viLanguage: "Tiếng Việt",
+    enLanguage: "Tiếng Anh",
+    zhLanguage: "繁體中文",
+    sessionIntro: "Quản lý lịch học, người phụ trách và điểm danh tại lớp.",
+    emptySessions: "Chưa có buổi học",
+    emptySessionsHint:
+      "Tạo buổi học, chọn người phụ trách rồi gán học viên đã ghi danh khóa học.",
+    searchSessions: "Tìm buổi học, địa điểm hoặc người phụ trách",
+    dateRangeInvalid: "Thời gian kết thúc phải sau thời gian bắt đầu.",
+    titlePlaceholder: "Ví dụ: Đào tạo hội nhập — Đợt 1",
+    locationPlaceholder: "Ví dụ: Phòng đào tạo, tầng 2",
+    proctorSearch: "Tìm tên, tài khoản, mã nhân viên hoặc đơn vị",
+    proctorHint:
+      "Người được chọn có thể mở mã QR và quản lý điểm danh tại Trung tâm nhóm.",
+    proctorRequired: "Vui lòng chọn người phụ trách.",
+    unassigned: "Chưa thuộc đơn vị",
+    noPeople: "Không tìm thấy nhân viên",
+    peopleCount: "người",
+    selected: "Đã chọn",
+    sessionNote: "Ghi chú buổi học",
+    sessionNoteHint: "Giảng viên, hướng dẫn đến lớp hoặc thông tin bổ sung.",
+    signatureHint:
+      "Học viên ký khi điểm danh vào; chữ ký được lưu trong bảng điểm danh.",
+    checkoutHint: "Học viên cần quét mã lần nữa khi kết thúc buổi học.",
+    attendanceHint:
+      "Khi bật, học viên phải đáp ứng điểm danh trước khi được hoàn thành khóa học.",
+    previewSheet: "Xem trước bảng điểm danh",
+    printPdf: "In / lưu PDF",
+    sheetTitle: "BẢNG ĐIỂM DANH",
+    sheetHint:
+      "Bảng đầy đủ học viên đã đăng ký, không phụ thuộc bộ lọc danh sách.",
+    signatureColumn: "Chữ ký học viên",
+    number: "STT",
+    printHint:
+      "Chọn máy in hoặc Lưu dưới dạng PDF trong hộp thoại in của trình duyệt.",
+    printError: "Không thể tải đủ bảng điểm danh và chữ ký. Vui lòng thử lại.",
+    enrolledOnly: "Chỉ hiển thị học viên đang ghi danh khóa học.",
+  },
   attendance: {
     title: "Điểm danh lớp trực tiếp",
     subtitle:

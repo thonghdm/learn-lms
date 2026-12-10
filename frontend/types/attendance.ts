@@ -8,6 +8,7 @@ export interface OfflineSession {
   courseId: string;
   title: string;
   location: string | null;
+  note?: string | null;
   startsAt: string;
   endsAt: string;
   capacity: number | null;
@@ -25,12 +26,18 @@ export interface OfflineSession {
   absentCount: number;
   canStartCheckIn: boolean;
   course?: { id: string; title: string; deliveryMode: string };
-  proctor?: { id: string; username: string };
+  proctor?: {
+    id: string;
+    username: string;
+    firstName?: string | null;
+    lastName?: string | null;
+  };
   myStatus?: AttendanceStatus | null;
 }
 export interface SessionInput {
   title: string;
   location: string;
+  note?: string | null;
   startsAt: string;
   endsAt: string;
   capacity: number | null;
@@ -77,4 +84,24 @@ export interface AttendanceRoster {
   sessionMeta: OfflineSession;
   items: AttendanceRosterItem[];
   pagination: TeamPagination;
+}
+
+export interface SessionOptions {
+  permissions?: { create: boolean; update: boolean; delete: boolean };
+  users: {
+    id: string;
+    username: string;
+    firstName?: string | null;
+    lastName?: string | null;
+    employeeCode: string | null;
+    orgUnitId?: string | null;
+    orgUnit?: { id: string; nameI18n: LocalizedName } | null;
+    isEnrolled?: boolean;
+  }[];
+  units: {
+    id: string;
+    code: string;
+    nameI18n: LocalizedName;
+    parentId?: string | null;
+  }[];
 }

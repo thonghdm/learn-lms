@@ -11,12 +11,16 @@ import { AttendanceDialog } from "./attendance-dialog";
 
 export function AttendanceSignatureModal({
   session,
+  basePath = attendancePath(session.id),
   onClose,
   onSaved,
+  readOnly = false,
 }: {
   session: OfflineSession;
+  basePath?: string;
   onClose: () => void;
   onSaved: () => void;
+  readOnly?: boolean;
 }) {
   const { t } = useLocale();
   const d = t.attendance;
@@ -28,7 +32,7 @@ export function AttendanceSignatureModal({
     let active = true;
     let objectUrl: string | undefined;
     api
-      .get<Blob>(`${attendancePath(session.id)}/proctor-signature`, {
+      .get<Blob>(`${basePath}/proctor-signature`, {
         responseType: "blob",
       })
       .then((r) => {
@@ -44,7 +48,7 @@ export function AttendanceSignatureModal({
       active = false;
       if (objectUrl) URL.revokeObjectURL(objectUrl);
     };
-  }, [session.id, session.proctorSigned, d.error]);
+  }, [basePath, session.proctorSigned, d.error]);
   const save = async () => {
     if (!blob) {
       toast.error(d.emptySignature);
@@ -52,7 +56,7 @@ export function AttendanceSignatureModal({
     }
     setBusy(true);
     try {
-      await saveProctorSignature(session.id, blob);
+      await saveProctorSignature(session.id, blob, basePath);
       onSaved();
     } catch {
       toast.error(d.error);
@@ -68,6 +72,9 @@ export function AttendanceSignatureModal({
         if (!busy) onClose();
       }}
     >
+      {readOnly && !session.proctorSigned ? (
+        <p className="text-sm text-muted-foreground">{d.notSigned}</p>
+      ) : null}
       {url ? (
         <div className="rounded-lg border bg-white p-3">
           {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -78,7 +85,7 @@ export function AttendanceSignatureModal({
           />
         </div>
       ) : null}
-      {!["CLOSED", "CANCELLED"].includes(session.status) ? (
+      {!readOnly && !["CLOSED", "CANCELLED"].includes(session.status) ? (
         <>
           <SignatureCanvas onChange={setBlob} disabled={busy} />
           <Button disabled={busy || !blob} onClick={() => void save()}>

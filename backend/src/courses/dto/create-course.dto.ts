@@ -20,9 +20,15 @@ import {
   Matches,
   MaxLength,
   Min,
+  Max,
 } from 'class-validator';
 
 export class CreateCourseDto {
+  @IsOptional()
+  @IsNumber({ maxDecimalPlaces: 2 })
+  @Min(0.01)
+  @Max(10000)
+  trainingHours?: number | null;
   @ValidateIf((_object, value) => value !== undefined)
   @IsBoolean()
   requireAttendanceForCompletion?: boolean;

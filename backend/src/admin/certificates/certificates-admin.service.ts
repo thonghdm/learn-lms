@@ -24,8 +24,12 @@ export class CertificatesAdminService {
     const { page, pageSize, status, search } = query;
     const where: Prisma.CertificateWhereInput = {
       organizationId: 'default-academic',
-      ...(scope?.allowedOrgUnitIds ? { user: { orgUnitId: { in: scope.allowedOrgUnitIds } } } : {}),
-      ...(query.source && query.source !== 'ALL' ? { source: query.source } : {}),
+      ...(scope?.allowedOrgUnitIds
+        ? { user: { orgUnitId: { in: scope.allowedOrgUnitIds } } }
+        : {}),
+      ...(query.source && query.source !== 'ALL'
+        ? { source: query.source }
+        : {}),
       ...(search?.trim()
         ? {
             OR: [
@@ -33,11 +37,15 @@ export class CertificatesAdminService {
               { courseTitle: { contains: search.trim(), mode: 'insensitive' } },
               {
                 user: {
-                  OR: ['username', 'email', 'firstName', 'lastName', 'employeeCode'].map(
-                    (key) => ({
-                      [key]: { contains: search.trim(), mode: 'insensitive' },
-                    }),
-                  ),
+                  OR: [
+                    'username',
+                    'email',
+                    'firstName',
+                    'lastName',
+                    'employeeCode',
+                  ].map((key) => ({
+                    [key]: { contains: search.trim(), mode: 'insensitive' },
+                  })),
                 },
               },
             ],
@@ -51,7 +59,15 @@ export class CertificatesAdminService {
     const [items, total, grouped] = await this.db.$transaction([
       this.db.certificate.findMany({
         where: filtered,
-        include: { user: { select: { ...userSummary, employeeCode: true, orgUnit: { select: { nameI18n: true } } } } },
+        include: {
+          user: {
+            select: {
+              ...userSummary,
+              employeeCode: true,
+              orgUnit: { select: { nameI18n: true } },
+            },
+          },
+        },
         skip: (page - 1) * pageSize,
         take: pageSize,
         orderBy: { id: 'asc' },
@@ -66,7 +82,19 @@ export class CertificatesAdminService {
     const counts = { PENDING: 0, APPROVED: 0, REJECTED: 0 };
     for (const group of grouped)
       counts[group.approvalStatus] = group._count._all;
-    return { items: scope ? items.map(item => ({ ...item, canReview: item.approvalStatus === 'PENDING' && item.userId !== scope.actorId, isSelf: item.userId === scope.actorId })) : items, pagination: pagination(page, pageSize, total), counts };
+    return {
+      items: scope
+        ? items.map((item) => ({
+            ...item,
+            canReview:
+              item.approvalStatus === 'PENDING' &&
+              item.userId !== scope.actorId,
+            isSelf: item.userId === scope.actorId,
+          }))
+        : items,
+      pagination: pagination(page, pageSize, total),
+      counts,
+    };
   }
   async preview(id: string, scope?: CertificateScope) {
     const certificate = await this.db.certificate.findFirst({
@@ -84,6 +112,13 @@ export class CertificatesAdminService {
     });
     if (!certificate) throw new NotFoundException('Certificate not found');
     this.assertScope(certificate.user.orgUnitId, scope);
+    // Certificate has no Prisma relation to Course (courseId is a plain column).
+    const course = certificate.courseId
+      ? await this.db.course.findFirst({
+          where: { id: certificate.courseId, organizationId: 'default-academic' },
+          select: { trainingHours: true },
+        })
+      : null;
     const template = await this.db.certificateTemplate.findFirst({
       where: { isDefault: true, status: 'ACTIVE' },
     });
@@ -98,7 +133,7 @@ export class CertificatesAdminService {
         employeeCode: certificate.user.employeeCode,
         orgUnitNameI18n: certificate.user.orgUnit?.nameI18n ?? null,
         courseTitle: certificate.courseTitle,
-        courseHours: null,
+        courseHours: course?.trainingHours ?? null,
         issuedAt: certificate.issuedAt,
         expiresAt: certificate.expiresAt,
         certificateCode: certificate.id,
@@ -120,7 +155,9 @@ export class CertificatesAdminService {
       if (!certificate) throw new NotFoundException('Certificate not found');
       this.assertScope(certificate.user.orgUnitId, scope);
       if (scope?.enforceNonSelfReview && certificate.userId === actorId)
-        throw new ForbiddenException('Managers cannot approve or reject their own certificate');
+        throw new ForbiddenException(
+          'Managers cannot approve or reject their own certificate',
+        );
       if (certificate.approvalStatus !== 'PENDING')
         throw new ConflictException('Certificate is already reviewed');
       return db.certificate.update({
@@ -136,7 +173,10 @@ export class CertificatesAdminService {
     });
   }
   private assertScope(orgUnitId: string | null, scope?: CertificateScope) {
-    if (scope?.allowedOrgUnitIds && (!orgUnitId || !scope.allowedOrgUnitIds.includes(orgUnitId)))
+    if (
+      scope?.allowedOrgUnitIds &&
+      (!orgUnitId || !scope.allowedOrgUnitIds.includes(orgUnitId))
+    )
       throw new ForbiddenException('Certificate is outside the managed scope');
   }
 }

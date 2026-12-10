@@ -32,12 +32,18 @@ import { TeamKpis, TeamState } from "./team-shared";
 
 export function AttendanceRosterModal({
   session,
+  basePath = attendancePath(session.id),
   onClose,
   onUpdated,
+  onPreview,
+  readOnly = false,
 }: {
   session: OfflineSession;
+  basePath?: string;
   onClose: () => void;
   onUpdated: () => void;
+  onPreview?: () => void;
+  readOnly?: boolean;
 }) {
   const { t, locale, intlTag } = useLocale();
   const d = t.attendance;
@@ -55,7 +61,7 @@ export function AttendanceRosterModal({
     pageSize: String(q.pageSize),
   });
   const resource = useAdminResource<AttendanceRoster>(
-    `${attendancePath(session.id)}/roster?${params}`,
+    `${basePath}/roster?${params}`,
   );
   const [editing, setEditing] = useState<AttendanceRosterItem | null>(null);
   const [note, setNote] = useState("");
@@ -65,7 +71,13 @@ export function AttendanceRosterModal({
     if (!editing || !note.trim()) return;
     setBusy(true);
     try {
-      await manualAttendance(session.id, editing.userId, status, note);
+      await manualAttendance(
+        session.id,
+        editing.userId,
+        status,
+        note,
+        basePath,
+      );
       setEditing(null);
       setNote("");
       resource.reload();
@@ -77,7 +89,8 @@ export function AttendanceRosterModal({
     }
   };
   const summary = resource.data?.summary;
-  const open = ["CHECK_IN_OPEN", "CHECK_OUT_OPEN"].includes(session.status);
+  const open =
+    !readOnly && ["CHECK_IN_OPEN", "CHECK_OUT_OPEN"].includes(session.status);
   return (
     <AttendanceDialog
       title={d.roster}
@@ -234,7 +247,12 @@ export function AttendanceRosterModal({
           onSize={(pageSize) => setQ((v) => ({ ...v, pageSize, page: 1 }))}
         />
       ) : null}
-      <div className="flex justify-end gap-2">
+      <div className="flex flex-wrap justify-end gap-2">
+        {onPreview ? (
+          <Button onClick={onPreview}>
+            {t.offlineCourseAdmin.previewSheet}
+          </Button>
+        ) : null}
         <Button variant="outline" onClick={resource.reload}>
           {t.teamCenter.refresh}
         </Button>

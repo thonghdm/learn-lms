@@ -8,9 +8,18 @@ import {
   Post,
   Req,
   Res,
+  Query,
+  Header,
+  UploadedFile,
+  UseInterceptors,
+  UseFilters,
   UseGuards,
 } from '@nestjs/common';
 import type { Response } from 'express';
+import { FileInterceptor } from '@nestjs/platform-express';
+import type { StorageFile } from '../../media-storage/media-storage.service';
+import { TeamAttendanceService } from '../../team-center/team-attendance.service';
+import { SignatureSizeFilter } from '../../attendance/signature-size.filter';
 import { JwtAuthGuard } from '../../auth/jwt-auth.guard';
 import { PermissionsGuard } from '../../rbac/permissions.guard';
 import { RequirePermission } from '../../rbac/permissions.decorator';
@@ -19,12 +28,133 @@ import {
   CreateOfflineSessionDto,
   UpdateOfflineSessionDto,
   SessionRosterDto,
+  AttendanceRosterQuery,
+  ManualAttendanceDto,
 } from '../../attendance/attendance.dto';
 
 @Controller('admin/courses/:courseId/sessions')
 @UseGuards(JwtAuthGuard, PermissionsGuard)
 export class OfflineSessionsAdminController {
-  constructor(private readonly sessions: OfflineSessionsService) {}
+  constructor(
+    private readonly sessions: OfflineSessionsService,
+    private readonly attendance: TeamAttendanceService,
+  ) {}
+  @Get(':sessionId/qr')
+  @RequirePermission('course', 'update')
+  @Header('Cache-Control', 'no-store')
+  qr(
+    @Param('courseId') courseId: string,
+    @Param('sessionId') id: string,
+    @Req() req: { user: { id: string } },
+  ) {
+    return this.attendance.qr(req.user.id, id, courseId);
+  }
+  @Get(':sessionId/roster')
+  @RequirePermission('course', 'view')
+  attendanceRoster(
+    @Param('courseId') courseId: string,
+    @Param('sessionId') id: string,
+    @Req() req: { user: { id: string } },
+    @Query() q: AttendanceRosterQuery,
+  ) {
+    return this.attendance.roster(req.user.id, id, q, courseId);
+  }
+  @Get(':sessionId/attendance-sheet')
+  @RequirePermission('course', 'view')
+  @Header('Cache-Control', 'private, no-store')
+  sheet(
+    @Param('courseId') courseId: string,
+    @Param('sessionId') id: string,
+    @Req() req: { user: { id: string } },
+  ) {
+    return this.attendance.sheet(req.user.id, id, courseId);
+  }
+  @Patch(':sessionId/roster/:userId')
+  @RequirePermission('course', 'update')
+  manual(
+    @Param('courseId') courseId: string,
+    @Param('sessionId') id: string,
+    @Param('userId') userId: string,
+    @Req() req: { user: { id: string } },
+    @Body() dto: ManualAttendanceDto,
+  ) {
+    return this.attendance.manual(req.user.id, id, userId, dto, courseId);
+  }
+  @Post(':sessionId/start-checkin')
+  @RequirePermission('course', 'update')
+  start(
+    @Param('courseId') courseId: string,
+    @Param('sessionId') id: string,
+    @Req() req: { user: { id: string } },
+  ) {
+    return this.attendance.transition(
+      req.user.id,
+      id,
+      'start-checkin',
+      courseId,
+    );
+  }
+  @Post(':sessionId/start-checkout')
+  @RequirePermission('course', 'update')
+  checkout(
+    @Param('courseId') courseId: string,
+    @Param('sessionId') id: string,
+    @Req() req: { user: { id: string } },
+  ) {
+    return this.attendance.transition(
+      req.user.id,
+      id,
+      'start-checkout',
+      courseId,
+    );
+  }
+  @Post(':sessionId/close')
+  @RequirePermission('course', 'update')
+  close(
+    @Param('courseId') courseId: string,
+    @Param('sessionId') id: string,
+    @Req() req: { user: { id: string } },
+  ) {
+    return this.attendance.transition(req.user.id, id, 'close', courseId);
+  }
+  @Post(':sessionId/proctor-signature')
+  @RequirePermission('course', 'update')
+  @UseFilters(SignatureSizeFilter)
+  @UseInterceptors(
+    FileInterceptor('signature', { limits: { fileSize: 512 * 1024 + 1 } }),
+  )
+  sign(
+    @Param('courseId') courseId: string,
+    @Param('sessionId') id: string,
+    @Req() req: { user: { id: string } },
+    @UploadedFile() file?: StorageFile,
+  ) {
+    return this.attendance.sign(req.user.id, id, file, courseId);
+  }
+  @Get(':sessionId/roster/:userId/signature')
+  @RequirePermission('course', 'view')
+  async learnerSignature(
+    @Param('courseId') courseId: string,
+    @Param('sessionId') id: string,
+    @Param('userId') userId: string,
+    @Req() req: { user: { id: string } },
+    @Res() res: Response,
+  ) {
+    const file = await this.attendance.learnerSignature(
+      req.user.id,
+      id,
+      userId,
+      courseId,
+    );
+    res.set({
+      'Content-Type': 'image/png',
+      'Cache-Control': 'private, no-store',
+    });
+    file
+      .getStream()
+      .on('error', () => res.destroy())
+      .pipe(res);
+  }
   @Get(':sessionId/proctor-signature')
   @RequirePermission('course', 'view')
   async signature(
@@ -44,8 +174,8 @@ export class OfflineSessionsAdminController {
   }
   @Get('options')
   @RequirePermission('course', 'view')
-  options(@Param('courseId') id: string) {
-    return this.sessions.options(id);
+  options(@Param('courseId') id: string, @Req() req: { user: { id: string } }) {
+    return this.sessions.options(id, req.user.id);
   }
   @Get()
   @RequirePermission('course', 'view')

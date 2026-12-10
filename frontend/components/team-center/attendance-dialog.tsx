@@ -13,11 +13,13 @@ export function AttendanceDialog({
   description,
   onClose,
   children,
+  className,
 }: {
   title: string;
   description: string;
   onClose: () => void;
   children: ReactNode;
+  className?: string;
 }) {
   const { t } = useLocale();
   return (
@@ -29,7 +31,7 @@ export function AttendanceDialog({
     >
       <DialogContent
         closeLabel={t.teamCenter.close}
-        className="max-h-[95dvh] overflow-y-auto sm:max-w-3xl"
+        className={`max-h-[95dvh] overflow-y-auto ${className ?? "sm:max-w-3xl"}`}
       >
         <DialogHeader>
           <DialogTitle>{title}</DialogTitle>

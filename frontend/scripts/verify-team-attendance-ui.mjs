@@ -421,20 +421,17 @@ async function run() {
     await page
       .getByRole("textbox", { name: "Tên buổi học", exact: true })
       .fill("New classroom");
-    await page.getByLabel("Bắt đầu", { exact: true }).fill("2026-12-10T10:00");
-    await page.getByLabel("Kết thúc", { exact: true }).fill("2026-12-10T12:00");
+    await page.getByLabel(/^Bắt đầu/).fill("2026-12-10T10:00");
+    await page.getByLabel(/^Kết thúc/).fill("2026-12-10T12:00");
     await page
-      .getByRole("combobox", { name: "Người phụ trách", exact: true })
-      .click();
-    const proctorSearch = page.getByRole("combobox", {
-      name: "Tìm kiếm",
-      exact: true,
-    });
-    await expect(proctorSearch).toBeVisible();
-    await proctorSearch.fill("Instructor");
+      .getByRole("textbox", {
+        name: "Tìm tên, tài khoản, mã nhân viên hoặc đơn vị",
+        exact: true,
+      })
+      .fill("Instructor");
     await page
-      .getByRole("option", { name: "Instructor · P001", exact: true })
-      .click();
+      .getByRole("radio", { name: "Instructor Instructor · P001", exact: true })
+      .check();
     await page.getByRole("button", { name: "Lưu", exact: true }).click();
     await expect(page.getByRole("dialog")).toHaveCount(0);
     await expect(

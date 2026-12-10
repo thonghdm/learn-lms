@@ -18,6 +18,7 @@ export interface CourseBuilderItem extends AdminCourseItem {
   creationMethod: CreationMethod;
   primaryLanguage: string;
   certificationEnabled: boolean;
+  trainingHours?: number | null;
   requireAttendanceForCompletion: boolean;
   certificateTemplateId: string | null;
   surveyTemplateId: string | null;
@@ -68,6 +69,7 @@ export interface CourseSettingsPayload {
   enrollmentMode: EnrollmentMode;
   primaryLanguage: string;
   certificationEnabled: boolean;
+  trainingHours?: number | null;
   requireAttendanceForCompletion: boolean;
   certificateTemplateId: string | null;
   surveyTemplateId: string | null;

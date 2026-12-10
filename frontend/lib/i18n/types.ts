@@ -665,6 +665,7 @@ export interface Messages {
     headline: (users: number, units: number, roles: number) => string;
   };
   siteSettings: SiteSettingsMessages;
+  offlineCourseAdmin: OfflineCourseAdminMessages;
   attendance: AttendanceMessages;
   teamCenter: TeamCenterMessages;
   learningUi: LearningUiMessages;
@@ -3593,4 +3594,51 @@ export interface AttendanceMessages {
     CHECKED_OUT: string;
     ABSENT: string;
   };
+}
+
+export interface OfflineCourseAdminMessages {
+  basicSection: string;
+  basicHint: string;
+  deliverySection: string;
+  deliveryHint: string;
+  completionSection: string;
+  completionHint: string;
+  enrichmentSection: string;
+  enrichmentHint: string;
+  configurationHint: string;
+  trainingHours: string;
+  trainingHoursHint: string;
+  hoursInvalid: string;
+  language: string;
+  viLanguage: string;
+  enLanguage: string;
+  zhLanguage: string;
+  sessionIntro: string;
+  emptySessions: string;
+  emptySessionsHint: string;
+  searchSessions: string;
+  dateRangeInvalid: string;
+  titlePlaceholder: string;
+  locationPlaceholder: string;
+  proctorSearch: string;
+  proctorHint: string;
+  proctorRequired: string;
+  unassigned: string;
+  noPeople: string;
+  peopleCount: string;
+  selected: string;
+  sessionNote: string;
+  sessionNoteHint: string;
+  signatureHint: string;
+  checkoutHint: string;
+  attendanceHint: string;
+  previewSheet: string;
+  printPdf: string;
+  sheetTitle: string;
+  sheetHint: string;
+  signatureColumn: string;
+  number: string;
+  printHint: string;
+  printError: string;
+  enrolledOnly: string;
 }

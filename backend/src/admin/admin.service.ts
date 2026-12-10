@@ -290,6 +290,11 @@ export class AdminService {
       throw new BadRequestException(
         'Attendance completion requires an OFFLINE course',
       );
+    if (
+      courseData.trainingHours != null &&
+      courseData.deliveryMode !== 'OFFLINE'
+    )
+      throw new BadRequestException('Training hours require an OFFLINE course');
     const status = resolveCourseStatus(
       requestedStatus,
       isPublished,
@@ -303,6 +308,7 @@ export class AdminService {
           deliveryMode: courseData.deliveryMode,
           enrollmentMode: courseData.enrollmentMode,
           primaryLanguage: courseData.primaryLanguage,
+          trainingHours: courseData.trainingHours,
           certificationEnabled: courseData.certificationEnabled,
           requireAttendanceForCompletion:
             courseData.requireAttendanceForCompletion,
@@ -358,7 +364,13 @@ export class AdminService {
         throw new BadRequestException(
           'Attendance completion requires an OFFLINE course',
         );
+      if (rest.trainingHours != null && course.deliveryMode !== 'OFFLINE')
+        throw new BadRequestException(
+          'Training hours require an OFFLINE course',
+        );
       const data: Prisma.CourseUpdateInput = {};
+      if (rest.trainingHours !== undefined)
+        data.trainingHours = rest.trainingHours;
       for (const key of [
         'enrollmentMode',
         'primaryLanguage',

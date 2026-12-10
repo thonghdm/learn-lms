@@ -90,7 +90,7 @@ export default function CourseBuilderPage() {
                 {b.detailTitle}
               </h1>
               <p className="text-sm text-muted-foreground">
-                {b.detailSubtitle}
+                {course.deliveryMode === "OFFLINE" ? t.offlineCourseAdmin.configurationHint : b.detailSubtitle}
               </p>
             </header>
 

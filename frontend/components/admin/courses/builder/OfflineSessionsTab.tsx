@@ -1,124 +1,36 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { useSession } from "next-auth/react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { MultiPicker } from "./BuilderUI";
 import { resolveMultiLang } from "@/components/admin/shared/MultiLangInput";
-import { Badge } from "@/components/ui/badge";
-import {
-  EnterpriseSelect,
-  ToggleField,
-} from "@/components/admin/shared/EnterpriseUI";
+import { EnterpriseSelect } from "@/components/admin/shared/EnterpriseUI";
 import { ConfirmActionDialog } from "@/components/admin/shared/ConfirmActionDialog";
 import { useAdminResource } from "@/hooks/useAdminResource";
 import { useBuilderMutation } from "@/hooks/useCourseBuilder";
 import { AttendanceDialog } from "@/components/team-center/attendance-dialog";
 import { TeamState } from "@/components/team-center/team-shared";
-import { localDateTime } from "@/lib/admin-course-builder";
 import api from "@/lib/api";
 import { useLocale } from "@/lib/i18n/use-locale";
-import type { OfflineSession, SessionInput } from "@/types/attendance";
+import type {
+  OfflineSession,
+  SessionInput,
+  SessionOptions,
+} from "@/types/attendance";
 
-function SessionForm({
-  session,
-  onSave,
-  busy,
-  options,
-}: {
-  session?: OfflineSession;
-  onSave: (value: SessionInput) => void;
-  busy: boolean;
-  options: { value: string; label: string }[];
-}) {
-  const { t } = useLocale();
-  const d = t.attendance;
-  const [value, setValue] = useState({
-    title: session?.title ?? "",
-    location: session?.location ?? "",
-    startsAt: localDateTime(session?.startsAt ?? null),
-    endsAt: localDateTime(session?.endsAt ?? null),
-    capacity: session?.capacity ? String(session.capacity) : "",
-    proctorUserId: session?.proctorUserId ?? "",
-    requireLearnerSignature: session?.requireLearnerSignature ?? true,
-    requireCheckOut: session?.requireCheckOut ?? true,
-  });
-  return (
-    <form
-      className="space-y-4"
-      onSubmit={(e) => {
-        e.preventDefault();
-        onSave({
-          ...value,
-          startsAt: new Date(value.startsAt).toISOString(),
-          endsAt: new Date(value.endsAt).toISOString(),
-          capacity: value.capacity ? Number(value.capacity) : null,
-        });
-      }}
-    >
-      <fieldset disabled={busy} className="grid gap-4 sm:grid-cols-2">
-        {(["title", "location", "startsAt", "endsAt", "capacity"] as const).map(
-          (key) => (
-            <label key={key} className="space-y-2 text-sm">
-              <span>{key === "title" ? d.classTitle : d[key]}</span>
-              <Input
-                type={
-                  key === "startsAt" || key === "endsAt"
-                    ? "datetime-local"
-                    : key === "capacity"
-                      ? "number"
-                      : "text"
-                }
-                min={key === "capacity" ? 1 : undefined}
-                required={!["location", "capacity"].includes(key)}
-                value={value[key]}
-                onChange={(e) =>
-                  setValue((v) => ({ ...v, [key]: e.target.value }))
-                }
-              />
-            </label>
-          ),
-        )}
-      </fieldset>
-      <label className="block space-y-2 text-sm">
-        <span>{d.proctor}</span>
-        <EnterpriseSelect
-          aria-label={d.proctor}
-          value={value.proctorUserId}
-          onValueChange={(proctorUserId) =>
-            setValue((v) => ({ ...v, proctorUserId }))
-          }
-          options={options}
-          required
-          disabled={busy}
-        />
-      </label>
-      <ToggleField
-        id="session-signature"
-        label={d.requireSignature}
-        checked={value.requireLearnerSignature}
-        onChange={(requireLearnerSignature) =>
-          setValue((v) => ({ ...v, requireLearnerSignature }))
-        }
-        disabled={busy}
-      />
-      <ToggleField
-        id="session-checkout"
-        label={d.requireCheckout}
-        checked={value.requireCheckOut}
-        onChange={(requireCheckOut) =>
-          setValue((v) => ({ ...v, requireCheckOut }))
-        }
-        disabled={busy}
-      />
-      <Button disabled={busy} type="submit">
-        {d.save}
-      </Button>
-    </form>
-  );
-}
+import { OfflineSessionForm } from "./OfflineSessionForm";
+import { OfflineSessionCard } from "./OfflineSessionCard";
+import { AttendanceQrModal } from "@/components/team-center/attendance-qr-modal";
+import { AttendanceSignatureModal } from "@/components/team-center/attendance-signature-modal";
+import { AttendanceRosterModal } from "@/components/team-center/attendance-roster-modal";
+import { AttendanceSheetPreview } from "./AttendanceSheetPreview";
+
 export function OfflineSessionsTab({ courseId }: { courseId: string }) {
-  const { t, intlTag, locale } = useLocale();
+  const { t, locale } = useLocale();
+  const { data: auth } = useSession();
   const d = t.attendance;
+  const o = t.offlineCourseAdmin;
   const url = `/admin/courses/${encodeURIComponent(courseId)}/sessions`;
   const resource = useAdminResource<OfflineSession[]>(url);
   const { busy, run } = useBuilderMutation();
@@ -127,15 +39,55 @@ export function OfflineSessionsTab({ courseId }: { courseId: string }) {
   const [assigning, setAssigning] = useState<OfflineSession | null>(null);
   const [userIds, setUserIds] = useState<string[]>([]);
   const [orgUnitIds, setOrgUnitIds] = useState<string[]>([]);
-  const options = useAdminResource<{
-    users: { id: string; username: string; employeeCode: string | null }[];
-    units: { id: string; code: string; nameI18n: Record<string, string> }[];
-  }>(`${url}/options`);
+  const options = useAdminResource<SessionOptions>(`${url}/options`);
+  const permissions = options.data?.permissions ?? {
+    create: auth?.user?.role === "admin",
+    update: auth?.user?.role === "admin",
+    delete: auth?.user?.role === "admin",
+  };
+  const [search, setSearch] = useState("");
+  const [status, setStatus] = useState("ALL");
+  const [modal, setModal] = useState<{
+    id: string;
+    kind: "qr" | "signature" | "roster" | "sheet";
+  } | null>(null);
+  const [closing, setClosing] = useState<OfflineSession | null>(null);
+  const selected = resource.data?.find((s) => s.id === modal?.id);
+  const reload = resource.reload;
+  useEffect(() => {
+    const timer = setInterval(reload, 30000);
+    return () => clearInterval(timer);
+  }, [reload]);
+  const visible = resource.data?.filter(
+    (s) =>
+      (status === "ALL" || s.status === status) &&
+      [
+        s.title,
+        s.location,
+        s.proctor?.username,
+        s.proctor?.firstName,
+        s.proctor?.lastName,
+      ]
+        .join(" ")
+        .toLocaleLowerCase()
+        .includes(search.trim().toLocaleLowerCase()),
+  );
+  const act = async (
+    s: OfflineSession,
+    action: "start-checkin" | "start-checkout" | "close",
+  ) => {
+    if (!(await run(() => api.post(`${url}/${s.id}/${action}`)))) return false;
+    reload();
+    if (action === "start-checkin") setModal({ id: s.id, kind: "qr" });
+    return true;
+  };
   const userOptions =
-    options.data?.users.map((u) => ({
-      value: u.id,
-      label: [u.username, u.employeeCode].filter(Boolean).join(" · "),
-    })) ?? [];
+    options.data?.users
+      .filter((u) => u.isEnrolled)
+      .map((u) => ({
+        value: u.id,
+        label: [u.username, u.employeeCode].filter(Boolean).join(" · "),
+      })) ?? [];
   const unitOptions =
     options.data?.units.map((u) => ({
       value: u.id,
@@ -156,63 +108,81 @@ export function OfflineSessionsTab({ courseId }: { courseId: string }) {
   return (
     <section className="space-y-5">
       <div className="flex flex-wrap justify-between gap-3">
-        <h2 className="text-lg font-semibold">{d.title}</h2>
-        <Button onClick={() => setEditing("new")}>{d.create}</Button>
+        <div>
+          <h2 className="text-lg font-semibold">{t.courseBuilder.sessions}</h2>
+          <p className="mt-1 text-sm text-muted-foreground">{o.sessionIntro}</p>
+        </div>
+        {permissions.create ? (
+          <Button onClick={() => setEditing("new")}>{d.create}</Button>
+        ) : null}
       </div>
+      <div className="flex flex-col gap-3 sm:flex-row">
+        <Input
+          aria-label={o.searchSessions}
+          placeholder={o.searchSessions}
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          className="sm:max-w-md"
+        />
+        <EnterpriseSelect
+          aria-label={t.teamCenter.status}
+          value={status}
+          onValueChange={setStatus}
+          options={[
+            { value: "ALL", label: d.all },
+            ...(
+              [
+                "SCHEDULED",
+                "CHECK_IN_OPEN",
+                "CHECK_OUT_OPEN",
+                "CLOSED",
+                "CANCELLED",
+              ] as const
+            ).map((value) => ({ value, label: d.status[value] })),
+          ]}
+        />
+      </div>
+      {!resource.loading && !resource.error && resource.data?.length === 0 ? (
+        <div className="rounded-xl border border-dashed bg-muted/20 px-5 py-12 text-center">
+          <h3 className="font-semibold">{o.emptySessions}</h3>
+          <p className="mx-auto mt-2 max-w-md text-sm leading-6 text-muted-foreground">
+            {o.emptySessionsHint}
+          </p>
+          {permissions.create ? (
+            <Button className="mt-5" onClick={() => setEditing("new")}>
+              {d.create}
+            </Button>
+          ) : null}
+        </div>
+      ) : null}
       <TeamState
         {...resource}
-        empty={resource.data?.length === 0}
+        empty={Boolean(resource.data?.length && visible?.length === 0)}
         retry={resource.reload}
       >
         <div className="space-y-3">
-          {resource.data?.map((s) => (
-            <article key={s.id} className="space-y-3 rounded-xl border p-4">
-              <div className="flex flex-wrap gap-2">
-                <h3 className="font-semibold">{s.title}</h3>
-                <Badge variant="secondary">{d.status[s.status]}</Badge>
-              </div>
-              <p className="text-sm text-muted-foreground">
-                {new Intl.DateTimeFormat(intlTag, {
-                  dateStyle: "short",
-                  timeStyle: "short",
-                }).format(new Date(s.startsAt))}{" "}
-                –{" "}
-                {new Intl.DateTimeFormat(intlTag, {
-                  dateStyle: "short",
-                  timeStyle: "short",
-                }).format(new Date(s.endsAt))}
-              </p>
-              <p className="text-sm">
-                {s.location} · {d.registered}: {s.registeredCount}/
-                {s.capacity ?? d.unlimited}
-              </p>
-              <div className="flex flex-wrap gap-2">
-                <Button
-                  variant="outline"
-                  disabled={s.status !== "SCHEDULED"}
-                  onClick={() => setEditing(s)}
-                >
-                  {d.edit}
-                </Button>
-                <Button
-                  variant="outline"
-                  disabled={!["SCHEDULED", "CHECK_IN_OPEN"].includes(s.status)}
-                  onClick={() => setAssigning(s)}
-                >
-                  {d.assign}
-                </Button>
-                <Button variant="outline" onClick={() => setRemoving(s)}>
-                  {d.remove}
-                </Button>
-              </div>
-            </article>
+          {visible?.map((s) => (
+            <OfflineSessionCard
+              key={s.id}
+              session={s}
+              permissions={permissions}
+              busy={busy}
+              onEdit={() => setEditing(s)}
+              onAssign={() => setAssigning(s)}
+              onRemove={() => setRemoving(s)}
+              onModal={(kind) => setModal({ id: s.id, kind })}
+              onAction={(action) =>
+                action === "close" ? setClosing(s) : void act(s, action)
+              }
+            />
           ))}
         </div>
       </TeamState>
       {editing ? (
         <AttendanceDialog
           title={editing === "new" ? d.create : d.edit}
-          description={d.title}
+          description={o.sessionIntro}
+          className="sm:max-w-xl"
           onClose={() => {
             if (!busy) setEditing(null);
           }}
@@ -222,11 +192,12 @@ export function OfflineSessionsTab({ courseId }: { courseId: string }) {
             error={options.error}
             retry={options.reload}
           >
-            <SessionForm
+            <OfflineSessionForm
               session={editing === "new" ? undefined : editing}
               onSave={(value) => void save(value)}
               busy={busy}
-              options={userOptions}
+              options={options.data ?? { users: [], units: [] }}
+              onCancel={() => setEditing(null)}
             />
           </TeamState>
         </AttendanceDialog>
@@ -244,6 +215,7 @@ export function OfflineSessionsTab({ courseId }: { courseId: string }) {
             error={options.error}
             retry={options.reload}
           >
+            <p className="text-xs text-muted-foreground">{o.enrolledOnly}</p>
             <MultiPicker
               label={t.teamCenter.employee}
               options={userOptions}
@@ -281,6 +253,61 @@ export function OfflineSessionsTab({ courseId }: { courseId: string }) {
           </Button>
         </AttendanceDialog>
       ) : null}
+      {selected && modal ? (
+        <>
+          {modal.kind === "qr" ? (
+            <AttendanceQrModal
+              basePath={`${url}/${selected.id}`}
+              session={selected}
+              onClose={() => setModal(null)}
+            />
+          ) : null}
+          {modal.kind === "signature" ? (
+            <AttendanceSignatureModal
+              readOnly={
+                !permissions.update || selected.proctorUserId !== auth?.user?.id
+              }
+              basePath={`${url}/${selected.id}`}
+              session={selected}
+              onClose={() => setModal(null)}
+              onSaved={() => {
+                setModal(null);
+                reload();
+              }}
+            />
+          ) : null}
+          {modal.kind === "roster" ? (
+            <AttendanceRosterModal
+              basePath={`${url}/${selected.id}`}
+              session={selected}
+              onClose={() => setModal(null)}
+              onUpdated={reload}
+              readOnly={!permissions.update}
+              onPreview={() => setModal({ id: selected.id, kind: "sheet" })}
+            />
+          ) : null}
+          {modal.kind === "sheet" ? (
+            <AttendanceSheetPreview
+              basePath={`${url}/${selected.id}`}
+              session={selected}
+              onClose={() => setModal(null)}
+            />
+          ) : null}
+        </>
+      ) : null}
+      <ConfirmActionDialog
+        open={closing !== null}
+        onOpenChange={(open) => {
+          if (!open) setClosing(null);
+        }}
+        title={d.close}
+        description={d.closeConfirm}
+        confirmLabel={d.close}
+        cancelLabel={t.common.admin.cancel}
+        onConfirm={async () => {
+          if (closing && !(await act(closing, "close"))) throw new Error();
+        }}
+      />
       <ConfirmActionDialog
         open={removing !== null}
         onOpenChange={(open) => {

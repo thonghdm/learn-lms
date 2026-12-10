@@ -18,6 +18,7 @@ import {
 import { PageQueryDto } from '../admin/programs/program.dto';
 
 export class CreateOfflineSessionDto {
+  @IsOptional() @IsString() @MaxLength(5000) note?: string | null;
   @IsString() @IsNotEmpty() @MaxLength(200) title: string;
   @IsOptional() @IsString() @MaxLength(1000) location?: string | null;
   @IsDateString() startsAt: string;

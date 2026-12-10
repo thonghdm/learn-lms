@@ -4,6 +4,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
+import { hasPermission, RbacService } from '../rbac/rbac.service';
 
 export const academic = 'default-academic';
 export function publicSession<
@@ -19,6 +20,27 @@ export function publicSession<
 }
 @Injectable()
 export class AttendanceAccessService {
+  constructor(private readonly rbac: RbacService) {}
+  async operator(
+    db: Prisma.TransactionClient,
+    id: string,
+    actorId: string,
+    courseId?: string,
+    action: 'view' | 'update' = 'view',
+    lock = false,
+  ) {
+    if (!courseId) return this.proctor(db, id, actorId, lock);
+    const session = await this.session(db, id, lock);
+    if (
+      session.courseId !== courseId ||
+      session.course.deliveryMode !== 'OFFLINE'
+    )
+      throw new NotFoundException('Session not found');
+    await this.member(db, actorId);
+    if (!hasPermission(await this.rbac.user(actorId, db), 'course', action))
+      throw new ForbiddenException('Course permission required');
+    return session;
+  }
   async session(db: Prisma.TransactionClient, id: string, lock = false) {
     if (lock)
       await db.$queryRaw`SELECT id FROM "OfflineSession" WHERE id = ${id} FOR UPDATE`;

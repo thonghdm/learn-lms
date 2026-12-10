@@ -5,6 +5,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
+import { hasPermission, RbacService } from '../rbac/rbac.service';
 import { randomBytes } from 'node:crypto';
 import { PrismaService } from '../prisma/prisma.service';
 import {
@@ -23,6 +24,7 @@ import { AttendanceSignaturesService } from './attendance-signatures.service';
 export class OfflineSessionsService {
   constructor(
     private readonly db: PrismaService,
+    private readonly rbac: RbacService,
     private readonly access: AttendanceAccessService,
     private readonly signatures: AttendanceSignaturesService,
   ) {}
@@ -35,9 +37,9 @@ export class OfflineSessionsService {
       session.proctorSignatureKey,
     );
   }
-  async options(courseId: string) {
+  async options(courseId: string, actorId: string) {
     await this.course(courseId);
-    const [users, units] = await Promise.all([
+    const [users, enrolled, units] = await Promise.all([
       this.db.user.findMany({
         where: {
           active: true,
@@ -49,16 +51,35 @@ export class OfflineSessionsService {
           firstName: true,
           lastName: true,
           employeeCode: true,
+          orgUnitId: true,
+          orgUnit: { select: { id: true, nameI18n: true } },
         },
         orderBy: { username: 'asc' },
       }),
+      this.db.enrollment.findMany({
+        where: { courseId, status: 'ACTIVE' },
+        select: { userId: true },
+      }),
       this.db.orgUnit.findMany({
         where: { active: true },
-        select: { id: true, code: true, nameI18n: true },
+        select: { id: true, code: true, nameI18n: true, parentId: true },
         orderBy: { code: 'asc' },
       }),
     ]);
-    return { users, units };
+    const actor = await this.rbac.user(actorId);
+    const enrolledIds = new Set(enrolled.map((e) => e.userId));
+    return {
+      permissions: {
+        create: hasPermission(actor, 'course', 'create'),
+        update: hasPermission(actor, 'course', 'update'),
+        delete: hasPermission(actor, 'course', 'delete'),
+      },
+      users: users.map((user) => ({
+        ...user,
+        isEnrolled: enrolledIds.has(user.id),
+      })),
+      units,
+    };
   }
   async course(courseId: string) {
     const course = await this.db.course.findFirst({
@@ -70,11 +91,14 @@ export class OfflineSessionsService {
     return course;
   }
   async list(courseId: string, userId?: string) {
-    await this.course(courseId);
+    const course = await this.course(courseId);
     if (userId) await this.access.learner(this.db, userId, courseId);
     const rows = await this.db.offlineSession.findMany({
       where: { courseId, ...(userId ? { status: { not: 'CANCELLED' } } : {}) },
       include: {
+        proctor: {
+          select: { id: true, username: true, firstName: true, lastName: true },
+        },
         _count: {
           select: { attendances: { where: { status: { not: 'CANCELLED' } } } },
         },
@@ -85,6 +109,20 @@ export class OfflineSessionsService {
       },
       orderBy: { startsAt: 'asc' },
     });
+    const grouped = userId
+      ? []
+      : await this.db.offlineAttendance.groupBy({
+          by: ['sessionId', 'status'],
+          where: {
+            sessionId: { in: rows.map((r) => r.id) },
+            status: { not: 'CANCELLED' },
+          },
+          _count: { _all: true },
+        });
+    const countOf = (sessionId: string, statuses: string[]) =>
+      grouped
+        .filter((g) => g.sessionId === sessionId && statuses.includes(g.status))
+        .reduce((sum, g) => sum + g._count._all, 0);
     return rows.map((row) => ({
       ...publicSession(row),
       registeredCount: row._count.attendances,
@@ -92,7 +130,20 @@ export class OfflineSessionsService {
         row.capacity === null
           ? null
           : Math.max(0, row.capacity - row._count.attendances),
-      myStatus: row.attendances[0]?.status ?? null,
+      myStatus: userId ? (row.attendances[0]?.status ?? null) : null,
+      course: {
+        id: course.id,
+        title: course.title,
+        deliveryMode: course.deliveryMode,
+      },
+      checkedInCount: countOf(row.id, ['CHECKED_IN']),
+      checkedOutCount: countOf(row.id, ['CHECKED_OUT']),
+      presentCount: countOf(row.id, ['CHECKED_IN', 'CHECKED_OUT']),
+      absentCount: countOf(row.id, ['ABSENT']),
+      canStartCheckIn:
+        row.status === 'SCHEDULED' &&
+        row.startsAt <= new Date() &&
+        row.endsAt >= new Date(),
       attendances: undefined,
     }));
   }

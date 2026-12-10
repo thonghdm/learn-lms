@@ -66,9 +66,17 @@ export class TeamAttendanceService {
     actorId: string,
     id: string,
     action: 'start-checkin' | 'start-checkout' | 'close',
+    courseId?: string,
   ) {
     return this.db.$transaction(async (tx) => {
-      const s = await this.access.proctor(tx, id, actorId, true);
+      const s = await this.access.operator(
+        tx,
+        id,
+        actorId,
+        courseId,
+        'update',
+        true,
+      );
       const now = new Date();
       if (action === 'start-checkin') {
         if (now < s.startsAt || now > s.endsAt)
@@ -113,8 +121,14 @@ export class TeamAttendanceService {
       );
     });
   }
-  async qr(actorId: string, id: string) {
-    const s = await this.access.proctor(this.db, id, actorId);
+  async qr(actorId: string, id: string, courseId?: string) {
+    const s = await this.access.operator(
+      this.db,
+      id,
+      actorId,
+      courseId,
+      'update',
+    );
     const now = Date.now();
     if (
       !['CHECK_IN_OPEN', 'CHECK_OUT_OPEN'].includes(s.status) ||
@@ -135,7 +149,12 @@ export class TeamAttendanceService {
       scanUrl: `${origin}/attendance/scan?token=${encodeURIComponent(token)}`,
     };
   }
-  async sign(actorId: string, id: string, file?: StorageFile) {
+  async sign(
+    actorId: string,
+    id: string,
+    file?: StorageFile,
+    courseId?: string,
+  ) {
     this.signatures.validate(file);
     let uploaded:
       Awaited<ReturnType<AttendanceSignaturesService['upload']>> | undefined;
@@ -144,6 +163,8 @@ export class TeamAttendanceService {
       await this.db.$transaction(
         async (tx) => {
           const s = await this.access.proctor(tx, id, actorId, true);
+          if (courseId && s.courseId !== courseId)
+            throw new NotFoundException('Session not found');
           if (['CLOSED', 'CANCELLED'].includes(s.status))
             throw new ConflictException('Session is closed');
           uploaded = await this.signatures.upload(file);
@@ -170,15 +191,21 @@ export class TeamAttendanceService {
     if (previous) await this.signatures.remove(previous).catch(() => {});
     return { signed: true };
   }
-  async signature(actorId: string, id: string) {
-    const s = await this.access.proctor(this.db, id, actorId);
+  async signature(actorId: string, id: string, courseId?: string) {
+    const s = await this.access.operator(this.db, id, actorId, courseId);
     return this.signatures.stream(
       s.proctorSignatureDriver,
       s.proctorSignatureKey,
     );
   }
-  async roster(actorId: string, id: string, q: AttendanceRosterQuery) {
-    const s = await this.access.proctor(this.db, id, actorId);
+  async roster(
+    actorId: string,
+    id: string,
+    q: AttendanceRosterQuery,
+    courseId?: string,
+    all = false,
+  ) {
+    const s = await this.access.operator(this.db, id, actorId, courseId);
     const rows = await this.db.offlineAttendance.findMany({
       where: { sessionId: id, status: { not: 'CANCELLED' } },
       include: {
@@ -229,23 +256,58 @@ export class TeamAttendanceService {
     return {
       summary,
       sessionMeta: publicSession(s),
-      items: filtered
-        .slice((q.page - 1) * q.pageSize, q.page * q.pageSize)
-        .map(({ learnerSignatureKey, learnerSignatureDriver, ...r }) => ({
-          ...r,
-          learnerSigned: Boolean(learnerSignatureKey),
-        })),
+      items: (all
+        ? filtered
+        : filtered.slice((q.page - 1) * q.pageSize, q.page * q.pageSize)
+      ).map(({ learnerSignatureKey, learnerSignatureDriver, ...r }) => ({
+        ...r,
+        learnerSigned: Boolean(learnerSignatureKey),
+      })),
       pagination: pagination(q.page, q.pageSize, filtered.length),
     };
+  }
+  sheet(actorId: string, id: string, courseId: string) {
+    return this.roster(
+      actorId,
+      id,
+      { page: 1, pageSize: 100, filter: 'ALL' },
+      courseId,
+      true,
+    );
+  }
+  async learnerSignature(
+    actorId: string,
+    id: string,
+    userId: string,
+    courseId: string,
+  ) {
+    await this.access.operator(this.db, id, actorId, courseId);
+    const row = await this.db.offlineAttendance.findUnique({
+      where: { sessionId_userId: { sessionId: id, userId } },
+    });
+    if (!row || row.status === 'CANCELLED')
+      throw new NotFoundException('Attendance not found');
+    return this.signatures.stream(
+      row.learnerSignatureDriver,
+      row.learnerSignatureKey,
+    );
   }
   manual(
     actorId: string,
     id: string,
     userId: string,
     dto: ManualAttendanceDto,
+    courseId?: string,
   ) {
     return this.db.$transaction(async (tx) => {
-      const s = await this.access.proctor(tx, id, actorId, true);
+      const s = await this.access.operator(
+        tx,
+        id,
+        actorId,
+        courseId,
+        'update',
+        true,
+      );
       const now = new Date();
       if (
         !['CHECK_IN_OPEN', 'CHECK_OUT_OPEN'].includes(s.status) ||

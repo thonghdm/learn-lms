@@ -1,6 +1,59 @@
 import { Messages } from "../types";
 
 export const en: Messages = {
+  offlineCourseAdmin: {
+    basicSection: "Course information",
+    basicHint: "Cover, title and introduction shown to learners.",
+    deliverySection: "Training setup",
+    deliveryHint: "Configure duration, publication and enrollment.",
+    completionSection: "Completion requirements",
+    completionHint: "Connect attendance to learning progress and certificates.",
+    enrichmentSection: "Surveys and skills",
+    enrichmentHint: "Collect feedback and classify skills after training.",
+    configurationHint:
+      "Configure classroom training and manage in-person sessions.",
+    trainingHours: "Training hours",
+    trainingHoursHint:
+      "Training duration used on certificates when available. Leave blank if unknown.",
+    hoursInvalid: "Enter 0.01–10,000 hours with up to 2 decimal places.",
+    language: "Primary language",
+    viLanguage: "Vietnamese",
+    enLanguage: "English",
+    zhLanguage: "繁體中文",
+    sessionIntro: "Manage schedules, proctors and classroom attendance.",
+    emptySessions: "No sessions yet",
+    emptySessionsHint:
+      "Create a session, select a proctor and assign enrolled learners.",
+    searchSessions: "Search sessions, locations or proctors",
+    dateRangeInvalid: "End time must be after start time.",
+    titlePlaceholder: "Example: Onboarding — Session 1",
+    locationPlaceholder: "Example: Training room, floor 2",
+    proctorSearch: "Search name, account, employee code or unit",
+    proctorHint:
+      "The selected person can open QR codes and manage attendance in Team Center.",
+    proctorRequired: "Please select a proctor.",
+    unassigned: "No unit",
+    noPeople: "No matching employees",
+    peopleCount: "people",
+    selected: "Selected",
+    sessionNote: "Session notes",
+    sessionNoteHint: "Trainer, directions or additional information.",
+    signatureHint:
+      "Learners sign on check-in; signatures appear on the attendance sheet.",
+    checkoutHint: "Learners must scan again at the end of the session.",
+    attendanceHint:
+      "When enabled, learners must meet attendance requirements to complete the course.",
+    previewSheet: "Preview attendance sheet",
+    printPdf: "Print / save PDF",
+    sheetTitle: "ATTENDANCE SHEET",
+    sheetHint: "All registered learners, independent of roster filters.",
+    signatureColumn: "Learner signature",
+    number: "No.",
+    printHint: "Choose a printer or Save as PDF in your browser print dialog.",
+    printError:
+      "Could not load the complete sheet and signatures. Please retry.",
+    enrolledOnly: "Only active course enrollees are shown.",
+  },
   attendance: {
     title: "Classroom attendance",
     subtitle:

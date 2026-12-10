@@ -10,16 +10,16 @@ import { TeamState } from "./team-shared";
 
 export function AttendanceQrModal({
   session,
+  basePath = attendancePath(session.id),
   onClose,
 }: {
   session: OfflineSession;
+  basePath?: string;
   onClose: () => void;
 }) {
   const { t } = useLocale();
   const d = t.attendance;
-  const resource = useAdminResource<AttendanceQr>(
-    `${attendancePath(session.id)}/qr`,
-  );
+  const resource = useAdminResource<AttendanceQr>(`${basePath}/qr`);
   const [now, setNow] = useState<number | null>(null);
   const reload = resource.reload;
   useEffect(() => {

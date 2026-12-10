@@ -239,6 +239,7 @@ async function run() {
     console.log(
       '[PASS] Admin CRUD/roster, permissions, private workspace 404, ONLINE configuration guard, public navigation settings',
     );
+    await require('./verify-offline-course-admin.cjs')(db, request, {admin,proctor,other,learners,online,privateCourse});
     const reg = await Promise.all(
       learners.map((u) =>
         request(

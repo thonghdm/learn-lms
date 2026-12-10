@@ -40,6 +40,18 @@ export function BasicSettingsTab({
           toast.error(t.common.admin.required);
           return;
         }
+        if (
+          value.trainingHours != null &&
+          (!Number.isFinite(value.trainingHours) ||
+            value.trainingHours < 0.01 ||
+            value.trainingHours > 10000 ||
+            Math.abs(
+              value.trainingHours * 100 - Math.round(value.trainingHours * 100),
+            ) > 0.000001)
+        ) {
+          toast.error(t.offlineCourseAdmin.hoursInvalid);
+          return;
+        }
         if (value.imageUrl && !IMAGE_URL_REGEX.test(value.imageUrl)) {
           toast.error(t.courses.modal.validation.imageUrlInvalid);
           return;
@@ -48,9 +60,11 @@ export function BasicSettingsTab({
           onSaved();
       }}
     >
-      <h2 className="text-lg font-semibold tracking-tight text-foreground">
-        {b.basicInfoTitle}
-      </h2>
+      {course.deliveryMode !== "OFFLINE" ? (
+        <h2 className="text-lg font-semibold tracking-tight text-foreground">
+          {b.basicInfoTitle}
+        </h2>
+      ) : null}
 
       <fieldset disabled={busy} className="space-y-6">
         <CourseSettingsFields
@@ -69,7 +83,11 @@ export function BasicSettingsTab({
             {t.common.admin.close}
           </Button>
           <Button type="submit" disabled={busy}>
-            {busy ? <Spinner /> : <Check aria-hidden="true" className="size-4" />}
+            {busy ? (
+              <Spinner />
+            ) : (
+              <Check aria-hidden="true" className="size-4" />
+            )}
             {busy ? t.common.admin.saving : b.saveChanges}
           </Button>
         </div>
