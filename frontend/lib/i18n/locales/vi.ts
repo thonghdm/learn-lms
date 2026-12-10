@@ -1,6 +1,81 @@
 import { Messages } from "../types";
 
 export const vi: Messages = {
+  attendance: {
+    title: "Điểm danh lớp trực tiếp",
+    subtitle:
+      "Các buổi học do bạn phụ trách; mở mã QR tại lớp để học viên điểm danh.",
+    classTitle: "Tên buổi học",
+    location: "Địa điểm",
+    startsAt: "Bắt đầu",
+    endsAt: "Kết thúc",
+    capacity: "Số chỗ (để trống nếu không giới hạn)",
+    proctor: "Người phụ trách",
+    requireSignature: "Yêu cầu học viên ký tay",
+    requireCheckout: "Yêu cầu điểm danh ra",
+    requireAttendance: "Yêu cầu điểm danh để hoàn thành khóa học",
+    create: "Tạo buổi học",
+    edit: "Sửa buổi học",
+    save: "Lưu",
+    remove: "Xóa / hủy buổi học",
+    removeConfirm:
+      "Xóa hoặc hủy buổi học này? Lịch sử đã điểm danh sẽ được giữ lại.",
+    roster: "Danh sách điểm danh",
+    assign: "Gán danh sách học viên",
+    userIds: "UUID học viên (phân cách bằng dấu phẩy)",
+    orgUnitIds: "UUID đơn vị (gồm đơn vị con)",
+    register: "Đăng ký chỗ",
+    cancelRegistration: "Hủy đăng ký",
+    registered: "Đã đăng ký",
+    remaining: "Còn chỗ",
+    unlimited: "Không giới hạn",
+    expected: "Dự kiến",
+    present: "Có mặt",
+    absent: "Vắng",
+    checkedOut: "Đã ra",
+    checkedIn: "Đã vào",
+    all: "Tất cả",
+    start: "Bắt đầu điểm danh",
+    checkout: "Kết thúc vào / Mở điểm danh ra",
+    close: "Kết thúc điểm danh",
+    closeConfirm:
+      "Kết thúc phiên điểm danh? Người chưa điểm danh sẽ được đánh dấu vắng.",
+    outsideHours: "Chỉ có thể bắt đầu điểm danh trong thời gian buổi học",
+    showQr: "Hiển thị mã QR",
+    qrHint:
+      "Quét mã bằng camera điện thoại để mở trang điểm danh. Mã tự làm mới mỗi 45 giây.",
+    expires: "Hết hạn sau (giây)",
+    signature: "Chữ ký người phụ trách",
+    signed: "Đã ký",
+    notSigned: "Người phụ trách chưa ký",
+    learnerSigned: "Học viên đã ký",
+    drawSignature: "Ký tay xác nhận",
+    clearSignature: "Xóa chữ ký",
+    emptySignature: "Vui lòng ký trước khi gửi",
+    scanTitle: "Xác nhận điểm danh",
+    submitIn: "Xác nhận điểm danh vào",
+    submitOut: "Xác nhận điểm danh ra",
+    success: "Điểm danh thành công",
+    error:
+      "Không thể thực hiện. Hãy kiểm tra đăng ký, giờ học và quét lại mã QR mới.",
+    note: "Lý do điểm danh thủ công",
+    manual: "Cập nhật thủ công",
+    alreadyRecorded: "Bạn đã hoàn tất điểm danh pha này",
+    showLegacyNav: "Hiển thị mục Tổ chức trên thanh điều hướng",
+    learningCenter: "Trung tâm học tập",
+    admin: "Quản trị",
+    status: {
+      SCHEDULED: "Chưa mở",
+      CHECK_IN_OPEN: "Đang điểm danh vào",
+      CHECK_OUT_OPEN: "Đang điểm danh ra",
+      CLOSED: "Đã kết thúc",
+      CANCELLED: "Đã hủy",
+      REGISTERED: "Chưa điểm danh",
+      CHECKED_IN: "Có mặt",
+      CHECKED_OUT: "Đã ra",
+      ABSENT: "Vắng",
+    },
+  },
   teamCenter: {
     title: "Trung tâm nhóm",
     dashboard: "Bảng điều khiển nhóm",
@@ -74,10 +149,12 @@ export const vi: Messages = {
     signIn: "Đăng nhập",
     signInHint: "Đăng nhập để xem báo cáo nhóm.",
     back: "Về bảng điều khiển",
-    certificateHint: "Xem và duyệt chứng chỉ của nhân viên trong phạm vi quản lý.",
+    certificateHint:
+      "Xem và duyệt chứng chỉ của nhân viên trong phạm vi quản lý.",
     noTemplate: "Chưa có mẫu chứng chỉ mặc định",
     unknown: "—",
-    scopeSummary: (employees, units) => `Nhóm của tôi · ${employees} người · ${units} đơn vị`,
+    scopeSummary: (employees, units) =>
+      `Nhóm của tôi · ${employees} người · ${units} đơn vị`,
     total: (count) => `Tổng ${count}`,
   },
   overviewLogs: {
@@ -2682,8 +2759,7 @@ export const vi: Messages = {
           "Chỉ hiển thị đáp án đúng và giải thích khi bạn đạt điểm chuẩn.",
         ruleRevealAfterPerfect:
           "Chỉ hiển thị đáp án đúng và giải thích khi bạn đạt 100% số điểm.",
-        ruleRevealNever:
-          "Đáp án đúng sẽ được giữ bí mật sau khi nộp bài.",
+        ruleRevealNever: "Đáp án đúng sẽ được giữ bí mật sau khi nộp bài.",
         ruleRetakeUnlimited:
           "Cho phép làm lại nhiều lần nếu bạn chưa hài lòng hoặc chưa đạt.",
         ruleRetakeLimited: (remaining: number, max: number) =>
@@ -2702,11 +2778,11 @@ export const vi: Messages = {
         elapsedTime: "Thời gian đã làm",
         timeWarning5m: "Còn 5 phút nữa sẽ hết thời gian làm bài.",
         timeWarning1m: "Chỉ còn 1 phút! Hệ thống sẽ tự động nộp khi hết giờ.",
-        timeUpAutoSubmit: "Đã hết thời gian làm bài. Hệ thống đang tự động nộp bài...",
+        timeUpAutoSubmit:
+          "Đã hết thời gian làm bài. Hệ thống đang tự động nộp bài...",
         deadlineCappedNotice:
           "Thời gian còn lại được rút ngắn theo hạn chót nộp bài.",
-        questionOf: (index: number, total: number) =>
-          `Câu ${index} / ${total}`,
+        questionOf: (index: number, total: number) => `Câu ${index} / ${total}`,
         typeSingle: "Chọn 1 đáp án",
         typeMultiple: "Chọn nhiều đáp án",
         typeBoolean: "Đúng / Sai",
@@ -2734,7 +2810,8 @@ export const vi: Messages = {
         jumpNextFlagged: "Câu nháp tiếp",
         openPaletteMobile: (answered: number, total: number, flagged: number) =>
           `Phiếu (${answered}/${total}${flagged > 0 ? ` · ${flagged} nháp` : ""})`,
-        keyboardHint: "Mẹo: Dùng phím ← / → để chuyển trang, phím F để đánh dấu nháp (khi xem 1 câu/trang).",
+        keyboardHint:
+          "Mẹo: Dùng phím ← / → để chuyển trang, phím F để đánh dấu nháp (khi xem 1 câu/trang).",
         reviewAndSubmit: "Kiểm tra & Nộp bài",
         emptyFilterUnanswered: "Tuyệt vời! Bạn đã trả lời tất cả câu hỏi.",
         emptyFilterFlagged: "Không có câu nào đang được đánh dấu nháp.",
@@ -3054,7 +3131,8 @@ export const vi: Messages = {
     conditionsTitle: "Điều kiện hoàn thành",
     lessonConditionsTitle: "Hoàn thành bài học này",
     courseConditionsTitle: "Để nhận chứng chỉ khóa học",
-    condNone: "Bài học không yêu cầu điều kiện — bạn có thể đánh dấu hoàn thành bất cứ lúc nào.",
+    condNone:
+      "Bài học không yêu cầu điều kiện — bạn có thể đánh dấu hoàn thành bất cứ lúc nào.",
     condReadTime: (minutes: number) => `Học tối thiểu ${minutes} phút`,
     condReadHint: "Chỉ tính thời gian khi bạn đang mở trang này.",
     condVideoWatch: (percent: number) => `Xem ít nhất ${percent}% video`,
@@ -3085,13 +3163,19 @@ export const vi: Messages = {
     focusMode: "Chế độ tập trung",
     showOutline: "Hiện mục lục",
     condScrollEnd: "Đọc đến cuối nội dung bài học",
-    condScrollHint: "Cuộn xuống hết phần nội dung bài học để xác nhận đã đọc xong.",
+    condScrollHint:
+      "Cuộn xuống hết phần nội dung bài học để xác nhận đã đọc xong.",
     scrollRequiredHint: "Hãy cuộn xuống cuối nội dung bài học để hoàn thành",
-    autoCompleteVideoHint: "Bài học sẽ tự động hoàn thành khi xem đạt ngưỡng yêu cầu.",
-    assessmentRequiredLocked: "Cần đạt bài kiểm tra bắt buộc của chương này để hoàn thành và mở chương tiếp theo",
-    assessmentRequiredToast: "Bạn cần đạt bài kiểm tra bắt buộc của chương này trước.",
-    homeworkRequiredLocked: "Cần nộp bài tập bắt buộc của bài học này để hoàn thành chương",
-    homeworkRequiredToast: "Bạn cần nộp bài tập bắt buộc của bài học này trước khi hoàn thành chương.",
+    autoCompleteVideoHint:
+      "Bài học sẽ tự động hoàn thành khi xem đạt ngưỡng yêu cầu.",
+    assessmentRequiredLocked:
+      "Cần đạt bài kiểm tra bắt buộc của chương này để hoàn thành và mở chương tiếp theo",
+    assessmentRequiredToast:
+      "Bạn cần đạt bài kiểm tra bắt buộc của chương này trước.",
+    homeworkRequiredLocked:
+      "Cần nộp bài tập bắt buộc của bài học này để hoàn thành chương",
+    homeworkRequiredToast:
+      "Bạn cần nộp bài tập bắt buộc của bài học này trước khi hoàn thành chương.",
     chapterLockedTitle: "Chương này đang được khóa",
     chapterLockedHint: (lessonTitle: string) =>
       `Bạn cần làm đạt bài kiểm tra bắt buộc ở "${lessonTitle}" trước khi mở khóa chương này.`,

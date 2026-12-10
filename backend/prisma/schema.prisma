@@ -8,6 +8,8 @@ datasource db {
 }
 
 model User {
+  proctoredOfflineSessions OfflineSession[] @relation("OfflineSessionProctor")
+  offlineAttendances OfflineAttendance[]
   id             String          @id @default(uuid())
   username       String          @unique
   email          String          @unique
@@ -172,6 +174,8 @@ enum HomeworkFileDeletionStatus {
 }
 
 model Course {
+  requireAttendanceForCompletion Boolean @default(false)
+  offlineSessions OfflineSession[]
   deliveryMode CourseDeliveryMode @default(ONLINE)
   enrollmentMode CourseEnrollmentMode @default(PUBLIC)
   creationMethod CourseCreationMethod @default(MANUAL)
@@ -734,6 +738,7 @@ model CourseTag {
 }
 
 enum MediaCategory {
+  ATTENDANCE_SIGNATURE
   MEDIA
   VIDEO_TRANSCODE
   HOMEWORK_SIGNATURE
@@ -952,6 +957,7 @@ enum AnnouncementStatus {
 }
 
 model SiteSettings {
+ showLegacyOrganizationsNav Boolean @default(false)
  id String @id @default("default")
  siteName String @default("Let's Learn LMS")
  companySubdomain String?
@@ -1064,4 +1070,75 @@ model Announcement {
  updatedAt DateTime @updatedAt
  @@index([status, scheduledAt])
  @@index([pinned, publishedAt])
+}
+
+
+enum OfflineSessionStatus {
+  SCHEDULED
+  CHECK_IN_OPEN
+  CHECK_OUT_OPEN
+  CLOSED
+  CANCELLED
+}
+enum AttendanceRecordStatus {
+  REGISTERED
+  CHECKED_IN
+  CHECKED_OUT
+  ABSENT
+  CANCELLED
+}
+enum AttendanceMethod {
+  QR
+  MANUAL
+}
+model OfflineSession {
+  id String @id @default(uuid())
+  courseId String
+  course Course @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  title String
+  location String?
+  startsAt DateTime
+  endsAt DateTime
+  capacity Int?
+  proctorUserId String
+  proctor User @relation("OfflineSessionProctor", fields: [proctorUserId], references: [id], onDelete: Restrict)
+  requireLearnerSignature Boolean @default(true)
+  requireCheckOut Boolean @default(true)
+  status OfflineSessionStatus @default(SCHEDULED)
+  qrSecret String
+  checkInOpenedAt DateTime?
+  checkOutOpenedAt DateTime?
+  closedAt DateTime?
+  proctorSignatureDriver String?
+  proctorSignatureKey String?
+  proctorSignedAt DateTime?
+  createdById String?
+  attendances OfflineAttendance[]
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  @@index([courseId, startsAt])
+  @@index([proctorUserId, status, startsAt])
+  @@index([status, startsAt])
+}
+model OfflineAttendance {
+  id String @id @default(uuid())
+  sessionId String
+  session OfflineSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  userId String
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  status AttendanceRecordStatus @default(REGISTERED)
+  checkedInAt DateTime?
+  checkedOutAt DateTime?
+  checkInMethod AttendanceMethod?
+  checkOutMethod AttendanceMethod?
+  learnerSignatureDriver String?
+  learnerSignatureKey String?
+  learnerSignedAt DateTime?
+  note String?
+  updatedById String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  @@unique([sessionId, userId])
+  @@index([sessionId, status])
+  @@index([userId, status])
 }

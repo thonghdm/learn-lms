@@ -24,6 +24,9 @@ import {
 
 export class CreateCourseDto {
   @ValidateIf((_object, value) => value !== undefined)
+  @IsBoolean()
+  requireAttendanceForCompletion?: boolean;
+  @ValidateIf((_object, value) => value !== undefined)
   @IsEnum(CourseDeliveryMode)
   deliveryMode?: CourseDeliveryMode;
   @ValidateIf((_object, value) => value !== undefined)

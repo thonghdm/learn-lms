@@ -1,0 +1,138 @@
+import { CourseCompletionService } from '../progress/course-completion.service';
+import {
+  BadRequestException,
+  ConflictException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
+import { Prisma } from '@prisma/client';
+import { PrismaService } from '../prisma/prisma.service';
+import {
+  AttendanceAccessService,
+  publicSession,
+} from '../attendance/attendance-access.service';
+import { AttendanceSignaturesService } from '../attendance/attendance-signatures.service';
+import {
+  parseAttendanceToken,
+  verifyAttendanceToken,
+} from '../attendance/attendance-qr';
+import type { StorageFile } from '../media-storage/media-storage.service';
+
+@Injectable()
+export class LearnerAttendanceService {
+  constructor(
+    private readonly db: PrismaService,
+    private readonly access: AttendanceAccessService,
+    private readonly signatures: AttendanceSignaturesService,
+    private readonly completion: CourseCompletionService,
+  ) {}
+  private async resolveIn(
+    db: Prisma.TransactionClient,
+    userId: string,
+    token: string,
+    lock = false,
+  ) {
+    const parsed = parseAttendanceToken(token);
+    const session = await this.access
+      .session(db, parsed.id, lock)
+      .catch((error) => {
+        if (error instanceof NotFoundException)
+          throw new BadRequestException('Invalid attendance token');
+        throw error;
+      });
+    const { phase } = verifyAttendanceToken(token, session.qrSecret);
+    if (
+      new Date() < session.startsAt ||
+      new Date() > session.endsAt ||
+      session.status !== (phase === 'IN' ? 'CHECK_IN_OPEN' : 'CHECK_OUT_OPEN')
+    )
+      throw new BadRequestException('Attendance token phase is not open');
+    await this.access.learner(db, userId, session.courseId);
+    const record = await db.offlineAttendance.findUnique({
+      where: { sessionId_userId: { sessionId: session.id, userId } },
+    });
+    if (!record || record.status === 'CANCELLED')
+      throw new NotFoundException('You have not registered for this session');
+    return { session, record, phase };
+  }
+  async resolve(userId: string, token: string) {
+    const { session, record, phase } = await this.resolveIn(
+      this.db,
+      userId,
+      token,
+    );
+    return {
+      session: publicSession(session),
+      phase,
+      requireLearnerSignature:
+        session.requireLearnerSignature &&
+        !record.learnerSignatureKey &&
+        phase === 'IN',
+      status: record.status,
+    };
+  }
+  async submit(userId: string, token: string, file?: StorageFile) {
+    if (file) this.signatures.validate(file);
+    let uploaded:
+      Awaited<ReturnType<AttendanceSignaturesService['upload']>> | undefined;
+    try {
+      return await this.db.$transaction(
+        async (tx) => {
+          const { session, record, phase } = await this.resolveIn(
+            tx,
+            userId,
+            token,
+            true,
+          );
+          if (
+            (phase === 'IN' &&
+              ['CHECKED_IN', 'CHECKED_OUT'].includes(record.status)) ||
+            (phase === 'OUT' && record.status === 'CHECKED_OUT')
+          )
+            return { status: record.status, alreadyRecorded: true };
+          if (phase === 'IN' && record.status !== 'REGISTERED')
+            throw new ConflictException(
+              'Registration is not available for check-in',
+            );
+          if (phase === 'OUT' && record.status !== 'CHECKED_IN')
+            throw new ConflictException(
+              'Check-in is required before check-out',
+            );
+          if (
+            phase === 'IN' &&
+            session.requireLearnerSignature &&
+            !record.learnerSignatureKey
+          )
+            uploaded = await this.signatures.upload(file);
+          const now = new Date();
+          const updated = await tx.offlineAttendance.update({
+            where: { id: record.id },
+            data: {
+              status: phase === 'IN' ? 'CHECKED_IN' : 'CHECKED_OUT',
+              ...(phase === 'IN'
+                ? { checkedInAt: now, checkInMethod: 'QR' }
+                : { checkedOutAt: now, checkOutMethod: 'QR' }),
+              ...(uploaded
+                ? {
+                    learnerSignatureDriver: uploaded.storageDriver,
+                    learnerSignatureKey: uploaded.storageKey,
+                    learnerSignedAt: now,
+                  }
+                : {}),
+            },
+          });
+          const enrollment = await tx.enrollment.findUnique({
+            where: { userId_courseId: { userId, courseId: session.courseId } },
+          });
+          if (enrollment)
+            await this.completion.reconcileOfflineEnrollment(tx, enrollment.id);
+          return { status: updated.status, alreadyRecorded: false };
+        },
+        { timeout: 30000 },
+      );
+    } catch (error) {
+      if (uploaded) await this.signatures.remove(uploaded).catch(() => {});
+      throw error;
+    }
+  }
+}

@@ -21,6 +21,7 @@ export const supplied = (_: unknown, value: unknown) => value !== undefined;
 export const displayUrl =
   /^$|^(https?:\/\/[^\s<>]+|\/(?:images|media)\/[^\s<>]+)$/i;
 export class SiteSettingsDto {
+  @ValidateIf(supplied) @IsBoolean() showLegacyOrganizationsNav?: boolean;
   @ValidateIf(supplied)
   @IsString()
   @Matches(/\S/)

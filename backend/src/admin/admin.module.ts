@@ -32,6 +32,8 @@ import { EnrollmentRequestsController } from './assignments/enrollment-requests.
 import { EnrollmentRequestsService } from './assignments/enrollment-requests.service';
 import { EnrollmentTargetsService } from './assignments/enrollment-targets.service';
 import { Module } from '@nestjs/common';
+import { AttendanceModule } from '../attendance/attendance.module';
+import { OfflineSessionsAdminController } from './courses/offline-sessions-admin.controller';
 import { AdminController } from './admin.controller';
 import { AdminService } from './admin.service';
 import { PrismaModule } from '../prisma/prisma.module';
@@ -58,6 +60,7 @@ import { MediaCleanupWorker } from './media/media-cleanup.worker';
 
 @Module({
   imports: [
+    AttendanceModule,
     PrismaModule,
     AdminOverviewModule,
     CertificatesModule,
@@ -69,6 +72,7 @@ import { MediaCleanupWorker } from './media/media-cleanup.worker';
     LearnerModule,
   ],
   controllers: [
+    OfflineSessionsAdminController,
     AdminOverviewController,
     AdminLogsController,
     SiteSettingsController,

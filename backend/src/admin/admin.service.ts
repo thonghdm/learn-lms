@@ -283,6 +283,13 @@ export class AdminService {
     const code = normalizeCourseCode(rawCode);
     await this.ensureUniqueCourseCode(code);
 
+    if (
+      courseData.requireAttendanceForCompletion &&
+      courseData.deliveryMode !== 'OFFLINE'
+    )
+      throw new BadRequestException(
+        'Attendance completion requires an OFFLINE course',
+      );
     const status = resolveCourseStatus(
       requestedStatus,
       isPublished,
@@ -297,6 +304,8 @@ export class AdminService {
           enrollmentMode: courseData.enrollmentMode,
           primaryLanguage: courseData.primaryLanguage,
           certificationEnabled: courseData.certificationEnabled,
+          requireAttendanceForCompletion:
+            courseData.requireAttendanceForCompletion,
           certificateTemplateId: courseData.certificateTemplateId,
           surveyTemplateId: courseData.surveyTemplateId,
           courseTags: { create: (tagIds ?? []).map((tagId) => ({ tagId })) },
@@ -342,11 +351,19 @@ export class AdminService {
 
       if (deliveryMode !== undefined && deliveryMode !== course.deliveryMode)
         throw new BadRequestException('deliveryMode is immutable');
+      if (
+        rest.requireAttendanceForCompletion &&
+        course.deliveryMode !== 'OFFLINE'
+      )
+        throw new BadRequestException(
+          'Attendance completion requires an OFFLINE course',
+        );
       const data: Prisma.CourseUpdateInput = {};
       for (const key of [
         'enrollmentMode',
         'primaryLanguage',
         'certificationEnabled',
+        'requireAttendanceForCompletion',
         'certificateTemplateId',
         'surveyTemplateId',
       ] as const) {

@@ -132,6 +132,7 @@ export class LegacyAccessInterceptor implements NestInterceptor {
                         'enrollmentMode',
                         'primaryLanguage',
                         'certificationEnabled',
+                        'requireAttendanceForCompletion',
                         'certificateTemplateId',
                         'surveyTemplateId',
                         'tagIds',

@@ -1,4 +1,7 @@
 import { Module } from '@nestjs/common';
+import { LearnerAttendanceService } from './learner-attendance.service';
+import { AttendanceModule } from '../attendance/attendance.module';
+import { LearnerAttendanceController } from './learner-attendance.controller';
 import { PrismaModule } from '../prisma/prisma.module';
 import { ProgressModule } from '../progress/progress.module';
 import { LearnerDashboardController } from './learner-dashboard.controller';
@@ -10,9 +13,10 @@ import { CourseReviewService } from './course-review.service';
 import { CourseSurveyService } from './course-survey.service';
 
 @Module({
-  imports: [PrismaModule, ProgressModule],
-  controllers: [LearnerDashboardController],
+  imports: [PrismaModule, ProgressModule, AttendanceModule],
+  controllers: [LearnerDashboardController, LearnerAttendanceController],
   providers: [
+    LearnerAttendanceService,
     LearnerDashboardService,
     LearnerCatalogService,
     LearnerCertificatesService,

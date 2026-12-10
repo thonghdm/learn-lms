@@ -7,6 +7,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { EnterpriseState } from "@/components/admin/shared/EnterpriseUI";
 import { ConfirmActionDialog } from "@/components/admin/shared/ConfirmActionDialog";
 import { BasicSettingsTab } from "@/components/admin/courses/builder/BasicSettingsTab";
+import { OfflineSessionsTab } from "@/components/admin/courses/builder/OfflineSessionsTab";
 import { ChaptersTab } from "@/components/admin/courses/builder/ChaptersTab";
 import { AssessmentsLinkTab } from "@/components/admin/courses/builder/AssessmentsLinkTab";
 import { HomeworkTab } from "@/components/admin/courses/builder/HomeworkTab";
@@ -124,11 +125,15 @@ export default function CourseBuilderPage() {
                 />
               </TabsContent>
               <TabsContent value="chapters" className="pt-5">
-                <ChaptersTab
-                  course={course}
-                  onSaved={saved}
-                  onDirtyChange={setDirty}
-                />
+                {course.deliveryMode === "OFFLINE" ? (
+                  <OfflineSessionsTab courseId={id} />
+                ) : (
+                  <ChaptersTab
+                    course={course}
+                    onSaved={saved}
+                    onDirtyChange={setDirty}
+                  />
+                )}
               </TabsContent>
               <TabsContent value="assessments" className="pt-5">
                 <AssessmentsLinkTab course={course} onSaved={saved} />

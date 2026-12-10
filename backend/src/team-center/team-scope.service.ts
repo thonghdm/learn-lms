@@ -6,6 +6,11 @@ export const ACADEMIC_ORGANIZATION_ID = 'default-academic';
 
 export interface TeamScopeSummary {
   hasAccess: boolean;
+  canAccessConsole: boolean;
+  hasDashboardAccess: boolean;
+  hasAttendanceAccess: boolean;
+  hasCertificatesAccess: boolean;
+  proctoredSessionCount: number;
   managedRootUnits: {
     id: string;
     code: string;
@@ -56,13 +61,35 @@ export class TeamScopeService {
   }
 
   async getScopeSummary(userId: string): Promise<TeamScopeSummary> {
-    const [managedRootUnits, managedUnitIds] = await Promise.all([
-      this.getManagedRootUnits(userId),
-      this.getManagedOrgUnitIds(userId),
-    ]);
+    const [managedRootUnits, managedUnitIds, proctoredSessionCount, actor] =
+      await Promise.all([
+        this.getManagedRootUnits(userId),
+        this.getManagedOrgUnitIds(userId),
+        this.db.offlineSession.count({
+          where: {
+            proctorUserId: userId,
+            status: { not: 'CANCELLED' },
+            course: { organizationId: ACADEMIC_ORGANIZATION_ID },
+          },
+        }),
+        this.db.user.findUnique({
+          where: { id: userId },
+          select: { canAccessConsole: true, role: true },
+        }),
+      ]);
+    const capabilities = {
+      canAccessConsole: Boolean(
+        actor?.canAccessConsole || actor?.role === 'admin',
+      ),
+      hasAccess: managedUnitIds.length > 0 || proctoredSessionCount > 0,
+      hasDashboardAccess: managedUnitIds.length > 0,
+      hasCertificatesAccess: managedUnitIds.length > 0,
+      hasAttendanceAccess: proctoredSessionCount > 0,
+      proctoredSessionCount,
+    };
     if (!managedUnitIds.length) {
       return {
-        hasAccess: false,
+        ...capabilities,
         managedRootUnits: [],
         managedUnitIds: [],
         totalUnits: 0,
@@ -79,7 +106,7 @@ export class TeamScopeService {
       },
     });
     return {
-      hasAccess: true,
+      ...capabilities,
       managedRootUnits,
       managedUnitIds,
       totalUnits: managedUnitIds.length,

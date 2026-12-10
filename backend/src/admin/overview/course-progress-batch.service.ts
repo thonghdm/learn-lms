@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { offlineAttendanceStates } from '../../learner/offline-progress';
 import { PrismaService } from '../../prisma/prisma.service';
 import type { LearnerDashboardStatus } from '../../learner/learner-dashboard.types';
 import { computeCourseProgress } from '../../learner/learning-progress.util';
@@ -35,54 +36,56 @@ export class CourseProgressBatchService {
     const userIds = [...new Set(enrollments.map((e) => e.userId))];
     const courseIds = [...new Set(enrollments.map((e) => e.courseId))];
 
-    const [lessons, videoProgress, homework, links] = await Promise.all([
-      this.db.lesson.findMany({
-        where: { courseId: { in: courseIds } },
-        select: { id: true, courseId: true },
-      }),
-      this.db.videoProgress.findMany({
-        where: {
-          userId: { in: userIds },
-          courseId: { in: courseIds },
-          completed: true,
-        },
-        select: { userId: true, courseId: true, lessonId: true },
-      }),
-      this.db.homeworkAssignment.findMany({
-        where: {
-          courseId: { in: courseIds },
-          status: 'PUBLISHED',
-          requiredForCompletion: true,
-        },
-        select: {
-          id: true,
-          courseId: true,
-          submissions: {
-            where: { userId: { in: userIds }, currentStatus: 'APPROVED' },
-            select: { userId: true },
+    const [lessons, videoProgress, homework, links, attendance] =
+      await Promise.all([
+        this.db.lesson.findMany({
+          where: { courseId: { in: courseIds } },
+          select: { id: true, courseId: true },
+        }),
+        this.db.videoProgress.findMany({
+          where: {
+            userId: { in: userIds },
+            courseId: { in: courseIds },
+            completed: true,
           },
-        },
-      }),
-      this.db.courseAssessmentLink.findMany({
-        where: {
-          courseId: { in: courseIds },
-          requiredForCompletion: true,
-          assessment: { status: 'PUBLISHED' },
-        },
-        select: {
-          courseId: true,
-          assessmentId: true,
-          assessment: {
-            select: {
-              attempts: {
-                where: { userId: { in: userIds }, passed: true },
-                select: { userId: true },
+          select: { userId: true, courseId: true, lessonId: true },
+        }),
+        this.db.homeworkAssignment.findMany({
+          where: {
+            courseId: { in: courseIds },
+            status: 'PUBLISHED',
+            requiredForCompletion: true,
+          },
+          select: {
+            id: true,
+            courseId: true,
+            submissions: {
+              where: { userId: { in: userIds }, currentStatus: 'APPROVED' },
+              select: { userId: true },
+            },
+          },
+        }),
+        this.db.courseAssessmentLink.findMany({
+          where: {
+            courseId: { in: courseIds },
+            requiredForCompletion: true,
+            assessment: { status: 'PUBLISHED' },
+          },
+          select: {
+            courseId: true,
+            assessmentId: true,
+            assessment: {
+              select: {
+                attempts: {
+                  where: { userId: { in: userIds }, passed: true },
+                  select: { userId: true },
+                },
               },
             },
           },
-        },
-      }),
-    ]);
+        }),
+        offlineAttendanceStates(this.db, userIds, courseIds),
+      ]);
 
     const lessonsByCourse = new Map<string, string[]>();
     for (const l of lessons) {
@@ -116,6 +119,7 @@ export class CourseProgressBatchService {
       const hw = homeworkByCourse.get(e.courseId)?.approvedBy ?? [];
       const quiz = assessmentsByCourse.get(e.courseId)?.passedBy ?? [];
       const computed = computeCourseProgress({
+        attendanceCompleted: attendance.get(`${e.userId}:${e.courseId}`),
         lessonIds: lessonsByCourse.get(e.courseId) ?? [],
         completedLessonIds:
           completedLessons.get(`${e.userId}:${e.courseId}`) ?? new Set(),
@@ -130,7 +134,9 @@ export class CourseProgressBatchService {
         completed: computed.completed,
         status: computed.status,
         overdue:
-          !computed.completed && e.dueAt !== null && e.dueAt.getTime() < now.getTime(),
+          !computed.completed &&
+          e.dueAt !== null &&
+          e.dueAt.getTime() < now.getTime(),
       });
     }
     return result;

@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import { CourseCoverInput } from "@/components/admin/media/CourseCoverInput";
 import { AdminRichTextEditor } from "@/components/admin/shared/AdminRichTextEditor";
 import {
+  ToggleField,
   EnterpriseSelect,
   TextField,
 } from "@/components/admin/shared/EnterpriseUI";
@@ -110,6 +111,14 @@ export function CourseSettingsFields({
 
   return (
     <div className="space-y-6">
+      {deliveryMode === "OFFLINE" ? (
+        <ToggleField
+          id={`${id}-attendance`}
+          label={t.attendance.requireAttendance}
+          checked={value.requireAttendanceForCompletion}
+          onChange={(next) => set("requireAttendanceForCompletion", next)}
+        />
+      ) : null}
       <div className="space-y-2">
         <Label htmlFor={`${id}-cover`}>{fields.imageUrl}</Label>
         <CourseCoverInput
@@ -161,10 +170,9 @@ export function CourseSettingsFields({
               onValueChange={(v) =>
                 set("status", v as CourseSettingsPayload["status"])
               }
-              options={(
-                value.status === "ARCHIVED"
-                  ? (["DRAFT", "PUBLISHED", "ARCHIVED"] as const)
-                  : (["DRAFT", "PUBLISHED"] as const)
+              options={(value.status === "ARCHIVED"
+                ? (["DRAFT", "PUBLISHED", "ARCHIVED"] as const)
+                : (["DRAFT", "PUBLISHED"] as const)
               ).map((status) => ({
                 value: status,
                 label: t.courses.status[status],
@@ -245,10 +253,7 @@ export function CourseSettingsFields({
               aria-label={b.surveyTemplate}
               value={value.surveyTemplateId ?? DEFAULT_TEMPLATE_VALUE}
               onValueChange={(v) =>
-                set(
-                  "surveyTemplateId",
-                  v === DEFAULT_TEMPLATE_VALUE ? null : v,
-                )
+                set("surveyTemplateId", v === DEFAULT_TEMPLATE_VALUE ? null : v)
               }
               options={[
                 {

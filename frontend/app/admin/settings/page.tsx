@@ -186,6 +186,19 @@ function SiteSettingsForm({ initial }: { initial: SiteSettings }) {
           >
             <div className="divide-y">
               <SettingRow
+                label={t.attendance.showLegacyNav}
+                description={t.attendance.showLegacyNav}
+                htmlFor="settings-legacy-nav"
+              >
+                <Switch
+                  id="settings-legacy-nav"
+                  checked={form.showLegacyOrganizationsNav}
+                  onCheckedChange={(showLegacyOrganizationsNav) =>
+                    change({ showLegacyOrganizationsNav })
+                  }
+                />
+              </SettingRow>
+              <SettingRow
                 label={s.mbtiEnabledLabel}
                 description={s.mbtiEnabledHint}
                 htmlFor="settings-mbti"

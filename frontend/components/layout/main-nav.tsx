@@ -15,6 +15,7 @@ import {
 import { Skeleton } from "@/components/ui/skeleton";
 import { ThemeToggle } from "@/components/theme/theme-toggle";
 import { SUPPORTED_LOCALES } from "@/lib/i18n";
+import { useSiteSettings } from "@/lib/site-settings-context";
 import { cn } from "@/lib/utils";
 import { fetchTeamNavScope } from "@/lib/team-center";
 
@@ -26,21 +27,38 @@ export function MainNav() {
   const { locale, setLocale, t } = useLocale();
   const { unreadCount } = useNotificationRealtime();
   const d = t.learningUi;
+  const { settings } = useSiteSettings();
   const currentLocaleMeta =
     SUPPORTED_LOCALES.find((item) => item.value === locale) ??
     SUPPORTED_LOCALES[0];
   const pathname = usePathname();
   const { data: session, status } = useSession();
-  const [teamAccess, setTeamAccess] = useState<{ userId: string; hasAccess: boolean } | null>(null);
+  const [teamAccess, setTeamAccess] = useState<{
+    userId: string;
+    hasAccess: boolean;
+    canAccessConsole: boolean;
+  } | null>(null);
   const userId = session?.user?.id;
   const token = session?.accessToken;
   useEffect(() => {
-    if (status !== 'authenticated' || !userId || !token) return;
+    if (status !== "authenticated" || !userId || !token) return;
     let active = true;
-    fetchTeamNavScope(userId, token).then(scope => {
-      if (active) setTeamAccess({ userId, hasAccess: scope.hasAccess });
-    }).catch(() => { if (active) setTeamAccess({ userId, hasAccess: false }); });
-    return () => { active = false; };
+    fetchTeamNavScope(userId, token)
+      .then((scope) => {
+        if (active)
+          setTeamAccess({
+            userId,
+            hasAccess: scope.hasAccess,
+            canAccessConsole: scope.canAccessConsole,
+          });
+      })
+      .catch(() => {
+        if (active)
+          setTeamAccess({ userId, hasAccess: false, canAccessConsole: false });
+      });
+    return () => {
+      active = false;
+    };
   }, [status, userId, token]);
   const [openPath, setOpenPath] = useState<string | null>(null);
   const mobileMenuOpen = openPath === pathname;
@@ -67,9 +85,15 @@ export function MainNav() {
 
   const navItems = session
     ? [
-        { name: d.dashboard, path: "/dashboard" },
-        { name: d.organizations, path: "/organizations" },
-        ...(status === 'authenticated' && teamAccess?.userId === userId && teamAccess?.hasAccess ? [{ name: d.teamCenter, path: '/team-center' }] : []),
+        { name: t.attendance.learningCenter, path: "/dashboard" },
+        ...(settings.showLegacyOrganizationsNav
+          ? [{ name: d.organizations, path: "/organizations" }]
+          : []),
+        ...(status === "authenticated" &&
+        teamAccess?.userId === userId &&
+        teamAccess?.hasAccess
+          ? [{ name: d.teamCenter, path: "/team-center" }]
+          : []),
       ]
     : [];
 
@@ -149,6 +173,11 @@ export function MainNav() {
             </DropdownMenuContent>
           </DropdownMenu>
           <ThemeToggle />
+          {teamAccess?.userId === userId && teamAccess?.canAccessConsole ? (
+            <Button variant="ghost" size="sm" asChild>
+              <Link href="/admin">{t.attendance.admin}</Link>
+            </Button>
+          ) : null}
           {status === "loading" ? (
             <Skeleton className="h-9 w-40" />
           ) : status === "authenticated" ? (
@@ -161,7 +190,9 @@ export function MainNav() {
               >
                 <Link
                   href="/dashboard/notifications"
-                  aria-current={isActive("/dashboard/notifications") ? "page" : undefined}
+                  aria-current={
+                    isActive("/dashboard/notifications") ? "page" : undefined
+                  }
                   aria-label={t.learningCenter.notifications.title}
                 >
                   <Bell aria-hidden="true" className="size-4" />
@@ -221,7 +252,10 @@ export function MainNav() {
                 aria-label={t.shell.header.language}
                 className="h-8 gap-1 rounded-full px-2.5 text-xs font-medium"
               >
-                <Globe aria-hidden="true" className="size-3.5 text-muted-foreground" />
+                <Globe
+                  aria-hidden="true"
+                  className="size-3.5 text-muted-foreground"
+                />
                 <span>{currentLocaleMeta.shortLabel}</span>
               </Button>
             </DropdownMenuTrigger>
@@ -245,6 +279,11 @@ export function MainNav() {
             </DropdownMenuContent>
           </DropdownMenu>
           <ThemeToggle />
+          {teamAccess?.userId === userId && teamAccess?.canAccessConsole ? (
+            <Button variant="ghost" size="sm" asChild>
+              <Link href="/admin">{t.attendance.admin}</Link>
+            </Button>
+          ) : null}
           {status === "authenticated" ? (
             <Button
               variant="ghost"

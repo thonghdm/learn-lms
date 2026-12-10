@@ -1,0 +1,284 @@
+import {
+  BadRequestException,
+  ConflictException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
+import { Prisma } from '@prisma/client';
+import { randomBytes } from 'node:crypto';
+import { PrismaService } from '../prisma/prisma.service';
+import {
+  AttendanceAccessService,
+  academic,
+  publicSession,
+} from './attendance-access.service';
+import {
+  CreateOfflineSessionDto,
+  UpdateOfflineSessionDto,
+  SessionRosterDto,
+} from './attendance.dto';
+import { AttendanceSignaturesService } from './attendance-signatures.service';
+
+@Injectable()
+export class OfflineSessionsService {
+  constructor(
+    private readonly db: PrismaService,
+    private readonly access: AttendanceAccessService,
+    private readonly signatures: AttendanceSignaturesService,
+  ) {}
+  async signature(courseId: string, id: string) {
+    const session = await this.access.session(this.db, id);
+    if (session.courseId !== courseId)
+      throw new NotFoundException('Session not found');
+    return this.signatures.stream(
+      session.proctorSignatureDriver,
+      session.proctorSignatureKey,
+    );
+  }
+  async options(courseId: string) {
+    await this.course(courseId);
+    const [users, units] = await Promise.all([
+      this.db.user.findMany({
+        where: {
+          active: true,
+          memberships: { some: { organizationId: academic, active: true } },
+        },
+        select: {
+          id: true,
+          username: true,
+          firstName: true,
+          lastName: true,
+          employeeCode: true,
+        },
+        orderBy: { username: 'asc' },
+      }),
+      this.db.orgUnit.findMany({
+        where: { active: true },
+        select: { id: true, code: true, nameI18n: true },
+        orderBy: { code: 'asc' },
+      }),
+    ]);
+    return { users, units };
+  }
+  async course(courseId: string) {
+    const course = await this.db.course.findFirst({
+      where: { id: courseId, organizationId: academic },
+    });
+    if (!course) throw new NotFoundException('Course not found');
+    if (course.deliveryMode !== 'OFFLINE')
+      throw new BadRequestException('Offline course required');
+    return course;
+  }
+  async list(courseId: string, userId?: string) {
+    await this.course(courseId);
+    if (userId) await this.access.learner(this.db, userId, courseId);
+    const rows = await this.db.offlineSession.findMany({
+      where: { courseId, ...(userId ? { status: { not: 'CANCELLED' } } : {}) },
+      include: {
+        _count: {
+          select: { attendances: { where: { status: { not: 'CANCELLED' } } } },
+        },
+        attendances: {
+          where: { userId: userId ?? '' },
+          select: { status: true },
+        },
+      },
+      orderBy: { startsAt: 'asc' },
+    });
+    return rows.map((row) => ({
+      ...publicSession(row),
+      registeredCount: row._count.attendances,
+      remainingSeats:
+        row.capacity === null
+          ? null
+          : Math.max(0, row.capacity - row._count.attendances),
+      myStatus: row.attendances[0]?.status ?? null,
+      attendances: undefined,
+    }));
+  }
+  private validate(dto: { startsAt: string | Date; endsAt: string | Date }) {
+    if (new Date(dto.startsAt) >= new Date(dto.endsAt))
+      throw new BadRequestException('startsAt must be before endsAt');
+  }
+  async create(
+    courseId: string,
+    actorId: string,
+    dto: CreateOfflineSessionDto,
+  ) {
+    await this.course(courseId);
+    this.validate(dto);
+    await this.access.member(this.db, dto.proctorUserId);
+    return publicSession(
+      await this.db.offlineSession.create({
+        data: {
+          ...dto,
+          courseId,
+          createdById: actorId,
+          qrSecret: randomBytes(32).toString('hex'),
+        },
+      }),
+    );
+  }
+  update(courseId: string, id: string, dto: UpdateOfflineSessionDto) {
+    return this.db.$transaction(async (tx) => {
+      const session = await this.access.session(tx, id, true);
+      if (session.courseId !== courseId)
+        throw new NotFoundException('Session not found');
+      if (session.status !== 'SCHEDULED')
+        throw new ConflictException('Only scheduled sessions can be edited');
+      this.validate({
+        startsAt: dto.startsAt ?? session.startsAt,
+        endsAt: dto.endsAt ?? session.endsAt,
+      });
+      if (dto.proctorUserId) await this.access.member(tx, dto.proctorUserId);
+      const count = await tx.offlineAttendance.count({
+        where: { sessionId: id, status: { not: 'CANCELLED' } },
+      });
+      if (dto.capacity != null && dto.capacity < count)
+        throw new ConflictException('Capacity is below registered count');
+      return publicSession(
+        await tx.offlineSession.update({ where: { id }, data: dto }),
+      );
+    });
+  }
+  remove(courseId: string, id: string) {
+    return this.db.$transaction(async (tx) => {
+      const session = await this.access.session(tx, id, true);
+      if (session.courseId !== courseId)
+        throw new NotFoundException('Session not found');
+      const attended = await tx.offlineAttendance.count({
+        where: {
+          sessionId: id,
+          OR: [
+            { checkedInAt: { not: null } },
+            { checkedOutAt: { not: null } },
+            { status: { in: ['CHECKED_IN', 'CHECKED_OUT', 'ABSENT'] } },
+          ],
+        },
+      });
+      if (!attended && !session.proctorSignatureKey) {
+        await tx.offlineSession.delete({ where: { id } });
+        return { deleted: true };
+      }
+      await tx.offlineAttendance.updateMany({
+        where: { sessionId: id, status: 'REGISTERED' },
+        data: { status: 'CANCELLED' },
+      });
+      return publicSession(
+        await tx.offlineSession.update({
+          where: { id },
+          data: { status: 'CANCELLED' },
+        }),
+      );
+    });
+  }
+  async registerIn(
+    tx: Prisma.TransactionClient,
+    session: Awaited<ReturnType<AttendanceAccessService['session']>>,
+    userIds: string[],
+  ) {
+    if (
+      !['SCHEDULED', 'CHECK_IN_OPEN'].includes(session.status) ||
+      new Date() > session.endsAt
+    )
+      throw new ConflictException('Registration is closed');
+    const ids = [...new Set(userIds)];
+    const eligible = await tx.user.findMany({
+      where: {
+        id: { in: ids },
+        active: true,
+        memberships: { some: { organizationId: academic, active: true } },
+        enrollments: { some: { courseId: session.courseId, status: 'ACTIVE' } },
+      },
+      select: { id: true },
+    });
+    if (eligible.length !== ids.length)
+      throw new BadRequestException('All learners must be active and enrolled');
+    const existing = await tx.offlineAttendance.findMany({
+      where: { sessionId: session.id, status: { not: 'CANCELLED' } },
+      select: { userId: true },
+    });
+    const occupied = new Set(existing.map((r) => r.userId));
+    const additions = ids.filter((id) => !occupied.has(id));
+    if (
+      session.capacity !== null &&
+      existing.length + additions.length > session.capacity
+    )
+      throw new ConflictException('Session is full');
+    for (const userId of additions)
+      await tx.offlineAttendance.upsert({
+        where: { sessionId_userId: { sessionId: session.id, userId } },
+        update: { status: 'REGISTERED' },
+        create: { sessionId: session.id, userId },
+      });
+    return { registeredCount: existing.length + additions.length };
+  }
+  register(id: string, userId: string) {
+    return this.db.$transaction(async (tx) => {
+      const session = await this.access.session(tx, id, true);
+      await this.access.learner(tx, userId, session.courseId);
+      return this.registerIn(tx, session, [userId]);
+    });
+  }
+  cancel(id: string, userId: string) {
+    return this.db.$transaction(async (tx) => {
+      const session = await this.access.session(tx, id, true);
+      await this.access.learner(tx, userId, session.courseId);
+      if (
+        !['SCHEDULED', 'CHECK_IN_OPEN'].includes(session.status) ||
+        new Date() > session.endsAt
+      )
+        throw new ConflictException('Registration is closed');
+      const row = await tx.offlineAttendance.findUnique({
+        where: { sessionId_userId: { sessionId: id, userId } },
+      });
+      if (!row) throw new NotFoundException('Registration not found');
+      if (row.checkedInAt)
+        throw new ConflictException('Attendance history cannot be cancelled');
+      return tx.offlineAttendance.update({
+        where: { id: row.id },
+        data: { status: 'CANCELLED' },
+      });
+    });
+  }
+  roster(courseId: string, id: string, dto: SessionRosterDto) {
+    return this.db.$transaction(async (tx) => {
+      const session = await this.access.session(tx, id, true);
+      if (session.courseId !== courseId)
+        throw new NotFoundException('Session not found');
+      const units = await tx.orgUnit.findMany({
+        where: { active: true },
+        select: { id: true, parentId: true },
+      });
+      const scope = new Set(dto.orgUnitIds ?? []);
+      let changed = true;
+      while (changed) {
+        changed = false;
+        for (const unit of units)
+          if (
+            unit.parentId &&
+            scope.has(unit.parentId) &&
+            !scope.has(unit.id)
+          ) {
+            scope.add(unit.id);
+            changed = true;
+          }
+      }
+      const users = scope.size
+        ? await tx.user.findMany({
+            where: {
+              orgUnitId: { in: [...scope] },
+              active: true,
+              enrollments: { some: { courseId, status: 'ACTIVE' } },
+              memberships: { some: { organizationId: academic, active: true } },
+            },
+            select: { id: true },
+          })
+        : [];
+      return this.registerIn(tx, session, [
+        ...(dto.userIds ?? []),
+        ...users.map((u) => u.id),
+      ]);
+    });
+  }
+}

@@ -1,6 +1,76 @@
 import { Messages } from "../types";
 
 export const zhTW: Messages = {
+  attendance: {
+    title: "實體課程出勤",
+    subtitle: "由您負責的課堂；請在現場顯示 QR 碼供學員簽到。",
+    classTitle: "課堂名稱",
+    location: "地點",
+    startsAt: "開始時間",
+    endsAt: "結束時間",
+    capacity: "名額（留白表示不限）",
+    proctor: "負責人",
+    requireSignature: "要求學員簽名",
+    requireCheckout: "要求簽退",
+    requireAttendance: "完成課程須符合出勤要求",
+    create: "建立課堂",
+    edit: "編輯課堂",
+    save: "儲存",
+    remove: "刪除／取消課堂",
+    removeConfirm: "要刪除或取消此課堂嗎？已記錄的出勤歷史將保留。",
+    roster: "出勤名單",
+    assign: "指派學員",
+    userIds: "學員 UUID（以逗號分隔）",
+    orgUnitIds: "單位 UUID（包含子單位）",
+    register: "報名",
+    cancelRegistration: "取消報名",
+    registered: "已報名",
+    remaining: "剩餘名額",
+    unlimited: "不限",
+    expected: "預計",
+    present: "出席",
+    absent: "缺席",
+    checkedOut: "已簽退",
+    checkedIn: "已簽到",
+    all: "全部",
+    start: "開放簽到",
+    checkout: "結束簽到／開放簽退",
+    close: "結束點名",
+    closeConfirm: "結束點名嗎？尚未簽到的學員將標記為缺席。",
+    outsideHours: "僅能在課堂時間內開始點名",
+    showQr: "顯示 QR 碼",
+    qrHint: "請用手機相機掃碼開啟點名頁面。QR 碼每 45 秒更新。",
+    expires: "到期倒數（秒）",
+    signature: "負責人簽名",
+    signed: "已簽名",
+    notSigned: "負責人尚未簽名",
+    learnerSigned: "學員已簽名",
+    drawSignature: "請手寫簽名",
+    clearSignature: "清除簽名",
+    emptySignature: "請先簽名再送出",
+    scanTitle: "確認出勤",
+    submitIn: "確認簽到",
+    submitOut: "確認簽退",
+    success: "出勤已記錄",
+    error: "無法繼續。請確認報名及課堂時間，並重新掃描新的 QR 碼。",
+    note: "手動點名原因",
+    manual: "手動更新",
+    alreadyRecorded: "您已完成此階段的點名",
+    showLegacyNav: "在導覽列顯示組織",
+    learningCenter: "學習中心",
+    admin: "管理後台",
+    status: {
+      SCHEDULED: "尚未開放",
+      CHECK_IN_OPEN: "簽到開放中",
+      CHECK_OUT_OPEN: "簽退開放中",
+      CLOSED: "已結束",
+      CANCELLED: "已取消",
+      REGISTERED: "尚未簽到",
+      CHECKED_IN: "已簽到",
+      CHECKED_OUT: "已簽退",
+      ABSENT: "缺席",
+    },
+  },
   teamCenter: {
     title: "團隊中心",
     dashboard: "團隊儀表板",
@@ -77,7 +147,8 @@ export const zhTW: Messages = {
     certificateHint: "檢視並審核管理範圍內的員工證書。",
     noTemplate: "尚無預設證書範本",
     unknown: "—",
-    scopeSummary: (employees, units) => `我的團隊 · ${employees} 人 · ${units} 個單位`,
+    scopeSummary: (employees, units) =>
+      `我的團隊 · ${employees} 人 · ${units} 個單位`,
     total: (count) => `共 ${count} 筆`,
   },
   overviewLogs: {
@@ -338,7 +409,8 @@ export const zhTW: Messages = {
     videoDurationAutoDetecting: "正在讀取影片時長...",
     videoDurationAutoDetected: "已從上傳的影片自動填入時長。",
     videoDurationInvalidFormat: "請依 mm:ss 格式輸入時長（例如：05:30）。",
-    videoDurationOutOfRange: "影片時長須大於 00:00 且不超過 1440:00（24 小時）。",
+    videoDurationOutOfRange:
+      "影片時長須大於 00:00 且不超過 1440:00（24 小時）。",
     keyTerms: "關鍵詞彙",
     keyTermsEnterHint: "提示：在最後一列按 Enter 可快速新增下一列",
     termRequiredHint: "已填寫定義的列必須同時輸入詞彙。",
@@ -2031,7 +2103,8 @@ export const zhTW: Messages = {
         grantReasonRequired: "請輸入加發作答次數的原因。",
         grantSubmit: "確認加發",
         grantCancel: "取消",
-        grantSuccess: (name, count) => `已為 ${name} 加發 ${count} 次作答機會。`,
+        grantSuccess: (name, count) =>
+          `已為 ${name} 加發 ${count} 次作答機會。`,
         lastGrantNote: (reason) => `最近加發原因：${reason}`,
         historyToggle: (count) => `作答紀錄（${count}）`,
       },
@@ -2534,26 +2607,18 @@ export const zhTW: Messages = {
         attemptNumber: (n: number) => `第 ${n} 次作答`,
         ruleTimeLimit: (minutes: number) =>
           `限時 ${minutes} 分鐘；點擊開始作答後立即倒數，時間結束將自動提交。`,
-        ruleNoTimeLimit:
-          "不限作答時間；作答過程中系統會自動在瀏覽器暫存進度。",
+        ruleNoTimeLimit: "不限作答時間；作答過程中系統會自動在瀏覽器暫存進度。",
         ruleGraded: (passScore: number, totalPoints: number, pct: number) =>
           `計分規則：須取得至少 ${passScore}/${totalPoints} 分（${pct}%）才算通過。`,
-        ruleUngraded:
-          "此測驗不計及格分數，提交作答即完成測驗。",
-        ruleRevealAlways:
-          "提交後立即顯示正確答案與題目解析。",
-        ruleRevealAfterPass:
-          "僅於通過測驗後顯示正確答案與題目解析。",
-        ruleRevealAfterPerfect:
-          "僅於取得滿分（100%）後顯示正確答案與解析。",
-        ruleRevealNever:
-          "本測驗提交後不公開正確答案與解析。",
-        ruleRetakeUnlimited:
-          "允許不限次數重考。",
+        ruleUngraded: "此測驗不計及格分數，提交作答即完成測驗。",
+        ruleRevealAlways: "提交後立即顯示正確答案與題目解析。",
+        ruleRevealAfterPass: "僅於通過測驗後顯示正確答案與題目解析。",
+        ruleRevealAfterPerfect: "僅於取得滿分（100%）後顯示正確答案與解析。",
+        ruleRevealNever: "本測驗提交後不公開正確答案與解析。",
+        ruleRetakeUnlimited: "允許不限次數重考。",
         ruleRetakeLimited: (remaining: number, max: number) =>
           `最多可作答 ${max} 次（目前剩餘 ${remaining} 次）。`,
-        ruleRetakeNone:
-          "僅有 1 次作答機會，提交前請務必仔細檢查。",
+        ruleRetakeNone: "僅有 1 次作答機會，提交前請務必仔細檢查。",
         ruleDueAt: (formatted: string) =>
           `截止期限：${formatted}，逾期將無法作答。`,
         exitExam: "離開考場",
@@ -2567,8 +2632,7 @@ export const zhTW: Messages = {
         timeWarning5m: "測驗時間僅剩 5 分鐘。",
         timeWarning1m: "僅剩最後 1 分鐘！時間到系統將自動交卷。",
         timeUpAutoSubmit: "作答時間已結束，正在自動提交試卷...",
-        deadlineCappedNotice:
-          "剩餘作答時間已依測驗截止期限自動調整。",
+        deadlineCappedNotice: "剩餘作答時間已依測驗截止期限自動調整。",
         questionOf: (index: number, total: number) =>
           `第 ${index} / ${total} 題`,
         typeSingle: "單選題",
@@ -2598,16 +2662,15 @@ export const zhTW: Messages = {
         jumpNextFlagged: "跳至下一標記題",
         openPaletteMobile: (answered: number, total: number, flagged: number) =>
           `題號卡 (${answered}/${total}${flagged > 0 ? ` · ${flagged} 標記` : ""})`,
-        keyboardHint: "提示：可用 ← / → 鍵切換頁面；每頁 1 題時按 F 鍵可標記題目。",
+        keyboardHint:
+          "提示：可用 ← / → 鍵切換頁面；每頁 1 題時按 F 鍵可標記題目。",
         reviewAndSubmit: "檢查並交卷",
         emptyFilterUnanswered: "太棒了！所有題目都已作答完畢。",
         emptyFilterFlagged: "目前沒有標記待檢查的題目。",
         showAllQuestions: "顯示全部題目",
         confirmSubmitTitle: "確認提交試卷？",
-        confirmSubmitDesc:
-          "交卷前請確認您的作答狀態與標記題目。",
-        confirmSubmitAllDone:
-          "您已完成所有題目作答，可以安心交卷。",
+        confirmSubmitDesc: "交卷前請確認您的作答狀態與標記題目。",
+        confirmSubmitAllDone: "您已完成所有題目作答，可以安心交卷。",
         confirmUnansweredWarning: (count: number) =>
           `注意：尚有 ${count} 題未作答，未作答題目將以 0 分計算。`,
         confirmFlaggedNotice: (count: number) =>
@@ -2641,8 +2704,7 @@ export const zhTW: Messages = {
           "本測驗須通過及格標準後才會顯示正確答案與解析。",
         hiddenAnswersAfterPerfect:
           "本測驗須獲得 100% 滿分後才會顯示正確答案與解析。",
-        hiddenAnswersNever:
-          "本測驗於提交後不公開正確答案與解析。",
+        hiddenAnswersNever: "本測驗於提交後不公開正確答案與解析。",
         submissionOnlyHeading: "系統已記錄您的作答選擇",
         backToOverview: "返回測驗總覽",
         reviewAttempt: "檢視此次作答",
@@ -2928,8 +2990,7 @@ export const zhTW: Messages = {
     condRecommended: "建議",
     conditionsNote:
       "說明：您必須完成所有標記為「必選」的條件，才能解鎖單元完成按鈕並完成本課程。學習時間僅於頁面開啟中（或影片／音訊播放中）累計並自動儲存。",
-    completeBlocked: (remaining: string) =>
-      `還需 ${remaining} 才能完成本單元`,
+    completeBlocked: (remaining: string) => `還需 ${remaining} 才能完成本單元`,
     conditionsNotMetToast: "尚未達成本單元的完成條件。",
     certificateReady: "您已符合取得證書的所有條件。",
     certificateLocked: "完成上述所有條件即可取得證書。",
@@ -2967,8 +3028,7 @@ export const zhTW: Messages = {
     goToBlockingChapterHomework: "前往補交作業",
     reviewerFeedbackLabel: "講師評語",
     preCourseLockedTitle: "須先通過課前必過測驗",
-    preCourseLockedHint:
-      "請先完成並通過下方的課前必過測驗，即可解鎖課程內容。",
+    preCourseLockedHint: "請先完成並通過下方的課前必過測驗，即可解鎖課程內容。",
     condChapterRequiredAssessments: (passed: number, total: number) =>
       `通過本章節必過測驗（${passed}/${total}）`,
     condCourseRequiredAssessments: (passed: number, total: number) =>
@@ -3405,8 +3465,7 @@ export const zhTW: Messages = {
     completedBadge: "已完成課程",
     dialogTitle: "課程評價",
     dialogEditTitle: "更新課程評價",
-    dialogSubtitle:
-      "恭喜您完成本課程！歡迎給予星等評分並留下建議。",
+    dialogSubtitle: "恭喜您完成本課程！歡迎給予星等評分並留下建議。",
     ratingLabel: "整體評分",
     ratingRequired: "請選擇 1 至 5 星評分。",
     starLabel: (stars) => `${stars} 星`,

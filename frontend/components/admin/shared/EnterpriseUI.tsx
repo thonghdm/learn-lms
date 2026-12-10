@@ -18,7 +18,6 @@ export function EnterpriseSelect(props: ComponentProps<typeof SelectField>) {
   const c = t.common.admin;
   return (
     <SelectField
-      searchable={false}
       placeholder={c.select}
       emptyMessage={c.noOptions}
       requiredMessage={c.required}

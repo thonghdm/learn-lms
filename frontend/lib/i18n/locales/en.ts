@@ -1,6 +1,81 @@
 import { Messages } from "../types";
 
 export const en: Messages = {
+  attendance: {
+    title: "Classroom attendance",
+    subtitle:
+      "Sessions assigned to you; display the QR code in class for attendance.",
+    classTitle: "Session title",
+    location: "Location",
+    startsAt: "Starts at",
+    endsAt: "Ends at",
+    capacity: "Capacity (blank for unlimited)",
+    proctor: "Proctor",
+    requireSignature: "Require learner signature",
+    requireCheckout: "Require check-out",
+    requireAttendance: "Require attendance for course completion",
+    create: "Create session",
+    edit: "Edit session",
+    save: "Save",
+    remove: "Delete / cancel session",
+    removeConfirm:
+      "Delete or cancel this session? Recorded attendance history will be retained.",
+    roster: "Attendance roster",
+    assign: "Assign learners",
+    userIds: "Learner UUIDs (comma separated)",
+    orgUnitIds: "Unit UUIDs (includes descendants)",
+    register: "Register",
+    cancelRegistration: "Cancel registration",
+    registered: "Registered",
+    remaining: "Remaining seats",
+    unlimited: "Unlimited",
+    expected: "Expected",
+    present: "Present",
+    absent: "Absent",
+    checkedOut: "Checked out",
+    checkedIn: "Checked in",
+    all: "All",
+    start: "Open check-in",
+    checkout: "End check-in / Open check-out",
+    close: "Close attendance",
+    closeConfirm:
+      "Close attendance? Learners who have not checked in will be marked absent.",
+    outsideHours: "Attendance can only start during session hours",
+    showQr: "Show QR code",
+    qrHint:
+      "Scan with your phone camera to open attendance. The code refreshes every 45 seconds.",
+    expires: "Expires in (seconds)",
+    signature: "Proctor signature",
+    signed: "Signed",
+    notSigned: "Proctor has not signed",
+    learnerSigned: "Learner signed",
+    drawSignature: "Draw your signature",
+    clearSignature: "Clear signature",
+    emptySignature: "Draw a signature before submitting",
+    scanTitle: "Confirm attendance",
+    submitIn: "Confirm check-in",
+    submitOut: "Confirm check-out",
+    success: "Attendance recorded",
+    error:
+      "Unable to continue. Check your registration and session hours, then scan a fresh QR code.",
+    note: "Reason for manual attendance",
+    manual: "Update attendance",
+    alreadyRecorded: "Attendance for this phase is already recorded",
+    showLegacyNav: "Show Organizations in navigation",
+    learningCenter: "Learning center",
+    admin: "Administration",
+    status: {
+      SCHEDULED: "Scheduled",
+      CHECK_IN_OPEN: "Check-in open",
+      CHECK_OUT_OPEN: "Check-out open",
+      CLOSED: "Closed",
+      CANCELLED: "Cancelled",
+      REGISTERED: "Registered",
+      CHECKED_IN: "Checked in",
+      CHECKED_OUT: "Checked out",
+      ABSENT: "Absent",
+    },
+  },
   teamCenter: {
     title: "Team center",
     dashboard: "Team dashboard",
@@ -77,7 +152,8 @@ export const en: Messages = {
     certificateHint: "View and review certificates within your managed units.",
     noTemplate: "No default certificate template",
     unknown: "—",
-    scopeSummary: (employees, units) => `My team · ${employees} employees · ${units} units`,
+    scopeSummary: (employees, units) =>
+      `My team · ${employees} employees · ${units} units`,
     total: (count) => `Total ${count}`,
   },
   overviewLogs: {
@@ -348,8 +424,7 @@ export const en: Messages = {
       "Auto-detected from uploaded video metadata when available; enter manually in mm:ss for embedded videos (max 1440:00). Leave blank to fall back to minimum reading time.",
     videoDurationAutoDetecting: "Reading video duration metadata...",
     videoDurationAutoDetected: "Duration auto-filled from uploaded video.",
-    videoDurationInvalidFormat:
-      "Enter duration in mm:ss format (e.g. 05:30).",
+    videoDurationInvalidFormat: "Enter duration in mm:ss format (e.g. 05:30).",
     videoDurationOutOfRange:
       "Video duration must be greater than 00:00 and at most 1440:00 (24 hours).",
     keyTerms: "Key terms",
@@ -2140,7 +2215,8 @@ export const en: Messages = {
         grantReasonLabel: "Reason",
         grantReasonPlaceholder:
           "e.g. Network disconnect during attempt, approved retake...",
-        grantReasonRequired: "Please enter a reason for granting extra attempts.",
+        grantReasonRequired:
+          "Please enter a reason for granting extra attempts.",
         grantSubmit: "Confirm grant",
         grantCancel: "Cancel",
         grantSuccess: (name, count) =>
@@ -2682,10 +2758,8 @@ export const en: Messages = {
           "Correct answers and explanations are revealed once you pass.",
         ruleRevealAfterPerfect:
           "Correct answers and explanations are revealed only on a 100% score.",
-        ruleRevealNever:
-          "Correct answers remain hidden after submission.",
-        ruleRetakeUnlimited:
-          "Unlimited retakes are permitted.",
+        ruleRevealNever: "Correct answers remain hidden after submission.",
+        ruleRetakeUnlimited: "Unlimited retakes are permitted.",
         ruleRetakeLimited: (remaining: number, max: number) =>
           `Up to ${max} total attempts allowed (${remaining} remaining).`,
         ruleRetakeNone:
@@ -2701,8 +2775,10 @@ export const en: Messages = {
         draftSaved: "Draft saved",
         elapsedTime: "Elapsed",
         timeWarning5m: "5 minutes remaining in your test.",
-        timeWarning1m: "1 minute remaining! The test will auto-submit when time runs out.",
-        timeUpAutoSubmit: "Time is up! Submitting your answers automatically...",
+        timeWarning1m:
+          "1 minute remaining! The test will auto-submit when time runs out.",
+        timeUpAutoSubmit:
+          "Time is up! Submitting your answers automatically...",
         deadlineCappedNotice:
           "Remaining time is capped to match the upcoming deadline.",
         questionOf: (index: number, total: number) =>
@@ -2734,7 +2810,8 @@ export const en: Messages = {
         jumpNextFlagged: "Next flagged",
         openPaletteMobile: (answered: number, total: number, flagged: number) =>
           `Navigator (${answered}/${total}${flagged > 0 ? ` · ${flagged} flagged` : ""})`,
-        keyboardHint: "Tip: Use ← / → to switch pages, or F to flag when viewing 1 question per page.",
+        keyboardHint:
+          "Tip: Use ← / → to switch pages, or F to flag when viewing 1 question per page.",
         reviewAndSubmit: "Review & Submit",
         emptyFilterUnanswered: "Great! Every question has been answered.",
         emptyFilterFlagged: "No questions are currently flagged for review.",
@@ -3054,10 +3131,12 @@ export const en: Messages = {
     conditionsTitle: "Completion requirements",
     lessonConditionsTitle: "Complete this lesson",
     courseConditionsTitle: "To earn the course certificate",
-    condNone: "No requirements for this lesson — mark it complete whenever you're ready.",
+    condNone:
+      "No requirements for this lesson — mark it complete whenever you're ready.",
     condReadTime: (minutes: number) => `Study for at least ${minutes} min`,
     condReadHint: "Only time spent with this page open is counted.",
-    condVideoWatch: (percent: number) => `Watch at least ${percent}% of the video`,
+    condVideoWatch: (percent: number) =>
+      `Watch at least ${percent}% of the video`,
     condVideoHint: "Only time the video is playing is counted.",
     condVideoPending: "Loading video length...",
     condLessonsDone: (done: number, total: number) =>
@@ -3076,7 +3155,8 @@ export const en: Messages = {
       "Note: You must complete every item marked Required to unlock lesson completion and finish the course. Study time is counted only while this page is active (or while video/audio is playing) and is saved automatically.",
     completeBlocked: (remaining: string) =>
       `${remaining} left before you can complete this lesson`,
-    conditionsNotMetToast: "You haven't met the lesson completion requirements yet.",
+    conditionsNotMetToast:
+      "You haven't met the lesson completion requirements yet.",
     certificateReady: "You meet every requirement for the certificate.",
     certificateLocked: "Meet all requirements above to earn your certificate.",
     lessonDoneNote: "You've completed this lesson.",
@@ -3085,13 +3165,18 @@ export const en: Messages = {
     focusMode: "Focus mode",
     showOutline: "Show outline",
     condScrollEnd: "Read to the end of the lesson",
-    condScrollHint: "Scroll to the bottom of the lesson content to confirm completion.",
+    condScrollHint:
+      "Scroll to the bottom of the lesson content to confirm completion.",
     scrollRequiredHint: "Scroll to the end of the lesson content to complete",
-    autoCompleteVideoHint: "This lesson completes automatically once you reach the required watch percentage.",
-    assessmentRequiredLocked: "Pass the required chapter test to complete and unlock the next lesson",
+    autoCompleteVideoHint:
+      "This lesson completes automatically once you reach the required watch percentage.",
+    assessmentRequiredLocked:
+      "Pass the required chapter test to complete and unlock the next lesson",
     assessmentRequiredToast: "You must pass the required chapter test first.",
-    homeworkRequiredLocked: "Submit the required lesson homework to complete this chapter",
-    homeworkRequiredToast: "You must submit the required lesson homework before completing this chapter.",
+    homeworkRequiredLocked:
+      "Submit the required lesson homework to complete this chapter",
+    homeworkRequiredToast:
+      "You must submit the required lesson homework before completing this chapter.",
     chapterLockedTitle: "This chapter is locked",
     chapterLockedHint: (lessonTitle: string) =>
       `Pass the required test in "${lessonTitle}" to unlock this chapter.`,

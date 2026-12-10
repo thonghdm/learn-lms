@@ -74,6 +74,8 @@ export function settingsFor(
     enrollmentMode: course?.enrollmentMode ?? "PUBLIC",
     primaryLanguage: course?.primaryLanguage ?? "vi",
     certificationEnabled: course?.certificationEnabled ?? false,
+    requireAttendanceForCompletion:
+      course?.requireAttendanceForCompletion ?? false,
     certificateTemplateId: course?.certificateTemplateId ?? null,
     surveyTemplateId: course?.surveyTemplateId ?? null,
     tagIds: course?.tags.map((tag) => tag.id) ?? [],

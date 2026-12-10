@@ -665,6 +665,7 @@ export interface Messages {
     headline: (users: number, units: number, roles: number) => string;
   };
   siteSettings: SiteSettingsMessages;
+  attendance: AttendanceMessages;
   teamCenter: TeamCenterMessages;
   learningUi: LearningUiMessages;
   learningCenter: LearningCenterMessages;
@@ -2732,7 +2733,11 @@ export interface LearningCenterMessages {
       attemptNumber: (n: number) => string;
       ruleTimeLimit: (minutes: number) => string;
       ruleNoTimeLimit: string;
-      ruleGraded: (passScore: number, totalPoints: number, pct: number) => string;
+      ruleGraded: (
+        passScore: number,
+        totalPoints: number,
+        pct: number,
+      ) => string;
       ruleUngraded: string;
       ruleRevealAlways: string;
       ruleRevealAfterPass: string;
@@ -2778,7 +2783,11 @@ export interface LearningCenterMessages {
       flaggedCountLabel: string;
       jumpNextUnanswered: string;
       jumpNextFlagged: string;
-      openPaletteMobile: (answered: number, total: number, flagged: number) => string;
+      openPaletteMobile: (
+        answered: number,
+        total: number,
+        flagged: number,
+      ) => string;
       keyboardHint: string;
       reviewAndSubmit: string;
       emptyFilterUnanswered: string;
@@ -3513,4 +3522,75 @@ export interface TeamCenterMessages {
   unknown: string;
   scopeSummary: (employees: number, units: number) => string;
   total: (count: number) => string;
+}
+
+export interface AttendanceMessages {
+  title: string;
+  subtitle: string;
+  classTitle: string;
+  location: string;
+  startsAt: string;
+  endsAt: string;
+  capacity: string;
+  proctor: string;
+  requireSignature: string;
+  requireCheckout: string;
+  requireAttendance: string;
+  create: string;
+  edit: string;
+  save: string;
+  remove: string;
+  removeConfirm: string;
+  roster: string;
+  assign: string;
+  userIds: string;
+  orgUnitIds: string;
+  register: string;
+  cancelRegistration: string;
+  registered: string;
+  remaining: string;
+  unlimited: string;
+  expected: string;
+  present: string;
+  absent: string;
+  checkedOut: string;
+  checkedIn: string;
+  all: string;
+  start: string;
+  checkout: string;
+  close: string;
+  closeConfirm: string;
+  outsideHours: string;
+  showQr: string;
+  qrHint: string;
+  expires: string;
+  signature: string;
+  signed: string;
+  notSigned: string;
+  learnerSigned: string;
+  drawSignature: string;
+  clearSignature: string;
+  emptySignature: string;
+  scanTitle: string;
+  submitIn: string;
+  submitOut: string;
+  success: string;
+  error: string;
+  note: string;
+  manual: string;
+  alreadyRecorded: string;
+  showLegacyNav: string;
+  learningCenter: string;
+  admin: string;
+  status: {
+    SCHEDULED: string;
+    CHECK_IN_OPEN: string;
+    CHECK_OUT_OPEN: string;
+    CLOSED: string;
+    CANCELLED: string;
+    REGISTERED: string;
+    CHECKED_IN: string;
+    CHECKED_OUT: string;
+    ABSENT: string;
+  };
 }

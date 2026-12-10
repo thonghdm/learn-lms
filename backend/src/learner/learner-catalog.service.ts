@@ -1,3 +1,4 @@
+import { offlineAttendanceStates } from './offline-progress';
 import {
   ForbiddenException,
   Injectable,
@@ -323,7 +324,12 @@ export class LearnerCatalogService {
     }
 
     const courseIds = program.courses.map((item) => item.course.id);
-    const [enrollments, videoProgress, requiredHomework, requiredAssessmentLinks] =
+    const [
+      enrollments,
+      videoProgress,
+      requiredHomework,
+      requiredAssessmentLinks,
+    ] =
       userId && courseIds.length > 0
         ? await Promise.all([
             this.db.enrollment.findMany({
@@ -393,12 +399,18 @@ export class LearnerCatalogService {
     const homeworkStatsByCourse = this.groupHomeworkStats(requiredHomework);
 
     let firstBlockingRequiredTitle: string | null = null;
+    const attendance = await offlineAttendanceStates(
+      this.db,
+      userId ? [userId] : [],
+      courseIds,
+    );
     const courses = program.courses.map((item) => {
       const course = item.course;
       const enrollment = enrollmentByCourse.get(course.id);
       const hwStats = homeworkStatsByCourse.get(course.id);
       const quizStats = assessmentStatsByCourse.get(course.id);
       const stats = computeCourseProgress({
+        attendanceCompleted: attendance.get(`${userId}:${course.id}`),
         lessonIds: course.lessons.map((l) => l.id),
         completedLessonIds:
           completedLessonsByCourse.get(course.id) ?? new Set<string>(),
@@ -694,10 +706,16 @@ export class LearnerCatalogService {
     }
     const homeworkStatsByCourse = this.groupHomeworkStats(requiredHomework);
 
+    const attendance = await offlineAttendanceStates(
+      this.db,
+      [userId],
+      enrollments.map((e) => e.courseId),
+    );
     const courseItems = enrollments.map((enrollment) => {
       const hwStats = homeworkStatsByCourse.get(enrollment.courseId);
       const quizStats = assessmentStatsByCourse.get(enrollment.courseId);
       const stats = computeCourseProgress({
+        attendanceCompleted: attendance.get(`${userId}:${enrollment.courseId}`),
         lessonIds: enrollment.course.lessons.map((l) => l.id),
         completedLessonIds:
           completedByCourse.get(enrollment.courseId) ?? new Set<string>(),
