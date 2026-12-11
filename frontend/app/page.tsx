@@ -1,14 +1,13 @@
 import { Button } from '@/components/ui/button';
 import Link from 'next/link';
 import { MainNav } from '@/components/layout/main-nav';
-import { Footer } from '@/components/layout/footer';
 import { HeroSection } from '@/components/home/hero-section';
 import { FeaturedCourses } from '@/components/home/featured-courses';
 import { GrowthFeatures } from '@/components/home/growth-features';
 
 export default function Home() {
   return (
-    <div className='flex min-h-screen flex-col bg-background'>
+    <div className='flex flex-1 flex-col bg-background'>
       <MainNav />
       <main id='main-content' className='flex-1 w-full'>
         <HeroSection />
@@ -38,7 +37,6 @@ export default function Home() {
           </div>
         </section>
       </main>
-      <Footer />
     </div>
   );
 }

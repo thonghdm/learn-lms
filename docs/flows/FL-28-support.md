@@ -14,7 +14,7 @@ flowchart TD
   A["Bắt đầu"] --> B["Kiểm tra điều kiện"]
   B --> C{"Điều kiện phù hợp?"}
   C -->|Có| D["Thực hiện các bước ghi bên dưới"]
-  S1["Đi từ footer tới trang trợ giúp"]
+  S1["Mở trực tiếp trang trợ giúp"]
   S2["Lọc FAQ theo nội dung nhập"]
   S3["Mở soạn thư từ form khi có địa chỉ nhận"]
   C -->|Có| S1
@@ -28,7 +28,7 @@ flowchart TD
 
 | Bước | Xử lý | Nhánh lỗi và việc cần đối soát | Bằng chứng |
 | --- | --- | --- | --- |
-| 1 | Đi từ footer tới trang trợ giúp | Kiểm URL đã thay đổi hoặc link rỗng. | `frontend/components/layout/footer.tsx:35` |
+| 1 | Mở trực tiếp trang trợ giúp | Kiểm route `/help` truy cập được. | `frontend/app/help/page.tsx` |
 | 2 | Lọc FAQ theo nội dung nhập | Kiểm từ khóa không ra kết quả. | `frontend/app/help/help-content.tsx:15` |
 | 3 | Mở soạn thư từ form khi có địa chỉ nhận | Kiểm chưa cấu hình hoặc máy chưa có trình khách email. | `frontend/app/contact/contact-form.tsx:69` |
 
@@ -36,10 +36,13 @@ flowchart TD
 
 ## Hành vi trên worktree
 
+Trước đây, cuộn xuống cuối các trang có footer sẽ thấy các cột liên kết Platform, Resources và Legal. Layout gốc hiện dùng flex column (`flex min-h-screen flex-col`) với vùng nội dung `flex-1` để footer luôn nằm sát đáy mà không gây tràn chiều cao trên trang ngắn, hiển thị duy nhất dòng © 2026 Let's Learn. All rights reserved. căn giữa trên mọi trang và tự ẩn khi in (`print:hidden`). Có thể mở trực tiếp `/help` hoặc `/contact`.
+
 Thuộc tính lang của tài liệu đồng bộ sau khi đổi locale ở trình duyệt. [B-018](../BUGS.md#b-018).
 
 ## Checklist QA
 
+- [ ] **Footer** — Kiểm tra trang chủ, danh mục, đăng nhập và trang quản trị ở cả ba locale. Mỗi trang có một footer với đúng dòng bản quyền căn giữa trên desktop và mobile; trang ngắn (như `/auth/signin`) không xuất hiện thanh cuộn dọc thừa; trang in chứng chỉ ẩn footer khi in.
 - [ ] **Happy path** — Mở FAQ và soạn thư.
 - [ ] **Validation** — Form thiếu/sai/quá dài.
 - [ ] **Mất mạng hoặc timeout** — Mất mạng khi mở route/ứng dụng mail.

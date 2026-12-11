@@ -26,7 +26,6 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { MainNav } from "@/components/layout/main-nav";
-import { Footer } from "@/components/layout/footer";
 import { useNotificationRealtime } from "@/components/learner/NotificationRealtimeProvider";
 import { useLocale } from "@/lib/i18n/use-locale";
 import { cn } from "@/lib/utils";
@@ -106,7 +105,7 @@ export default function ProfilePage() {
 
   if (status === "loading" || !session) {
     return (
-      <div className="flex min-h-screen flex-col bg-background">
+      <div className="flex flex-1 flex-col bg-background">
         <MainNav />
         <main id="main-content" className="flex-1">
           <LoadingRegion
@@ -128,7 +127,6 @@ export default function ProfilePage() {
             </div>
           </LoadingRegion>
         </main>
-        <Footer />
       </div>
     );
   }
@@ -203,7 +201,7 @@ export default function ProfilePage() {
   ) : null;
 
   return (
-    <div className="flex min-h-screen flex-col bg-background">
+    <div className="flex flex-1 flex-col bg-background">
       <MainNav />
       <main id="main-content" className="flex-1">
         <div className="container-page max-w-6xl py-10 sm:py-12">
@@ -535,7 +533,6 @@ export default function ProfilePage() {
           </Tabs>
         </div>
       </main>
-      <Footer />
     </div>
   );
 }

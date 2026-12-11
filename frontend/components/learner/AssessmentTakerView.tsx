@@ -132,7 +132,7 @@ export function AssessmentTakerView({
   const activeExam = { ...exam, detail };
 
   return (
-    <div className="flex min-h-screen flex-col bg-background">
+    <div className="flex flex-1 flex-col bg-background">
       <ExamRoomHeader {...activeExam} />
       <main id="main-content" className="flex-1 pb-24 lg:pb-10">
         <div className="container-page max-w-6xl space-y-5 py-6">

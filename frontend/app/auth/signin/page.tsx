@@ -4,7 +4,6 @@ import { useEffect } from "react";
 import { useSession } from "next-auth/react";
 import { useRouter } from "next/navigation";
 import { SignInForm } from "@/components/auth/sign-in-form";
-import { Footer } from "@/components/layout/footer";
 import { MainNav } from "@/components/layout/main-nav";
 import { callbackDestination } from "@/lib/callback-url";
 import { LoadingRegion, Skeleton } from "@/components/ui/skeleton";
@@ -28,7 +27,7 @@ export default function SignInPage() {
   }, [status, session, router]);
 
   return (
-    <div className="flex min-h-screen flex-col bg-background">
+    <div className="flex flex-1 flex-col bg-background">
       <MainNav />
       <main
         id="main-content"
@@ -63,7 +62,6 @@ export default function SignInPage() {
           )}
         </div>
       </main>
-      <Footer />
     </div>
   );
 }

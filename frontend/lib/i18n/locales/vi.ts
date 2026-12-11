@@ -2263,6 +2263,7 @@ export const vi: Messages = {
     totalLessons: (total) => `Trên tổng số ${total} bài`,
   },
   common: {
+    footerCopyright: "© 2026 Let's Learn. All rights reserved.",
     home: "Về trang chủ",
     errorReference: (reference) => `Mã tham chiếu ${reference}`,
     admin: {

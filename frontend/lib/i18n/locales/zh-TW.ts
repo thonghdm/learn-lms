@@ -2089,6 +2089,7 @@ export const zhTW: Messages = {
     totalLessons: (total) => `共 ${total} 個單元`,
   },
   common: {
+    footerCopyright: "© 2026 Let's Learn. All rights reserved.",
     home: "返回首頁",
     errorReference: (reference) => `參考編號 ${reference}`,
     admin: {

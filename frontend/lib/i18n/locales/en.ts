@@ -2263,6 +2263,7 @@ export const en: Messages = {
     totalLessons: (total) => `Out of ${total} total`,
   },
   common: {
+    footerCopyright: "© 2026 Let's Learn. All rights reserved.",
     home: "Go to homepage",
     errorReference: (reference) => `Reference ${reference}`,
     admin: {

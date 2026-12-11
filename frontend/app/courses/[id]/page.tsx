@@ -5,7 +5,6 @@ import { notFound } from "next/navigation";
 import { fetchCourseById } from "@/lib/api";
 import { stripHtmlToText } from "@/lib/html-text";
 import CourseDetailContent from "@/components/courses/course-detail-content";
-import { Footer } from "@/components/layout/footer";
 import { MainNav } from "@/components/layout/main-nav";
 import { LearnerOfflineSessions } from "@/components/learner/LearnerOfflineSessions";
 
@@ -41,7 +40,7 @@ export default async function CourseDetailPage({
   const { id } = await params;
   const course = await loadCourse(id);
   return (
-    <div className="flex min-h-screen flex-col bg-background">
+    <div className="flex flex-1 flex-col bg-background">
       <MainNav />
       <main id="main-content" className="flex-1">
         <CourseDetailContent course={course} />
@@ -55,7 +54,6 @@ export default async function CourseDetailPage({
           </div>
         ) : null}
       </main>
-      <Footer />
     </div>
   );
 }

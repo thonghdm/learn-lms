@@ -22,7 +22,6 @@ import {
   ShieldCheck,
   Sparkles,
 } from "lucide-react";
-import { Footer } from "@/components/layout/footer";
 import { MainNav } from "@/components/layout/main-nav";
 import { LikertRow } from "@/components/personality/likert-row";
 import { Badge } from "@/components/ui/badge";
@@ -185,7 +184,7 @@ export default function PersonalityPage() {
   };
 
   return (
-    <div className="flex min-h-screen flex-col bg-background">
+    <div className="flex flex-1 flex-col bg-background">
       <MainNav />
 
       <main className="mx-auto w-full max-w-3xl flex-1 space-y-6 px-4 py-8 sm:px-6">
@@ -511,7 +510,6 @@ export default function PersonalityPage() {
       </main>
 
       <LoadingOverlay open={submitting} scope="fullscreen" blocking label={t.common.loading.submitting} />
-      <Footer />
     </div>
   );
 }

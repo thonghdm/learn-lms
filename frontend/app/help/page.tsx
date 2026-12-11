@@ -1,5 +1,4 @@
 import { MainNav } from '@/components/layout/main-nav';
-import { Footer } from '@/components/layout/footer';
 import { Button } from '@/components/ui/button';
 import { HelpContent } from './help-content';
 import { 
@@ -94,7 +93,7 @@ export default function HelpPage() {
   ];
 
   return (
-    <div className="flex min-h-screen flex-col bg-background">
+    <div className="flex flex-1 flex-col bg-background">
       <MainNav />
       <main id="main-content" className="container-page w-full flex-1 max-w-6xl py-12 md:py-16">
         <header className="mb-12 text-center">
@@ -160,7 +159,6 @@ export default function HelpPage() {
           </Button>
         </section>
       </main>
-      <Footer />
     </div>
   );
 }

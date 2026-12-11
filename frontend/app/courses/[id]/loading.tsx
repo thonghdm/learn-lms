@@ -3,7 +3,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 
 export default function CourseLoading() {
   return (
-    <PageLoadingRegion className="min-h-screen bg-background">
+    <PageLoadingRegion className="flex-1 bg-background">
       <div className="border-b">
         <div className="container-page flex h-16 items-center justify-between">
           <Skeleton className="h-8 w-32" />

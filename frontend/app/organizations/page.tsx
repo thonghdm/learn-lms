@@ -9,7 +9,6 @@ import Link from 'next/link';
 import { ArrowRight, Building2, LogIn } from 'lucide-react';
 import { toast } from 'sonner';
 import { MainNav } from '@/components/layout/main-nav';
-import { Footer } from '@/components/layout/footer';
 import { Badge } from '@/components/ui/badge';
 import { Button, ButtonLoading } from '@/components/ui/button';
 import { EmptyState } from '@/components/ui/empty-state';
@@ -48,7 +47,7 @@ export default function OrganizationsPage() {
   });
 
   return (
-    <div className='flex min-h-screen flex-col'>
+    <div className='flex flex-1 flex-col'>
       <MainNav />
       <main id='main-content' className='container-page flex-1 space-y-8 py-10 sm:py-12'>
         <header className='page-header'>
@@ -191,7 +190,6 @@ export default function OrganizationsPage() {
           </>
         )}
       </main>
-      <Footer />
     </div>
   );
 }

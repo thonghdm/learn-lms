@@ -45,7 +45,41 @@ Danh mục lọc scope, từ khóa, tính counts và chọn ID của trang trong
 
 Từ danh mục công khai hoặc trang đăng ký đã đăng nhập, nhập từ khóa hay đổi bộ lọc. Giao diện giữ kết quả cũ trong lúc tải và giữ thanh công cụ khi lần tải thất bại.
 
+## Thử bảng màu danh mục
+
+Khách và học viên đã đăng nhập xem nội dung `/courses` theo theme hiện tại. Light dùng đỏ trên nền xám lạnh sáng. Dark dùng hồng xám trên nền xám lạnh tối. Bộ lọc đang chọn, menu sắp xếp, menu số mục mỗi trang, đường dẫn và viền focus dùng màu của danh mục. Nhãn đăng ký dùng chung nền trung tính. Chữ, chấm và viền lấy màu từ trạng thái tương ứng: xanh khi đã đăng ký, vàng khi chờ duyệt, đỏ khi bị từ chối và xám khi chưa đăng ký.
+
+### Chỉnh bảng màu
+
+Sửa [registration-center-theme.module.css](../../frontend/components/learner/registration-center-theme.module.css). Khối `.theme` là Light, khối `:global(.dark) .theme` là Dark. Trang danh mục, menu sắp xếp và menu phân trang đều nhận cùng class theme.
+
+| Muốn đổi | Biến màu |
+| --- | --- |
+| Nền trang, thẻ và chữ chính | `--background`, `--card`, `--foreground` |
+| Nút chính và chữ trên nút | `--primary`, `--primary-foreground` |
+| Nền nhấn nhẹ và chữ trên nền nhấn | `--accent`, `--accent-foreground` |
+| Nút phụ và nội dung ít nổi bật | `--secondary`, `--secondary-foreground`, `--muted`, `--muted-foreground` |
+| Trạng thái thành công, cảnh báo, lỗi và thông tin | `--success`, `--warning`, `--destructive`, `--info` và các cặp `-soft`, `-foreground` tương ứng |
+| Lớp phủ và chữ trên ảnh bìa | `--catalog-cover-overlay`, `--catalog-cover-foreground` |
+| Nền và biểu tượng bìa trống | `--catalog-cover-placeholder`, `--catalog-cover-icon` |
+| Nền và biểu tượng nút bố cục đang chọn | `--catalog-selected-layout`, `--catalog-selected-layout-foreground` |
+| Viền ô nhập và focus bàn phím | `--input`, `--ring` |
+
+Màu hover được tính từ các biến trên. Khi chỉnh thời gian hay cách hover, dùng [registration-center.module.css](../../frontend/components/learner/registration-center.module.css). Xem lại cả Light và Dark, gồm menu sắp xếp, phân trang và focus.
+
+Khi dùng bảng màu này ở trang tiếp theo, các component chung tiếp tục đọc các biến theo vai trò, chẳng hạn `bg-warning-soft text-warning` cho trạng thái chờ duyệt. Cặp `--warning` và `--warning-foreground` dùng cho nhãn có nền cảnh báo đậm.
+
 ## Checklist QA
+
+- [ ] Mở khóa và lộ trình có hoặc thiếu ảnh bìa ở Light và Dark. Kiểm tra bìa trống, biểu tượng đang chọn khi chuyển giữa danh sách và lưới, viền và bóng khi rê qua thẻ, và thẻ chỉ dịch lên 2 px khi cho phép chuyển động.
+
+- [ ] Trong cả Light và Dark, mở danh mục có khóa đã đăng ký, chờ duyệt và bị từ chối. Kiểm tra nhãn ở lưới và danh sách có cùng nền trung tính, viền và chữ cùng tông với chấm trạng thái. Kiểm tra lớp phủ và chữ trên ảnh bìa, cùng màu menu sắp xếp và phân trang.
+
+- [ ] Khi bộ lọc **Tất cả** đang chọn, rê qua bộ lọc bên cạnh ở light và dark mode. Mục đang chọn giữ màu nhấn. Mục đang hover lên nền xám nhẹ, đổ bóng phớt màu và nhấc 1 px. Rê sát mép dưới để kiểm tra nút không nhấp nháy. Bật giảm chuyển động để kiểm tra nút còn đổi nền và bóng nhưng không nhấc lên.
+
+- [ ] Trên `/courses`, rê chuột qua bộ lọc, nút đổi bố cục, phân trang và liên kết. Kiểm tra con trỏ, màu hover, phản hồi khi nhấn, viền và bóng thẻ lưới, nền hàng danh sách và viền focus bằng Tab. Bật giảm chuyển động để kiểm tra nút và hình thẻ không phóng hoặc thu nhỏ.
+
+- [ ] Mở `/courses` ở light và dark mode, thử dạng lưới và danh sách. Kiểm tra bộ lọc đang chọn, menu sắp xếp, phân trang, hover thẻ và viền focus khi dùng Tab. Mở chi tiết một khóa để xác nhận bảng màu thử chỉ áp dụng trong danh mục.
 
 - [ ] **B10** — Mở `RegistrationCenterView` trên mạng chậm rồi đổi đầu vào truy vấn hoặc rời màn hình. Trước đây lần đọc được khởi động qua timer 0 ms. Giờ vòng đời đọc khởi động trực tiếp và dọn yêu cầu đang chạy qua AbortSignal. Kiểm tra trong Network rằng yêu cầu cũ bị hủy và phản hồi trễ không cập nhật màn hình mới.
 

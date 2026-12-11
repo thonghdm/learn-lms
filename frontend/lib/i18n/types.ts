@@ -1251,6 +1251,7 @@ export interface Messages {
     totalLessons: (total: number) => string;
   };
   common: {
+    footerCopyright: string;
     home: string;
     errorReference: (reference: string) => string;
     admin: AdminCommonMessages;

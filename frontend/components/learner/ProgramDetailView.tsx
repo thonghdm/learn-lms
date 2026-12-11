@@ -27,7 +27,6 @@ import { SafeRichText } from '@/components/ui/safe-rich-text';
 import { LoadingRegion, Skeleton } from '@/components/ui/skeleton';
 import { CourseCover } from '@/components/courses/course-cover';
 import { MainNav } from '@/components/layout/main-nav';
-import { Footer } from '@/components/layout/footer';
 import { LearningCenterShell } from '@/components/learner/LearningCenterShell';
 import { enrollInLearnerProgram, fetchLearnerProgramDetail } from '@/lib/api';
 import { stripHtmlToText } from '@/lib/html-text';
@@ -366,10 +365,9 @@ export function ProgramDetailView({ programId }: { programId: string }) {
   }
 
   return (
-    <div className='flex min-h-screen flex-col bg-background'>
+    <div className='flex flex-1 flex-col bg-background'>
       <MainNav />
       {body}
-      <Footer />
     </div>
   );
 }

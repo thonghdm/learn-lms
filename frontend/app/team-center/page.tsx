@@ -5,7 +5,6 @@ import { Suspense } from "react";
 import Link from "next/link";
 import { useSession } from "next-auth/react";
 import { MainNav } from "@/components/layout/main-nav";
-import { Footer } from "@/components/layout/footer";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { TeamCenterShell } from "@/components/team-center/team-center-shell";
@@ -43,7 +42,7 @@ function TeamCenterContent({
   const d = t.teamCenter;
   const resource = useTeamResource(token, {}, loadTeamScope);
   return (
-    <div className="flex min-h-screen flex-col bg-background text-foreground">
+    <div className="flex flex-1 flex-col bg-background text-foreground">
       <MainNav />
       <div id="main-content" className="flex-1">
         {status === "unauthenticated" ? (
@@ -108,7 +107,6 @@ function TeamCenterContent({
           </main>
         )}
       </div>
-      <Footer />
     </div>
   );
 }

@@ -54,6 +54,7 @@ export interface SelectFieldProps {
   id?: string;
   className?: string;
   triggerClassName?: string;
+  contentClassName?: string;
   ref?: React.Ref<HTMLButtonElement>;
   onBlur?: React.FocusEventHandler<HTMLButtonElement>;
   "aria-label"?: string;
@@ -86,6 +87,7 @@ export function SelectField({
   id,
   className,
   triggerClassName,
+  contentClassName,
   ref,
   onBlur,
   "aria-label": ariaLabel,
@@ -150,6 +152,7 @@ export function SelectField({
     size,
     triggerProps,
     triggerClassName,
+    contentClassName,
   };
 
   return (
@@ -209,6 +212,7 @@ interface VariantProps {
   size: "sm" | "default";
   triggerProps: React.ComponentProps<"button">;
   triggerClassName?: string;
+  contentClassName?: string;
 }
 
 function PlainSelect({
@@ -220,6 +224,7 @@ function PlainSelect({
   size,
   triggerProps,
   triggerClassName,
+  contentClassName,
 }: VariantProps) {
   const hasEmpty = items.some((option) => option.value === "");
   return (
@@ -235,7 +240,7 @@ function PlainSelect({
       >
         <SelectValue placeholder={placeholder} />
       </SelectTrigger>
-      <SelectContent>
+      <SelectContent className={contentClassName}>
         {items.length === 0 ? (
           <p className="px-2.5 py-4 text-center text-sm text-muted-foreground">
             {emptyMessage}
@@ -266,6 +271,7 @@ function SearchableSelect({
   size,
   triggerProps,
   triggerClassName,
+  contentClassName,
 }: VariantProps) {
   const { t } = useLocale();
   const c = t.common.admin;
@@ -363,7 +369,7 @@ function SearchableSelect({
       </PopoverTrigger>
       <PopoverContent
         aria-label={c.select}
-        className="w-(--radix-popover-trigger-width) min-w-56 max-w-[calc(100vw-1rem)] overflow-hidden rounded-xl"
+        className={cn("w-(--radix-popover-trigger-width) min-w-56 max-w-[calc(100vw-1rem)] overflow-hidden rounded-xl", contentClassName)}
       >
         <div className="flex items-center gap-2 border-b px-3">
           <SearchIcon

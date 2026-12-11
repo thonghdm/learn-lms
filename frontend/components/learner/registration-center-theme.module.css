@@ -1,0 +1,82 @@
+.theme {
+  --background: #e8ebf0;
+  --foreground: #1b2230;
+  --card: #f1f3f6;
+  --card-foreground: var(--foreground);
+  --popover: var(--card);
+  --popover-foreground: var(--foreground);
+  --primary: #d42f3d;
+  --primary-foreground: #fff7f7;
+  --secondary: #dde1e8;
+  --secondary-foreground: #2b3445;
+  --muted: #e0e4ea;
+  --muted-foreground: #566174;
+  --accent: #f7dce0;
+  --accent-foreground: #ab2532;
+  --success: #15803d;
+  --success-foreground: var(--catalog-on-solid);
+  --success-soft: #ecfdf5;
+  --warning: #b45309;
+  --warning-foreground: var(--catalog-on-solid);
+  --warning-soft: #fffbeb;
+  --destructive: #dc2626;
+  --destructive-foreground: var(--catalog-on-solid);
+  --destructive-soft: #fef2f2;
+  --info: #0369a1;
+  --info-foreground: var(--catalog-on-solid);
+  --info-soft: #f0f9ff;
+  --border: #d0d6df;
+  --input: #788497;
+  --ring: var(--primary);
+  --catalog-cover-overlay: #000000;
+  --catalog-on-solid: #ffffff;
+  --catalog-cover-foreground: var(--catalog-on-solid);
+  --catalog-cover-placeholder: color-mix(
+    in oklab,
+    var(--accent) 32%,
+    var(--card)
+  );
+  --catalog-cover-icon: var(--accent-foreground);
+  --catalog-selected-layout: var(--secondary);
+  --catalog-selected-layout-foreground: var(--secondary-foreground);
+  --catalog-hover-surface: color-mix(
+    in oklab,
+    var(--card) 94%,
+    var(--foreground)
+  );
+  --catalog-filter-hover-shadow: 0 3px 7px -3px
+    color-mix(in oklab, var(--primary) 30%, transparent);
+  --catalog-hover-primary: color-mix(in oklab, var(--primary) 94%, black);
+  --catalog-hover-shadow: 0 6px 16px -8px rgb(51 29 35 / 35%);
+}
+
+:global(.dark) .theme {
+  --background: #191f28;
+  --foreground: #f1f3f7;
+  --card: #232a35;
+  --popover: #28313e;
+  --primary: #e6b8bc;
+  --primary-foreground: #461c22;
+  --secondary: #2c3543;
+  --secondary-foreground: var(--foreground);
+  --muted: #202631;
+  --muted-foreground: #aeb8c8;
+  --accent: #38272d;
+  --accent-foreground: #f4c0c2;
+  --success: #22c55e;
+  --success-foreground: #052e16;
+  --success-soft: var(--success-foreground);
+  --warning: #f59e0b;
+  --warning-foreground: #2b1900;
+  --warning-soft: #451a03;
+  --destructive: #ef4444;
+  --destructive-soft: #762020;
+  --info: #38bdf8;
+  --info-foreground: #082f49;
+  --info-soft: var(--info-foreground);
+  --border: #394352;
+  --input: #748195;
+  --ring: var(--accent-foreground);
+  --catalog-hover-primary: color-mix(in oklab, var(--primary) 94%, white);
+  --catalog-hover-shadow: 0 8px 18px -7px rgb(0 0 0 / 65%);
+}

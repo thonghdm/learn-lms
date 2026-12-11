@@ -6,7 +6,6 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useSession } from "next-auth/react";
 import { ArrowLeft, Calendar, Info, Sparkles } from "lucide-react";
-import { Footer } from "@/components/layout/footer";
 import { MainNav } from "@/components/layout/main-nav";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -56,7 +55,7 @@ export default function PersonalityResultPage() {
   const theme = getTemperamentTheme(data?.personalityType);
 
   return (
-    <div className="flex min-h-screen flex-col bg-background">
+    <div className="flex flex-1 flex-col bg-background">
       <MainNav />
 
       <main className="mx-auto w-full max-w-3xl flex-1 space-y-6 px-4 py-8 sm:px-6">
@@ -333,7 +332,6 @@ export default function PersonalityResultPage() {
         )}
       </main>
 
-      <Footer />
     </div>
   );
 }

@@ -47,7 +47,7 @@ function InvitationForm() {
   );
 
   return (
-    <div className="flex min-h-screen flex-col">
+    <div className="flex flex-1 flex-col">
       <MainNav />
       <LoadingOverlay
         open={accept.pending}

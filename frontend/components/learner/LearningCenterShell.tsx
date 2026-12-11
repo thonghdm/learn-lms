@@ -5,7 +5,6 @@ import { usePathname } from 'next/navigation';
 import { Award, Bell, BookOpen, ClipboardCheck, GraduationCap, LayoutDashboard } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { MainNav } from '@/components/layout/main-nav';
-import { Footer } from '@/components/layout/footer';
 import { useLocale } from '@/lib/i18n/use-locale';
 import { useNotificationRealtime } from './NotificationRealtimeProvider';
 
@@ -37,7 +36,7 @@ export function LearningCenterShell({
   ];
 
   return (
-    <div className='flex min-h-screen flex-col bg-background'>
+    <div className='flex flex-1 flex-col bg-background'>
       <MainNav />
       <nav
         className='sticky top-16 z-30 border-b bg-card/95 backdrop-blur-sm'
@@ -77,7 +76,6 @@ export function LearningCenterShell({
         </div>
       </nav>
       {children}
-      <Footer />
     </div>
   );
 }

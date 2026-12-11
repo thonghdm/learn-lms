@@ -66,7 +66,7 @@ export default function AdminLayout({
     return (
       <LoadingRegion
         label={t.common.loadingAdmin}
-        className="admin-console-theme min-h-screen bg-background"
+        className="admin-console-theme flex-1 bg-background"
       >
         <div className="border-b bg-background">
           <div className="container-page flex h-16 items-center justify-between">
@@ -107,7 +107,7 @@ export default function AdminLayout({
   );
 
   return (
-    <div className="admin-console-theme min-h-screen w-full bg-background text-foreground">
+    <div className="admin-console-theme w-full flex-1 bg-background text-foreground">
       <AdminTopHeader
         navItems={navItems}
         mobileMenuOpen={mobileMenuOpen}
