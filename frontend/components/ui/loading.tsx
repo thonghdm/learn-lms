@@ -59,6 +59,13 @@ const cardColumns = {
   4: "sm:grid-cols-2 lg:grid-cols-4",
 };
 
+export function PageLoadingRegion(
+  props: React.ComponentProps<typeof LoadingRegion>,
+) {
+  const { t } = useLocale();
+  return <LoadingRegion label={t.common.loading.page} {...props} />;
+}
+
 export function CardSkeleton({
   count = 3,
   variant = "course",

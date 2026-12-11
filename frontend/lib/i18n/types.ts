@@ -689,6 +689,54 @@ export interface Messages {
   offlineCourseAdmin: OfflineCourseAdminMessages;
   attendance: AttendanceMessages;
   teamCenter: TeamCenterMessages;
+  homeLanding: {
+    hero: {
+      eyebrow: string;
+      title: string;
+      description: string;
+      browse: string;
+      createAccount: string;
+      learners: string;
+      lessons: string;
+      access: string;
+      currentPath: string;
+      pathName: string;
+      researchMethods: string;
+      complete: string;
+      wireframeSystems: string;
+      duration: string;
+      designCritique: string;
+      next: string;
+      guidedLearning: string;
+      guidedDescription: string;
+    };
+    featured: {
+      eyebrow: string;
+      title: string;
+      browse: string;
+      errorTitle: string;
+      emptyTitle: string;
+      emptyDescription: string;
+    };
+  };
+  signUpForm: {
+    eyebrow: string;
+    title: string;
+    description: string;
+    haveAccount: string;
+    firstName: string;
+    lastName: string;
+    email: string;
+    emailPlaceholder: string;
+    passwordHint: string;
+    confirmPassword: string;
+    emailInvalid: string;
+    passwordMismatch: string;
+    creating: string;
+    success: string;
+    errorTitle: string;
+    error: string;
+  };
   learningUi: LearningUiMessages;
   learningCenter: LearningCenterMessages;
   notificationSettings: NotificationSettingsMessages;

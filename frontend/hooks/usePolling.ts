@@ -4,7 +4,7 @@ import { useEffect, useEffectEvent } from "react";
 
 export function usePolling(
   callback: () => void,
-  intervalMs: number,
+  intervalMs: number | null,
   {
     enabled = true,
     pauseWhenHidden = true,
@@ -30,15 +30,18 @@ export function usePolling(
     const onFocus = () => {
       if (canRun() && Date.now() - lastRun >= focusCooldownMs) run();
     };
-    const timer = window.setInterval(() => {
-      if (canRun()) run();
-    }, intervalMs);
+    const timer =
+      intervalMs === null
+        ? null
+        : window.setInterval(() => {
+            if (canRun()) run();
+          }, intervalMs);
     if (refetchOnFocus) {
       window.addEventListener("focus", onFocus);
       document.addEventListener("visibilitychange", onFocus);
     }
     return () => {
-      window.clearInterval(timer);
+      if (timer !== null) window.clearInterval(timer);
       window.removeEventListener("focus", onFocus);
       document.removeEventListener("visibilitychange", onFocus);
     };
