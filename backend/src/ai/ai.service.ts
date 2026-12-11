@@ -1,7 +1,8 @@
 import {
+  BadGatewayException,
   BadRequestException,
+  GatewayTimeoutException,
   Injectable,
-  InternalServerErrorException,
   ServiceUnavailableException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
@@ -46,49 +47,52 @@ export class AiService {
       this.config.get<string>('OPENROUTER_MODEL') || 'openrouter/auto';
     const context = await this.getLearnerContext(userId, dto, organizationId);
 
-    const response = await fetch(this.endpoint, {
-      method: 'POST',
-      headers: {
-        Authorization: `Bearer ${apiKey}`,
-        'Content-Type': 'application/json',
-        'HTTP-Referer':
-          this.config.get<string>('FRONTEND_URL') || 'http://localhost:3000',
-        'X-Title': "Let's Learn LMS",
-      },
-      body: JSON.stringify({
-        model,
-        max_tokens: 650,
-        temperature: 0.4,
-        messages: [
-          {
-            role: 'system',
-            content:
-              'You are the Let\'s Learn AI study coach. Give concise, practical learning guidance. Use the learner context when available. Avoid inventing course content. Format with short headings and bullets. Always include: Next best action, Practice prompt, and Proof of learning.',
-          },
-          {
-            role: 'user',
-            content: [
-              `Learner context:\n${context}`,
-              `Intent: ${dto.intent || 'general coaching'}`,
-              `Learner request: ${dto.prompt}`,
-            ].join('\n\n'),
-          },
-        ],
-      }),
-    });
-
-    if (!response.ok) {
-      const errorText = await response.text();
-      throw new InternalServerErrorException(
-        `OpenRouter request failed (${response.status}): ${errorText.slice(0, 300)}`,
-      );
+    const signal = AbortSignal.timeout(30_000);
+    let data: OpenRouterResponse;
+    try {
+      const response = await fetch(this.endpoint, {
+        method: 'POST',
+        signal,
+        headers: {
+          Authorization: `Bearer ${apiKey}`,
+          'Content-Type': 'application/json',
+          'HTTP-Referer':
+            this.config.get<string>('FRONTEND_URL') || 'http://localhost:3000',
+          'X-Title': "Let's Learn LMS",
+        },
+        body: JSON.stringify({
+          model,
+          max_tokens: 650,
+          temperature: 0.4,
+          messages: [
+            {
+              role: 'system',
+              content:
+                'You are the Let\'s Learn AI study coach. Give concise, practical learning guidance. Use the learner context when available. Avoid inventing course content. Format with short headings and bullets. Always include: Next best action, Practice prompt, and Proof of learning.',
+            },
+            {
+              role: 'user',
+              content: [
+                `Learner context:\n${context}`,
+                `Intent: ${dto.intent || 'general coaching'}`,
+                `Learner request: ${dto.prompt}`,
+              ].join('\n\n'),
+            },
+          ],
+        }),
+      });
+      if (!response.ok) throw new Error(`Provider status ${response.status}`);
+      data = (await response.json()) as OpenRouterResponse;
+    } catch {
+      if (signal.aborted) throw new GatewayTimeoutException('Study Coach provider timed out');
+      throw new BadGatewayException('Study Coach provider request failed');
     }
 
-    const data = (await response.json()) as OpenRouterResponse;
-    const content = data.choices?.[0]?.message?.content?.trim();
+    const message = data?.choices?.[0]?.message?.content;
+    const content = typeof message === 'string' ? message.trim() : '';
 
     if (!content) {
-      throw new InternalServerErrorException(
+      throw new BadGatewayException(
         'OpenRouter returned an empty coach response.',
       );
     }

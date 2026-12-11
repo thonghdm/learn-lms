@@ -12,11 +12,10 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { Button, ButtonLoading } from "@/components/ui/button";
 import { ExpandChevron } from "@/components/ui/expand-toggle";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
-import { Spinner } from "@/components/ui/spinner";
 import {
   Table,
   TableBody,
@@ -29,6 +28,10 @@ import { AdminPageHeader } from "@/components/admin/admin-ui";
 import { AdminTextarea } from "@/components/admin/shared/AdminTextarea";
 import { panelClass } from "@/components/admin/courses/builder/BuilderUI";
 import { enterpriseError } from "@/lib/admin-enterprise";
+import { LoadingOverlay, ProgressLoading } from "@/components/ui/loading";
+import { useSafeMutation } from "@/hooks/useAsyncLifecycle";
+import { getLocalizedApiError } from "@/lib/api-error";
+import { downloadBlob, extractFilename } from "@/lib/blob-utils";
 import api from "@/lib/api";
 import { useLocale } from "@/lib/i18n/use-locale";
 import {
@@ -41,11 +44,6 @@ import { QuestionTypeBadge } from "./QuestionTypeBadge";
 function isSupportedFile(file: File): boolean {
   const lower = file.name.toLowerCase();
   return lower.endsWith(".xlsx") || lower.endsWith(".csv");
-}
-
-function extractFilename(disposition: string | undefined, fallback: string) {
-  const match = /filename="?([^";]+)"?/i.exec(disposition ?? "");
-  return match?.[1] ?? fallback;
 }
 
 export function QuestionImportClient() {
@@ -62,7 +60,11 @@ export function QuestionImportClient() {
   const [dragging, setDragging] = useState(false);
   const [downloading, setDownloading] = useState(false);
   const [previewing, setPreviewing] = useState(false);
-  const [committing, setCommitting] = useState(false);
+  const [navigating, setNavigating] = useState(false);
+  const previewLock = useRef(false);
+  const commitLock = useRef(false);
+  const downloadLock = useRef(false);
+  const [uploadProgress, setUploadProgress] = useState<number | null>(null);
   const [preview, setPreview] = useState<QuestionImportPreview | null>(null);
   const [commitResult, setCommitResult] =
     useState<QuestionImportCommitResult | null>(null);
@@ -71,6 +73,9 @@ export function QuestionImportClient() {
     new Intl.NumberFormat(intlTag, { maximumFractionDigits: 0 }).format(n);
 
   const previewUploadedFile = async (file: File) => {
+    if (previewLock.current || commitLock.current) return;
+    previewLock.current = true;
+    setUploadProgress(null);
     setPreviewing(true);
     setCommitResult(null);
     try {
@@ -79,18 +84,25 @@ export function QuestionImportClient() {
       const { data } = await api.post<QuestionImportPreview>(
         "/admin/questions/import/preview-file",
         form,
-        { headers: { "Content-Type": "multipart/form-data" } },
+        {
+          headers: { "Content-Type": "multipart/form-data" },
+          onUploadProgress: ({ loaded, total }) => {
+            if (total && total > 0) setUploadProgress(Math.round(loaded * 100 / total));
+          },
+        },
       );
       setPreview(data);
     } catch (error) {
       setPreview(null);
       toast.error(enterpriseError(error, t));
     } finally {
+      previewLock.current = false;
       setPreviewing(false);
     }
   };
 
   const handleFile = async (file: File) => {
+    if (previewLock.current || commitLock.current) return;
     if (!isSupportedFile(file)) {
       toast.error(p.invalidFileType);
       return;
@@ -107,6 +119,8 @@ export function QuestionImportClient() {
   };
 
   const handleDownloadTemplate = async () => {
+    if (downloadLock.current) return;
+    downloadLock.current = true;
     setDownloading(true);
     try {
       const response = await api.get<Blob>("/admin/questions/import-template", {
@@ -117,22 +131,17 @@ export function QuestionImportClient() {
         response.headers["content-disposition"],
         `question-import-template-${locale}.xlsx`,
       );
-      const url = URL.createObjectURL(response.data);
-      const link = document.createElement("a");
-      link.href = url;
-      link.download = filename;
-      document.body.appendChild(link);
-      link.click();
-      link.remove();
-      URL.revokeObjectURL(url);
+      downloadBlob(response.data, filename);
     } catch (error) {
       toast.error(enterpriseError(error, t));
     } finally {
+      downloadLock.current = false;
       setDownloading(false);
     }
   };
 
   const handlePreview = async () => {
+    if (previewLock.current || commitLock.current) return;
     if (selectedFile) {
       await previewUploadedFile(selectedFile);
       return;
@@ -141,6 +150,8 @@ export function QuestionImportClient() {
       toast.error(p.csvRequired);
       return;
     }
+    previewLock.current = true;
+    setUploadProgress(null);
     setPreviewing(true);
     setCommitResult(null);
     try {
@@ -152,6 +163,7 @@ export function QuestionImportClient() {
     } catch (error) {
       toast.error(enterpriseError(error, t));
     } finally {
+      previewLock.current = false;
       setPreviewing(false);
     }
   };
@@ -162,9 +174,11 @@ export function QuestionImportClient() {
       ).length
     : 0;
 
-  const handleCommit = async () => {
+  const { pending: committing, run: commit } = useSafeMutation(async () => {
     if (importableCount === 0 || (!selectedFile && !csvText.trim())) return;
-    setCommitting(true);
+    if (previewLock.current || commitLock.current) return;
+    commitLock.current = true;
+    setUploadProgress(null);
     try {
       let data: QuestionImportCommitResult;
       if (selectedFile) {
@@ -174,7 +188,12 @@ export function QuestionImportClient() {
         const res = await api.post<QuestionImportCommitResult>(
           "/admin/questions/import/commit-file",
           form,
-          { headers: { "Content-Type": "multipart/form-data" } },
+          {
+            headers: { "Content-Type": "multipart/form-data" },
+            onUploadProgress: ({ loaded, total }) => {
+              if (total && total > 0) setUploadProgress(Math.round(loaded * 100 / total));
+            },
+          },
         );
         data = res.data;
       } else {
@@ -192,19 +211,40 @@ export function QuestionImportClient() {
         p.resultSummary(data.imported, data.skippedDuplicates, data.failed),
       );
       if (data.imported > 0) {
+        setNavigating(true);
         router.push("/admin/assessments?tab=questions");
       } else {
         window.scrollTo({ top: 0, behavior: "smooth" });
       }
-    } catch (error) {
-      toast.error(enterpriseError(error, t));
     } finally {
-      setCommitting(false);
+      commitLock.current = false;
+    }
+  });
+
+  const handleCommit = async () => {
+    if (previewLock.current || commitLock.current) return;
+    try {
+      await commit();
+    } catch (error) {
+      toast.error(getLocalizedApiError(error, t, { isCriticalNonIdempotent: true }));
     }
   };
 
   return (
     <div className="space-y-5">
+      <LoadingOverlay
+        open={committing || navigating}
+        scope="fullscreen"
+        blocking
+        label={t.common.loading.importing}
+        description={
+          <div className="space-y-3">
+            <p>{t.common.loading.doNotClose}</p>
+            <ProgressLoading value={uploadProgress} indeterminate={uploadProgress === 100} />
+          </div>
+        }
+      />
+      {previewing && <ProgressLoading value={uploadProgress} indeterminate={uploadProgress === 100} />}
       <Button asChild variant="ghost" className="-ml-2">
         <Link href="/admin/assessments?tab=questions">
           <ArrowLeft aria-hidden="true" />
@@ -269,16 +309,17 @@ export function QuestionImportClient() {
         ) : null}
 
         <div>
-          <Button
+          <ButtonLoading
             type="button"
             variant="outline"
-            disabled={downloading}
+            loading={downloading}
+            loadingText={p.downloadingTemplate}
             onClick={() => void handleDownloadTemplate()}
             className="h-10 rounded-xl px-4 font-medium text-primary hover:border-primary/40 hover:bg-primary/5 hover:text-primary"
           >
-            {downloading ? <Spinner /> : <Download aria-hidden="true" />}
-            {downloading ? p.downloadingTemplate : p.downloadTemplate}
-          </Button>
+            <Download aria-hidden="true" />
+            {p.downloadTemplate}
+          </ButtonLoading>
         </div>
       </section>
 
@@ -288,12 +329,13 @@ export function QuestionImportClient() {
         <div
           onDragOver={(e) => {
             e.preventDefault();
-            setDragging(true);
+            if (!previewLock.current && !commitLock.current) setDragging(true);
           }}
           onDragLeave={() => setDragging(false)}
           onDrop={(e) => {
             e.preventDefault();
             setDragging(false);
+            if (previewLock.current || commitLock.current) return;
             const file = e.dataTransfer.files?.[0];
             if (file) void handleFile(file);
           }}
@@ -326,6 +368,7 @@ export function QuestionImportClient() {
             type="file"
             accept=".xlsx,.csv,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
             aria-label={p.chooseFile}
+            disabled={previewing || committing}
             className="sr-only"
             tabIndex={-1}
             onChange={(e) => {
@@ -368,6 +411,7 @@ export function QuestionImportClient() {
             id={`${id}-csv`}
             label={p.pasteLabel}
             rows={5}
+            disabled={previewing || committing}
             className="font-mono text-xs"
             placeholder={p.pastePlaceholder}
             value={csvText}
@@ -383,6 +427,7 @@ export function QuestionImportClient() {
           <div className="flex items-center gap-2.5">
             <Checkbox
               id={`${id}-skip-dups`}
+              disabled={previewing || committing}
               checked={skipDuplicates}
               onCheckedChange={(checked) => setSkipDuplicates(checked === true)}
             />
@@ -394,17 +439,18 @@ export function QuestionImportClient() {
             </Label>
           </div>
 
-          <Button
+          <ButtonLoading
             type="button"
+            loading={previewing}
+            loadingText={p.previewing}
             disabled={
-              previewing || committing || (!selectedFile && !csvText.trim())
+              committing || (!selectedFile && !csvText.trim())
             }
             onClick={() => void handlePreview()}
             className="rounded-xl"
           >
-            {previewing ? <Spinner /> : null}
-            {previewing ? p.previewing : p.previewButton}
-          </Button>
+            {p.previewButton}
+          </ButtonLoading>
         </div>
       </section>
 
@@ -557,15 +603,16 @@ export function QuestionImportClient() {
           </div>
 
           <div className="flex justify-end">
-            <Button
+            <ButtonLoading
               type="button"
-              disabled={committing || importableCount === 0}
+              loading={committing || navigating}
+              loadingText={p.importing}
+              disabled={importableCount === 0}
               onClick={() => void handleCommit()}
               className="rounded-xl"
             >
-              {committing ? <Spinner /> : null}
-              {committing ? p.importing : p.confirmImport(importableCount)}
-            </Button>
+              {p.confirmImport(importableCount)}
+            </ButtonLoading>
           </div>
         </section>
       ) : null}

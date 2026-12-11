@@ -4,39 +4,51 @@ import {
 } from './postgres-test-db';
 
 const EXPECTED_TABLES = [
-  'SiteSettings',
-  'NotificationSettings',
-  'CertificateTemplate',
-  'SurveyTemplate',
+  'AiUsageLog',
   'Announcement',
-  'Question',
-  'QuestionTag',
   'Assessment',
-  'AssessmentQuestion',
-  'CourseAssessmentLink',
   'AssessmentAssignment',
   'AssessmentAttempt',
-  'LearningProgram',
-  'LearningProgramCourse',
-  'CourseAssignmentRule',
-  'EnrollmentRequest',
-  'AiUsageLog',
+  'AssessmentAttemptGrant',
+  'AssessmentQuestion',
+  'AssessmentTimer',
   'AuditLog',
   'Certificate',
+  'CertificateTemplate',
   'Course',
+  'CourseAssessmentLink',
+  'CourseAssignmentRule',
+  'CourseReview',
+  'CourseSurveyResponse',
   'CourseTag',
   'Department',
   'Enrollment',
+  'EnrollmentRequest',
+  'HomeworkAssignment',
+  'HomeworkAssignmentAttachment',
+  'HomeworkFileDeletion',
+  'HomeworkSubmission',
+  'HomeworkSubmissionAttempt',
   'Invitation',
+  'LearningProgram',
+  'LearningProgramCourse',
   'Lesson',
-  'Membership',
-  'MediaFolder',
   'MediaAsset',
+  'MediaFolder',
+  'Membership',
   'Notification',
-  'Organization',
+  'NotificationSettings',
+  'OfflineAttendance',
+  'OfflineSession',
   'OrgUnit',
+  'OrgUnitTransfer',
+  'Organization',
+  'Question',
+  'QuestionTag',
   'QuizAttempt',
   'Role',
+  'SiteSettings',
+  'SurveyTemplate',
   'Tag',
   'Team',
   'TeamMember',
@@ -49,6 +61,32 @@ const EXPECTED_TABLES = [
 ];
 
 describe('postgresql migrations', () => {
+  it('adds assessment timers to a populated schema without changing attempt history', async () => {
+    const testDb = createIsolatedPostgresTestDb('assessment_timer_upgrade');
+    try {
+      const db = testDb.db;
+      await db.$executeRaw`DROP TABLE "AssessmentTimer"`;
+      const user = await db.user.create({
+        data: { username: 'timed-upgrade', email: 'timed-upgrade@example.test', password: 'fixture' },
+      });
+      const assessment = await db.assessment.create({ data: { title: 'Existing timed assessment' } });
+      const attempt = await db.assessmentAttempt.create({
+        data: { assessmentId: assessment.id, userId: user.id, score: 10, maxScore: 10, passed: true, answersJson: {} },
+      });
+      const sql = require('node:fs').readFileSync(
+        require('node:path').resolve(__dirname, '../prisma/migrations/20261223100000_assessment_timers/migration.sql'),
+        'utf8',
+      );
+      for (const statement of sql.split(';').map((value: string) => value.trim()).filter(Boolean)) {
+        await db.$executeRawUnsafe(statement);
+      }
+      expect(await db.assessmentAttempt.findUnique({ where: { id: attempt.id } })).toEqual(attempt);
+      expect(await db.assessmentTimer.count()).toBe(0);
+    } finally {
+      await testDb.cleanup();
+    }
+  }, 30000);
+
   it('idempotently backfills legacy admins and employees into HQ and enterprise roles', async () => {
     const testDb = createIsolatedPostgresTestDb('enterprise_backfill');
     try {

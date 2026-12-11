@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useSession } from "next-auth/react";
@@ -24,7 +24,9 @@ import {
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Spinner } from "@/components/ui/spinner";
+import { ButtonLoading } from "@/components/ui/loading";
+import { ErrorState } from "@/components/ui/error-state";
+import { getLocalizedApiError } from "@/lib/api-error";
 import { EmptyState } from "@/components/ui/empty-state";
 import { SafeRichText } from "@/components/ui/safe-rich-text";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -84,7 +86,12 @@ export default function CourseDetailContent({ course }: { course: Course }) {
   const [requestStatus, setRequestStatus] = useState<
     "PENDING" | "APPROVED" | "REJECTED" | null
   >(null);
-  const [checkingEnrollment, setCheckingEnrollment] = useState(true);
+  const [enrollmentCheck, setEnrollmentCheck] = useState<{
+    key: string;
+    error: unknown;
+  } | null>(null);
+  const [enrollmentRevision, setEnrollmentRevision] = useState(0);
+  const enrollmentLock = useRef(false);
   const [lessonsData, setLessonsData] = useState<Lesson[]>(course.lessons);
   const [reviewState, setReviewState] =
     useState<LearnerCourseReviewState | null>(null);
@@ -100,46 +107,50 @@ export default function CourseDetailContent({ course }: { course: Course }) {
     [lessonsData],
   );
 
+  const accessToken = session?.user.accessToken;
+  const checkKey = accessToken
+    ? `${course.id}:${accessToken}:${enrollmentRevision}`
+    : null;
+  const currentCheck =
+    checkKey && enrollmentCheck?.key === checkKey ? enrollmentCheck : null;
+  const checkingEnrollment =
+    status === "loading" || Boolean(checkKey && !currentCheck);
+
   useEffect(() => {
-    if (status === "loading") return;
-    if (!session) {
-      setCheckingEnrollment(false);
-      return;
-    }
-    let cancelled = false;
-    checkEnrollmentStatus(course.id, session.user.accessToken)
+    if (!accessToken || !checkKey) return;
+    const controller = new AbortController();
+    const { signal } = controller;
+    checkEnrollmentStatus(course.id, accessToken, signal)
       .then((result) => {
-        if (cancelled) return;
+        if (signal.aborted) return;
+        setEnrollmentCheck({ key: checkKey, error: null });
         setIsEnrolled(result.isEnrolled);
         setRequestStatus(result.requestStatus ?? null);
         if (result.isEnrolled) {
-          void fetchCourseById(course.id, session.user.accessToken)
+          void fetchCourseById(course.id, accessToken, signal)
             .then((fresh) => {
-              if (!cancelled && Array.isArray(fresh?.lessons)) {
+              if (!signal.aborted && Array.isArray(fresh?.lessons)) {
                 setLessonsData(fresh.lessons);
               }
             })
             .catch(() => {});
-          void fetchLearnerCourseReview(course.id, session.user.accessToken)
+          void fetchLearnerCourseReview(course.id, accessToken, signal)
             .then((reviewData) => {
-              if (!cancelled) setReviewState(reviewData);
+              if (!signal.aborted) setReviewState(reviewData);
             })
             .catch(() => {});
-          void fetchLearnerCourseSurvey(course.id, session.user.accessToken)
+          void fetchLearnerCourseSurvey(course.id, accessToken, signal)
             .then((surveyData) => {
-              if (!cancelled) setSurveyState(surveyData);
+              if (!signal.aborted) setSurveyState(surveyData);
             })
             .catch(() => {});
         }
       })
-      .catch((error) =>
-        console.error("Error checking enrollment status:", error),
-      )
-      .finally(() => !cancelled && setCheckingEnrollment(false));
-    return () => {
-      cancelled = true;
-    };
-  }, [session, status, course.id]);
+      .catch((error) => {
+        if (!signal.aborted) setEnrollmentCheck({ key: checkKey, error });
+      });
+    return () => controller.abort();
+  }, [accessToken, checkKey, course.id]);
 
   const handleEnroll = async () => {
     if (!session) {
@@ -147,6 +158,8 @@ export default function CourseDetailContent({ course }: { course: Course }) {
       return;
     }
 
+    if (enrollmentLock.current) return;
+    enrollmentLock.current = true;
     try {
       setIsEnrolling(true);
       const result = await enrollInCourse(course.id, session.user.accessToken);
@@ -179,6 +192,7 @@ export default function CourseDetailContent({ course }: { course: Course }) {
         toast.error(cd.enrollError);
       }
     } finally {
+      enrollmentLock.current = false;
       setIsEnrolling(false);
     }
   };
@@ -505,6 +519,13 @@ export default function CourseDetailContent({ course }: { course: Course }) {
               <div className="mt-6 border-t pt-5">
                 {checkingEnrollment ? (
                   <Skeleton className="h-11 w-full rounded-xl" />
+                ) : Boolean(currentCheck?.error) ? (
+                  <ErrorState
+                    message={getLocalizedApiError(currentCheck?.error, t)}
+                    onRetry={() => {
+                      setEnrollmentRevision((value) => value + 1);
+                    }}
+                  />
                 ) : isEnrolled ? (
                   <div className="space-y-2.5">
                     {continueLesson ? (
@@ -613,22 +634,19 @@ export default function CourseDetailContent({ course }: { course: Course }) {
                     {c.pendingApprovalBadge}
                   </Button>
                 ) : (
-                  <Button
+                  <ButtonLoading
                     size="lg"
                     className="h-11 w-full rounded-xl font-semibold shadow-xs"
                     onClick={handleEnroll}
-                    disabled={isEnrolling}
-                    aria-busy={isEnrolling}
+                    loading={isEnrolling}
+                    loadingText={c.enrolling}
                   >
-                    {isEnrolling ? <Spinner /> : null}
-                    {isEnrolling
-                      ? c.enrolling
-                      : !session
+                    {!session
                         ? c.signInToEnroll
                         : course.enrollmentMode === "APPROVAL_REQUIRED"
                           ? c.requestEnroll
                           : cd.enrollNow}
-                  </Button>
+                  </ButtonLoading>
                 )}
               </div>
             </div>

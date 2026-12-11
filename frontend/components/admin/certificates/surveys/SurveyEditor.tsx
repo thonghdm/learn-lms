@@ -1,8 +1,8 @@
 "use client";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Copy, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
-import { Button } from "@/components/ui/button";
+import { Button, ButtonLoading } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
@@ -53,6 +53,7 @@ export function SurveyEditor({
     normalizeSurveyQuestions(template?.questionsJson),
   );
   const [preset, setPreset] = useState<SurveyPreset | null>(null);
+  const busyLock = useRef(false);
   const [busy, setBusy] = useState(false);
   const change = (id: string, patch: Partial<SurveyDraftQuestion>) =>
     setQuestions((previous) =>
@@ -78,6 +79,8 @@ export function SurveyEditor({
       toast.error(d.optionsRequired);
       return;
     }
+    if (busyLock.current) return;
+    busyLock.current = true;
     setBusy(true);
     try {
       const payload = {
@@ -98,6 +101,7 @@ export function SurveyEditor({
     } catch (error) {
       toast.error(enterpriseError(error, t));
     } finally {
+      busyLock.current = false;
       setBusy(false);
     }
   };
@@ -106,10 +110,12 @@ export function SurveyEditor({
       <Dialog
         open
         onOpenChange={(open) => {
-          if (!open && !busy) onClose();
+          if (!open && !busyLock.current) onClose();
         }}
       >
         <DialogContent
+        onEscapeKeyDown={event => { if (busyLock.current) event.preventDefault(); }}
+        onPointerDownOutside={event => { if (busyLock.current) event.preventDefault(); }}
           closeLabel={t.common.admin.close}
           className="admin-console-theme max-h-[95dvh] overflow-y-auto sm:max-w-7xl"
         >
@@ -251,6 +257,7 @@ export function SurveyEditor({
                       />
                       <EnterpriseSelect
                         label={s.questionTypeLabel}
+                        disabled={busy}
                         value={question.type}
                         onValueChange={(value) =>
                           change(question.id, {
@@ -346,9 +353,9 @@ export function SurveyEditor({
                 >
                   {t.common.admin.cancel}
                 </Button>
-                <Button type="submit" disabled={busy}>
-                  {busy ? t.common.admin.saving : t.common.admin.save}
-                </Button>
+                <ButtonLoading type="submit" disabled={busy} loading={busy} loadingText={t.common.admin.saving}>
+                  {t.common.admin.save}
+                </ButtonLoading>
               </div>
             </form>
             <aside className="min-w-0 lg:sticky lg:top-0 lg:col-span-5">

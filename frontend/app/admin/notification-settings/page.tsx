@@ -328,6 +328,7 @@ export default function AdminNotificationSettingsPage() {
   );
   return (
     <EnterpriseState
+      skeletonVariant="form"
       loading={resource.loading && !resource.data}
       error={resource.error}
       retry={resource.reload}

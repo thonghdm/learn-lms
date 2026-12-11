@@ -1,5 +1,5 @@
 'use client';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Download, Plus, Upload } from 'lucide-react';
 import { toast } from 'sonner';
 import { AdminPageHeader } from '@/components/admin/admin-ui';
@@ -14,16 +14,18 @@ import {
   EnterpriseState,
 } from '@/components/admin/shared/EnterpriseUI';
 import { resolveMultiLang } from '@/components/admin/shared/MultiLangInput';
-import { Button } from '@/components/ui/button';
+import { Button, ButtonLoading } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { useAdminResource, useDebouncedValue } from '@/hooks/useAdminResource';
 import { useLocale } from '@/lib/i18n/use-locale';
+import { useSiteSettings } from '@/lib/site-settings-context';
 import { downloadCsv, enterpriseError, flattenUnits, userName } from '@/lib/admin-enterprise';
 import api from '@/lib/api';
 import type { EnterpriseUser, OrgUnitsResponse, UsersResponse } from '@/types/admin-org-rbac';
 
 export default function UsersPage() {
   const { locale, t } = useLocale();
+  const { settings } = useSiteSettings();
   const c = t.common.admin,
     d = t.users;
   const [search, setSearch] = useState('');
@@ -33,6 +35,7 @@ export default function UsersPage() {
   const [pageSize, setPageSize] = useState(10);
   const [creating, setCreating] = useState(false);
   const [importing, setImporting] = useState(false);
+  const exportingLock = useRef(false);
   const [exporting, setExporting] = useState(false);
   const [changing, setChanging] = useState<EnterpriseUser | null>(null);
   const filterParams = new URLSearchParams();
@@ -44,13 +47,15 @@ export default function UsersPage() {
   params.set('paginated', 'true');
   params.set('page', String(page));
   params.set('pageSize', String(pageSize));
-  const resource = useAdminResource<UsersResponse>(`/admin/users?${params}`);
+  const resource = useAdminResource<UsersResponse>(`/admin/users?${params}`, { keepPreviousData: true });
   const units = useAdminResource<OrgUnitsResponse>('/admin/org-units?pageSize=100');
   const filter = (key: keyof typeof filters, value: string) => {
     setFilters({ ...filters, [key]: value });
     setPage(1);
   };
   const exportUsers = async () => {
+    if (exportingLock.current) return;
+    exportingLock.current = true;
     setExporting(true);
     try {
       const response = await api.get('/admin/users/export.csv', {
@@ -61,6 +66,7 @@ export default function UsersPage() {
     } catch (cause) {
       toast.error(enterpriseError(cause, t));
     } finally {
+      exportingLock.current = false;
       setExporting(false);
     }
   };
@@ -92,10 +98,10 @@ export default function UsersPage() {
               setPage(1);
             }}
           />
-          <Button variant='outline' disabled={exporting} onClick={() => void exportUsers()}>
+          <ButtonLoading variant='outline' disabled={exporting} loading={exporting} loadingText={t.common.loading.exporting} onClick={() => void exportUsers()}>
             <Download aria-hidden />
             {c.exportCsv}
-          </Button>
+          </ButtonLoading>
           <Button variant='outline' onClick={() => setImporting(true)}>
             <Upload aria-hidden />
             {c.importCsv}
@@ -129,6 +135,8 @@ export default function UsersPage() {
       </div>
       <EnterpriseState
         loading={resource.loading}
+        isRefreshing={resource.isRefreshing}
+        columns={settings.mbtiEnabled ? 7 : 6}
         error={resource.error}
         empty={resource.data?.items.length === 0}
         retry={resource.reload}
@@ -137,6 +145,7 @@ export default function UsersPage() {
       </EnterpriseState>
       {resource.data ? (
         <EnterprisePagination
+          disabled={resource.loading}
           pagination={resource.data.pagination}
           onPage={setPage}
           onSize={size => {

@@ -1,6 +1,5 @@
 import Link from 'next/link';
 import { MainNav } from '@/components/layout/main-nav';
-import { Footer } from '@/components/layout/footer';
 import { Card, CardContent, CardHeader, } from '@/components/ui/card';
 import { 
   Shield, 
@@ -20,7 +19,7 @@ export const metadata = {
 
 export default function PrivacyPage() {
   return (
-    <div className="flex min-h-screen flex-col bg-background">
+    <div className="flex flex-1 flex-col bg-background">
       <MainNav />
       <main id="main-content" className="container-page w-full flex-1 max-w-4xl py-12 md:py-16">
         {/* Header */}
@@ -341,7 +340,6 @@ export default function PrivacyPage() {
           </CardContent>
         </Card>
       </main>
-      <Footer />
     </div>
   );
 }

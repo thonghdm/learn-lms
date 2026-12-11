@@ -23,6 +23,7 @@ import {
   EnterpriseState,
 } from "@/components/admin/shared/EnterpriseUI";
 import { resolveMultiLang } from "@/components/admin/shared/MultiLangInput";
+import { ProgressLoading } from "@/components/ui/loading";
 import { useAdminResource, useDebouncedValue } from "@/hooks/useAdminResource";
 import { useCourseOptions, useListPage } from "@/hooks/useCourseBuilder";
 import { enterpriseError } from "@/lib/admin-enterprise";
@@ -57,6 +58,7 @@ export function QuestionBankTab() {
   const [forceDeleting, setForceDeleting] = useState<Question | null>(null);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [bulkTagsOpen, setBulkTagsOpen] = useState(false);
+  const [bulkProgress, setBulkProgress] = useState<{ current: number; total: number } | null>(null);
   const [bulkDeleteOpen, setBulkDeleteOpen] = useState(false);
 
   const tags = useCourseOptions<Tag>("/admin/tags");
@@ -70,6 +72,7 @@ export function QuestionBankTab() {
   });
   const resource = useAdminResource<QuestionsPageResponse>(
     `/admin/questions?${params}`,
+    { keepPreviousData: true },
   );
 
   const items = resource.data?.items ?? [];
@@ -195,6 +198,8 @@ export function QuestionBankTab() {
 
       <EnterpriseState
         loading={resource.loading}
+        isRefreshing={resource.isRefreshing}
+        columns={7}
         error={resource.error}
         empty={resource.data?.items.length === 0}
         retry={resource.reload}
@@ -315,6 +320,7 @@ export function QuestionBankTab() {
             </div>
 
             <EnterprisePagination
+              disabled={resource.loading}
               pagination={resource.data.pagination}
               onPage={list.setPage}
               onSize={list.setPageSize}
@@ -340,8 +346,8 @@ export function QuestionBankTab() {
         questionIds={activeSelectedIds}
         tags={tags.data}
         onOpenChange={setBulkTagsOpen}
-        onSaved={() => {
-          setSelectedIds([]);
+        onSaved={(completed) => {
+          if (completed) setSelectedIds([]);
           resource.reload();
         }}
       />
@@ -351,27 +357,38 @@ export function QuestionBankTab() {
         onOpenChange={setBulkDeleteOpen}
         title={b.bulkDeleteTitle(activeSelectedIds.length)}
         description={b.bulkDeleteHint}
+        pendingContent={bulkProgress && <ProgressLoading {...bulkProgress} />}
         destructive
         confirmLabel={b.bulkDelete}
         cancelLabel={t.common.admin.cancel}
         onConfirm={async () => {
           let deleted = 0;
           let skipped = 0;
-          for (const id of activeSelectedIds) {
-            try {
-              await api.delete(`/admin/questions/${id}`);
-              deleted++;
-            } catch (error) {
-              if (isAxiosError(error) && error.response?.status === 409) {
-                skipped++;
-              } else {
-                toast.error(enterpriseError(error, t));
-                throw error;
+          const total = activeSelectedIds.length;
+          setBulkProgress({ current: 0, total });
+          try {
+            for (const id of activeSelectedIds) {
+              try {
+                await api.delete(`/admin/questions/${id}`);
+                deleted++;
+              } catch (error) {
+                if (isAxiosError(error) && error.response?.status === 409) {
+                  skipped++;
+                } else {
+                  toast.error(enterpriseError(error, t));
+                  const processedIds = new Set(activeSelectedIds.slice(0, deleted + skipped));
+                  setSelectedIds((ids) => ids.filter((id) => !processedIds.has(id)));
+                  resource.reload();
+                  throw error;
+                }
               }
+              setBulkProgress({ current: deleted + skipped, total });
             }
+            toast.success(b.bulkDeleteSuccess(deleted, skipped));
+            reloadAfterDelete(deleted);
+          } finally {
+            setBulkProgress(null);
           }
-          toast.success(b.bulkDeleteSuccess(deleted, skipped));
-          reloadAfterDelete(deleted);
         }}
       />
 

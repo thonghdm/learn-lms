@@ -1,10 +1,9 @@
 "use client";
-import { useId, useState } from "react";
+import { useRef, useId, useState } from "react";
 import { Check, Sparkles } from "lucide-react";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import { Spinner } from "@/components/ui/spinner";
+import { ButtonLoading } from "@/components/ui/button";
 import { WizardBanners } from "@/components/admin/courses/ai-wizard/WizardBanners";
 import {
   clampInt,
@@ -20,6 +19,7 @@ import {
   TextField,
 } from "@/components/admin/shared/EnterpriseUI";
 import { resolveMultiLang } from "@/components/admin/shared/MultiLangInput";
+import { ProgressLoading } from "@/components/ui/loading";
 import { useAdminResource } from "@/hooks/useAdminResource";
 import { useCourseOptions } from "@/hooks/useCourseBuilder";
 import api from "@/lib/api";
@@ -48,6 +48,7 @@ export function AiQuestionGeneratorTab() {
   const [count, setCount] = useState(5);
   const [type, setType] = useState<string>("ANY");
   const [tagIds, setTagIds] = useState<string[]>([]);
+  const lock = useRef(false);
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<GenerateQuestionsResponse | null>(null);
   const [totalTokens, setTotalTokens] = useState(0);
@@ -60,10 +61,12 @@ export function AiQuestionGeneratorTab() {
 
   const handleGenerate = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (lock.current || !configured) return;
     if (!topic.trim()) {
       toast.error(g.topicRequired);
       return;
     }
+    lock.current = true;
     setBusy(true);
     try {
       const payload: GenerateQuestionsPayload = {
@@ -84,12 +87,14 @@ export function AiQuestionGeneratorTab() {
     } catch (error) {
       toast.error(wizardError(error, t));
     } finally {
+      lock.current = false;
       setBusy(false);
     }
   };
 
   return (
     <div className="space-y-5">
+      {busy && <ProgressLoading indeterminate label={g.generating} />}
       <WizardBanners
         status={status.data}
         statusLoading={status.loading}
@@ -135,6 +140,7 @@ export function AiQuestionGeneratorTab() {
 
             <EnterpriseSelect
               label={g.typeLabel}
+              disabled={busy}
               value={type}
               onValueChange={setType}
               options={[
@@ -162,14 +168,15 @@ export function AiQuestionGeneratorTab() {
         </fieldset>
 
         <div className="flex justify-end border-t pt-4">
-          <Button type="submit" disabled={!configured || busy}>
-            {busy ? (
-              <Spinner />
-            ) : (
-              <Sparkles aria-hidden="true" className="size-4" />
-            )}
-            {busy ? g.generating : g.generateButton}
-          </Button>
+          <ButtonLoading
+            type="submit"
+            loading={busy}
+            loadingText={g.generating}
+            disabled={!configured}
+          >
+            <Sparkles aria-hidden="true" className="size-4" />
+            {g.generateButton}
+          </ButtonLoading>
         </div>
       </form>
 

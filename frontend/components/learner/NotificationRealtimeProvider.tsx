@@ -168,24 +168,31 @@ export function NotificationRealtimeProvider({
       const res = await fetchLearnerNotifications({ page: 1, pageSize: 1 });
       setUnreadCount(res.counts.totalUnread);
     } catch {
-      // non-blocking
+      return;
     }
   }, [status]);
 
   useEffect(() => {
     if (status !== 'authenticated') return;
-    const timer = window.setTimeout(() => void refreshUnreadCount(), 0);
-    return () => window.clearTimeout(timer);
-  }, [status, refreshUnreadCount]);
+    const controller = new AbortController();
+    async function run() {
+      try {
+        const res = await fetchLearnerNotifications({ page: 1, pageSize: 1 }, controller.signal);
+        if (!controller.signal.aborted) {
+          setUnreadCount(res.counts.totalUnread);
+        }
+      } catch {
+        return;
+      }
+    }
+    void run();
+    return () => controller.abort();
+  }, [status]);
 
-  // Real-time SSE connection with Bearer token & auto-reconnect
+  const accessToken = session?.user?.accessToken ?? session?.accessToken;
+
   useEffect(() => {
-    if (status !== 'authenticated' || !prefs.realtimeEnabled) return;
-    const token =
-      (session as { user?: { accessToken?: string }; accessToken?: string } | null)
-        ?.user?.accessToken ??
-      (session as { accessToken?: string } | null)?.accessToken;
-    if (!token) return;
+    if (status !== 'authenticated' || !prefs.realtimeEnabled || !accessToken) return;
 
     let cancelled = false;
     let controller = new AbortController();
@@ -215,7 +222,7 @@ export function NotificationRealtimeProvider({
           });
         }
       } catch {
-        // ignore malformed heartbeat/event payloads
+        return;
       }
     };
 
@@ -225,11 +232,12 @@ export function NotificationRealtimeProvider({
       try {
         const res = await fetch(`${API_URL}/learner/notifications/stream`, {
           headers: {
-            Authorization: `Bearer ${token}`,
+            Authorization: `Bearer ${accessToken}`,
             Accept: 'text/event-stream',
           },
           signal: controller.signal,
         });
+        if (res.status === 401 || res.status === 403) return;
         if (!res.ok || !res.body) {
           throw new Error(`SSE HTTP ${res.status}`);
         }
@@ -276,7 +284,7 @@ export function NotificationRealtimeProvider({
       controller.abort();
       if (reconnectTimer !== null) window.clearTimeout(reconnectTimer);
     };
-  }, [status, session, prefs.realtimeEnabled, router]);
+  }, [status, accessToken, prefs.realtimeEnabled, router]);
 
   const effectiveUnread = status === 'authenticated' ? unreadCount : 0;
 

@@ -21,12 +21,7 @@ export class AuthController {
         user,
       };
     } catch (error) {
-      if (error.message === 'Username or email already exists') {
-        throw new HttpException(
-          'Username or email already exists',
-          HttpStatus.CONFLICT,
-        );
-      }
+      if (error instanceof HttpException) throw error;
       throw new HttpException(
         'Registration failed',
         HttpStatus.INTERNAL_SERVER_ERROR,

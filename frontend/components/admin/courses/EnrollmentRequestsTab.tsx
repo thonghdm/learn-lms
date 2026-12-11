@@ -1,6 +1,6 @@
 "use client";
 import { useState } from "react";
-import { Button } from "@/components/ui/button";
+import { Button, ButtonLoading } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import {
@@ -48,6 +48,7 @@ export function EnrollmentRequestsTab() {
   const { busy, run } = useBuilderMutation();
   const resource = useAdminResource<PageResponse<EnrollmentRequest>>(
     `/admin/enrollment-requests?${new URLSearchParams({ status, search, page: String(list.page), pageSize: String(list.pageSize) })}`,
+    { keepPreviousData: true },
   );
   return (
     <div className="space-y-4">
@@ -78,6 +79,8 @@ export function EnrollmentRequestsTab() {
       </div>
       <EnterpriseState
         loading={resource.loading}
+        isRefreshing={resource.isRefreshing}
+        columns={5}
         error={resource.error}
         empty={resource.data?.items.length === 0}
         retry={resource.reload}
@@ -177,6 +180,7 @@ export function EnrollmentRequestsTab() {
               </Table>
             </div>
             <EnterprisePagination
+              disabled={resource.loading}
               pagination={resource.data.pagination}
               onPage={list.setPage}
               onSize={list.setPageSize}
@@ -189,6 +193,8 @@ export function EnrollmentRequestsTab() {
         onOpenChange={(open) => !open && !busy && setReview(null)}
       >
         <DialogContent
+          onEscapeKeyDown={(event) => { if (busy) event.preventDefault(); }}
+          onPointerDownOutside={(event) => { if (busy) event.preventDefault(); }}
           closeLabel={t.common.admin.close}
           className="admin-console-theme"
         >
@@ -237,13 +243,13 @@ export function EnrollmentRequestsTab() {
               >
                 {t.common.admin.cancel}
               </Button>
-              <Button type="submit" disabled={busy}>
-                {busy
-                  ? t.common.admin.saving
-                  : review?.action === "approve"
-                    ? r.approve
-                    : r.reject}
-              </Button>
+              <ButtonLoading
+                type="submit"
+                loading={busy}
+                loadingText={t.common.loading.saving}
+              >
+                {review?.action === "approve" ? r.approve : r.reject}
+              </ButtonLoading>
             </div>
           </form>
         </DialogContent>

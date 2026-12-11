@@ -70,7 +70,9 @@ export default function AdminDashboard() {
         }
       />
       <EnterpriseState
-        loading={resource.loading && !resource.data}
+        skeletonVariant="cards"
+        loading={resource.loading}
+        isRefreshing={resource.isRefreshing}
         error={resource.error}
         retry={resource.reload}
       >

@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useState } from "react";
+import { useId, useRef, useState } from "react";
 import { CheckCircle2, Eye, EyeOff, Sparkles, Star } from "lucide-react";
 import { toast } from "sonner";
 import {
@@ -14,7 +14,7 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
-import { Spinner } from "@/components/ui/spinner";
+import { ButtonLoading } from "@/components/ui/loading";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { submitLearnerCourseReview } from "@/lib/api";
@@ -100,13 +100,14 @@ function CourseReviewDialogBody({
     existing?.anonymous ?? false,
   );
   const [validationError, setValidationError] = useState<string | null>(null);
+  const submitLock = useRef(false);
   const [submitting, setSubmitting] = useState(false);
 
   const activeStar = hoverRating || rating;
 
   const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
-    if (submitting) return;
+    if (submitLock.current) return;
 
     if (rating < 1 || rating > 5) {
       setValidationError(r.ratingRequired);
@@ -114,6 +115,7 @@ function CourseReviewDialogBody({
     }
 
     setValidationError(null);
+    submitLock.current = true;
     setSubmitting(true);
 
     try {
@@ -138,12 +140,13 @@ function CourseReviewDialogBody({
         code === "COURSE_NOT_COMPLETED" ? r.notCompletedError : r.saveError,
       );
     } finally {
+      submitLock.current = false;
       setSubmitting(false);
     }
   };
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog open={open} onOpenChange={(next) => { if (!submitLock.current) onOpenChange(next); }}>
       <DialogContent
         closeLabel={t.common.admin.close}
         className="max-h-[90vh] overflow-y-auto border-border/80 p-0 sm:max-w-lg"
@@ -177,6 +180,7 @@ function CourseReviewDialogBody({
         </div>
 
         <form onSubmit={handleSubmit} className="space-y-5 px-6 py-5">
+          <fieldset disabled={submitting} className="contents">
           {/* Star Rating */}
           <fieldset className="space-y-3 rounded-2xl border border-amber-500/25 bg-amber-500/[0.04] p-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
@@ -320,6 +324,7 @@ function CourseReviewDialogBody({
             </p>
           ) : null}
 
+          </fieldset>
           <DialogFooter className="gap-2 border-t pt-4 sm:gap-2">
             <Button
               type="button"
@@ -330,19 +335,16 @@ function CourseReviewDialogBody({
             >
               {r.laterBtn}
             </Button>
-            <Button
+            <ButtonLoading
               type="submit"
-              disabled={submitting}
-              aria-busy={submitting}
+              loading={submitting}
+              loadingText={r.submittingBtn}
               className="rounded-xl bg-amber-500 font-semibold text-white shadow-xs hover:bg-amber-600 dark:bg-amber-500 dark:hover:bg-amber-400 dark:text-slate-950"
             >
-              {submitting ? <Spinner /> : null}
-              {submitting
-                ? r.submittingBtn
-                : existing
+              {existing
                   ? r.updateBtn
                   : r.submitBtn}
-            </Button>
+            </ButtonLoading>
           </DialogFooter>
         </form>
       </DialogContent>

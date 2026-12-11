@@ -1,3 +1,5 @@
+import { classifyApiError } from "./api-error";
+import { downloadBlob } from "./blob-utils";
 import { isAxiosError } from "axios";
 import type { Messages } from "@/lib/i18n";
 import type { EnterpriseUser, OrgUnit } from "@/types/admin-org-rbac";
@@ -42,6 +44,9 @@ export function enterpriseError(error: unknown, t: Messages): string {
   if (status === 404) return t.common.admin.notFound;
   if (status === 409) return t.common.admin.conflict;
   if (status === 400) return t.common.admin.invalid;
+  const { kind } = classifyApiError(error);
+  if (kind === "timeout") return t.common.loading.timeoutError;
+  if (kind === "network") return t.common.loading.networkError;
   return t.common.admin.failed;
 }
 export function flattenUnits(tree: OrgUnit[]): OrgUnit[] {
@@ -55,12 +60,5 @@ export function userName(
   );
 }
 export function downloadCsv(blob: Blob, filename: string) {
-  const url = URL.createObjectURL(blob);
-  const anchor = document.createElement("a");
-  anchor.href = url;
-  anchor.download = filename;
-  document.body.appendChild(anchor);
-  anchor.click();
-  anchor.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  downloadBlob(blob, filename);
 }

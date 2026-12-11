@@ -2,6 +2,7 @@ import { BadRequestException, ConflictException, ForbiddenException, Injectable,
 import { ConfigService } from '@nestjs/config';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
+import { lockTransactionKey } from '../prisma/transaction-lock';
 import { OrganizationAccess, OrganizationContext } from './organization-access.service';
 import { AssignmentDto } from './organizations.dto';
 import { NotificationsService } from './notifications.service';
@@ -47,6 +48,10 @@ export class TrainingService implements OnModuleInit, OnModuleDestroy {
     const members = await this.db.membership.findMany({ where: { organizationId: ctx.organization.id, active: true, userId: { in: ids } } });
     if (members.length !== ids.length || ids.some(id => !visible.includes(id))) throw new ForbiddenException('Select active employees within your management scope');
     return this.db.$transaction(async tx => {
+      // Acquire overlapping batches in a consistent order.
+      for (const userId of [...ids].sort()) {
+        await lockTransactionKey(tx, 'training-assignment', ctx.organization.id, course.id, userId);
+      }
       const result: { id: string; userId: string; existing: boolean }[] = [];
       for (const userId of ids) {
         const existing = await tx.trainingAssignment.findFirst({ where: { organizationId: ctx.organization.id, userId, courseId: course.id, cancelledAt: null }, orderBy: { createdAt: 'desc' } });

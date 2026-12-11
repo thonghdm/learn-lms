@@ -10,6 +10,7 @@ import type { OfflineSession } from "@/types/attendance";
 export function OfflineSessionCard({
   session: s,
   busy,
+  busyAction,
   permissions,
   reorderHandle,
   isDropTarget,
@@ -21,6 +22,7 @@ export function OfflineSessionCard({
 }: {
   session: OfflineSession;
   busy: boolean;
+  busyAction: "start-checkin" | "start-checkout" | "close" | null;
   permissions: { update: boolean; delete: boolean };
   reorderHandle: ReactNode;
   isDropTarget: boolean;
@@ -38,6 +40,7 @@ export function OfflineSessionCard({
     <AttendanceSessionCard
       session={s}
       busy={busy}
+      busyAction={busyAction}
       canUpdate={permissions.update}
       onAction={onAction}
       onOpen={onModal}

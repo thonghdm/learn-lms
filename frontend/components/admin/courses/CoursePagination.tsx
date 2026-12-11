@@ -6,6 +6,7 @@ import { SelectField } from '@/components/ui/select-field';
 import { AdminCoursesMessages } from '@/lib/i18n';
 
 export function CoursePagination({
+  disabled = false,
   page,
   pageSize,
   total,
@@ -14,6 +15,7 @@ export function CoursePagination({
   onPageSizeChange,
   dict,
 }: {
+  disabled?: boolean;
   page: number;
   pageSize: number;
   total: number;
@@ -37,6 +39,7 @@ export function CoursePagination({
           <div className='w-20'>
             <SelectField
               aria-label={dict.pagination.rowsPerPage}
+              disabled={disabled}
               value={String(pageSize)}
               onValueChange={val => onPageSizeChange(Number(val))}
               options={[
@@ -54,7 +57,7 @@ export function CoursePagination({
             variant='outline'
             size='sm'
             onClick={() => onPageChange(page - 1)}
-            disabled={page <= 1}
+            disabled={disabled || page <= 1}
           >
             <ChevronLeft aria-hidden='true' className='size-4' />
             <span className='hidden sm:inline'>{dict.pagination.previous}</span>
@@ -67,7 +70,7 @@ export function CoursePagination({
             variant='outline'
             size='sm'
             onClick={() => onPageChange(page + 1)}
-            disabled={page >= totalPages}
+            disabled={disabled || page >= totalPages}
           >
             <span className='hidden sm:inline'>{dict.pagination.next}</span>
             <ChevronRight aria-hidden='true' className='size-4' />

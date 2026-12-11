@@ -52,6 +52,7 @@ export function AssessmentQuestionsPicker({
   });
   const resource = useAdminResource<QuestionsPageResponse>(
     open ? `/admin/questions?${params}` : null,
+    { keepPreviousData: true },
   );
 
   const toggle = (question: Question, checked: boolean) => {
@@ -100,7 +101,9 @@ export function AssessmentQuestionsPicker({
 
         <div className="min-h-0 flex-1 overflow-y-auto pr-1">
           <EnterpriseState
+            skeletonVariant="list"
             loading={resource.loading}
+            isRefreshing={resource.isRefreshing}
             error={resource.error}
             empty={resource.data?.items.length === 0}
             retry={resource.reload}

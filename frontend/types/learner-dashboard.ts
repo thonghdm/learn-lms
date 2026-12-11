@@ -293,6 +293,8 @@ export interface LearnerAssessmentDetail {
   remainingAttempts?: number | null;
   answerRevealRule: "ALWAYS" | "AFTER_PASS" | "AFTER_PERFECT" | "NEVER";
   timeLimitEnabled?: boolean;
+  session?: { id: string; startedAt: string; expiresAt: string } | null;
+  serverTime?: string;
   timeLimitMinutes: number | null;
   availableFrom: string | null;
   dueAt: string | null;
@@ -412,6 +414,7 @@ export interface LearnerProgramDetail {
     title: string;
     description: string | null;
     imageUrl: string | null;
+    enrollmentMode?: CourseEnrollmentMode;
     order: number;
     isRequired: boolean;
     enrolled: boolean;

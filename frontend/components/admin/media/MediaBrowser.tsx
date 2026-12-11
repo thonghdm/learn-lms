@@ -14,7 +14,8 @@ import {
   Upload,
 } from "lucide-react";
 import { toast } from "sonner";
-import { Button } from "@/components/ui/button";
+import { ProgressLoading } from "@/components/ui/loading";
+import { Button, ButtonLoading } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
   EnterpriseSelect,
@@ -50,7 +51,7 @@ export function MediaBrowser({
   initialFolderId?: string | null;
   onSelect?: (asset: MediaAsset) => void;
 }) {
-  const { t, intlTag } = useLocale();
+  const { t } = useLocale();
   const d = t.media,
     c = t.common.admin;
   const [folderId, setFolderId] = useState<string | null>(initialFolderId);
@@ -60,7 +61,7 @@ export function MediaBrowser({
   const params = new URLSearchParams({ search: query });
   if (folderId) params.set("folderId", folderId);
   if (category) params.set("category", category);
-  const resource = useAdminResource<MediaResponse>(`/admin/media?${params}`);
+  const resource = useAdminResource<MediaResponse>(`/admin/media?${params}`, { keepPreviousData: true });
   const [view, setView] = useState<"list" | "grid">("list");
   const [selection, setSelection] = useState<{
     folderId: string | null;
@@ -73,6 +74,8 @@ export function MediaBrowser({
     ids: string[];
     mode: "move" | "copy";
   } | null>(null);
+  const busyLock = useRef(false);
+  const [uploading, setUploading] = useState(false);
   const [busy, setBusy] = useState(false);
   const [progress, setProgress] = useState<number | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
@@ -121,25 +124,33 @@ export function MediaBrowser({
     body.append("file", file);
     if (folderId) body.append("folderId", folderId);
     if (category) body.append("category", category);
+    if (busyLock.current) return;
+    busyLock.current = true;
     setBusy(true);
-    setProgress(0);
+    setUploading(true);
+    setProgress(null);
     try {
       await api.post<MediaAsset>("/admin/media/upload", body, {
         headers: { "Content-Type": undefined },
-        onUploadProgress: (event) =>
-          setProgress(Math.round((event.progress ?? 0) * 100)),
+        onUploadProgress: ({ loaded, total }) => {
+          if (total && total > 0) setProgress(Math.round(loaded * 100 / total));
+        },
       });
       toast.success(d.uploaded);
       resource.reload();
     } catch (error) {
       toast.error(mediaError(error, t));
     } finally {
+      busyLock.current = false;
       setBusy(false);
+      setUploading(false);
       setProgress(null);
     }
   };
   const paste = async () => {
     if (!clipboard) return;
+    if (busyLock.current) return;
+    busyLock.current = true;
     setBusy(true);
     try {
       await api.post(`/admin/media/assets/${clipboard.mode}`, {
@@ -153,6 +164,7 @@ export function MediaBrowser({
     } catch (error) {
       toast.error(mediaError(error, t));
     } finally {
+      busyLock.current = false;
       setBusy(false);
     }
   };
@@ -212,7 +224,7 @@ export function MediaBrowser({
               ))}
             </ol>
           </nav>
-          <Button
+          <ButtonLoading loading={resource.loading}
             variant="outline"
             size="icon-sm"
             aria-label={c.refresh}
@@ -220,7 +232,7 @@ export function MediaBrowser({
             onClick={resource.reload}
           >
             <RefreshCw aria-hidden />
-          </Button>
+          </ButtonLoading>
           {!onSelect ? (
             <Button
               variant="outline"
@@ -236,7 +248,7 @@ export function MediaBrowser({
             onClick={() => fileInput.current?.click()}
           >
             <Upload aria-hidden />
-            {progress !== null ? d.uploading : d.upload}
+            {uploading ? d.uploading : d.upload}
           </Button>
           <input
             type="file"
@@ -381,27 +393,14 @@ export function MediaBrowser({
             </Button>
           </div>
         ) : null}
-        {progress !== null ? (
-          <div role="status" className="space-y-1 text-sm">
-            <p>
-              {d.uploading}{" "}
-              {new Intl.NumberFormat(intlTag, { style: "percent" }).format(
-                progress / 100,
-              )}
-            </p>
-            <progress
-              aria-label={d.uploadProgress}
-              value={progress}
-              max={100}
-              className="h-2 w-full accent-primary"
-            />
-          </div>
-        ) : (
+        {uploading ? <ProgressLoading value={progress} label={d.uploading} /> : (
           <p className="text-xs text-muted-foreground">{d.uploadHint}</p>
         )}
       </div>
       <EnterpriseState
         loading={resource.loading}
+        isRefreshing={resource.isRefreshing}
+        skeletonVariant={view === "grid" ? "cards" : "list"}
         error={resource.error}
         retry={resource.reload}
         empty={!folders.length && !assets.length}

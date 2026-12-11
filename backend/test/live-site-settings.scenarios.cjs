@@ -1,4 +1,5 @@
 const assert = require('node:assert/strict');
+const bcrypt = require('bcrypt');
 const { JwtService } = require('@nestjs/jwt');
 async function verifyLiveSiteSettings(app, db, secret) {
   const base = await app.getUrl(),
@@ -23,7 +24,9 @@ async function verifyLiveSiteSettings(app, db, secret) {
     firstName: 'An',
     lastName: 'Nguyen',
   });
-  const learner = await makeUser('live-settings-learner');
+  const learner = await makeUser('live-settings-learner', {
+    password: await bcrypt.hash('original-test-password', 4),
+  });
   const api = async (method, path, body, expected = 200, actor = admin.id) => {
     const response = await fetch(base + path, {
       method,
@@ -126,6 +129,7 @@ async function verifyLiveSiteSettings(app, db, secret) {
   const profile = await api('GET', '/users/profile');
   equal(profile.employeeCode, 'EMP-REAL');
   equal(profile.firstName, 'An');
+  await api('PUT', '/users/profile', { mbtiType: 'INTJ' }, 403, learner.id);
   await api(
     'POST',
     '/admin/settings/reset-defaults',
@@ -142,6 +146,80 @@ async function verifyLiveSiteSettings(app, db, secret) {
   equal(data.mbtiEnabled, true);
   equal(data.logoUrl, null);
   equal(await db.siteSettings.count(), 1);
+
+  const updated = await api(
+    'PUT',
+    '/users/profile',
+    {
+      id: admin.id,
+      role: 'admin',
+      phone: ' 0123456789 ',
+      mbtiType: 'INTJ',
+    },
+    200,
+    learner.id,
+  );
+  equal(updated.id, learner.id);
+  equal(updated.role, 'student');
+  equal(updated.phone, '0123456789');
+  equal(updated.mbtiType, 'INTJ');
+  equal(
+    (await api('GET', '/users/profile', undefined, 200, learner.id)).mbtiType,
+    'INTJ',
+  );
+  await api('PUT', '/users/profile', { mbtiType: 'INVALID' }, 400, learner.id);
+
+  const passwordRoute = '/users/profile/password';
+  const passwords = {
+    currentPassword: 'original-test-password',
+    newPassword: 'replacement-test-password',
+  };
+  await api('PUT', passwordRoute, passwords, 401, null);
+  const wrongPassword = await api(
+    'PUT',
+    passwordRoute,
+    { ...passwords, currentPassword: 'wrong' },
+    400,
+    learner.id,
+  );
+  equal(wrongPassword.code, 'INCORRECT_CURRENT_PASSWORD');
+  await api(
+    'PUT',
+    passwordRoute,
+    { ...passwords, newPassword: '界'.repeat(25) },
+    400,
+    learner.id,
+  );
+  await api(
+    'PUT',
+    passwordRoute,
+    { ...passwords, newPassword: 'short' },
+    400,
+    learner.id,
+  );
+  const result = await api(
+    'PUT',
+    passwordRoute,
+    { ...passwords, id: admin.id },
+    200,
+    learner.id,
+  );
+  equal(result, { success: true });
+  const savedLearner = await db.user.findUniqueOrThrow({
+    where: { id: learner.id },
+  });
+  equal(
+    await bcrypt.compare(passwords.newPassword, savedLearner.password),
+    true,
+  );
+  equal(
+    await bcrypt.compare(passwords.currentPassword, savedLearner.password),
+    false,
+  );
+  equal(
+    (await db.user.findUniqueOrThrow({ where: { id: admin.id } })).password,
+    admin.password,
+  );
   return checks;
 }
 module.exports = { verifyLiveSiteSettings };

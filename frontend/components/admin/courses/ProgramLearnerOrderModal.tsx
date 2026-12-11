@@ -8,12 +8,13 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { Button } from "@/components/ui/button";
+import { Button, ButtonLoading } from "@/components/ui/button";
 import { AdminSortableList } from "@/components/admin/shared/AdminSortable";
 import { EnterpriseState } from "@/components/admin/shared/EnterpriseUI";
 import { CourseStatusBadge } from "./CourseStatusBadge";
 import { useBuilderMutation } from "@/hooks/useCourseBuilder";
 import { moveItem } from "@/lib/admin-course-builder";
+import { isCanceledError } from "@/lib/api-error";
 import { useLocale } from "@/lib/i18n/use-locale";
 import api from "@/lib/api";
 import type {
@@ -51,18 +52,20 @@ async function fetchAllPrograms(signal: AbortSignal) {
 }
 
 function OrderForm({
+  mutation,
   programs,
   onSaved,
   onClose,
 }: {
   programs: LearningProgram[];
+  mutation: ReturnType<typeof useBuilderMutation>;
   onSaved: () => void;
   onClose: () => void;
 }) {
   const { t } = useLocale();
   const p = t.programs;
+  const { busy, run } = mutation;
   const [items, setItems] = useState(programs);
-  const { busy, run } = useBuilderMutation();
 
   return (
     <form
@@ -116,12 +119,12 @@ function OrderForm({
         </p>
       )}
       <div className="flex justify-end gap-2 border-t pt-4">
-        <Button type="button" variant="outline" onClick={onClose}>
+        <Button type="button" variant="outline" disabled={busy} onClick={onClose}>
           {t.common.admin.cancel}
         </Button>
-        <Button type="submit" disabled={busy || items.length === 0}>
+        <ButtonLoading type="submit" loading={busy} loadingText={t.common.loading.saving} disabled={items.length === 0}>
           {p.saveOrder}
-        </Button>
+        </ButtonLoading>
       </div>
     </form>
   );
@@ -135,6 +138,7 @@ export function ProgramLearnerOrderModal({
   onSaved: () => void;
 }) {
   const { t } = useLocale();
+  const mutation = useBuilderMutation();
   const [programs, setPrograms] = useState<LearningProgram[] | null>(null);
   const [error, setError] = useState<unknown>(null);
   const [revision, setRevision] = useState(0);
@@ -146,14 +150,16 @@ export function ProgramLearnerOrderModal({
         if (!controller.signal.aborted) setPrograms(result);
       })
       .catch((cause: unknown) => {
-        if (!controller.signal.aborted) setError(cause);
+        if (!controller.signal.aborted && !isCanceledError(cause)) setError(cause);
       });
     return () => controller.abort();
   }, [revision]);
 
   return (
-    <Dialog open onOpenChange={(open) => !open && onClose()}>
+    <Dialog open onOpenChange={(open) => !open && !mutation.busy && onClose()}>
       <DialogContent
+        onEscapeKeyDown={(event) => { if (mutation.busy) event.preventDefault(); }}
+        onPointerDownOutside={(event) => { if (mutation.busy) event.preventDefault(); }}
         closeLabel={t.common.admin.close}
         className="admin-console-theme max-h-[85dvh] overflow-y-auto sm:max-w-2xl"
       >
@@ -162,6 +168,7 @@ export function ProgramLearnerOrderModal({
           <DialogDescription>{t.programs.learnerOrderHint}</DialogDescription>
         </DialogHeader>
         <EnterpriseState
+          skeletonVariant="list"
           loading={programs === null && error === null}
           error={error}
           retry={() => {
@@ -171,6 +178,7 @@ export function ProgramLearnerOrderModal({
         >
           {programs ? (
             <OrderForm
+              mutation={mutation}
               programs={programs}
               onClose={onClose}
               onSaved={onSaved}

@@ -230,17 +230,15 @@ export interface UpdateUserData {
 
 export interface CreateLessonData {
   title: string;
-  content?: string;
+  description: string;
   videoUrl?: string;
-  duration?: number;
-  order: number;
-  courseId: number;
+  courseId: string;
 }
 
 export interface UpdateLessonData {
   title?: string;
   content?: string;
-  videoUrl?: string;
+  videoUrl?: string | null;
   duration?: number;
   order?: number;
 }

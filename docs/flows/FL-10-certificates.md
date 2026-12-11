@@ -1,0 +1,75 @@
+# FL-10 — Cấp, duyệt và xem chứng chỉ
+
+[Quay về tổng quan](../PROJECT_OVERVIEW.md#6-sơ-đồ-điều-hướng-toàn-app-và-các-flow)
+
+**Màn hình** [S-12](../PROJECT_OVERVIEW.md#s-12), [S-18](../PROJECT_OVERVIEW.md#s-18), [S-37](../PROJECT_OVERVIEW.md#s-37), [S-25](../PROJECT_OVERVIEW.md#s-25). **Phát hiện** [B-024](../BUGS.md#b-024).
+
+## Điều kiện và kết quả
+
+- **Đầu vào** Các điều kiện hoàn thành đã được đánh giá, có cấu hình chứng chỉ phù hợp.
+- **Đầu ra** Chứng chỉ lưu đúng nguồn và quyền, hiển thị/trình in khi đủ điều kiện.
+
+```mermaid
+sequenceDiagram
+  actor U as Học viên
+  actor V as Người duyệt
+  participant A as Completion và Certificates API
+  participant D as PostgreSQL
+  U->>A: Hoàn thành điều kiện học
+  A->>D: Đọc tiến độ, bài tập và bài thi
+  alt Đủ điều kiện và bật cấp chứng chỉ
+    A->>D: Ghi lại chứng chỉ idempotent
+    opt Cần duyệt
+      V->>A: Duyệt hoặc từ chối trong scope
+      A->>D: Cập nhật approvalStatus
+    end
+  else Chưa đủ điều kiện
+    A-->>U: Chưa có chứng chỉ
+  end
+  U->>A: Đọc chứng chỉ
+  A-->>U: Dữ liệu đủ điều kiện hiển thị
+```
+
+## Các bước và nhánh lỗi
+
+| Bước | Xử lý | Nhánh lỗi và việc cần đối soát | Bằng chứng |
+| --- | --- | --- | --- |
+| 1 | Tính đủ bài/đề/bài tập | Thiếu điều kiện hoặc không có enrollment không cấp. | `backend/src/progress/course-completion.service.ts:26` |
+| 2 | Đối soát enrollment và bản ghi chứng chỉ | Test hai luồng reconcile và trạng thái chứng chỉ đã cấp. | `backend/src/progress/course-completion.service.ts:188` |
+| 3 | Quản trị duyệt hoặc từ chối nếu cần | Kiểm tra quyền và review lặp. | `backend/src/admin/certificates/certificates-admin.controller.ts:55` |
+| 4 | Manager duyệt trong cây của mình | Kiểm phạm vi, tài khoản tự duyệt và race. | `backend/src/team-center/team-center.controller.ts:146` |
+| 5 | Hiển thị và tải PNG/in | UI có nhánh không đủ điều kiện và lỗi tải ảnh. | `frontend/components/courses/certificate.tsx:45` |
+
+**Dữ liệu biên** Không bật cấp chứng chỉ, approval pending, template đổi, cấp lặp, manager self.
+
+## Hành vi trên worktree
+
+Khóa fixture muốn cấp chứng chỉ phải bật certificationEnabled. Hoàn thành khóa vẫn tách với việc cấp chứng chỉ. [B-024](../BUGS.md#b-024).
+
+## Trạng thái tải ở màn học viên
+
+Trang chứng chỉ khóa hủy yêu cầu đọc khi rời trang và giữ khung chờ nếu cần chuyển về khóa. Nút tải giữ trạng thái chờ đến khi mã hóa PNG hoàn tất. Khi xuất ảnh lỗi, trang dọn CSS tạm và mở bản in nếu trình duyệt cho phép.
+
+## Trạng thái tải ở màn hình quản trị
+
+Danh sách duyệt giữ hàng khi đổi trang. Khu cấu hình và xem trước hiển thị skeleton theo dạng biểu mẫu, thẻ hoặc chi tiết. [Trạng thái tải và lỗi dùng chung ở frontend](../PROJECT_OVERVIEW.md#trạng-thái-tải-và-lỗi-dùng-chung-ở-frontend).
+
+## Checklist QA
+
+- [ ] **B10** — Mở trang chứng chỉ (`certificate.tsx`) trên mạng chậm rồi chuyển sang khóa khác hoặc rời màn hình. Trước đây lần đọc được khởi động qua timer 0 ms. Giờ vòng đời đọc khởi động trực tiếp và dọn yêu cầu đang chạy qua AbortSignal. Kiểm tra trong Network rằng yêu cầu cũ bị hủy và phản hồi trễ không cập nhật màn hình mới.
+
+- [ ] Giảm tốc độ mạng rồi đổi trang danh sách duyệt và mở bản xem trước.
+
+- [ ] Trì hoãn tạo PNG, kiểm tra nút tải còn khóa. Buộc tạo PNG lỗi rồi kiểm tra CSS tạm được gỡ và thử lại tải. Cho API cấp chứng chỉ trả 404 rồi kiểm tra chuyển về chi tiết khóa mà không lóe trạng thái thiếu khóa.
+
+- [ ] **Happy path** — Hoàn thành và duyệt để xem chứng chỉ.
+- [ ] **Validation** — ID sai, review note quá dài.
+- [ ] **Mất mạng hoặc timeout** — Timeout khi duyệt và tải PNG.
+- [ ] **Phân quyền** — Manager khác scope không thấy preview.
+- [ ] **Thao tác lặp** — Reconcile/approve đồng thời.
+- [ ] **Dữ liệu cũ hoặc rỗng** — Template cũ, chứng chỉ legacy hoặc rỗng.
+- [ ] **Ca đặc thù** — Rà cấp bất biến và fallback in.
+
+### Ca hồi quy đã chạy trên worktree
+
+- [x] **PASS** · B-024 · Jest homework.e2e-spec.ts và course-gates-completion.verify.cjs, giữ ca hoàn thành khóa khi certificationEnabled=false.

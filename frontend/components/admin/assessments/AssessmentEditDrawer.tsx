@@ -1,8 +1,9 @@
 "use client";
-import { useId, useState } from "react";
+import { buildOpenPreset } from "@/lib/date-presets";
+import { useId, useRef, useState } from "react";
 import { AlertTriangle, Calendar, Check, X } from "lucide-react";
 import { toast } from "sonner";
-import { Button } from "@/components/ui/button";
+import { Button, ButtonLoading } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -12,7 +13,6 @@ import {
   SheetHeader,
   SheetTitle,
 } from "@/components/ui/sheet";
-import { Spinner } from "@/components/ui/spinner";
 import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
@@ -42,24 +42,6 @@ import {
   DrawerQuestionsTab,
 } from "./AssessmentDrawerTabs";
 import { DrawerAttemptsTab } from "./DrawerAttemptsTab";
-
-function toLocalDateTimeInput(date: Date) {
-  const pad = (value: number) => String(value).padStart(2, "0");
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
-}
-
-function buildOpenPreset(preset: "tomorrow" | "nextMonday") {
-  const target = new Date();
-  if (preset === "tomorrow") {
-    target.setDate(target.getDate() + 1);
-  } else {
-    const day = target.getDay();
-    const daysUntilMonday = ((8 - day) % 7) || 7;
-    target.setDate(target.getDate() + daysUntilMonday);
-  }
-  target.setHours(8, 0, 0, 0);
-  return toLocalDateTimeInput(target);
-}
 
 function initialBasicForm(
   detail: AssessmentDetail | null,
@@ -163,6 +145,7 @@ function BasicSettingsForm({
   const [form, setForm] = useState<AssessmentFormPayload>(() =>
     initialBasicForm(detail, locale),
   );
+  const submitLock = useRef(false);
   const [busy, setBusy] = useState(false);
 
   const totalPoints = detail?.totalPoints ?? 0;
@@ -174,6 +157,7 @@ function BasicSettingsForm({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (submitLock.current) return;
     if (!form.title.trim()) {
       toast.error(t.common.admin.required);
       return;
@@ -182,6 +166,7 @@ function BasicSettingsForm({
       toast.error(b.publishBlockedHint);
       return;
     }
+    submitLock.current = true;
     setBusy(true);
     try {
       const payload: AssessmentFormPayload = {
@@ -211,6 +196,7 @@ function BasicSettingsForm({
     } catch (error) {
       toast.error(enterpriseError(error, t));
     } finally {
+      submitLock.current = false;
       setBusy(false);
     }
   };
@@ -308,7 +294,9 @@ function BasicSettingsForm({
             <Switch
               id={`${id}-graded`}
               checked={form.graded}
-              onCheckedChange={(checked) => setForm({ ...form, graded: checked })}
+              onCheckedChange={(checked) =>
+                setForm({ ...form, graded: checked })
+              }
             />
           </div>
 
@@ -456,7 +444,10 @@ function BasicSettingsForm({
         />
 
         <div className="space-y-1.5 rounded-xl border bg-muted/30 p-4">
-          <Label htmlFor={`${id}-available-from`} className="text-sm font-semibold">
+          <Label
+            htmlFor={`${id}-available-from`}
+            className="text-sm font-semibold"
+          >
             {t.courseBuilder.homeworkStudio.schedule.label}
           </Label>
           <div className="flex items-center gap-2 pt-1">
@@ -525,18 +516,16 @@ function BasicSettingsForm({
         ) : (
           <span />
         )}
-        <Button
+        <ButtonLoading
           type="submit"
-          disabled={busy || publishBlocked}
+          loading={busy}
+          loadingText={t.common.admin.saving}
+          disabled={publishBlocked}
           className="rounded-xl px-5"
         >
-          {busy ? <Spinner /> : <Check aria-hidden="true" className="size-4" />}
-          {busy
-            ? t.common.admin.saving
-            : isNew
-              ? b.createAndContinue
-              : b.saveBasic}
-        </Button>
+          <Check aria-hidden="true" className="size-4" />
+          {isNew ? b.createAndContinue : b.saveBasic}
+        </ButtonLoading>
       </div>
     </form>
   );
@@ -580,9 +569,7 @@ export function AssessmentEditDrawer({
         className="admin-console-theme sm:max-w-2xl"
       >
         <SheetHeader>
-          <SheetTitle>
-            {isNew ? d.createTitle : d.editTitle}
-          </SheetTitle>
+          <SheetTitle>{isNew ? d.createTitle : d.editTitle}</SheetTitle>
           <SheetDescription>
             {isNew ? d.createDescription : d.editDescription}
           </SheetDescription>
@@ -627,6 +614,7 @@ export function AssessmentEditDrawer({
                   />
                 ) : (
                   <EnterpriseState
+                    skeletonVariant="form"
                     loading={resource.loading && !detail}
                     error={resource.error}
                     retry={resource.reload}
@@ -652,6 +640,7 @@ export function AssessmentEditDrawer({
                   />
                 ) : (
                   <EnterpriseState
+                    skeletonVariant="list"
                     loading={resource.loading && !detail}
                     error={resource.error}
                     retry={resource.reload}
@@ -676,6 +665,7 @@ export function AssessmentEditDrawer({
                   />
                 ) : (
                   <EnterpriseState
+                    skeletonVariant="list"
                     loading={resource.loading && !detail}
                     error={resource.error}
                     retry={resource.reload}
@@ -699,6 +689,7 @@ export function AssessmentEditDrawer({
                   />
                 ) : (
                   <EnterpriseState
+                    skeletonVariant="list"
                     loading={resource.loading && !detail}
                     error={resource.error}
                     retry={resource.reload}
@@ -725,6 +716,7 @@ export function AssessmentEditDrawer({
                   />
                 ) : (
                   <EnterpriseState
+                    skeletonVariant="detail"
                     loading={resource.loading && !detail}
                     error={resource.error}
                     retry={resource.reload}

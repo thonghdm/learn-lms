@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { isAxiosError } from "axios";
 import {
   AlertCircle,
@@ -15,7 +15,7 @@ import {
 } from "@/components/admin/shared/EnterpriseUI";
 import { resolveMultiLang } from "@/components/admin/shared/MultiLangInput";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { Button, ButtonLoading } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import {
@@ -56,6 +56,7 @@ export function TransferEmployeeModal({
   const [startDate, setStartDate] = useState("");
   const [endDate, setEndDate] = useState("");
   const [note, setNote] = useState("");
+  const busyLock = useRef(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const today = new Date().toISOString().slice(0, 10);
@@ -127,6 +128,8 @@ export function TransferEmployeeModal({
       return;
     }
     setError("");
+    if (busyLock.current) return;
+    busyLock.current = true;
     setBusy(true);
     try {
       await api.post("/admin/org-units/transfers", {
@@ -152,6 +155,7 @@ export function TransferEmployeeModal({
       };
       setError(errors[code] ?? enterpriseError(failure, t));
     } finally {
+      busyLock.current = false;
       setBusy(false);
     }
   };
@@ -163,10 +167,12 @@ export function TransferEmployeeModal({
     <Dialog
       open
       onOpenChange={(open) => {
-        if (!open && !busy) onClose();
+        if (!open && !busyLock.current) onClose();
       }}
     >
       <DialogContent
+        onEscapeKeyDown={event => { if (busyLock.current) event.preventDefault(); }}
+        onPointerDownOutside={event => { if (busyLock.current) event.preventDefault(); }}
         closeLabel={c.close}
         className="admin-console-theme sm:max-w-xl"
       >
@@ -282,14 +288,14 @@ export function TransferEmployeeModal({
             >
               {c.cancel}
             </Button>
-            <Button
+            <ButtonLoading
               type="submit"
               disabled={busy || !destination}
               className="rounded-xl"
-            >
+             loading={busy} loadingText={c.saving}>
               <Check aria-hidden />
-              {busy ? c.saving : d.confirmTransfer}
-            </Button>
+              {d.confirmTransfer}
+            </ButtonLoading>
           </div>
         </form>
       </DialogContent>

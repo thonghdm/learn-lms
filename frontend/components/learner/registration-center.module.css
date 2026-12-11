@@ -1,0 +1,130 @@
+.catalog :is(a[href], button:not(:disabled):not([aria-disabled='true'])) {
+  cursor: pointer;
+}
+
+.catalog button:is(:disabled, [aria-disabled='true']) {
+  cursor: not-allowed;
+}
+
+.catalog button:disabled {
+  pointer-events: auto;
+}
+
+.catalog button:not(:disabled):not([aria-disabled='true']) {
+  transition: background-color 140ms ease-out, border-color 140ms ease-out,
+    color 140ms ease-out, box-shadow 140ms ease-out, translate 140ms ease-out, scale 100ms ease-out;
+}
+
+.catalog button:not(:disabled):not([aria-disabled='true']):active {
+  scale: 0.97;
+}
+
+.cardSurface {
+  transition: border-color 160ms ease-out, box-shadow 160ms ease-out, translate 160ms ease-out;
+}
+
+.coverPlaceholder {
+  background-color: var(--catalog-cover-placeholder);
+  color: var(--catalog-cover-icon);
+}
+
+.layoutSwitch button[aria-pressed='true'] {
+  background-color: var(--catalog-selected-layout);
+  color: var(--catalog-selected-layout-foreground);
+}
+
+.enrollmentPill {
+  --catalog-enrollment-tone: var(--muted-foreground);
+  border-color: color-mix(in oklab, var(--catalog-enrollment-tone) 60%, var(--border));
+  color: var(--muted-foreground);
+}
+
+.enrollmentPill[data-status='enrolled'] {
+  --catalog-enrollment-tone: var(--success);
+}
+
+.enrollmentPill[data-status='pending'] {
+  --catalog-enrollment-tone: var(--warning);
+}
+
+.enrollmentPill[data-status='rejected'] {
+  --catalog-enrollment-tone: var(--destructive);
+}
+
+.enrollmentPill:not([data-status='available']) {
+  color: color-mix(in oklab, var(--catalog-enrollment-tone) 55%, var(--foreground));
+}
+
+.cardGroup:has(a:focus-visible) .cardSurface {
+  border-color: var(--ring);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .catalog button:not(:disabled):not([aria-disabled='true']):not([aria-pressed='true']):not([aria-current='page']):hover {
+    background-color: var(--catalog-hover-surface);
+    color: var(--foreground);
+  }
+
+  .catalog .filterRail button[aria-pressed='false']:not(:disabled):hover {
+    box-shadow: var(--catalog-filter-hover-shadow);
+  }
+
+  .catalog button[aria-pressed='true']:not(.activeFilter):hover {
+    box-shadow: inset 0 0 0 1px color-mix(in oklab, currentColor 25%, transparent);
+  }
+
+  .catalog button:is([aria-current='page'], .activeFilter):not(:disabled):not([aria-disabled='true']):hover {
+    background-color: var(--catalog-hover-primary);
+    color: var(--primary-foreground);
+  }
+
+  .cardGroup:hover .cardSurface {
+    border-color: color-mix(in oklab, var(--ring) 60%, var(--border));
+    box-shadow: var(--catalog-hover-shadow);
+  }
+
+  .listRow:hover {
+    background-color: var(--catalog-hover-surface);
+  }
+}
+
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  .cardGroup:hover .cardSurface {
+    translate: 0 -2px;
+  }
+
+  .catalog .filterRail button[aria-pressed='false']:not(:disabled) {
+    position: relative;
+  }
+
+  .catalog .filterRail button[aria-pressed='false']:not(:disabled)::after {
+    position: absolute;
+    inset: 0 0 -1px;
+    content: '';
+  }
+
+  .catalog .filterRail button[aria-pressed='false']:not(:disabled):hover:not(:active) {
+    translate: 0 -1px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .catalog button:not(:disabled):not([aria-disabled='true']):active {
+    scale: none;
+    translate: none;
+  }
+}
+
+.catalog :is(a, button, input):focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: -2px;
+}
+
+.catalog button:is([aria-current='page'], .activeFilter):focus-visible {
+  outline-color: var(--primary-foreground);
+}
+
+.catalog ::selection {
+  background-color: var(--accent);
+  color: var(--accent-foreground);
+}

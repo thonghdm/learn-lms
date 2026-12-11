@@ -1,10 +1,10 @@
 "use client";
 
-import { useId, useState } from "react";
+import { useRef, useId, useState } from "react";
 import { Send } from "lucide-react";
 import { isAxiosError } from "axios";
 import { toast } from "sonner";
-import { Button } from "@/components/ui/button";
+import { Button, ButtonLoading } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
   Dialog,
@@ -15,7 +15,6 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import { Spinner } from "@/components/ui/spinner";
 import { AnnouncementTargetsPicker } from "@/components/admin/announcements/AnnouncementTargetsPicker";
 import { AdminRichTextEditor } from "@/components/admin/shared/AdminRichTextEditor";
 import { TextField } from "@/components/admin/shared/EnterpriseUI";
@@ -84,6 +83,7 @@ export function AnnouncementModal({
   const [sendEmail, setSendEmail] = useState(
     announcement?.sendEmail ?? false,
   );
+  const lock = useRef(false);
   const [busyMode, setBusyMode] = useState<"draft" | "publish" | null>(null);
 
   const busy = busyMode !== null;
@@ -139,6 +139,8 @@ export function AnnouncementModal({
       publishNow,
     };
 
+    if (lock.current) return;
+    lock.current = true;
     setBusyMode(publishNow ? "publish" : "draft");
     try {
       if (announcement) {
@@ -155,13 +157,16 @@ export function AnnouncementModal({
         toast.error(enterpriseError(error, t));
       }
     } finally {
+      lock.current = false;
       setBusyMode(null);
     }
   };
 
   return (
-    <Dialog open onOpenChange={(open) => !open && !busy && onClose()}>
+    <Dialog open onOpenChange={(open) => !open && !lock.current && onClose()}>
       <DialogContent
+        onEscapeKeyDown={(event) => { if (lock.current) event.preventDefault(); }}
+        onPointerDownOutside={(event) => { if (lock.current) event.preventDefault(); }}
         closeLabel={t.common.admin.close}
         className="admin-console-theme max-h-[90dvh] gap-0 overflow-hidden p-0 sm:max-w-3xl"
       >
@@ -316,32 +321,23 @@ export function AnnouncementModal({
           >
             {t.common.admin.cancel}
           </Button>
-          <Button
+          <ButtonLoading loading={busyMode === "draft"} loadingText={t.common.loading.saving}
             type="button"
             variant="secondary"
             disabled={busy || !ready}
             onClick={() => void submit(false)}
           >
-            {busyMode === "draft" ? <Spinner /> : null}
-            {busyMode === "draft"
-              ? t.common.admin.saving
-              : scheduledAt
-                ? m.saveScheduled
-                : m.saveDraft}
-          </Button>
+            {scheduledAt ? m.saveScheduled : m.saveDraft}
+          </ButtonLoading>
           <div className="space-y-1">
-            <Button
+            <ButtonLoading loading={busyMode === "publish"} loadingText={m.publishing}
               type="button"
               disabled={busy || !ready}
               onClick={() => void submit(true)}
             >
-              {busyMode === "publish" ? (
-                <Spinner />
-              ) : (
-                <Send aria-hidden="true" className="size-4" />
-              )}
-              {busyMode === "publish" ? m.publishing : m.publishNow}
-            </Button>
+              <Send aria-hidden="true" className="size-4" />
+              {m.publishNow}
+            </ButtonLoading>
             {!ready ? (
               <p className="text-right text-xs text-amber-700 dark:text-amber-300">
                 {m.missingRequired}

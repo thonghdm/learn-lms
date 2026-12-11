@@ -5,7 +5,9 @@
   NotFoundException,
 } from '@nestjs/common';
 import { AnswerRevealRule, Prisma } from '@prisma/client';
+import { randomUUID } from 'node:crypto';
 import { PrismaService } from '../prisma/prisma.service';
+import { lockTransactionKey } from '../prisma/transaction-lock';
 import { paginateArray } from '../common/pagination';
 import { CourseCompletionService } from '../progress/course-completion.service';
 import {
@@ -19,6 +21,13 @@ import type {
 } from './learner-work.dto';
 
 const ACADEMIC_ORGANIZATION_ID = 'default-academic';
+
+function expiredTimedAttempts(
+  timer: { expiredCount: number; expiresAt: Date | null } | null | undefined,
+  now: Date,
+) {
+  return (timer?.expiredCount ?? 0) + Number(Boolean(timer?.expiresAt && timer.expiresAt <= now));
+}
 
 @Injectable()
 export class LearnerWorkService {
@@ -54,7 +63,7 @@ export class LearnerWorkService {
       new Map(orgUnits.map((u) => [u.id, u])),
     );
 
-    const [assignments, linkedRows, attempts, grants] = await Promise.all([
+    const [assignments, linkedRows, attempts, grants, timers] = await Promise.all([
       this.db.assessmentAssignment.findMany({
         where: { assessment: { status: 'PUBLISHED' } },
         select: {
@@ -130,6 +139,10 @@ export class LearnerWorkService {
       this.db.assessmentAttemptGrant.findMany({
         where: { userId },
         select: { assessmentId: true, additionalAttemptsGranted: true },
+      }),
+      this.db.assessmentTimer.findMany({
+        where: { userId },
+        select: { assessmentId: true, expiresAt: true, expiredCount: true },
       }),
     ]);
 
@@ -239,9 +252,13 @@ export class LearnerWorkService {
     }
 
     const now = new Date();
+    const expiredByAssessment = new Map(timers.map((timer) => [
+      timer.assessmentId, expiredTimedAttempts(timer, now),
+    ]));
     const mapped = [...merged.values()]
       .map(({ assessment, courseId, courseTitle, chapterTitle, sessionTitle, chapterOrder, placement, dueAt }) => {
         const list = attemptMap.get(assessment.id) ?? [];
+        const usedAttempts = list.length + (expiredByAssessment.get(assessment.id) ?? 0);
         const passed = list.some((a) => a.passed);
         const bestScore = list.length
           ? Math.round(
@@ -256,7 +273,7 @@ export class LearnerWorkService {
           ? ('SCHEDULED' as const)
           : passed
             ? ('PASSED' as const)
-            : list.length > 0
+            : usedAttempts > 0
               ? ('FAILED' as const)
               : overdue
                 ? ('OVERDUE' as const)
@@ -266,13 +283,13 @@ export class LearnerWorkService {
           ? null
           : 1 + additionalAttemptsGranted;
         const remainingAttempts =
-          maxAttempts !== null ? Math.max(0, maxAttempts - list.length) : null;
+          maxAttempts !== null ? Math.max(0, maxAttempts - usedAttempts) : null;
         const canTake =
           !isScheduled &&
           !overdue &&
           (assessment.allowRetake
             ? list.length === 0 || !passed
-            : list.length < 1 + additionalAttemptsGranted);
+            : usedAttempts < 1 + additionalAttemptsGranted);
 
         return {
           id: assessment.id,
@@ -507,12 +524,44 @@ export class LearnerWorkService {
 
   async getAssessmentForLearner(userId: string, assessmentId: string) {
     const context = await this.loadAccessibleAssessment(userId, assessmentId);
+    return this.assessmentDetail(context);
+  }
+
+  async startAssessment(userId: string, assessmentId: string) {
+    return this.db.$transaction(async (db) => {
+      await lockTransactionKey(db, 'assessment-timer', userId, assessmentId);
+      const context = await this.loadAccessibleAssessment(userId, assessmentId, db);
+      const detail = this.assessmentDetail(context);
+      if (!detail.canTake) throw new ForbiddenException('This assessment is locked');
+      if (!detail.timeLimitEnabled || detail.session) return detail;
+      if (!detail.timeLimitMinutes || !detail.questionCount)
+        throw new ForbiddenException('Timed assessment is unavailable');
+
+      const startedAt = new Date();
+      const timeLimitEnd = startedAt.getTime() + detail.timeLimitMinutes * 60_000;
+      const dueAt = context.attempts.some((attempt) => attempt.passed) ? null : context.dueAt;
+      const expiresAt = new Date(Math.min(timeLimitEnd, dueAt?.getTime() ?? Infinity));
+      if (expiresAt <= startedAt)
+        throw new ForbiddenException('Assessment deadline has passed');
+      const expiredCount = expiredTimedAttempts(context.timer, startedAt);
+      const timerData = { sessionId: randomUUID(), startedAt, expiresAt, expiredCount };
+      const timer = await db.assessmentTimer.upsert({
+        where: { assessmentId_userId: { assessmentId, userId } },
+        create: { assessmentId, userId, ...timerData },
+        update: timerData,
+      });
+      return this.assessmentDetail({ ...context, timer });
+    });
+  }
+
+  private assessmentDetail(context: Awaited<ReturnType<LearnerWorkService['loadAccessibleAssessment']>>) {
     const {
       assessment,
       dueAt,
       attempts,
       additionalAttemptsGranted,
       linkedCourse,
+      timer,
     } = context;
     const now = new Date();
     const isScheduled = Boolean(assessment.availableFrom && assessment.availableFrom > now);
@@ -521,9 +570,15 @@ export class LearnerWorkService {
     const maxAttempts = assessment.allowRetake
       ? null
       : 1 + additionalAttemptsGranted;
+    const activeTimer = Boolean(timer?.expiresAt && timer.expiresAt > now);
+    const usedAttempts = attempts.length + expiredTimedAttempts(timer, now);
     const remainingAttempts =
-      maxAttempts !== null ? Math.max(0, maxAttempts - attempts.length) : null;
-    const noRetake = !assessment.allowRetake && attempts.length >= 1 + additionalAttemptsGranted;
+      maxAttempts !== null ? Math.max(0, maxAttempts - usedAttempts) : null;
+    const noRetake = remainingAttempts === 0;
+    const timeLimitEnabled = assessment.timeLimitEnabled || activeTimer;
+    const session = activeTimer && timer?.sessionId && timer.startedAt && timer.expiresAt
+      ? { id: timer.sessionId, startedAt: timer.startedAt.toISOString(), expiresAt: timer.expiresAt.toISOString() }
+      : null;
 
     const lockedReason = isScheduled
       ? ('SCHEDULED' as const)
@@ -538,7 +593,7 @@ export class LearnerWorkService {
       0,
     );
 
-    const questions = isScheduled
+    const questions = isScheduled || (timeLimitEnabled && (lockedReason || !session))
       ? []
       : assessment.questions.map((aq) => ({
           id: aq.question.id,
@@ -563,13 +618,15 @@ export class LearnerWorkService {
       maxAttempts,
       remainingAttempts,
       answerRevealRule: assessment.answerRevealRule,
-      timeLimitEnabled: assessment.timeLimitEnabled,
-      timeLimitMinutes: assessment.timeLimitEnabled ? assessment.timeLimitMinutes : null,
+      timeLimitEnabled,
+      timeLimitMinutes: timeLimitEnabled ? assessment.timeLimitMinutes : null,
       availableFrom: assessment.availableFrom?.toISOString() ?? null,
       dueAt: dueAt?.toISOString() ?? null,
       linkedCourse,
       lockedReason,
       canTake: lockedReason === null,
+      session,
+      serverTime: now.toISOString(),
       questionCount: assessment.questions.length,
       questions,
       attempts: attempts.map((a) => {
@@ -598,7 +655,7 @@ export class LearnerWorkService {
     attemptId: string,
   ) {
     const context = await this.loadAccessibleAssessment(userId, assessmentId);
-    const { assessment, attempts, additionalAttemptsGranted } = context;
+    const { assessment, attempts, additionalAttemptsGranted, timer } = context;
 
     const attempt = await this.db.assessmentAttempt.findFirst({
       where: { id: attemptId, assessmentId, userId },
@@ -652,8 +709,9 @@ export class LearnerWorkService {
     const maxAttempts = assessment.allowRetake
       ? null
       : 1 + additionalAttemptsGranted;
+    const usedAttempts = attempts.length + expiredTimedAttempts(timer, new Date());
     const remainingAttempts =
-      maxAttempts !== null ? Math.max(0, maxAttempts - attempts.length) : null;
+      maxAttempts !== null ? Math.max(0, maxAttempts - usedAttempts) : null;
     const canRetake =
       assessment.allowRetake ||
       (remainingAttempts !== null && remainingAttempts > 0);
@@ -684,6 +742,9 @@ export class LearnerWorkService {
     const context = await this.loadAccessibleAssessment(userId, assessmentId);
     const { assessment, dueAt, attempts, additionalAttemptsGranted } = context;
     const now = new Date();
+    const sessionId = dto.sessionId;
+    if (sessionId && attempts.some((attempt) => attempt.id === sessionId))
+      return this.getAttemptReview(userId, assessmentId, sessionId);
 
     if (assessment.availableFrom && assessment.availableFrom > now) {
       throw new ForbiddenException('Assessment is not open yet');
@@ -695,6 +756,8 @@ export class LearnerWorkService {
     if (!assessment.allowRetake && attempts.length >= 1 + additionalAttemptsGranted) {
       throw new ForbiddenException('Retakes are not allowed for this assessment');
     }
+    if (assessment.timeLimitEnabled && !sessionId)
+      throw new ForbiddenException('Start the timed assessment before submitting');
 
     const answersInput = dto.answers ?? {};
     let score = 0;
@@ -729,10 +792,30 @@ export class LearnerWorkService {
       attempt: { id: string; submittedAt: Date };
       allowedAttempts: number | null;
       nextAttemptCount: number;
+      replay?: boolean;
     };
     try {
       txResult = await this.db.$transaction(
         async (tx) => {
+          await lockTransactionKey(tx, 'assessment-timer', userId, assessmentId);
+          const timer = await tx.assessmentTimer.findUnique({
+            where: { assessmentId_userId: { assessmentId, userId } },
+          });
+          if (sessionId) {
+            const existing = await tx.assessmentAttempt.findFirst({
+              where: { id: sessionId, assessmentId, userId },
+            });
+            if (existing)
+              return { attempt: existing, nextAttemptCount: 0, allowedAttempts: null, replay: true };
+          }
+          const checkedAt = new Date();
+          const activeTimer = Boolean(timer?.expiresAt && timer.expiresAt > checkedAt);
+          if (
+            (assessment.timeLimitEnabled || sessionId || activeTimer) &&
+            (!sessionId || timer?.sessionId !== sessionId || !activeTimer)
+          ) {
+            throw new ForbiddenException('Timed assessment session is unavailable or expired');
+          }
           let allowedAttempts: number | null = null;
           let existingCount = 0;
           if (!assessment.allowRetake) {
@@ -747,7 +830,7 @@ export class LearnerWorkService {
                 select: { additionalAttemptsGranted: true },
               }),
             ]);
-            existingCount = count;
+            existingCount = count + expiredTimedAttempts(timer, checkedAt);
             allowedAttempts = 1 + (grant?.additionalAttemptsGranted ?? 0);
             if (existingCount >= allowedAttempts) {
               throw new ForbiddenException(
@@ -757,6 +840,7 @@ export class LearnerWorkService {
           }
           const attempt = await tx.assessmentAttempt.create({
             data: {
+              id: sessionId,
               assessmentId: assessment.id,
               userId,
               answersJson: answersInput,
@@ -765,6 +849,15 @@ export class LearnerWorkService {
               passed,
             },
           });
+          if (timer?.sessionId) {
+            await tx.assessmentTimer.update({
+              where: { assessmentId_userId: { assessmentId, userId } },
+              data: {
+                sessionId: null, startedAt: null, expiresAt: null,
+                ...(activeTimer ? {} : { expiredCount: { increment: 1 } }),
+              },
+            });
+          }
           if (passed && assessment.courseLinks.length) {
             const linkedCourseIds = [
               ...new Set(assessment.courseLinks.map((l) => l.courseId)),
@@ -787,9 +880,6 @@ export class LearnerWorkService {
             nextAttemptCount: existingCount + 1,
           };
         },
-        assessment.allowRetake
-          ? undefined
-          : { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
       );
     } catch (error) {
       if (
@@ -803,6 +893,7 @@ export class LearnerWorkService {
       throw error;
     }
     const created = txResult.attempt;
+    if (txResult.replay) return this.getAttemptReview(userId, assessmentId, created.id);
     const canRetake =
       assessment.allowRetake ||
       (txResult.allowedAttempts !== null &&
@@ -836,9 +927,9 @@ export class LearnerWorkService {
     };
   }
 
-  private async loadAccessibleAssessment(userId: string, assessmentId: string) {
-    const [assessment, learner, orgUnits, enrollments, attempts, attemptGrant] = await Promise.all([
-      this.db.assessment.findFirst({
+  private async loadAccessibleAssessment(userId: string, assessmentId: string, db: Prisma.TransactionClient = this.db) {
+    const [assessment, learner, orgUnits, enrollments, attempts, attemptGrant, timer] = await Promise.all([
+      db.assessment.findFirst({
         where: { id: assessmentId, status: 'PUBLISHED' },
         select: {
           id: true,
@@ -885,12 +976,12 @@ export class LearnerWorkService {
           },
         },
       }),
-      this.db.user.findUnique({
+      db.user.findUnique({
         where: { id: userId },
         select: { orgUnitId: true, userRoles: { select: { roleId: true } } },
       }),
-      this.db.orgUnit.findMany({ select: { id: true, parentId: true } }),
-      this.db.enrollment.findMany({
+      db.orgUnit.findMany({ select: { id: true, parentId: true } }),
+      db.enrollment.findMany({
         where: {
           userId,
           status: 'ACTIVE',
@@ -898,14 +989,17 @@ export class LearnerWorkService {
         },
         select: { courseId: true },
       }),
-      this.db.assessmentAttempt.findMany({
+      db.assessmentAttempt.findMany({
         where: { userId, assessmentId },
         orderBy: { submittedAt: 'desc' },
         select: { id: true, score: true, maxScore: true, passed: true, submittedAt: true },
       }),
-      this.db.assessmentAttemptGrant.findUnique({
+      db.assessmentAttemptGrant.findUnique({
         where: { assessmentId_userId: { assessmentId, userId } },
         select: { additionalAttemptsGranted: true },
+      }),
+      db.assessmentTimer.findUnique({
+        where: { assessmentId_userId: { assessmentId, userId } },
       }),
     ]);
 
@@ -1015,6 +1109,7 @@ export class LearnerWorkService {
       attempts,
       additionalAttemptsGranted: attemptGrant?.additionalAttemptsGranted ?? 0,
       linkedCourse,
+      timer,
     };
   }
 

@@ -158,7 +158,7 @@ async function verifyTagsMedia(app, db, secret, worker, storage) {
   assert.equal(library.storageSummary.totalBytes, cover.sizeBytes);
   assert.deepEqual(
     Object.keys(library.storageSummary.breakdownByCategory).sort(),
-    ['EXPORT', 'HOMEWORK_SIGNATURE', 'MEDIA', 'VIDEO_TRANSCODE'],
+    ['ATTENDANCE_SIGNATURE', 'EXPORT', 'HOMEWORK_SIGNATURE', 'MEDIA', 'VIDEO_TRANSCODE'],
   );
   const locked = library.folders.find((folder) => folder.isLocked);
   await api(

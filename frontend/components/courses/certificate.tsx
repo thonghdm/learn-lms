@@ -7,7 +7,8 @@ import { toast } from 'sonner';
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
-import { Spinner } from '@/components/ui/spinner';
+import { ButtonLoading } from '@/components/ui/loading';
+import { downloadBlob } from '@/lib/blob-utils';
 import { EmptyState } from '@/components/ui/empty-state';
 import { ErrorState } from '@/components/ui/error-state';
 import { LoadingRegion, Skeleton } from '@/components/ui/skeleton';
@@ -45,16 +46,25 @@ interface CertificateProps {
 export default function Certificate({ courseId }: CertificateProps) {
   const { data: session, status } = useSession();
   const { t, intlTag } = useLocale();
+  const copy = t.learningCenter.certificates;
+  const learnerName = session?.user?.name || copy.learnerName;
   const router = useRouter();
   const certificateRef = useRef<HTMLDivElement>(null);
   
   const [course, setCourse] = useState<Course | null>(null);
+  const [redirecting, setRedirecting] = useState(false);
+  const certificateRequest = useRef<AbortController | null>(null);
+  const downloadLock = useRef(false);
   const [isLoading, setIsLoading] = useState(true);
   const [completedAt, setCompletedAt] = useState<string>('');
   const [isGenerating, setIsGenerating] = useState(false);
   const [loadError, setLoadError] = useState(false);
 
   const loadCertificateData = useCallback(async () => {
+    certificateRequest.current?.abort();
+    const controller = new AbortController();
+    certificateRequest.current = controller;
+    const { signal } = controller;
     try {
       setIsLoading(true);
       setLoadError(false);
@@ -66,9 +76,10 @@ export default function Certificate({ courseId }: CertificateProps) {
         '';
 
       const [courseData, record] = await Promise.all([
-        fetchCourseById(courseId),
-        fetchCompletionCertificate(courseId, token),
+        fetchCourseById(courseId, undefined, signal),
+        fetchCompletionCertificate(courseId, token, signal),
       ]);
+      if (signal.aborted) return;
       setCourse(courseData);
       setCompletedAt(
         record.issuedAt
@@ -78,11 +89,13 @@ export default function Certificate({ courseId }: CertificateProps) {
           : '',
       );
     } catch (error) {
+      if (signal.aborted) return;
       const statusCode =
         error && typeof error === 'object' && 'response' in error
           ? (error as { response?: { status?: number } }).response?.status
           : undefined;
       if (statusCode === 404) {
+        setRedirecting(true);
         toast.error(t.learningCenter.certificates.emptyEarned);
         router.push(`/courses/${courseId}`);
         return;
@@ -90,7 +103,7 @@ export default function Certificate({ courseId }: CertificateProps) {
       console.error('Error loading certificate data:', error);
       setLoadError(true);
     } finally {
-      setIsLoading(false);
+      if (!signal.aborted) setIsLoading(false);
     }
   }, [courseId, session, router, intlTag, t.learningCenter.certificates.emptyEarned]);
 
@@ -101,24 +114,26 @@ export default function Certificate({ courseId }: CertificateProps) {
       return;
     }
     
-    const timer = window.setTimeout(() => void loadCertificateData(), 0);
-    return () => window.clearTimeout(timer);
+    let disposed = false;
+    void Promise.resolve().then(() => {
+      if (!disposed) return loadCertificateData();
+    });
+    return () => {
+      disposed = true;
+      certificateRequest.current?.abort();
+    };
   }, [status, session, courseId, router, loadCertificateData]);
 
   const generateCertificate = async () => {
-    if (!certificateRef.current) return;
+    const artwork = certificateRef.current;
+    if (!artwork || downloadLock.current) return;
+    downloadLock.current = true;
+    const style = document.createElement('style');
 
     setIsGenerating(true);
     
     try {
-      // Use html2canvas to convert the certificate to image
       const html2canvas = (await import('html2canvas')).default;
-      
-      // Create a style element to override problematic CSS
-      const style = document.createElement('style');
-      // html2canvas can't parse modern color functions (oklab/color-mix) that the
-      // global theme applies to outlines and shadows, so neutralize them here.
-      // Artwork colors are inline hex values and render as-is.
       style.textContent = `
         .certificate-override,
         .certificate-override * {
@@ -128,44 +143,24 @@ export default function Certificate({ courseId }: CertificateProps) {
         }
       `;
       document.head.appendChild(style);
-      
-      // Add the override class to the certificate element
-      certificateRef.current.classList.add('certificate-override');
-      
-      const canvas = await html2canvas(certificateRef.current, {
+      artwork.classList.add('certificate-override');
+      const canvas = await html2canvas(artwork, {
         scale: 2,
         backgroundColor: '#ffffff',
         useCORS: true,
         allowTaint: false,
         logging: false,
-        ignoreElements: (element) => {
-          // Ignore elements that might cause issues
-          return element.tagName === 'SCRIPT' || element.tagName === 'STYLE';
-        }
+        ignoreElements: (element) => element.tagName === 'SCRIPT' || element.tagName === 'STYLE',
       });
-      
-      // Clean up
-      certificateRef.current.classList.remove('certificate-override');
-      document.head.removeChild(style);
-      
-      // Convert to blob and download
-      canvas.toBlob((blob) => {
-        if (blob) {
-          const url = URL.createObjectURL(blob);
-          const link = document.createElement('a');
-          link.href = url;
-          link.download = `certificate-${course?.title.replace(/[^a-z0-9]/gi, '-').toLowerCase()}.png`;
-          link.click();
-          URL.revokeObjectURL(url);
-          toast.success('Certificate downloaded.');
-        }
-      }, 'image/png');
-      
+      const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/png'));
+      if (!blob) throw new Error();
+      downloadBlob(blob, `certificate-${course?.title.replace(/[^a-z0-9]/gi, '-').toLowerCase()}.png`);
+      toast.success(copy.downloadSuccess);
     } catch (error) {
+      artwork.classList.remove('certificate-override');
+      style.remove();
       console.error('Error generating certificate:', error);
-      
-      // Fallback: Show a message with instructions to screenshot
-      toast.error("We couldn't create the image, so we've opened a printable version instead. Choose “Save as PDF” to keep a copy.");
+      toast.error(copy.downloadPrintFallback);
       
       // Alternative: Try to print the certificate
       try {
@@ -174,7 +169,7 @@ export default function Certificate({ courseId }: CertificateProps) {
           printWindow.document.write(`
             <html>
               <head>
-                <title>Certificate - ${course?.title}</title>
+                <title>${copy.downloadButton}</title>
                 <style>
                   body { font-family: system-ui, -apple-system, Segoe UI, Arial, sans-serif; margin: 0; padding: 20px; }
                   .certificate { 
@@ -213,46 +208,59 @@ export default function Certificate({ courseId }: CertificateProps) {
               <body>
                 <div class="certificate">
                   <div class="icon">🏆</div>
-                  <h1 class="title">Certificate of Completion</h1>
-                  <p class="text">This certifies that</p>
-                  <p class="name">${session?.user?.name || 'Student'}</p>
-                  <p class="text">has successfully completed</p>
-                  <p class="course">${course?.title}</p>
+                  <h1 class="title">${copy.artworkTitle}</h1>
+                  <p class="text">${copy.artworkCertifies}</p>
+                  <p class="name" data-print-field="name"></p>
+                  <p class="text">${copy.artworkCompleted}</p>
+                  <p class="course" data-print-field="course"></p>
                   <div class="details">
                     <div class="detail">
-                      <div class="detail-label">Instructor</div>
-                      <div>${course?.author.username}</div>
+                      <div class="detail-label">${copy.artworkInstructor}</div>
+                      <div data-print-field="instructor"></div>
                     </div>
                     <div class="detail">
-                      <div class="detail-label">Date</div>
-                      <div>${completedAt}</div>
+                      <div class="detail-label">${copy.artworkDate}</div>
+                      <div data-print-field="date"></div>
                     </div>
                     <div class="detail">
-                      <div class="detail-label">Progress</div>
+                      <div class="detail-label">${copy.artworkProgress}</div>
                       <div>100%</div>
                     </div>
                   </div>
                   <div class="footer">
-                    Let's Learn - Online Learning Platform
+                    Let's Learn
                   </div>
                 </div>
               </body>
             </html>
           `);
           printWindow.document.close();
+          const printFields = {
+            name: learnerName,
+            course: course?.title ?? '',
+            instructor: course?.author.username ?? '',
+            date: completedAt,
+          };
+          for (const [field, value] of Object.entries(printFields)) {
+            const node = printWindow.document.querySelector(`[data-print-field="${field}"]`);
+            if (node) node.textContent = value;
+          }
           printWindow.print();
         }
       } catch (printError) {
         console.error('Print fallback also failed:', printError);
       }
     } finally {
+      artwork.classList.remove('certificate-override');
+      style.remove();
+      downloadLock.current = false;
       setIsGenerating(false);
     }
   };
 
-  if (isLoading) {
+  if (isLoading || redirecting) {
     return (
-      <LoadingRegion label='Loading certificate' className='mx-auto max-w-4xl space-y-6'>
+      <LoadingRegion label={t.common.loading.section} className='mx-auto max-w-4xl space-y-6'>
         <div className='flex justify-between'>
           <Skeleton className='h-8 w-36' />
           <Skeleton className='h-6 w-32' />
@@ -266,12 +274,12 @@ export default function Certificate({ courseId }: CertificateProps) {
   if (loadError) {
     return (
       <ErrorState
-        title="Couldn't load your certificate"
-        message='We had trouble checking your course progress. Check your connection and try again.'
+        title={copy.pageHeading}
+        message={t.common.loading.errorFallback}
         onRetry={loadCertificateData}
         action={
           <Button variant='ghost' asChild>
-            <Link href={`/courses/${courseId}`}>Back to course</Link>
+            <Link href={`/courses/${courseId}`}>{copy.backToCourse}</Link>
           </Button>
         }
       />
@@ -282,11 +290,10 @@ export default function Certificate({ courseId }: CertificateProps) {
     return (
       <EmptyState
         icon={FileQuestion}
-        title='Course not found'
-        description='This course may have been removed, so we can’t show a certificate for it.'
+        title={t.common.admin.notFound}
         action={
           <Button asChild>
-            <Link href='/courses'>Browse courses</Link>
+            <Link href='/courses'>{copy.browseCourses}</Link>
           </Button>
         }
       />
@@ -315,10 +322,10 @@ export default function Certificate({ courseId }: CertificateProps) {
             {t.learningCenter.certificates.congratsLine(course.title)}
           </p>
         </div>
-        <Button onClick={generateCertificate} disabled={isGenerating} aria-busy={isGenerating} size='lg'>
-          {isGenerating ? <Spinner /> : <Download aria-hidden='true' />}
-          {isGenerating ? t.learningCenter.certificates.downloading : t.learningCenter.certificates.downloadButton}
-        </Button>
+        <ButtonLoading onClick={generateCertificate} loading={isGenerating} loadingText={t.learningCenter.certificates.downloading} size='lg'>
+          <Download aria-hidden='true' />
+          {t.learningCenter.certificates.downloadButton}
+        </ButtonLoading>
       </div>
 
       {/* Certificate artwork: fixed colors so it looks the same in any theme and when exported. */}
@@ -326,7 +333,7 @@ export default function Certificate({ courseId }: CertificateProps) {
         <div
           ref={certificateRef}
           role='img'
-          aria-label={`${t.learningCenter.certificates.artworkTitle}: ${session?.user?.name || 'Student'} - ${course.title} (${completedAt}).`}
+          aria-label={`${t.learningCenter.certificates.artworkTitle}: ${learnerName} - ${course.title} (${completedAt}).`}
           className='min-w-[36rem] rounded-xl border-4 p-8 text-center sm:p-12'
           style={{
             minHeight: '500px',
@@ -348,7 +355,7 @@ export default function Certificate({ courseId }: CertificateProps) {
             <div className='text-lg' style={{ color: cert.body }}>
               <p className='mb-2'>{t.learningCenter.certificates.artworkCertifies}</p>
               <p className='mb-4 text-2xl font-bold' style={{ color: cert.heading }}>
-                {session?.user?.name || 'Student'}
+                {learnerName}
               </p>
               <p className='mb-2'>{t.learningCenter.certificates.artworkCompleted}</p>
               <p className='mb-6 text-2xl font-bold' style={{ color: cert.heading }}>

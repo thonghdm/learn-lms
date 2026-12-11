@@ -1,3 +1,5 @@
+import { HttpResponseError } from "./api-error";
+
 export const modules = [
   "teams",
   "assessments",
@@ -144,25 +146,41 @@ export async function organizationRequest<T>(
   path: string,
   method = "GET",
   body?: unknown,
+  signal?: AbortSignal,
 ): Promise<T> {
+  const timeout = AbortSignal.timeout(15_000);
   const response = await fetch(
     `${process.env.NEXT_PUBLIC_API_URL || "http://localhost:3001"}/organizations${path}`,
     {
       method,
+      signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
       headers: {
         Authorization: `Bearer ${token}`,
         "Content-Type": "application/json",
       },
       ...(body === undefined ? {} : { body: JSON.stringify(body) }),
     },
-  );
+  ).catch((error: unknown) => {
+    if (error instanceof TypeError)
+      throw new DOMException(error.message, "NetworkError");
+    throw error;
+  });
   if (!response.ok) {
-    const error = await response.json().catch(() => ({}));
-    throw new Error(
-      Array.isArray(error.message)
-        ? error.message.join(". ")
-        : error.message || `Request failed (${response.status})`,
-    );
+    const error = await response.json().catch((error: unknown) => {
+      if (signal?.aborted || timeout.aborted) throw error;
+      return {};
+    });
+    const serverMessage = Array.isArray(error.message)
+      ? error.message
+          .filter(
+            (item: unknown): item is string =>
+              typeof item === "string" && Boolean(item.trim()),
+          )
+          .join(". ")
+      : typeof error.message === "string"
+        ? error.message.trim()
+        : "";
+    throw new HttpResponseError(response.status, serverMessage || undefined);
   }
   return response.json();
 }

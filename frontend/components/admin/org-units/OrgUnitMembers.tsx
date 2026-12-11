@@ -3,9 +3,9 @@ import { useSiteSettings } from "@/lib/site-settings-context";
 import { ArrowRight, CalendarClock } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Spinner } from "@/components/ui/spinner";
 import { useAdminResource } from "@/hooks/useAdminResource";
 import { enterpriseError, userName } from "@/lib/admin-enterprise";
+import { SectionLoading } from "@/components/ui/loading";
 import { useLocale } from "@/lib/i18n/use-locale";
 import { cn } from "@/lib/utils";
 import type {
@@ -44,17 +44,7 @@ export function OrgUnitMembers({
   );
   const data = resource.data;
 
-  if (resource.loading && !data)
-    return (
-      <div
-        role="status"
-        className="flex min-h-16 items-center gap-2 text-sm text-muted-foreground"
-      >
-        <Spinner />
-        {t.common.admin.loading}
-      </div>
-    );
-
+  if (resource.loading && !data) return <SectionLoading variant="list" />;
   if (resource.error)
     return (
       <div role="alert" className="flex items-center gap-3 py-2 text-sm">

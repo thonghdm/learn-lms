@@ -11,6 +11,12 @@ export const ADMIN_NAV_ITEMS: AdminNavItemDef[] = [
   { key: "dashboard", href: "/admin", phase: 0, implemented: true },
   { key: "courses", href: "/admin/courses", phase: 0, implemented: true },
   {
+    key: "personality",
+    href: "/admin/personality",
+    phase: 0,
+    implemented: true,
+  },
+  {
     key: "assessments",
     href: "/admin/assessments",
     phase: 4,

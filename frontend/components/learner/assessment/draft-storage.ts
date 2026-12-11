@@ -63,6 +63,7 @@ export function loadExamDraft(
       version: 1,
       assessmentId,
       startedAt: parsed.startedAt,
+      sessionId: typeof parsed.sessionId === "string" ? parsed.sessionId : undefined,
       answers: sanitizedAnswers,
       flaggedIds: sanitizedFlags,
       pageSize: isValidPageSize(parsed.pageSize) ? parsed.pageSize : 5,

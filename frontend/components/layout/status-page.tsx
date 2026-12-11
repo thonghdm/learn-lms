@@ -14,7 +14,7 @@ export function StatusPage({
   children?: React.ReactNode;
 }) {
   return (
-    <div className="flex min-h-screen flex-col bg-background">
+    <div className="flex flex-1 flex-col bg-background">
       <header className="border-b">
         <div className="container-page flex h-16 items-center">
           <Link href="/" className="flex items-center gap-2 rounded-md font-semibold tracking-tight">

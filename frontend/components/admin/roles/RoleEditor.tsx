@@ -1,12 +1,12 @@
 "use client";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { LockKeyhole } from "lucide-react";
 import { TextField } from "@/components/admin/shared/EnterpriseUI";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { Button, ButtonLoading } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { PermissionMatrix } from "./PermissionMatrix";
 import styles from "./roles.module.css";
@@ -36,6 +36,7 @@ export function RoleEditor({
   const [manualCode, setManualCode] = useState<string | null>(null);
   const code = role?.code ?? manualCode ?? suggestRoleCode(name);
   const [permissions, setPermissions] = useState(role?.permissions ?? {});
+  const busyLock = useRef(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const locked = Boolean(role?.isSystemAdmin);
@@ -52,6 +53,8 @@ export function RoleEditor({
       setError(c.required);
       return;
     }
+    if (busyLock.current) return;
+    busyLock.current = true;
     setBusy(true);
     const nameI18n = { ...role?.nameI18n, vi: name.trim() };
     try {
@@ -69,6 +72,7 @@ export function RoleEditor({
     } catch (cause) {
       setError(enterpriseError(cause, t));
     } finally {
+      busyLock.current = false;
       setBusy(false);
     }
   };
@@ -170,9 +174,9 @@ export function RoleEditor({
           <Link href="/admin/roles">{c.cancel}</Link>
         </Button>
         {!locked ? (
-          <Button type="submit" disabled={busy}>
-            {busy ? c.saving : c.save}
-          </Button>
+          <ButtonLoading type="submit" disabled={busy} loading={busy} loadingText={c.saving}>
+            {c.save}
+          </ButtonLoading>
         ) : null}
       </div>
     </form>

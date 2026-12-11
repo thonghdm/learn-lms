@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Plus, Search, Upload } from "lucide-react";
 import { toast } from "sonner";
 import { AdminPageHeader } from "@/components/admin/admin-ui";
@@ -51,6 +51,7 @@ export default function OrgUnitsPage() {
   const debounced = useDebouncedValue(search);
   const resource = useAdminResource<OrgUnitsResponse>(
     `/admin/org-units?search=${encodeURIComponent(debounced)}&pageSize=100`,
+    { keepPreviousData: true },
   );
   const all = useAdminResource<OrgUnitsResponse>(
     "/admin/org-units?pageSize=100",
@@ -58,6 +59,7 @@ export default function OrgUnitsPage() {
   const [editing, setEditing] = useState<OrgUnit | "new" | null>(null);
   const [deleting, setDeleting] = useState<OrgUnit | null>(null);
   const [importing, setImporting] = useState(false);
+  const busyLock = useRef(false);
   const [busy, setBusy] = useState(false);
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(20);
@@ -85,7 +87,8 @@ export default function OrgUnitsPage() {
   };
   const reorder = async (unit: OrgUnit, delta: number) => {
     const steps = Math.abs(delta);
-    if (!steps) return;
+    if (busy || busyLock.current || !steps) return;
+    busyLock.current = true;
     const direction = delta < 0 ? "up" : "down";
     setOptimisticTree({
       tree: reorderTreeNode(tree, unit.id, delta),
@@ -104,6 +107,7 @@ export default function OrgUnitsPage() {
       all.reload();
       toast.error(enterpriseError(error, t));
     } finally {
+      busyLock.current = false;
       setBusy(false);
     }
   };
@@ -143,10 +147,12 @@ export default function OrgUnitsPage() {
         />
       </div>
       <EnterpriseState
-        loading={resource.loading && !tree.length}
-        error={resource.error}
+        skeletonVariant="list"
+        loading={resource.loading}
+        isRefreshing={resource.isRefreshing}
+        error={resource.error ?? all.error}
         empty={!tree.length}
-        retry={resource.reload}
+        retry={reload}
       >
         <OrgUnitTree
           tree={tree}
@@ -162,6 +168,7 @@ export default function OrgUnitsPage() {
       </EnterpriseState>
       {total ? (
         <EnterprisePagination
+          disabled={resource.loading}
           pagination={{ page: currentPage, pageSize, total, totalPages }}
           onPage={setPage}
           onSize={(size) => {

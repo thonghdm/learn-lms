@@ -7,6 +7,7 @@ import {
   TextField,
 } from "@/components/admin/shared/EnterpriseUI";
 import { resolveMultiLang } from "@/components/admin/shared/MultiLangInput";
+import { SectionLoading } from "@/components/ui/loading";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { useAdminResource } from "@/hooks/useAdminResource";
@@ -216,6 +217,7 @@ export function CourseSettingsFields({
 
               {value.certificationEnabled ? (
                 <div className="w-full pt-1 sm:max-w-sm">
+                  {certTemplates.loading ? <SectionLoading variant="form" count={1} /> : (
                   <EnterpriseSelect
                     label={b.certificateTemplate}
                     value={
@@ -238,6 +240,7 @@ export function CourseSettingsFields({
                       })),
                     ]}
                   />
+                  )}
                 </div>
               ) : null}
             </div>
@@ -260,7 +263,9 @@ export function CourseSettingsFields({
             <p className="text-sm font-medium text-foreground">
               {b.surveyTemplate}
             </p>
-            {activeSurveyTemplates.length > 0 ? (
+            {surveyTemplates.loading ? (
+              <SectionLoading variant="form" count={1} />
+            ) : activeSurveyTemplates.length > 0 ? (
               <div className="w-full sm:max-w-sm">
                 <EnterpriseSelect
                   aria-label={b.surveyTemplate}

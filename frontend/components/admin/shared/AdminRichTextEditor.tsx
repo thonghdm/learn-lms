@@ -14,7 +14,6 @@ import {
   Link2,
   List,
   ListOrdered,
-  Loader2,
   Quote,
   Redo2,
   RemoveFormatting,
@@ -35,6 +34,7 @@ import {
   mediaUrl,
 } from "@/lib/admin-media";
 import api from "@/lib/api";
+import { ProgressLoading, Spinner } from "@/components/ui/loading";
 import { useLocale } from "@/lib/i18n/use-locale";
 import { stripHtmlToText, toEditorHtml } from "@/lib/html-text";
 import { cn } from "@/lib/utils";
@@ -88,6 +88,8 @@ export function AdminRichTextEditor({
   const [linkUrl, setLinkUrl] = useState("");
   const [imageBarOpen, setImageBarOpen] = useState(false);
   const [libraryOpen, setLibraryOpen] = useState(false);
+  const uploadingRef = useRef(false);
+  const [uploadProgress, setUploadProgress] = useState<number | null>(null);
   const [uploadingImage, setUploadingImage] = useState(false);
   const imageInputRef = useRef<HTMLInputElement>(null);
   const lastEmittedRef = useRef(value);
@@ -173,7 +175,7 @@ export function AdminRichTextEditor({
 
   const uploadImageFile = useCallback(
     async (file: File) => {
-      if (!editor || disabled) return;
+      if (!editor || disabled || uploadingRef.current) return;
       if (!IMAGE_ACCEPT.includes(file.type.toLowerCase())) {
         toast.error(t.media.invalidUpload);
         return;
@@ -182,6 +184,8 @@ export function AdminRichTextEditor({
         toast.error(t.media.tooLarge);
         return;
       }
+      uploadingRef.current = true;
+      setUploadProgress(null);
       setUploadingImage(true);
       try {
         const form = new FormData();
@@ -189,13 +193,19 @@ export function AdminRichTextEditor({
         const { data } = await api.post<MediaAsset>(
           "/admin/media/upload",
           form,
-          { headers: { "Content-Type": "multipart/form-data" } },
+          {
+            headers: { "Content-Type": "multipart/form-data" },
+            onUploadProgress: ({ loaded, total }) => {
+              if (total && total > 0) setUploadProgress(Math.round(loaded * 100 / total));
+            },
+          },
         );
         insertImageAsset(data);
         toast.success(t.media.uploaded);
       } catch (err) {
         toast.error(mediaError(err, t));
       } finally {
+        uploadingRef.current = false;
         setUploadingImage(false);
       }
     },
@@ -287,6 +297,13 @@ export function AdminRichTextEditor({
         </Label>
       </div>
 
+      {uploadingImage && (
+        <ProgressLoading
+          value={uploadProgress}
+          label={t.common.loading.uploading}
+          className="px-3 py-2"
+        />
+      )}
       <input
         ref={imageInputRef}
         type="file"
@@ -450,7 +467,7 @@ export function AdminRichTextEditor({
             className={toolbarBtnClass(imageBarOpen)}
           >
             {uploadingImage ? (
-              <Loader2 aria-hidden="true" className="size-3.5 animate-spin" />
+              <Spinner size="sm" />
             ) : (
               <ImagePlus aria-hidden="true" className="size-3.5" />
             )}
@@ -538,10 +555,7 @@ export function AdminRichTextEditor({
                 className="h-8 rounded-lg bg-card text-xs"
               >
                 {uploadingImage ? (
-                  <Loader2
-                    aria-hidden="true"
-                    className="size-3.5 animate-spin"
-                  />
+                  <Spinner size="sm" />
                 ) : (
                   <Upload aria-hidden="true" className="size-3.5" />
                 )}

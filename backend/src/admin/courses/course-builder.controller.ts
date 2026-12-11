@@ -113,10 +113,17 @@ export class CourseBuilderController {
   importCommit(@Param('id') id: string, @UploadedFile() file: StorageFile) {
     return this.chapterImport.commit(id, file);
   }
+  @Post(':id/analyze-content')
+  @RequirePermission('course', 'update')
+  analyzeContent(@Param('id') id: string, @Req() req) {
+    return this.service.analyzeContent(id, req.user.id);
+  }
   @Post(':id/vectorize')
   @RequirePermission('course', 'update')
-  vectorize(@Param('id') id: string, @Req() req) {
-    return this.service.vectorize(id, req.user.id);
+  async vectorize(@Param('id') id: string, @Req() req) {
+    const { analyzedCount, estimatedTokens, estimatedPoints } =
+      await this.service.analyzeContent(id, req.user.id);
+    return { vectorizedCount: analyzedCount, totalTokens: estimatedTokens, points: estimatedPoints };
   }
   @Get(':id/ai-usage')
   @RequirePermission('course', 'view')

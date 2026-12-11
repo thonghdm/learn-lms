@@ -1,5 +1,6 @@
 "use client";
 
+import { ButtonLoading } from "@/components/ui/loading";
 import { Flag, HelpCircle, Send } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
@@ -212,15 +213,15 @@ export function ExamNavigator(props: ExamNavigatorProps) {
         </div>
 
         {/* Submit CTA */}
-        <Button
+        <ButtonLoading
           type="button"
           className="w-full rounded-xl font-semibold"
-          disabled={submitting}
+          loading={submitting} loadingText={a.submittingTest}
           onClick={onOpenSubmitDialog}
         >
           <Send aria-hidden="true" className="size-4" />
-          {submitting ? a.submittingTest : ex.reviewAndSubmit}
-        </Button>
+          {ex.reviewAndSubmit}
+        </ButtonLoading>
       </div>
     );
   }

@@ -1,6 +1,7 @@
 "use client";
 import { useState } from "react";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
+import { SectionLoading } from "@/components/ui/loading";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
@@ -171,8 +172,10 @@ function ReportContent({
   }
   function lookup(
     key: "courseId" | "assessmentId",
-    items: { id: string; title: string }[] | undefined,
+    lookupResource: typeof courses,
   ) {
+    if (lookupResource.loading) return <SectionLoading variant="form" count={1} />;
+    const items = lookupResource.data?.items;
     return items ? (
       select(
         key,
@@ -219,9 +222,9 @@ function ReportContent({
               label: resolveMultiLang(u.unitNameI18n, locale),
             })),
           )}
-        {tab !== "units" && lookup("courseId", courses.data?.items)}
+        {tab !== "units" && lookup("courseId", courses)}
         {tab === "assessments" &&
-          lookup("assessmentId", assessments.data?.items)}
+          lookup("assessmentId", assessments)}
         {tab === "progress" &&
           select(
             "enrollmentType",
@@ -288,7 +291,9 @@ function ReportContent({
         </div>
       </form>
       <EnterpriseState
-        loading={resource.loading && !resource.data}
+        loading={resource.loading}
+        isRefreshing={resource.isRefreshing}
+        columns={tab === "progress" && filters.mode !== "chapter" ? columns[tab].length - 1 : columns[tab].length}
         error={resource.error}
         retry={resource.reload}
       >
@@ -329,6 +334,7 @@ function ReportContent({
             )}
             <EnterprisePagination
               pagination={resource.data.pagination}
+              disabled={resource.loading}
               onPage={setPage}
               onSize={(n) => {
                 setSize(n);

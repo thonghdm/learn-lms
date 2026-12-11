@@ -1,5 +1,6 @@
 "use client";
 
+import { useKeyedBusy } from "@/hooks/useAsyncLifecycle";
 import { useState } from "react";
 import {
   Copy,
@@ -15,7 +16,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { Button, ButtonLoading } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
   Table,
@@ -100,6 +101,7 @@ export default function AdminAnnouncementsPage() {
   });
   const resource = useAdminResource<AnnouncementsResponse>(
     `/admin/announcements?${params}`,
+    { keepPreviousData: true },
   );
   const numberFormat = new Intl.NumberFormat(intlTag);
   const dateFormat = new Intl.DateTimeFormat(intlTag, {
@@ -168,7 +170,8 @@ export default function AdminAnnouncementsPage() {
     }
   };
 
-  const duplicateAnnouncement = async (item: AnnouncementItem) => {
+  const { isBusy, runKeyed } = useKeyedBusy();
+  const duplicateAnnouncement = (item: AnnouncementItem) => runKeyed(item.id, async () => {
     try {
       await api.post(`/admin/announcements/${item.id}/duplicate`);
       toast.success(a.duplicateSuccess);
@@ -176,7 +179,7 @@ export default function AdminAnnouncementsPage() {
     } catch (error) {
       toast.error(enterpriseError(error, t));
     }
-  };
+  });
 
   return (
     <div className="space-y-5">
@@ -256,7 +259,9 @@ export default function AdminAnnouncementsPage() {
       </div>
 
       <EnterpriseState
-        loading={resource.loading && !resource.data}
+        loading={resource.loading}
+        isRefreshing={resource.isRefreshing}
+        columns={6}
         error={resource.error}
         empty={resource.data?.items.length === 0}
         retry={resource.reload}
@@ -415,16 +420,17 @@ export default function AdminAnnouncementsPage() {
                                 <EyeOff aria-hidden="true" />
                               </Button>
                             )}
-                            <Button
+                            <ButtonLoading
                               type="button"
                               size="icon-sm"
                               variant="outline"
                               aria-label={`${a.actions.duplicate} ${item.title}`}
                               title={a.actions.duplicate}
+                              loading={isBusy(item.id)}
                               onClick={() => void duplicateAnnouncement(item)}
                             >
                               <Copy aria-hidden="true" />
-                            </Button>
+                            </ButtonLoading>
                             <Button
                               type="button"
                               size="icon-sm"
@@ -446,6 +452,7 @@ export default function AdminAnnouncementsPage() {
             </div>
 
             <EnterprisePagination
+              disabled={resource.loading}
               pagination={resource.data.pagination}
               onPage={list.setPage}
               onSize={list.setPageSize}

@@ -1,6 +1,5 @@
 "use client";
 
-import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
@@ -8,36 +7,30 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { AlertCircle } from "lucide-react";
 import { toast } from "sonner";
-import { Button } from "@/components/ui/button";
+import { useSafeMutation } from "@/hooks/useAsyncLifecycle";
+import { getLocalizedApiError } from "@/lib/api-error";
+import { useLocale } from "@/lib/i18n/use-locale";
+import { ButtonLoading } from "@/components/ui/button";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import { Spinner } from "@/components/ui/spinner";
 import { AuthCard, AuthField } from "@/components/auth/auth-field";
 import { registerUser } from "@/lib/api";
 
-const formSchema = z.object({
-  username: z.string().min(3, {
-    message: "Username must be at least 3 characters.",
-  }),
-  email: z.string().email({
-    message: "Please enter a valid email address.",
-  }),
-  password: z.string().min(6, {
-    message: "Password must be at least 6 characters.",
-  }),
-  confirmPassword: z.string().min(6, {
-    message: "Password must be at least 6 characters.",
-  }),
-  firstName: z.string().optional(),
-  lastName: z.string().optional(),
-}).refine(data => data.password === data.confirmPassword, {
-  message: "Passwords do not match",
-  path: ["confirmPassword"],
-});
-
 export function SignUpForm() {
-  const [isLoading, setIsLoading] = useState(false);
-  const [formError, setFormError] = useState<string | null>(null);
   const router = useRouter();
+  const { t } = useLocale();
+  const d = t.signUpForm;
+  const auth = t.learningUi;
+  const formSchema = z.object({
+    username: z.string().min(3, { message: auth.usernameInvalid }),
+    email: z.string().email({ message: d.emailInvalid }),
+    password: z.string().min(6, { message: auth.passwordInvalid }),
+    confirmPassword: z.string().min(6, { message: auth.passwordInvalid }),
+    firstName: z.string().optional(),
+    lastName: z.string().optional(),
+  }).refine((data) => data.password === data.confirmPassword, {
+    message: d.passwordMismatch,
+    path: ["confirmPassword"],
+  });
 
   const {
     register,
@@ -47,56 +40,34 @@ export function SignUpForm() {
     resolver: zodResolver(formSchema),
   });
 
-  async function onSubmit(data: z.infer<typeof formSchema>) {
-    setIsLoading(true);
-    setFormError(null);
-
-    try {
-      // eslint-disable-next-line @typescript-eslint/no-unused-vars
-      const { confirmPassword: _, ...userData } = data;
-
-      await registerUser(userData);
-
-      toast.success("Account created! You can now sign in with your credentials.");
-
-      const destination = new URLSearchParams(window.location.search).get('callbackUrl');
-      router.push(destination?.startsWith('/') && !destination.startsWith('//') ? `/auth/signin?callbackUrl=${encodeURIComponent(destination)}` : '/auth/signin');
-    } catch (error: unknown) {
-      console.error("Registration error:", error);
-
-      let errorMessage = "We couldn't create your account. Please try again in a moment.";
-
-      if (error instanceof Error) {
-        if ('code' in error && error.code === 'ECONNABORTED') {
-          errorMessage = "The server took too long to respond. Check your connection and try again.";
-        } else if ('code' in error && error.code === 'ERR_NETWORK') {
-          errorMessage = "We couldn't reach the server. Check your connection and try again.";
-        } else if ('response' in error) {
-          // eslint-disable-next-line @typescript-eslint/no-explicit-any
-          const message = (error as any).response?.data?.message;
-          errorMessage = (Array.isArray(message) ? message.join(' ') : message) || "The server rejected the request. Check your details and try again.";
-        } else {
-          errorMessage = error.message || errorMessage;
-        }
-      }
-
-      setFormError(errorMessage);
-    } finally {
-      setIsLoading(false);
-    }
-  }
+  const { run, pending, error, status } = useSafeMutation(
+    async ({ username, email, password, firstName, lastName }: z.infer<typeof formSchema>) => {
+      await registerUser({ username, email, password, firstName, lastName });
+      toast.success(d.success);
+      const destination = new URLSearchParams(window.location.search).get("callbackUrl");
+      router.push(
+        destination?.startsWith("/") && !destination.startsWith("//")
+          ? `/auth/signin?callbackUrl=${encodeURIComponent(destination)}`
+          : "/auth/signin",
+      );
+    },
+    { keepPendingOnSuccess: true },
+  );
+  const formError = status === "error"
+    ? getLocalizedApiError(error, t, { fallback: d.error })
+    : null;
 
   return (
     <AuthCard
       className="max-w-lg"
-      eyebrow="Start learning"
-      title="Create an account"
-      description="It only takes a minute. You can update these details later from your profile."
+      eyebrow={d.eyebrow}
+      title={d.title}
+      description={d.description}
       footer={
         <>
-          Already have an account?{" "}
+          {d.haveAccount}{" "}
           <Link href="/auth/signin" className="link">
-            Sign in
+            {auth.signIn}
           </Link>
         </>
       }
@@ -104,26 +75,26 @@ export function SignUpForm() {
       {formError ? (
         <Alert variant="destructive">
           <AlertCircle aria-hidden="true" />
-          <AlertTitle>Couldn&apos;t create account</AlertTitle>
+          <AlertTitle>{d.errorTitle}</AlertTitle>
           <AlertDescription>{formError}</AlertDescription>
         </Alert>
       ) : null}
-      <form onSubmit={handleSubmit(onSubmit)} className="space-y-4" noValidate aria-busy={isLoading}>
+      <form onSubmit={handleSubmit((data) => run(data).catch(() => undefined))} className="space-y-4" noValidate aria-busy={pending}>
         <div className="grid gap-4 sm:grid-cols-2">
           <AuthField
             id="firstName"
-            label="First name"
+            label={d.firstName}
             optional
-            placeholder="First name"
+            placeholder={d.firstName}
             autoComplete="given-name"
             error={errors.firstName?.message}
             {...register("firstName")}
           />
           <AuthField
             id="lastName"
-            label="Last name"
+            label={d.lastName}
             optional
-            placeholder="Last name"
+            placeholder={d.lastName}
             autoComplete="family-name"
             error={errors.lastName?.message}
             {...register("lastName")}
@@ -131,8 +102,8 @@ export function SignUpForm() {
         </div>
         <AuthField
           id="username"
-          label="Username"
-          placeholder="your.username"
+          label={auth.username}
+          placeholder={auth.usernamePlaceholder}
           autoComplete="username"
           autoCapitalize="none"
           spellCheck={false}
@@ -141,9 +112,9 @@ export function SignUpForm() {
         />
         <AuthField
           id="email"
-          label="Email"
+          label={d.email}
           type="email"
-          placeholder="you@example.com"
+          placeholder={d.emailPlaceholder}
           autoComplete="email"
           inputMode="email"
           error={errors.email?.message}
@@ -151,25 +122,24 @@ export function SignUpForm() {
         />
         <AuthField
           id="password"
-          label="Password"
+          label={auth.password}
           type="password"
           autoComplete="new-password"
-          hint="At least 6 characters."
+          hint={d.passwordHint}
           error={errors.password?.message}
           {...register("password")}
         />
         <AuthField
           id="confirmPassword"
-          label="Confirm password"
+          label={d.confirmPassword}
           type="password"
           autoComplete="new-password"
           error={errors.confirmPassword?.message}
           {...register("confirmPassword")}
         />
-        <Button type="submit" size="lg" className="w-full" disabled={isLoading}>
-          {isLoading ? <Spinner /> : null}
-          {isLoading ? "Creating account…" : "Create account"}
-        </Button>
+        <ButtonLoading type="submit" size="lg" className="w-full" loading={pending} loadingText={d.creating}>
+          {auth.createAccount}
+        </ButtonLoading>
       </form>
     </AuthCard>
   );

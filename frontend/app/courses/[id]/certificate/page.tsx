@@ -17,7 +17,7 @@ export default async function CertificatePage({ params }: CertificatePageProps) 
   const { id } = await params;
 
   return (
-    <div className='flex min-h-screen flex-col bg-background'>
+    <div className='flex flex-1 flex-col bg-background'>
       <MainNav />
       <main id='main-content' className='container-page flex-1 py-8 md:py-12'>
         <Certificate courseId={id} />

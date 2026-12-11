@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Eye, Plus } from "lucide-react";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
@@ -33,6 +33,7 @@ export function CertificateTemplatesPanel() {
     "/admin/certificates/templates",
   );
   const [auto, setAuto] = useState<boolean | null>(null);
+  const toggleLock = useRef(false);
   const [toggling, setToggling] = useState(false);
   const [editing, setEditing] = useState<CertificateTemplate | "new" | null>(
     null,
@@ -54,6 +55,7 @@ export function CertificateTemplatesPanel() {
   return (
     <div className="space-y-5">
       <EnterpriseState
+        skeletonVariant="form"
         loading={settings.loading && !settings.data}
         error={settings.error}
         retry={settings.reload}
@@ -73,6 +75,8 @@ export function CertificateTemplatesPanel() {
             checked={checked}
             disabled={toggling || !settings.data}
             onCheckedChange={async (next) => {
+              if (toggleLock.current) return;
+              toggleLock.current = true;
               setAuto(next);
               setToggling(true);
               try {
@@ -85,6 +89,7 @@ export function CertificateTemplatesPanel() {
                 setAuto(null);
                 toast.error(enterpriseError(error, t));
               } finally {
+                toggleLock.current = false;
                 setToggling(false);
               }
             }}
@@ -99,6 +104,7 @@ export function CertificateTemplatesPanel() {
         </Button>
       </div>
       <EnterpriseState
+        skeletonVariant="cards"
         loading={templates.loading && !templates.data}
         error={templates.error}
         empty={templates.data?.length === 0}

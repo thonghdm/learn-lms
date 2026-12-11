@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useRef, useEffect, useMemo, useState } from "react";
 import {
   Download,
   FileSpreadsheet,
@@ -9,7 +9,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { Button, ButtonLoading } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
   Select,
@@ -166,7 +166,10 @@ export function HomeworkSubmissionsPanel({
     return qs ? `?${qs}` : "";
   };
 
+  const exportingCsvLock = useRef(false);
   const handleExportCsv = async () => {
+    if (exportingCsvLock.current) return;
+    exportingCsvLock.current = true;
     setExportingCsv(true);
     try {
       await downloadCourseHomeworkFile(
@@ -177,11 +180,15 @@ export function HomeworkSubmissionsPanel({
     } catch (error) {
       toast.error(enterpriseError(error, t));
     } finally {
+      exportingCsvLock.current = false;
       setExportingCsv(false);
     }
   };
 
+  const downloadingZipLock = useRef(false);
   const handleDownloadBulk = async () => {
+    if (downloadingZipLock.current) return;
+    downloadingZipLock.current = true;
     setDownloadingZip(true);
     try {
       await downloadCourseHomeworkFile(
@@ -192,6 +199,7 @@ export function HomeworkSubmissionsPanel({
     } catch (error) {
       toast.error(enterpriseError(error, t));
     } finally {
+      downloadingZipLock.current = false;
       setDownloadingZip(false);
     }
   };
@@ -348,31 +356,36 @@ export function HomeworkSubmissionsPanel({
           </div>
 
           <div className="flex shrink-0 flex-wrap items-center gap-2">
-            <Button
+            <ButtonLoading
               type="button"
               variant="outline"
               className="h-10"
               disabled={downloadingZip || submittedAny === 0}
+              loading={downloadingZip}
+              loadingText={t.common.loading.downloading}
               onClick={() => void handleDownloadBulk()}
             >
               <Download aria-hidden="true" className="size-4" />
               {hw.submissions.downloadBulk}
-            </Button>
-            <Button
+            </ButtonLoading>
+            <ButtonLoading
               type="button"
               variant="outline"
               className="h-10"
               disabled={exportingCsv || totalCount === 0}
+              loading={exportingCsv}
+              loadingText={t.common.loading.exporting}
               onClick={() => void handleExportCsv()}
             >
               <FileSpreadsheet aria-hidden="true" className="size-4" />
               {hw.submissions.exportCsv}
-            </Button>
+            </ButtonLoading>
           </div>
         </div>
 
         <EnterpriseState
-          loading={resource.loading && !resource.data}
+          loading={resource.loading}
+          isRefreshing={resource.isRefreshing}
           error={resource.error}
           retry={resource.reload}
         >
@@ -482,6 +495,7 @@ export function HomeworkSubmissionsPanel({
               </div>
               {resource.data ? (
                 <EnterprisePagination
+                  disabled={resource.loading}
                   pagination={resource.data.pagination}
                   onPage={list.setPage}
                   onSize={list.setPageSize}

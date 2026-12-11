@@ -1,19 +1,22 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   Check,
   ChevronLeft,
   ChevronRight,
   Download,
   FileText,
-  Loader2,
   RotateCcw,
   XCircle,
 } from "lucide-react";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { Button, ButtonLoading } from "@/components/ui/button";
+import { SectionLoading } from "@/components/ui/loading";
+import { ErrorState } from "@/components/ui/error-state";
+import { useBlobUrl } from "@/hooks/useBlobUrl";
+import { useSafeMutation } from "@/hooks/useAsyncLifecycle";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
   Dialog,
@@ -24,18 +27,14 @@ import {
 } from "@/components/ui/dialog";
 import { resolveMultiLang } from "@/components/admin/shared/MultiLangInput";
 import { enterpriseError, userName } from "@/lib/admin-enterprise";
+import { getLocalizedApiError } from "@/lib/api-error";
+import { formatBytes } from "@/lib/utils";
 import api, {
   downloadCourseHomeworkFile,
-  fetchCourseHomeworkBlobUrl,
+  fetchCourseHomeworkBlob,
 } from "@/lib/api";
 import { useLocale } from "@/lib/i18n/use-locale";
 import type { AdminHomeworkSubmissionRow } from "@/types/course-homework";
-
-function formatBytes(bytes: number) {
-  if (bytes < 1024) return `${bytes} B`;
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
-  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
-}
 
 function statusBadgeVariant(status: string) {
   if (status === "APPROVED") return "success" as const;
@@ -68,43 +67,27 @@ export function HomeworkReviewDrawer({
 
   const [reviewNote, setReviewNote] = useState(attempt?.reviewNote ?? "");
   const [autoAdvance, setAutoAdvance] = useState(true);
-  const [busy, setBusy] = useState(false);
-  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
-  const [previewLoading, setPreviewLoading] = useState(false);
-
+  type ReviewDecision = "APPROVED" | "RETURNED" | "FAILED";
+  const decisionLock = useRef(false);
+  const [activeDecision, setActiveDecision] = useState<ReviewDecision | null>(null);
+  const busy = activeDecision !== null;
   const isPdf = attempt?.mimeType === "application/pdf";
   const submissionId = submission?.id ?? null;
-
+  const filePath = `/admin/courses/${courseId}/homework/submissions/${submissionId}/file`;
+  const { load, clear, url: previewUrl, loading: previewLoading, error: previewError } = useBlobUrl();
   useEffect(() => {
     if (!submissionId || !isPdf) return;
-    let cancelled = false;
-    let objectUrl: string | null = null;
-    const timer = window.setTimeout(() => {
-      if (!cancelled) setPreviewLoading(true);
-      fetchCourseHomeworkBlobUrl(
-        `/admin/courses/${courseId}/homework/submissions/${submissionId}/file`,
-      )
-        .then((url) => {
-          if (cancelled) {
-            URL.revokeObjectURL(url);
-            return;
-          }
-          objectUrl = url;
-          setPreviewUrl(url);
-        })
-        .catch(() => {
-          if (!cancelled) setPreviewUrl(null);
-        })
-        .finally(() => {
-          if (!cancelled) setPreviewLoading(false);
-        });
-    }, 0);
-    return () => {
-      cancelled = true;
-      window.clearTimeout(timer);
-      if (objectUrl) URL.revokeObjectURL(objectUrl);
-    };
-  }, [courseId, isPdf, submissionId]);
+    void load((signal) => fetchCourseHomeworkBlob(filePath, undefined, signal));
+    return clear;
+  }, [submissionId, isPdf, filePath, load, clear]);
+  const { pending: downloading, run: handleDownload } = useSafeMutation(async () => {
+    if (!attempt) return;
+    try {
+      await downloadCourseHomeworkFile(filePath, undefined, attempt.originalName);
+    } catch (error) {
+      toast.error(enterpriseError(error, t));
+    }
+  });
 
   if (!row || !submission || !attempt) return null;
 
@@ -116,23 +99,12 @@ export function HomeworkReviewDrawer({
     timeStyle: "short",
   }).format(new Date(attempt.submittedAt));
 
-  const handleDownload = async () => {
-    try {
-      await downloadCourseHomeworkFile(
-        `/admin/courses/${courseId}/homework/submissions/${submission.id}/file`,
-        undefined,
-        attempt.originalName,
-      );
-    } catch (error) {
-      toast.error(enterpriseError(error, t));
-    }
-  };
-
   const handleDecision = async (
-    decision: "APPROVED" | "RETURNED" | "FAILED",
+    decision: ReviewDecision,
   ) => {
-    if (busy) return;
-    setBusy(true);
+    if (decisionLock.current) return;
+    decisionLock.current = true;
+    setActiveDecision(decision);
     try {
       await api.post(
         `/admin/courses/${courseId}/homework/submissions/${submission.id}/review`,
@@ -161,13 +133,16 @@ export function HomeworkReviewDrawer({
     } catch (error) {
       toast.error(enterpriseError(error, t));
     } finally {
-      setBusy(false);
+      decisionLock.current = false;
+      setActiveDecision(null);
     }
   };
 
   return (
-    <Dialog open onOpenChange={(open) => !open && !busy && onClose()}>
+    <Dialog open onOpenChange={(open) => !open && !decisionLock.current && onClose()}>
       <DialogContent
+        onEscapeKeyDown={(event) => { if (decisionLock.current) event.preventDefault(); }}
+        onPointerDownOutside={(event) => { if (decisionLock.current) event.preventDefault(); }}
         closeLabel={t.common.admin.close}
         className="admin-console-theme max-h-[92dvh] overflow-y-auto sm:max-w-4xl"
       >
@@ -233,13 +208,13 @@ export function HomeworkReviewDrawer({
                 <p className="text-xs text-muted-foreground">
                   {hw.review.attemptMeta(
                     attempt.attemptNumber,
-                    formatBytes(attempt.size),
+                    formatBytes(attempt.size, intlTag),
                     submittedText,
                   )}
                 </p>
               </div>
             </div>
-            <Button
+            <ButtonLoading loading={downloading} loadingText={t.common.loading.downloading}
               type="button"
               size="sm"
               variant="outline"
@@ -247,7 +222,7 @@ export function HomeworkReviewDrawer({
             >
               <Download aria-hidden="true" className="size-4" />
               {hw.review.downloadFile}
-            </Button>
+            </ButtonLoading>
           </div>
 
           {attempt.learnerNote ? (
@@ -264,10 +239,12 @@ export function HomeworkReviewDrawer({
           {isPdf ? (
             <div className="overflow-hidden rounded-xl border bg-muted/20">
               {previewLoading ? (
-                <div className="flex h-64 items-center justify-center gap-2 text-sm text-muted-foreground">
-                  <Loader2 className="size-4 animate-spin" />
-                  {t.common.admin.loading}
-                </div>
+                <SectionLoading variant="detail" />
+              ) : previewError ? (
+                <ErrorState
+                  message={getLocalizedApiError(previewError, t)}
+                  onRetry={() => void load((signal) => fetchCourseHomeworkBlob(filePath, undefined, signal))}
+                />
               ) : previewUrl ? (
                 <iframe
                   src={previewUrl}
@@ -324,7 +301,7 @@ export function HomeworkReviewDrawer({
                 </label>
 
                 <div className="flex flex-wrap items-center gap-2">
-                  <Button
+                  <ButtonLoading loading={activeDecision === "FAILED"} loadingText={t.common.loading.saving}
                     type="button"
                     variant="outline"
                     disabled={busy}
@@ -333,8 +310,8 @@ export function HomeworkReviewDrawer({
                   >
                     <XCircle aria-hidden="true" className="size-4" />
                     {hw.review.failButton}
-                  </Button>
-                  <Button
+                  </ButtonLoading>
+                  <ButtonLoading loading={activeDecision === "RETURNED"} loadingText={t.common.loading.saving}
                     type="button"
                     variant="outline"
                     disabled={busy}
@@ -343,8 +320,8 @@ export function HomeworkReviewDrawer({
                   >
                     <RotateCcw aria-hidden="true" className="size-4" />
                     {hw.review.returnButton}
-                  </Button>
-                  <Button
+                  </ButtonLoading>
+                  <ButtonLoading loading={activeDecision === "APPROVED"} loadingText={t.common.loading.saving}
                     type="button"
                     disabled={busy}
                     className="bg-emerald-600 text-white hover:bg-emerald-700"
@@ -352,7 +329,7 @@ export function HomeworkReviewDrawer({
                   >
                     <Check aria-hidden="true" className="size-4" />
                     {hw.review.approveButton}
-                  </Button>
+                  </ButtonLoading>
                 </div>
               </div>
             </div>

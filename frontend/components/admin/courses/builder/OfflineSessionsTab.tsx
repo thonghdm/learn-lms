@@ -1,5 +1,9 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { getLocalizedApiError } from "@/lib/api-error";
+import { toast } from "sonner";
+import { SectionLoading } from "@/components/ui/loading";
+import { usePolling } from "@/hooks/usePolling";
 import { useSession } from "next-auth/react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -33,7 +37,10 @@ export function OfflineSessionsTab({ courseId, onSaved }: { courseId: string; on
   const d = t.attendance;
   const o = t.offlineCourseAdmin;
   const url = `/admin/courses/${encodeURIComponent(courseId)}/sessions`;
-  const resource = useAdminResource<OfflineSession[]>(url);
+  const resource = useAdminResource<OfflineSession[]>(url, {
+    keepPreviousData: true,
+    preserveDataOnError: true,
+  });
   const { busy, run } = useBuilderMutation();
   const [editing, setEditing] = useState<OfflineSession | "new" | null>(null);
   const [removing, setRemoving] = useState<OfflineSession | null>(null);
@@ -53,11 +60,23 @@ export function OfflineSessionsTab({ courseId, onSaved }: { courseId: string; on
   } | null>(null);
   const [closing, setClosing] = useState<OfflineSession | null>(null);
   const selected = resource.data?.find((s) => s.id === modal?.id);
+  const [acting, setActing] = useState<{
+    sessionId: string;
+    action: "start-checkin" | "start-checkout" | "close";
+  } | null>(null);
   const reload = resource.reload;
+  const backgroundError = resource.backgroundError;
+  const lastBgErrorRef = useRef<unknown>(null);
   useEffect(() => {
-    const timer = setInterval(reload, 30000);
-    return () => clearInterval(timer);
-  }, [reload]);
+    if (!backgroundError) {
+      lastBgErrorRef.current = null;
+      return;
+    }
+    if (lastBgErrorRef.current === backgroundError) return;
+    lastBgErrorRef.current = backgroundError;
+    toast.error(getLocalizedApiError(backgroundError, t));
+  }, [backgroundError, t]);
+  usePolling(reload, 30_000);
   const visible = resource.data?.filter(
     (s) =>
       (status === "ALL" || s.status === status) &&
@@ -76,7 +95,15 @@ export function OfflineSessionsTab({ courseId, onSaved }: { courseId: string; on
     s: OfflineSession,
     action: "start-checkin" | "start-checkout" | "close",
   ) => {
-    if (!(await run(() => api.post(`${url}/${s.id}/${action}`)))) return false;
+    const saved = await run(async () => {
+      setActing({ sessionId: s.id, action });
+      try {
+        return await api.post(`${url}/${s.id}/${action}`);
+      } finally {
+        setActing(null);
+      }
+    });
+    if (!saved) return false;
     reload();
     if (action === "start-checkin") setModal({ id: s.id, kind: "qr" });
     return true;
@@ -138,7 +165,7 @@ export function OfflineSessionsTab({ courseId, onSaved }: { courseId: string; on
           ]}
         />
       </div>
-      {!resource.loading && !resource.error && resource.data?.length === 0 ? (
+      {!resource.isInitialLoading && !resource.error && resource.data?.length === 0 ? (
         <div className="rounded-xl border border-dashed bg-muted/20 px-5 py-12 text-center">
           <h3 className="font-semibold">{o.emptySessions}</h3>
           <p className="mx-auto mt-2 max-w-md text-sm leading-6 text-muted-foreground">
@@ -152,7 +179,9 @@ export function OfflineSessionsTab({ courseId, onSaved }: { courseId: string; on
         </div>
       ) : null}
       <TeamState
-        {...resource}
+        loading={resource.isInitialLoading}
+        error={resource.error}
+        skeleton={<SectionLoading variant="list" />}
         empty={Boolean(resource.data?.length && visible?.length === 0)}
         retry={resource.reload}
       >
@@ -172,6 +201,7 @@ export function OfflineSessionsTab({ courseId, onSaved }: { courseId: string; on
               isDropTarget={isDropTarget}
               permissions={permissions}
               busy={busy}
+              busyAction={acting?.sessionId === s.id ? acting.action : null}
               onEdit={() => setEditing(s)}
               onAssign={() => setAssigning(s)}
               onRemove={() => setRemoving(s)}
@@ -187,6 +217,7 @@ export function OfflineSessionsTab({ courseId, onSaved }: { courseId: string; on
         <AttendanceDialog
           title={editing === "new" ? d.create : d.edit}
           description={o.sessionIntro}
+          busy={busy}
           className="sm:max-w-xl"
           onClose={() => {
             if (!busy) setEditing(null);

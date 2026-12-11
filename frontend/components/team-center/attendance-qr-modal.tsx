@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import qrcode from "qrcode-generator";
+import { usePolling } from "@/hooks/usePolling";
 import { useAdminResource } from "@/hooks/useAdminResource";
 import { useLocale } from "@/lib/i18n/use-locale";
 import { attendancePath } from "@/lib/attendance";
@@ -19,29 +20,39 @@ export function AttendanceQrModal({
 }) {
   const { t } = useLocale();
   const d = t.attendance;
-  const resource = useAdminResource<AttendanceQr>(`${basePath}/qr`);
-  const [now, setNow] = useState<number | null>(null);
+  const resource = useAdminResource<AttendanceQr>(`${basePath}/qr`, {
+    keepPreviousData: true,
+    preserveDataOnError: true,
+  });
+  const [clock, setClock] = useState<{
+    serverNow: string;
+    value: number;
+  } | null>(null);
+  const now =
+    clock?.serverNow === session.serverNow
+      ? clock.value
+      : Date.parse(session.serverNow);
   const serverTimeBase = useRef(0);
   const monotonicTimeBase = useRef(0);
-  const expired = now !== null && now > new Date(session.endsAt).getTime();
+  const expired = now > new Date(session.endsAt).getTime();
   const reload = resource.reload;
   useEffect(() => {
     serverTimeBase.current = new Date(session.serverNow).getTime();
     monotonicTimeBase.current = performance.now();
-    const update = () =>
-      setNow(
-        serverTimeBase.current +
-          (performance.now() - monotonicTimeBase.current),
-      );
-    update();
-    const timer = setInterval(update, 1000);
-    return () => clearInterval(timer);
   }, [session.serverNow]);
-  useEffect(() => {
-    if (expired) return;
-    const timer = setInterval(reload, 45000);
-    return () => clearInterval(timer);
-  }, [expired, reload]);
+  usePolling(
+    () => {
+      setClock({
+        serverNow: session.serverNow,
+        value:
+          serverTimeBase.current +
+          (performance.now() - monotonicTimeBase.current),
+      });
+    },
+    1_000,
+    { enabled: !expired },
+  );
+  usePolling(reload, 45_000, { enabled: !expired, refetchOnFocus: true });
   useEffect(() => {
     if (expired) reload();
   }, [expired, reload]);
@@ -68,25 +79,30 @@ export function AttendanceQrModal({
           {d.expiredQr}
         </p>
       ) : (
-        <TeamState {...resource} retry={reload}>
-        {qr && resource.data ? (
-          <div className="space-y-4 text-center">
-            <p>{resource.data.phase === "IN" ? d.submitIn : d.submitOut}</p>
-            <div className="mx-auto max-w-sm rounded-lg bg-white p-4">
-              {/* A locally generated QR data URL must retain its exact pixels. */}
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                src={qr.createDataURL(6, 4)}
-                alt={d.showQr}
-                className="mx-auto w-full"
-              />
+        <TeamState
+          loading={resource.isInitialLoading}
+          error={resource.error}
+          backgroundError={resource.backgroundError}
+          retry={reload}
+        >
+          {qr && resource.data ? (
+            <div className="space-y-4 text-center">
+              <p>{resource.data.phase === "IN" ? d.submitIn : d.submitOut}</p>
+              <div className="mx-auto max-w-sm rounded-lg bg-white p-4">
+                {/* A locally generated QR data URL must retain its exact pixels. */}
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={qr.createDataURL(6, 4)}
+                  alt={d.showQr}
+                  className="mx-auto w-full"
+                />
+              </div>
+              <p className="text-sm text-muted-foreground">{d.qrHint}</p>
+              <p className="tabular-nums">
+                {d.expires}: {seconds ?? t.teamCenter.unknown}
+              </p>
             </div>
-            <p className="text-sm text-muted-foreground">{d.qrHint}</p>
-            <p className="tabular-nums">
-              {d.expires}: {seconds ?? t.teamCenter.unknown}
-            </p>
-          </div>
-        ) : null}
+          ) : null}
         </TeamState>
       )}
     </AttendanceDialog>

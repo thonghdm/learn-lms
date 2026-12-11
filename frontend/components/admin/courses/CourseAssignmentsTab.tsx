@@ -93,7 +93,9 @@ export function CourseAssignmentsTab({ mode }: { mode: "course" | "program" }) {
             </div>
           </div>
           <EnterpriseState
-            loading={resource.loading && !resource.data}
+            loading={resource.loading}
+        isRefreshing={resource.isRefreshing}
+        columns={6}
             error={resource.error}
             empty={resource.data?.items.length === 0}
             retry={resource.reload}
@@ -202,6 +204,7 @@ export function CourseAssignmentsTab({ mode }: { mode: "course" | "program" }) {
                   </Table>
                 </div>
                 <EnterprisePagination
+                  disabled={resource.loading}
                   pagination={resource.data.pagination}
                   onPage={list.setPage}
                   onSize={list.setPageSize}

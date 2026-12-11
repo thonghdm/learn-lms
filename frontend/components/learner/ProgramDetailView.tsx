@@ -1,8 +1,13 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useState } from 'react';
+import { ButtonLoading, InlineLoading } from '@/components/ui/loading';
+import { useAsyncResource } from '@/hooks/useAsyncResource';
+import { useSafeMutation } from '@/hooks/useAsyncLifecycle';
+import { getLocalizedApiError } from '@/lib/api-error';
 import Link from 'next/link';
 import { useSession } from 'next-auth/react';
+import { toast } from 'sonner';
 import {
   ArrowLeft,
   ArrowRight,
@@ -22,13 +27,11 @@ import { SafeRichText } from '@/components/ui/safe-rich-text';
 import { LoadingRegion, Skeleton } from '@/components/ui/skeleton';
 import { CourseCover } from '@/components/courses/course-cover';
 import { MainNav } from '@/components/layout/main-nav';
-import { Footer } from '@/components/layout/footer';
 import { LearningCenterShell } from '@/components/learner/LearningCenterShell';
 import { enrollInLearnerProgram, fetchLearnerProgramDetail } from '@/lib/api';
 import { stripHtmlToText } from '@/lib/html-text';
 import { useLocale } from '@/lib/i18n/use-locale';
 import { cn } from '@/lib/utils';
-import type { LearnerProgramDetail } from '@/types/learner-dashboard';
 
 export function ProgramDetailView({ programId }: { programId: string }) {
   const { status: sessionStatus } = useSession();
@@ -36,42 +39,26 @@ export function ProgramDetailView({ programId }: { programId: string }) {
   const d = t.learningCenter;
   const c = d.catalog;
 
-  const [program, setProgram] = useState<LearnerProgramDetail | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(false);
-  const [enrolling, setEnrolling] = useState(false);
+  const { data: program, loading, isRefreshing, backgroundError, reload, error } = useAsyncResource(
+    (signal) => fetchLearnerProgramDetail(programId, signal),
+    [programId, sessionStatus],
+    { enabled: sessionStatus !== 'loading', preserveDataOnError: true },
+  );
   const [notice, setNotice] = useState<'ENROLLED' | 'PENDING' | null>(null);
+  const needsCourseApprovalOrAssignment = program?.courses.some((course) =>
+    !course.enrolled && (course.enrollmentMode === 'APPROVAL_REQUIRED' || course.enrollmentMode === 'ASSIGNED_ONLY'),
+  );
+  const canApplyCourseRegistration = program?.courses.some((course) =>
+    !course.enrolled && course.enrollmentMode !== 'ASSIGNED_ONLY',
+  );
 
-  const load = useCallback(async () => {
-    setLoading(true);
-    setError(false);
-    try {
-      setProgram(await fetchLearnerProgramDetail(programId));
-    } catch {
-      setError(true);
-    } finally {
-      setLoading(false);
-    }
-  }, [programId]);
+  const { pending: enrolling, run: enroll } = useSafeMutation(async () => {
+    const result = await enrollInLearnerProgram(programId);
+    setNotice(result.status);
+    reload();
+  });
 
-  useEffect(() => {
-    if (sessionStatus === 'loading') return;
-    const timer = window.setTimeout(() => void load(), 0);
-    return () => window.clearTimeout(timer);
-  }, [load, sessionStatus]);
-
-  const handleEnroll = async () => {
-    setEnrolling(true);
-    try {
-      const result = await enrollInLearnerProgram(programId);
-      setNotice(result.status);
-      await load();
-    } finally {
-      setEnrolling(false);
-    }
-  };
-
-  const body = loading ? (
+  const body = sessionStatus === 'loading' || (loading && !program) ? (
     <main className='container-page flex-1 space-y-6 py-8'>
       <LoadingRegion label={d.common.loading}>
         <Skeleton className='h-56 rounded-2xl' />
@@ -80,11 +67,15 @@ export function ProgramDetailView({ programId }: { programId: string }) {
     </main>
   ) : error || !program ? (
     <main className='container-page flex-1 py-10'>
-      <ErrorState title={c.programBadge} message={c.loadError} onRetry={load} retryLabel={d.common.retry} />
+      <ErrorState title={c.programBadge} message={c.loadError} onRetry={reload} retryLabel={d.common.retry} />
     </main>
   ) : (
-    <main id='main-content' className='flex-1'>
+    <main aria-busy={isRefreshing} id='main-content' className='flex-1'>
       <div className='container-page space-y-6 py-7 sm:py-8'>
+        <InlineLoading active={isRefreshing} />
+        {backgroundError ? (
+          <ErrorState message={getLocalizedApiError(backgroundError, t)} onRetry={reload} />
+        ) : null}
         <Link
           href={sessionStatus === 'authenticated' ? '/dashboard/courses' : '/courses'}
           className='inline-flex items-center gap-1.5 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground'
@@ -110,7 +101,7 @@ export function ProgramDetailView({ programId }: { programId: string }) {
                 </Badge>
                 {program.code ? <Badge variant='outline'>{program.code}</Badge> : null}
                 {program.staged ? <Badge variant='secondary'>{c.stagedBadge}</Badge> : null}
-                {program.enrollmentMode === 'APPROVAL_REQUIRED' && !program.enrolled ? (
+                {program.enrollmentMode === 'APPROVAL_REQUIRED' && program.requestStatus !== 'APPROVED' && !program.enrolled ? (
                   <Badge variant='warning'>{c.approvalRequiredBadge}</Badge>
                 ) : program.enrollmentMode === 'ASSIGNED_ONLY' && !program.enrolled ? (
                   <Badge variant='outline'>{c.assignedOnlyBadge}</Badge>
@@ -163,10 +154,14 @@ export function ProgramDetailView({ programId }: { programId: string }) {
                 ) : null}
               </div>
 
-              {notice === 'ENROLLED' ? (
+              {notice === 'ENROLLED' && program.enrolled ? (
                 <p className='inline-flex items-center gap-1.5 text-sm font-medium text-success'>
                   <CheckCircle2 aria-hidden='true' className='size-4' />
                   {c.enrollSuccess}
+                </p>
+              ) : (notice === 'ENROLLED' || program.requestStatus === 'APPROVED') && needsCourseApprovalOrAssignment ? (
+                <p className='text-sm text-muted-foreground' role='status'>
+                  {c.programCoursePolicyNotice}
                 </p>
               ) : notice === 'PENDING' ? (
                 <p className='inline-flex items-center gap-1.5 text-sm font-medium text-warning'>
@@ -187,7 +182,7 @@ export function ProgramDetailView({ programId }: { programId: string }) {
                       <Link href='/auth/signin'>{c.signInToEnroll}</Link>
                     </Button>
                   )
-                ) : program.enrolled ? null : program.enrollmentMode === 'ASSIGNED_ONLY' ? (
+                ) : program.enrolled || (program.requestStatus === 'APPROVED' && !canApplyCourseRegistration) ? null : program.enrollmentMode === 'ASSIGNED_ONLY' ? (
                   <p className='inline-flex items-center gap-1.5 text-sm text-muted-foreground'>
                     <Lock aria-hidden='true' className='size-4' />
                     {c.assignedOnlyNotice}
@@ -197,14 +192,13 @@ export function ProgramDetailView({ programId }: { programId: string }) {
                     {c.pendingApprovalBadge}
                   </Button>
                 ) : (
-                  <Button type='button' disabled={enrolling} onClick={handleEnroll}>
-                    {enrolling
-                      ? c.enrolling
-                      : program.enrollmentMode === 'APPROVAL_REQUIRED'
+                  <ButtonLoading type='button' disabled={isRefreshing} loading={enrolling} loadingText={c.enrolling}
+                    onClick={() => void enroll().catch((error) => toast.error(getLocalizedApiError(error, t, { fallback: t.courseDetail.enrollError })))}>
+                    {program.enrollmentMode === 'APPROVAL_REQUIRED' && program.requestStatus !== 'APPROVED'
                         ? c.requestEnroll
                         : c.enrollProgram}
                     <ArrowRight aria-hidden='true' className='size-4' />
-                  </Button>
+                  </ButtonLoading>
                 )}
               </div>
             </div>
@@ -278,6 +272,11 @@ export function ProgramDetailView({ programId }: { programId: string }) {
                         <Badge variant={course.isRequired ? 'secondary' : 'outline'}>
                           {course.isRequired ? c.requiredCourse : c.electiveCourse}
                         </Badge>
+                        {!course.enrolled && course.enrollmentMode === 'APPROVAL_REQUIRED' ? (
+                          <Badge variant='warning'>{c.approvalRequiredBadge}</Badge>
+                        ) : !course.enrolled && course.enrollmentMode === 'ASSIGNED_ONLY' ? (
+                          <Badge variant='outline'>{c.assignedOnlyBadge}</Badge>
+                        ) : null}
                         {locked ? (
                           <Badge variant='outline' className='gap-1 border-warning/40 text-warning'>
                             <Lock aria-hidden='true' className='size-3' />
@@ -366,10 +365,9 @@ export function ProgramDetailView({ programId }: { programId: string }) {
   }
 
   return (
-    <div className='flex min-h-screen flex-col bg-background'>
+    <div className='flex flex-1 flex-col bg-background'>
       <MainNav />
       {body}
-      <Footer />
     </div>
   );
 }

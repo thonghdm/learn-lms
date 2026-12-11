@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useRef, useMemo, useState } from "react";
 import {
   Calendar,
   Check,
@@ -13,7 +13,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { Button, ButtonLoading } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { CourseStatusBadge } from "@/components/admin/courses/CourseStatusBadge";
 import {
@@ -94,6 +94,7 @@ export function AssessmentAssignmentsTab({
     useState<AssignmentAudienceSelection>(EMPTY_TARGETS);
   const [dueAt, setDueAt] = useState("");
   const [note, setNote] = useState("");
+  const busyLock = useRef(false);
   const [busy, setBusy] = useState(false);
   const [pickerVersion, setPickerVersion] = useState(0);
   const [deleting, setDeleting] = useState<AssessmentAssignment | null>(null);
@@ -162,7 +163,7 @@ export function AssessmentAssignmentsTab({
   };
 
   const selectAssessment = (id: string) => {
-    if (id === activeId) return;
+    if (busyLock.current || id === activeId) return;
     setPickedId(id);
     resetForm();
   };
@@ -188,6 +189,8 @@ export function AssessmentAssignmentsTab({
       note: note.trim() || null,
     };
 
+    if (busyLock.current) return;
+    busyLock.current = true;
     setBusy(true);
     try {
       await api.post(`/admin/assessments/${activeId}/assignments`, payload);
@@ -198,6 +201,7 @@ export function AssessmentAssignmentsTab({
     } catch (error) {
       toast.error(enterpriseError(error, t));
     } finally {
+      busyLock.current = false;
       setBusy(false);
     }
   };
@@ -209,6 +213,7 @@ export function AssessmentAssignmentsTab({
       <p className="text-sm text-muted-foreground">{a.selectAssessmentHint}</p>
 
       <EnterpriseState
+        skeletonVariant="detail"
         loading={assessmentsResource.loading && !assessmentsResource.data}
         error={assessmentsResource.error}
         retry={assessmentsResource.reload}
@@ -233,6 +238,7 @@ export function AssessmentAssignmentsTab({
                   <div className="grid grid-cols-2 rounded-lg border bg-muted/40 p-0.5 text-xs">
                     <button
                       type="button"
+                      disabled={busy}
                       onClick={() => setScope("restricted")}
                       className={`rounded-md px-2 py-1 font-medium transition-colors ${
                         effectiveScope === "restricted"
@@ -244,6 +250,7 @@ export function AssessmentAssignmentsTab({
                     </button>
                     <button
                       type="button"
+                      disabled={busy}
                       onClick={() => setScope("all")}
                       className={`rounded-md px-2 py-1 font-medium transition-colors ${
                         effectiveScope === "all"
@@ -263,6 +270,7 @@ export function AssessmentAssignmentsTab({
                   />
                   <Input
                     type="search"
+                    disabled={busy}
                     className="h-9 pl-8 text-sm"
                     aria-label={a.searchAssessments}
                     placeholder={a.searchAssessments}
@@ -280,6 +288,7 @@ export function AssessmentAssignmentsTab({
                       <button
                         key={item.id}
                         type="button"
+                        disabled={busy}
                         onClick={() => selectAssessment(item.id)}
                         className={`flex w-full items-start gap-2.5 px-3.5 py-2.5 text-left transition-colors ${
                           selected
@@ -332,6 +341,7 @@ export function AssessmentAssignmentsTab({
               {activeAssessment ? (
                 <div className="rounded-xl border bg-card">
                   <form onSubmit={handleSubmit}>
+                    <fieldset disabled={busy} className="contents">
                     <div className="flex flex-wrap items-center justify-between gap-3 border-b p-5">
                       <div className="min-w-0 flex-1 space-y-1">
                         <div className="flex flex-wrap items-center gap-2">
@@ -361,17 +371,21 @@ export function AssessmentAssignmentsTab({
                             {studioCopy.actions.clear}
                           </Button>
                         ) : null}
-                        <Button type="submit" disabled={!canSubmit}>
+                        <ButtonLoading
+                          type="submit"
+                          disabled={!canSubmit}
+                          loading={busy}
+                          loadingText={t.common.admin.saving}
+                        >
                           <Check aria-hidden="true" className="size-4" />
-                          {busy
-                            ? t.common.admin.saving
-                            : a.submitWithCount(recipients)}
-                        </Button>
+                          {a.submitWithCount(recipients)}
+                        </ButtonLoading>
                       </div>
                     </div>
 
                     <div className="space-y-5 p-5">
                       <EnterpriseState
+                        skeletonVariant="form"
                         loading={optionsResource.loading}
                         error={optionsResource.error}
                         retry={optionsResource.reload}
@@ -476,6 +490,7 @@ export function AssessmentAssignmentsTab({
                         </div>
                       </div>
                     </div>
+                    </fieldset>
                   </form>
 
                   <div className="space-y-3 border-t p-5">
@@ -486,6 +501,7 @@ export function AssessmentAssignmentsTab({
                     </div>
 
                     <EnterpriseState
+                      skeletonVariant="list"
                       loading={assignmentsResource.loading && !assignmentsResource.data}
                       error={assignmentsResource.error}
                       retry={assignmentsResource.reload}

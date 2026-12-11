@@ -1,5 +1,6 @@
 "use client";
 
+import { ButtonLoading } from "@/components/ui/loading";
 import Link from "next/link";
 import {
   ArrowLeft,
@@ -20,7 +21,6 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
-import { Spinner } from "@/components/ui/spinner";
 import { useLocale } from "@/lib/i18n/use-locale";
 import { cn } from "@/lib/utils";
 import type { LearnerAssessmentDetail } from "@/types/learner-dashboard";
@@ -99,21 +99,19 @@ export function AttemptHistoryList({
                       timeStyle: "short",
                     }).format(new Date(attempt.submittedAt))}
                   </span>
-                  <Button
+                  <ButtonLoading
                     type="button"
                     size="sm"
                     variant={isActive ? "secondary" : "outline"}
+                    loading={isLoading}
+                    preserveWidth
                     disabled={Boolean(loadingAttemptId)}
                     onClick={() => onReviewAttempt(attempt.id)}
                     className="h-7 gap-1.5 rounded-lg px-2.5 text-xs"
                   >
-                    {isLoading ? (
-                      <Spinner className="size-3" />
-                    ) : (
-                      <Eye aria-hidden="true" className="size-3.5" />
-                    )}
+                    <Eye aria-hidden="true" className="size-3.5" />
                     {ex.reviewAttempt}
-                  </Button>
+                  </ButtonLoading>
                 </div>
               </div>
             );
@@ -130,6 +128,7 @@ interface AssessmentLobbyProps {
   referenceNowMs: number;
   loadingAttemptId: string | null;
   submittingExpiredDraft: boolean;
+  starting: boolean;
   onStartExam: () => void;
   onResumeDraft: () => void;
   onSubmitExpiredDraft: () => void;
@@ -143,6 +142,7 @@ export function AssessmentLobby({
   referenceNowMs,
   loadingAttemptId,
   submittingExpiredDraft,
+  starting,
   onStartExam,
   onResumeDraft,
   onSubmitExpiredDraft,
@@ -175,14 +175,16 @@ export function AssessmentLobby({
       ).length
     : 0;
 
-  const draftDeadline = existingDraft
-    ? computeEffectiveDeadlineMs(
+  const draftDeadline = detail.session
+    ? { deadlineMs: Date.parse(detail.session.expiresAt) }
+    : existingDraft
+      ? computeEffectiveDeadlineMs(
         existingDraft.startedAt,
         detail.timeLimitMinutes,
         detail.dueAt,
         alreadyPassed,
       )
-    : { deadlineMs: null, cappedByDueAt: false };
+      : { deadlineMs: null };
 
   const draftRemainingSec =
     draftDeadline.deadlineMs !== null
@@ -413,7 +415,7 @@ export function AssessmentLobby({
                 </p>
               ) : null}
             </div>
-          ) : detail.questions.length === 0 ? (
+          ) : detail.questionCount === 0 ? (
             <div className="rounded-xl border border-dashed px-4 py-8 text-center text-sm text-muted-foreground">
               {a.noQuestions}
             </div>
@@ -435,7 +437,7 @@ export function AssessmentLobby({
                   </h3>
                   <p className="text-xs leading-relaxed text-muted-foreground">
                     {isDraftExpired
-                      ? ex.resumeExpiredDesc
+                      ? detail.session ? ex.timedSessionExpired : ex.resumeExpiredDesc
                       : ex.resumeBannerDesc(
                           draftAnsweredCount,
                           detail.questions.length,
@@ -450,16 +452,16 @@ export function AssessmentLobby({
               </div>
 
               <div className="flex flex-wrap items-center gap-2.5">
-                {isDraftExpired ? (
-                  <Button
+                {isDraftExpired ? !detail.session && (
+                  <ButtonLoading
                     type="button"
-                    disabled={submittingExpiredDraft}
+                    loading={submittingExpiredDraft}
+                    preserveWidth
                     onClick={onSubmitExpiredDraft}
                     className="rounded-xl"
                   >
-                    {submittingExpiredDraft ? <Spinner /> : null}
                     {ex.submitExpiredDraft}
-                  </Button>
+                  </ButtonLoading>
                 ) : (
                   <Button
                     type="button"
@@ -487,15 +489,15 @@ export function AssessmentLobby({
               <span className="text-xs font-medium text-muted-foreground">
                 {ex.attemptNumber(detail.attempts.length + 1)}
               </span>
-              <Button
+              <ButtonLoading
                 type="button"
                 size="lg"
-                onClick={onStartExam}
+                loading={starting} preserveWidth onClick={onStartExam}
                 className="w-full rounded-xl font-semibold sm:w-auto sm:px-7"
               >
                 <Play aria-hidden="true" className="size-4" />
                 {ex.startExam}
-              </Button>
+              </ButtonLoading>
             </div>
           )}
         </CardContent>

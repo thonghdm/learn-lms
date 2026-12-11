@@ -7,7 +7,9 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { ConfirmActionDialog } from '@/components/admin/shared/ConfirmActionDialog';
 import { useAdminResource } from '@/hooks/useAdminResource';
 import { useLocale } from '@/lib/i18n/use-locale';
-import { enterpriseError } from '@/lib/admin-enterprise';
+import { classifyApiError, getLocalizedApiError } from '@/lib/api-error';
+import { useSafeMutation } from '@/hooks/useAsyncLifecycle';
+import { LoadingOverlay } from '@/components/ui/loading';
 import api from '@/lib/api';
 import type { EnterpriseUser } from '@/types/admin-org-rbac';
 
@@ -20,16 +22,24 @@ export function TransferAdminCard({ target }: { target: EnterpriseUser }) {
     session?.user.id ? `/admin/users/${session.user.id}` : null,
   );
   const [step, setStep] = useState(0);
+  const [ambiguousError, setAmbiguousError] = useState('');
+  const { pending, run: transfer } = useSafeMutation(async () => {
+    await api.post(`/admin/users/${target.id}/transfer-admin`);
+    toast.success(d.transferred);
+    await signOut({ callbackUrl: '/auth/signin' });
+  }, { keepPendingOnSuccess: true });
   const admin = actor.data?.role === 'admin' || actor.data?.roles.some(role => role.isSystemAdmin);
   if (!admin || !target.active || target.id === session?.user.id) return null;
   return (
     <Card className='border-rose-200'>
+      <LoadingOverlay open={pending} scope='fullscreen' blocking label={t.common.loading.confirming} className='z-[60]' />
       <CardHeader>
         <CardTitle className='text-rose-700'>{d.danger}</CardTitle>
       </CardHeader>
       <CardContent className='space-y-4'>
         <p className='text-sm text-muted-foreground'>{d.transferHint}</p>
-        <Button type='button' variant='destructive' onClick={() => setStep(1)}>
+        {ambiguousError ? <p role='alert' className='text-sm text-destructive'>{ambiguousError}</p> : null}
+        <Button type='button' variant='destructive' disabled={pending} onClick={() => { setAmbiguousError(''); setStep(1); }}>
           {d.transfer}
         </Button>
       </CardContent>
@@ -47,7 +57,7 @@ export function TransferAdminCard({ target }: { target: EnterpriseUser }) {
       />
       <ConfirmActionDialog
         open={step === 2}
-        onOpenChange={open => !open && setStep(0)}
+        onOpenChange={open => !open && !pending && setStep(0)}
         title={d.transferSecond}
         description={d.transferFinalHint}
         confirmLabel={c.confirm}
@@ -55,11 +65,14 @@ export function TransferAdminCard({ target }: { target: EnterpriseUser }) {
         destructive
         onConfirm={async () => {
           try {
-            await api.post(`/admin/users/${target.id}/transfer-admin`);
-            toast.success(d.transferred);
-            await signOut({ callbackUrl: '/auth/signin' });
+            await transfer();
           } catch (cause) {
-            toast.error(enterpriseError(cause, t));
+            const message = getLocalizedApiError(cause, t, { isCriticalNonIdempotent: true });
+            toast.error(message);
+            if (classifyApiError(cause).isUncertainOutcome) {
+              setAmbiguousError(message);
+              return;
+            }
             throw cause;
           }
         }}

@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useSession } from 'next-auth/react';
 import {
@@ -20,17 +20,20 @@ import { ErrorState } from '@/components/ui/error-state';
 import { Input } from '@/components/ui/input';
 import { PaginationBar } from '@/components/ui/pagination-bar';
 import { SelectField } from '@/components/ui/select-field';
-import { LoadingRegion, Skeleton } from '@/components/ui/skeleton';
+import { CardSkeleton, InlineLoading } from '@/components/ui/loading';
+import { useAsyncResource } from '@/hooks/useAsyncResource';
+import { useDebouncedValue } from '@/hooks/useDebouncedValue';
+import { getLocalizedApiError } from '@/lib/api-error';
 import { CourseCover } from '@/components/courses/course-cover';
 import { MainNav } from '@/components/layout/main-nav';
-import { Footer } from '@/components/layout/footer';
 import { LearningCenterShell } from '@/components/learner/LearningCenterShell';
 import { resolveMultiLang } from '@/components/admin/shared/MultiLangInput';
 import { fetchLearnerCatalog } from '@/lib/api';
 import { stripHtmlToText } from '@/lib/html-text';
 import { useLocale } from '@/lib/i18n/use-locale';
 import { cn } from '@/lib/utils';
-import type { LearnerCatalogResponse } from '@/types/learner-dashboard';
+import styles from './registration-center.module.css';
+import themeStyles from './registration-center-theme.module.css';
 
 type TypeFilter = 'all' | 'program' | 'course';
 type EnrollmentFilter = 'all' | 'available' | 'enrolled';
@@ -43,12 +46,9 @@ export function RegistrationCenterView() {
   const d = t.learningCenter;
   const c = d.catalog;
 
-  const [data, setData] = useState<LearnerCatalogResponse | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(false);
-
   const [query, setQuery] = useState('');
-  const [debouncedQuery, setDebouncedQuery] = useState('');
+  const delayedQuery = useDebouncedValue(query.trim(), 220);
+  const debouncedQuery = query.trim() ? delayedQuery : '';
   const [typeFilter, setTypeFilter] = useState<TypeFilter>('all');
   const [enrollmentFilter, setEnrollmentFilter] = useState<EnrollmentFilter>('all');
   const [sortBy, setSortBy] = useState<SortKey>('display_order');
@@ -56,38 +56,18 @@ export function RegistrationCenterView() {
   const [pageSize, setPageSize] = useState<number>(12);
   const [page, setPage] = useState(1);
 
-  useEffect(() => {
-    const timer = window.setTimeout(() => {
-      setDebouncedQuery(query.trim());
-    }, 220);
-    return () => window.clearTimeout(timer);
-  }, [query]);
-
-  const loadCatalog = useCallback(async () => {
-    setLoading(true);
-    setError(false);
-    try {
-      const response = await fetchLearnerCatalog({
-        type: typeFilter,
-        enrollment: sessionStatus === 'authenticated' ? enrollmentFilter : 'all',
-        q: debouncedQuery || undefined,
-        sort: sortBy,
-        page,
-        pageSize,
-      });
-      setData(response);
-    } catch {
-      setError(true);
-    } finally {
-      setLoading(false);
-    }
-  }, [typeFilter, enrollmentFilter, sessionStatus, debouncedQuery, sortBy, page, pageSize]);
-
-  useEffect(() => {
-    if (sessionStatus === 'loading') return;
-    const timer = window.setTimeout(() => void loadCatalog(), 0);
-    return () => window.clearTimeout(timer);
-  }, [loadCatalog, sessionStatus]);
+  const { data, error, loading, isRefreshing, reload } = useAsyncResource(
+    (signal) => fetchLearnerCatalog({
+      type: typeFilter,
+      enrollment: sessionStatus === 'authenticated' ? enrollmentFilter : 'all',
+      sort: sortBy,
+      q: debouncedQuery || undefined,
+      page,
+      pageSize,
+    }, signal),
+    [typeFilter, enrollmentFilter, sessionStatus, sortBy, debouncedQuery, page, pageSize],
+    { enabled: sessionStatus !== 'loading', keepPreviousData: true },
+  );
 
   const items = data?.items ?? [];
   const pagination = data?.pagination ?? { page: 1, pageSize, total: 0, totalPages: 1 };
@@ -111,7 +91,6 @@ export function RegistrationCenterView() {
 
   const resetFilters = () => {
     setQuery('');
-    setDebouncedQuery('');
     setTypeFilter('all');
     setEnrollmentFilter('all');
     setPage(1);
@@ -121,7 +100,7 @@ export function RegistrationCenterView() {
     Boolean(debouncedQuery) || typeFilter !== 'all' || enrollmentFilter !== 'all';
 
   const content = (
-    <main id='main-content' className='flex-1'>
+    <main aria-busy={loading} id='main-content' className={cn('flex-1 bg-background', themeStyles.theme, styles.catalog)}>
       <div className='container-page space-y-6 py-7 sm:py-8'>
         {/* Header */}
         <header className='space-y-1'>
@@ -149,22 +128,23 @@ export function RegistrationCenterView() {
               />
             </div>
 
-            <div className='no-scrollbar flex items-center gap-1.5 overflow-x-auto pb-0.5 sm:pb-0' role='group' aria-label={c.title}>
+            <div className={cn('no-scrollbar flex items-center gap-1.5 overflow-x-auto px-1 py-1', styles.filterRail)} role='group' aria-label={c.title}>
               {typeTabs.map((tab) => {
                 const active = typeFilter === tab.value;
                 return (
                   <button
                     key={tab.value}
                     type='button'
+                    aria-pressed={active}
                     onClick={() => {
                       setTypeFilter(tab.value);
                       setPage(1);
                     }}
                     className={cn(
-                      'inline-flex shrink-0 items-center gap-1.5 rounded-lg border px-3 py-1.5 text-sm font-medium whitespace-nowrap transition-all',
+                      'inline-flex shrink-0 items-center gap-1.5 rounded-lg border px-3 py-1.5 text-sm font-medium whitespace-nowrap',
                       active
-                        ? 'border-primary bg-primary text-primary-foreground shadow-xs'
-                        : 'border-border bg-card text-muted-foreground hover:bg-muted hover:text-foreground',
+                        ? cn('border-primary bg-primary text-primary-foreground shadow-xs', styles.activeFilter)
+                        : 'border-border bg-card text-muted-foreground',
                     )}
                   >
                     <span>{tab.label}</span>
@@ -172,7 +152,7 @@ export function RegistrationCenterView() {
                       className={cn(
                         'rounded-full px-1.5 py-0.5 text-[11px] font-semibold leading-none tabular-nums',
                         active
-                          ? 'bg-primary-foreground/20 text-primary-foreground'
+                          ? 'bg-primary-foreground/10 text-primary-foreground'
                           : 'bg-muted text-muted-foreground',
                       )}
                     >
@@ -184,7 +164,7 @@ export function RegistrationCenterView() {
             </div>
 
             {sessionStatus === 'authenticated' ? (
-              <div className='no-scrollbar flex w-fit max-w-full items-center gap-1 overflow-x-auto rounded-lg border bg-card p-0.5'>
+              <div className={cn('no-scrollbar flex w-fit max-w-full items-center gap-1 overflow-x-auto rounded-lg border bg-card p-1', styles.filterRail)}>
                 {(
                   [
                     { value: 'all' as const, label: c.all },
@@ -195,15 +175,16 @@ export function RegistrationCenterView() {
                   <button
                     key={opt.value}
                     type='button'
+                    aria-pressed={enrollmentFilter === opt.value}
                     onClick={() => {
                       setEnrollmentFilter(opt.value);
                       setPage(1);
                     }}
                     className={cn(
-                      'shrink-0 rounded-md px-2.5 py-1 text-xs font-medium whitespace-nowrap transition-colors',
+                      'shrink-0 rounded-md px-2.5 py-1 text-xs font-medium whitespace-nowrap',
                       enrollmentFilter === opt.value
                         ? 'bg-accent text-accent-foreground'
-                        : 'text-muted-foreground hover:text-foreground',
+                        : 'text-muted-foreground',
                     )}
                   >
                     {opt.label}
@@ -217,6 +198,7 @@ export function RegistrationCenterView() {
             <SelectField
               size='sm'
               className='flex-1 sm:w-44 sm:flex-none'
+              contentClassName={themeStyles.theme}
               value={sortBy}
               onValueChange={(value) => {
                 setSortBy(value as SortKey);
@@ -224,13 +206,14 @@ export function RegistrationCenterView() {
               }}
               options={sortOptions}
             />
-            <div className='flex shrink-0 rounded-lg border bg-card p-0.5'>
+            <div className={cn('flex shrink-0 gap-0.5 rounded-lg border bg-card p-0.5', styles.layoutSwitch)}>
               <Button
                 type='button'
                 size='icon-sm'
                 variant={viewMode === 'list' ? 'secondary' : 'ghost'}
                 onClick={() => setViewMode('list')}
                 aria-label={d.courseHistory.viewList}
+                aria-pressed={viewMode === 'list'}
               >
                 <List aria-hidden='true' className='size-4' />
               </Button>
@@ -240,6 +223,7 @@ export function RegistrationCenterView() {
                 variant={viewMode === 'grid' ? 'secondary' : 'ghost'}
                 onClick={() => setViewMode('grid')}
                 aria-label={d.courseHistory.viewGrid}
+                aria-pressed={viewMode === 'grid'}
               >
                 <LayoutGrid aria-hidden='true' className='size-4' />
               </Button>
@@ -248,15 +232,12 @@ export function RegistrationCenterView() {
         </div>
 
         {/* Body */}
-        {loading && !data ? (
-          <LoadingRegion label={d.common.loading} className='grid gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4'>
-            {Array.from({ length: 8 }).map((_, i) => (
-              <Skeleton key={i} className='h-72 rounded-2xl' />
-            ))}
-          </LoadingRegion>
+        <InlineLoading active={isRefreshing} />
+        {sessionStatus === 'loading' || (loading && !data) ? (
+          <CardSkeleton count={8} columns={4} />
         ) : error ? (
-          <ErrorState title={c.title} message={c.loadError} onRetry={loadCatalog} retryLabel={d.common.retry} />
-        ) : items.length === 0 ? (
+          <ErrorState title={c.title} message={getLocalizedApiError(error, t, { fallback: c.loadError })} onRetry={reload} retryLabel={d.common.retry} />
+        ) : loading && items.length === 0 ? null : items.length === 0 ? (
           <EmptyState
             icon={SearchX}
             title={hasActiveFilters ? c.emptyFiltered : c.empty}
@@ -282,7 +263,8 @@ export function RegistrationCenterView() {
               const cardInner = (
                 <article
                   className={cn(
-                    'relative z-10 flex h-full flex-col overflow-hidden rounded-2xl border bg-card shadow-xs transition-all duration-200 group-hover:-translate-y-0.5 group-hover:border-primary/45 group-hover:shadow-md',
+                    'relative z-10 flex h-full flex-col overflow-hidden rounded-2xl border bg-card shadow-xs',
+                    styles.cardSurface,
                     isProgram && 'border-primary/25',
                   )}
                 >
@@ -291,12 +273,14 @@ export function RegistrationCenterView() {
                       src={item.imageUrl}
                       title={item.title}
                       alt=''
-                      className='aspect-[16/10] w-full transition-transform duration-300 group-hover:scale-[1.03]'
+                      kind={item.kind}
+                      fallbackClassName={styles.coverPlaceholder}
+                      className='aspect-[16/10] w-full motion-safe:transition-transform motion-safe:duration-200 motion-safe:group-hover:scale-[1.025]'
                     />
-                    <div className='pointer-events-none absolute inset-x-0 bottom-0 h-12 bg-gradient-to-t from-black/45 to-transparent' />
+                    <div className='pointer-events-none absolute inset-x-0 bottom-0 h-12 bg-gradient-to-t from-(--catalog-cover-overlay)/45 to-transparent' />
                     <div className='absolute top-2.5 left-2.5 flex flex-wrap items-center gap-1.5'>
                       {isProgram ? (
-                        <span className='inline-flex items-center gap-1 rounded-full bg-primary/95 px-2.5 py-0.5 text-[11px] font-semibold text-primary-foreground shadow-xs backdrop-blur-md'>
+                        <span className='inline-flex items-center gap-1 rounded-full bg-primary px-2.5 py-0.5 text-[11px] font-semibold text-primary-foreground shadow-xs'>
                           <Layers aria-hidden='true' className='size-3' />
                           {c.programBadge}
                         </span>
@@ -306,7 +290,7 @@ export function RegistrationCenterView() {
                         </span>
                       ) : null}
                       {isProgram && item.staged ? (
-                        <span className='inline-flex items-center rounded-full bg-black/60 px-2 py-0.5 text-[10px] font-medium text-white backdrop-blur-sm'>
+                        <span className='inline-flex items-center rounded-full bg-(--catalog-cover-overlay)/60 px-2 py-0.5 text-[10px] font-medium text-(--catalog-cover-foreground) backdrop-blur-sm'>
                           {c.stagedBadge}
                         </span>
                       ) : null}
@@ -317,7 +301,7 @@ export function RegistrationCenterView() {
                       ) : null}
                     </div>
                     {item.code ? (
-                      <span className='absolute bottom-2 left-2.5 rounded-md bg-black/55 px-2 py-0.5 font-mono text-[10px] font-medium text-white backdrop-blur-sm'>
+                      <span className='absolute bottom-2 left-2.5 rounded-md bg-(--catalog-cover-overlay)/55 px-2 py-0.5 font-mono text-[10px] font-medium text-(--catalog-cover-foreground) backdrop-blur-sm'>
                         {item.code}
                       </span>
                     ) : null}
@@ -367,7 +351,7 @@ export function RegistrationCenterView() {
                       />
                       <Link
                         href={href}
-                        className='inline-flex items-center gap-1 text-xs font-semibold text-primary transition-colors hover:text-primary/80'
+                        className='inline-flex items-center gap-1 text-xs font-semibold text-primary underline-offset-4 hover:underline'
                       >
                         <span>
                           {isProgram
@@ -376,7 +360,7 @@ export function RegistrationCenterView() {
                               ? c.continueLearning
                               : c.viewCourse}
                         </span>
-                        <ArrowRight aria-hidden='true' className='size-3.5 transition-transform group-hover:translate-x-0.5' />
+                        <ArrowRight aria-hidden='true' className='size-3.5 motion-safe:transition-transform motion-safe:group-hover:translate-x-0.5' />
                       </Link>
                     </div>
                   </div>
@@ -385,14 +369,14 @@ export function RegistrationCenterView() {
 
               if (isProgram) {
                 return (
-                  <div key={`${item.kind}:${item.id}`} className='group relative pr-2.5 pb-2.5'>
+                  <div key={`${item.kind}:${item.id}`} className={cn('group relative pr-2.5 pb-2.5', styles.cardGroup)}>
                     <div
                       aria-hidden='true'
-                      className='pointer-events-none absolute top-2.5 right-0 bottom-0 left-2.5 rounded-2xl border border-border/70 bg-muted/70 transition-transform duration-200 group-hover:translate-x-0.5 group-hover:translate-y-0.5'
+                      className='pointer-events-none absolute top-2.5 right-0 bottom-0 left-2.5 rounded-2xl border border-border/70 bg-muted/70'
                     />
                     <div
                       aria-hidden='true'
-                      className='pointer-events-none absolute top-1.25 right-1.25 bottom-1.25 left-1.25 rounded-2xl border border-border/90 bg-card/85 shadow-2xs transition-transform duration-200 group-hover:translate-x-0.5 group-hover:translate-y-0.5'
+                      className='pointer-events-none absolute top-1.25 right-1.25 bottom-1.25 left-1.25 rounded-2xl border border-border/90 bg-card/85 shadow-2xs'
                     />
                     {cardInner}
                   </div>
@@ -400,7 +384,7 @@ export function RegistrationCenterView() {
               }
 
               return (
-                <div key={`${item.kind}:${item.id}`} className='group h-full'>
+                <div key={`${item.kind}:${item.id}`} className={cn('group h-full', styles.cardGroup)}>
                   {cardInner}
                 </div>
               );
@@ -420,13 +404,15 @@ export function RegistrationCenterView() {
                   <Link
                     key={`${item.kind}:${item.id}`}
                     href={href}
-                    className='group flex flex-col gap-3 px-4 py-3.5 transition-colors hover:bg-muted/40 sm:flex-row sm:items-center'
+                    className={cn('group flex flex-col gap-3 px-4 py-3.5 transition-colors sm:flex-row sm:items-center', styles.listRow)}
                   >
                     <div className='flex min-w-0 flex-1 items-start gap-3 sm:items-center'>
                       <CourseCover
                         src={item.imageUrl}
                         title={item.title}
                         alt=''
+                        kind={item.kind}
+                        fallbackClassName={styles.coverPlaceholder}
                         className='aspect-[16/10] w-20 shrink-0 rounded-lg'
                       />
                       <div className='min-w-0 flex-1 space-y-1'>
@@ -474,7 +460,7 @@ export function RegistrationCenterView() {
                         pendingLabel={c.pendingApprovalBadge}
                         rejectedLabel={c.rejectedBadge}
                       />
-                      <ArrowRight aria-hidden='true' className='size-4 text-muted-foreground transition-transform group-hover:translate-x-0.5 group-hover:text-primary' />
+                      <ArrowRight aria-hidden='true' className='size-4 text-muted-foreground group-hover:text-primary motion-safe:transition-transform motion-safe:group-hover:translate-x-0.5' />
                     </div>
                   </Link>
                 );
@@ -486,10 +472,12 @@ export function RegistrationCenterView() {
         {/* Footer Pagination Bar (Shared PaginationBar, Backend-driven) */}
         {!error && pagination.total > 0 ? (
           <PaginationBar
+            disabled={loading}
             page={pagination.page}
             totalPages={pagination.totalPages}
             total={pagination.total}
             pageSize={pageSize}
+            pageSizeContentClassName={themeStyles.theme}
             itemCount={items.length}
             onPageChange={setPage}
             onPageSizeChange={(nextSize) => {
@@ -508,10 +496,9 @@ export function RegistrationCenterView() {
   }
 
   return (
-    <div className='flex min-h-screen flex-col bg-background'>
+    <div className='flex flex-1 flex-col bg-background'>
       <MainNav />
       {content}
-      <Footer />
     </div>
   );
 }
@@ -531,41 +518,24 @@ function EnrollmentPill({
   pendingLabel: string;
   rejectedLabel: string;
 }) {
-  const isPending = !enrolled && requestStatus === 'PENDING';
-  const isRejected = !enrolled && requestStatus === 'REJECTED';
+  const [status, label] = enrolled
+    ? ['enrolled', enrolledLabel]
+    : requestStatus === 'PENDING'
+      ? ['pending', pendingLabel]
+      : requestStatus === 'REJECTED'
+        ? ['rejected', rejectedLabel]
+        : ['available', notEnrolledLabel];
+
   return (
     <span
-      className={cn(
-        'inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-medium whitespace-nowrap',
-        enrolled
-          ? 'bg-success-soft text-success'
-          : isPending
-            ? 'bg-warning-soft text-warning'
-            : isRejected
-              ? 'bg-destructive-soft text-destructive'
-              : 'bg-muted text-muted-foreground',
-      )}
+      data-status={status}
+      className={cn('inline-flex items-center gap-1.5 rounded-full border bg-muted px-2.5 py-0.5 text-[11px] font-medium whitespace-nowrap', styles.enrollmentPill)}
     >
       <span
         aria-hidden='true'
-        className={cn(
-          'size-1.5 rounded-full',
-          enrolled
-            ? 'bg-success'
-            : isPending
-              ? 'bg-warning'
-              : isRejected
-                ? 'bg-destructive'
-                : 'bg-muted-foreground/70',
-        )}
+        className='size-1.5 rounded-full bg-(--catalog-enrollment-tone)'
       />
-      {enrolled
-        ? enrolledLabel
-        : isPending
-          ? pendingLabel
-          : isRejected
-            ? rejectedLabel
-            : notEnrolledLabel}
+      {label}
     </span>
   );
 }

@@ -83,6 +83,340 @@ describe('admin course management (e2e)', () => {
       .expect(403);
   });
 
+  it('applies each course policy to program registration and approval while keeping authorized assignment separate', async () => {
+    const client = request(app.getHttpServer());
+    const learner = `Bearer ${studentToken}`;
+    const admin = `Bearer ${adminToken}`;
+    const course = (title: string, enrollmentMode: 'PUBLIC' | 'APPROVAL_REQUIRED' | 'ASSIGNED_ONLY', draft = false) =>
+      db.course.create({ data: {
+        title, enrollmentMode, description: '', price: 0, authorId: instructorId,
+        status: draft ? 'DRAFT' : 'PUBLISHED', isPublic: !draft,
+      } });
+    const [publicCourse, approvalCourse, assignedCourse, draftCourse] = await Promise.all([
+      course('Program public course', 'PUBLIC'),
+      course('Program approval course', 'APPROVAL_REQUIRED'),
+      course('Program assigned course', 'ASSIGNED_ONLY'),
+      course('Program draft course', 'PUBLIC', true),
+    ]);
+    const courseIds = [publicCourse.id, approvalCourse.id, assignedCourse.id, draftCourse.id];
+    const programs = await Promise.all((['PUBLIC', 'APPROVAL_REQUIRED'] as const).map((enrollmentMode) =>
+      db.learningProgram.create({ data: {
+        title: `Policy fixture ${enrollmentMode}`, status: 'PUBLISHED', enrollmentMode,
+        courses: { create: courseIds.map((courseId, order) => ({ courseId, order })) },
+      } }),
+    ));
+    const [openProgram, approvalProgram] = programs;
+    const programIds = programs.map(({ id }) => id);
+    const reviewRole = await db.role.create({
+      data: { code: 'program-review-only-fixture', nameI18n: { en: 'Review only' }, level: 10, permissions: { course_assignment: { update: true } } },
+    });
+    const reviewer = await db.user.create({
+      data: {
+        username: 'program-review-only-fixture', email: 'review-only@example.test',
+        password: 'unused', canAccessConsole: true,
+        userRoles: { create: { roleId: reviewRole.id } },
+      },
+    });
+    const reviewToken = `Bearer ${new JwtService({ secret: jwtConstants.secret }).sign({ sub: reviewer.id })}`;
+    const freshLearner = await db.user.create({
+      data: { username: 'fresh-program-learner', email: 'fresh-program@example.test', password: 'unused' },
+    });
+    const freshToken = `Bearer ${new JwtService({ secret: jwtConstants.secret }).sign({ sub: freshLearner.id })}`;
+    const programEnroll = (programId: string) => client.post(`/learner/programs/${programId}/enroll`).set('Authorization', learner);
+    const enrollments = (userId = studentId) => db.enrollment.findMany({ where: { userId, courseId: { in: courseIds } } });
+    const requests = () => db.enrollmentRequest.findMany({ where: { userId: studentId, courseId: { in: courseIds } } });
+    const approve = (id: string, token = admin) => client.post(`/admin/enrollment-requests/${id}/approve`).set('Authorization', token).send({});
+    try {
+      await programEnroll(approvalProgram.id).expect(201).expect(({ body }) => expect(body.status).toBe('PENDING'));
+      expect(await enrollments()).toHaveLength(0);
+      expect(await requests()).toHaveLength(0);
+      const programRequest = await db.enrollmentRequest.findFirstOrThrow({ where: { programId: approvalProgram.id, userId: studentId } });
+      const dueAt = new Date(Date.now() + 86_400_000).toISOString();
+      const schedule = await client.post('/admin/course-assignments').set('Authorization', admin)
+        .send({ programId: approvalProgram.id, targetType: 'INDIVIDUAL', userIds: [studentId], policy: 'SELF_ENROLL', dueAt })
+        .expect(201);
+      const existing = await db.enrollment.create({ data: { userId: studentId, courseId: publicCourse.id, progress: 75 } });
+      await approve(programRequest.id, learner).expect(403);
+      await approve(programRequest.id, reviewToken).expect(201);
+      const [publicEnrollment] = await enrollments();
+      expect(publicEnrollment).toMatchObject({
+        id: existing.id, progress: 75, dueAt: new Date(dueAt), assignmentRuleId: schedule.body.rule.id,
+      });
+      expect((await enrollments()).map(({ courseId }) => courseId)).toEqual([publicCourse.id]);
+      expect(await requests()).toMatchObject([{ courseId: approvalCourse.id, status: 'PENDING' }]);
+      const detail = await client.get(`/learner/programs/${approvalProgram.id}`).set('Authorization', learner).expect(200);
+      expect(detail.body).toMatchObject({ enrolled: false, partiallyEnrolled: true, requestStatus: 'APPROVED' });
+      expect(detail.body.courses).toEqual(expect.arrayContaining([
+        expect.objectContaining({ courseId: approvalCourse.id, enrollmentMode: 'APPROVAL_REQUIRED', enrolled: false }),
+        expect.objectContaining({ courseId: assignedCourse.id, enrollmentMode: 'ASSIGNED_ONLY', enrolled: false }),
+      ]));
+
+      await Promise.all([
+        programEnroll(openProgram.id).expect(201),
+        programEnroll(openProgram.id).expect(201),
+        client.post('/enrollments').set('Authorization', learner).send({ courseId: approvalCourse.id }).expect(201),
+      ]);
+      const freshResponse = await client.post(`/learner/programs/${openProgram.id}/enroll`).set('Authorization', freshToken).expect(201);
+      expect(freshResponse.body).toMatchObject({ totalCourses: 3, enrolledCourseCount: 1 });
+      expect((await enrollments(freshLearner.id)).map(({ courseId }) => courseId)).toEqual([publicCourse.id]);
+      expect(await enrollments()).toMatchObject([{ id: publicEnrollment.id, courseId: publicCourse.id, progress: 75 }]);
+      const childRequests = await requests();
+      expect(childRequests).toHaveLength(1);
+      await approve(childRequests[0].id).expect(201);
+      await programEnroll(approvalProgram.id).expect(201);
+      expect((await enrollments()).map(({ courseId }) => courseId).sort()).toEqual([publicCourse.id, approvalCourse.id].sort());
+      expect(await db.enrollmentRequest.count({ where: { programId: approvalProgram.id, userId: studentId } })).toBe(1);
+
+      const staleRequest = await db.enrollmentRequest.create({ data: { userId: studentId, courseId: assignedCourse.id } });
+      await approve(staleRequest.id).expect(403);
+      await client.post('/enrollments').set('Authorization', learner).send({ courseId: assignedCourse.id }).expect(403);
+      const assignment = { programId: openProgram.id, targetType: 'INDIVIDUAL', userIds: [studentId], policy: 'AUTO_ENROLL' };
+      await client.post('/admin/course-assignments').set('Authorization', learner).send(assignment).expect(403);
+      await client.post('/admin/course-assignments').set('Authorization', reviewToken).send(assignment).expect(403);
+      await client.post('/admin/course-assignments').set('Authorization', admin).send(assignment).expect(201);
+      const afterAssignment = await enrollments();
+      expect(afterAssignment.find(({ courseId }) => courseId === assignedCourse.id)).toBeDefined();
+      expect(afterAssignment.find(({ courseId }) => courseId === publicCourse.id)).toMatchObject({ id: publicEnrollment.id, progress: 75 });
+    } finally {
+      await db.enrollmentRequest.deleteMany({ where: { OR: [{ courseId: { in: courseIds } }, { programId: { in: programIds } }] } });
+      await db.courseAssignmentRule.deleteMany({ where: { programId: { in: programIds } } });
+      await db.learningProgram.deleteMany({ where: { id: { in: programIds } } });
+      await db.course.deleteMany({ where: { id: { in: courseIds } } });
+      await db.user.delete({ where: { id: reviewer.id } });
+      await db.user.delete({ where: { id: freshLearner.id } });
+      await db.role.delete({ where: { id: reviewRole.id } });
+    }
+  });
+
+  it('bounds the Study Coach upstream request and returns 504 on timeout', async () => {
+    const previousKey = process.env.OPENROUTER_API_KEY;
+    process.env.OPENROUTER_API_KEY = 'fixture-only';
+    const timeout = AbortSignal.timeout.bind(AbortSignal);
+    const timeoutSpy = jest.spyOn(AbortSignal, 'timeout').mockImplementation(() => timeout(10));
+    const upstream = jest.spyOn(globalThis, 'fetch').mockImplementation(async (_input, init) => {
+      const signal = init?.signal;
+      if (!signal) throw new Error('Expected a provider deadline');
+      return new Promise<Response>((_resolve, reject) => {
+        signal.addEventListener('abort', () => reject(signal.reason), { once: true });
+      });
+    });
+    try {
+      await request(app.getHttpServer()).post('/ai/study-coach')
+        .set('Authorization', `Bearer ${studentToken}`)
+        .send({ prompt: 'Plan practice' })
+        .expect(504);
+      expect(timeoutSpy).toHaveBeenCalledWith(30_000);
+      expect(upstream).toHaveBeenCalledTimes(1);
+    } finally {
+      timeoutSpy.mockRestore();
+      upstream.mockRestore();
+      if (previousKey === undefined) delete process.env.OPENROUTER_API_KEY;
+      else process.env.OPENROUTER_API_KEY = previousKey;
+    }
+  });
+
+  it('persists profile names for the caller only and maps simultaneous signup conflicts', async () => {
+    const input = { username: 'register-race', email: 'register-race@example.test', password: 'fixture-password' };
+    const client = request(app.getHttpServer());
+    const results = await Promise.all([client.post('/auth/register').send(input), client.post('/auth/register').send(input)]);
+    expect(results.map(({ status }) => status).sort()).toEqual([201, 409]);
+    expect(results.find(({ status }) => status === 409)?.body.message).toBe('Username or email already exists');
+
+    await client.put('/users/profile')
+      .set('Authorization', `Bearer ${studentToken}`)
+      .send({ firstName: '  Learner  ', lastName: 'Example', id: adminId, email: 'changed@example.test', role: 'admin' })
+      .expect(200);
+    const profile = await client.get('/users/profile').set('Authorization', `Bearer ${studentToken}`).expect(200);
+    expect(profile.body).toMatchObject({
+      id: studentId, firstName: 'Learner', lastName: 'Example', role: 'student', email: 'student-e2e@example.test',
+    });
+    expect(await db.user.findUnique({ where: { id: adminId }, select: { firstName: true } }))
+      .toEqual({ firstName: null });
+    await client.put('/users/profile').send({ firstName: 'Anonymous' }).expect(401);
+  });
+
+  it('deduplicates concurrent approval requests for courses and programs', async () => {
+    const course = await db.course.create({
+      data: { title: 'Approval needed', description: '', price: 0, authorId: instructorId, status: 'PUBLISHED', isPublic: true, enrollmentMode: 'APPROVAL_REQUIRED' },
+    });
+    const program = await db.learningProgram.create({
+      data: { title: 'Approval program', status: 'PUBLISHED', enrollmentMode: 'APPROVAL_REQUIRED' },
+    });
+    const client = request(app.getHttpServer());
+    const auth = `Bearer ${studentToken}`;
+    try {
+      await Promise.all(Array.from({ length: 4 }, () => client.post('/enrollments').set('Authorization', auth).send({ courseId: course.id }).expect(201)));
+      await Promise.all(Array.from({ length: 4 }, () => client.post(`/learner/programs/${program.id}/enroll`).set('Authorization', auth).expect(201)));
+      const rows = await db.enrollmentRequest.findMany({
+        where: { userId: studentId, status: 'PENDING', OR: [{ courseId: course.id }, { programId: program.id }] },
+      });
+      expect(rows.filter(({ courseId }) => courseId === course.id)).toHaveLength(1);
+      expect(rows.filter(({ programId }) => programId === program.id)).toHaveLength(1);
+    } finally {
+      await db.enrollmentRequest.deleteMany({ where: { OR: [{ courseId: course.id }, { programId: program.id }] } });
+      await db.learningProgram.delete({ where: { id: program.id } });
+      await db.course.delete({ where: { id: course.id } });
+    }
+  });
+
+  it('pages searched catalog rows in PostgreSQL and includes only the caller’s lesson progress', async () => {
+    const [course, assignedOnly] = await Promise.all(
+      [false, true].map((assigned) => db.course.create({
+        data: {
+          title: assigned ? 'Hidden batch fixture' : 'Visible batch fixture',
+          description: '<p>Catalog</p> <strong>probe</strong>',
+          price: 0,
+          authorId: instructorId,
+          status: 'PUBLISHED',
+          isPublic: true,
+          enrollmentMode: assigned ? 'ASSIGNED_ONLY' : 'PUBLIC',
+        },
+      })),
+    );
+    const program = await db.learningProgram.create({
+      data: {
+        title: 'Catalog probe program', status: 'PUBLISHED',
+        courses: { create: { courseId: course.id } },
+      },
+    });
+    const client = request(app.getHttpServer());
+    const auth = `Bearer ${studentToken}`;
+    try {
+      await client.post('/admin/lessons').set('Authorization', `Bearer ${adminToken}`)
+        .send({ title: 'UUID lesson', description: 'Content submitted from legacy form', courseId: course.id })
+        .expect(201);
+      const lesson = await db.lesson.findFirstOrThrow({ where: { courseId: course.id } });
+      expect(lesson.content).toBe('Content submitted from legacy form');
+      await client.patch(`/admin/lessons/${lesson.id}`).set('Authorization', `Bearer ${adminToken}`)
+        .send({ title: 'Updated UUID lesson', content: 'Updated content', videoUrl: null }).expect(200);
+      await db.enrollment.create({ data: { userId: studentId, courseId: course.id } });
+      await db.videoProgress.createMany({
+        data: [studentId, adminId].map((userId) => ({ userId, courseId: course.id, lessonId: lesson.id, completed: true })),
+      });
+      const myCourses = await client.get('/enrollments/my-courses').set('Authorization', auth).expect(200);
+      expect(myCourses.body.find((item: { courseId: string }) => item.courseId === course.id))
+        .toMatchObject({ completedLessonCount: 1, course: { lessons: [{ id: lesson.id }] } });
+
+      const url = '/learner/catalog?q=catalog%20probe&pageSize=1';
+      const first = await client.get(url).expect(200);
+      expect(first.body.counts).toEqual({ all: 2, course: 1, program: 1, enrolled: 0, available: 2 });
+      expect(first.body.items.map(({ id }: { id: string }) => id)).toEqual([program.id]);
+      const last = await client.get(`${url}&page=999&enrollment=enrolled`).set('Authorization', auth).expect(200);
+      expect(last.body.pagination).toEqual({ page: 2, pageSize: 1, total: 2, totalPages: 2 });
+      expect(last.body.items.map(({ id }: { id: string }) => id)).toEqual([course.id]);
+    } finally {
+      await db.learningProgram.delete({ where: { id: program.id } });
+      await db.course.deleteMany({ where: { id: { in: [course.id, assignedOnly.id] } } });
+    }
+  });
+
+  it('preserves enrollments and synchronizes publication through legacy course mutations', async () => {
+    const course = await db.course.create({
+      data: { title: 'Legacy lifecycle', description: '', price: 0, authorId: instructorId, status: 'PUBLISHED', isPublic: true },
+    });
+    const enrollment = await db.enrollment.create({ data: { userId: studentId, courseId: course.id } });
+    const lesson = await db.lesson.create({ data: { title: 'Lifecycle progress', courseId: course.id, order: 1 } });
+    const progress = await db.videoProgress.create({
+      data: { userId: studentId, courseId: course.id, lessonId: lesson.id, completed: true },
+    });
+    try {
+      for (const prefix of ['/courses', '/admin/courses']) {
+        await request(app.getHttpServer())
+          .delete(`${prefix}/${course.id}`)
+          .set('Authorization', `Bearer ${adminToken}`)
+          .expect(409);
+      }
+      expect(await db.enrollment.findUnique({ where: { id: enrollment.id } })).not.toBeNull();
+      expect(await db.videoProgress.findUnique({ where: { id: progress.id } })).not.toBeNull();
+
+      await request(app.getHttpServer())
+        .patch(`/courses/${course.id}`)
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send({ status: 'ARCHIVED' })
+        .expect(200);
+      expect(await db.course.findUnique({ where: { id: course.id } })).toMatchObject({
+        status: 'ARCHIVED',
+        isPublic: false,
+      });
+      const catalog = await request(app.getHttpServer()).get('/courses').expect(200);
+      expect(catalog.body).not.toEqual(expect.arrayContaining([expect.objectContaining({ id: course.id })]));
+    } finally {
+      await db.course.deleteMany({ where: { id: course.id } });
+    }
+  });
+
+  it('requires and enforces a server session before grading a timed assessment', async () => {
+    const question = await db.question.create({
+      data: { type: 'SINGLE_CHOICE', prompt: 'Choose A', optionsJson: ['A', 'B'], correctIndicesJson: [0] },
+    });
+    const assessment = await db.assessment.create({
+      data: {
+        title: 'Timed assessment',
+        status: 'PUBLISHED',
+        timeLimitEnabled: true,
+        timeLimitMinutes: 5,
+        allowRetake: false,
+        questions: { create: { questionId: question.id } },
+        assignments: { create: { targetType: 'INDIVIDUAL', userIds: [studentId], dueAt: new Date(Date.now() + 3_600_000) } },
+      },
+    });
+    const path = `/learner/assessments/${assessment.id}`;
+    const auth = `Bearer ${studentToken}`;
+    const start = () => request(app.getHttpServer()).post(`${path}/start`).set('Authorization', auth).expect(201);
+    const submit = (sessionId?: string) => request(app.getHttpServer())
+      .post(`${path}/submit`).set('Authorization', auth).send({ sessionId, answers: { [question.id]: [0] } });
+    try {
+      await submit().expect(403);
+      const lobby = await request(app.getHttpServer()).get(path).set('Authorization', auth).expect(200);
+      expect(lobby.body.questions).toEqual([]);
+      const [first, duplicate] = await Promise.all([start(), start()]);
+      expect(first.body.session).toEqual(duplicate.body.session);
+      expect(first.body.questions).toHaveLength(1);
+      expect(Date.parse(first.body.session.expiresAt) - Date.parse(first.body.session.startedAt)).toBe(300_000);
+      await request(app.getHttpServer()).post(`${path}/submit`)
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send({ sessionId: first.body.session.id, answers: { [question.id]: [0] } })
+        .expect(403);
+      await db.assessmentTimer.update({
+        where: { assessmentId_userId: { assessmentId: assessment.id, userId: studentId } },
+        data: { expiresAt: new Date(Date.now() - 1_000) },
+      });
+      await submit(first.body.session.id).expect(403);
+      await request(app.getHttpServer()).post(`${path}/start`).set('Authorization', auth).expect(403);
+      await db.assessmentAttemptGrant.create({
+        data: { assessmentId: assessment.id, userId: studentId, additionalAttemptsGranted: 1 },
+      });
+      const next = await start();
+      expect(next.body.session.id).not.toBe(first.body.session.id);
+      const [graded, replay] = await Promise.all([submit(next.body.session.id).expect(201), submit(next.body.session.id).expect(201)]);
+      expect(graded.body.attemptId).toBe(next.body.session.id);
+      expect(replay.body.attemptId).toBe(graded.body.attemptId);
+      expect(await db.assessmentAttempt.count({ where: { assessmentId: assessment.id } })).toBe(1);
+    } finally {
+      await db.assessmentAttempt.deleteMany({ where: { assessmentId: assessment.id } });
+      await db.assessment.delete({ where: { id: assessment.id } });
+      await db.question.delete({ where: { id: question.id } });
+    }
+  });
+
+  it('rejects the inactive attendance gate on offline course create and update', async () => {
+    const client = request(app.getHttpServer());
+    const auth = `Bearer ${adminToken}`;
+    const data = { title: 'Offline course fixture', description: 'Attendance is reported separately', deliveryMode: 'OFFLINE', instructorId };
+    await client.post('/admin/courses').set('Authorization', auth)
+      .send({ ...data, requireAttendanceForCompletion: true }).expect(400);
+    const course = await client.post('/admin/courses').set('Authorization', auth)
+      .send({ ...data, requireAttendanceForCompletion: false }).expect(201);
+    try {
+      await client.patch(`/admin/courses/${course.body.id}`).set('Authorization', auth)
+        .send({ requireAttendanceForCompletion: true }).expect(400);
+      expect(await db.course.findUnique({ where: { id: course.body.id }, select: { requireAttendanceForCompletion: true } }))
+        .toEqual({ requireAttendanceForCompletion: false });
+    } finally {
+      await db.course.delete({ where: { id: course.body.id } });
+    }
+  });
+
   it('creates, searches, filters, sorts, paginates, views, duplicates, transitions status, and safely deletes courses', async () => {
     const created = await request(app.getHttpServer())
       .post('/admin/courses')

@@ -1123,6 +1123,30 @@ describe('admin course homework assignments (e2e)', () => {
       .set('Authorization', `Bearer ${adminToken}`)
       .send({ homeworkEnabled: false })
       .expect(200);
+    const publishedResults = await request(app.getHttpServer())
+      .get(`/courses/${course.body.id}/homework`)
+      .set('Authorization', `Bearer ${learnerToken}`)
+      .expect(200);
+    expect(publishedResults.body.homeworkEnabled).toBe(true);
+    await request(app.getHttpServer())
+      .get(`/courses/${course.body.id}/homework/attachments/${attachment.body.id}/file`)
+      .set('Authorization', `Bearer ${learnerToken}`)
+      .expect(200);
+    await request(app.getHttpServer())
+      .patch(`/admin/courses/${course.body.id}/homework`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ homeworkResubmitDays: 2 })
+      .expect(200);
+    expect(await db.homeworkAssignment.findUnique({
+      where: { courseId_assignmentKey: { courseId: course.body.id, assignmentKey: 'legacy-default' } },
+      select: { status: true },
+    })).toEqual({ status: 'DRAFT' });
+    for (const id of [assignment.body.id, limitedAssignment.body.id]) {
+      await request(app.getHttpServer())
+        .post(`/admin/courses/${course.body.id}/homework/assignments/${id}/archive`)
+        .set('Authorization', `Bearer ${adminToken}`)
+        .expect(201);
+    }
     const pausedResults = await request(app.getHttpServer())
       .get(`/courses/${course.body.id}/homework`)
       .set('Authorization', `Bearer ${learnerToken}`)
@@ -1146,7 +1170,7 @@ describe('admin course homework assignments (e2e)', () => {
         `/courses/${course.body.id}/homework/attachments/${attachment.body.id}/file`,
       )
       .set('Authorization', `Bearer ${learnerToken}`)
-      .expect(200);
+      .expect(404);
   });
 
   it('does not issue a certificate while required homework is unapproved', async () => {
@@ -1187,6 +1211,7 @@ describe('admin course homework assignments (e2e)', () => {
         .send({
           title: 'Required homework certificate gate',
           description: 'Certificate eligibility test.',
+          certificationEnabled: true,
           price: 0,
           instructorId: author.id,
         })
@@ -1344,6 +1369,7 @@ describe('admin course homework assignments (e2e)', () => {
         .send({
           title,
           description: 'Completion reconciliation test.',
+          certificationEnabled: true,
           price: 0,
           instructorId: author.id,
         })
@@ -1382,7 +1408,7 @@ describe('admin course homework assignments (e2e)', () => {
         'Homework disabled releases gate',
         true,
       );
-      await request(app.getHttpServer())
+      const disableGateAssignment = await request(app.getHttpServer())
         .post(`/admin/courses/${disabledCourseId}/homework/assignments`)
         .set('Authorization', `Bearer ${adminToken}`)
         .send({
@@ -1406,6 +1432,13 @@ describe('admin course homework assignments (e2e)', () => {
         .set('Authorization', `Bearer ${adminToken}`)
         .send({ homeworkEnabled: false })
         .expect(200);
+      expect(await db.certificate.findUnique({
+        where: { id: `academic-${disabledEnrollmentId}` },
+      })).toBeNull();
+      await request(app.getHttpServer())
+        .post(`/admin/courses/${disabledCourseId}/homework/assignments/${disableGateAssignment.body.id}/archive`)
+        .set('Authorization', `Bearer ${adminToken}`)
+        .expect(201);
       expect(
         await db.certificate.findUnique({
           where: { id: `academic-${disabledEnrollmentId}` },

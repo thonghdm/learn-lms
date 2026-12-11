@@ -79,6 +79,7 @@ export default function CourseBuilderPage() {
       </div>
 
       <EnterpriseState
+        skeletonVariant="detail"
         loading={resource.loading && !course}
         error={resource.error}
         retry={resource.reload}

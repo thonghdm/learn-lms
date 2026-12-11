@@ -1,12 +1,12 @@
 "use client";
 import type { ReactNode } from "react";
-import { useState } from "react";
+import { useSafeMutation } from "@/hooks/useAsyncLifecycle";
+import { getLocalizedApiError } from "@/lib/api-error";
+import { ResourceState } from "@/components/ui/resource-state";
 import { toast } from "sonner";
 import { isAxiosError } from "axios";
-import { Button } from "@/components/ui/button";
+import { ButtonLoading } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Skeleton } from "@/components/ui/skeleton";
-import { EmptyState } from "@/components/ui/empty-state";
 import { ErrorState } from "@/components/ui/error-state";
 import {
   EnterpriseSelect,
@@ -24,37 +24,54 @@ import type {
 export { EnterprisePagination as TeamPagination };
 export function TeamState({
   loading,
+  isRefreshing,
   error,
+  backgroundError,
+  errorMessage,
   empty,
   retry,
+  skeleton,
   children,
 }: {
   loading: boolean;
+  isRefreshing?: boolean;
   error?: unknown;
+  backgroundError?: unknown;
+  errorMessage?: string;
   empty?: boolean;
-  retry: () => void;
+  retry?: () => void;
+  skeleton?: ReactNode;
   children?: ReactNode;
 }) {
   const { t } = useLocale();
   const d = t.teamCenter;
-  if (loading)
-    return (
-      <div role="status" aria-label={d.loading} className="space-y-3">
-        <Skeleton className="h-20 w-full" />
-        <Skeleton className="h-52 w-full" />
-      </div>
-    );
-  if (error)
-    return (
-      <ErrorState
-        title={d.error}
-        message={d.emptyHint}
-        retryLabel={d.retry}
-        onRetry={retry}
-      />
-    );
-  if (empty) return <EmptyState title={d.empty} description={d.emptyHint} />;
-  return children;
+  return (
+    <>
+      {backgroundError ? (
+        <ErrorState
+          title={d.error}
+          message={getLocalizedApiError(backgroundError, t)}
+          onRetry={retry}
+        />
+      ) : null}
+      <ResourceState
+        loading={loading}
+        isRefreshing={isRefreshing}
+        error={error}
+        errorTitle={d.error}
+        errorMessage={
+          errorMessage ?? (error ? getLocalizedApiError(error, t) : undefined)
+        }
+        empty={empty}
+        emptyTitle={d.empty}
+        emptyDescription={d.emptyHint}
+        retry={retry}
+        skeleton={skeleton}
+      >
+        {children}
+      </ResourceState>
+    </>
+  );
 }
 export function TeamReportFilters({
   filters,
@@ -143,25 +160,28 @@ export function TeamExport({
   locale: string;
 }) {
   const { t } = useLocale();
-  const [busy, setBusy] = useState(false);
-  const download = async () => {
-    setBusy(true);
+  const download = useSafeMutation(async () => {
     try {
       await exportTeamReportCsv(token, report, query, locale);
     } catch (error) {
       toast.error(
         isAxiosError(error) && error.response?.status === 413
           ? t.teamCenter.exportLimitError
-          : t.teamCenter.exportError,
+          : getLocalizedApiError(error, t, {
+              fallback: t.teamCenter.exportError,
+            }),
       );
-    } finally {
-      setBusy(false);
     }
-  };
+  });
   return (
-    <Button variant="outline" disabled={busy} onClick={() => void download()}>
+    <ButtonLoading
+      variant="outline"
+      loading={download.pending}
+      loadingText={t.common.loading.exporting}
+      onClick={() => void download.run()}
+    >
       {report === "units" ? t.teamCenter.exportUnits : t.teamCenter.exportCsv}
-    </Button>
+    </ButtonLoading>
   );
 }
 export function TeamKpis({

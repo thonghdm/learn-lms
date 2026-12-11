@@ -13,12 +13,14 @@ export function CourseCover({
   title,
   alt = "",
   className = "",
+  fallbackClassName,
   kind = "course",
 }: {
   src?: string | null;
   title: string;
   alt?: string;
   className?: string;
+  fallbackClassName?: string;
   kind?: "course" | "program";
 }) {
   const { settings } = useSiteSettings();
@@ -46,7 +48,12 @@ export function CourseCover({
           onError={() => setFailed(resolved)}
         />
       ) : (
-        <div className="flex h-full min-h-32 items-center justify-center bg-accent text-accent-foreground">
+        <div
+          className={cn(
+            "flex h-full min-h-32 items-center justify-center bg-accent text-accent-foreground",
+            fallbackClassName,
+          )}
+        >
           <BookOpen className="size-10 opacity-70" aria-hidden="true" />
         </div>
       )}

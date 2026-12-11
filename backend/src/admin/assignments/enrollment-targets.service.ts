@@ -262,7 +262,7 @@ export class EnrollmentTargetsService {
     db: Db,
     users: { id: string }[],
     courses: string[],
-    options?: { dueAt?: Date | null; assignmentRuleId?: string | null },
+    options?: { dueAt?: Date | null; assignmentRuleId?: string | null; preserveEnrollmentStatus?: boolean },
   ) {
     if (!users.length || !courses.length) return 0;
     const userIds = users.map((u) => u.id);
@@ -284,12 +284,13 @@ export class EnrollmentTargetsService {
     );
     const nextDueAt = options?.dueAt ?? null;
     const nextRuleId = options?.assignmentRuleId ?? null;
+    const orderedCourseIds = [...courses].sort();
     let enrolledCount = 0;
     for (const user of users) {
-      for (const courseId of courses) {
-        const existing = existingMap.get(`${user.id}:${courseId}`);
+      for (const courseId of orderedCourseIds) {
+        let existing = existingMap.get(`${user.id}:${courseId}`);
         if (!existing) {
-          await db.enrollment.create({
+          const inserted = await db.enrollment.createMany({
             data: {
               userId: user.id,
               courseId,
@@ -297,8 +298,15 @@ export class EnrollmentTargetsService {
               dueAt: nextDueAt,
               assignmentRuleId: nextRuleId,
             },
+            skipDuplicates: true,
           });
-        } else {
+          if (!inserted.count) {
+            existing = await db.enrollment.findUniqueOrThrow({
+              where: { userId_courseId: { userId: user.id, courseId } },
+            });
+          }
+        }
+        if (existing) {
           let resolvedDueAt = existing.dueAt;
           let resolvedRuleId = existing.assignmentRuleId;
           if (
@@ -313,7 +321,7 @@ export class EnrollmentTargetsService {
           await db.enrollment.update({
             where: { id: existing.id },
             data: {
-              status: 'ACTIVE',
+              status: options?.preserveEnrollmentStatus ? undefined : 'ACTIVE',
               dueAt: resolvedDueAt,
               assignmentRuleId: resolvedRuleId,
             },

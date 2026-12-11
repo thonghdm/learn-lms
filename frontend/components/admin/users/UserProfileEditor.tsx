@@ -1,9 +1,9 @@
 'use client';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import Link from 'next/link';
 import { toast } from 'sonner';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Button } from '@/components/ui/button';
+import { Button, ButtonLoading } from '@/components/ui/button';
 import { TextField } from '@/components/admin/shared/EnterpriseUI';
 import { UserBasicFields } from './UserBasicFields';
 import { TransferAdminCard } from './TransferAdminCard';
@@ -28,6 +28,7 @@ export function UserProfileEditor({
   const c = t.common.admin,
     d = t.users;
   const [form, setForm] = useState(() => userDraft(user));
+  const busyLock = useRef(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const save = async (event: React.FormEvent) => {
@@ -45,6 +46,8 @@ export function UserProfileEditor({
       setError(c.passwordInvalid);
       return;
     }
+    if (busyLock.current) return;
+    busyLock.current = true;
     setBusy(true);
     try {
       const payload = userPayload(form, false);
@@ -59,6 +62,7 @@ export function UserProfileEditor({
     } catch (cause) {
       setError(enterpriseError(cause, t));
     } finally {
+      busyLock.current = false;
       setBusy(false);
     }
   };
@@ -111,7 +115,7 @@ export function UserProfileEditor({
           <Button asChild variant='outline'>
             <Link href='/admin/users'>{c.cancel}</Link>
           </Button>
-          <Button disabled={busy}>{busy ? c.saving : c.save}</Button>
+          <ButtonLoading disabled={busy} loading={busy} loadingText={c.saving}>{c.save}</ButtonLoading>
         </div>
       </form>
       <TransferAdminCard target={user} />

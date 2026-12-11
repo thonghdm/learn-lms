@@ -80,6 +80,7 @@ const ACTION_DOTS: Record<RbacAction, string> = {
   create: "bg-emerald-500",
   update: "bg-amber-500",
   review: "bg-violet-500",
+  publish: "bg-indigo-500",
   delete: "bg-rose-500",
 };
 import { cn } from "@/lib/utils";

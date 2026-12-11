@@ -1,32 +1,126 @@
-'use client';
-import { useState } from 'react';
-import { Table, TableHeader, TableHead, TableBody, TableRow, TableCell } from '@/components/ui/table';
-import { resolveMultiLang } from '@/components/admin/shared/MultiLangInput';
-import { useDebouncedValue } from '@/hooks/useAdminResource';
-import { useLocale } from '@/lib/i18n/use-locale';
-import { fetchTeamSatisfaction } from '@/lib/team-center';
-import type { TeamFilters, TeamQuery } from '@/types/team-center';
-import { useTeamResource } from './use-team-resource';
-import { TeamState, TeamReportFilters, TeamExport, TeamPagination, TeamKpis } from './team-shared';
+"use client";
+import { TableSkeleton } from "@/components/ui/loading";
+import { useState } from "react";
+import {
+  Table,
+  TableHeader,
+  TableHead,
+  TableBody,
+  TableRow,
+  TableCell,
+} from "@/components/ui/table";
+import { resolveMultiLang } from "@/components/admin/shared/MultiLangInput";
+import { useDebouncedValue } from "@/hooks/useAdminResource";
+import { useLocale } from "@/lib/i18n/use-locale";
+import { fetchTeamSatisfaction } from "@/lib/team-center";
+import type { TeamFilters, TeamQuery } from "@/types/team-center";
+import { useTeamResource } from "./use-team-resource";
+import {
+  TeamState,
+  TeamReportFilters,
+  TeamExport,
+  TeamPagination,
+  TeamKpis,
+} from "./team-shared";
 
-export function TeamSatisfactionTab({ token, filters }: { token: string; filters: TeamFilters }) {
-  const { t, locale, intlTag } = useLocale(); const d = t.teamCenter;
+export function TeamSatisfactionTab({
+  token,
+  filters,
+}: {
+  token: string;
+  filters: TeamFilters;
+}) {
+  const { t, locale, intlTag } = useLocale();
+  const d = t.teamCenter;
   const [query, setQuery] = useState<TeamQuery>({ page: 1, pageSize: 10 });
-  const search = useDebouncedValue(query.search || '');
+  const search = useDebouncedValue(query.search || "");
   const effective = { ...query, search };
   const resource = useTeamResource(token, effective, fetchTeamSatisfaction);
   const s = resource.data?.summary;
-  return <div className="space-y-5">
-    <TeamReportFilters filters={filters} query={query} onChange={setQuery} />
-    <div className="flex justify-end"><TeamExport token={token} report="satisfaction" query={effective} locale={locale} /></div>
-    <TeamState {...resource} retry={resource.reload}>
-      {s ? <TeamKpis items={[{ label: d.averageRating, value: s.averageRating }, { label: d.npsScore, value: s.npsScore }, { label: d.totalResponses, value: s.totalResponses }]} /> : null}
-      <TeamState loading={false} empty={resource.data?.items.length === 0} retry={resource.reload}>
-        <Table><TableHeader><TableRow>{[d.employee, d.employeeCode, d.unit, d.course, d.rating, d.comment, d.submittedAt].map(h => <TableHead key={h}>{h}</TableHead>)}</TableRow></TableHeader><TableBody>{resource.data?.items.map(item => <TableRow key={item.id}>
-          <TableCell>{item.anonymous ? d.anonymous : item.username || d.unknown}</TableCell><TableCell>{item.anonymous ? d.unknown : item.employeeCode || d.unknown}</TableCell><TableCell>{resolveMultiLang(item.orgUnitName, locale) || d.unknown}</TableCell><TableCell>{item.courseTitle}</TableCell><TableCell>{item.rating ?? d.unknown}</TableCell><TableCell className="max-w-sm whitespace-normal">{item.comment || d.unknown}</TableCell><TableCell>{new Intl.DateTimeFormat(intlTag, { dateStyle: 'medium' }).format(new Date(item.submittedAt))}</TableCell>
-        </TableRow>)}</TableBody></Table>
+  return (
+    <div className="space-y-5">
+      <TeamReportFilters filters={filters} query={query} onChange={setQuery} />
+      <div className="flex justify-end">
+        <TeamExport
+          token={token}
+          report="satisfaction"
+          query={effective}
+          locale={locale}
+        />
+      </div>
+      <TeamState
+        {...resource}
+        skeleton={<TableSkeleton columns={7} />}
+        retry={resource.reload}
+      >
+        {s ? (
+          <TeamKpis
+            items={[
+              { label: d.averageRating, value: s.averageRating },
+              { label: d.npsScore, value: s.npsScore },
+              { label: d.totalResponses, value: s.totalResponses },
+            ]}
+          />
+        ) : null}
+        <TeamState
+          loading={false}
+          empty={!resource.isRefreshing && resource.data?.items.length === 0}
+          retry={resource.reload}
+        >
+          <Table>
+            <TableHeader>
+              <TableRow>
+                {[
+                  d.employee,
+                  d.employeeCode,
+                  d.unit,
+                  d.course,
+                  d.rating,
+                  d.comment,
+                  d.submittedAt,
+                ].map((h) => (
+                  <TableHead key={h}>{h}</TableHead>
+                ))}
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {resource.data?.items.map((item) => (
+                <TableRow key={item.id}>
+                  <TableCell>
+                    {item.anonymous ? d.anonymous : item.username || d.unknown}
+                  </TableCell>
+                  <TableCell>
+                    {item.anonymous
+                      ? d.unknown
+                      : item.employeeCode || d.unknown}
+                  </TableCell>
+                  <TableCell>
+                    {resolveMultiLang(item.orgUnitName, locale) || d.unknown}
+                  </TableCell>
+                  <TableCell>{item.courseTitle}</TableCell>
+                  <TableCell>{item.rating ?? d.unknown}</TableCell>
+                  <TableCell className="max-w-sm whitespace-normal">
+                    {item.comment || d.unknown}
+                  </TableCell>
+                  <TableCell>
+                    {new Intl.DateTimeFormat(intlTag, {
+                      dateStyle: "medium",
+                    }).format(new Date(item.submittedAt))}
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </TeamState>
       </TeamState>
-    </TeamState>
-    {resource.data ? <TeamPagination pagination={resource.data.pagination} onPage={page => setQuery(q => ({ ...q, page }))} onSize={pageSize => setQuery(q => ({ ...q, page: 1, pageSize }))} /> : null}
-  </div>;
+      {resource.data ? (
+        <TeamPagination
+          disabled={resource.loading}
+          pagination={resource.data.pagination}
+          onPage={(page) => setQuery((q) => ({ ...q, page }))}
+          onSize={(pageSize) => setQuery((q) => ({ ...q, page: 1, pageSize }))}
+        />
+      ) : null}
+    </div>
+  );
 }

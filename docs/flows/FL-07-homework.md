@@ -1,0 +1,82 @@
+# FL-07 — Giao, nộp, chấm, mở lại bài tập
+
+[Quay về tổng quan](../PROJECT_OVERVIEW.md#6-sơ-đồ-điều-hướng-toàn-app-và-các-flow)
+
+**Màn hình** [S-31](../PROJECT_OVERVIEW.md#s-31), [S-11](../PROJECT_OVERVIEW.md#s-11), [S-16](../PROJECT_OVERVIEW.md#s-16). **Phát hiện** [B-023](../BUGS.md#b-023), [B-024](../BUGS.md#b-024).
+
+## Điều kiện và kết quả
+
+- **Đầu vào** Bài tập thuộc khóa, learner đủ điều kiện, người chấm trong scope.
+- **Đầu ra** Attempt nộp lưu cùng trạng thái, review có audit và tiến độ đối soát.
+
+```mermaid
+sequenceDiagram
+  actor G as Người ra đề hoặc chấm
+  actor U as Học viên
+  participant A as Homework API
+  participant D as PostgreSQL
+  participant F as Media storage
+  G->>A: Tạo hoặc công bố bài tập
+  A->>D: Lưu HomeworkAssignment
+  U->>A: Nộp tệp
+  A->>D: Kiểm deadline, scope và điều kiện
+  alt Đủ điều kiện
+    A->>F: Lưu tệp
+    A->>D: Ghi submission và attempt
+    A-->>U: Biên nhận hoặc lỗi lưu
+    G->>A: Review hoặc mở lại
+    A->>D: Sửa trạng thái, audit và đối soát
+  else Thiếu điều kiện
+    A-->>U: Lỗi nộp bài
+  end
+```
+
+## Các bước và nhánh lỗi
+
+| Bước | Xử lý | Nhánh lỗi và việc cần đối soát | Bằng chứng |
+| --- | --- | --- | --- |
+| 1 | Tạo bài, xác thực lịch, lesson và graders | Lịch sai hoặc lesson không thuộc khóa bị chặn. | `backend/src/homework/homework.service.ts:2106` |
+| 2 | Kiểm tra hạn/điều kiện, lưu tệp và nhận attempt | Rà tệp không đúng hoặc lỗi lưu và quá hạn. | `backend/src/homework/homework.service.ts:349` |
+| 3 | Review, cập nhật trạng thái, thông báo, đối soát | Phạm vi người chấm và trạng thái hiện tại được kiểm tra. | `backend/src/homework/homework.service.ts:1398` |
+| 4 | Mở lại, kiểm quyền và làm mới điều kiện | Kiểm thử nhiều chuyển tiếp cạnh tranh và dữ liệu cũ. | `backend/src/homework/homework.service.ts:1543` |
+
+**Dữ liệu biên** Draft, không có bài, deadline, tệp lỗi, RETURNED/FAILED, extension, retry purge.
+
+## Hành vi trên worktree
+
+PATCH homeworkEnabled trên settings legacy đổi trạng thái bài mặc định. Cờ ở khóa tổng hợp các bài PUBLISHED. PATCH bỏ field giữ trạng thái bài mặc định. Lịch sử nộp còn sau khi lưu trữ bài. [B-023](../BUGS.md#b-023), [B-024](../BUGS.md#b-024).
+
+## Trạng thái tải ở màn học viên
+
+Học viên mở bài tập từ bài học hoặc trung tâm bài kiểm tra. Nút gửi khóa ngay, hiển thị tiến độ tệp thật khi trình duyệt cung cấp tổng dung lượng. Mỗi tệp tải xuống có trạng thái riêng. Xem PDF báo lỗi và cho tải lại, đồng thời giải phóng URL khi đóng bản xem hoặc rời màn hình.
+
+## Trạng thái tải ở màn hình quản trị
+
+Yêu cầu tải tệp xuất và quyết định duyệt bài có khóa đồng bộ. Bản xem trước PDF tải qua yêu cầu có thể hủy và có nút thử lại khi lỗi. [Trạng thái tải và lỗi dùng chung ở frontend](../PROJECT_OVERVIEW.md#trạng-thái-tải-và-lỗi-dùng-chung-ở-frontend).
+
+[`HomeworkSettingsStudio`](../../frontend/components/admin/courses/builder/homework/HomeworkSettingsStudio.tsx) chọn bài để sửa, còn [`useHomeworkAssignmentEditor`](../../frontend/components/admin/courses/builder/homework/useHomeworkAssignmentEditor.ts) giữ khóa lưu, lưu trữ và upload tệp. [`useCourseHomework`](../../frontend/components/courses/homework/useCourseHomework.ts) dùng dữ liệu truyền từ bài học hoặc tự tải với AbortSignal ở chế độ độc lập. [Phần soạn bài](../../frontend/components/courses/homework/HomeworkSubmissionComposer.tsx) hiển thị tiến độ thật, còn [lịch sử nộp](../../frontend/components/courses/homework/HomeworkSubmissionHistory.tsx) hiển thị trạng thái tải tệp và xem trước PDF.
+
+## Checklist QA
+
+- [ ] **B10** — Mở `CourseHomeworkPanel` ở chế độ độc lập trên mạng chậm rồi đổi khóa học hoặc rời màn hình. Trước đây lần đọc được khởi động qua timer 0 ms. Giờ vòng đời đọc khởi động trực tiếp và dọn yêu cầu đang chạy qua AbortSignal. Kiểm tra trong Network rằng yêu cầu cũ bị hủy và phản hồi trễ không cập nhật màn hình mới.
+
+- [ ] Bấm đúp nút xuất, đổi bài đang xem và mô phỏng lỗi tải PDF.
+
+- [ ] Bấm gửi hai lần, kiểm tra một yêu cầu tải lên. Trì hoãn hai lượt tải tệp khác nhau. Mở, đóng và mở lại PDF. Giả lập lỗi tải PDF, kiểm tra nút thử lại.
+
+- [ ] Trong bài học có nhiều bài tập, nộp một bài rồi kiểm tra dữ liệu của cả chương cập nhật từ cùng một phản hồi. Mở riêng bảng bài tập từ nơi khác để kiểm tra bảng vẫn tự tải và hủy yêu cầu đọc khi bị tháo khỏi trang.
+
+- [ ] **Tải tệp bài tập** — Tải tệp từ mục bài nộp và xác nhận tên tệp giữ nguyên. Helper thu hồi URL sau khi kích hoạt lượt tải. Helper gửi bài nhận callback tiến độ tùy chọn và chỉ báo phần trăm khi có tổng số byte.
+
+- [ ] **Happy path** — Tạo và publish, nộp, approve qua khóa.
+- [ ] **Validation** — Nộp rỗng/sai loại/quá dung lượng.
+- [ ] **Mất mạng hoặc timeout** — Timeout giữa lưu tệp và DB.
+- [ ] **Phân quyền** — Người chấm/learner sai scope với fixture kiểm thử.
+- [ ] **Thao tác lặp** — Nộp trùng và review đồng thời.
+- [ ] **Dữ liệu cũ hoặc rỗng** — Bài archive, attempt cũ hoặc không có bài.
+- [ ] **Ca đặc thù** — Bài bị trả khóa lại chương và thử nộp lại.
+- [ ] **Ca đặc thù** — Kiểm tra CSV/tệp bulk theo scope và không còn tệp orphan.
+
+### Ca hồi quy đã chạy trên worktree
+
+- [x] **PASS** · B-023/B-024 · Jest homework.e2e-spec.ts kiểm legacy toggle, lịch sử và chứng chỉ sau khi bỏ gate.

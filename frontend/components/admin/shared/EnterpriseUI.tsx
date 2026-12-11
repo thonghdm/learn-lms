@@ -1,17 +1,18 @@
-'use client';
-import type { ComponentProps } from 'react';
-import { AdminPagination } from './AdminPagination';
-import { TableSkeleton } from '@/components/admin/admin-ui';
-import { ErrorState } from '@/components/ui/error-state';
-import { EmptyState } from '@/components/ui/empty-state';
-import { SelectField } from '@/components/ui/select-field';
-import { Badge } from '@/components/ui/badge';
-import { Label } from '@/components/ui/label';
-import { Input } from '@/components/ui/input';
-import { Switch } from '@/components/ui/switch';
-import { enterpriseError } from '@/lib/admin-enterprise';
-import { useLocale } from '@/lib/i18n/use-locale';
-import type { Pagination } from '@/types/admin-org-rbac';
+"use client";
+import type { ComponentProps } from "react";
+import {
+  ResourceState,
+  type ResourceStateProps,
+} from "@/components/ui/resource-state";
+import { AdminPagination } from "./AdminPagination";
+import { SelectField } from "@/components/ui/select-field";
+import { Badge } from "@/components/ui/badge";
+import { Label } from "@/components/ui/label";
+import { Input } from "@/components/ui/input";
+import { Switch } from "@/components/ui/switch";
+import { enterpriseError } from "@/lib/admin-enterprise";
+import { useLocale } from "@/lib/i18n/use-locale";
+import type { Pagination } from "@/types/admin-org-rbac";
 
 export function EnterpriseSelect(props: ComponentProps<typeof SelectField>) {
   const { t } = useLocale();
@@ -26,39 +27,40 @@ export function EnterpriseSelect(props: ComponentProps<typeof SelectField>) {
   );
 }
 export function EnterpriseState({
-  loading,
   error,
-  empty,
-  retry,
-  children,
-}: {
-  loading: boolean;
-  error: unknown;
-  empty?: boolean;
-  retry: () => void;
-  children: React.ReactNode;
-}) {
+  skeleton,
+  skeletonVariant = "table",
+  columns = 5,
+  errorTitle,
+  errorMessage,
+  emptyTitle,
+  emptyDescription,
+  ...props
+}: ResourceStateProps) {
   const { t } = useLocale();
   const c = t.common.admin;
-  if (loading) return <TableSkeleton label={c.loading} columns={5} />;
-  if (error)
-    return (
-      <ErrorState
-        title={c.errorTitle}
-        message={enterpriseError(error, t)}
-        retryLabel={c.retry}
-        onRetry={retry}
-      />
-    );
-  if (empty) return <EmptyState title={c.empty} description={c.emptyHint} />;
-  return children;
+  return (
+    <ResourceState
+      {...props}
+      error={error}
+      skeleton={skeleton}
+      skeletonVariant={skeletonVariant}
+      columns={columns}
+      errorTitle={errorTitle ?? c.errorTitle}
+      errorMessage={errorMessage ?? (error ? enterpriseError(error, t) : undefined)}
+      emptyTitle={emptyTitle ?? c.empty}
+      emptyDescription={emptyDescription ?? c.emptyHint}
+    />
+  );
 }
 export function EnterprisePagination({
   pagination,
   onPage,
   onSize,
+  disabled,
 }: {
   pagination: Pagination;
+  disabled?: boolean;
   onPage: (page: number) => void;
   onSize: (size: number) => void;
 }) {
@@ -68,6 +70,7 @@ export function EnterprisePagination({
   return (
     <AdminPagination
       {...p}
+      disabled={disabled}
       onPageChange={onPage}
       onPageSizeChange={onSize}
       rowsPerPageLabel={t.courses.pagination.rowsPerPage}
@@ -85,16 +88,16 @@ export function ActiveBadge({ active }: { active: boolean }) {
   const { t } = useLocale();
   return (
     <Badge
-      variant='outline'
+      variant="outline"
       className={
         active
-          ? 'border-emerald-100 bg-emerald-50 text-emerald-700'
-          : 'border-slate-200 bg-slate-100 text-slate-600'
+          ? "border-emerald-100 bg-emerald-50 text-emerald-700"
+          : "border-slate-200 bg-slate-100 text-slate-600"
       }
     >
       <span
         aria-hidden
-        className={`size-1.5 rounded-full ${active ? 'bg-emerald-500' : 'bg-slate-400'}`}
+        className={`size-1.5 rounded-full ${active ? "bg-emerald-500" : "bg-slate-400"}`}
       />
       {active ? t.common.admin.active : t.common.admin.inactive}
     </Badge>
@@ -106,7 +109,7 @@ export function TextField({
   ...props
 }: ComponentProps<typeof Input> & { label: string; id: string }) {
   return (
-    <div className='space-y-2'>
+    <div className="space-y-2">
       <Label htmlFor={id}>{label}</Label>
       <Input id={id} {...props} />
     </div>
@@ -126,11 +129,16 @@ export function ToggleField({
   disabled?: boolean;
 }) {
   return (
-    <div className='flex items-center justify-between gap-4 rounded-lg border bg-muted/40 p-3'>
-      <Label htmlFor={id} className='leading-5'>
+    <div className="flex items-center justify-between gap-4 rounded-lg border bg-muted/40 p-3">
+      <Label htmlFor={id} className="leading-5">
         {label}
       </Label>
-      <Switch id={id} checked={checked} onCheckedChange={onChange} disabled={disabled} />
+      <Switch
+        id={id}
+        checked={checked}
+        onCheckedChange={onChange}
+        disabled={disabled}
+      />
     </div>
   );
 }

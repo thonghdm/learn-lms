@@ -1,13 +1,28 @@
 import { Loader2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
-function Spinner({ className, label }: { className?: string; label?: string }) {
+const sizes = { xs: "size-3", sm: "size-3.5", md: "size-4", lg: "size-6" };
+
+export function Spinner({
+  className,
+  label,
+  size = "md",
+}: {
+  className?: string;
+  label?: string;
+  size?: keyof typeof sizes;
+}) {
+  const icon = (
+    <Loader2
+      aria-hidden="true"
+      className={cn(sizes[size], "animate-spin", className)}
+    />
+  );
+  if (!label) return icon;
   return (
-    <>
-      <Loader2 aria-hidden="true" className={cn("size-4 animate-spin", className)} />
-      {label ? <span className="sr-only">{label}</span> : null}
-    </>
+    <span role="status" aria-live="polite" className="inline-flex items-center">
+      {icon}
+      <span className="sr-only">{label}</span>
+    </span>
   );
 }
-
-export { Spinner };

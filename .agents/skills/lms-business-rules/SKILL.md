@@ -1,0 +1,39 @@
+---
+name: lms-business-rules
+description: Dùng khi sửa hoặc rà soát đăng ký và phân công chương trình, logic khóa chương, hoàn thành khóa, cấp chứng chỉ, bài tập, bài kiểm tra, cấp thêm lượt thi, báo cáo Trung tâm nhóm hoặc điểm danh. Chứa các quyết định nghiệp vụ đã chốt; code làm khác là bug.
+---
+# Quyết định đã chốt
+- Tự đăng ký chương trình và duyệt yêu cầu chương trình áp chính sách từng khóa đã xuất bản. `PUBLIC` cấp quyền tự đăng ký, `APPROVAL_REQUIRED` cần duyệt yêu cầu riêng cấp khóa, `ASSIGNED_ONLY` cần được phân công. Phân công chủ động theo gói cần quyền `course_assignment:create` trên phạm vi khóa thành viên. Giữ enrollment và tiến độ hiện có.
+- Qua chương: bài tập bắt buộc phải ở SUBMITTED hoặc APPROVED; RETURNED, FAILED
+  hoặc chưa nộp thì bị chặn.
+- Cấp chứng chỉ: 100% bài học + 100% bài tập bắt buộc APPROVED + 100% bài kiểm
+  tra bắt buộc PASSED. Chỉ cấp khi course.certificationEnabled và tổ chức bật
+  module certifications. Khóa vẫn tính COMPLETED để mở lộ trình dù không cấp
+  chứng chỉ.
+- Được học nhảy bài nếu không bị bài kiểm tra/bài tập bắt buộc chặn; cuối khóa
+  vẫn cần 100% bài học.
+- Bài tập đã SUBMITTED rồi bị RETURNED: khóa lại chương sau và UI báo rõ lý do.
+- Chứng chỉ đã cấp là bất biến, không tự thu hồi. Cấp chứng chỉ phải idempotent
+  (upsert với id cố định), hai luồng chạy song song không được tạo trùng.
+- Thời lượng video lấy từ DB (Lesson.videoDurationSeconds), không tin giá trị
+  client khi DB đã có.
+- Cấp thêm lượt thi = cộng additionalAttemptsGranted, giữ nguyên lịch sử
+  attempt, có audit log.
+- Trung tâm nhóm: route /team-center, chạy trên OrgUnit của default-academic.
+  Báo cáo tính theo User.orgUnitId hiện tại, bỏ qua OrgUnitTransfer. Rule giao
+  cho đơn vị cha áp xuống đơn vị con. Manager không được duyệt chứng chỉ của
+  chính mình và chỉ thao tác trong phạm vi cây đơn vị mình quản.
+- Điểm danh QR là tự khai (không phải bằng chứng có mặt tại phòng). Giám thị
+  được hủy điểm danh kèm lý do và audit. Điểm danh CHƯA nối vào hoàn thành khóa
+  hay chứng chỉ. Nếu sau này nối, buổi đó phải dùng chế độ giám thị xác nhận.
+- /organizations là hệ cũ: giữ nguyên, không đầu tư thêm.
+
+# Khi sửa luật
+- Sửa ở MỘT nơi dùng chung rồi kiểm tra mọi nơi gọi (service BE, util tính tiến
+  độ, dashboard, catalog, lộ trình, FE). Không viết bản logic thứ hai.
+- Cập nhật skill này trong CÙNG commit nếu quyết định thay đổi.
+
+# Bằng chứng bắt buộc
+- Test ma trận: (KT đầu khóa) x (chương trước xong/chưa) x (BT: chưa nộp/
+  SUBMITTED/APPROVED/RETURNED) x (KT: chưa thi/PASSED/FAILED). Chứng chỉ được
+  cấp đúng một lần, kể cả gọi song song.

@@ -18,15 +18,17 @@ import type { CourseBuilderItem } from "@/types/admin-course-builder";
 import { FormActions } from "./builder/BuilderUI";
 
 function OrderForm({
+  mutation,
   courses,
   onSaved,
 }: {
   courses: CourseBuilderItem[];
+  mutation: ReturnType<typeof useBuilderMutation>;
   onSaved: () => void;
 }) {
   const { t } = useLocale();
+  const { busy, run } = mutation;
   const [items, setItems] = useState(courses);
-  const { busy, run } = useBuilderMutation();
 
   return (
     <form
@@ -77,10 +79,13 @@ export function LearnerOrderModal({
   onSaved: () => void;
 }) {
   const { t } = useLocale();
+  const mutation = useBuilderMutation();
   const resource = useAdminResource<CourseBuilderItem[]>("/admin/courses?sort=display_order");
   return (
-    <Dialog open onOpenChange={(open) => !open && onClose()}>
+    <Dialog open onOpenChange={(open) => !open && !mutation.busy && onClose()}>
       <DialogContent
+        onEscapeKeyDown={(event) => { if (mutation.busy) event.preventDefault(); }}
+        onPointerDownOutside={(event) => { if (mutation.busy) event.preventDefault(); }}
         closeLabel={t.common.admin.close}
         className="admin-console-theme sm:max-w-2xl"
       >
@@ -89,12 +94,13 @@ export function LearnerOrderModal({
           <DialogDescription>{t.courseBuilder.orderHint}</DialogDescription>
         </DialogHeader>
         <EnterpriseState
+          skeletonVariant="list"
           loading={resource.loading}
           error={resource.error}
           retry={resource.reload}
         >
           {resource.data ? (
-            <OrderForm courses={resource.data} onSaved={onSaved} />
+            <OrderForm mutation={mutation} courses={resource.data} onSaved={onSaved} />
           ) : null}
         </EnterpriseState>
       </DialogContent>

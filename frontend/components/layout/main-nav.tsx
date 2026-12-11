@@ -5,14 +5,17 @@ import { usePathname } from "next/navigation";
 import { useEffect, useId, useRef, useState } from "react";
 import { signOut } from "next-auth/react";
 import { Bell, ChevronDown, Globe, LogOut, Menu, User, X } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { toast } from "sonner";
+import { useSafeMutation } from "@/hooks/useAsyncLifecycle";
+import { getLocalizedApiError } from "@/lib/api-error";
+import { Button, ButtonLoading } from "@/components/ui/button";
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { Skeleton } from "@/components/ui/skeleton";
+import { LoadingRegion, Skeleton } from "@/components/ui/skeleton";
 import { ThemeToggle } from "@/components/theme/theme-toggle";
 import { SUPPORTED_LOCALES } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
@@ -36,6 +39,17 @@ export function MainNav() {
   const mobileMenuOpen = openPath === pathname;
   const menuId = useId();
   const toggleRef = useRef<HTMLButtonElement>(null);
+  const signOutMutation = useSafeMutation(() => signOut(), {
+    keepPendingOnSuccess: true,
+  });
+
+  async function handleSignOut() {
+    try {
+      await signOutMutation.run();
+    } catch (error) {
+      toast.error(getLocalizedApiError(error, t));
+    }
+  }
 
   // Escape closes the mobile menu and returns focus to its toggle.
   useEffect(() => {
@@ -115,7 +129,9 @@ export function MainNav() {
           </DropdownMenu>
           <ThemeToggle />
           {status === "loading" ? (
-            <Skeleton className="h-9 w-40" />
+            <LoadingRegion label={t.common.loading.default}>
+              <Skeleton className="h-9 w-40" />
+            </LoadingRegion>
           ) : status === "authenticated" ? (
             <>
               <Button
@@ -153,14 +169,16 @@ export function MainNav() {
                   <span className="sr-only">{d.profile}</span>
                 </Link>
               </Button>
-              <Button
+              <ButtonLoading
                 variant="ghost"
-                onClick={() => signOut()}
+                loading={signOutMutation.pending}
+                loadingText={t.common.loading.signingOut}
+                onClick={() => void handleSignOut()}
                 className="text-muted-foreground hover:text-foreground"
               >
                 <LogOut aria-hidden="true" />
                 {d.signOut}
-              </Button>
+              </ButtonLoading>
             </>
           ) : (
             <>
@@ -276,7 +294,15 @@ export function MainNav() {
             })}
           </nav>
           <div className="flex flex-col gap-2 border-t pt-4">
-            {status === "authenticated" ? (
+            {status === "loading" ? (
+              <LoadingRegion
+                label={t.common.loading.default}
+                className="space-y-2"
+              >
+                <Skeleton className="h-9 w-full" />
+                <Skeleton className="h-9 w-full" />
+              </LoadingRegion>
+            ) : status === "authenticated" ? (
               <>
                 <Button
                   variant="ghost"
@@ -288,14 +314,16 @@ export function MainNav() {
                     {d.profile}
                   </Link>
                 </Button>
-                <Button
+                <ButtonLoading
                   variant="ghost"
-                  onClick={() => signOut()}
+                  loading={signOutMutation.pending}
+                  loadingText={t.common.loading.signingOut}
+                  onClick={() => void handleSignOut()}
                   className="justify-start text-muted-foreground"
                 >
                   <LogOut aria-hidden="true" />
                   {d.signOut}
-                </Button>
+                </ButtonLoading>
               </>
             ) : (
               <>

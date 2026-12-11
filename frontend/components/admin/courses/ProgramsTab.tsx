@@ -17,7 +17,9 @@ import {
   Trash2,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { enterpriseError } from "@/lib/admin-enterprise";
+import { toast } from "sonner";
+import { Button, ButtonLoading } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
   Table,
@@ -34,6 +36,7 @@ import {
 import { ConfirmActionDialog } from "@/components/admin/shared/ConfirmActionDialog";
 import { CourseStatusBadge } from "./CourseStatusBadge";
 import { useAdminResource, useDebouncedValue } from "@/hooks/useAdminResource";
+import { useKeyedBusy } from "@/hooks/useAsyncLifecycle";
 import { useBuilderMutation, useListPage } from "@/hooks/useCourseBuilder";
 import { useLocale } from "@/lib/i18n/use-locale";
 import api from "@/lib/api";
@@ -72,6 +75,7 @@ export function ProgramsTab() {
     () => new Set(),
   );
   const { run } = useBuilderMutation();
+  const { isBusy, runKeyed } = useKeyedBusy();
   const query = new URLSearchParams({
     search,
     page: String(list.page),
@@ -79,6 +83,7 @@ export function ProgramsTab() {
   });
   const resource = useAdminResource<ProgramListResponse>(
     `/admin/programs?${query}`,
+    { keepPreviousData: true },
   );
   const hasFilters = Boolean(list.search.trim());
 
@@ -101,32 +106,26 @@ export function ProgramsTab() {
       day: "numeric",
     }).format(new Date(value));
 
-  const togglePin = async (program: LearningProgram) => {
-    if (
-      await run(() =>
-        api.patch(`/admin/programs/${program.id}/pin`, {
-          pinned: !program.pinned,
-        }),
-      )
-    ) {
+  const togglePin = (program: LearningProgram) => runKeyed(`${program.id}:pin`, async () => {
+    try {
+      await api.patch(`/admin/programs/${program.id}/pin`, { pinned: !program.pinned });
+      toast.success(t.common.admin.saved);
       resource.reload();
+    } catch (error) {
+      toast.error(enterpriseError(error, t));
     }
-  };
+  });
 
-  const duplicateProgram = async (program: LearningProgram) => {
-    let duplicate: LearningProgram | null = null;
-    if (
-      await run(async () => {
-        const response = await api.post<LearningProgram>(
-          `/admin/programs/${program.id}/duplicate`,
-        );
-        duplicate = response.data;
-      })
-    ) {
+  const duplicateProgram = (program: LearningProgram) => runKeyed(`${program.id}:duplicate`, async () => {
+    try {
+      const { data } = await api.post<LearningProgram>(`/admin/programs/${program.id}/duplicate`);
+      toast.success(t.common.admin.saved);
       resource.reload();
-      if (duplicate) setEditing(duplicate);
+      setEditing(data);
+    } catch (error) {
+      toast.error(enterpriseError(error, t));
     }
-  };
+  });
 
   return (
     <div className="space-y-4">
@@ -175,7 +174,9 @@ export function ProgramsTab() {
       </div>
 
       <EnterpriseState
-        loading={resource.loading && !resource.data}
+        loading={resource.loading}
+        isRefreshing={resource.isRefreshing}
+        columns={6}
         error={resource.error}
         retry={resource.reload}
       >
@@ -340,7 +341,7 @@ export function ProgramsTab() {
                             </TableCell>
                             <TableCell>
                               <div className="flex justify-end gap-1">
-                                <Button
+                                <ButtonLoading
                                   type="button"
                                   variant="outline"
                                   size="icon-sm"
@@ -355,6 +356,8 @@ export function ProgramsTab() {
                                       ? p.unpinAction(program.title)
                                       : p.pinAction(program.title)
                                   }
+                                  loading={isBusy(`${program.id}:pin`)}
+                    disabled={isBusy(`${program.id}:duplicate`)}
                                   onClick={() => void togglePin(program)}
                                 >
                                   <Pin
@@ -365,20 +368,22 @@ export function ProgramsTab() {
                                         : "size-3.5"
                                     }
                                   />
-                                </Button>
-                                <Button
+                                </ButtonLoading>
+                                <ButtonLoading
                                   type="button"
                                   variant="outline"
                                   size="icon-sm"
                                   className="size-8 rounded-full text-muted-foreground hover:text-primary"
                                   aria-label={p.duplicateAction(program.title)}
                                   title={p.duplicateAction(program.title)}
+                                  loading={isBusy(`${program.id}:duplicate`)}
+                    disabled={isBusy(`${program.id}:pin`)}
                                   onClick={() =>
                                     void duplicateProgram(program)
                                   }
                                 >
                                   <Copy aria-hidden="true" className="size-3.5" />
-                                </Button>
+                                </ButtonLoading>
                                 <Button
                                   type="button"
                                   variant="outline"
@@ -463,6 +468,7 @@ export function ProgramsTab() {
                 </Table>
               </div>
               <EnterprisePagination
+                disabled={resource.loading}
                 pagination={resource.data.pagination}
                 onPage={list.setPage}
                 onSize={list.setPageSize}
