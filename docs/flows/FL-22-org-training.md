@@ -49,6 +49,8 @@ Giao đồng thời cùng org, khóa và học viên trả cùng assignment chư
 
 ## Checklist QA
 
+- [ ] **Lỗi xác nhận thao tác** — Khi callback của hộp thoại ném lỗi, kiểm tra hộp thoại vẫn mở, hiển thị lỗi và cho phép thử lại. Khi đang gửi, bấm nhanh hai lần chỉ gọi callback một lần.
+
 - [ ] **Happy path** — Soạn và giao khóa, học, thi đạt và mở chứng chỉ.
 - [ ] **Validation** — Đáp án rỗng/sai/quá dài.
 - [ ] **Mất mạng hoặc timeout** — Timeout khi nộp.

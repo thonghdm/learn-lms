@@ -39,6 +39,8 @@ flowchart TD
 
 ## Checklist QA
 
+- [ ] **Đọc dữ liệu và xuất báo cáo** — Helper có thể nhận signal tùy chọn. Mở Trung tâm nhóm, kiểm tra tải phạm vi và bộ lọc, rồi xuất CSV với tên báo cáo như trước.
+
 - [ ] **Happy path** — So sánh unit/repeat/satisfaction với fixture.
 - [ ] **Validation** — Query rỗng/sai/quá dài hoặc giới hạn export.
 - [ ] **Mất mạng hoặc timeout** — Timeout khi lọc/xuất.

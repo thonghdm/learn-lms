@@ -41,6 +41,8 @@ sequenceDiagram
 
 ## Checklist QA
 
+- [ ] **Tiến độ tải chứng chỉ** — Khi gọi helper với callback, kiểm tra tỷ lệ từ số byte do Axios báo. Nếu tổng số byte chưa biết, helper không báo phần trăm.
+
 - [ ] **Happy path** — Thêm/xem/xóa ảnh.
 - [ ] **Validation** — Thiếu tệp metadata sai/quá dài.
 - [ ] **Mất mạng hoặc timeout** — Timeout phía upload.

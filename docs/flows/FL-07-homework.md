@@ -48,6 +48,8 @@ PATCH homeworkEnabled trên settings legacy đổi trạng thái bài mặc đ�
 
 ## Checklist QA
 
+- [ ] **Tải tệp bài tập** — Tải tệp từ mục bài nộp và xác nhận tên tệp giữ nguyên. Helper thu hồi URL sau khi kích hoạt lượt tải. Helper gửi bài nhận callback tiến độ tùy chọn và chỉ báo phần trăm khi có tổng số byte.
+
 - [ ] **Happy path** — Tạo và publish, nộp, approve qua khóa.
 - [ ] **Validation** — Nộp rỗng/sai loại/quá dung lượng.
 - [ ] **Mất mạng hoặc timeout** — Timeout giữa lưu tệp và DB.

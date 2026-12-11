@@ -51,6 +51,8 @@ sequenceDiagram
 
 ## Checklist QA
 
+- [ ] **Hủy request và tiến độ chữ ký** — Các helper đọc danh sách, mã QR, roster và xử lý token điểm danh nhận signal tùy chọn. Với callback tải chữ ký, kiểm tra chỉ báo phần trăm khi biết tổng số byte.
+
 - [ ] **Happy path** — Mở pha, quét và nộp đúng, đóng và in roster.
 - [ ] **Validation** — Token rỗng/sai/quá dài, chữ ký quá lớn.
 - [ ] **Mất mạng hoặc timeout** — Mất mạng giữa upload và commit.

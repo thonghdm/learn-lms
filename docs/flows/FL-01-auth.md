@@ -51,6 +51,9 @@ Production yêu cầu JWT_SECRET và NEXTAUTH_SECRET riêng, tối thiểu 32 by
 
 ## Checklist QA
 
+- [ ] **Lỗi đăng ký** — Cho `POST /auth/register` trả 409 hoặc ngắt mạng. Kiểm tra biểu mẫu xử lý lỗi ngay khi request kết thúc và Network không có `GET /health` phát sinh.
+- [ ] **Giới hạn đăng nhập** — Giữ API đăng nhập không phản hồi. Kiểm tra yêu cầu từ NextAuth tới API kết thúc sau khoảng 15 giây.
+
 Sau khi phiên đăng nhập có hiệu lực, LMS có thể hiện lời mời khảo sát cho tài khoản mới đủ điều kiện. Lời mời giữ nguyên trang đích sau đăng nhập. Khi API khảo sát lỗi, người dùng vẫn tiếp tục dùng LMS. [FL-29](FL-29-personality-assessment.md)
 
 - [ ] **Happy path** — Hoàn thành đăng ký và đăng nhập rồi đăng xuất.

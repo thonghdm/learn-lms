@@ -39,6 +39,8 @@ flowchart TD
 
 ## Checklist QA
 
+- [ ] **Mốc mở bài kiểm tra** — So sánh giá trị tự điền cho ngày mai và thứ Hai kế tiếp với giờ địa phương. Cả hai mốc vẫn đặt lúc 08:00.
+
 - [ ] **Happy path** — Tạo đề, import rồi gắn lesson/session.
 - [ ] **Validation** — CSV rỗng/sai delimiter/quá dung lượng.
 - [ ] **Mất mạng hoặc timeout** — Timeout preview/commit và AI.

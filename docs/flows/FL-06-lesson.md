@@ -42,6 +42,8 @@ sequenceDiagram
 
 ## Checklist QA
 
+- [ ] **Lỗi trang quản lý bài học** — Mô phỏng timeout và mất mạng với `/admin/lessons`; kiểm tra thông báo đúng theo ngôn ngữ đang chọn. Khi thao tác xác nhận ném lỗi, hộp thoại dùng chung giữ nguyên trạng thái mở.
+
 - [ ] **Happy path** — Xem video và học hết bài.
 - [ ] **Validation** — ID không thuộc khóa, giá trị xem ngoài phạm vi/quá dài.
 - [ ] **Mất mạng hoặc timeout** — Mất mạng khi cập nhật và tải lại.

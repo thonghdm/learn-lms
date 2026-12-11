@@ -39,6 +39,8 @@ flowchart TD
 
 ## Checklist QA
 
+- [ ] **Lỗi audit và xuất CSV** — Mô phỏng timeout và mất mạng ở màn hình nhật ký. Kiểm tra thông báo dịch theo locale. Với xuất CSV thành công, kiểm tra tên tệp và dữ liệu giữ nguyên.
+
 - [ ] **Happy path** — Đối soát KPI/CSV với fixture.
 - [ ] **Validation** — Ngày sai/rỗng/quá dài.
 - [ ] **Mất mạng hoặc timeout** — Timeout export.

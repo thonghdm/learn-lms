@@ -43,6 +43,8 @@ Danh mục lọc scope, từ khóa, tính counts và chọn ID của trang trong
 
 ## Checklist QA
 
+- [ ] **Retry danh mục** — Cho `GET /courses` trả 4xx hoặc hủy yêu cầu qua signal. Kiểm tra helper không gửi lại request. Lỗi tạm thời vẫn dùng giới hạn retry hiện có.
+
 - [ ] **Happy path** — Mở danh mục và chi tiết đúng.
 - [ ] **Validation** — ID sai và filter quá dài.
 - [ ] **Mất mạng hoặc timeout** — API ngắt giữa tải chi tiết.
