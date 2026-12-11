@@ -1,9 +1,15 @@
 "use client";
 
-import { useId, type ReactNode } from "react";
+import { useId, type ComponentPropsWithRef, type ReactNode } from "react";
 import { useLocale } from "@/lib/i18n/use-locale";
 import { cn } from "@/lib/utils";
 import { ProgressLoading } from "./loading";
+
+export function FilePickerInput(
+  props: Omit<ComponentPropsWithRef<"input">, "type">,
+) {
+  return <input {...props} type="file" />;
+}
 
 export function FileDropzone({
   accept,
@@ -59,9 +65,8 @@ export function FileDropzone({
         select(event.dataTransfer.files[0]);
       }}
     >
-      <input
+      <FilePickerInput
         id={id}
-        type="file"
         accept={accept}
         disabled={locked}
         className="peer sr-only"
