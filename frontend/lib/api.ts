@@ -139,12 +139,11 @@ const retryRequest = async <T>(
   try {
     return await fn();
   } catch (error) {
-    const { kind, status } = classifyApiError(error);
+    const { kind } = classifyApiError(error);
     if (
       retries <= 0 ||
       signal?.aborted ||
-      kind === "canceled" ||
-      (status !== undefined && status >= 400 && status < 500)
+      !["network", "timeout", "server"].includes(kind)
     )
       throw error;
     await new Promise<void>((resolve, reject) => {

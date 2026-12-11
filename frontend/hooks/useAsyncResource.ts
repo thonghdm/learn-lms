@@ -58,7 +58,9 @@ export function useAsyncResource<T>(
         data:
           result.result === "success"
             ? result.data
-            : previous && (previous.request === request || keepPreviousData)
+            : previous &&
+                (result.result === "canceled" || preserveDataOnError) &&
+                (previous.request === request || keepPreviousData)
               ? previous.data
               : null,
         result,
@@ -80,7 +82,7 @@ export function useAsyncResource<T>(
     }
     void load();
     return () => controller.abort();
-  }, [request, revision, keepPreviousData]);
+  }, [request, revision, keepPreviousData, preserveDataOnError]);
 
   const current =
     snapshot?.request === request && snapshot.revision === revision;
@@ -88,7 +90,9 @@ export function useAsyncResource<T>(
   const failure =
     current && snapshot.result.result === "error" ? snapshot.result : null;
   const previousData =
-    enabled && (current || keepPreviousData) ? (snapshot?.data ?? null) : null;
+    enabled && (snapshot?.request === request || keepPreviousData)
+      ? (snapshot?.data ?? null)
+      : null;
   const data = failure && !preserveDataOnError ? null : previousData;
   const status = !enabled
     ? "idle"

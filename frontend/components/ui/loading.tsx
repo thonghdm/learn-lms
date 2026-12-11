@@ -1,6 +1,6 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 import { useDelayedLoading } from "@/hooks/useAsyncLifecycle";
 import { useLocale } from "@/lib/i18n/use-locale";
 import { cn } from "@/lib/utils";
@@ -208,10 +208,29 @@ export function LoadingOverlay({
 }) {
   const { t } = useLocale();
   const visible = useDelayedLoading(open, blocking ? 0 : delayMs);
+  const overlay = useRef<HTMLDivElement>(null);
+  const trapFocus = blocking && visible;
+  useEffect(() => {
+    if (!trapFocus) return;
+    const previous = document.activeElement;
+    overlay.current?.focus();
+    return () => {
+      if (previous instanceof HTMLElement) previous.focus();
+    };
+  }, [trapFocus]);
   if (!visible) return null;
   return (
     <div
+      ref={overlay}
       role="status"
+      tabIndex={blocking ? -1 : undefined}
+      onKeyDown={
+        blocking
+          ? (event) => {
+              if (event.key === "Tab") event.preventDefault();
+            }
+          : undefined
+      }
       aria-live={blocking ? "assertive" : "polite"}
       aria-busy="true"
       className={cn(
