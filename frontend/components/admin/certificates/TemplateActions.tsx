@@ -1,8 +1,8 @@
 "use client";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Archive, Copy, Star, Trash2 } from "lucide-react";
 import { toast } from "sonner";
-import { Button } from "@/components/ui/button";
+import { Button, ButtonLoading } from "@/components/ui/button";
 import { ConfirmActionDialog } from "@/components/admin/shared/ConfirmActionDialog";
 import { resolveMultiLang } from "@/components/admin/shared/MultiLangInput";
 import { enterpriseError } from "@/lib/admin-enterprise";
@@ -25,13 +25,17 @@ export function TemplateActions({
   const { t, locale } = useLocale();
   const c = t.certificatesAdmin,
     d = t.certificateStudio;
-  const [busy, setBusy] = useState(false);
+  const busyLock = useRef(false);
+  const [activeAction, setActiveAction] = useState<"duplicate" | "default" | "archive" | "delete" | null>(null);
+  const busy = activeAction !== null;
   const [deleting, setDeleting] = useState(false);
   const endpoint = `/admin/${kind}/templates`;
   const perform = async (
     action: "duplicate" | "default" | "archive" | "delete",
   ) => {
-    setBusy(true);
+    if (busyLock.current) return;
+    busyLock.current = true;
+    setActiveAction(action);
     try {
       if (action === "duplicate") {
         const nameI18n = {
@@ -55,12 +59,13 @@ export function TemplateActions({
       toast.error(enterpriseError(error, t));
       if (action === "delete") throw error;
     } finally {
-      setBusy(false);
+      busyLock.current = false;
+      setActiveAction(null);
     }
   };
   return (
     <>
-      <Button
+      <ButtonLoading loading={activeAction === "duplicate"} loadingText={t.common.loading.saving}
         type="button"
         variant="outline"
         size="sm"
@@ -69,10 +74,10 @@ export function TemplateActions({
       >
         <Copy aria-hidden />
         {d.duplicate}
-      </Button>
+      </ButtonLoading>
       {!item.isDefault && item.status === "ACTIVE" ? (
         <>
-          <Button
+          <ButtonLoading loading={activeAction === "default"} loadingText={t.common.loading.saving}
             type="button"
             variant="outline"
             size="sm"
@@ -81,8 +86,8 @@ export function TemplateActions({
           >
             <Star aria-hidden />
             {c.setDefault}
-          </Button>
-          <Button
+          </ButtonLoading>
+          <ButtonLoading loading={activeAction === "archive"}
             type="button"
             variant="outline"
             size="icon-sm"
@@ -91,7 +96,7 @@ export function TemplateActions({
             onClick={() => void perform("archive")}
           >
             <Archive aria-hidden />
-          </Button>
+          </ButtonLoading>
         </>
       ) : null}
       <Button

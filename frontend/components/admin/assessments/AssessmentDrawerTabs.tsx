@@ -1,13 +1,12 @@
 "use client";
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { AlertTriangle, ArrowUpRight, Plus, Trash2 } from "lucide-react";
 import { isAxiosError } from "axios";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { Button, ButtonLoading } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Spinner } from "@/components/ui/spinner";
 import {
   EnterpriseSelect,
   EnterpriseState,
@@ -15,6 +14,7 @@ import {
 import { resolveMultiLang } from "@/components/admin/shared/MultiLangInput";
 import { AdminSortableList } from "@/components/admin/shared/AdminSortable";
 import { QuestionTypeBadge } from "./QuestionTypeBadge";
+import { useKeyedBusy, useSafeMutation } from "@/hooks/useAsyncLifecycle";
 import { useAdminResource } from "@/hooks/useAdminResource";
 import { moveItem } from "@/lib/admin-course-builder";
 import { enterpriseError, userName } from "@/lib/admin-enterprise";
@@ -63,6 +63,7 @@ export function DrawerQuestionsTab({
     })),
   );
   const [pickerOpen, setPickerOpen] = useState(false);
+  const saveLock = useRef(false);
   const [busy, setBusy] = useState(false);
 
   const totalPoints = useMemo(
@@ -81,6 +82,8 @@ export function DrawerQuestionsTab({
     totalPoints < assessment.passScore;
 
   const handleSave = async () => {
+    if (saveLock.current) return;
+    saveLock.current = true;
     setBusy(true);
     try {
       await api.put(`/admin/assessments/${assessment.id}/questions`, {
@@ -95,6 +98,7 @@ export function DrawerQuestionsTab({
     } catch (error) {
       toast.error(enterpriseError(error, t));
     } finally {
+      saveLock.current = false;
       setBusy(false);
     }
   };
@@ -222,14 +226,15 @@ export function DrawerQuestionsTab({
       )}
 
       <div className="flex justify-end border-t pt-4">
-        <Button
+        <ButtonLoading
           type="button"
-          disabled={busy || blocksPublished}
+          loading={busy}
+          loadingText={t.common.admin.saving}
+          disabled={blocksPublished}
           onClick={() => void handleSave()}
         >
-          {busy ? <Spinner /> : null}
-          {busy ? t.common.admin.saving : qm.saveQuestions}
-        </Button>
+          {qm.saveQuestions}
+        </ButtonLoading>
       </div>
 
       {pickerOpen ? (
@@ -271,7 +276,13 @@ export function DrawerCourseLinksTab({
   const [placement, setPlacement] =
     useState<AssessmentPlacement>("POST_COURSE");
   const [chapterId, setChapterId] = useState("");
-  const [busy, setBusy] = useState(false);
+  const { isBusy, runKeyed } = useKeyedBusy();
+  const { pending: adding, run: add } = useSafeMutation(async (payload: CourseLinkPayload) => {
+    await api.post(`/admin/assessments/${assessment.id}/course-links`, payload);
+    toast.success(t.common.admin.saved);
+    setChapterId("");
+    onSaved();
+  });
 
   const selectedCourse = (courses.data ?? []).find((c) => c.id === courseId);
   const chapters = selectedCourse?.lessons ?? [];
@@ -289,7 +300,6 @@ export function DrawerCourseLinksTab({
       toast.error(offline ? t.common.admin.required : lm.chapterRequired);
       return;
     }
-    setBusy(true);
     try {
       const payload: CourseLinkPayload = {
         courseId,
@@ -297,26 +307,18 @@ export function DrawerCourseLinksTab({
         ...(placement === "CHAPTER" ? { chapterId } : {}),
         ...(placement === "SESSION" ? { sessionId: chapterId } : {}),
       };
-      await api.post(
-        `/admin/assessments/${assessment.id}/course-links`,
-        payload,
-      );
-      toast.success(t.common.admin.saved);
-      setChapterId("");
-      onSaved();
+      await add(payload);
     } catch (error) {
       if (isAxiosError(error) && error.response?.status === 409) {
         toast.error(lm.duplicateLink);
       } else {
         toast.error(enterpriseError(error, t));
       }
-    } finally {
-      setBusy(false);
+
     }
   };
 
-  const handleRemove = async (linkId: string) => {
-    setBusy(true);
+  const handleRemove = (linkId: string) => runKeyed(linkId, async () => {
     try {
       await api.delete(
         `/admin/assessments/${assessment.id}/course-links/${linkId}`,
@@ -325,10 +327,9 @@ export function DrawerCourseLinksTab({
       onSaved();
     } catch (error) {
       toast.error(enterpriseError(error, t));
-    } finally {
-      setBusy(false);
+
     }
-  };
+  });
 
   return (
     <div className="space-y-5">
@@ -337,9 +338,10 @@ export function DrawerCourseLinksTab({
       </p>
 
       <form onSubmit={handleAdd} className="space-y-4">
-        <fieldset disabled={busy} className="space-y-4">
+        <fieldset disabled={adding} className="space-y-4">
           <div className="grid gap-4 sm:grid-cols-2">
             <EnterpriseState
+              skeletonVariant="form"
               loading={courses.loading}
               error={courses.error}
               retry={courses.reload}
@@ -348,6 +350,7 @@ export function DrawerCourseLinksTab({
                 label={lm.courseLabel}
                 searchable
                 required
+                disabled={adding}
                 value={courseId}
                 onValueChange={(next) => {
                   setCourseId(next);
@@ -366,6 +369,7 @@ export function DrawerCourseLinksTab({
 
             <EnterpriseSelect
               label={lm.placementLabel}
+              disabled={adding}
               value={placement}
               onValueChange={(next) => {
                 setPlacement(next as AssessmentPlacement);
@@ -385,6 +389,7 @@ export function DrawerCourseLinksTab({
               label={offline ? t.offlineCourseAdmin.sessionScope : lm.chapterLabel}
               searchable
               required
+              disabled={adding}
               value={chapterId}
               onValueChange={setChapterId}
               emptyMessage={offline ? t.offlineCourseAdmin.noCourseworkSessions : lm.noChapters}
@@ -396,15 +401,15 @@ export function DrawerCourseLinksTab({
           ) : null}
 
           <div>
-            <Button
+            <ButtonLoading loading={adding} loadingText={t.common.loading.saving}
               type="submit"
               variant="outline"
-              disabled={busy || !courseId}
+              disabled={!courseId}
               className="rounded-xl text-primary hover:border-primary/40 hover:bg-primary/5 hover:text-primary"
             >
-              {busy ? <Spinner /> : <Plus aria-hidden="true" />}
+              <Plus aria-hidden="true" />
               {lm.addLink}
-            </Button>
+            </ButtonLoading>
           </div>
         </fieldset>
       </form>
@@ -447,17 +452,17 @@ export function DrawerCourseLinksTab({
                     ) : null}
                   </span>
                 </div>
-                <Button
+                <ButtonLoading loading={isBusy(link.id)}
                   type="button"
                   size="icon-sm"
                   variant="ghost"
-                  disabled={busy}
+                  disabled={adding}
                   className="shrink-0 text-destructive/80 hover:bg-destructive/10 hover:text-destructive"
                   aria-label={lm.removeLink}
                   onClick={() => void handleRemove(link.id)}
                 >
                   <Trash2 aria-hidden="true" className="size-4" />
-                </Button>
+                </ButtonLoading>
               </li>
             ))}
           </ul>

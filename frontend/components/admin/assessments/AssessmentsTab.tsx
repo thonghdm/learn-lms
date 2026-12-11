@@ -97,6 +97,7 @@ export function AssessmentsTab({
   });
   const resource = useAdminResource<AssessmentsPageResponse>(
     `/admin/assessments?${params}`,
+    { keepPreviousData: true },
   );
   const formatNum = (n: number) =>
     new Intl.NumberFormat(intlTag, { maximumFractionDigits: 2 }).format(n);
@@ -156,6 +157,8 @@ export function AssessmentsTab({
 
       <EnterpriseState
         loading={resource.loading}
+        isRefreshing={resource.isRefreshing}
+        columns={8}
         error={resource.error}
         empty={resource.data?.items.length === 0}
         retry={resource.reload}
@@ -412,6 +415,7 @@ export function AssessmentsTab({
             </div>
 
             <EnterprisePagination
+              disabled={resource.loading}
               pagination={resource.data.pagination}
               onPage={list.setPage}
               onSize={list.setPageSize}

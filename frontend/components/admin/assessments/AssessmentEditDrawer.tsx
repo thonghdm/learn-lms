@@ -1,9 +1,9 @@
 "use client";
 import { buildOpenPreset } from "@/lib/date-presets";
-import { useId, useState } from "react";
+import { useId, useRef, useState } from "react";
 import { AlertTriangle, Calendar, Check, X } from "lucide-react";
 import { toast } from "sonner";
-import { Button } from "@/components/ui/button";
+import { Button, ButtonLoading } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -13,7 +13,6 @@ import {
   SheetHeader,
   SheetTitle,
 } from "@/components/ui/sheet";
-import { Spinner } from "@/components/ui/spinner";
 import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
@@ -146,6 +145,7 @@ function BasicSettingsForm({
   const [form, setForm] = useState<AssessmentFormPayload>(() =>
     initialBasicForm(detail, locale),
   );
+  const submitLock = useRef(false);
   const [busy, setBusy] = useState(false);
 
   const totalPoints = detail?.totalPoints ?? 0;
@@ -157,6 +157,7 @@ function BasicSettingsForm({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (submitLock.current) return;
     if (!form.title.trim()) {
       toast.error(t.common.admin.required);
       return;
@@ -165,6 +166,7 @@ function BasicSettingsForm({
       toast.error(b.publishBlockedHint);
       return;
     }
+    submitLock.current = true;
     setBusy(true);
     try {
       const payload: AssessmentFormPayload = {
@@ -194,6 +196,7 @@ function BasicSettingsForm({
     } catch (error) {
       toast.error(enterpriseError(error, t));
     } finally {
+      submitLock.current = false;
       setBusy(false);
     }
   };
@@ -513,18 +516,16 @@ function BasicSettingsForm({
         ) : (
           <span />
         )}
-        <Button
+        <ButtonLoading
           type="submit"
-          disabled={busy || publishBlocked}
+          loading={busy}
+          loadingText={t.common.admin.saving}
+          disabled={publishBlocked}
           className="rounded-xl px-5"
         >
-          {busy ? <Spinner /> : <Check aria-hidden="true" className="size-4" />}
-          {busy
-            ? t.common.admin.saving
-            : isNew
-              ? b.createAndContinue
-              : b.saveBasic}
-        </Button>
+          <Check aria-hidden="true" className="size-4" />
+          {isNew ? b.createAndContinue : b.saveBasic}
+        </ButtonLoading>
       </div>
     </form>
   );
@@ -613,6 +614,7 @@ export function AssessmentEditDrawer({
                   />
                 ) : (
                   <EnterpriseState
+                    skeletonVariant="form"
                     loading={resource.loading && !detail}
                     error={resource.error}
                     retry={resource.reload}
@@ -638,6 +640,7 @@ export function AssessmentEditDrawer({
                   />
                 ) : (
                   <EnterpriseState
+                    skeletonVariant="list"
                     loading={resource.loading && !detail}
                     error={resource.error}
                     retry={resource.reload}
@@ -662,6 +665,7 @@ export function AssessmentEditDrawer({
                   />
                 ) : (
                   <EnterpriseState
+                    skeletonVariant="list"
                     loading={resource.loading && !detail}
                     error={resource.error}
                     retry={resource.reload}
@@ -685,6 +689,7 @@ export function AssessmentEditDrawer({
                   />
                 ) : (
                   <EnterpriseState
+                    skeletonVariant="list"
                     loading={resource.loading && !detail}
                     error={resource.error}
                     retry={resource.reload}
@@ -711,6 +716,7 @@ export function AssessmentEditDrawer({
                   />
                 ) : (
                   <EnterpriseState
+                    skeletonVariant="detail"
                     loading={resource.loading && !detail}
                     error={resource.error}
                     retry={resource.reload}

@@ -1,8 +1,8 @@
 "use client";
-import { useId, useState } from "react";
+import { useRef, useId, useState } from "react";
 import { Check, Plus, X } from "lucide-react";
 import { toast } from "sonner";
-import { Button } from "@/components/ui/button";
+import { Button, ButtonLoading } from "@/components/ui/button";
 import {
   Dialog,
   DialogContent,
@@ -61,6 +61,7 @@ export function QuestionFormModal({
   const [tagIds, setTagIds] = useState<string[]>(
     question?.tags.map((tag) => tag.id) ?? [],
   );
+  const busyLock = useRef(false);
   const [busy, setBusy] = useState(false);
 
   const handleTypeChange = (next: QuestionType) => {
@@ -140,6 +141,8 @@ export function QuestionFormModal({
       tagIds,
     };
 
+    if (busyLock.current) return;
+    busyLock.current = true;
     setBusy(true);
     try {
       if (question) {
@@ -152,6 +155,7 @@ export function QuestionFormModal({
     } catch (error) {
       toast.error(enterpriseError(error, t));
     } finally {
+      busyLock.current = false;
       setBusy(false);
     }
   };
@@ -164,8 +168,10 @@ export function QuestionFormModal({
         : m.singleHint;
 
   return (
-    <Dialog open onOpenChange={(open) => !open && !busy && onClose()}>
+    <Dialog open onOpenChange={(open) => !open && !busyLock.current && onClose()}>
       <DialogContent
+        onEscapeKeyDown={event => { if (busyLock.current) event.preventDefault(); }}
+        onPointerDownOutside={event => { if (busyLock.current) event.preventDefault(); }}
         closeLabel={t.common.admin.close}
         className="admin-console-theme max-h-[90dvh] gap-0 overflow-hidden p-0 sm:max-w-2xl"
       >
@@ -334,9 +340,9 @@ export function QuestionFormModal({
               >
                 {t.common.admin.cancel}
               </Button>
-              <Button type="submit" disabled={busy} className="rounded-xl">
-                {busy ? t.common.admin.saving : t.common.admin.save}
-              </Button>
+              <ButtonLoading type="submit" disabled={busy} className="rounded-xl" loading={busy} loadingText={t.common.admin.saving}>
+                {t.common.admin.save}
+              </ButtonLoading>
             </div>
           </div>
         </form>

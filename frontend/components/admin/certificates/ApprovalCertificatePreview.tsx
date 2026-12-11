@@ -47,6 +47,7 @@ export function ApprovalCertificatePreview({
             <DialogDescription>{d.printHint}</DialogDescription>
           </DialogHeader>
           <EnterpriseState
+            skeletonVariant="detail"
             loading={resource.loading}
             error={resource.error}
             retry={resource.reload}

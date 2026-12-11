@@ -11,7 +11,7 @@ import {
   Undo2,
 } from "lucide-react";
 import { toast } from "sonner";
-import { Button } from "@/components/ui/button";
+import { Button, ButtonLoading } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import {
@@ -81,6 +81,7 @@ export function CertificateStudio({
   );
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const selected = layout.elements.find((item) => item.id === selectedId);
+  const savingLock = useRef(false);
   const [saving, setSaving] = useState(false);
   const [customValidity, setCustomValidity] = useState(
     Boolean(
@@ -222,6 +223,7 @@ export function CertificateStudio({
     leaveOpen,
   ]);
   const save = async () => {
+    if (savingLock.current) return;
     if (!name.trim()) {
       toast.error(t.common.admin.nameRequired);
       return;
@@ -235,6 +237,7 @@ export function CertificateStudio({
       toast.error(t.courses.modal.validation.imageUrlInvalid);
       return;
     }
+    savingLock.current = true;
     setSaving(true);
     try {
       const payload = {
@@ -255,6 +258,7 @@ export function CertificateStudio({
     } catch (error) {
       toast.error(enterpriseError(error, t));
     } finally {
+      savingLock.current = false;
       setSaving(false);
     }
   };
@@ -323,6 +327,7 @@ export function CertificateStudio({
                   aria-label={d.customMonths}
                   min={1}
                   max={1200}
+                  disabled={saving}
                   value={layout.validityMonths ?? 1}
                   onChange={(event) =>
                     commit({
@@ -380,14 +385,15 @@ export function CertificateStudio({
             <Eye aria-hidden className="size-4" />
             {d.printPreview}
           </Button>
-          <Button
+          <ButtonLoading
             type="button"
             disabled={saving || !dirty}
+            loading={saving} loadingText={t.common.admin.saving}
             onClick={() => void save()}
           >
             <Save aria-hidden />
-            {saving ? t.common.admin.saving : d.saveLayout}
-          </Button>
+            {d.saveLayout}
+          </ButtonLoading>
         </div>
       </div>
       <fieldset disabled={saving} className="min-w-0 space-y-4">
@@ -426,6 +432,7 @@ export function CertificateStudio({
                 aria-label={d.addField}
                 placeholder={d.addField}
                 className="w-52"
+                disabled={saving}
                 value=""
                 onValueChange={(field) =>
                   add(
@@ -523,6 +530,7 @@ export function CertificateStudio({
           {!layout.backgroundUrl ? (
             <EnterpriseSelect
               label={d.border}
+              disabled={saving}
               value={layout.border}
               onValueChange={(border) =>
                 commit({ ...layout, border: border as CertificateBorder })

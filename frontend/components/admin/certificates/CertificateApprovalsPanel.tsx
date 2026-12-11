@@ -1,10 +1,10 @@
 "use client";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Check, Eye, X } from "lucide-react";
 import { isAxiosError } from "axios";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { Button, ButtonLoading } from "@/components/ui/button";
 import {
   Dialog,
   DialogContent,
@@ -14,7 +14,6 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import { Spinner } from "@/components/ui/spinner";
 import {
   Table,
   TableBody,
@@ -52,6 +51,7 @@ export function CertificateApprovalsPanel() {
     action: "approve" | "reject";
   } | null>(null);
   const [reviewNote, setReviewNote] = useState("");
+  const lock = useRef(false);
   const [busy, setBusy] = useState(false);
   const [previewId, setPreviewId] = useState<string | null>(null);
 
@@ -63,10 +63,12 @@ export function CertificateApprovalsPanel() {
   });
   const resource = useAdminResource<CertificateApprovalsResponse>(
     `/admin/certificates/approvals?${params}`,
+    { keepPreviousData: true },
   );
 
   const handleReview = async () => {
-    if (!reviewing) return;
+    if (!reviewing || lock.current) return;
+    lock.current = true;
     setBusy(true);
     try {
       await api.post(
@@ -85,6 +87,7 @@ export function CertificateApprovalsPanel() {
         toast.error(enterpriseError(error, t));
       }
     } finally {
+      lock.current = false;
       setBusy(false);
     }
   };
@@ -147,7 +150,9 @@ export function CertificateApprovalsPanel() {
       </div>
 
       <EnterpriseState
-        loading={resource.loading && !resource.data}
+        loading={resource.loading}
+        isRefreshing={resource.isRefreshing}
+        columns={6}
         error={resource.error}
         empty={resource.data?.items.length === 0}
         retry={resource.reload}
@@ -261,6 +266,7 @@ export function CertificateApprovalsPanel() {
             </div>
 
             <EnterprisePagination
+              disabled={resource.loading}
               pagination={resource.data.pagination}
               onPage={list.setPage}
               onSize={list.setPageSize}
@@ -277,9 +283,11 @@ export function CertificateApprovalsPanel() {
       ) : null}
       <Dialog
         open={reviewing !== null}
-        onOpenChange={(open) => !open && !busy && setReviewing(null)}
+        onOpenChange={(open) => !open && !lock.current && setReviewing(null)}
       >
         <DialogContent
+          onEscapeKeyDown={(event) => { if (lock.current) event.preventDefault(); }}
+          onPointerDownOutside={(event) => { if (lock.current) event.preventDefault(); }}
           closeLabel={t.common.admin.close}
           className="admin-console-theme sm:max-w-md"
         >
@@ -313,7 +321,7 @@ export function CertificateApprovalsPanel() {
             >
               {t.common.admin.cancel}
             </Button>
-            <Button
+            <ButtonLoading loading={busy} loadingText={t.common.loading.saving}
               type="button"
               variant={
                 reviewing?.action === "reject" ? "destructive" : "default"
@@ -321,9 +329,8 @@ export function CertificateApprovalsPanel() {
               disabled={busy}
               onClick={() => void handleReview()}
             >
-              {busy ? <Spinner /> : null}
               {reviewing?.action === "approve" ? a.approve : a.reject}
-            </Button>
+            </ButtonLoading>
           </DialogFooter>
         </DialogContent>
       </Dialog>

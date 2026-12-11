@@ -1,10 +1,10 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { ChevronDown, ChevronUp, Plus, Search } from "lucide-react";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { Button, ButtonLoading } from "@/components/ui/button";
 import {
   Dialog,
   DialogContent,
@@ -15,7 +15,6 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Spinner } from "@/components/ui/spinner";
 import { Textarea } from "@/components/ui/textarea";
 import { EnterpriseState } from "@/components/admin/shared/EnterpriseUI";
 import { useAdminResource } from "@/hooks/useAdminResource";
@@ -48,10 +47,12 @@ export function DrawerAttemptsTab({
     useState<AssessmentLearnerAttemptRow | null>(null);
   const [grantAmount, setGrantAmount] = useState("1");
   const [grantReason, setGrantReason] = useState("");
+  const grantBusyLock = useRef(false);
   const [grantBusy, setGrantBusy] = useState(false);
 
   const resource = useAdminResource<AssessmentAttemptsResponse>(
     `/admin/assessments/${assessment.id}/attempts`,
+    { keepPreviousData: true },
   );
 
   const rows = (resource.data?.items ?? []).filter((row) => {
@@ -95,6 +96,8 @@ export function DrawerAttemptsTab({
       ? Math.min(20, Math.max(1, parsedAmount))
       : 1;
 
+    if (grantBusyLock.current) return;
+    grantBusyLock.current = true;
     setGrantBusy(true);
     try {
       await api.post(`/admin/assessments/${assessment.id}/attempt-grants`, {
@@ -112,6 +115,7 @@ export function DrawerAttemptsTab({
     } catch (error) {
       toast.error(enterpriseError(error, t));
     } finally {
+      grantBusyLock.current = false;
       setGrantBusy(false);
     }
   };
@@ -142,7 +146,9 @@ export function DrawerAttemptsTab({
       </div>
 
       <EnterpriseState
+        skeletonVariant="list"
         loading={resource.loading}
+        isRefreshing={resource.isRefreshing}
         error={resource.error}
         retry={resource.reload}
       >
@@ -290,10 +296,12 @@ export function DrawerAttemptsTab({
       <Dialog
         open={Boolean(grantTarget)}
         onOpenChange={(open) => {
-          if (!open && !grantBusy) setGrantTarget(null);
+          if (!open && !grantBusyLock.current) setGrantTarget(null);
         }}
       >
-        <DialogContent className="sm:max-w-md">
+        <DialogContent
+        onEscapeKeyDown={event => { if (grantBusyLock.current) event.preventDefault(); }}
+        onPointerDownOutside={event => { if (grantBusyLock.current) event.preventDefault(); }} className="sm:max-w-md">
           <DialogHeader>
             <DialogTitle>
               {grantTarget ? m.grantTitle(formatLearnerName(grantTarget)) : ""}
@@ -301,6 +309,7 @@ export function DrawerAttemptsTab({
             <DialogDescription>{m.grantDescription}</DialogDescription>
           </DialogHeader>
           <form onSubmit={handleGrantSubmit} className="space-y-4">
+            <fieldset disabled={grantBusy} className="contents">
             <div className="space-y-1.5">
               <Label htmlFor="grant-attempts-amount">
                 {m.grantAmountLabel}
@@ -342,11 +351,11 @@ export function DrawerAttemptsTab({
               >
                 {m.grantCancel}
               </Button>
-              <Button type="submit" disabled={grantBusy}>
-                {grantBusy ? <Spinner /> : null}
+              <ButtonLoading type="submit" loading={grantBusy} loadingText={t.common.loading.saving}>
                 {m.grantSubmit}
-              </Button>
+              </ButtonLoading>
             </DialogFooter>
+          </fieldset>
           </form>
         </DialogContent>
       </Dialog>
