@@ -64,3 +64,18 @@ Giao đồng thời cùng org, khóa và học viên trả cùng assignment chư
 ### Ca hồi quy đã chạy trên worktree
 
 - [x] **PASS** · B-016 · Jest organizations.e2e-spec.ts kiểm hai lần assign đồng thời, một cycle.
+
+### Tải dữ liệu và thao tác
+
+Trang danh sách tổ chức hủy request khi rời trang, khóa form tạo tổ chức trong lúc gửi và hiển thị `InlineLoading` khi tải lại. Trang chấp nhận lời mời dùng overlay chặn thao tác với `keepPendingOnSuccess` và cảnh báo kết quả chưa xác định khi timeout/mất mạng. Trang chứng chỉ tổ chức hủy dữ liệu cũ theo tham số và báo lỗi khi thiếu token. Trang workspace khóa theo từng thao tác (`useKeyedBusy` cho ghi danh/đánh dấu đã đọc/nhân sự, `useSafeMutation` cho giao học/AI coach/xuất CSV/nộp quiz có overlay chặn), tách `HttpResponseError` để giữ thông báo máy chủ, gắn `key` theo user ID để làm mới token không làm mất tab/form, và giữ báo cáo cũ khi lọc hoặc lỗi nền.
+
+Điều kiện tái hiện lỗi cũ: đổi bộ lọc báo cáo hoặc thao tác workspace trong lúc request đang chạy, hoặc làm mới token NextAuth khi đang nhập form. Hành vi đúng: báo cáo không bị xóa sang skeleton, lỗi có thể retry, request cũ không ghi đè dữ liệu mới và chuyển chu kỳ sẽ xóa lỗi quiz cũ.
+
+Checklist hồi quy:
+- [ ] chấp nhận lời mời không tự retry sau timeout và hiển thị cảnh báo kết quả chưa xác định;
+- [ ] lọc báo cáo giữ bảng cũ, hiển thị `InlineLoading` và nút thử lại khi lỗi;
+- [ ] export CSV dùng `AbortSignal`, lấy tên tệp từ header và chỉ khóa nút xuất;
+- [ ] assign khóa, đọc thông báo và khóa nhân sự dùng khóa độc lập theo hàng/tác vụ;
+- [ ] lỗi xác nhận giữ hộp thoại mở và chuyển sang khóa học khác xóa lỗi quiz trước đó.
+
+Tổng quan: [PROJECT_OVERVIEW.md](../PROJECT_OVERVIEW.md#trạng-thái-tải-và-lỗi-dùng-chung-ở-frontend).

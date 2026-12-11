@@ -50,3 +50,17 @@ flowchart TD
 - [ ] **Thao tác lặp** — Nhấp export/filter liên tục.
 - [ ] **Dữ liệu cũ hoặc rỗng** — Đơn vị rỗng hoặc user mới chuyển.
 - [ ] **Ca đặc thù** — Đối soát list, summary và CSV cho từng scope.
+
+### Tải lại và thao tác Team Center
+
+Trang Trung tâm nhóm gắn `key` theo user ID để làm mới token không làm mất bộ lọc hoặc hộp thoại đang mở. Các truy vấn phạm vi, bộ lọc, báo cáo và chứng chỉ dùng `AbortSignal` để hủy phản hồi cũ, giữ snapshot trước khi tải lại hoặc khi lỗi nền. Bảng vẫn hiển thị khi đổi bộ lọc, phân trang (`AdminPagination`) bị vô hiệu trong lúc tải và nút Làm mới chỉ xoay khi đang refresh. Export CSV dùng mutation khóa đồng bộ. Duyệt chứng chỉ theo dõi riêng hành động approve/reject, chặn đóng bằng phím Escape hoặc click ngoài khi đang gửi, và tải lại preview khi gặp lỗi 403/409.
+
+Điều kiện tái hiện lỗi cũ: đổi bộ lọc liên tiếp khi truy vấn trước chưa hoàn tất, nhấn phân trang trong lúc tải hoặc mở lại chứng chỉ khi request cũ còn chạy. Hành vi đúng: chỉ kết quả mới nhất được áp dụng, bảng giữ dữ liệu cũ khi lỗi tải lại và hộp thoại duyệt giữ nguyên trạng thái khi lỗi.
+
+Checklist hồi quy:
+- [ ] thay filter nhanh không cho phản hồi trễ ghi đè và skeleton bảng khớp số cột từng tab;
+- [ ] pager bị khóa khi tải và nút Làm mới chỉ xoay khi refresh sau lần tải đầu;
+- [ ] export nhấp đúp chỉ gửi một yêu cầu;
+- [ ] approve/reject hiển thị lỗi 403/409 đúng thông báo máy chủ, không cho đóng dialog khi đang gửi.
+
+Tổng quan: [PROJECT_OVERVIEW.md](../PROJECT_OVERVIEW.md#trạng-thái-tải-và-lỗi-dùng-chung-ở-frontend).

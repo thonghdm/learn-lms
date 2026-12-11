@@ -72,3 +72,19 @@ Học viên mở liên kết QR để điểm danh. Màn hình có khung chờ k
 ### Ca hồi quy đã chạy trên worktree
 
 - [x] **PASS** · B-017 · Jest admin-courses.e2e-spec.ts kiểm contract gate trên khóa offline.
+
+### Cập nhật tải và mutation trên Team Center
+
+Danh sách buổi điểm danh và mã QR dùng `keepPreviousData` và `preserveDataOnError` để giữ dữ liệu đang hiển thị khi polling lỗi; lỗi polling nền của danh sách buổi hiển thị qua toast không chặn thao tác thay vì thay thế danh sách. Polling QR chạy ngầm mỗi 45 giây không làm mờ hay xoay UI, dừng khi tab ẩn và ngừng đồng hồ 1 giây khi phiên hết hạn. Chuyển trạng thái buổi dùng `useKeyedBusy` theo từng `session.id`, hiển thị spinner đúng nút đang bấm và khóa đóng hộp thoại xác nhận đóng buổi trong lúc gửi. Roster giữ hàng khi lọc/phân trang, khóa các nút chỉnh/hủy/xem trước trong lúc mutation chạy và bỏ qua thông báo lỗi cho request bị hủy. Modal chữ ký dùng `useBlobUrl` (hủy request và thu hồi object URL khi đóng/đổi buổi), hiển thị tiến độ upload thật khi có byte count và xóa lỗi cũ khi vẽ lại.
+
+Điều kiện tái hiện lỗi cũ: polling QR hoặc danh sách buổi lỗi trong khi modal đang mở, nhấn đúp sửa/hủy hoặc đóng hộp thoại trong lúc mutation đang chạy. Hành vi đúng: nội dung hiện tại tiếp tục dùng được, lỗi polling không xóa QR hay danh sách, hộp thoại chặn đóng khi đang xử lý và mỗi thao tác chỉ gửi một lần.
+
+Checklist hồi quy:
+- [ ] poll danh sách buổi hoặc QR lỗi không làm mất dữ liệu đang hiển thị;
+- [ ] poll dừng ở tab ẩn và đồng hồ dừng sau khi phiên hết hạn;
+- [ ] lọc/phân trang roster giữ hàng cũ, pager bị khóa khi tải và request bị hủy không hiện toast rỗng;
+- [ ] bấm chuyển pha/sửa/hủy liên tục chỉ gửi một request, hộp thoại chặn đóng (cả Escape và click ngoài) khi đang gửi;
+- [ ] lỗi GET chữ ký có nút thử lại, object URL được thu hồi khi rời modal;
+- [ ] upload chữ ký hiển thị tiến độ thật khi có byte count và xóa lỗi cũ khi vẽ lại chữ ký.
+
+Tổng quan: [PROJECT_OVERVIEW.md](../PROJECT_OVERVIEW.md#trạng-thái-tải-và-lỗi-dùng-chung-ở-frontend).
