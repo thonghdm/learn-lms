@@ -34,6 +34,7 @@ export default function RoleEditorPage() {
         description={t.roles.hierarchyHint}
       />
       <EnterpriseState
+        skeletonVariant="form"
         loading={
           creating ? list.loading && !list.data : detail.loading && !detail.data
         }

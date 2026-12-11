@@ -30,6 +30,7 @@ export default function TagsPage() {
   const [deleting, setDeleting] = useState<Tag | null>(null);
   const resource = useAdminResource<TagsResponse>(
     `/admin/tags?${new URLSearchParams({ search: query, page: String(page), pageSize: String(pageSize) })}`,
+    { keepPreviousData: true },
   );
   const total = resource.data?.pagination.total ?? 0;
 
@@ -72,7 +73,9 @@ export default function TagsPage() {
       </div>
 
       <EnterpriseState
+        skeletonVariant="list"
         loading={resource.loading}
+        isRefreshing={resource.isRefreshing}
         error={resource.error}
         empty={!resource.data?.items.length}
         retry={resource.reload}
@@ -86,6 +89,7 @@ export default function TagsPage() {
 
       {resource.data ? (
         <EnterprisePagination
+          disabled={resource.loading}
           pagination={resource.data.pagination}
           onPage={setPage}
           onSize={(size) => {

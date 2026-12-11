@@ -10,7 +10,7 @@ import {
   Sliders,
 } from "lucide-react";
 import { toast } from "sonner";
-import { TableSkeleton } from "@/components/admin/admin-ui";
+import { SectionLoading } from "@/components/ui/loading";
 import {
   EnterpriseSelect,
   ToggleField,
@@ -158,7 +158,7 @@ export default function PersonalitySettingsPage() {
       </div>
 
       {resource.loading && !data ? (
-        <TableSkeleton label={s.loading} columns={3} rows={4} />
+        <SectionLoading label={s.loading} variant="form" />
       ) : resource.error && !data ? (
         <ErrorState
           title={t.common.admin.errorTitle}

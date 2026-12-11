@@ -12,7 +12,7 @@ import type { EnterpriseUser, OrgUnitsResponse, RolesResponse } from '@/types/ad
 export default function UserProfilePage() {
   const { id } = useParams<{ id: string }>();
   const { t } = useLocale();
-  const user = useAdminResource<EnterpriseUser>(`/admin/users/${encodeURIComponent(id)}`);
+  const user = useAdminResource<EnterpriseUser>(`/admin/users/${encodeURIComponent(id)}`, { keepPreviousData: true });
   const units = useAdminResource<OrgUnitsResponse>('/admin/org-units?pageSize=100');
   const roles = useAdminResource<RolesResponse>('/admin/roles');
   const reload = () => {
@@ -30,7 +30,9 @@ export default function UserProfilePage() {
         description={t.users.description}
       />
       <EnterpriseState
+        skeletonVariant="form"
         loading={user.loading || units.loading || roles.loading}
+        isRefreshing={user.isRefreshing && !units.loading && !roles.loading}
         error={user.error || units.error || roles.error}
         retry={reload}
       >

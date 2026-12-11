@@ -2,7 +2,7 @@
 
 import { ExcelQuestionImport } from './excel-import';
 
-import { useState, type FormEvent } from "react";
+import { useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { isAxiosError } from "axios";
 import {
@@ -19,6 +19,7 @@ import {
   X,
 } from "lucide-react";
 import { toast } from "sonner";
+import { InlineLoading } from "@/components/ui/loading";
 import { TableSkeleton, TableSurface } from "@/components/admin/admin-ui";
 import { AdminPagination } from "@/components/admin/shared/AdminPagination";
 import { ConfirmActionDialog } from "@/components/admin/shared/ConfirmActionDialog";
@@ -124,6 +125,8 @@ export default function PersonalityQuestionsPage() {
 
   const [form, setForm] = useState<QuestionFormState>();
   const [formError, setFormError] = useState<string | null>(null);
+  const saveLock = useRef(false);
+  const restoreLock = useRef(false);
   const [saving, setSaving] = useState(false);
   const [preview, setPreview] = useState<BankQuestion>();
   const [archivingItem, setArchivingItem] = useState<BankQuestion | null>(null);
@@ -139,7 +142,7 @@ export default function PersonalityQuestionsPage() {
   if (trait) query.set("trait", trait);
   if (status) query.set("status", status);
 
-  const bank = useAdminResource<BankResponse>(`${questionEndpoint}?${query}`);
+  const bank = useAdminResource<BankResponse>(`${questionEndpoint}?${query}`, { keepPreviousData: true });
   const counts = bank.data?.counts ?? [];
   const totalBankCount = counts.reduce((sum, row) => sum + row._count._all, 0);
   const items = bank.data?.items ?? [];
@@ -212,7 +215,8 @@ export default function PersonalityQuestionsPage() {
 
   async function handleFormSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!form) return;
+    if (!form || saveLock.current) return;
+    saveLock.current = true;
     setSaving(true);
     setFormError(null);
     const { id, duplicate, code, dimension, trait: formTrait, prompt, active } =
@@ -234,6 +238,7 @@ export default function PersonalityQuestionsPage() {
     } catch (err) {
       setFormError(resolveQuestionError(err));
     } finally {
+      saveLock.current = false;
       setSaving(false);
     }
   }
@@ -251,6 +256,8 @@ export default function PersonalityQuestionsPage() {
   }
 
   async function handleRestore(item: BankQuestion) {
+    if (restoreLock.current) return;
+    restoreLock.current = true;
     setRestoringId(item.id);
     try {
       await api.patch(`${questionEndpoint}/${item.id}`, { active: true });
@@ -259,6 +266,7 @@ export default function PersonalityQuestionsPage() {
     } catch (err) {
       toast.error(enterpriseError(err, t));
     } finally {
+      restoreLock.current = false;
       setRestoringId(null);
     }
   }
@@ -452,7 +460,8 @@ export default function PersonalityQuestionsPage() {
       </div>
 
       {/* Content */}
-      {bank.loading ? (
+      <InlineLoading active={bank.isRefreshing} />
+      {bank.isInitialLoading ? (
         <TableSkeleton label={s.loading} columns={6} />
       ) : bank.error ? (
         <ErrorState
@@ -461,7 +470,7 @@ export default function PersonalityQuestionsPage() {
           retryLabel={s.retry}
           onRetry={bank.reload}
         />
-      ) : items.length === 0 ? (
+      ) : !bank.isRefreshing && items.length === 0 ? (
         <EmptyState
           title={hasFilters ? qb.noMatchTitle : qb.emptyTitle}
           description={
@@ -484,7 +493,7 @@ export default function PersonalityQuestionsPage() {
       ) : (
         <>
           {/* Desktop Table */}
-          <div className="hidden md:block">
+          <div className="hidden md:block" aria-busy={bank.isRefreshing || undefined}>
             <TableSurface>
               <Table>
                 <TableHeader>
@@ -614,7 +623,7 @@ export default function PersonalityQuestionsPage() {
                                     </DropdownMenuItem>
                                   ) : (
                                     <DropdownMenuItem
-                                      disabled={restoringId === item.id}
+                                      disabled={restoringId !== null}
                                       onSelect={() => void handleRestore(item)}
                                     >
                                       <RotateCcw
@@ -642,7 +651,7 @@ export default function PersonalityQuestionsPage() {
           </div>
 
           {/* Mobile Card List */}
-          <div className="space-y-3 md:hidden">
+          <div className="space-y-3 md:hidden" aria-busy={bank.isRefreshing || undefined}>
             {items.map((item) => (
               <article
                 key={item.id}
@@ -741,7 +750,7 @@ export default function PersonalityQuestionsPage() {
                         size="sm"
                         variant="ghost"
                         className="h-8 text-xs"
-                        disabled={restoringId === item.id}
+                        disabled={restoringId !== null}
                         onClick={() => void handleRestore(item)}
                       >
                         <RotateCcw aria-hidden="true" className="size-3.5" />
@@ -757,6 +766,7 @@ export default function PersonalityQuestionsPage() {
           </div>
 
           <AdminPagination
+            disabled={bank.loading}
             page={page}
             pageSize={pageSize}
             totalPages={Math.ceil(total / pageSize)}

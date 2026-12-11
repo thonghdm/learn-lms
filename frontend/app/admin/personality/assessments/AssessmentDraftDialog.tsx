@@ -3,7 +3,7 @@
 import { useState, type FormEvent } from "react";
 import { ChevronLeft, ChevronRight, Search, X } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { Button, ButtonLoading } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
   Dialog,
@@ -16,7 +16,7 @@ import {
 import { FormAlert } from "@/components/ui/form-alert";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Spinner } from "@/components/ui/spinner";
+import { InlineLoading, SectionLoading } from "@/components/ui/loading";
 import { useAdminResource, useDebouncedValue } from "@/hooks/useAdminResource";
 import { useLocale } from "@/lib/i18n/use-locale";
 import type { LocalizedPersonality } from "@/lib/personality";
@@ -74,6 +74,7 @@ export function AssessmentDraftDialog({
 
   const choices = useAdminResource<BankResponse>(
     draft ? `${questionEndpoint}?${query}` : null,
+    { keepPreviousData: true },
   );
   const total = choices.data?.pagination.total ?? 0;
   const totalPages = Math.max(1, Math.ceil(total / 20));
@@ -87,7 +88,10 @@ export function AssessmentDraftDialog({
       }}
     >
       {draft ? (
-        <DialogContent className="admin-console-theme max-h-[90dvh] overflow-y-auto sm:max-w-3xl">
+        <DialogContent
+          onEscapeKeyDown={(event) => { if (saving) event.preventDefault(); }}
+          onPointerDownOutside={(event) => { if (saving) event.preventDefault(); }}
+          className="admin-console-theme max-h-[90dvh] overflow-y-auto sm:max-w-3xl">
           <DialogHeader>
             <DialogTitle>
               {draft.id ? ui.editTitle : ui.createTitle}
@@ -246,20 +250,22 @@ export function AssessmentDraftDialog({
                 </div>
               </div>
 
-              {choices.loading ? (
-                <p role="status" className="py-4 text-center text-sm text-muted-foreground">
-                  {s.loading}
-                </p>
+              <InlineLoading active={choices.isRefreshing} />
+              {choices.isInitialLoading ? (
+                <SectionLoading variant="list" />
               ) : choices.error ? (
                 <p role="alert" className="py-2 text-sm text-destructive">
                   {s.error}
                 </p>
-              ) : choices.data?.items.length === 0 ? (
+              ) : !choices.isRefreshing && choices.data?.items.length === 0 ? (
                 <p className="py-4 text-center text-sm text-muted-foreground">
                   {s.empty}
                 </p>
               ) : (
-                <div className="max-h-72 space-y-1.5 overflow-y-auto pr-1">
+                <div
+                  aria-busy={choices.isRefreshing || undefined}
+                  className="max-h-72 space-y-1.5 overflow-y-auto pr-1"
+                >
                   {choices.data?.items.map((item) => {
                     const checked = draft.questionIds.includes(item.id);
                     const disabled = !checked && draft.questionIds.length >= 28;
@@ -330,7 +336,7 @@ export function AssessmentDraftDialog({
                     type="button"
                     size="sm"
                     variant="outline"
-                    disabled={page === 1}
+                    disabled={choices.loading || page === 1}
                     onClick={() => setPage(page - 1)}
                   >
                     <ChevronLeft aria-hidden="true" className="size-4" />
@@ -340,7 +346,7 @@ export function AssessmentDraftDialog({
                     type="button"
                     size="sm"
                     variant="outline"
-                    disabled={page * 20 >= total}
+                    disabled={choices.loading || page * 20 >= total}
                     onClick={() => setPage(page + 1)}
                   >
                     <span>{s.next}</span>
@@ -359,10 +365,9 @@ export function AssessmentDraftDialog({
               >
                 {qb.cancel}
               </Button>
-              <Button type="submit" disabled={saving}>
-                {saving ? <Spinner /> : null}
-                {saving ? s.saving : s.save}
-              </Button>
+              <ButtonLoading type="submit" loading={saving} loadingText={t.common.loading.saving}>
+                {s.save}
+              </ButtonLoading>
             </DialogFooter>
           </form>
         </DialogContent>

@@ -1,11 +1,12 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { Check, LoaderCircle, Search, X } from "lucide-react";
+import { Check, Search, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { resolveMultiLang } from "@/components/admin/shared/MultiLangInput";
 import { userName } from "@/lib/admin-enterprise";
+import { SectionLoading } from "@/components/ui/loading";
 import { useLocale } from "@/lib/i18n/use-locale";
 import api from "@/lib/api";
 import type {
@@ -295,14 +296,7 @@ export function AnnouncementTargetsPicker({
     });
   };
 
-  if (loading)
-    return (
-      <div className="flex items-center gap-2 rounded-xl border bg-muted/30 p-4 text-sm text-muted-foreground">
-        <LoaderCircle aria-hidden="true" className="size-4 animate-spin" />
-        {m.targetOptionsLoading}
-      </div>
-    );
-
+  if (loading) return <SectionLoading variant="list" />;
   if (error || !options)
     return (
       <div

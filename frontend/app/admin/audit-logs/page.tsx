@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense, useCallback, useEffect, useState } from "react";
+import { Suspense, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { Download, RefreshCw, RotateCcw, Search } from "lucide-react";
 import { toast } from "sonner";
@@ -12,7 +12,7 @@ import {
 } from "@/components/admin/admin-ui";
 import { AdminPagination } from "@/components/admin/shared/AdminPagination";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { Button, ButtonLoading } from "@/components/ui/button";
 import { ErrorState } from "@/components/ui/error-state";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -25,6 +25,9 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { InlineLoading, PageLoading } from "@/components/ui/loading";
+import { useAsyncResource } from "@/hooks/useAsyncResource";
+import { downloadBlob } from "@/lib/blob-utils";
 import api from "@/lib/api";
 import { useLocale } from "@/lib/i18n/use-locale";
 
@@ -73,7 +76,7 @@ function formatTimestamp(iso: string): string {
 
 export default function AdminAuditLogsPage() {
   return (
-    <Suspense>
+    <Suspense fallback={<PageLoading variant="table" />}>
       <AuditLogsContent />
     </Suspense>
   );
@@ -116,68 +119,51 @@ function AuditLogTable({
   });
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(20);
-  const [items, setItems] = useState<AuditLogRow[]>([]);
-  const [distinctActions, setDistinctActions] = useState<string[]>([]);
-  const [pagination, setPagination] = useState({
-    page: 1,
-    pageSize: 20,
-    total: 0,
-    totalPages: 1,
-  });
-  const [loading, setLoading] = useState(true);
+  const exportLock = useRef(false);
   const [exporting, setExporting] = useState(false);
-  const [error, setError] = useState<string | null>(null);
 
-  const buildParams = useCallback(
-    (
-      filters: typeof emptyFilters,
-      targetPage: number,
-      targetPageSize: number,
-    ) => {
-      const params: Record<string, string | number> = {
-        page: targetPage,
-        pageSize: targetPageSize,
-      };
-      if (filters.startDate) params.startDate = filters.startDate;
-      if (filters.endDate) params.endDate = filters.endDate;
-      if (filters.action !== "ALL") params.action = filters.action;
-      if (filters.status !== "ALL") params.status = filters.status;
-      if (filters.actorEmail.trim())
-        params.actorEmail = filters.actorEmail.trim();
-      if (filters.source !== "ALL") params.source = filters.source;
-      if (filters.resourceType.trim())
-        params.resourceType = filters.resourceType.trim();
-      if (filters.resourceName.trim())
-        params.resourceName = filters.resourceName.trim();
-      if (filters.search.trim()) params.search = filters.search.trim();
-      return params;
+  function buildParams(
+    filters: typeof emptyFilters,
+    targetPage: number,
+    targetPageSize: number,
+  ) {
+    const params: Record<string, string | number> = {
+      page: targetPage,
+      pageSize: targetPageSize,
+    };
+    if (filters.startDate) params.startDate = filters.startDate;
+    if (filters.endDate) params.endDate = filters.endDate;
+    if (filters.action !== "ALL") params.action = filters.action;
+    if (filters.status !== "ALL") params.status = filters.status;
+    if (filters.actorEmail.trim())
+      params.actorEmail = filters.actorEmail.trim();
+    if (filters.source !== "ALL") params.source = filters.source;
+    if (filters.resourceType.trim())
+      params.resourceType = filters.resourceType.trim();
+    if (filters.resourceName.trim())
+      params.resourceName = filters.resourceName.trim();
+    if (filters.search.trim()) params.search = filters.search.trim();
+    return params;
+  }
+
+  const resource = useAsyncResource(
+    async (signal) => {
+      const { data } = await api.get<AuditLogsResponse>("/admin/audit-logs", {
+        params: buildParams(appliedFilters, page, pageSize),
+        signal,
+      });
+      return data;
     },
-    [],
+    [appliedFilters, page, pageSize],
+    { keepPreviousData: true },
   );
-
-  const fetchLogs = useCallback(
-    async (showSkeleton = true) => {
-      if (showSkeleton) setLoading(true);
-      setError(null);
-      try {
-        const res = await api.get<AuditLogsResponse>("/admin/audit-logs", {
-          params: buildParams(appliedFilters, page, pageSize),
-        });
-        setItems(res.data.items);
-        setPagination(res.data.pagination);
-        setDistinctActions(res.data.distinctActions);
-      } catch (err) {
-        setError(getErrorMessage(err, t, dict.table.loadFailed));
-      } finally {
-        setLoading(false);
-      }
-    },
-    [appliedFilters, page, pageSize, buildParams, dict.table.loadFailed, t],
-  );
-
-  useEffect(() => {
-    void fetchLogs();
-  }, [fetchLogs]);
+  const { loading, isRefreshing } = resource;
+  const items = resource.data?.items ?? [];
+  const distinctActions = resource.data?.distinctActions ?? [];
+  const pagination = resource.data?.pagination ?? { page, pageSize, total: 0, totalPages: 1 };
+  const error = resource.error
+    ? getErrorMessage(resource.error, t, dict.table.loadFailed)
+    : null;
 
   const handleApply = (e: React.FormEvent) => {
     e.preventDefault();
@@ -192,7 +178,8 @@ function AuditLogTable({
   };
 
   const handleExportCsv = async () => {
-    if (exporting) return;
+    if (exportLock.current) return;
+    exportLock.current = true;
     setExporting(true);
     try {
       const res = await api.get<string>("/admin/audit-logs/export.csv", {
@@ -200,15 +187,11 @@ function AuditLogTable({
         responseType: "text",
       });
       const blob = new Blob([res.data], { type: "text/csv;charset=utf-8;" });
-      const url = URL.createObjectURL(blob);
-      const link = document.createElement("a");
-      link.href = url;
-      link.download = "audit-logs.csv";
-      link.click();
-      URL.revokeObjectURL(url);
+      downloadBlob(blob, "audit-logs.csv");
     } catch (err) {
       toast.error(getErrorMessage(err, t, dict.table.loadFailed));
     } finally {
+      exportLock.current = false;
       setExporting(false);
     }
   };
@@ -226,24 +209,27 @@ function AuditLogTable({
         description={dict.description}
         action={
           <div className="flex items-center gap-2">
-            <Button
+            <ButtonLoading
               type="button"
               variant="outline"
               size="sm"
-              onClick={() => void fetchLogs(false)}
+              loading={loading}
+              loadingText={t.common.loading.refreshing}
+              onClick={resource.reload}
             >
               <RefreshCw aria-hidden="true" className="size-3.5" />
               {dict.refresh}
-            </Button>
-            <Button
+            </ButtonLoading>
+            <ButtonLoading
               type="button"
               size="sm"
               onClick={() => void handleExportCsv()}
-              disabled={exporting}
+              loading={exporting}
+              loadingText={t.common.loading.exporting}
             >
               <Download aria-hidden="true" className="size-3.5" />
               {dict.exportCsv}
-            </Button>
+            </ButtonLoading>
           </div>
         }
       />
@@ -455,16 +441,17 @@ function AuditLogTable({
         </div>
       </form>
 
-      {loading ? (
+      <InlineLoading active={isRefreshing} />
+      {resource.isInitialLoading ? (
         <TableSkeleton label={dict.table.loading} columns={7} />
       ) : error ? (
         <ErrorState
           title={dict.table.errorTitle}
           message={error}
-          onRetry={() => void fetchLogs()}
+          onRetry={resource.reload}
         />
       ) : (
-        <>
+        <div aria-busy={isRefreshing || undefined}>
           <TableSurface>
             <Table>
               <TableHeader className="bg-muted/40">
@@ -546,6 +533,7 @@ function AuditLogTable({
           </TableSurface>
 
           <AdminPagination
+            disabled={loading}
             page={pagination.page}
             pageSize={pagination.pageSize}
             totalPages={pagination.totalPages}
@@ -560,7 +548,7 @@ function AuditLogTable({
             nextLabel={dict.table.next}
             pageSizeOptions={[20, 50, 100]}
           />
-        </>
+        </div>
       )}
     </div>
   );

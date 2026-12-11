@@ -14,13 +14,14 @@ import {
   Rocket,
 } from "lucide-react";
 import { toast } from "sonner";
-import { TableSkeleton } from "@/components/admin/admin-ui";
+import { InlineLoading, SectionLoading } from "@/components/ui/loading";
 import { ConfirmActionDialog } from "@/components/admin/shared/ConfirmActionDialog";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { Button, ButtonLoading } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ErrorState } from "@/components/ui/error-state";
 import { FormAlert } from "@/components/ui/form-alert";
+import { useKeyedBusy, useSafeMutation } from "@/hooks/useAsyncLifecycle";
 import { useAdminResource } from "@/hooks/useAdminResource";
 import { enterpriseError } from "@/lib/admin-enterprise";
 import api from "@/lib/api";
@@ -70,12 +71,12 @@ export default function PersonalityVersionsPage() {
   const ui = s.adminUi.assessments;
   const access = usePersonalityAdminAccess();
 
-  const versions = useAdminResource<SurveyVersion[]>(assessmentEndpoint);
+  const versions = useAdminResource<SurveyVersion[]>(assessmentEndpoint, { keepPreviousData: true });
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("");
   const [draft, setDraft] = useState<AssessmentDraftForm>();
   const [draftError, setDraftError] = useState<string | null>(null);
   const [preview, setPreview] = useState<SurveyVersion>();
-  const [busy, setBusy] = useState(false);
+  const { isBusy, runKeyed } = useKeyedBusy();
   const [validationError, setValidationError] = useState(false);
   const [publishingVersion, setPublishingVersion] =
     useState<SurveyVersion | null>(null);
@@ -112,21 +113,17 @@ export default function PersonalityVersionsPage() {
     });
   }
 
-  async function openPreview(version: SurveyVersion) {
-    setBusy(true);
+  const openPreview = (version: SurveyVersion) => runKeyed(`${version.id}:preview`, async () => {
     setValidationError(false);
     try {
       const { data } = await api.get<SurveyVersion>(endpoint(version.id));
       setPreview(data);
     } catch (err) {
       toast.error(enterpriseError(err, t));
-    } finally {
-      setBusy(false);
     }
-  }
+  });
 
-  async function openEdit(version: SurveyVersion) {
-    setBusy(true);
+  const openEdit = (version: SurveyVersion) => runKeyed(`${version.id}:edit`, async () => {
     setDraftError(null);
     setValidationError(false);
     try {
@@ -141,15 +138,11 @@ export default function PersonalityVersionsPage() {
       });
     } catch (err) {
       toast.error(enterpriseError(err, t));
-    } finally {
-      setBusy(false);
     }
-  }
+  });
 
-  async function handleSaveDraft(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
+  const { pending: busy, run: saveDraft } = useSafeMutation(async () => {
     if (!draft) return;
-    setBusy(true);
     setDraftError(null);
     const payload = {
       name: draft.name,
@@ -170,13 +163,15 @@ export default function PersonalityVersionsPage() {
       versions.reload();
     } catch (err) {
       setDraftError(enterpriseError(err, t));
-    } finally {
-      setBusy(false);
     }
+  });
+
+  function handleSaveDraft(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    void saveDraft();
   }
 
-  async function handleRequestPublish(version: SurveyVersion) {
-    setBusy(true);
+  const handleRequestPublish = (version: SurveyVersion) => runKeyed(`${version.id}:publish`, async () => {
     setValidationError(false);
     try {
       const { data } = await api.get<{ errors: string[] }>(
@@ -190,10 +185,8 @@ export default function PersonalityVersionsPage() {
       setPublishingVersion(version);
     } catch (err) {
       toast.error(enterpriseError(err, t));
-    } finally {
-      setBusy(false);
     }
-  }
+  });
 
   async function handleConfirmPublish() {
     if (!publishingVersion) return;
@@ -207,8 +200,7 @@ export default function PersonalityVersionsPage() {
     }
   }
 
-  async function handleDuplicate(version: SurveyVersion) {
-    setBusy(true);
+  const handleDuplicate = (version: SurveyVersion) => runKeyed(`${version.id}:duplicate`, async () => {
     setValidationError(false);
     try {
       await api.post(`${endpoint(version.id)}/duplicate`);
@@ -216,10 +208,8 @@ export default function PersonalityVersionsPage() {
       versions.reload();
     } catch (err) {
       toast.error(enterpriseError(err, t));
-    } finally {
-      setBusy(false);
     }
-  }
+  });
 
   async function handleConfirmArchive() {
     if (!archivingVersion) return;
@@ -327,8 +317,9 @@ export default function PersonalityVersionsPage() {
       {validationError ? <FormAlert message={s.validation} /> : null}
 
       {/* Content */}
-      {versions.loading ? (
-        <TableSkeleton label={s.loading} columns={4} rows={4} />
+      <InlineLoading active={versions.isRefreshing} />
+      {versions.isInitialLoading ? (
+        <SectionLoading variant="list" label={s.loading} />
       ) : versions.error ? (
         <ErrorState
           title={t.common.admin.errorTitle}
@@ -336,7 +327,7 @@ export default function PersonalityVersionsPage() {
           retryLabel={s.retry}
           onRetry={versions.reload}
         />
-      ) : filteredVersions.length === 0 ? (
+      ) : !versions.isRefreshing && filteredVersions.length === 0 ? (
         <EmptyState
           title={allVersions.length === 0 ? ui.emptyTitle : ui.noMatchTitle}
           description={
@@ -358,7 +349,7 @@ export default function PersonalityVersionsPage() {
           }
         />
       ) : (
-        <div className="space-y-3">
+        <div className="space-y-3" aria-busy={versions.isRefreshing || undefined}>
           {filteredVersions.map((version) => (
             <article
               key={version.id}
@@ -418,53 +409,53 @@ export default function PersonalityVersionsPage() {
               </div>
 
               <div className="flex flex-wrap items-center gap-1.5 border-t pt-3 sm:shrink-0 sm:border-t-0 sm:pt-0">
-                <Button
+                <ButtonLoading loading={isBusy(`${version.id}:preview`)}
+                    disabled={isBusy(`${version.id}:edit`) || isBusy(`${version.id}:publish`) || isBusy(`${version.id}:duplicate`)}
                   type="button"
                   size="sm"
                   variant="outline"
-                  disabled={busy}
                   onClick={() => void openPreview(version)}
                 >
                   <Eye aria-hidden="true" className="size-3.5" />
                   <span>{s.preview}</span>
-                </Button>
+                </ButtonLoading>
 
                 {version.status === "DRAFT" && access.editVersion ? (
-                  <Button
+                  <ButtonLoading loading={isBusy(`${version.id}:edit`)}
+                    disabled={isBusy(`${version.id}:preview`) || isBusy(`${version.id}:publish`) || isBusy(`${version.id}:duplicate`)}
                     type="button"
                     size="sm"
                     variant="outline"
-                    disabled={busy}
                     onClick={() => void openEdit(version)}
                   >
                     <Pencil aria-hidden="true" className="size-3.5" />
                     <span>{s.edit}</span>
-                  </Button>
+                  </ButtonLoading>
                 ) : null}
 
                 {version.status === "DRAFT" && access.publish ? (
-                  <Button
+                  <ButtonLoading loading={isBusy(`${version.id}:publish`)}
+                    disabled={isBusy(`${version.id}:preview`) || isBusy(`${version.id}:edit`) || isBusy(`${version.id}:duplicate`)}
                     type="button"
                     size="sm"
-                    disabled={busy}
                     onClick={() => void handleRequestPublish(version)}
                   >
                     <Rocket aria-hidden="true" className="size-3.5" />
                     <span>{s.publish}</span>
-                  </Button>
+                  </ButtonLoading>
                 ) : null}
 
                 {access.createVersion ? (
-                  <Button
+                  <ButtonLoading loading={isBusy(`${version.id}:duplicate`)}
+                    disabled={isBusy(`${version.id}:preview`) || isBusy(`${version.id}:edit`) || isBusy(`${version.id}:publish`)}
                     type="button"
                     size="sm"
                     variant="ghost"
-                    disabled={busy}
                     onClick={() => void handleDuplicate(version)}
                   >
                     <Copy aria-hidden="true" className="size-3.5" />
                     <span>{s.duplicate}</span>
-                  </Button>
+                  </ButtonLoading>
                 ) : null}
 
                 {access.publish && version.status !== "ARCHIVED" ? (
@@ -473,7 +464,13 @@ export default function PersonalityVersionsPage() {
                     size="sm"
                     variant="ghost"
                     className="text-destructive hover:bg-destructive/10 hover:text-destructive"
-                    disabled={busy}
+                    disabled={
+                      busy ||
+                      isBusy(`${version.id}:preview`) ||
+                      isBusy(`${version.id}:edit`) ||
+                      isBusy(`${version.id}:publish`) ||
+                      isBusy(`${version.id}:duplicate`)
+                    }
                     onClick={() => setArchivingVersion(version)}
                   >
                     <Archive aria-hidden="true" className="size-3.5" />

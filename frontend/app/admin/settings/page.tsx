@@ -263,6 +263,7 @@ export default function AdminSiteSettingsPage() {
   const resource = useAdminResource<SiteSettings>("/admin/settings");
   return (
     <EnterpriseState
+      skeletonVariant="form"
       loading={resource.loading && !resource.data}
       error={resource.error}
       retry={resource.reload}

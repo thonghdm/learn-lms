@@ -3,7 +3,7 @@ import { useRef, useState } from "react";
 import { ImagePlus, Images, Trash2, Upload } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { Spinner } from "@/components/ui/spinner";
+import { LoadingOverlay, ProgressLoading } from "@/components/ui/loading";
 import type { InputProps } from "@/components/ui/input";
 import { MediaPickerModal } from "./MediaPickerModal";
 import { useLocale } from "@/lib/i18n/use-locale";
@@ -33,6 +33,8 @@ export function CourseCoverInput({
   const m = t.media;
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [pickerOpen, setPickerOpen] = useState(false);
+  const uploadLock = useRef(false);
+  const [progress, setProgress] = useState<number | null>(null);
   const [uploading, setUploading] = useState(false);
   const [dragging, setDragging] = useState(false);
   const [failedSrc, setFailedSrc] = useState<string | null>(null);
@@ -44,7 +46,7 @@ export function CourseCoverInput({
   const busy = Boolean(disabled || uploading);
 
   const uploadFile = async (file: File) => {
-    if (busy) return;
+    if (busy || uploadLock.current) return;
     if (!file.type.startsWith("image/")) {
       toast.error(m.invalidUpload);
       return;
@@ -55,10 +57,15 @@ export function CourseCoverInput({
     }
     const body = new FormData();
     body.append("file", file);
+    uploadLock.current = true;
+    setProgress(null);
     setUploading(true);
     try {
       const response = await api.post<MediaAsset>("/admin/media/upload", body, {
         headers: { "Content-Type": undefined },
+        onUploadProgress: ({ loaded, total }) => {
+          if (total && total > 0) setProgress(Math.round(loaded * 100 / total));
+        },
       });
       setFailedSrc(null);
       onValueChange(response.data.url);
@@ -66,6 +73,8 @@ export function CourseCoverInput({
     } catch (error) {
       toast.error(mediaError(error, t));
     } finally {
+      uploadLock.current = false;
+      setProgress(null);
       setUploading(false);
       if (fileInputRef.current) fileInputRef.current.value = "";
     }
@@ -86,95 +95,99 @@ export function CourseCoverInput({
         }}
       />
 
-      {showPreview ? (
-        <div className="group relative aspect-video w-full overflow-hidden rounded-xl border bg-muted/30">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
-            src={resolvedSrc}
-            alt={m.coverPreview}
-            onError={() => setFailedSrc(resolvedSrc)}
-            className="size-full object-cover"
-          />
-          <div className="absolute right-3 bottom-3 flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              disabled={busy}
-              onClick={() => setPickerOpen(true)}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-foreground/80 px-3 py-1.5 text-xs font-medium text-background shadow-sm backdrop-blur-sm transition-colors hover:bg-foreground/95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
-            >
-              <ImagePlus aria-hidden="true" className="size-3.5" />
-              {m.changeCover}
-            </button>
-            <button
-              type="button"
-              disabled={busy}
-              aria-label={m.removeCover}
-              title={m.removeCover}
-              onClick={() => {
-                setFailedSrc(null);
-                onValueChange("");
-              }}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-destructive/90 px-3 py-1.5 text-xs font-medium text-destructive-foreground shadow-sm backdrop-blur-sm transition-colors hover:bg-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
-            >
-              <Trash2 aria-hidden="true" className="size-3.5" />
-              {m.removeCover}
-            </button>
+      <div className="relative">
+        <LoadingOverlay
+          open={uploading}
+          delayMs={0}
+          label={t.common.loading.uploading}
+          description={<ProgressLoading value={progress} label={m.uploadingImage} />}
+        />
+        {showPreview ? (
+          <div className="group relative aspect-video w-full overflow-hidden rounded-xl border bg-muted/30">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={resolvedSrc}
+              alt={m.coverPreview}
+              onError={() => setFailedSrc(resolvedSrc)}
+              className="size-full object-cover"
+            />
+            <div className="absolute right-3 bottom-3 flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => setPickerOpen(true)}
+                className="inline-flex items-center gap-1.5 rounded-lg bg-foreground/80 px-3 py-1.5 text-xs font-medium text-background shadow-sm backdrop-blur-sm transition-colors hover:bg-foreground/95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
+              >
+                <ImagePlus aria-hidden="true" className="size-3.5" />
+                {m.changeCover}
+              </button>
+              <button
+                type="button"
+                disabled={busy}
+                aria-label={m.removeCover}
+                title={m.removeCover}
+                onClick={() => {
+                  setFailedSrc(null);
+                  onValueChange("");
+                }}
+                className="inline-flex items-center gap-1.5 rounded-lg bg-destructive/90 px-3 py-1.5 text-xs font-medium text-destructive-foreground shadow-sm backdrop-blur-sm transition-colors hover:bg-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
+              >
+                <Trash2 aria-hidden="true" className="size-3.5" />
+                {m.removeCover}
+              </button>
+            </div>
           </div>
-        </div>
-      ) : (
-        <div
-          onDragOver={(event) => {
-            event.preventDefault();
-            if (!busy) setDragging(true);
-          }}
-          onDragLeave={() => setDragging(false)}
-          onDrop={(event) => {
-            event.preventDefault();
-            setDragging(false);
-            const file = event.dataTransfer.files?.[0];
-            if (file) void uploadFile(file);
-          }}
-          className={cn(
-            "flex aspect-video w-full flex-col items-center justify-center gap-3 rounded-xl border-2 border-dashed px-6 py-8 text-center transition-colors",
-            dragging
-              ? "border-primary bg-primary/5"
-              : "border-border/80 bg-muted/25 hover:border-primary/40 hover:bg-muted/40",
-            busy && "opacity-60",
-          )}
-        >
-          <div className="flex size-12 items-center justify-center rounded-full bg-card text-primary shadow-xs ring-1 ring-border/70">
-            {uploading ? (
-              <Spinner className="size-5" />
-            ) : (
-              <ImagePlus aria-hidden="true" className="size-5" />
+        ) : (
+          <div
+            onDragOver={(event) => {
+              event.preventDefault();
+              if (!busy) setDragging(true);
+            }}
+            onDragLeave={() => setDragging(false)}
+            onDrop={(event) => {
+              event.preventDefault();
+              setDragging(false);
+              const file = event.dataTransfer.files?.[0];
+              if (file) void uploadFile(file);
+            }}
+            className={cn(
+              "flex aspect-video w-full flex-col items-center justify-center gap-3 rounded-xl border-2 border-dashed px-6 py-8 text-center transition-colors",
+              dragging
+                ? "border-primary bg-primary/5"
+                : "border-border/80 bg-muted/25 hover:border-primary/40 hover:bg-muted/40",
+              busy && "opacity-60",
             )}
+          >
+            <div className="flex size-12 items-center justify-center rounded-full bg-card text-primary shadow-xs ring-1 ring-border/70">
+              <ImagePlus aria-hidden="true" className="size-5" />
+            </div>
+            <p className="max-w-sm text-sm font-medium text-foreground">
+              {m.dropImageTitle}
+            </p>
+            <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
+              <Button
+                type="button"
+                size="sm"
+                disabled={busy}
+                onClick={() => fileInputRef.current?.click()}
+              >
+                <Upload aria-hidden="true" className="size-3.5" />
+                {m.uploadImage}
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                disabled={busy}
+                onClick={() => setPickerOpen(true)}
+              >
+                <Images aria-hidden="true" className="size-3.5" />
+                {m.pickerTitle}
+              </Button>
+            </div>
           </div>
-          <p className="max-w-sm text-sm font-medium text-foreground">
-            {uploading ? m.uploadingImage : m.dropImageTitle}
-          </p>
-          <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
-            <Button
-              type="button"
-              size="sm"
-              disabled={busy}
-              onClick={() => fileInputRef.current?.click()}
-            >
-              <Upload aria-hidden="true" className="size-3.5" />
-              {m.uploadImage}
-            </Button>
-            <Button
-              type="button"
-              size="sm"
-              variant="outline"
-              disabled={busy}
-              onClick={() => setPickerOpen(true)}
-            >
-              <Images aria-hidden="true" className="size-3.5" />
-              {m.pickerTitle}
-            </Button>
-          </div>
-        </div>
-      )}
+        )}
+      </div>
 
       <p className="text-xs text-muted-foreground">{m.coverRecommendHint}</p>
 

@@ -1,5 +1,5 @@
 'use client';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { toast } from 'sonner';
 import {
   MultiLangInput,
@@ -7,7 +7,7 @@ import {
   resolveMultiLang,
 } from '@/components/admin/shared/MultiLangInput';
 import { EnterpriseSelect, TextField, ToggleField } from '@/components/admin/shared/EnterpriseUI';
-import { Button } from '@/components/ui/button';
+import { Button, ButtonLoading } from '@/components/ui/button';
 import {
   Dialog,
   DialogContent,
@@ -52,6 +52,7 @@ export function OrgUnitModal({
     email: '',
     password: '',
   });
+  const busyLock = useRef(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const excluded = new Set<string>();
@@ -88,6 +89,8 @@ export function OrgUnitModal({
       setError(c.emailInvalid);
       return;
     }
+    if (busyLock.current) return;
+    busyLock.current = true;
     setBusy(true);
     const payload = {
       ...form,
@@ -107,12 +110,15 @@ export function OrgUnitModal({
     } catch (cause) {
       setError(enterpriseError(cause, t));
     } finally {
+      busyLock.current = false;
       setBusy(false);
     }
   };
   return (
-    <Dialog open onOpenChange={open => !open && !busy && onClose()}>
+    <Dialog open onOpenChange={open => !open && !busyLock.current && onClose()}>
       <DialogContent
+        onEscapeKeyDown={event => { if (busyLock.current) event.preventDefault(); }}
+        onPointerDownOutside={event => { if (busyLock.current) event.preventDefault(); }}
         closeLabel={c.close}
         className='admin-console-theme max-h-[90dvh] overflow-y-auto sm:max-w-2xl'
       >
@@ -227,7 +233,7 @@ export function OrgUnitModal({
             <Button type='button' variant='outline' disabled={busy} onClick={onClose}>
               {c.cancel}
             </Button>
-            <Button disabled={busy}>{busy ? c.saving : c.save}</Button>
+            <ButtonLoading disabled={busy} loading={busy} loadingText={c.saving}>{c.save}</ButtonLoading>
           </div>
         </form>
       </DialogContent>

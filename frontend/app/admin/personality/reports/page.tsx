@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   Building2,
   Calendar,
@@ -8,7 +8,9 @@ import {
   ShieldCheck,
   Users,
 } from "lucide-react";
-import { TableSkeleton } from "@/components/admin/admin-ui";
+import { getLocalizedApiError } from "@/lib/api-error";
+import { toast } from "sonner";
+import { InlineLoading, SectionLoading } from "@/components/ui/loading";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -118,8 +120,20 @@ export default function PersonalityReportsPage() {
   const [month, setMonth] = useState("");
   const report = useAdminResource<Report>(
     `/admin/personality/reports${month ? `?month=${month}` : ""}`,
+    { keepPreviousData: true, preserveDataOnError: true },
   );
   const { reload } = report;
+  const backgroundError = report.backgroundError;
+  const lastBackgroundErrorRef = useRef<unknown>(null);
+  useEffect(() => {
+    if (!backgroundError) {
+      lastBackgroundErrorRef.current = null;
+      return;
+    }
+    if (lastBackgroundErrorRef.current === backgroundError) return;
+    lastBackgroundErrorRef.current = backgroundError;
+    toast.error(getLocalizedApiError(backgroundError, t));
+  }, [backgroundError, t]);
 
   usePolling(reload, null, { refetchOnFocus: true, focusCooldownMs: 15000 });
 
@@ -176,19 +190,20 @@ export default function PersonalityReportsPage() {
       </div>
 
       {/* States */}
-      {report.loading ? (
-        <TableSkeleton label={s.loading} columns={4} rows={4} />
+      <InlineLoading active={report.isRefreshing} />
+      {report.isInitialLoading ? (
+        <SectionLoading variant="cards" label={s.loading} />
       ) : report.error ? (
         <ErrorState
           title={t.common.admin.errorTitle}
-          message={s.error}
+          message={getLocalizedApiError(report.error, t, { fallback: s.error })}
           retryLabel={s.retry}
           onRetry={reload}
         />
-      ) : report.data?.rows.length === 0 ? (
+      ) : !report.isRefreshing && report.data?.rows.length === 0 ? (
         <EmptyState title={ui.emptyTitle} description={s.hidden} />
       ) : (
-        <div className="space-y-5">
+        <div className="space-y-5" aria-busy={report.isRefreshing || undefined}>
           {report.data?.rows.map(({ id, name, participation, personality }) => (
             <article
               key={id ?? "company"}
@@ -204,9 +219,9 @@ export default function PersonalityReportsPage() {
                     {name?.[locale] ?? s.company}
                   </h3>
                 </div>
-                {activePeriod ? (
+                {report.data?.period ? (
                   <Badge variant="outline" className="font-mono text-xs">
-                    {ui.periodLabel}: {activePeriod}
+                    {ui.periodLabel}: {report.data.period}
                   </Badge>
                 ) : null}
               </header>

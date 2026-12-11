@@ -1,7 +1,7 @@
 'use client';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { toast } from 'sonner';
-import { Button } from '@/components/ui/button';
+import { Button, ButtonLoading } from '@/components/ui/button';
 import {
   Dialog,
   DialogContent,
@@ -31,6 +31,7 @@ export function CreateAccountModal({
   const units = useAdminResource<OrgUnitsResponse>('/admin/org-units?pageSize=100');
   const roles = useAdminResource<RolesResponse>('/admin/roles');
   const [form, setForm] = useState(userDraft);
+  const busyLock = useRef(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const save = async (event: React.FormEvent) => {
@@ -48,6 +49,8 @@ export function CreateAccountModal({
       setError(c.emailInvalid);
       return;
     }
+    if (busyLock.current) return;
+    busyLock.current = true;
     setBusy(true);
     try {
       await api.post('/admin/users', userPayload(form, true));
@@ -57,12 +60,15 @@ export function CreateAccountModal({
     } catch (cause) {
       setError(enterpriseError(cause, t));
     } finally {
+      busyLock.current = false;
       setBusy(false);
     }
   };
   return (
-    <Dialog open onOpenChange={open => !open && !busy && onClose()}>
+    <Dialog open onOpenChange={open => !open && !busyLock.current && onClose()}>
       <DialogContent
+        onEscapeKeyDown={event => { if (busyLock.current) event.preventDefault(); }}
+        onPointerDownOutside={event => { if (busyLock.current) event.preventDefault(); }}
         closeLabel={c.close}
         className='admin-console-theme max-h-[90dvh] overflow-y-auto sm:max-w-3xl'
       >
@@ -71,6 +77,7 @@ export function CreateAccountModal({
           <DialogDescription>{d.description}</DialogDescription>
         </DialogHeader>
         <EnterpriseState
+          skeletonVariant="form"
           loading={units.loading || roles.loading}
           error={units.error || roles.error}
           retry={() => {
@@ -114,7 +121,7 @@ export function CreateAccountModal({
               <Button type='button' variant='outline' disabled={busy} onClick={onClose}>
                 {c.cancel}
               </Button>
-              <Button disabled={busy}>{busy ? c.saving : d.add}</Button>
+              <ButtonLoading disabled={busy} loading={busy} loadingText={c.saving}>{d.add}</ButtonLoading>
             </div>
           </form>
         </EnterpriseState>

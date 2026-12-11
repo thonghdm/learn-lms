@@ -24,7 +24,8 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { Button, ButtonLoading } from "@/components/ui/button";
+import { useKeyedBusy } from "@/hooks/useAsyncLifecycle";
 import { useAdminResource } from "@/hooks/useAdminResource";
 import { useLocale } from "@/lib/i18n/use-locale";
 import { enterpriseError } from "@/lib/admin-enterprise";
@@ -44,8 +45,8 @@ export default function AdminEmailLogsPage() {
   const [draft, setDraft] = useState(initial),
     [filters, setFilters] = useState(initial);
   const [page, setPage] = useState(1),
-    [pageSize, setSize] = useState(20),
-    [busy, setBusy] = useState<string | null>(null);
+    [pageSize, setSize] = useState(20);
+  const { isBusy, runKeyed } = useKeyedBusy();
   const filterParams = new URLSearchParams(filters);
   for (const [key, value] of [...filterParams])
     if (!value) filterParams.delete(key);
@@ -54,10 +55,9 @@ export default function AdminEmailLogsPage() {
   params.set("pageSize", String(pageSize));
   const resource = useAdminResource<EmailLogsResponse>(
     "/admin/email-logs?" + params.toString(),
+    { keepPreviousData: true },
   );
-  async function retry(row: EmailLog) {
-    if (busy) return;
-    setBusy(row.id);
+  const retry = (row: EmailLog) => runKeyed(row.id, async () => {
     try {
       await api.post(
         "/admin/email-logs/" + encodeURIComponent(row.id) + "/retry",
@@ -71,10 +71,8 @@ export default function AdminEmailLogsPage() {
           : enterpriseError(e, t),
       );
       resource.reload();
-    } finally {
-      setBusy(null);
     }
-  }
+  });
   const update = (key: keyof typeof initial, v: string) =>
     setDraft((old) => ({ ...old, [key]: v }));
   return (
@@ -83,9 +81,9 @@ export default function AdminEmailLogsPage() {
         title={d.emailTitle}
         action={
           <div className="flex gap-2">
-            <Button variant="outline" onClick={resource.reload}>
+            <ButtonLoading loading={resource.loading} loadingText={t.common.loading.refreshing} variant="outline" onClick={resource.reload}>
               {d.refresh}
-            </Button>
+            </ButtonLoading>
             <ExportButton
               url={"/admin/email-logs/export.csv?" + filterParams.toString()}
               filename="email-logs.csv"
@@ -159,6 +157,8 @@ export default function AdminEmailLogsPage() {
       </form>
       <EnterpriseState
         loading={resource.loading}
+        isRefreshing={resource.isRefreshing}
+        columns={9}
         error={resource.error}
         retry={resource.reload}
       >
@@ -225,15 +225,13 @@ export default function AdminEmailLogsPage() {
                       </TableCell>
                       <TableCell>
                         {["failed", "cancelled"].includes(row.emailStatus) && (
-                          <Button
+                          <ButtonLoading loading={isBusy(row.id)}
                             variant="outline"
                             size="sm"
-                            disabled={busy !== null}
-                            aria-busy={busy === row.id}
                             onClick={() => void retry(row)}
                           >
                             {d.retry}
-                          </Button>
+                          </ButtonLoading>
                         )}
                       </TableCell>
                     </TableRow>
@@ -249,6 +247,7 @@ export default function AdminEmailLogsPage() {
                 </p>
               )}
               <EnterprisePagination
+                disabled={resource.loading}
                 pagination={resource.data.pagination}
                 onPage={setPage}
                 onSize={(v) => {
