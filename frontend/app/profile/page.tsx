@@ -1,10 +1,10 @@
 "use client";
 
+import { useAsyncResource } from "@/hooks/useAsyncResource";
 import { useSession } from "next-auth/react";
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { redirect } from "next/navigation";
 import Link from "next/link";
-import { toast } from "sonner";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -75,9 +75,13 @@ export default function ProfilePage() {
   const n = t.learningCenter.notifications;
   const p = t.profileSettings;
   const token = session?.accessToken;
-  const [enrollments, setEnrollments] = useState<Enrollment[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [loadError, setLoadError] = useState<string | null>(null);
+  const { data, loading, error, reload: loadEnrollments } = useAsyncResource<Enrollment[]>(
+    (signal) => fetchEnrollments(token!, signal),
+    [token],
+    { enabled: status === "authenticated" && Boolean(token) },
+  );
+  const enrollments = data ?? [];
+  const loadError = error ? p.coursesLoadFailed : null;
   const [profile, setProfile] = useState<Profile | null>(null);
   const [profileFailed, setProfileFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
@@ -99,26 +103,6 @@ export default function ProfilePage() {
       });
     return () => controller.abort();
   }, [token, attempt]);
-
-  const loadEnrollments = useCallback(async () => {
-    if (!session?.accessToken) {
-      setLoading(false);
-      return;
-    }
-    setLoading(true);
-    setLoadError(null);
-    try {
-      setEnrollments(await fetchEnrollments(session.accessToken));
-    } catch {
-      setLoadError(p.coursesLoadFailed);
-    } finally {
-      setLoading(false);
-    }
-  }, [session?.accessToken, p.coursesLoadFailed]);
-
-  useEffect(() => {
-    if (status === "authenticated") loadEnrollments();
-  }, [status, loadEnrollments]);
 
   if (status === "loading" || !session) {
     return (
@@ -309,7 +293,13 @@ export default function ProfilePage() {
                   <ProfileSecurity />
                 </div>
                 <div className="space-y-6">
-                  {profile && <ProfilePersonality legacy={settingsLoaded && settings.mbtiEnabled ? profile.mbtiType : null} />}
+                  {profile ? (
+                    <ProfilePersonality legacy={settingsLoaded && settings.mbtiEnabled ? profile.mbtiType : null} />
+                  ) : !profileFailed ? (
+                    <LoadingRegion label={s.loading}>
+                      <Skeleton className="h-80 w-full" />
+                    </LoadingRegion>
+                  ) : null}
                   <Card>
                     <CardHeader>
                       <CardTitle className="flex items-center gap-2">

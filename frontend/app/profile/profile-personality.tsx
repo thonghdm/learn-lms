@@ -21,7 +21,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { ErrorState } from "@/components/ui/error-state";
 import { Label } from "@/components/ui/label";
-import { Skeleton } from "@/components/ui/skeleton";
+import { InlineLoading, LoadingRegion, Skeleton, Spinner } from "@/components/ui/loading";
 import { Switch } from "@/components/ui/switch";
 import { useAdminResource } from "@/hooks/useAdminResource";
 import api from "@/lib/api";
@@ -63,7 +63,7 @@ export function ProfilePersonality({ legacy }: { legacy: string | null }) {
   const history = useAdminResource<{
     items: PersonalityHistoryItem[];
     pagination: { total: number };
-  }>(page ? "/personality/history?pageSize=10&page=" + page : null);
+  }>(page ? "/personality/history?pageSize=10&page=" + page : null, { keepPreviousData: true, preserveDataOnError: true });
   const [working, setWorking] = useState(false);
   const [error, setError] = useState(false);
   const [confirmErase, setConfirmErase] = useState(false);
@@ -80,9 +80,10 @@ export function ProfilePersonality({ legacy }: { legacy: string | null }) {
       summary.reload();
       history.reload();
       if (successMessage) toast.success(successMessage);
-    } catch {
+    } catch (error) {
       setError(true);
       toast.error(s.error);
+      throw error;
     } finally {
       setWorking(false);
     }
@@ -134,10 +135,10 @@ export function ProfilePersonality({ legacy }: { legacy: string | null }) {
 
       <CardContent className="space-y-4 pt-5">
         {summary.loading && !data ? (
-          <div className="space-y-3">
+          <LoadingRegion label={s.loading} className="space-y-3">
             <Skeleton className="h-24 w-full rounded-2xl" />
             <Skeleton className="h-10 w-44 rounded-lg" />
-          </div>
+          </LoadingRegion>
         ) : summary.error || (error && !data) ? (
           <ErrorState
             title={s.title}
@@ -293,19 +294,15 @@ export function ProfilePersonality({ legacy }: { legacy: string | null }) {
             </div>
 
             {page > 0 ? (
-              <div className="space-y-3 rounded-2xl border bg-muted/20 p-3.5">
+              <div className="space-y-3 rounded-2xl border bg-muted/20 p-3.5" aria-busy={history.loading}>
                 <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
                   {s.history}
                 </p>
-                {history.loading ? (
-                  <p role="status" className="text-xs text-muted-foreground">
-                    {s.loading}
-                  </p>
-                ) : history.error ? (
-                  <p role="alert" className="text-xs text-destructive">
-                    {s.error}
-                  </p>
-                ) : (
+                <InlineLoading active={history.loading} />
+                {history.error || history.backgroundError ? (
+                  <ErrorState message={s.error} onRetry={history.reload} retrying={history.loading} retryLabel={s.retry} />
+                ) : null}
+                {history.data ? (
                   <ul className="space-y-1.5">
                     {history.data?.items.map((item) => {
                       const itemDetail = s.typeDetails[item.personalityType];
@@ -346,14 +343,14 @@ export function ProfilePersonality({ legacy }: { legacy: string | null }) {
                       );
                     })}
                   </ul>
-                )}
+                ) : null}
 
                 <div className="flex items-center justify-end gap-2">
                   <Button
                     type="button"
                     size="sm"
                     variant="outline"
-                    disabled={page < 2}
+                    disabled={history.loading || page < 2}
                     onClick={() => setPage(page - 1)}
                   >
                     <ChevronLeft aria-hidden="true" className="size-3.5" />
@@ -364,7 +361,7 @@ export function ProfilePersonality({ legacy }: { legacy: string | null }) {
                     size="sm"
                     variant="outline"
                     disabled={
-                      page * 10 >= (history.data?.pagination.total ?? 0)
+                      history.loading || page * 10 >= (history.data?.pagination.total ?? 0)
                     }
                     onClick={() => setPage(page + 1)}
                   >
@@ -382,6 +379,8 @@ export function ProfilePersonality({ legacy }: { legacy: string | null }) {
               >
                 {s.share}
               </Label>
+              <div className="flex items-center gap-2">
+                {working ? <Spinner size="xs" label={t.common.loading.saving} /> : null}
               <Switch
                 id="profile-personality-share"
                 checked={data.shareAggregates}
@@ -391,9 +390,10 @@ export function ProfilePersonality({ legacy }: { legacy: string | null }) {
                     () =>
                       api.put("/personality/consent", { shareAggregates }),
                     ui.consentSavedToast,
-                  )
+                  ).catch(() => undefined)
                 }
               />
+              </div>
             </div>
           </>
         ) : null}

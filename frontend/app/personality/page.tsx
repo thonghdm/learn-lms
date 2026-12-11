@@ -1,5 +1,10 @@
 "use client";
 
+import { ButtonLoading, LoadingOverlay } from "@/components/ui/loading";
+import { useAsyncResource } from "@/hooks/useAsyncResource";
+import { useSafeMutation } from "@/hooks/useAsyncLifecycle";
+import { getLocalizedApiError } from "@/lib/api-error";
+import { toast } from "sonner";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
@@ -44,15 +49,12 @@ export default function PersonalityPage() {
   const router = useRouter();
   const { status } = useSession();
   const [attempt, setAttempt] = useState<PersonalityAttempt>();
-  const [available, setAvailable] = useState(false);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(false);
   const [page, setPage] = useState(0);
   const [values, setValues] = useState<Record<string, number>>({});
   const [highlight, setHighlight] = useState(false);
   const [saving, setSaving] = useState(false);
   const [failed, setFailed] = useState(false);
-  const [submitting, setSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState<string | null>(null);
   const pending = useRef(new Map<string, number>());
   const acknowledged = useRef(new Map<string, PersonalityAnswer>());
   const writing = useRef(false);
@@ -70,38 +72,33 @@ export default function PersonalityPage() {
     setAttempt(next);
   }, []);
 
-  const load = useCallback(async () => {
-    setLoading(true);
-    setError(false);
-    try {
-      const { data } = await api.get<PersonalityOverview>(
-        "/personality/overview",
-      );
-      setAvailable(data.canStart);
+  const { data: available, loading, error, reload } = useAsyncResource(
+    async (signal) => {
+      const { data } = await api.get<PersonalityOverview>("/personality/overview", { signal });
       if (data.currentAttemptId) {
         const current = await api.get<PersonalityAttempt>(
           "/personality/attempts/" + data.currentAttemptId,
+          { signal },
         );
-        install(current.data);
+        if (!signal.aborted) install(current.data);
       }
-    } catch {
-      setError(true);
-    } finally {
-      setLoading(false);
-    }
-  }, [install]);
+      return data.canStart;
+    },
+    [],
+    { enabled: status === "authenticated" },
+  );
 
   useEffect(() => {
-    if (status === "authenticated") void load();
     if (status === "unauthenticated")
       router.replace("/auth/signin?callbackUrl=/personality");
-  }, [load, router, status]);
+  }, [router, status]);
 
   const flush = useCallback(async () => {
     if (!attempt || writing.current || !pending.current.size) return;
     writing.current = true;
     setSaving(true);
     setFailed(false);
+    let refreshedItem: string | null = null;
     try {
       while (pending.current.size) {
         const entry = pending.current.entries().next();
@@ -117,13 +114,17 @@ export default function PersonalityPage() {
             },
           );
           acknowledged.current.set(itemId, data);
+          refreshedItem = null;
           if (pending.current.get(itemId) === score)
             pending.current.delete(itemId);
         } catch (err) {
           if (
+            refreshedItem !== itemId &&
             isAxiosError(err) &&
+            err.response?.status === 409 &&
             err.response?.data?.message === "answerChanged"
           ) {
+            refreshedItem = itemId;
             const { data } = await api.get<PersonalityAttempt>(url);
             acknowledged.current = new Map(
               data.answers.map((answer) => [answer.itemId, answer]),
@@ -136,6 +137,7 @@ export default function PersonalityPage() {
                 ...pending.current,
               ]),
             );
+            continue;
           }
           throw err;
         }
@@ -156,19 +158,18 @@ export default function PersonalityPage() {
     return () => window.removeEventListener("online", resume);
   }, [flush]);
 
-  const start = async () => {
-    setLoading(true);
-    setError(false);
-    try {
-      install(
-        (await api.post<PersonalityAttempt>("/personality/attempts")).data,
-      );
-    } catch {
-      setError(true);
-    } finally {
-      setLoading(false);
-    }
-  };
+  const { run: start, pending: starting } = useSafeMutation(async () => {
+    const { data } = await api.post<PersonalityAttempt>("/personality/attempts");
+    install(data);
+  });
+
+  const { run: submit, pending: submitting } = useSafeMutation(async (attemptId: string) => {
+    setSubmitError(null);
+    const { data } = await api.post<{ id: string }>(
+      "/personality/attempts/" + attemptId + "/submit",
+    );
+    router.replace("/personality/results/" + data.id);
+  }, { keepPendingOnSuccess: true });
 
   const items = attempt?.items.slice(page * 7, page * 7 + 7) ?? [];
   const missing = items.some(({ id }) => values[id] === undefined);
@@ -202,7 +203,7 @@ export default function PersonalityPage() {
           </Button>
         </div>
 
-        {loading ? (
+        {status !== "authenticated" || loading ? (
           <LoadingRegion label={s.loading} className="space-y-4">
             <Skeleton className="h-9 w-64" />
             <Skeleton className="h-56 w-full rounded-3xl" />
@@ -211,9 +212,9 @@ export default function PersonalityPage() {
         ) : error ? (
           <ErrorState
             title={s.title}
-            message={s.error}
+            message={getLocalizedApiError(error, t, { fallback: s.error })}
             retryLabel={s.retry}
-            onRetry={() => void load()}
+            onRetry={reload}
           />
         ) : !attempt ? (
           <section className="relative overflow-hidden rounded-3xl border bg-gradient-to-br from-primary/10 via-card to-violet-500/10 p-6 shadow-lg sm:p-10">
@@ -302,14 +303,16 @@ export default function PersonalityPage() {
 
               <div className="pt-1">
                 {available ? (
-                  <Button
+                  <ButtonLoading
                     size="lg"
-                    onClick={start}
+                    loading={starting}
+                    loadingText={t.common.loading.starting}
+                    onClick={() => void start().catch((error) => toast.error(getLocalizedApiError(error, t, { fallback: s.error })))}
                     className="h-12 w-full rounded-xl px-7 text-base font-semibold shadow-md sm:w-auto"
                   >
                     <span>{s.start}</span>
                     <ArrowRight aria-hidden="true" className="size-4" />
-                  </Button>
+                  </ButtonLoading>
                 ) : (
                   <p className="rounded-xl border border-dashed bg-background/60 px-4 py-3 text-sm text-muted-foreground">
                     {s.unavailable}
@@ -486,39 +489,28 @@ export default function PersonalityPage() {
                   <ArrowRight aria-hidden="true" className="size-4" />
                 </Button>
               ) : (
-                <Button
+                <ButtonLoading
                   type="button"
-                  disabled={
-                    saving ||
-                    failed ||
-                    submitting ||
-                    count !== attempt.items.length
-                  }
-                  onClick={async () => {
+                  loading={submitting}
+                  loadingText={t.common.loading.submitting}
+                  disabled={saving || failed || count !== attempt.items.length}
+                  onClick={() => {
                     if (writing.current || pending.current.size) return;
-                    setSubmitting(true);
-                    setError(false);
-                    try {
-                      const { data } = await api.post<{ id: string }>(
-                        "/personality/attempts/" + attempt.id + "/submit",
-                      );
-                      router.replace("/personality/results/" + data.id);
-                    } catch {
-                      setError(true);
-                    } finally {
-                      setSubmitting(false);
-                    }
+                    void submit(attempt.id).catch((error) => {
+                      setSubmitError(getLocalizedApiError(error, t, { isCriticalNonIdempotent: true, fallback: s.error }));
+                    });
                   }}
                 >
-                  {submitting ? <Spinner /> : null}
-                  <span>{s.submit}</span>
-                </Button>
+                  {s.submit}
+                </ButtonLoading>
               )}
             </div>
+            {submitError ? <p role="alert" className="text-sm text-destructive">{submitError}</p> : null}
           </div>
         )}
       </main>
 
+      <LoadingOverlay open={submitting} scope="fullscreen" blocking label={t.common.loading.submitting} />
       <Footer />
     </div>
   );

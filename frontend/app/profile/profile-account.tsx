@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { ButtonLoading } from "@/components/ui/loading";
+import { useRef, useState } from "react";
 import { isAxiosError } from "axios";
 import { Fingerprint, KeyRound, Save } from "lucide-react";
 import { toast } from "sonner";
@@ -44,6 +45,7 @@ export function ProfileAccount({
   const phone = profile.phone ?? "";
   const [draft, setDraft] = useState({ firstName, lastName, phone });
   const [saving, setSaving] = useState(false);
+  const submitLock = useRef(false);
   const dirty =
     firstName !== draft.firstName ||
     lastName !== draft.lastName ||
@@ -64,7 +66,8 @@ export function ProfileAccount({
           className="space-y-5"
           onSubmit={async (event) => {
             event.preventDefault();
-            if (!dirty || saving) return;
+            if (!dirty || submitLock.current) return;
+            submitLock.current = true;
             setSaving(true);
             try {
               const { data } = await api.put<Profile>("/users/profile", draft);
@@ -78,6 +81,7 @@ export function ProfileAccount({
             } catch {
               toast.error(p.saveFailed);
             } finally {
+              submitLock.current = false;
               setSaving(false);
             }
           }}
@@ -125,10 +129,10 @@ export function ProfileAccount({
             ))}
           </dl>
           <div className="flex justify-end">
-            <Button type="submit" disabled={!dirty || saving}>
+            <ButtonLoading type="submit" disabled={!dirty} loading={saving} loadingText={s.saving}>
               <Save aria-hidden="true" />
-              {saving ? s.saving : p.save}
-            </Button>
+              {p.save}
+            </ButtonLoading>
           </div>
         </form>
       </CardContent>
@@ -142,6 +146,7 @@ export function ProfileSecurity() {
   const [open, setOpen] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
+  const submitLock = useRef(false);
 
   return (
     <Card>
@@ -156,7 +161,7 @@ export function ProfileSecurity() {
         <Dialog
           open={open}
           onOpenChange={(next) => {
-            if (saving) return;
+            if (submitLock.current) return;
             setError("");
             setOpen(next);
           }}
@@ -173,7 +178,7 @@ export function ProfileSecurity() {
               className="space-y-4"
               onSubmit={async (event) => {
                 event.preventDefault();
-                if (saving) return;
+                if (submitLock.current) return;
                 const values = new FormData(event.currentTarget);
                 const currentPassword = String(values.get("currentPassword"));
                 const newPassword = String(values.get("newPassword"));
@@ -181,6 +186,7 @@ export function ProfileSecurity() {
                   return setError(s.passwordMismatch);
                 if (new TextEncoder().encode(newPassword).length > 72)
                   return setError(s.passwordRules);
+                submitLock.current = true;
                 setSaving(true);
                 setError("");
                 try {
@@ -202,6 +208,7 @@ export function ProfileSecurity() {
                         : s.passwordFailed,
                   );
                 } finally {
+                  submitLock.current = false;
                   setSaving(false);
                 }
               }}
@@ -237,9 +244,9 @@ export function ProfileSecurity() {
                   {error}
                 </p>
               )}
-              <Button type="submit" disabled={saving}>
-                {saving ? s.saving : s.changePassword}
-              </Button>
+              <ButtonLoading type="submit" loading={saving} loadingText={s.saving}>
+                {s.changePassword}
+              </ButtonLoading>
             </form>
           </DialogContent>
         </Dialog>

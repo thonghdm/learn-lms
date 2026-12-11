@@ -1,5 +1,7 @@
 "use client";
 
+import { EmptyState } from "@/components/ui/empty-state";
+import { getLocalizedApiError } from "@/lib/api-error";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useSession } from "next-auth/react";
@@ -80,7 +82,7 @@ export default function PersonalityResultPage() {
         ) : result.error ? (
           <ErrorState
             title={s.title}
-            message={s.error}
+            message={getLocalizedApiError(result.error, t, { fallback: s.error })}
             retryLabel={s.retry}
             onRetry={result.reload}
           />
@@ -326,7 +328,9 @@ export default function PersonalityResultPage() {
               </div>
             </div>
           </>
-        ) : null}
+        ) : (
+          <EmptyState title={s.learnerUi.resultUnavailable} />
+        )}
       </main>
 
       <Footer />
