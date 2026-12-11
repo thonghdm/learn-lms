@@ -50,7 +50,13 @@ Khóa fixture muốn cấp chứng chỉ phải bật certificationEnabled. Hoà
 
 Trang chứng chỉ khóa hủy yêu cầu đọc khi rời trang và giữ khung chờ nếu cần chuyển về khóa. Nút tải giữ trạng thái chờ đến khi mã hóa PNG hoàn tất. Khi xuất ảnh lỗi, trang dọn CSS tạm và mở bản in nếu trình duyệt cho phép.
 
+## Trạng thái tải ở màn hình quản trị
+
+Danh sách duyệt giữ hàng khi đổi trang. Khu cấu hình và xem trước hiển thị skeleton theo dạng biểu mẫu, thẻ hoặc chi tiết. [Trạng thái tải và lỗi dùng chung ở frontend](../PROJECT_OVERVIEW.md#trạng-thái-tải-và-lỗi-dùng-chung-ở-frontend).
+
 ## Checklist QA
+
+- [ ] Giảm tốc độ mạng rồi đổi trang danh sách duyệt và mở bản xem trước.
 
 - [ ] Trì hoãn tạo PNG, kiểm tra nút tải còn khóa. Buộc tạo PNG lỗi rồi kiểm tra CSS tạm được gỡ và thử lại tải. Cho API cấp chứng chỉ trả 404 rồi kiểm tra chuyển về chi tiết khóa mà không lóe trạng thái thiếu khóa.
 

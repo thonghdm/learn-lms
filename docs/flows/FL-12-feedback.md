@@ -41,7 +41,13 @@ flowchart TD
 
 Khi học viên đủ điều kiện gửi nhận xét hoặc khảo sát, biểu mẫu khóa trường nhập và đóng hộp thoại trong khi gửi. Lỗi giữ biểu mẫu để người dùng sửa hoặc thử lại.
 
+## Trạng thái tải ở màn hình quản trị
+
+Báo cáo giữ nội dung khi đổi trang và tạm khóa phân trang trong lúc tải. [Trạng thái tải và lỗi dùng chung ở frontend](../PROJECT_OVERVIEW.md#trạng-thái-tải-và-lỗi-dùng-chung-ở-frontend).
+
 ## Checklist QA
+
+- [ ] Đổi trang khi mạng chậm và xác nhận bảng, số liệu và vị trí phân trang vẫn hiển thị.
 
 - [ ] Trì hoãn lần gửi và thử bấm hai lần, chỉnh trường nhập hoặc đóng bằng Escape. Cho yêu cầu thất bại, kiểm tra biểu mẫu mở lại thao tác và giữ dữ liệu.
 

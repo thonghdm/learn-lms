@@ -47,7 +47,13 @@ sequenceDiagram
 
 Study Coach giới hạn cả tải headers và đọc body provider trong 30 giây, trả 504 khi hết hạn và 502 cho lỗi provider. analyze-content đếm snapshot đã cập nhật và ước lượng token/point. vectorize là alias tương thích. [B-009](../BUGS.md#b-009), [B-021](../BUGS.md#b-021).
 
+## Trạng thái tải ở màn hình quản trị
+
+Các bước sinh nội dung có khóa đồng bộ. Bước hoàn tất khóa học chặn tương tác và báo kết quả chưa xác định nếu timeout hoặc mất phản hồi. [Trạng thái tải và lỗi dùng chung ở frontend](../PROJECT_OVERVIEW.md#trạng-thái-tải-và-lỗi-dùng-chung-ở-frontend).
+
 ## Checklist QA
+
+- [ ] Bấm đúp nút hoàn tất và mô phỏng timeout khi máy chủ đang xử lý.
 
 - [ ] **Happy path** — Tạo outline/default và hoàn thành draft.
 - [ ] **Validation** — Prompt thiếu/sai/quá dài.

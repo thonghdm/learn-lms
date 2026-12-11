@@ -43,7 +43,13 @@ sequenceDiagram
 
 Danh mục fixture có ATTENDANCE_SIGNATURE. [B-022](../BUGS.md#b-022).
 
+## Trạng thái tải ở màn hình quản trị
+
+Danh sách giữ dữ liệu khi tải lại. Tải ảnh hiển thị tiến độ đo được và bỏ qua thao tác tải lặp khi yêu cầu còn chạy. [Trạng thái tải và lỗi dùng chung ở frontend](../PROJECT_OVERVIEW.md#trạng-thái-tải-và-lỗi-dùng-chung-ở-frontend).
+
 ## Checklist QA
+
+- [ ] Kéo thả và chọn tệp liên tiếp khi yêu cầu tải ảnh đầu tiên còn chạy.
 
 - [ ] **Happy path** — Upload, move/copy, preview và xóa.
 - [ ] **Validation** — Tệp rỗng/sai MIME/quá giới hạn.

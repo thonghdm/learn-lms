@@ -50,7 +50,13 @@ PATCH homeworkEnabled trên settings legacy đổi trạng thái bài mặc đ�
 
 Học viên mở bài tập từ bài học hoặc trung tâm bài kiểm tra. Nút gửi khóa ngay, hiển thị tiến độ tệp thật khi trình duyệt cung cấp tổng dung lượng. Mỗi tệp tải xuống có trạng thái riêng. Xem PDF báo lỗi và cho tải lại, đồng thời giải phóng URL khi đóng bản xem hoặc rời màn hình.
 
+## Trạng thái tải ở màn hình quản trị
+
+Yêu cầu tải tệp xuất và quyết định duyệt bài có khóa đồng bộ. Bản xem trước PDF tải qua yêu cầu có thể hủy và có nút thử lại khi lỗi. [Trạng thái tải và lỗi dùng chung ở frontend](../PROJECT_OVERVIEW.md#trạng-thái-tải-và-lỗi-dùng-chung-ở-frontend).
+
 ## Checklist QA
+
+- [ ] Bấm đúp nút xuất, đổi bài đang xem và mô phỏng lỗi tải PDF.
 
 - [ ] Bấm gửi hai lần, kiểm tra một yêu cầu tải lên. Trì hoãn hai lượt tải tệp khác nhau. Mở, đóng và mở lại PDF. Giả lập lỗi tải PDF, kiểm tra nút thử lại.
 

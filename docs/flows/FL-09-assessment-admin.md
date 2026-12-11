@@ -37,7 +37,13 @@ flowchart TD
 
 **Dữ liệu biên** CSV BOM/header rỗng, đề có attempt, nhiều buổi cùng khóa.
 
+## Trạng thái tải ở màn hình quản trị
+
+Bảng giữ dữ liệu khi đổi bộ lọc. Nhập câu hỏi khóa thao tác đang chạy và báo kết quả chưa xác định khi yêu cầu ghi hết thời gian hoặc mất kết nối. [Trạng thái tải và lỗi dùng chung ở frontend](../PROJECT_OVERVIEW.md#trạng-thái-tải-và-lỗi-dùng-chung-ở-frontend).
+
 ## Checklist QA
+
+- [ ] Đổi bộ lọc liên tiếp, bấm đúp nút nhập và mô phỏng mất kết nối trong lúc ghi.
 
 - [ ] **Mốc mở bài kiểm tra** — So sánh giá trị tự điền cho ngày mai và thứ Hai kế tiếp với giờ địa phương. Cả hai mốc vẫn đặt lúc 08:00.
 

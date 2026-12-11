@@ -41,7 +41,13 @@ flowchart TD
 
 Học viên đã đăng nhập mở danh sách buổi trực tiếp từ khóa học. Nút đăng ký hoặc hủy báo đang xử lý theo buổi. Khi tải lại sau thao tác, danh sách hiện tại vẫn hiển thị cùng chỉ báo cập nhật.
 
+## Trạng thái tải ở màn hình quản trị
+
+Polling giữ danh sách khi làm mới hoặc lỗi nền. Bản xem trước bảng điểm danh hủy tải chữ ký khi đóng và báo tiến độ theo số ảnh đã xử lý. [Trạng thái tải và lỗi dùng chung ở frontend](../PROJECT_OVERVIEW.md#trạng-thái-tải-và-lỗi-dùng-chung-ở-frontend).
+
 ## Checklist QA
+
+- [ ] Mô phỏng lỗi polling khi đang xem danh sách rồi đóng bản xem trước khi chữ ký còn tải.
 
 - [ ] Trì hoãn đăng ký một buổi, bấm hai lần vào cùng nút và kiểm tra buổi khác có thể thao tác trước lần tải lại. Kiểm tra danh sách không bị thay bằng khung chờ sau khi gửi.
 

@@ -43,7 +43,13 @@ Phân công chủ động theo chương trình qua POST /admin/course-assignment
 
 GROUP xét đơn vị gồm hậu duệ và vai trò. INDIVIDUAL dùng danh sách userIds. Tài khoản ngoài nhóm không được auto-enroll chỉ vì có trong userIds gửi kèm GROUP. [B-025](../BUGS.md#b-025), [B-028](../BUGS.md#b-028).
 
+## Trạng thái tải ở màn hình quản trị
+
+Bảng phân công và yêu cầu ghi danh giữ dữ liệu trong lúc tải lại và khóa phân trang cho đến khi có kết quả. [Trạng thái tải và lỗi dùng chung ở frontend](../PROJECT_OVERVIEW.md#trạng-thái-tải-và-lỗi-dùng-chung-ở-frontend).
+
 ## Checklist QA
+
+- [ ] Đổi bộ lọc hoặc trang khi mạng chậm rồi kiểm tra thao tác trên bộ phân trang.
 
 - [ ] **Happy path** — Tạo program/tag và gán quy tắc rồi xem learner dashboard.
 - [ ] **Validation** — Input thiếu hoặc danh sách ID quá dài.

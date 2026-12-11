@@ -41,7 +41,13 @@ flowchart TD
 
 Màn hình admin hiển thị quyền bị từ chối với 403/404, lỗi hạ tầng có thử lại, thiếu phiên hoặc 401 đi tới đăng nhập. Ma trận course_homework có view/update/review/delete. Fixture MBTI parse JSON trong cùng realm trước khi so sánh. [B-014](../BUGS.md#b-014), [B-022](../BUGS.md#b-022), [B-026](../BUGS.md#b-026).
 
+## Trạng thái tải ở màn hình quản trị
+
+Xuất người dùng và lưu biểu mẫu có khóa đồng bộ. Nhập CSV và chuyển quyền quản trị khóa giao diện khi gửi và báo kết quả chưa xác định nếu mất phản hồi. [Trạng thái tải và lỗi dùng chung ở frontend](../PROJECT_OVERVIEW.md#trạng-thái-tải-và-lỗi-dùng-chung-ở-frontend).
+
 ## Checklist QA
+
+- [ ] Bấm đúp, thử đóng bằng Escape hoặc nhấp bên ngoài, rồi mô phỏng timeout trong lúc nhập hoặc chuyển quyền.
 
 - [ ] Mở menu quản trị trên màn hình nhỏ rồi chuyển đường dẫn. Kiểm tra menu đóng khi sang đường dẫn khác.
 

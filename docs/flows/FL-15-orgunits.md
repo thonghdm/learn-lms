@@ -37,7 +37,13 @@ flowchart TD
 
 **Dữ liệu biên** Đơn vị con nhiều tầng, chuyển sớm/trễ, trạng thái cũ, múi giờ.
 
+## Trạng thái tải ở màn hình quản trị
+
+Cây giữ dữ liệu đã tải khi tìm kiếm. Nhập CSV và biểu mẫu chuyển nhân sự khóa thao tác trong lúc ghi. [Trạng thái tải và lỗi dùng chung ở frontend](../PROJECT_OVERVIEW.md#trạng-thái-tải-và-lỗi-dùng-chung-ở-frontend).
+
 ## Checklist QA
+
+- [ ] Đổi từ khóa tìm kiếm khi mạng chậm, bấm đúp và thử đóng biểu mẫu chuyển nhân sự khi đang lưu.
 
 - [ ] **Happy path** — Tạo cây rồi chuyển tương lai và ngay.
 - [ ] **Validation** — Mã rỗng/sai/quá dài và vòng lặp parent.

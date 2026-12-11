@@ -47,7 +47,13 @@ flowchart TD
 
 Legacy và admin dùng cùng kiểm tra xóa Course trong transaction và cùng đồng bộ status/isPublic. Khóa có dữ liệu học trả 409 và có thể archive. Admin create/update trả 400 khi bật cờ hoàn thành theo điểm danh. Form bài legacy giữ UUID, tạo bài thêm cuối khóa, sửa nội dung qua content. [B-001](../BUGS.md#b-001), [B-006](../BUGS.md#b-006), [B-014](../BUGS.md#b-014), [B-017](../BUGS.md#b-017), [B-027](../BUGS.md#b-027).
 
+## Trạng thái tải ở màn hình quản trị
+
+Bài học đợi danh sách khóa trước khi chọn hành động cho trạng thái rỗng. Lỗi xóa được trả về hộp xác nhận để hộp thoại giữ nguyên sau khi lỗi. [Trạng thái tải và lỗi dùng chung ở frontend](../PROJECT_OVERVIEW.md#trạng-thái-tải-và-lỗi-dùng-chung-ở-frontend).
+
 ## Checklist QA
+
+- [ ] Làm chậm danh sách khóa rồi mô phỏng xóa bài học thất bại.
 
 - [ ] **Happy path** — Tạo draft, thêm bài rồi publish/archive.
 - [ ] **Validation** — Cover sai/rỗng/quá dài.

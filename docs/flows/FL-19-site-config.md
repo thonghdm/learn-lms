@@ -41,7 +41,13 @@ flowchart TD
 
 HTML lang theo locale vi, zh-TW hoặc en. Tên thương hiệu có thể cập nhật phần hậu tố title, còn tiêu đề trang giữ metadata riêng. [B-018](../BUGS.md#b-018), [B-019](../BUGS.md#b-019).
 
+## Trạng thái tải ở màn hình quản trị
+
+Cài đặt trang và thông báo dùng skeleton biểu mẫu. Bộ chọn ảnh hiển thị tiến độ tải lên trong vùng điều khiển. [Trạng thái tải và lỗi dùng chung ở frontend](../PROJECT_OVERVIEW.md#trạng-thái-tải-và-lỗi-dùng-chung-ở-frontend).
+
 ## Checklist QA
+
+- [ ] Làm chậm tải cấu hình và tải logo, sau đó kiểm tra bố cục khi các trường xuất hiện.
 
 - [ ] **Happy path** — Đổi banner và áp dụng.
 - [ ] **Validation** — URL/kích thước/copy rỗng sai quá dài.

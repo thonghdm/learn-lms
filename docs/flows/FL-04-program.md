@@ -51,7 +51,13 @@ Tự đăng ký và duyệt chương trình áp cùng chính sách khóa. Duyệ
 
 Khóa học của tôi giữ danh sách khi tìm kiếm, lọc và phân trang. Trang chi tiết lộ trình hiển thị khung chờ khi tải lần đầu. Khi học viên đủ điều kiện đăng ký, nút khóa trong lúc gửi và chi tiết vẫn hiển thị trong lần cập nhật sau gửi. Nếu tải lại thất bại, trang giữ chi tiết và hiện nút thử lại.
 
+## Trạng thái tải ở màn hình quản trị
+
+Danh sách chương trình giữ dữ liệu khi lọc, đổi trang hoặc tải lại và khóa phân trang trong lúc tải. Khi thao tác ghim hoặc nhân bản trên cùng một chương trình đang chạy, hàng tương ứng khóa thao tác trùng và hiển thị trạng thái đang xử lý. [Trạng thái tải và lỗi dùng chung ở frontend](../PROJECT_OVERVIEW.md#trạng-thái-tải-và-lỗi-dùng-chung-ở-frontend).
+
 ## Checklist QA
+
+- [ ] Thử ghim rồi nhân bản trên cùng một hàng khi yêu cầu ghim vẫn đang chờ phản hồi.
 
 - [ ] Lọc khi đang ở trang sau của Khóa học của tôi. Trên chi tiết lộ trình, bấm đăng ký nhanh hai lần rồi trì hoãn lần tải sau gửi. Kiểm tra dữ liệu hiện có vẫn hiển thị và có thể tải lại khi lỗi.
 

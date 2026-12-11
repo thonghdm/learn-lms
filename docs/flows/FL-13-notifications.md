@@ -44,7 +44,13 @@ sequenceDiagram
 
 Trung tâm thông báo giữ danh sách khi tải lại theo tìm kiếm, bộ lọc hoặc cập nhật realtime. Đánh dấu đã đọc có trạng thái riêng cho từng hàng và một trạng thái riêng cho đánh dấu tất cả. Sau khi lưu, danh sách tải lại để đồng bộ số chưa đọc. Lỗi thao tác có thông báo.
 
+## Trạng thái tải ở màn hình quản trị
+
+Nút nhân bản có trạng thái xử lý theo hàng. Hộp soạn thông báo giữ nội dung khi lưu lỗi và chặn đóng trong lúc gửi. [Trạng thái tải và lỗi dùng chung ở frontend](../PROJECT_OVERVIEW.md#trạng-thái-tải-và-lỗi-dùng-chung-ở-frontend).
+
 ## Checklist QA
+
+- [ ] Bấm đúp nút nhân bản, rồi thử nhấn Escape khi đang lưu bản nháp.
 
 - [ ] Cho đánh dấu một hàng và đánh dấu tất cả lần lượt trả lỗi. Kiểm tra có thông báo và nút dùng lại được. Cho lần tải lại danh sách trả lỗi và thử lại ngay dưới thanh tìm kiếm.
 

@@ -30,7 +30,13 @@ flowchart LR
 
 Trang hồ sơ giữ lịch sử khi phân trang, khóa phân trang lúc tải và cho thử lại khi lỗi. Lỗi xóa giữ hộp xác nhận và trang lịch sử. Trang khảo sát giữ phần giới thiệu khi bắt đầu, giữ đáp án khi nộp lỗi và khóa đến lúc chuyển kết quả khi nộp thành công. Khi lưu đáp án gặp answerChanged, trang lấy revision mới và thử lưu lại một lần cho xung đột đó. Trang kết quả báo rỗng hoặc lỗi.
 
+## Trạng thái tải ở màn hình quản trị
+
+Báo cáo giữ dữ liệu khi làm mới và báo lỗi nền qua toast. Nhập Excel hiển thị tiến độ tải và xử lý, còn danh sách phiên bản giữ dữ liệu khi cập nhật. [Trạng thái tải và lỗi dùng chung ở frontend](../PROJECT_OVERVIEW.md#trạng-thái-tải-và-lỗi-dùng-chung-ở-frontend).
+
 ## Checklist QA
+
+- [ ] Mô phỏng mất kết nối khi lấy lại báo cáo và thử đóng hộp nhập Excel trong lúc gửi.
 
 - [ ] Mở khảo sát ở hai tab để tạo xung đột revision rồi kiểm tra tab gửi sau dùng revision mới. Khi nộp, mô phỏng timeout và kiểm tra cảnh báo kết quả chưa xác định, đáp án còn và không tự gửi lại. Cho xóa từ hồ sơ trả lỗi, kiểm tra hộp xác nhận và lịch sử còn nguyên.
 
