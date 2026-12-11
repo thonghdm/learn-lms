@@ -3,15 +3,13 @@ import { Messages } from "../types";
 export const zhTW: Messages = {
   organizationWorkspaceDetail: {
     signInTitle: "登入您的工作區",
-    signInDescription:
-      "登入後即可查看您在此組織中的培訓、課程與證書。",
+    signInDescription: "登入後即可查看您在此組織中的培訓、課程與證書。",
     signIn: "登入",
     loadError: "無法開啟此工作區",
     back: "返回組織列表",
     allOrganizations: "所有組織",
     workspaceModeLabel: (mode) => `${mode} 工作區`,
-    deadlineTimezone: (timezone) =>
-      `所有截止時間均以 ${timezone} 時區顯示。`,
+    deadlineTimezone: (timezone) => `所有截止時間均以 ${timezone} 時區顯示。`,
     switchOrganization: "切換組織",
     sections: "工作區分頁",
     unreadSuffix: " 則未讀",
@@ -27,8 +25,7 @@ export const zhTW: Messages = {
     inbox: "收件匣",
     settings: "設定",
     noCertificates: "尚無證書",
-    noCertificatesDescription:
-      "完成課程的認證要求後，您的證書將會顯示在這裡。",
+    noCertificatesDescription: "完成課程的認證要求後，您的證書將會顯示在這裡。",
     goToTraining: "前往我的培訓",
     legacy: "舊版紀錄",
     noExpiry: "永久有效",
@@ -62,8 +59,7 @@ export const zhTW: Messages = {
     startLearning: "開始學習",
     edit: "編輯",
     assignTraining: "指派培訓",
-    assignTrainingHint:
-      "指派給目前的團隊成員。既有的進行中指派會保留。",
+    assignTrainingHint: "指派給目前的團隊成員。既有的進行中指派會保留。",
     course: "課程",
     chooseCourseRequired: "請選擇要指派的課程。",
     chooseCourse: "選擇課程",
@@ -1733,8 +1729,10 @@ export const zhTW: Messages = {
     excelRow: "列",
     title: "性格評估",
     intro: "探索你的性格",
-    purpose: "共 28 題，約需 5–7 分鐘。探索你的溝通、接收資訊、決策與工作安排方式。答案沒有對錯，結果僅供自我參考。",
-    privacy: "只有你能查看作答與詳細結果。你可選擇將結果納入彙總統計，並隨時撤回。",
+    purpose:
+      "共 28 題，約需 5–7 分鐘。探索你的溝通、接收資訊、決策與工作安排方式。答案沒有對錯，結果僅供自我參考。",
+    privacy:
+      "只有你能查看作答與詳細結果。你可選擇將結果納入彙總統計，並隨時撤回。",
     start: "開始評估",
     later: "稍後填寫",
     decline: "不參加",
@@ -1806,24 +1804,25 @@ export const zhTW: Messages = {
     notStarted: "未開始",
     attempts: "完成次數",
     completionRate: "完成率",
-    validation: "發布前，草稿必須包含 28 道使用中題目：四個向度各 7 題，且兩極呈 3/4 分配（例如 3E/4I），並補齊 VI / EN / ZH-TW 三語譯文。",
+    validation:
+      "發布前，草稿必須包含 28 道使用中題目：四個向度各 7 題，且兩極呈 3/4 分配（例如 3E/4I），並補齊 VI / EN / ZH-TW 三語譯文。",
     typeDetails: {
-      INTJ: ["長程規劃者","你可能喜歡把想法連結成長期計畫。"],
-      INTP: ["概念分析者","你可能喜歡找出問題背後的原理。"],
-      ENTJ: ["方向規劃者","你可能喜歡討論目標並安排達成目標的步驟。"],
-      ENTP: ["構想探索者","你可能喜歡在對話中產生構想並嘗試不同觀點。"],
-      INFJ: ["意義連結者","你可能喜歡思考他人經驗中的共同脈絡。"],
-      INFP: ["價值探索者","你可能喜歡探索符合自身價值的事物。"],
-      ENFJ: ["共識建立者","你可能喜歡協助團體互相理解並形成共同決定。"],
-      ENFP: ["可能性探索者","你可能在與他人探索新方向時感到投入。"],
-      ISTJ: ["流程維護者","你可能喜歡查核細節並依循明確的承諾。"],
-      ISFJ: ["務實支持者","你可能喜歡以具體可靠的行動提供協助。"],
-      ESTJ: ["執行協調者","你可能喜歡透過討論釐清責任與進度。"],
-      ESFJ: ["團體支持者","你可能喜歡協調工作，同時關注參與者的需要。"],
-      ISTP: ["實作解題者","你可能喜歡親手嘗試來理解具體問題。"],
-      ISFP: ["體驗觀察者","你可能喜歡仔細觀察，再選擇符合自身價值的做法。"],
-      ESTP: ["行動實驗者","你可能喜歡採取行動並根據即時回饋調整。"],
-      ESFP: ["體驗連結者","你可能喜歡分享實際體驗並因應團體需要調整。"],
+      INTJ: ["長程規劃者", "你可能喜歡把想法連結成長期計畫。"],
+      INTP: ["概念分析者", "你可能喜歡找出問題背後的原理。"],
+      ENTJ: ["方向規劃者", "你可能喜歡討論目標並安排達成目標的步驟。"],
+      ENTP: ["構想探索者", "你可能喜歡在對話中產生構想並嘗試不同觀點。"],
+      INFJ: ["意義連結者", "你可能喜歡思考他人經驗中的共同脈絡。"],
+      INFP: ["價值探索者", "你可能喜歡探索符合自身價值的事物。"],
+      ENFJ: ["共識建立者", "你可能喜歡協助團體互相理解並形成共同決定。"],
+      ENFP: ["可能性探索者", "你可能在與他人探索新方向時感到投入。"],
+      ISTJ: ["流程維護者", "你可能喜歡查核細節並依循明確的承諾。"],
+      ISFJ: ["務實支持者", "你可能喜歡以具體可靠的行動提供協助。"],
+      ESTJ: ["執行協調者", "你可能喜歡透過討論釐清責任與進度。"],
+      ESFJ: ["團體支持者", "你可能喜歡協調工作，同時關注參與者的需要。"],
+      ISTP: ["實作解題者", "你可能喜歡親手嘗試來理解具體問題。"],
+      ISFP: ["體驗觀察者", "你可能喜歡仔細觀察，再選擇符合自身價值的做法。"],
+      ESTP: ["行動實驗者", "你可能喜歡採取行動並根據即時回饋調整。"],
+      ESFP: ["體驗連結者", "你可能喜歡分享實際體驗並因應團體需要調整。"],
     },
     traitDetails: {
       E: "直接交流可能有助於你形成想法。",
@@ -1835,12 +1834,22 @@ export const zhTW: Messages = {
       J: "明確的里程碑可能有助於你安排工作。",
       P: "保留調整空間可能有助於你安排工作。",
     },
-    growth: "在低風險的情境中，試試某個向度另一側的做法，再記下哪些做法有助於你與他人合作。",
-    likert: ["非常同意","同意","有點同意","中立","有點不同意","不同意","非常不同意"],
+    growth:
+      "在低風險的情境中，試試某個向度另一側的做法，再記下哪些做法有助於你與他人合作。",
+    likert: [
+      "非常同意",
+      "同意",
+      "有點同意",
+      "中立",
+      "有點不同意",
+      "不同意",
+      "非常不同意",
+    ],
     questionBank: {
       adminEyebrow: "評估管理",
-      adminDescription: "四步驟流程：1) 編輯題庫 → 2) 組成 28 題版本並發布 → 3) 在設定中指定預設版本並啟用 → 4) 檢視統計報表。",
-      subtitle: "每份評估版本需要 28 題（四向度各 7 題，兩極 3/4 分配），且三語譯文 VI / EN / ZH-TW 皆需完整。",
+      adminDescription: "管理題目、發布問卷並追蹤結果統計。",
+      subtitle:
+        "每份評估版本需要 28 題（四向度各 7 題，兩極 3/4 分配），且三語譯文 VI / EN / ZH-TW 皆需完整。",
       goToAssessments: "下一步：評估版本",
       axisTargetHint: (count) => `現有 ${count} 題 · 每軸需 ≥ 7 題`,
       dimensionNames: {
@@ -1864,7 +1873,8 @@ export const zhTW: Messages = {
       allTraits: "全部傾向",
       allStatuses: "全部狀態",
       translationsLabel: "學員端題目敘述（必須完整填寫三種語言）",
-      codeHint: "唯一識別代碼（僅限大寫英文、數字、_ 或 -，最多 32 字元）。例如：EI_E_01。",
+      codeHint:
+        "唯一識別代碼（僅限大寫英文、數字、_ 或 -，最多 32 字元）。例如：EI_E_01。",
       codePlaceholder: "例如：EI_E_01",
       dimensionLabel: "性格向度（相對兩極）",
       traitLabel: "當學員選擇「同意」時加分的傾向",
@@ -1873,17 +1883,20 @@ export const zhTW: Messages = {
       createTitle: "新增題目",
       createDescription: "填寫唯一代碼、三語譯文，並指定此題測量的向度與傾向。",
       editTitle: "編輯題目",
-      editDescription: "修改僅影響新草稿；已發布的評估版本會保留當時的固定內容。",
+      editDescription:
+        "修改僅影響新草稿；已發布的評估版本會保留當時的固定內容。",
       duplicateTitle: "複製題目",
       duplicateDescription: "以新代碼快速複製此題目，方便微調題意。",
       duplicateSource: "來源題目",
       duplicateCodeHint: "請輸入尚未使用的代碼（最多 32 字元）。",
-      previewDescription: "檢查題目於 7 階李克特量表（非常同意至非常不同意）上的呈現效果。",
+      previewDescription:
+        "檢查題目於 7 階李克特量表（非常同意至非常不同意）上的呈現效果。",
       previewLocaleLabel: "預覽語言",
       restore: "恢復使用",
       restoring: "恢復中…",
       archiveConfirmTitle: "封存此題目？",
-      archiveConfirmDescription: "封存後將無法加入新草稿，但先前已發布的評估版本不受影響。",
+      archiveConfirmDescription:
+        "封存後將無法加入新草稿，但先前已發布的評估版本不受影響。",
       archiveConfirmAction: "封存",
       archiving: "封存中…",
       createdToast: "已新增題目。",
@@ -1893,7 +1906,8 @@ export const zhTW: Messages = {
       restoredToast: "已恢復題目。",
       duplicateCodeError: "此題目代碼已存在，請改用其他代碼。",
       emptyTitle: "題庫目前是空的",
-      emptyDescription: "請先建立題目（每個向度至少 7 題），再組成 28 題評估版本。",
+      emptyDescription:
+        "請先建立題目（每個向度至少 7 題），再組成 28 題評估版本。",
       noMatchTitle: "找不到符合的題目",
       noMatchDescription: "請嘗試其他關鍵字或點擊「清除篩選」查看全部題目。",
       moreActions: "更多操作",
@@ -1902,28 +1916,33 @@ export const zhTW: Messages = {
     },
     adminUi: {
       assessments: {
-        subtitle: "從題庫挑選 28 題組成草稿、確認驗證通過後點擊「發布」，再至「設定」設為預設版本。",
+        subtitle:
+          "從題庫挑選 28 題組成草稿、確認驗證通過後點擊「發布」，再至「設定」設為預設版本。",
         goToSettings: "下一步：發布設定",
         minutesRange: (min, max) => `預估作答時間：${min}–${max} 分鐘`,
         publishedOn: "發布日期",
         questionCount: (count) => `${count}/28 題`,
         createTitle: "建立評估草稿",
-        createDescription: "設定多語名稱與說明，並挑選 28 道使用中題目（四向度各 7 題、3/4 分配）。",
+        createDescription:
+          "設定多語名稱與說明，並挑選 28 道使用中題目（四向度各 7 題、3/4 分配）。",
         editTitle: "編輯評估草稿",
         editDescription: "發布前可調整顯示文字或替換 28 題題目組合。",
         previewDescription: "檢視學員端實際看到的名稱、說明與所有題目內容。",
         publishConfirmTitle: "發布此評估版本？",
-        publishConfirmDescription: "系統會將 28 道題目鎖定為不可變動的快照供學員作答。發布後無法直接修改，如需調整請複製為新版本。",
+        publishConfirmDescription:
+          "系統會將 28 道題目鎖定為不可變動的快照供學員作答。發布後無法直接修改，如需調整請複製為新版本。",
         publishConfirmAction: "發布",
         publishing: "發布中…",
         archiveConfirmTitle: "封存此評估版本？",
-        archiveConfirmDescription: "封存後無法作為新學員的預設版本，但正在作答的學員仍可完成提交。",
+        archiveConfirmDescription:
+          "封存後無法作為新學員的預設版本，但正在作答的學員仍可完成提交。",
         archiveConfirmAction: "封存",
         archiving: "封存中…",
         createdToast: "已建立評估草稿。",
         updatedToast: "已更新評估草稿。",
         duplicatedToast: "已複製為新草稿。",
-        publishedToast: "已發布評估版本。若要立即啟用，請前往「設定」設為預設版本。",
+        publishedToast:
+          "已發布評估版本。若要立即啟用，請前往「設定」設為預設版本。",
         archivedToast: "已封存評估版本。",
         emptyTitle: "尚無評估版本",
         emptyDescription: "請建立第一個草稿並選滿 28 道題目以發布給學員。",
@@ -1935,7 +1954,8 @@ export const zhTW: Messages = {
         pageIndicator: (page, totalPages) => `第 ${page} / ${totalPages} 頁`,
       },
       reports: {
-        subtitle: "按月統計彙總數據。單一範圍須滿 10 人以上才會顯示；性格分布僅納入已同意分享的成員。",
+        subtitle:
+          "按月統計彙總數據。單一範圍須滿 10 人以上才會顯示；性格分布僅納入已同意分享的成員。",
         refresh: "重新整理",
         periodLabel: "統計月份",
         participationTitle: "參與概況",
@@ -1947,17 +1967,21 @@ export const zhTW: Messages = {
         emptyDescription: "本月尚無符合顯示條件的單位或統計數據。",
       },
       settings: {
-        subtitle: "啟用評估功能、指定已發布的預設版本，並設定受邀單位與提醒天數。",
+        subtitle:
+          "啟用評估功能、指定已發布的預設版本，並設定受邀單位與提醒天數。",
         moduleSectionTitle: "1. 模組狀態與登入邀請",
         moduleSectionDescription: "控制學員是否看得到並可填寫性格評估。",
-        enabledHint: "啟用後，學員可從個人檔案進入填寫（需同時於下方指定「預設版本」）。",
+        enabledHint:
+          "啟用後，學員可從個人檔案進入填寫（需同時於下方指定「預設版本」）。",
         inviteHint: "符合資格的新學員首次登入後自動顯示評估邀請視窗。",
         allowRetakeHint: "允許已完成評估的學員在冷卻期過後重新填寫並更新結果。",
         rolloutSectionTitle: "2. 預設版本與適用單位",
-        rolloutSectionDescription: "指定學員使用的已發布版本，並可依組織單位限制受邀對象。",
+        rolloutSectionDescription:
+          "指定學員使用的已發布版本，並可依組織單位限制受邀對象。",
         noDefaultVersionOption: "尚未選擇預設版本（暫停開放填寫）",
         defaultVersionPlaceholder: "選擇已發布的評估版本…",
-        noPublishedVersionsHint: "尚無已發布版本，請先前往「評估版本」分頁發布至少一個版本。",
+        noPublishedVersionsHint:
+          "尚無已發布版本，請先前往「評估版本」分頁發布至少一個版本。",
         targetUnitsHint: "未勾選任何單位 = 套用至全系統所有啟用中的組織單位。",
         searchUnits: "依單位代碼、單位名稱或員工姓名搜尋…",
         allUnitsSelected: "目前套用：全部啟用單位",
@@ -1969,9 +1993,12 @@ export const zhTW: Messages = {
         collapseMembers: "收合",
         scheduleSectionTitle: "3. 冷卻天數、提醒與資料保留",
         scheduleSectionDescription: "填寫天數；留空代表不限制時間。",
-        retakeDaysHint: "兩次作答之間的最短間隔天數（例如 90 天；填 0 可立即重填）。",
-        remindDaysHint: "學員點選「稍後處理」後，經過幾天再次提醒（例如 7 天）。",
-        retentionDaysHint: "自動刪除超過此天數的評估紀錄以保護資料（例如 365 天；留空＝永久保留）。",
+        retakeDaysHint:
+          "兩次作答之間的最短間隔天數（例如 90 天；填 0 可立即重填）。",
+        remindDaysHint:
+          "學員點選「稍後處理」後，經過幾天再次提醒（例如 7 天）。",
+        retentionDaysHint:
+          "自動刪除超過此天數的評估紀錄以保護資料（例如 365 天；留空＝永久保留）。",
         daysPlaceholder: "留空＝不限制",
         resetChanges: "還原變更",
         unsavedChanges: "尚有未儲存的變更",
@@ -1986,7 +2013,8 @@ export const zhTW: Messages = {
       axisSectionTitle: "四大向度分析",
       axisNoteTitle: "如何解讀分數",
       growthTitle: "成長建議",
-      partialTypeNote: "「X」代表該向度分數接近 50% 的平衡狀態，顯示你能依情境彈性切換兩側做法。",
+      partialTypeNote:
+        "「X」代表該向度分數接近 50% 的平衡狀態，顯示你能依情境彈性切換兩側做法。",
       viewResult: "查看詳情",
       resultUnavailable: "目前沒有評量結果",
       backToProfile: "返回個人檔案",
@@ -2153,7 +2181,8 @@ export const zhTW: Messages = {
       doNotClose: "系統處理期間，請勿關閉或重新整理頁面。",
       timeoutError: "請求逾時，請再試一次。",
       networkError: "無法連線至伺服器，請檢查網路後再試。",
-      ambiguousOutcome: "因連線中斷或逾時而無法確認處理結果。請先確認目前狀態，再決定是否重新提交。",
+      ambiguousOutcome:
+        "因連線中斷或逾時而無法確認處理結果。請先確認目前狀態，再決定是否重新提交。",
       errorTitle: "無法載入資料",
       errorFallback: "載入內容時發生錯誤，請檢查連線後再試。",
       retry: "重試",
@@ -3595,7 +3624,8 @@ export const zhTW: Messages = {
     hero: {
       eyebrow: "線上學習平台",
       title: "透過專注且有條理的課程學習實用技能。",
-      description: "瀏覽精選課程，跟著清楚的課程步驟學習，並在同一個空間追蹤進度。",
+      description:
+        "瀏覽精選課程，跟著清楚的課程步驟學習，並在同一個空間追蹤進度。",
       browse: "瀏覽課程",
       createAccount: "建立帳號",
       learners: "學員",

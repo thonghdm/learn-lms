@@ -143,29 +143,36 @@ export const en: Messages = {
     certMissing: "This certificate is unavailable in this organization.",
     spaces: "Your learning spaces",
     title: "Organizations",
-    intro: "Academic learning and professional development, each with the tools your organization needs.",
+    intro:
+      "Academic learning and professional development, each with the tools your organization needs.",
     listSignIn: "Sign in to see your organizations",
-    listHint: "Organizations you belong to, and invitations you have accepted, appear here.",
+    listHint:
+      "Organizations you belong to, and invitations you have accepted, appear here.",
     empty: "No organizations yet",
-    emptyHint: "Ask your administrator for an invitation link. Once you accept it, the workspace appears here.",
+    emptyHint:
+      "Ask your administrator for an invitation link. Once you accept it, the workspace appears here.",
     browse: "Browse public courses",
     workspace: "Open workspace",
     courses: "Courses",
     create: "Create organization",
     createTitle: "Create an organization",
-    createHint: "You'll be its first administrator. Invite the organization's owner below.",
+    createHint:
+      "You'll be its first administrator. Invite the organization's owner below.",
     name: "Name",
     mode: "Learning mode",
     timezone: "Timezone",
     adminEmail: "Organization admin email",
     join: "Join your organization",
-    joinHint: "Sign in with the email address that received this invitation. Invitations expire after seven days.",
-    missingInvitation: "This link is missing its invitation code. Open the full invitation link provided by your administrator.",
+    joinHint:
+      "Sign in with the email address that received this invitation. Invitations expire after seven days.",
+    missingInvitation:
+      "This link is missing its invitation code. Open the full invitation link provided by your administrator.",
     accept: "Accept invitation",
     signup: "Create an account",
     signedInAs: "Signed in as",
     certSignIn: "Sign in to view this certificate",
-    certHint: "Certificates are only visible to members of the issuing organization.",
+    certHint:
+      "Certificates are only visible to members of the issuing organization.",
     back: "Back to workspace",
     print: "Print or save as PDF",
     certTitle: "Certificate of Completion",
@@ -1998,7 +2005,7 @@ export const en: Messages = {
     questionBank: {
       adminEyebrow: "Assessment admin",
       adminDescription:
-        "4-step workflow: 1) Prepare questions → 2) Compose 28-item version & publish → 3) Pick default & enable in Settings → 4) Review reports.",
+        "Manage questions, publish surveys, and track result statistics.",
       subtitle:
         "Each published version requires 28 questions (4 dimensions × 7 items, split 3/4 between poles) with complete VI / EN / ZH-TW translations.",
       goToAssessments: "Next step: Assessments",
@@ -2359,10 +2366,13 @@ export const en: Messages = {
       starting: "Starting...",
       doNotClose: "Please do not close or refresh this page while processing.",
       timeoutError: "Request timed out. Please try again.",
-      networkError: "Unable to reach the server. Check your connection and try again.",
-      ambiguousOutcome: "The outcome could not be confirmed due to a timeout or connection issue. Check the current status before trying again.",
+      networkError:
+        "Unable to reach the server. Check your connection and try again.",
+      ambiguousOutcome:
+        "The outcome could not be confirmed due to a timeout or connection issue. Check the current status before trying again.",
       errorTitle: "Something went wrong",
-      errorFallback: "We couldn't load this content. Check your connection and try again.",
+      errorFallback:
+        "We couldn't load this content. Check your connection and try again.",
       retry: "Try again",
       progressPercent: (p) => `${p}%`,
       progressCount: (done, total) => `Processed ${done} of ${total}`,
@@ -3739,7 +3749,8 @@ export const en: Messages = {
       learnerName: "Learner",
       backToCourse: "Back to course",
       downloadSuccess: "Certificate downloaded.",
-      downloadPrintFallback: "The image could not be created. Use the print window to save a PDF.",
+      downloadPrintFallback:
+        "The image could not be created. Use the print window to save a PDF.",
       downloading: "Preparing download…",
       artworkTitle: "Certificate of Completion",
       artworkCertifies: "This certifies that",
@@ -3887,7 +3898,8 @@ export const en: Messages = {
     hero: {
       eyebrow: "Online learning platform",
       title: "Learn practical skills with calm, focused courses.",
-      description: "Browse curated courses, follow clear lessons, and keep your progress in one minimal workspace built for consistent learning.",
+      description:
+        "Browse curated courses, follow clear lessons, and keep your progress in one minimal workspace built for consistent learning.",
       browse: "Browse courses",
       createAccount: "Create account",
       learners: "Learners",
@@ -3902,7 +3914,8 @@ export const en: Messages = {
       designCritique: "Design critique",
       next: "Next",
       guidedLearning: "Guided learning",
-      guidedDescription: "Lessons, progress, and course materials stay organized.",
+      guidedDescription:
+        "Lessons, progress, and course materials stay organized.",
     },
     featured: {
       eyebrow: "Featured courses",
@@ -3910,13 +3923,15 @@ export const en: Messages = {
       browse: "View catalog",
       errorTitle: "Couldn't load featured courses",
       emptyTitle: "No courses yet",
-      emptyDescription: "Courses will show up here once instructors publish them.",
+      emptyDescription:
+        "Courses will show up here once instructors publish them.",
     },
   },
   signUpForm: {
     eyebrow: "Start learning",
     title: "Create an account",
-    description: "It only takes a minute. You can update these details later from your profile.",
+    description:
+      "It only takes a minute. You can update these details later from your profile.",
     haveAccount: "Already have an account?",
     firstName: "First name",
     lastName: "Last name",

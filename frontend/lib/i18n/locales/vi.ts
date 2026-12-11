@@ -148,7 +148,8 @@ export const vi: Messages = {
     listSignIn: "Đăng nhập để xem tổ chức của bạn",
     listHint: "Nơi hiển thị các tổ chức bạn đã tham gia.",
     empty: "Chưa có tổ chức",
-    emptyHint: "Hãy xin liên kết mời từ quản trị viên. Tổ chức sẽ xuất hiện sau khi bạn chấp nhận.",
+    emptyHint:
+      "Hãy xin liên kết mời từ quản trị viên. Tổ chức sẽ xuất hiện sau khi bạn chấp nhận.",
     browse: "Xem khóa học công khai",
     workspace: "Mở không gian làm việc",
     courses: "Khóa học",
@@ -160,8 +161,10 @@ export const vi: Messages = {
     timezone: "Múi giờ",
     adminEmail: "Email quản trị viên tổ chức",
     join: "Tham gia tổ chức",
-    joinHint: "Đăng nhập bằng email nhận lời mời. Lời mời hết hạn sau bảy ngày.",
-    missingInvitation: "Liên kết thiếu mã mời. Hãy mở liên kết đầy đủ do quản trị viên cung cấp.",
+    joinHint:
+      "Đăng nhập bằng email nhận lời mời. Lời mời hết hạn sau bảy ngày.",
+    missingInvitation:
+      "Liên kết thiếu mã mời. Hãy mở liên kết đầy đủ do quản trị viên cung cấp.",
     accept: "Chấp nhận lời mời",
     signup: "Tạo tài khoản",
     signedInAs: "Đã đăng nhập bằng",
@@ -2000,7 +2003,7 @@ export const vi: Messages = {
     questionBank: {
       adminEyebrow: "Quản trị khảo sát",
       adminDescription:
-        "Quy trình 4 bước: 1) Soạn câu hỏi → 2) Ghép bộ 28 câu & xuất bản → 3) Chọn bản mặc định & bật trong Cài đặt → 4) Xem thống kê.",
+        "Quản lý câu hỏi, xuất bản bộ khảo sát và theo dõi thống kê kết quả.",
       subtitle:
         "Mỗi bộ khảo sát cần 28 câu (4 trục × 7 câu, chia tỷ lệ 3/4 giữa 2 chiều) và đủ 3 ngôn ngữ VI / EN / ZH-TW.",
       goToAssessments: "Bước tiếp: Bộ khảo sát",
@@ -2359,12 +2362,16 @@ export const vi: Messages = {
       importing: "Đang nhập dữ liệu...",
       signingOut: "Đang đăng xuất...",
       starting: "Đang khởi tạo...",
-      doNotClose: "Vui lòng không đóng hoặc tải lại trang trong khi hệ thống đang xử lý.",
+      doNotClose:
+        "Vui lòng không đóng hoặc tải lại trang trong khi hệ thống đang xử lý.",
       timeoutError: "Yêu cầu quá thời gian chờ. Vui lòng thử lại.",
-      networkError: "Không thể kết nối đến máy chủ. Vui lòng kiểm tra mạng và thử lại.",
-      ambiguousOutcome: "Không xác định được kết quả xử lý do mất kết nối hoặc quá thời gian chờ. Hãy kiểm tra trạng thái hiện tại trước khi gửi lại.",
+      networkError:
+        "Không thể kết nối đến máy chủ. Vui lòng kiểm tra mạng và thử lại.",
+      ambiguousOutcome:
+        "Không xác định được kết quả xử lý do mất kết nối hoặc quá thời gian chờ. Hãy kiểm tra trạng thái hiện tại trước khi gửi lại.",
       errorTitle: "Không thể tải dữ liệu",
-      errorFallback: "Đã xảy ra lỗi khi tải nội dung. Vui lòng kiểm tra kết nối và thử lại.",
+      errorFallback:
+        "Đã xảy ra lỗi khi tải nội dung. Vui lòng kiểm tra kết nối và thử lại.",
       retry: "Thử lại",
       progressPercent: (p) => `${p}%`,
       progressCount: (done, total) => `Đã xử lý ${done}/${total}`,
@@ -3740,7 +3747,8 @@ export const vi: Messages = {
       learnerName: "Học viên",
       backToCourse: "Về khóa học",
       downloadSuccess: "Đã tải chứng chỉ.",
-      downloadPrintFallback: "Không thể tạo ảnh. Hãy dùng cửa sổ in để lưu PDF.",
+      downloadPrintFallback:
+        "Không thể tạo ảnh. Hãy dùng cửa sổ in để lưu PDF.",
       downloading: "Đang tạo tệp tải...",
       artworkTitle: "Chứng nhận hoàn thành",
       artworkCertifies: "Chứng nhận học viên",
@@ -3888,7 +3896,8 @@ export const vi: Messages = {
     hero: {
       eyebrow: "Nền tảng học trực tuyến",
       title: "Học kỹ năng thực tế qua các khóa học có trọng tâm.",
-      description: "Khám phá các khóa học chọn lọc, theo dõi từng bài học và quản lý tiến độ học tập tại một nơi.",
+      description:
+        "Khám phá các khóa học chọn lọc, theo dõi từng bài học và quản lý tiến độ học tập tại một nơi.",
       browse: "Xem khóa học",
       createAccount: "Tạo tài khoản",
       learners: "Người học",
@@ -3903,7 +3912,8 @@ export const vi: Messages = {
       designCritique: "Đánh giá thiết kế",
       next: "Tiếp theo",
       guidedLearning: "Học theo hướng dẫn",
-      guidedDescription: "Bài học, tiến độ và tài liệu khóa học được sắp xếp tại một nơi.",
+      guidedDescription:
+        "Bài học, tiến độ và tài liệu khóa học được sắp xếp tại một nơi.",
     },
     featured: {
       eyebrow: "Khóa học nổi bật",
@@ -3911,13 +3921,15 @@ export const vi: Messages = {
       browse: "Xem danh mục",
       errorTitle: "Không thể tải khóa học nổi bật",
       emptyTitle: "Chưa có khóa học",
-      emptyDescription: "Khóa học sẽ xuất hiện tại đây sau khi giảng viên xuất bản.",
+      emptyDescription:
+        "Khóa học sẽ xuất hiện tại đây sau khi giảng viên xuất bản.",
     },
   },
   signUpForm: {
     eyebrow: "Bắt đầu học",
     title: "Tạo tài khoản",
-    description: "Chỉ mất khoảng một phút. Bạn có thể cập nhật thông tin sau trong hồ sơ.",
+    description:
+      "Chỉ mất khoảng một phút. Bạn có thể cập nhật thông tin sau trong hồ sơ.",
     haveAccount: "Bạn đã có tài khoản?",
     firstName: "Tên",
     lastName: "Họ",
