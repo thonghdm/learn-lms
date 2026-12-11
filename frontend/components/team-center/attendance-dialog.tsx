@@ -14,23 +14,31 @@ export function AttendanceDialog({
   onClose,
   children,
   className,
+  busy = false,
 }: {
   title: string;
   description: string;
   onClose: () => void;
   children: ReactNode;
   className?: string;
+  busy?: boolean;
 }) {
   const { t } = useLocale();
   return (
     <Dialog
       open
       onOpenChange={(open) => {
-        if (!open) onClose();
+        if (!open && !busy) onClose();
       }}
     >
       <DialogContent
         closeLabel={t.teamCenter.close}
+        onEscapeKeyDown={(event) => {
+          if (busy) event.preventDefault();
+        }}
+        onPointerDownOutside={(event) => {
+          if (busy) event.preventDefault();
+        }}
         className={`max-h-[95dvh] overflow-y-auto ${className ?? "sm:max-w-3xl"}`}
       >
         <DialogHeader>

@@ -1,15 +1,17 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { usePolling } from "@/hooks/usePolling";
 import { useSearchParams } from "next/navigation";
 import { RefreshCw } from "lucide-react";
 import { toast } from "sonner";
-import { Button } from "@/components/ui/button";
+import { ButtonLoading } from "@/components/ui/button";
 import { AttendanceSessionCard } from "@/components/attendance/attendance-session-card";
 import { ConfirmActionDialog } from "@/components/admin/shared/ConfirmActionDialog";
 import { useAdminResource } from "@/hooks/useAdminResource";
 import { changeAttendanceState } from "@/lib/attendance";
 import { useLocale } from "@/lib/i18n/use-locale";
+import { getLocalizedApiError } from "@/lib/api-error";
+import { useKeyedBusy } from "@/hooks/useAsyncLifecycle";
 import type { OfflineSession } from "@/types/attendance";
 import { TeamState } from "./team-shared";
 import { AttendanceQrModal } from "./attendance-qr-modal";
@@ -28,6 +30,7 @@ export function TeamAttendancePanel({
   const Title = standalone ? "h1" : "h2";
   const resource = useAdminResource<OfflineSession[]>(
     "/team-center/attendance/sessions",
+    { keepPreviousData: true, preserveDataOnError: true },
   );
   const [modal, setModal] = useState<{
     id: string;
@@ -35,24 +38,47 @@ export function TeamAttendancePanel({
   } | null>(null);
   const reload = resource.reload;
   usePolling(reload, 30_000, { refetchOnFocus: true });
+  const lastBackgroundError = useRef<unknown>(null);
+  useEffect(() => {
+    if (
+      !resource.backgroundError ||
+      resource.backgroundError === lastBackgroundError.current
+    )
+      return;
+    lastBackgroundError.current = resource.backgroundError;
+    toast.error(
+      getLocalizedApiError(resource.backgroundError, t, { fallback: d.error }),
+    );
+  }, [resource.backgroundError, t, d.error]);
   const [closing, setClosing] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
+  const transitions = useKeyedBusy();
+  const [activeActions, setActiveActions] = useState<
+    Record<string, "start-checkin" | "start-checkout" | "close">
+  >({});
   const selected = resource.data?.find((s) => s.id === modal?.id);
-
-  const act = async (
+  const runTransition = async (
     id: string,
     action: "start-checkin" | "start-checkout" | "close",
+    showErrorToast: boolean,
   ) => {
-    setBusy(true);
-    try {
-      await changeAttendanceState(id, action);
-      resource.reload();
-    } catch (error) {
-      toast.error(d.error);
-      throw error;
-    } finally {
-      setBusy(false);
-    }
+    await transitions.runKeyed(id, async () => {
+      setActiveActions((previous) => ({ ...previous, [id]: action }));
+      try {
+        await changeAttendanceState(id, action);
+        resource.reload();
+      } catch (error) {
+        if (showErrorToast) {
+          toast.error(getLocalizedApiError(error, t, { fallback: d.error }));
+        }
+        throw error;
+      } finally {
+        setActiveActions((previous) => {
+          const next = { ...previous };
+          delete next[id];
+          return next;
+        });
+      }
+    });
   };
 
   return (
@@ -72,22 +98,22 @@ export function TeamAttendancePanel({
             <p className="mt-1 text-sm text-muted-foreground">{d.subtitle}</p>
           ) : null}
         </div>
-        <Button
+        <ButtonLoading
           variant="outline"
           size="sm"
-          disabled={resource.loading}
+          loading={resource.isRefreshing}
+          loadingText={t.common.loading.refreshing}
+          disabled={resource.isInitialLoading}
           onClick={resource.reload}
         >
-          <RefreshCw
-            aria-hidden="true"
-            className={`size-4 ${resource.loading ? "animate-spin" : ""}`}
-          />
+          <RefreshCw aria-hidden="true" />
           {t.teamCenter.refresh}
-        </Button>
+        </ButtonLoading>
       </header>
       <TeamState
-        {...resource}
-        loading={resource.loading && !resource.data}
+        loading={resource.isInitialLoading}
+        isRefreshing={resource.isRefreshing}
+        error={resource.error}
         empty={resource.data?.length === 0}
         retry={resource.reload}
       >
@@ -98,7 +124,9 @@ export function TeamAttendancePanel({
             <AttendanceSessionCard
               key={session.id}
               session={session}
-              busy={busy}
+              busy={transitions.isBusy(session.id)}
+              busyAction={activeActions[session.id] ?? null}
+              loadingLabel={t.common.loading.processing}
               compact={compact}
               onOpen={(kind) => setModal({ id: session.id, kind })}
               onAction={(action) => {
@@ -106,7 +134,9 @@ export function TeamAttendancePanel({
                   setClosing(session.id);
                   return;
                 }
-                void act(session.id, action).catch(() => {});
+                void runTransition(session.id, action, true).catch(
+                  () => undefined,
+                );
               }}
             />
           )}
@@ -135,15 +165,17 @@ export function TeamAttendancePanel({
       <ConfirmActionDialog
         open={closing !== null}
         onOpenChange={(open) => {
-          if (!open) setClosing(null);
+          if (!open && (!closing || !transitions.isBusy(closing)))
+            setClosing(null);
         }}
         title={d.close}
         description={d.closeConfirm}
         confirmLabel={d.close}
         cancelLabel={t.common.admin.cancel}
         onConfirm={async () => {
-          if (closing) await act(closing, "close");
+          if (closing) await runTransition(closing, "close", true);
         }}
+        confirmingLabel={t.common.loading.processing}
       />
     </section>
   );

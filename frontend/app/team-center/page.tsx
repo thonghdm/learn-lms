@@ -1,4 +1,6 @@
 "use client";
+import { PageLoading } from "@/components/ui/loading";
+import type { TeamQuery } from "@/types/team-center";
 import { Suspense } from "react";
 import Link from "next/link";
 import { useSession } from "next-auth/react";
@@ -15,13 +17,30 @@ import { useTeamResource } from "@/components/team-center/use-team-resource";
 import { fetchTeamScope } from "@/lib/team-center";
 import { useLocale } from "@/lib/i18n/use-locale";
 
-const loadTeamScope = (token: string) => fetchTeamScope(token);
+const loadTeamScope = (token: string, _query: TeamQuery, signal: AbortSignal) =>
+  fetchTeamScope(token, signal);
 
 export default function TeamCenterPage() {
   const { data: session, status } = useSession();
+  const token = status === "authenticated" ? session?.accessToken : undefined;
+  return (
+    <TeamCenterContent
+      key={session?.user?.id ?? "guest"}
+      token={token}
+      status={status}
+    />
+  );
+}
+
+function TeamCenterContent({
+  token,
+  status,
+}: {
+  token?: string;
+  status: ReturnType<typeof useSession>["status"];
+}) {
   const { t } = useLocale();
   const d = t.teamCenter;
-  const token = status === "authenticated" ? session?.accessToken : undefined;
   const resource = useTeamResource(token, {}, loadTeamScope);
   return (
     <div className="flex min-h-screen flex-col bg-background text-foreground">
@@ -42,7 +61,7 @@ export default function TeamCenterPage() {
             />
           </main>
         ) : resource.data?.hasAccess && token ? (
-          <Suspense>
+          <Suspense fallback={<PageLoading variant="dashboard" />}>
             <TeamCenterShell
               scope={resource.data}
               dashboard={<TeamDashboardPanel token={token} />}
@@ -61,8 +80,18 @@ export default function TeamCenterPage() {
           <main className="container-page py-10">
             <TeamState
               loading={status === "loading" || resource.loading}
-              error={resource.error}
-              retry={resource.reload}
+              error={
+                resource.error ??
+                (status === "authenticated" && !token
+                  ? new Error(t.common.admin.unauthorized)
+                  : null)
+              }
+              errorMessage={
+                status === "authenticated" && !token
+                  ? t.common.admin.unauthorized
+                  : undefined
+              }
+              retry={token ? resource.reload : undefined}
             >
               {resource.data && !resource.data.hasAccess ? (
                 <EmptyState

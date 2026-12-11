@@ -15,7 +15,7 @@ import {
   Users,
 } from "lucide-react";
 import { Badge, type BadgeProps } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { Button, ButtonLoading } from "@/components/ui/button";
 import { formatSessionDateTime } from "@/lib/attendance";
 import { useLocale } from "@/lib/i18n/use-locale";
 import type { OfflineSession, SessionStatus } from "@/types/attendance";
@@ -31,6 +31,8 @@ const statusBadgeVariant: Record<SessionStatus, BadgeProps["variant"]> = {
 export function AttendanceSessionCard({
   session: s,
   busy,
+  busyAction = null,
+  loadingLabel,
   canUpdate = true,
   onAction,
   onOpen,
@@ -41,6 +43,8 @@ export function AttendanceSessionCard({
 }: {
   session: OfflineSession;
   busy: boolean;
+  busyAction?: "start-checkin" | "start-checkout" | "close" | null;
+  loadingLabel?: string;
   canUpdate?: boolean;
   onAction: (action: "start-checkin" | "start-checkout" | "close") => void;
   onOpen: (kind: "qr" | "signature" | "roster") => void;
@@ -51,6 +55,7 @@ export function AttendanceSessionCard({
 }) {
   const { t, intlTag } = useLocale();
   const d = t.attendance;
+  const mutationLabel = loadingLabel ?? t.common.loading.processing;
   const open = s.status === "CHECK_IN_OPEN" || s.status === "CHECK_OUT_OPEN";
   const localDate = (value: string) =>
     formatSessionDateTime(value, intlTag, undefined, "medium");
@@ -176,14 +181,16 @@ export function AttendanceSessionCard({
 
       <div className="flex flex-wrap items-center gap-2 border-t bg-muted/15 px-4 py-3.5 sm:px-5">
         {canUpdate && s.status === "SCHEDULED" ? (
-          <Button
+          <ButtonLoading
             size="sm"
+            loading={busyAction === "start-checkin"}
+            loadingText={mutationLabel}
             disabled={busy || !s.canStartCheckIn}
             onClick={() => onAction("start-checkin")}
           >
             <Play aria-hidden="true" className="size-4" />
             {d.start}
-          </Button>
+          </ButtonLoading>
         ) : null}
         {canUpdate && open && !s.expired ? (
           <Button size="sm" onClick={() => onOpen("qr")}>
@@ -192,34 +199,48 @@ export function AttendanceSessionCard({
           </Button>
         ) : null}
         {canUpdate && s.status === "CHECK_IN_OPEN" && s.requireCheckOut ? (
-          <Button
+          <ButtonLoading
             size="sm"
             variant="outline"
+            loading={busyAction === "start-checkout"}
+            loadingText={mutationLabel}
             disabled={busy}
             onClick={() => onAction("start-checkout")}
           >
             <LogOut aria-hidden="true" className="size-4" />
             {d.checkout}
-          </Button>
+          </ButtonLoading>
         ) : null}
         {canUpdate &&
         (s.status === "CHECK_OUT_OPEN" ||
           (s.status === "CHECK_IN_OPEN" && !s.requireCheckOut)) ? (
-          <Button
+          <ButtonLoading
             size="sm"
             variant="outline"
+            loading={busyAction === "close"}
+            loadingText={mutationLabel}
             disabled={busy}
             onClick={() => onAction("close")}
           >
             <CheckCircle2 aria-hidden="true" className="size-4" />
             {d.close}
-          </Button>
+          </ButtonLoading>
         ) : null}
-        <Button size="sm" variant="outline" onClick={() => onOpen("roster")}>
+        <Button
+          size="sm"
+          variant="outline"
+          disabled={busy}
+          onClick={() => onOpen("roster")}
+        >
           <Users aria-hidden="true" className="size-4" />
           {d.roster}
         </Button>
-        <Button size="sm" variant="outline" onClick={() => onOpen("signature")}>
+        <Button
+          size="sm"
+          variant="outline"
+          disabled={busy}
+          onClick={() => onOpen("signature")}
+        >
           {s.proctorSigned ? (
             <FileCheck2 aria-hidden="true" className="size-4 text-success" />
           ) : (

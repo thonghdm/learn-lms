@@ -1,4 +1,5 @@
 "use client";
+import { TableSkeleton } from "@/components/ui/loading";
 import { useState } from "react";
 import { CheckCircle2 } from "lucide-react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -17,7 +18,11 @@ import { TeamRepeatViewsTab } from "./team-repeat-views-tab";
 import { TeamSatisfactionTab } from "./team-satisfaction-tab";
 import type { TeamFilters, TeamQuery } from "@/types/team-center";
 
-const loadTeamFilters = (token: string) => fetchTeamFilters(token);
+const loadTeamFilters = (
+  token: string,
+  _query: TeamQuery,
+  signal: AbortSignal,
+) => fetchTeamFilters(token, signal);
 
 function TeamUnitsTab({
   token,
@@ -44,7 +49,11 @@ function TeamUnitsTab({
           locale={locale}
         />
       </div>
-      <TeamState {...resource} retry={resource.reload}>
+      <TeamState
+        {...resource}
+        skeleton={<TableSkeleton columns={6} />}
+        retry={resource.reload}
+      >
         {s ? (
           <TeamKpis
             items={[
@@ -71,7 +80,7 @@ function TeamUnitsTab({
         ) : null}
         <TeamState
           loading={false}
-          empty={!resource.data?.tree.length}
+          empty={!resource.isRefreshing && !resource.data?.tree.length}
           retry={resource.reload}
         >
           <TeamUnitTreeTable tree={resource.data?.tree ?? []} />

@@ -1,7 +1,7 @@
 "use client";
 import { useState } from "react";
 import { toast } from "sonner";
-import { Button } from "@/components/ui/button";
+import { Button, ButtonLoading } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
@@ -26,6 +26,9 @@ import {
   manualAttendance,
 } from "@/lib/attendance";
 import { useLocale } from "@/lib/i18n/use-locale";
+import { useSafeMutation } from "@/hooks/useAsyncLifecycle";
+import { classifyApiError, getLocalizedApiError } from "@/lib/api-error";
+import { TableSkeleton } from "@/components/ui/loading";
 import type {
   AttendanceRoster,
   AttendanceRosterItem,
@@ -67,48 +70,35 @@ export function AttendanceRosterModal({
   });
   const resource = useAdminResource<AttendanceRoster>(
     `${basePath}/roster?${params}`,
+    { keepPreviousData: true, preserveDataOnError: true },
   );
   const [editing, setEditing] = useState<AttendanceRosterItem | null>(null);
   const [note, setNote] = useState("");
   const [status, setStatus] = useState<AttendanceStatus>("CHECKED_IN");
-  const [cancelling, setCancelling] = useState<AttendanceRosterItem | null>(null);
+  const [cancelling, setCancelling] = useState<AttendanceRosterItem | null>(
+    null,
+  );
   const [cancelNote, setCancelNote] = useState("");
-  const [busy, setBusy] = useState(false);
-  const update = async () => {
-    if (!editing || !note.trim()) return;
-    setBusy(true);
-    try {
-      await manualAttendance(
-        session.id,
-        editing.userId,
-        status,
-        note,
-        basePath,
-      );
+  const update = useSafeMutation(
+    async (userId: string, nextStatus: AttendanceStatus, message: string) => {
+      await manualAttendance(session.id, userId, nextStatus, message, basePath);
       setEditing(null);
       setNote("");
       resource.reload();
       onUpdated();
-    } catch {
-      toast.error(d.error);
-    } finally {
-      setBusy(false);
-    }
-  };
-  const cancel = async () => {
-    if (!cancelling || !cancelNote.trim()) return;
-    setBusy(true);
-    try {
-      await cancelAttendance(session.id, cancelling.userId, cancelNote, basePath);
-      setCancelling(null);
-      setCancelNote("");
-      resource.reload();
-      onUpdated();
-    } catch {
-      toast.error(d.error);
-    } finally {
-      setBusy(false);
-    }
+    },
+  );
+  const cancel = useSafeMutation(async (userId: string, message: string) => {
+    await cancelAttendance(session.id, userId, message, basePath);
+    setCancelling(null);
+    setCancelNote("");
+    resource.reload();
+    onUpdated();
+  });
+  const busy = update.pending || cancel.pending;
+  const reportError = (error: unknown) => {
+    if (classifyApiError(error).kind === "canceled") return;
+    toast.error(getLocalizedApiError(error, t, { fallback: d.error }));
   };
   const summary = resource.data?.summary;
   const open =
@@ -120,6 +110,7 @@ export function AttendanceRosterModal({
       onClose={() => {
         if (!busy) onClose();
       }}
+      busy={busy}
     >
       <div className="flex flex-wrap gap-2">
         <Badge variant="secondary">{d.status[session.status]}</Badge>
@@ -166,7 +157,11 @@ export function AttendanceRosterModal({
       </div>
       <TeamState
         {...resource}
-        empty={resource.data?.items.length === 0}
+        loading={resource.isInitialLoading}
+        isRefreshing={resource.isRefreshing}
+        backgroundError={resource.backgroundError}
+        skeleton={<TableSkeleton columns={5} />}
+        empty={!resource.isRefreshing && resource.data?.items.length === 0}
         retry={resource.reload}
       >
         <Table>
@@ -204,10 +199,10 @@ export function AttendanceRosterModal({
                       r.status === "CANCELLED"
                         ? "destructive"
                         : r.status === "ABSENT"
-                        ? "destructive"
-                        : r.status === "REGISTERED"
-                          ? "secondary"
-                          : "success"
+                          ? "destructive"
+                          : r.status === "REGISTERED"
+                            ? "secondary"
+                            : "success"
                     }
                   >
                     {d.status[r.status]}
@@ -223,6 +218,7 @@ export function AttendanceRosterModal({
                     <Button
                       size="sm"
                       variant="outline"
+                      disabled={busy}
                       onClick={() => {
                         setEditing(r);
                         setStatus(
@@ -235,10 +231,12 @@ export function AttendanceRosterModal({
                       {d.manual}
                     </Button>
                   ) : null}
-                  {!readOnly && ["CHECKED_IN", "CHECKED_OUT"].includes(r.status) ? (
+                  {!readOnly &&
+                  ["CHECKED_IN", "CHECKED_OUT"].includes(r.status) ? (
                     <Button
                       size="sm"
                       variant="destructive"
+                      disabled={busy}
                       onClick={() => {
                         setCancelling(r);
                         setCancelNote("");
@@ -258,6 +256,7 @@ export function AttendanceRosterModal({
           <p>{editing.user.username}</p>
           <EnterpriseSelect
             aria-label={t.teamCenter.status}
+            disabled={busy}
             value={status}
             onValueChange={(value) => setStatus(value as AttendanceStatus)}
             options={(session.status === "CHECK_IN_OPEN"
@@ -268,35 +267,54 @@ export function AttendanceRosterModal({
           <label className="block space-y-2 text-sm">
             <span>{d.note}</span>
             <Textarea
+              disabled={busy}
               value={note}
               onChange={(e) => setNote(e.target.value)}
               maxLength={10000}
               required
             />
           </label>
-          <Button disabled={busy || !note.trim()} onClick={() => void update()}>
+          <ButtonLoading
+            loading={update.pending}
+            loadingText={t.common.loading.saving}
+            disabled={!note.trim()}
+            onClick={() =>
+              editing &&
+              void update.run(editing.userId, status, note).catch(reportError)
+            }
+          >
             {d.save}
-          </Button>
+          </ButtonLoading>
         </div>
       ) : null}
       {cancelling ? (
         <div className="space-y-3 rounded-lg border border-destructive/40 p-3">
-          <p className="text-sm text-muted-foreground">{d.cancelAttendanceHint}</p>
+          <p className="text-sm text-muted-foreground">
+            {d.cancelAttendanceHint}
+          </p>
           <Textarea
             aria-label={d.note}
+            disabled={busy}
             value={cancelNote}
             onChange={(event) => setCancelNote(event.target.value)}
             maxLength={10000}
             required
           />
           <div className="flex gap-2">
-            <Button
+            <ButtonLoading
               variant="destructive"
-              disabled={busy || !cancelNote.trim()}
-              onClick={() => void cancel()}
+              loading={cancel.pending}
+              loadingText={t.common.loading.processing}
+              disabled={!cancelNote.trim()}
+              onClick={() =>
+                cancelling &&
+                void cancel
+                  .run(cancelling.userId, cancelNote)
+                  .catch(reportError)
+              }
             >
               {d.cancelAttendanceAction}
-            </Button>
+            </ButtonLoading>
             <Button
               variant="outline"
               disabled={busy}
@@ -312,18 +330,25 @@ export function AttendanceRosterModal({
           pagination={resource.data.pagination}
           onPage={(page) => setQ((v) => ({ ...v, page }))}
           onSize={(pageSize) => setQ((v) => ({ ...v, pageSize, page: 1 }))}
+          disabled={resource.loading}
         />
       ) : null}
       <div className="flex flex-wrap justify-end gap-2">
         {onPreview ? (
-          <Button onClick={onPreview}>
+          <Button disabled={busy} onClick={onPreview}>
             {t.offlineCourseAdmin.previewSheet}
           </Button>
         ) : null}
-        <Button variant="outline" onClick={resource.reload}>
+        <ButtonLoading
+          variant="outline"
+          loading={resource.isRefreshing}
+          loadingText={t.common.loading.refreshing}
+          disabled={resource.isInitialLoading}
+          onClick={resource.reload}
+        >
           {t.teamCenter.refresh}
-        </Button>
-        <Button variant="outline" onClick={onClose}>
+        </ButtonLoading>
+        <Button variant="outline" disabled={busy} onClick={onClose}>
           {t.teamCenter.close}
         </Button>
       </div>

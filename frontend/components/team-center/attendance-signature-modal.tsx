@@ -1,7 +1,11 @@
 "use client";
 import { useEffect, useState } from "react";
-import { toast } from "sonner";
-import { Button } from "@/components/ui/button";
+import { useSafeMutation } from "@/hooks/useAsyncLifecycle";
+import { useBlobUrl } from "@/hooks/useBlobUrl";
+import { classifyApiError, getLocalizedApiError } from "@/lib/api-error";
+import { ProgressLoading, SectionLoading } from "@/components/ui/loading";
+import { ErrorState } from "@/components/ui/error-state";
+import { ButtonLoading } from "@/components/ui/button";
 import { SignatureCanvas } from "@/components/ui/signature-canvas";
 import api from "@/lib/api";
 import { attendancePath, saveProctorSignature } from "@/lib/attendance";
@@ -25,45 +29,32 @@ export function AttendanceSignatureModal({
   const { t } = useLocale();
   const d = t.attendance;
   const [blob, setBlob] = useState<Blob | null>(null);
-  const [url, setUrl] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
+  const preview = useBlobUrl();
+  const loadPreview = preview.load;
+  const clearPreview = preview.clear;
+  const [uploadProgress, setUploadProgress] = useState<number | null>(null);
+  const save = useSafeMutation(async () => {
+    if (!blob) throw new Error(d.emptySignature);
+    setUploadProgress(null);
+    await saveProctorSignature(session.id, blob, basePath, setUploadProgress);
+    onSaved();
+  });
+  const busy = save.pending;
   useEffect(() => {
-    if (!session.proctorSigned) return;
-    let active = true;
-    let objectUrl: string | undefined;
-    api
-      .get<Blob>(`${basePath}/proctor-signature`, {
-        responseType: "blob",
-      })
-      .then((r) => {
-        if (active) {
-          objectUrl = URL.createObjectURL(r.data);
-          setUrl(objectUrl);
-        }
-      })
-      .catch(() => {
-        if (active) toast.error(d.error);
-      });
-    return () => {
-      active = false;
-      if (objectUrl) URL.revokeObjectURL(objectUrl);
-    };
-  }, [basePath, session.proctorSigned, d.error]);
-  const save = async () => {
-    if (!blob) {
-      toast.error(d.emptySignature);
+    if (!session.proctorSigned) {
+      clearPreview();
       return;
     }
-    setBusy(true);
-    try {
-      await saveProctorSignature(session.id, blob, basePath);
-      onSaved();
-    } catch {
-      toast.error(d.error);
-    } finally {
-      setBusy(false);
-    }
-  };
+    void loadPreview(
+      async (signal) =>
+        (
+          await api.get<Blob>(`${basePath}/proctor-signature`, {
+            responseType: "blob",
+            signal,
+          })
+        ).data,
+    );
+  }, [basePath, session.proctorSigned, loadPreview, clearPreview]);
   return (
     <AttendanceDialog
       title={d.signature}
@@ -71,15 +62,37 @@ export function AttendanceSignatureModal({
       onClose={() => {
         if (!busy) onClose();
       }}
+      busy={busy}
     >
       {readOnly && !session.proctorSigned ? (
         <p className="text-sm text-muted-foreground">{d.notSigned}</p>
       ) : null}
-      {url ? (
+      {preview.loading ? (
+        <SectionLoading variant="media" label={t.common.loading.section} />
+      ) : null}
+      {preview.error ? (
+        <ErrorState
+          message={getLocalizedApiError(preview.error, t, {
+            fallback: d.error,
+          })}
+          onRetry={() =>
+            void preview.load(
+              async (signal) =>
+                (
+                  await api.get<Blob>(`${basePath}/proctor-signature`, {
+                    responseType: "blob",
+                    signal,
+                  })
+                ).data,
+            )
+          }
+        />
+      ) : null}
+      {preview.url ? (
         <div className="rounded-lg border bg-white p-3">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
-            src={url}
+            src={preview.url}
             alt={d.signature}
             className="max-h-40 w-full object-contain"
           />
@@ -87,10 +100,35 @@ export function AttendanceSignatureModal({
       ) : null}
       {!readOnly && !["CLOSED", "CANCELLED"].includes(session.status) ? (
         <>
-          <SignatureCanvas onChange={setBlob} disabled={busy} />
-          <Button disabled={busy || !blob} onClick={() => void save()}>
+          <SignatureCanvas
+            onChange={(next) => {
+              setBlob(next);
+              if (save.error) save.reset();
+            }}
+            disabled={busy}
+          />
+          <ButtonLoading
+            loading={busy}
+            loadingText={t.common.loading.uploading}
+            disabled={!blob}
+            onClick={() => void save.run().catch(() => undefined)}
+          >
             {d.save}
-          </Button>
+          </ButtonLoading>
+          {busy ? (
+            <ProgressLoading
+              value={uploadProgress}
+              indeterminate={uploadProgress === null}
+              label={t.common.loading.uploading}
+            />
+          ) : null}
+          {save.error && classifyApiError(save.error).kind !== "canceled" ? (
+            <ErrorState
+              message={getLocalizedApiError(save.error, t, {
+                fallback: d.error,
+              })}
+            />
+          ) : null}
         </>
       ) : null}
     </AttendanceDialog>

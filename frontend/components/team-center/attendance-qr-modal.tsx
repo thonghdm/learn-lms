@@ -20,11 +20,18 @@ export function AttendanceQrModal({
 }) {
   const { t } = useLocale();
   const d = t.attendance;
-  const resource = useAdminResource<AttendanceQr>(`${basePath}/qr`);
-  const [clock, setClock] = useState<{ serverNow: string; value: number } | null>(null);
-  const now = clock?.serverNow === session.serverNow
-    ? clock.value
-    : Date.parse(session.serverNow);
+  const resource = useAdminResource<AttendanceQr>(`${basePath}/qr`, {
+    keepPreviousData: true,
+    preserveDataOnError: true,
+  });
+  const [clock, setClock] = useState<{
+    serverNow: string;
+    value: number;
+  } | null>(null);
+  const now =
+    clock?.serverNow === session.serverNow
+      ? clock.value
+      : Date.parse(session.serverNow);
   const serverTimeBase = useRef(0);
   const monotonicTimeBase = useRef(0);
   const expired = now > new Date(session.endsAt).getTime();
@@ -37,7 +44,9 @@ export function AttendanceQrModal({
     () => {
       setClock({
         serverNow: session.serverNow,
-        value: serverTimeBase.current + (performance.now() - monotonicTimeBase.current),
+        value:
+          serverTimeBase.current +
+          (performance.now() - monotonicTimeBase.current),
       });
     },
     1_000,
@@ -70,7 +79,12 @@ export function AttendanceQrModal({
           {d.expiredQr}
         </p>
       ) : (
-        <TeamState {...resource} retry={reload}>
+        <TeamState
+          loading={resource.isInitialLoading}
+          error={resource.error}
+          backgroundError={resource.backgroundError}
+          retry={reload}
+        >
           {qr && resource.data ? (
             <div className="space-y-4 text-center">
               <p>{resource.data.phase === "IN" ? d.submitIn : d.submitOut}</p>
