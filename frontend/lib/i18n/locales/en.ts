@@ -1,6 +1,20 @@
 import { Messages } from "../types";
 
 export const en: Messages = {
+  adminLessons: {
+    eyebrow: "Content",
+    title: "Lessons",
+    description: "Add, edit, and reorder the lessons inside each course.",
+    add: "Add lesson",
+    loadFailed: "Lessons couldn’t be loaded",
+    empty: "No lessons yet",
+    emptyWithCourses: "Add the first lesson to one of your courses.",
+    emptyWithoutCourses: "Create a course before adding its lessons.",
+    goToCourses: "Go to courses",
+    updated: "Lesson updated",
+    deleted: "Lesson deleted",
+    created: (title) => `Lesson “${title}” created`,
+  },
   organizationWorkspace: {
     created: "Organization created",
     certMissing: "This certificate is unavailable in this organization.",

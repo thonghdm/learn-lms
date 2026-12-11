@@ -31,6 +31,10 @@ export function EnterpriseState({
   skeleton,
   skeletonVariant = "table",
   columns = 5,
+  errorTitle,
+  errorMessage,
+  emptyTitle,
+  emptyDescription,
   ...props
 }: ResourceStateProps) {
   const { t } = useLocale();
@@ -42,10 +46,10 @@ export function EnterpriseState({
       skeleton={skeleton}
       skeletonVariant={skeletonVariant}
       columns={columns}
-      errorTitle={c.errorTitle}
-      errorMessage={error ? enterpriseError(error, t) : undefined}
-      emptyTitle={c.empty}
-      emptyDescription={c.emptyHint}
+      errorTitle={errorTitle ?? c.errorTitle}
+      errorMessage={errorMessage ?? (error ? enterpriseError(error, t) : undefined)}
+      emptyTitle={emptyTitle ?? c.empty}
+      emptyDescription={emptyDescription ?? c.emptyHint}
     />
   );
 }

@@ -541,6 +541,20 @@ export interface MediaMessages {
 }
 
 export interface Messages {
+  adminLessons: {
+    eyebrow: string;
+    title: string;
+    description: string;
+    add: string;
+    loadFailed: string;
+    empty: string;
+    emptyWithCourses: string;
+    emptyWithoutCourses: string;
+    goToCourses: string;
+    updated: string;
+    deleted: string;
+    created: (title: string) => string;
+  };
   organizationWorkspace: {
     created: string;
     certMissing: string;

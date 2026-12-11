@@ -1,10 +1,10 @@
 "use client";
 import type { ReactNode } from "react";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Download } from "lucide-react";
 import { isAxiosError } from "axios";
 import { toast } from "sonner";
-import { Button } from "@/components/ui/button";
+import { ButtonLoading } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import {
   Table,
@@ -71,9 +71,11 @@ export function ExportButton({
   filename?: string;
 }) {
   const { t } = useLocale();
+  const lock = useRef(false);
   const [busy, setBusy] = useState(false);
   async function run() {
-    if (busy) return;
+    if (lock.current) return;
+    lock.current = true;
     setBusy(true);
     try {
       const r = await api.get<Blob>(url, { responseType: "blob" });
@@ -85,14 +87,15 @@ export function ExportButton({
           : enterpriseError(e, t),
       );
     } finally {
+      lock.current = false;
       setBusy(false);
     }
   }
   return (
-    <Button disabled={busy} onClick={() => void run()}>
+    <ButtonLoading type="button" loading={busy} loadingText={t.common.loading.exporting} onClick={() => void run()}>
       <Download aria-hidden="true" className="size-4" />
       {t.overviewLogs.exportCsv}
-    </Button>
+    </ButtonLoading>
   );
 }
 export function DataTable({

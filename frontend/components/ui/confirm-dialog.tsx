@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, useState, type ReactElement, type ReactNode } from "react";
+import { getLocalizedApiError } from "@/lib/api-error";
 import { useLocale } from "@/lib/i18n/use-locale";
 import {
   AlertDialog,
@@ -20,6 +21,7 @@ export function ConfirmDialog({
   trigger,
   title,
   description,
+  pendingContent,
   confirmLabel,
   confirmingLabel,
   cancelLabel,
@@ -32,6 +34,7 @@ export function ConfirmDialog({
   trigger?: ReactElement;
   title: string;
   description: ReactNode;
+  pendingContent?: ReactNode;
   confirmLabel: string;
   confirmingLabel?: string;
   cancelLabel?: string;
@@ -76,14 +79,18 @@ export function ConfirmDialog({
       }}
     >
       {trigger && <AlertDialogTrigger asChild>{trigger}</AlertDialogTrigger>}
-      <AlertDialogContent className={className}>
+      <AlertDialogContent
+        className={className}
+        onEscapeKeyDown={(event) => { if (locked.current) event.preventDefault(); }}
+      >
         <AlertDialogHeader>
           <AlertDialogTitle>{title}</AlertDialogTitle>
           <AlertDialogDescription>{description}</AlertDialogDescription>
         </AlertDialogHeader>
+        {pending && pendingContent}
         {error !== null && (
           <p role="alert" className="text-sm text-destructive">
-            {t.common.loading.errorFallback}
+            {getLocalizedApiError(error, t)}
           </p>
         )}
         <AlertDialogFooter>

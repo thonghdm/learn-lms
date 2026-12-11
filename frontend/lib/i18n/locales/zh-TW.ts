@@ -1,6 +1,20 @@
 import { Messages } from "../types";
 
 export const zhTW: Messages = {
+  adminLessons: {
+    eyebrow: "內容",
+    title: "課程單元",
+    description: "新增、編輯及排序各課程中的單元。",
+    add: "新增單元",
+    loadFailed: "無法載入單元",
+    empty: "尚無單元",
+    emptyWithCourses: "在一門課程中新增第一個單元。",
+    emptyWithoutCourses: "請先建立課程，再新增課程單元。",
+    goToCourses: "前往課程列表",
+    updated: "已更新單元",
+    deleted: "已刪除單元",
+    created: (title) => `已建立單元「${title}」`,
+  },
   organizationWorkspace: {
     created: "已建立組織",
     certMissing: "此組織無法提供該證書。",

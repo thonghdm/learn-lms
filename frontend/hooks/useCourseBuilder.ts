@@ -1,5 +1,5 @@
 "use client";
-import { useCallback, useEffect, useState } from "react";
+import { useRef, useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
 import { allPages } from "@/lib/admin-course-builder";
 import { enterpriseError } from "@/lib/admin-enterprise";
@@ -35,12 +35,14 @@ export function useCourseOptions<T>(url: string | null) {
 }
 export function useBuilderMutation() {
   const { t } = useLocale();
+  const lock = useRef(false);
   const [busy, setBusy] = useState(false);
   const run = async <T,>(
     work: () => Promise<T>,
     success: string | ((result: T) => string) = t.common.admin.saved,
   ) => {
-    if (busy) return false;
+    if (lock.current) return false;
+    lock.current = true;
     setBusy(true);
     try {
       const result = await work();
@@ -50,6 +52,7 @@ export function useBuilderMutation() {
       toast.error(enterpriseError(error, t));
       return false;
     } finally {
+      lock.current = false;
       setBusy(false);
     }
   };

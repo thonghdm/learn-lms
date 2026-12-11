@@ -244,9 +244,9 @@ export function LoadingOverlay({
         <Spinner size="lg" />
         <p className="font-medium">{label ?? t.common.loading.processing}</p>
         {(description || blocking) && (
-          <p className="text-sm text-muted-foreground">
+          <div className="w-full text-sm text-muted-foreground">
             {description ?? t.common.loading.doNotClose}
-          </p>
+          </div>
         )}
       </div>
     </div>

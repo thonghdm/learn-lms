@@ -1,6 +1,20 @@
 import { Messages } from "../types";
 
 export const vi: Messages = {
+  adminLessons: {
+    eyebrow: "Nội dung",
+    title: "Bài học",
+    description: "Thêm, sửa và sắp xếp bài học trong từng khóa học.",
+    add: "Thêm bài học",
+    loadFailed: "Không thể tải bài học",
+    empty: "Chưa có bài học",
+    emptyWithCourses: "Thêm bài học đầu tiên vào một khóa học.",
+    emptyWithoutCourses: "Tạo khóa học trước khi thêm bài học.",
+    goToCourses: "Đến danh sách khóa học",
+    updated: "Đã cập nhật bài học",
+    deleted: "Đã xóa bài học",
+    created: (title) => `Đã tạo bài học “${title}”`,
+  },
   organizationWorkspace: {
     created: "Đã tạo tổ chức",
     certMissing: "Không tìm thấy chứng chỉ trong tổ chức này.",

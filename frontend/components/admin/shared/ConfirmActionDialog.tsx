@@ -1,5 +1,6 @@
 "use client";
 
+import type { ReactNode } from "react";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 
 export function ConfirmActionDialog({
@@ -7,6 +8,7 @@ export function ConfirmActionDialog({
   onOpenChange,
   title,
   description,
+  pendingContent,
   confirmLabel,
   confirmingLabel,
   cancelLabel,
@@ -17,6 +19,7 @@ export function ConfirmActionDialog({
   onOpenChange: (open: boolean) => void;
   title: string;
   description: string;
+  pendingContent?: ReactNode;
   confirmLabel: string;
   confirmingLabel?: string;
   cancelLabel: string;
@@ -29,8 +32,9 @@ export function ConfirmActionDialog({
       onOpenChange={onOpenChange}
       title={title}
       description={description}
+      pendingContent={pendingContent}
       confirmLabel={confirmLabel}
-      confirmingLabel={confirmingLabel ?? confirmLabel}
+      confirmingLabel={confirmingLabel}
       cancelLabel={cancelLabel}
       destructive={destructive}
       onConfirm={onConfirm}

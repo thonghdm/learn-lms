@@ -88,6 +88,7 @@ export function RowActions({
         confirmLabel={copy.delete}
         confirmingLabel={t.common.loading.deleting}
         onConfirm={onDelete}
+        className="admin-console-theme"
         destructive
       />
     </div>
