@@ -272,7 +272,7 @@ Checkpoint after T-09: `pnpm --filter lets-learn-web-frontend lint` + Verify TS.
 - [x] P4: T-17 T-18 T-19 T-20 T-21 T-22
 - [x] P5: T-23 T-24 T-25 T-26
 - [x] P6: T-27 T-28 T-29 T-30 T-31 T-32 T-33
-- [ ] P7 (optional): T-34 T-35 T-36
+- [x] P7 (optional): T-34 T-35 T-36
 - [x] P8: T-37 T-38
 
 ## 5. Handoff Prompts

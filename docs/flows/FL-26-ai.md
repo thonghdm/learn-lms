@@ -2,7 +2,7 @@
 
 [Quay về tổng quan](../PROJECT_OVERVIEW.md#6-sơ-đồ-điều-hướng-toàn-app-và-các-flow)
 
-**Màn hình** [S-10](../PROJECT_OVERVIEW.md#s-10), [S-11](../PROJECT_OVERVIEW.md#s-11), [S-30](../PROJECT_OVERVIEW.md#s-30), [S-33](../PROJECT_OVERVIEW.md#s-33). **Phát hiện** [B-009](../BUGS.md#b-009), [B-021](../BUGS.md#b-021).
+**Màn hình** [S-10](../PROJECT_OVERVIEW.md#s-10), [S-11](../PROJECT_OVERVIEW.md#s-11), [S-23](../PROJECT_OVERVIEW.md#s-23), [S-30](../PROJECT_OVERVIEW.md#s-30), [S-33](../PROJECT_OVERVIEW.md#s-33). **Phát hiện** [B-009](../BUGS.md#b-009), [B-021](../BUGS.md#b-021).
 
 ## Điều kiện và kết quả
 
@@ -50,6 +50,10 @@ Study Coach giới hạn cả tải headers và đọc body provider trong 30 gi
 ## Trạng thái tải ở màn hình quản trị
 
 Các bước sinh nội dung có khóa đồng bộ. Bước hoàn tất khóa học chặn tương tác và báo kết quả chưa xác định nếu timeout hoặc mất phản hồi. [Trạng thái tải và lỗi dùng chung ở frontend](../PROJECT_OVERVIEW.md#trạng-thái-tải-và-lỗi-dùng-chung-ở-frontend).
+
+## Trạng thái tải ở không gian tổ chức
+
+Tab coach của workspace dùng [`OrganizationCoachTab`](../../frontend/components/organizations/OrganizationCoachTab.tsx) với khóa yêu cầu từ workspace và tiến độ dạng không xác định trong lúc chờ phản hồi. [FL-22](FL-22-org-training.md)
 
 ## Checklist QA
 

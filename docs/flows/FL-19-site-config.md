@@ -33,7 +33,7 @@ flowchart TD
 | 1 | Quản trị lấy, cập nhật hoặc reset | Guard, DTO và lỗi lưu. | `backend/src/admin/settings/site-settings.controller.ts:18` |
 | 2 | Cấp projection public | Kiểm các trường public và không expose trạng thái nội bộ. | `backend/src/admin/settings/site-settings.controller.ts:38` |
 | 3 | Client fetch và dùng thiết lập khi render | Kiểm lỗi fetch và thời điểm làm mới. | `frontend/lib/site-settings-context.tsx:47` |
-| 4 | Áp dụng lớp bảo vệ nội dung hiển thị | Kiểm cài đặt thay đổi trong phiên. | `frontend/components/courses/video-player.tsx:79` |
+| 4 | Áp dụng lớp bảo vệ nội dung hiển thị | Kiểm cài đặt thay đổi trong phiên. | `frontend/hooks/useCourseLessonPlayer.ts` |
 
 **Dữ liệu biên** Brand asset mất, locale vi/zh-TW/en, màn hình nhỏ.
 

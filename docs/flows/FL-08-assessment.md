@@ -40,7 +40,7 @@ sequenceDiagram
 | Bước | Xử lý | Nhánh lỗi và việc cần đối soát | Bằng chứng |
 | --- | --- | --- | --- |
 | 1 | Trả đề và trạng thái lượt làm | Kiểm tra khóa, cửa sổ thời gian và không gửi đáp án chưa được phép. | `backend/src/learner/learner-work.service.ts:525` |
-| 2 | Mở lobby, nháp, timer và nộp | Ghi nháp và điều hướng lại có xử lý client. | `frontend/components/learner/AssessmentTakerView.tsx:76` |
+| 2 | Mở lobby, nháp, timer và nộp | Ghi nháp và điều hướng lại có xử lý client. | `frontend/components/learner/assessment/useExamSession.ts` |
 | 3 | Kiểm điều kiện, chấm và ghi attempt | Kiểm quota, tranh chấp đồng thời và lỗi validation. | `backend/src/learner/learner-work.service.ts:737` |
 | 4 | Quản trị cấp thêm lượt, giữ lịch sử | Guard và policy của attempt grant quyết định kết quả. | `backend/src/admin/assessments/assessments.controller.ts:122` |
 | 5 | Xem lại attempt theo answerRevealRule | Sai learner hoặc attempt không tồn tại bị từ chối. | `backend/src/learner/learner-work.service.ts:652` |
@@ -54,6 +54,8 @@ sequenceDiagram
 ## Trạng thái tải ở màn học viên
 
 Trung tâm bài kiểm tra giữ dữ liệu của tab trong lúc tải lại bộ lọc. Khi học viên bắt đầu hoặc thi lại, nút báo đang xử lý. Khi xác nhận nộp, hộp thoại còn mở và lớp chờ khóa thao tác. Bài không giới hạn giờ gặp mất mạng hoặc timeout giữ nguyên câu trả lời và báo kết quả chưa xác định.
+
+[`useExamSession`](../../frontend/components/learner/assessment/useExamSession.ts) quản lý giờ máy chủ, lưu nháp khi dữ liệu thay đổi, khóa bắt đầu/nộp và hủy yêu cầu tải hoặc xem lại. [`ExamRoomDialogs`](../../frontend/components/learner/assessment/ExamRoomDialogs.tsx) dựng hộp thoại xác nhận và lớp chặn toàn màn hình. [`useAssessmentsCenter`](../../frontend/components/learner/assessments-center/useAssessmentsCenter.ts) giữ dữ liệu danh sách khi tải lại, chỉ tải danh sách của tab đang mở và lấy bộ đếm độc lập. [`HomeworkDetailSheet`](../../frontend/components/learner/assessments-center/HomeworkDetailSheet.tsx) hiển thị bài tập được chọn từ danh sách hoặc URL.
 
 ## Checklist QA
 

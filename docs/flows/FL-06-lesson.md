@@ -33,7 +33,7 @@ sequenceDiagram
 
 | Bước | Xử lý | Nhánh lỗi và việc cần đối soát | Bằng chứng |
 | --- | --- | --- | --- |
-| 1 | Tải course/lesson, media và UI khóa bài | Xử lý thiếu bài, thiếu quyền và link qua bài khác. | `frontend/components/courses/video-player.tsx:122` |
+| 1 | Tải course/lesson, media và UI khóa bài | Xử lý thiếu bài, thiếu quyền và link qua bài khác. | `frontend/components/courses/video-player.tsx` |
 | 2 | Tính access và chọn thông tin bài có thể đọc | Khóa/lỗi truy cập trả nhánh giới hạn, kiểm tra nội dung đã bị lược bỏ. | `backend/src/courses/courses.service.ts:76` |
 | 3 | Kiểm tra lesson/course và điều kiện, lưu video progress | Tiến độ phải dùng duration DB khi có, test cập nhật đồng thời và điều kiện khóa. | `backend/src/progress/progress.service.ts:82` |
 | 4 | Tính hoàn thành từ dữ liệu học và đối soát chứng chỉ | Điều kiện chưa đủ giữ trạng thái tương ứng, không lấy riêng số phần trăm UI. | `backend/src/progress/course-completion.service.ts:188` |
@@ -43,6 +43,8 @@ sequenceDiagram
 ## Trạng thái tải ở màn học viên
 
 Khi mở bài học, yêu cầu đọc được hủy khi rời bài. Nếu thiếu đăng ký, trang tiếp tục hiển thị khung chờ trong lúc chuyển về khóa. Video YouTube có khung chờ đến khi player sẵn sàng. Nút Tiếp theo và Hoàn thành báo đang lưu tiến độ.
+
+[`VideoPlayer`](../../frontend/components/courses/video-player.tsx) dựng thanh điều khiển, danh sách chương, nội dung và hộp thoại rời bài. [`useCourseLessonPlayer`](../../frontend/hooks/useCourseLessonPlayer.ts) quản lý tải và hủy yêu cầu, đồng bộ tiến độ và điều hướng. [`LessonContentTabs`](../../frontend/components/courses/player/LessonContentTabs.tsx) chuyển dữ liệu bài tập vào `ChapterHomeworkSection` để dùng chung khi mở tab công việc.
 
 ## Checklist QA
 

@@ -47,6 +47,8 @@ sequenceDiagram
 
 Giao đồng thời cùng org, khóa và học viên trả cùng assignment chưa hủy. Một chu kỳ và thông báo được tạo từ yêu cầu thắng. [B-016](../BUGS.md#b-016).
 
+[Route workspace](../../frontend/app/organizations/%5Bid%5D/page.tsx) gắn khóa theo ID tổ chức và ID người dùng. [`OrganizationWorkspace`](../../frontend/components/organizations/OrganizationWorkspace.tsx) dựng các tab, bao gồm `PeoplePanel` và `SettingsPanel`. [`useOrganizationReports`](../../frontend/components/organizations/useOrganizationReports.ts) lọc quyền qua `hasReports`, giữ dữ liệu khi tải lại và khi lỗi, đồng thời quản lý hủy yêu cầu xuất CSV. [`OrganizationReportsTab`](../../frontend/components/organizations/OrganizationReportsTab.tsx) hiển thị tiến độ tải lại và lỗi.
+
 ## Checklist QA
 
 - [ ] **B6** — Mở tab báo cáo và làm mới dữ liệu workspace trong khi quyền/module giữ nguyên. Trước đây báo cáo phụ thuộc cả object workspace và có thể kẹt ở skeleton khi lỗi. Giờ báo cáo dựa vào query và điều kiện bật gồm token, tab, workspace đúng, module reports và vai trò admin/manager. Kiểm tra làm mới workspace không phát sinh GET báo cáo, đổi bộ lọc có GET, lỗi ban đầu có nút thử lại và lỗi tải lại giữ bảng hiện có.

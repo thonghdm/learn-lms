@@ -54,6 +54,8 @@ Học viên mở bài tập từ bài học hoặc trung tâm bài kiểm tra. N
 
 Yêu cầu tải tệp xuất và quyết định duyệt bài có khóa đồng bộ. Bản xem trước PDF tải qua yêu cầu có thể hủy và có nút thử lại khi lỗi. [Trạng thái tải và lỗi dùng chung ở frontend](../PROJECT_OVERVIEW.md#trạng-thái-tải-và-lỗi-dùng-chung-ở-frontend).
 
+[`HomeworkSettingsStudio`](../../frontend/components/admin/courses/builder/homework/HomeworkSettingsStudio.tsx) chọn bài để sửa, còn [`useHomeworkAssignmentEditor`](../../frontend/components/admin/courses/builder/homework/useHomeworkAssignmentEditor.ts) giữ khóa lưu, lưu trữ và upload tệp. [`useCourseHomework`](../../frontend/components/courses/homework/useCourseHomework.ts) dùng dữ liệu truyền từ bài học hoặc tự tải với AbortSignal ở chế độ độc lập. [Phần soạn bài](../../frontend/components/courses/homework/HomeworkSubmissionComposer.tsx) hiển thị tiến độ thật, còn [lịch sử nộp](../../frontend/components/courses/homework/HomeworkSubmissionHistory.tsx) hiển thị trạng thái tải tệp và xem trước PDF.
+
 ## Checklist QA
 
 - [ ] **B10** — Mở `CourseHomeworkPanel` ở chế độ độc lập trên mạng chậm rồi đổi khóa học hoặc rời màn hình. Trước đây lần đọc được khởi động qua timer 0 ms. Giờ vòng đời đọc khởi động trực tiếp và dọn yêu cầu đang chạy qua AbortSignal. Kiểm tra trong Network rằng yêu cầu cũ bị hủy và phản hồi trễ không cập nhật màn hình mới.
