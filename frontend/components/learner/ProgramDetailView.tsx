@@ -1,6 +1,10 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useState } from 'react';
+import { ButtonLoading, InlineLoading } from '@/components/ui/loading';
+import { useAsyncResource } from '@/hooks/useAsyncResource';
+import { useSafeMutation } from '@/hooks/useAsyncLifecycle';
+import { getLocalizedApiError } from '@/lib/api-error';
 import Link from 'next/link';
 import { useSession } from 'next-auth/react';
 import { toast } from 'sonner';
@@ -29,7 +33,6 @@ import { enrollInLearnerProgram, fetchLearnerProgramDetail } from '@/lib/api';
 import { stripHtmlToText } from '@/lib/html-text';
 import { useLocale } from '@/lib/i18n/use-locale';
 import { cn } from '@/lib/utils';
-import type { LearnerProgramDetail } from '@/types/learner-dashboard';
 
 export function ProgramDetailView({ programId }: { programId: string }) {
   const { status: sessionStatus } = useSession();
@@ -37,10 +40,11 @@ export function ProgramDetailView({ programId }: { programId: string }) {
   const d = t.learningCenter;
   const c = d.catalog;
 
-  const [program, setProgram] = useState<LearnerProgramDetail | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(false);
-  const [enrolling, setEnrolling] = useState(false);
+  const { data: program, loading, isRefreshing, backgroundError, reload, error } = useAsyncResource(
+    (signal) => fetchLearnerProgramDetail(programId, signal),
+    [programId, sessionStatus],
+    { enabled: sessionStatus !== 'loading', preserveDataOnError: true },
+  );
   const [notice, setNotice] = useState<'ENROLLED' | 'PENDING' | null>(null);
   const needsCourseApprovalOrAssignment = program?.courses.some((course) =>
     !course.enrolled && (course.enrollmentMode === 'APPROVAL_REQUIRED' || course.enrollmentMode === 'ASSIGNED_ONLY'),
@@ -49,38 +53,13 @@ export function ProgramDetailView({ programId }: { programId: string }) {
     !course.enrolled && course.enrollmentMode !== 'ASSIGNED_ONLY',
   );
 
-  const load = useCallback(async () => {
-    setLoading(true);
-    setError(false);
-    try {
-      setProgram(await fetchLearnerProgramDetail(programId));
-    } catch {
-      setError(true);
-    } finally {
-      setLoading(false);
-    }
-  }, [programId]);
+  const { pending: enrolling, run: enroll } = useSafeMutation(async () => {
+    const result = await enrollInLearnerProgram(programId);
+    setNotice(result.status);
+    reload();
+  });
 
-  useEffect(() => {
-    if (sessionStatus === 'loading') return;
-    const timer = window.setTimeout(() => void load(), 0);
-    return () => window.clearTimeout(timer);
-  }, [load, sessionStatus]);
-
-  const handleEnroll = async () => {
-    setEnrolling(true);
-    try {
-      const result = await enrollInLearnerProgram(programId);
-      setNotice(result.status);
-      await load();
-    } catch {
-      toast.error(t.courseDetail.enrollError);
-    } finally {
-      setEnrolling(false);
-    }
-  };
-
-  const body = loading ? (
+  const body = sessionStatus === 'loading' || (loading && !program) ? (
     <main className='container-page flex-1 space-y-6 py-8'>
       <LoadingRegion label={d.common.loading}>
         <Skeleton className='h-56 rounded-2xl' />
@@ -89,11 +68,15 @@ export function ProgramDetailView({ programId }: { programId: string }) {
     </main>
   ) : error || !program ? (
     <main className='container-page flex-1 py-10'>
-      <ErrorState title={c.programBadge} message={c.loadError} onRetry={load} retryLabel={d.common.retry} />
+      <ErrorState title={c.programBadge} message={c.loadError} onRetry={reload} retryLabel={d.common.retry} />
     </main>
   ) : (
-    <main id='main-content' className='flex-1'>
+    <main aria-busy={isRefreshing} id='main-content' className='flex-1'>
       <div className='container-page space-y-6 py-7 sm:py-8'>
+        <InlineLoading active={isRefreshing} />
+        {backgroundError ? (
+          <ErrorState message={getLocalizedApiError(backgroundError, t)} onRetry={reload} />
+        ) : null}
         <Link
           href={sessionStatus === 'authenticated' ? '/dashboard/courses' : '/courses'}
           className='inline-flex items-center gap-1.5 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground'
@@ -210,14 +193,13 @@ export function ProgramDetailView({ programId }: { programId: string }) {
                     {c.pendingApprovalBadge}
                   </Button>
                 ) : (
-                  <Button type='button' disabled={enrolling} onClick={handleEnroll}>
-                    {enrolling
-                      ? c.enrolling
-                      : program.enrollmentMode === 'APPROVAL_REQUIRED' && program.requestStatus !== 'APPROVED'
+                  <ButtonLoading type='button' disabled={isRefreshing} loading={enrolling} loadingText={c.enrolling}
+                    onClick={() => void enroll().catch((error) => toast.error(getLocalizedApiError(error, t, { fallback: t.courseDetail.enrollError })))}>
+                    {program.enrollmentMode === 'APPROVAL_REQUIRED' && program.requestStatus !== 'APPROVED'
                         ? c.requestEnroll
                         : c.enrollProgram}
                     <ArrowRight aria-hidden='true' className='size-4' />
-                  </Button>
+                  </ButtonLoading>
                 )}
               </div>
             </div>

@@ -29,7 +29,8 @@ import {
   SheetHeader,
   SheetTitle,
 } from "@/components/ui/sheet";
-import { LoadingRegion, Skeleton } from "@/components/ui/skeleton";
+import { SectionLoading, InlineLoading } from "@/components/ui/loading";
+import { getLocalizedApiError } from "@/lib/api-error";
 import { useAsyncResource } from "@/hooks/useAsyncResource";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { fetchLearnerAssessments, fetchLearnerHomework } from "@/lib/api";
@@ -155,10 +156,10 @@ export function AssessmentsCenterView() {
   );
 
   const assessmentsData =
-    active.data?.tab === "assessments" ? active.data.data : null;
+    activeTab === "assessments" && active.data?.tab === "assessments" ? active.data.data : null;
   const homeworkData =
-    active.data?.tab === "homework" ? active.data.data : null;
-  const { loading, error, reload } = active;
+    activeTab === "homework" && active.data?.tab === "homework" ? active.data.data : null;
+  const { loading, error, isRefreshing, reload } = active;
   const selectedHomework =
     drawerSelection ??
     (!deepLinkDismissed && activeTab === "homework" && assignmentId
@@ -170,37 +171,6 @@ export function AssessmentsCenterView() {
     setQuery("");
     setPage(1);
   };
-
-  if (
-    sessionStatus === "loading" ||
-    (loading && !assessmentsData && !homeworkData)
-  ) {
-    return (
-      <LearningCenterShell unreadNotifications={0}>
-        <main className="container-page flex-1 space-y-6 py-8">
-          <LoadingRegion label={d.common.loading}>
-            <Skeleton className="h-8 w-56" />
-            <Skeleton className="mt-4 h-96 rounded-2xl" />
-          </LoadingRegion>
-        </main>
-      </LearningCenterShell>
-    );
-  }
-
-  if (error) {
-    return (
-      <LearningCenterShell unreadNotifications={0}>
-        <main className="container-page flex-1 py-10">
-          <ErrorState
-            title={a.title}
-            message={d.common.loadError}
-            onRetry={reload}
-            retryLabel={d.common.retry}
-          />
-        </main>
-      </LearningCenterShell>
-    );
-  }
 
   const aCounts = assessmentsData?.counts ??
     assessmentCounts ?? {
@@ -272,7 +242,7 @@ export function AssessmentsCenterView() {
 
   return (
     <LearningCenterShell unreadNotifications={0}>
-      <main id="main-content" className="flex-1">
+      <main aria-busy={loading} id="main-content" className="flex-1">
         <div className="container-page space-y-6 py-7 sm:py-8">
           {/* Header + Primary Tab Switcher (Bài kiểm tra | Bài tập cần nộp) */}
           <header className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
@@ -407,7 +377,12 @@ export function AssessmentsCenterView() {
           </div>
 
           {/* Tab 1: Assessments */}
-          {activeTab === "assessments" ? (
+          <InlineLoading active={isRefreshing} />
+          {sessionStatus !== "authenticated" || (loading && !assessmentsData && !homeworkData) ? (
+            <SectionLoading variant="list" />
+          ) : error ? (
+            <ErrorState title={a.title} message={getLocalizedApiError(error, t, { fallback: d.common.loadError })} onRetry={reload} retryLabel={d.common.retry} />
+          ) : loading && currentItemCount === 0 ? null : activeTab === "assessments" ? (
             (assessmentsData?.items.length ?? 0) === 0 ? (
               <Card className="rounded-2xl">
                 <CardContent className="py-14 text-center text-sm text-muted-foreground">
@@ -879,6 +854,7 @@ export function AssessmentsCenterView() {
           )}
 
           <PaginationBar
+            disabled={loading}
             page={currentPagination.page}
             totalPages={currentPagination.totalPages}
             total={currentPagination.total}

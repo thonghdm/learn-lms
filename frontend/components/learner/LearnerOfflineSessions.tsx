@@ -3,7 +3,10 @@ import { useSession } from "next-auth/react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { useAdminResource } from "@/hooks/useAdminResource";
-import { useBuilderMutation } from "@/hooks/useCourseBuilder";
+import { useKeyedBusy } from "@/hooks/useAsyncLifecycle";
+import { ButtonLoading, InlineLoading } from "@/components/ui/loading";
+import { getLocalizedApiError } from "@/lib/api-error";
+import { toast } from "sonner";
 import { TeamState } from "@/components/team-center/team-shared";
 import { useLocale } from "@/lib/i18n/use-locale";
 import api from "@/lib/api";
@@ -43,15 +46,18 @@ export function LearnerOfflineSessions({
     status === "authenticated"
       ? `/learner/courses/${encodeURIComponent(courseId)}/sessions`
       : null,
+    { keepPreviousData: true },
   );
-  const { busy, run } = useBuilderMutation();
+  const { isBusy, runKeyed } = useKeyedBusy();
   if (status !== "authenticated") return null;
   return (
-    <section className="space-y-4">
+    <section className="space-y-4" aria-busy={resource.loading}>
       <h2 className="text-xl font-semibold">{d.title}</h2>
+      <InlineLoading active={resource.isRefreshing} />
       <TeamState
         {...resource}
-        empty={resource.data?.length === 0 && !assessmentLinks.some(
+        loading={resource.isInitialLoading}
+        empty={!resource.loading && resource.data?.length === 0 && !assessmentLinks.some(
           (link) => link.placement === "PRE_COURSE" || link.placement === "POST_COURSE",
         )}
         retry={resource.reload}
@@ -84,28 +90,24 @@ export function LearnerOfflineSessions({
             (!s.myStatus ||
               s.myStatus === "CANCELLED" ||
               s.myStatus === "REGISTERED") ? (
-              <Button
-                disabled={
-                  busy ||
-                  (s.myStatus !== "REGISTERED" && s.remainingSeats === 0)
-                }
+              <ButtonLoading
+                disabled={resource.isRefreshing || (s.myStatus !== "REGISTERED" && s.remainingSeats === 0)}
+                loading={isBusy(s.id)}
+                preserveWidth
                 variant="outline"
-                onClick={async () => {
+                onClick={() => void runKeyed(s.id, async () => {
                   const url = `/learner/offline-sessions/${s.id}/register`;
-                  if (
-                    await run(() =>
-                      s.myStatus === "REGISTERED"
-                        ? api.delete(url)
-                        : api.post(url),
-                    )
-                  )
+                  try {
+                    if (s.myStatus === "REGISTERED") await api.delete(url);
+                    else await api.post(url);
                     resource.reload();
-                }}
+                  } catch (error) {
+                    toast.error(getLocalizedApiError(error, t));
+                  }
+                })}
               >
-                {s.myStatus === "REGISTERED"
-                  ? d.cancelRegistration
-                  : d.register}
-              </Button>
+                {s.myStatus === "REGISTERED" ? d.cancelRegistration : d.register}
+              </ButtonLoading>
             ) : null}
             <AssessmentLinks links={assessmentLinks.filter((link) => link.sessionId === s.id)} />
             {homework.filter((item) => item.sessionId === s.id).map((item) => (

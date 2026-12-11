@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useSession } from "next-auth/react";
 import {
@@ -34,7 +34,12 @@ import { ErrorState } from "@/components/ui/error-state";
 import { Input } from "@/components/ui/input";
 import { PaginationBar } from "@/components/ui/pagination-bar";
 import { SafeRichText } from "@/components/ui/safe-rich-text";
-import { LoadingRegion, Skeleton } from "@/components/ui/skeleton";
+import { ButtonLoading, InlineLoading, SectionLoading } from "@/components/ui/loading";
+import { useAsyncResource } from "@/hooks/useAsyncResource";
+import { useDebouncedValue } from "@/hooks/useDebouncedValue";
+import { useKeyedBusy, useSafeMutation } from "@/hooks/useAsyncLifecycle";
+import { getLocalizedApiError } from "@/lib/api-error";
+import { toast } from "sonner";
 import { stripHtmlToText } from "@/lib/html-text";
 import {
   fetchLearnerNotifications,
@@ -45,7 +50,6 @@ import { useLocale } from "@/lib/i18n/use-locale";
 import { cn } from "@/lib/utils";
 import type {
   LearnerNotificationItem,
-  LearnerNotificationsResponse,
 } from "@/types/learner-dashboard";
 import { LearningCenterShell } from "./LearningCenterShell";
 import { useNotificationRealtime } from "./NotificationRealtimeProvider";
@@ -60,55 +64,26 @@ export function NotificationsCenterView() {
   const d = t.learningCenter;
   const n = d.notifications;
 
-  const [data, setData] = useState<LearnerNotificationsResponse | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(false);
 
   const [filter, setFilter] = useState<Filter>("ALL");
   const [query, setQuery] = useState("");
-  const [debouncedQuery, setDebouncedQuery] = useState("");
+  const debouncedQuery = useDebouncedValue(query.trim(), 220);
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(12);
 
   const [selected, setSelected] = useState<LearnerNotificationItem | null>(
     null,
   );
-  const [busyId, setBusyId] = useState<string | null>(null);
-  const [markingAll, setMarkingAll] = useState(false);
 
   useEffect(() => {
     if (sessionStatus === "unauthenticated") router.replace("/auth/signin");
   }, [router, sessionStatus]);
 
-  useEffect(() => {
-    const timer = window.setTimeout(() => setDebouncedQuery(query.trim()), 220);
-    return () => window.clearTimeout(timer);
-  }, [query]);
-
-  const load = useCallback(async () => {
-    setLoading(true);
-    setError(false);
-    try {
-      const response = await fetchLearnerNotifications({
-        status: filter,
-        q: debouncedQuery || undefined,
-        page,
-        pageSize,
-      });
-      setData(response);
-      setUnreadCount(response.counts.totalUnread);
-    } catch {
-      setError(true);
-    } finally {
-      setLoading(false);
-    }
-  }, [filter, debouncedQuery, page, pageSize, setUnreadCount]);
-
-  useEffect(() => {
-    if (sessionStatus !== "authenticated") return;
-    const timer = window.setTimeout(() => void load(), 0);
-    return () => window.clearTimeout(timer);
-  }, [load, sessionStatus, lastEventAt]);
+  const { data, error, loading, isRefreshing, reload } = useAsyncResource(
+    (signal) => fetchLearnerNotifications({ status: filter, q: debouncedQuery || undefined, page, pageSize }, signal),
+    [filter, debouncedQuery, page, pageSize, lastEventAt],
+    { enabled: sessionStatus === "authenticated", keepPreviousData: true },
+  );
 
   const items = data?.items ?? [];
   const pagination = data?.pagination ?? {
@@ -119,48 +94,21 @@ export function NotificationsCenterView() {
   };
   const counts = data?.counts ?? { all: 0, unread: 0, totalUnread: 0 };
 
-  const applyLocalMarkRead = (id: string, readAt: string) => {
-    const prev = data;
-    if (!prev) return;
-    const target = prev.items.find((item) => item.id === id);
-    const wasUnread = Boolean(target && !target.readAt);
-    const updatedItems =
-      filter === "UNREAD"
-        ? prev.items.filter((item) => item.id !== id)
-        : prev.items.map((item) =>
-            item.id === id ? { ...item, readAt } : item,
-          );
-    const nextTotalUnread = wasUnread
-      ? Math.max(0, prev.counts.totalUnread - 1)
-      : prev.counts.totalUnread;
-    const updated = {
-      ...prev,
-      items: updatedItems,
-      counts: {
-        all: prev.counts.all,
-        unread: wasUnread
-          ? Math.max(0, prev.counts.unread - 1)
-          : prev.counts.unread,
-        totalUnread: nextTotalUnread,
-      },
-    };
-    setData(updated);
-    setUnreadCount(nextTotalUnread);
-  };
+  useEffect(() => {
+    if (data) setUnreadCount(data.counts.totalUnread);
+  }, [data, setUnreadCount]);
 
-  const handleMarkRead = async (id: string) => {
-    setBusyId(id);
+  const { isBusy, runKeyed } = useKeyedBusy();
+  const handleMarkRead = (id: string) => runKeyed(id, async () => {
     try {
       await markLearnerNotificationRead(id);
-      const nowIso = new Date().toISOString();
-      applyLocalMarkRead(id, nowIso);
-      setSelected((prev) =>
-        prev?.id === id ? { ...prev, readAt: nowIso } : prev,
-      );
-    } finally {
-      setBusyId(null);
+      const readAt = new Date().toISOString();
+      setSelected((prev) => prev?.id === id ? { ...prev, readAt } : prev);
+      reload();
+    } catch (error) {
+      toast.error(getLocalizedApiError(error, t));
     }
-  };
+  });
 
   const handleOpenDetail = (item: LearnerNotificationItem) => {
     if (!item.readAt) {
@@ -173,15 +121,16 @@ export function NotificationsCenterView() {
     setSelected(item);
   };
 
-  const handleMarkAllRead = async () => {
-    setMarkingAll(true);
-    try {
-      await markAllLearnerNotificationsRead();
-      await load();
-    } finally {
-      setMarkingAll(false);
-    }
-  };
+  const { run: markAllRead, pending: markingAll } = useSafeMutation(async () => {
+    await markAllLearnerNotificationsRead();
+    const readAt = new Date().toISOString();
+    setSelected((prev) => prev ? { ...prev, readAt: prev.readAt ?? readAt } : prev);
+    reload();
+  });
+
+  const handleMarkAllRead = () => markAllRead().catch((error) => {
+    toast.error(getLocalizedApiError(error, t));
+  });
 
   const kindMeta = (kind: string) => {
     const normalized = kind.toLowerCase();
@@ -247,39 +196,11 @@ export function NotificationsCenterView() {
     return n.targetDirect;
   };
 
-  if (sessionStatus === "loading" || (loading && !data)) {
-    return (
-      <LearningCenterShell unreadNotifications={0}>
-        <main className="container-page flex-1 space-y-6 py-8">
-          <LoadingRegion label={d.common.loading}>
-            <Skeleton className="h-8 w-48" />
-            <Skeleton className="mt-4 h-80 rounded-2xl" />
-          </LoadingRegion>
-        </main>
-      </LearningCenterShell>
-    );
-  }
-
-  if (error) {
-    return (
-      <LearningCenterShell unreadNotifications={0}>
-        <main className="container-page flex-1 py-10">
-          <ErrorState
-            title={n.title}
-            message={d.common.loadError}
-            onRetry={load}
-            retryLabel={d.common.retry}
-          />
-        </main>
-      </LearningCenterShell>
-    );
-  }
-
   const selectedMeta = selected ? kindMeta(selected.kind) : null;
 
   return (
     <LearningCenterShell unreadNotifications={counts.totalUnread}>
-      <main id="main-content" className="flex-1">
+      <main aria-busy={loading} id="main-content" className="flex-1">
         <div className="container-page space-y-6 py-7 sm:py-8">
           {/* Header */}
           <header className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
@@ -290,17 +211,17 @@ export function NotificationsCenterView() {
               <p className="text-sm text-muted-foreground">{n.description}</p>
             </div>
             {counts.totalUnread > 0 ? (
-              <Button
+              <ButtonLoading
                 type="button"
                 size="sm"
                 variant="outline"
-                disabled={markingAll}
+                loading={markingAll} preserveWidth
                 onClick={handleMarkAllRead}
                 className="w-fit shrink-0"
               >
                 <CheckCheck aria-hidden="true" className="size-4" />
                 {n.markAllRead}
-              </Button>
+              </ButtonLoading>
             ) : null}
           </header>
 
@@ -369,7 +290,12 @@ export function NotificationsCenterView() {
           </div>
 
           {/* Notification List */}
-          {items.length === 0 ? (
+          <InlineLoading active={isRefreshing} />
+          {sessionStatus !== "authenticated" || (loading && !data) ? (
+            <SectionLoading variant="list" />
+          ) : error ? (
+            <ErrorState title={n.title} message={getLocalizedApiError(error, t)} onRetry={reload} />
+          ) : loading && items.length === 0 ? null : items.length === 0 ? (
             <Card className="rounded-2xl">
               <CardContent className="flex flex-col items-center gap-3 py-16 text-center">
                 <span className="flex size-12 items-center justify-center rounded-2xl bg-accent text-primary">
@@ -474,11 +400,11 @@ export function NotificationsCenterView() {
 
                       <div className="flex shrink-0 items-center justify-end gap-2 pl-12 sm:pl-0">
                         {isUnread ? (
-                          <Button
+                          <ButtonLoading
                             type="button"
                             size="sm"
                             variant="ghost"
-                            disabled={busyId === item.id}
+                            loading={isBusy(item.id)} preserveWidth
                             onClick={(e) => {
                               e.stopPropagation();
                               void handleMarkRead(item.id);
@@ -487,7 +413,7 @@ export function NotificationsCenterView() {
                           >
                             <Check aria-hidden="true" className="size-3.5" />
                             <span>{n.markRead}</span>
-                          </Button>
+                          </ButtonLoading>
                         ) : null}
                         {item.actionUrl ? (
                           <span className="inline-flex items-center gap-1 rounded-lg border border-border bg-background px-2.5 py-1.5 text-xs font-medium text-foreground transition-colors group-hover:border-primary/40 group-hover:text-primary">
@@ -507,6 +433,7 @@ export function NotificationsCenterView() {
           )}
 
           <PaginationBar
+            disabled={loading}
             page={pagination.page}
             totalPages={pagination.totalPages}
             total={pagination.total}

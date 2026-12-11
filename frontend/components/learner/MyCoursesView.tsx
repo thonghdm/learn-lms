@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useSession } from 'next-auth/react';
@@ -12,7 +12,10 @@ import { ErrorState } from '@/components/ui/error-state';
 import { Input } from '@/components/ui/input';
 import { PaginationBar } from '@/components/ui/pagination-bar';
 import { Progress } from '@/components/ui/progress';
-import { LoadingRegion, Skeleton } from '@/components/ui/skeleton';
+import { CardSkeleton, InlineLoading } from '@/components/ui/loading';
+import { useAsyncResource } from '@/hooks/useAsyncResource';
+import { useDebouncedValue } from '@/hooks/useDebouncedValue';
+import { getLocalizedApiError } from '@/lib/api-error';
 import { CourseCover } from '@/components/courses/course-cover';
 import { fetchLearnerMyCourses } from '@/lib/api';
 import { stripHtmlToText } from '@/lib/html-text';
@@ -21,7 +24,6 @@ import { cn } from '@/lib/utils';
 import type {
   LearnerDashboardStatus,
   LearnerMyCourseItem,
-  LearnerMyCoursesResponse,
   LearnerMyProgramItem,
 } from '@/types/learner-dashboard';
 import { LearningCenterShell } from './LearningCenterShell';
@@ -40,48 +42,27 @@ export function MyCoursesView() {
   const [kind, setKind] = useState<Kind>('course');
   const [filter, setFilter] = useState<Filter>('ALL');
   const [query, setQuery] = useState('');
-  const [debouncedQuery, setDebouncedQuery] = useState('');
+  const debouncedQuery = useDebouncedValue(query.trim(), 220);
   const [viewMode, setViewMode] = useState<ViewMode>('grid');
   const [pageSize, setPageSize] = useState(12);
   const [page, setPage] = useState(1);
 
-  const [data, setData] = useState<LearnerMyCoursesResponse | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(false);
 
   useEffect(() => {
     if (sessionStatus === 'unauthenticated') router.replace('/auth/signin');
   }, [router, sessionStatus]);
 
-  useEffect(() => {
-    const timer = window.setTimeout(() => setDebouncedQuery(query.trim()), 220);
-    return () => window.clearTimeout(timer);
-  }, [query]);
-
-  const load = useCallback(async () => {
-    setLoading(true);
-    setError(false);
-    try {
-      const response = await fetchLearnerMyCourses({
-        kind,
-        status: filter,
-        q: debouncedQuery || undefined,
-        page,
-        pageSize,
-      });
-      setData(response);
-    } catch {
-      setError(true);
-    } finally {
-      setLoading(false);
-    }
-  }, [kind, filter, debouncedQuery, page, pageSize]);
-
-  useEffect(() => {
-    if (sessionStatus !== 'authenticated') return;
-    const timer = window.setTimeout(() => void load(), 0);
-    return () => window.clearTimeout(timer);
-  }, [load, sessionStatus]);
+  const { data, error, loading, isRefreshing, reload } = useAsyncResource(
+    (signal) => fetchLearnerMyCourses({
+      kind,
+      status: filter,
+      q: debouncedQuery || undefined,
+      page,
+      pageSize,
+    }, signal),
+    [kind, filter, debouncedQuery, page, pageSize],
+    { enabled: sessionStatus === 'authenticated', keepPreviousData: true },
+  );
 
   const items = data?.items ?? [];
   const pagination = data?.pagination ?? { page: 1, pageSize, total: 0, totalPages: 1 };
@@ -94,33 +75,6 @@ export function MyCoursesView() {
     programsTotal: 0,
   };
 
-  if (sessionStatus === 'loading' || (loading && !data)) {
-    return (
-      <LearningCenterShell unreadNotifications={0}>
-        <main className='container-page flex-1 space-y-6 py-8'>
-          <LoadingRegion label={d.common.loading}>
-            <Skeleton className='h-8 w-56' />
-            <div className='mt-5 grid gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4'>
-              {Array.from({ length: 8 }).map((_, i) => (
-                <Skeleton key={i} className='h-72 rounded-2xl' />
-              ))}
-            </div>
-          </LoadingRegion>
-        </main>
-      </LearningCenterShell>
-    );
-  }
-
-  if (error) {
-    return (
-      <LearningCenterShell unreadNotifications={0}>
-        <main className='container-page flex-1 py-10'>
-          <ErrorState title={d.nav.courses} message={d.common.loadError} onRetry={load} retryLabel={d.common.retry} />
-        </main>
-      </LearningCenterShell>
-    );
-  }
-
   const tabs: { value: Filter; label: string; count: number }[] = [
     { value: 'ALL', label: d.courseHistory.all, count: counts.ALL },
     { value: 'IN_PROGRESS', label: d.courseHistory.inProgress, count: counts.IN_PROGRESS },
@@ -130,7 +84,7 @@ export function MyCoursesView() {
 
   return (
     <LearningCenterShell unreadNotifications={0}>
-      <main id='main-content' className='flex-1'>
+      <main aria-busy={loading} id='main-content' className='flex-1'>
         <div className='container-page space-y-5 py-7 sm:py-8'>
           <header className='space-y-1'>
             <h1 className='text-2xl font-bold tracking-tight text-foreground'>{d.nav.courses}</h1>
@@ -248,7 +202,12 @@ export function MyCoursesView() {
           </div>
 
           {/* Content Grid / List (BE Paginated) */}
-          {items.length === 0 ? (
+          <InlineLoading active={isRefreshing} />
+          {sessionStatus !== 'authenticated' || (loading && !data) ? (
+            <CardSkeleton count={8} columns={4} />
+          ) : error ? (
+            <ErrorState title={d.nav.courses} message={getLocalizedApiError(error, t, { fallback: d.common.loadError })} onRetry={reload} retryLabel={d.common.retry} />
+          ) : loading && items.length === 0 ? null : items.length === 0 ? (
             <Card className='rounded-2xl'>
               <CardContent className='flex flex-col items-center gap-3 py-16 text-center'>
                 <span className='flex size-12 items-center justify-center rounded-2xl bg-accent text-primary'>
@@ -286,6 +245,7 @@ export function MyCoursesView() {
           )}
 
           <PaginationBar
+            disabled={loading}
             page={pagination.page}
             totalPages={pagination.totalPages}
             total={pagination.total}

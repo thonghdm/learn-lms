@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useSession } from 'next-auth/react';
 import {
@@ -20,7 +20,10 @@ import { ErrorState } from '@/components/ui/error-state';
 import { Input } from '@/components/ui/input';
 import { PaginationBar } from '@/components/ui/pagination-bar';
 import { SelectField } from '@/components/ui/select-field';
-import { LoadingRegion, Skeleton } from '@/components/ui/skeleton';
+import { CardSkeleton, InlineLoading } from '@/components/ui/loading';
+import { useAsyncResource } from '@/hooks/useAsyncResource';
+import { useDebouncedValue } from '@/hooks/useDebouncedValue';
+import { getLocalizedApiError } from '@/lib/api-error';
 import { CourseCover } from '@/components/courses/course-cover';
 import { MainNav } from '@/components/layout/main-nav';
 import { Footer } from '@/components/layout/footer';
@@ -30,7 +33,6 @@ import { fetchLearnerCatalog } from '@/lib/api';
 import { stripHtmlToText } from '@/lib/html-text';
 import { useLocale } from '@/lib/i18n/use-locale';
 import { cn } from '@/lib/utils';
-import type { LearnerCatalogResponse } from '@/types/learner-dashboard';
 
 type TypeFilter = 'all' | 'program' | 'course';
 type EnrollmentFilter = 'all' | 'available' | 'enrolled';
@@ -43,12 +45,9 @@ export function RegistrationCenterView() {
   const d = t.learningCenter;
   const c = d.catalog;
 
-  const [data, setData] = useState<LearnerCatalogResponse | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(false);
-
   const [query, setQuery] = useState('');
-  const [debouncedQuery, setDebouncedQuery] = useState('');
+  const delayedQuery = useDebouncedValue(query.trim(), 220);
+  const debouncedQuery = query.trim() ? delayedQuery : '';
   const [typeFilter, setTypeFilter] = useState<TypeFilter>('all');
   const [enrollmentFilter, setEnrollmentFilter] = useState<EnrollmentFilter>('all');
   const [sortBy, setSortBy] = useState<SortKey>('display_order');
@@ -56,38 +55,18 @@ export function RegistrationCenterView() {
   const [pageSize, setPageSize] = useState<number>(12);
   const [page, setPage] = useState(1);
 
-  useEffect(() => {
-    const timer = window.setTimeout(() => {
-      setDebouncedQuery(query.trim());
-    }, 220);
-    return () => window.clearTimeout(timer);
-  }, [query]);
-
-  const loadCatalog = useCallback(async () => {
-    setLoading(true);
-    setError(false);
-    try {
-      const response = await fetchLearnerCatalog({
-        type: typeFilter,
-        enrollment: sessionStatus === 'authenticated' ? enrollmentFilter : 'all',
-        q: debouncedQuery || undefined,
-        sort: sortBy,
-        page,
-        pageSize,
-      });
-      setData(response);
-    } catch {
-      setError(true);
-    } finally {
-      setLoading(false);
-    }
-  }, [typeFilter, enrollmentFilter, sessionStatus, debouncedQuery, sortBy, page, pageSize]);
-
-  useEffect(() => {
-    if (sessionStatus === 'loading') return;
-    const timer = window.setTimeout(() => void loadCatalog(), 0);
-    return () => window.clearTimeout(timer);
-  }, [loadCatalog, sessionStatus]);
+  const { data, error, loading, isRefreshing, reload } = useAsyncResource(
+    (signal) => fetchLearnerCatalog({
+      type: typeFilter,
+      enrollment: sessionStatus === 'authenticated' ? enrollmentFilter : 'all',
+      sort: sortBy,
+      q: debouncedQuery || undefined,
+      page,
+      pageSize,
+    }, signal),
+    [typeFilter, enrollmentFilter, sessionStatus, sortBy, debouncedQuery, page, pageSize],
+    { enabled: sessionStatus !== 'loading', keepPreviousData: true },
+  );
 
   const items = data?.items ?? [];
   const pagination = data?.pagination ?? { page: 1, pageSize, total: 0, totalPages: 1 };
@@ -111,7 +90,6 @@ export function RegistrationCenterView() {
 
   const resetFilters = () => {
     setQuery('');
-    setDebouncedQuery('');
     setTypeFilter('all');
     setEnrollmentFilter('all');
     setPage(1);
@@ -121,7 +99,7 @@ export function RegistrationCenterView() {
     Boolean(debouncedQuery) || typeFilter !== 'all' || enrollmentFilter !== 'all';
 
   const content = (
-    <main id='main-content' className='flex-1'>
+    <main aria-busy={loading} id='main-content' className='flex-1'>
       <div className='container-page space-y-6 py-7 sm:py-8'>
         {/* Header */}
         <header className='space-y-1'>
@@ -248,15 +226,12 @@ export function RegistrationCenterView() {
         </div>
 
         {/* Body */}
-        {loading && !data ? (
-          <LoadingRegion label={d.common.loading} className='grid gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4'>
-            {Array.from({ length: 8 }).map((_, i) => (
-              <Skeleton key={i} className='h-72 rounded-2xl' />
-            ))}
-          </LoadingRegion>
+        <InlineLoading active={isRefreshing} />
+        {sessionStatus === 'loading' || (loading && !data) ? (
+          <CardSkeleton count={8} columns={4} />
         ) : error ? (
-          <ErrorState title={c.title} message={c.loadError} onRetry={loadCatalog} retryLabel={d.common.retry} />
-        ) : items.length === 0 ? (
+          <ErrorState title={c.title} message={getLocalizedApiError(error, t, { fallback: c.loadError })} onRetry={reload} retryLabel={d.common.retry} />
+        ) : loading && items.length === 0 ? null : items.length === 0 ? (
           <EmptyState
             icon={SearchX}
             title={hasActiveFilters ? c.emptyFiltered : c.empty}
@@ -486,6 +461,7 @@ export function RegistrationCenterView() {
         {/* Footer Pagination Bar (Shared PaginationBar, Backend-driven) */}
         {!error && pagination.total > 0 ? (
           <PaginationBar
+            disabled={loading}
             page={pagination.page}
             totalPages={pagination.totalPages}
             total={pagination.total}
