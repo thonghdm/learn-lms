@@ -1,10 +1,84 @@
-import { Injectable } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  ForbiddenException,
+  Injectable,
+} from '@nestjs/common';
+import * as bcrypt from 'bcrypt';
 import { PrismaService } from '../prisma/prisma.service';
+import { erasePersonalityAccount } from '../personality/personality-erasure';
+import { ChangePasswordDto } from './dto/change-password.dto';
+import { UpdateProfileDto } from './dto/update-profile.dto';
 import { UpdateUserDto } from './dto/update-user.dto';
+
+const profileFields = {
+  id: true,
+  username: true,
+  email: true,
+  firstName: true,
+  lastName: true,
+  role: true,
+  employeeCode: true,
+  active: true,
+  createdAt: true,
+  phone: true,
+  mbtiType: true,
+  orgUnit: { select: { nameI18n: true } },
+} as const;
 
 @Injectable()
 export class UsersService {
   constructor(private prisma: PrismaService) {}
+
+  getProfile(id: string) {
+    return this.prisma.user.findUniqueOrThrow({
+      where: { id },
+      select: profileFields,
+    });
+  }
+
+  async updateProfile(id: string, dto: UpdateProfileDto) {
+    if (dto.mbtiType != null) {
+      const settings = await this.prisma.siteSettings.findUnique({
+        where: { id: 'default' },
+        select: { mbtiEnabled: true },
+      });
+      if (settings?.mbtiEnabled === false) throw new ForbiddenException();
+    }
+    return this.prisma.user.update({
+      where: { id },
+      data: {
+        firstName: dto.firstName?.trim(),
+        lastName: dto.lastName?.trim(),
+        phone: dto.phone === undefined ? undefined : dto.phone?.trim() || null,
+        mbtiType: dto.mbtiType ?? undefined,
+      },
+      select: profileFields,
+    });
+  }
+
+  async changePassword(id: string, dto: ChangePasswordDto) {
+    if (Buffer.byteLength(dto.newPassword, 'utf8') > 72) {
+      throw new BadRequestException({ code: 'PASSWORD_TOO_LONG' });
+    }
+    const user = await this.prisma.user.findUniqueOrThrow({
+      where: { id },
+      select: { password: true },
+    });
+    if (!(await bcrypt.compare(dto.currentPassword, user.password))) {
+      throw new BadRequestException({ code: 'INCORRECT_CURRENT_PASSWORD' });
+    }
+    if (await bcrypt.compare(dto.newPassword, user.password)) {
+      throw new BadRequestException({ code: 'PASSWORD_UNCHANGED' });
+    }
+    const password = await bcrypt.hash(dto.newPassword, 10);
+    const result = await this.prisma.user.updateMany({
+      where: { id, active: true, password: user.password },
+      data: { password },
+    });
+    if (!result.count) throw new ConflictException();
+    return { success: true };
+  }
 
   async findAll() {
     return this.prisma.user.findMany({
@@ -49,8 +123,9 @@ export class UsersService {
   }
 
   async remove(id: string) {
-    return this.prisma.user.delete({
-      where: { id },
+    return this.prisma.$transaction(async (tx) => {
+      await erasePersonalityAccount(tx, id);
+      return tx.user.delete({ where: { id } });
     });
   }
 }

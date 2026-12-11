@@ -21,6 +21,7 @@ import { HomeworkModule } from './homework/homework.module';
 import { LearnerModule } from './learner/learner.module';
 import { NotificationRealtimeModule } from './learner/notification-realtime.service';
 import { TeamCenterModule } from './team-center/team-center.module';
+import { PersonalityModule } from './personality/personality.module';
 
 @Module({
   imports: [
@@ -43,6 +44,7 @@ import { TeamCenterModule } from './team-center/team-center.module';
     AiModule,
     MediaStorageModule,
     TeamCenterModule,
+    PersonalityModule,
   ],
   controllers: [AppController],
   providers: [

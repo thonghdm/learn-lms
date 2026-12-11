@@ -1,42 +1,43 @@
-'use client';
+"use client";
 
-import { useSession } from 'next-auth/react';
-import { useCallback, useEffect, useState } from 'react';
-import { redirect } from 'next/navigation';
-import Link from 'next/link';
-import { toast } from 'sonner';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
-import { Progress } from '@/components/ui/progress';
-import { Separator } from '@/components/ui/separator';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { EmptyState } from '@/components/ui/empty-state';
-import { ErrorState } from '@/components/ui/error-state';
-import { LoadingRegion, Skeleton } from '@/components/ui/skeleton';
-import { stripHtmlToText } from '@/lib/html-text';
+import { useSession } from "next-auth/react";
+import { useCallback, useEffect, useState } from "react";
+import { redirect } from "next/navigation";
+import Link from "next/link";
+import { toast } from "sonner";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Progress } from "@/components/ui/progress";
+import { Separator } from "@/components/ui/separator";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { EmptyState } from "@/components/ui/empty-state";
+import { ErrorState } from "@/components/ui/error-state";
+import { LoadingRegion, Skeleton } from "@/components/ui/skeleton";
+import { stripHtmlToText } from "@/lib/html-text";
 import {
   Bell,
-  Mail,
   BookOpen,
-  Edit3,
-  Save,
   Volume2,
-  X,
   Trophy,
   Calendar,
   CheckCircle,
   ShieldCheck,
   type LucideIcon,
-} from 'lucide-react';
-import { MainNav } from '@/components/layout/main-nav';
-import { Footer } from '@/components/layout/footer';
-import { useNotificationRealtime } from '@/components/learner/NotificationRealtimeProvider';
-import { useLocale } from '@/lib/i18n/use-locale';
-import { cn } from '@/lib/utils';
-import api, { fetchEnrollments } from '@/lib/api';
+} from "lucide-react";
+import { MainNav } from "@/components/layout/main-nav";
+import { Footer } from "@/components/layout/footer";
+import { useNotificationRealtime } from "@/components/learner/NotificationRealtimeProvider";
+import { useLocale } from "@/lib/i18n/use-locale";
+import { cn } from "@/lib/utils";
+import api, { fetchEnrollments } from "@/lib/api";
+import { useSiteSettings } from "@/lib/site-settings-context";
+import {
+  ProfileAccount,
+  ProfileSecurity,
+  type Profile,
+} from "./profile-account";
+import { ProfilePersonality } from "./profile-personality";
 
 interface Course {
   id: string;
@@ -65,15 +66,11 @@ interface Enrollment {
   createdAt: string;
 }
 
-interface ProfileName {
-  username: string;
-  firstName: string | null;
-  lastName: string | null;
-}
-
 export default function ProfilePage() {
   const { data: session, status, update } = useSession();
-  const { t } = useLocale();
+  const { t, intlTag } = useLocale();
+  const s = t.profilePage;
+  const { settings, loaded: settingsLoaded } = useSiteSettings();
   const { prefs, updatePrefs, playTestSound } = useNotificationRealtime();
   const n = t.learningCenter.notifications;
   const p = t.profileSettings;
@@ -81,33 +78,27 @@ export default function ProfilePage() {
   const [enrollments, setEnrollments] = useState<Enrollment[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
-  const [isEditing, setIsEditing] = useState(false);
-  const [profile, setProfile] = useState<ProfileName | null>(null);
-  const [editData, setEditData] = useState({ firstName: '', lastName: '' });
-  const [saving, setSaving] = useState(false);
+  const [profile, setProfile] = useState<Profile | null>(null);
+  const [profileFailed, setProfileFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
-    if (status === 'unauthenticated') {
-      redirect('/auth/signin');
+    if (status === "unauthenticated") {
+      redirect("/auth/signin");
     }
   }, [status]);
 
-  const beginEditing = async () => {
-    if (!token || saving) return;
-    setSaving(true);
-    try {
-      const { data } = await api.get<ProfileName>('/users/profile', {
-        headers: { Authorization: `Bearer ${token}` },
+  useEffect(() => {
+    if (!token) return;
+    const controller = new AbortController();
+    api
+      .get<Profile>("/users/profile", { signal: controller.signal })
+      .then(({ data }) => setProfile(data))
+      .catch(() => {
+        if (!controller.signal.aborted) setProfileFailed(true);
       });
-      setProfile(data);
-      setEditData({ firstName: data.firstName ?? '', lastName: data.lastName ?? '' });
-      setIsEditing(true);
-    } catch {
-      toast.error(p.loadFailed);
-    } finally {
-      setSaving(false);
-    }
-  };
+    return () => controller.abort();
+  }, [token, attempt]);
 
   const loadEnrollments = useCallback(async () => {
     if (!session?.accessToken) {
@@ -126,33 +117,18 @@ export default function ProfilePage() {
   }, [session?.accessToken, p.coursesLoadFailed]);
 
   useEffect(() => {
-    if (status === 'authenticated') loadEnrollments();
+    if (status === "authenticated") loadEnrollments();
   }, [status, loadEnrollments]);
 
-  const handleSave = async () => {
-    if (!token || saving) return;
-    setSaving(true);
-    try {
-      const { data } = await api.put<ProfileName>('/users/profile', editData, {
-        headers: { Authorization: `Bearer ${token}` },
-      });
-      setProfile(data);
-      setIsEditing(false);
-      toast.success(p.saved);
-      await update({}).catch(() => null);
-    } catch {
-      toast.error(p.saveFailed);
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  if (status === 'loading' || !session) {
+  if (status === "loading" || !session) {
     return (
       <div className="flex min-h-screen flex-col bg-background">
         <MainNav />
         <main id="main-content" className="flex-1">
-          <LoadingRegion label="Loading your profile" className="container-page max-w-4xl space-y-8 py-10 sm:py-12">
+          <LoadingRegion
+            label={s.loading}
+            className="container-page max-w-6xl space-y-8 py-10 sm:py-12"
+          >
             <div className="flex items-center gap-4">
               <Skeleton className="size-16 rounded-full sm:size-20" />
               <div className="flex-1 space-y-2">
@@ -173,21 +149,41 @@ export default function ProfilePage() {
     );
   }
 
-  const completedCourses = (enrollments || []).filter(e => e.progress >= 100).length;
-  const totalLessons = (enrollments || []).reduce((acc, e) => acc + (e.course.lessons?.length || 0), 0);
-  const completedLessons = enrollments.reduce((sum, enrollment) => sum + enrollment.completedLessonCount, 0);
+  const completedCourses = (enrollments || []).filter(
+    (e) => e.progress >= 100,
+  ).length;
+  const totalLessons = (enrollments || []).reduce(
+    (acc, e) => acc + (e.course.lessons?.length || 0),
+    0,
+  );
+  const completedLessons = enrollments.reduce(
+    (sum, enrollment) => sum + enrollment.completedLessonCount,
+    0,
+  );
   const displayName = profile
-    ? [profile.firstName, profile.lastName].filter(Boolean).join(' ') || profile.username
+    ? [profile.firstName, profile.lastName].filter(Boolean).join(" ") ||
+      profile.username
     : session.user.name;
-  const memberSince = new Date(session.user.email ? '2024-01-01' : Date.now()).toLocaleDateString('en-US', {
-    year: 'numeric',
-    month: 'long',
-  });
+  const memberSince =
+    profile?.createdAt &&
+    new Intl.DateTimeFormat(intlTag, {
+      year: "numeric",
+      month: "long",
+    }).format(new Date(profile.createdAt));
+  const role =
+    session.user.role === "admin"
+      ? s.admin
+      : session.user.role === "instructor"
+        ? s.instructor
+        : s.student;
+  const authorName = (author: Course["author"]) =>
+    [author.firstName, author.lastName].filter(Boolean).join(" ") ||
+    author.username;
 
-  const initials = (displayName || session.user.email || 'U')
+  const initials = (displayName || session.user.email || "U")
     .split(/\s+/)
     .map((part) => part[0])
-    .join('')
+    .join("")
     .slice(0, 2)
     .toUpperCase();
 
@@ -195,18 +191,18 @@ export default function ProfilePage() {
     <EmptyState
       size="sm"
       icon={BookOpen}
-      title="No courses yet"
-      description="Enroll in a course and your progress will be tracked here."
+      title={s.emptyCourses}
+      description={s.emptyCoursesHint}
       action={
         <Button asChild size="sm">
-          <Link href="/courses">Browse courses</Link>
+          <Link href="/courses">{s.browseCourses}</Link>
         </Button>
       }
     />
   );
 
   const listSkeleton = (
-    <LoadingRegion label="Loading your courses" className="space-y-3">
+    <LoadingRegion label={s.loadingCourses} className="space-y-3">
       {Array.from({ length: 3 }).map((_, i) => (
         <Skeleton key={i} className="h-20 w-full" />
       ))}
@@ -214,51 +210,170 @@ export default function ProfilePage() {
   );
 
   const loadErrorState = loadError ? (
-    <ErrorState title={p.coursesLoadFailed} message={t.learningCenter.common.loadError} onRetry={loadEnrollments} retryLabel={t.learningCenter.common.retry} />
+    <ErrorState
+      title={p.coursesLoadFailed}
+      message={t.learningCenter.common.loadError}
+      onRetry={loadEnrollments}
+      retryLabel={t.learningCenter.common.retry}
+    />
   ) : null;
 
   return (
     <div className="flex min-h-screen flex-col bg-background">
       <MainNav />
       <main id="main-content" className="flex-1">
-        <div className="container-page max-w-4xl py-10 sm:py-12">
-          <header className="mb-8 flex flex-col gap-4 sm:flex-row sm:items-center">
-            <span
-              aria-hidden="true"
-              className="flex size-16 shrink-0 items-center justify-center rounded-full bg-accent text-xl font-semibold text-accent-foreground sm:size-20 sm:text-2xl"
-            >
-              {initials}
-            </span>
-            <div className="min-w-0 space-y-2">
-              <h1 className="page-title truncate">{displayName || p.title}</h1>
-              <p className="flex items-center gap-2 text-sm text-muted-foreground">
-                <Mail aria-hidden="true" className="size-4 shrink-0" />
-                <span className="truncate">{session.user.email}</span>
-              </p>
-              <div className="flex flex-wrap items-center gap-2">
-                <Badge variant="secondary">
-                  <Calendar aria-hidden="true" />
-                  Member since {memberSince}
-                </Badge>
-                <Badge variant="outline" className="capitalize">
-                  <ShieldCheck aria-hidden="true" />
-                  {session.user.role}
-                </Badge>
+        <div className="container-page max-w-6xl py-10 sm:py-12">
+          <header className="mb-7 overflow-hidden rounded-2xl border bg-card">
+            <div className="h-1.5 bg-primary" aria-hidden="true" />
+            <div className="flex flex-col gap-5 p-5 sm:flex-row sm:items-center sm:p-8">
+              <span
+                aria-hidden="true"
+                className="grid size-16 shrink-0 place-items-center rounded-2xl bg-primary/10 text-2xl font-semibold text-primary sm:size-20"
+              >
+                {initials}
+              </span>
+              <div className="min-w-0 space-y-2">
+                <p className="text-sm font-medium text-muted-foreground">
+                  {p.title}
+                </p>
+                <h1 className="break-words text-2xl font-bold tracking-tight sm:text-3xl">
+                  {displayName || p.title}
+                </h1>
+                <p className="text-sm text-muted-foreground">{s.subtitle}</p>
+                <div className="flex flex-wrap items-center gap-2 pt-1">
+                  <Badge variant="secondary">
+                    <ShieldCheck aria-hidden="true" />
+                    {role}
+                  </Badge>
+                  {memberSince && (
+                    <Badge variant="outline">
+                      <Calendar aria-hidden="true" />
+                      {s.memberSince} {memberSince}
+                    </Badge>
+                  )}
+                </div>
               </div>
             </div>
           </header>
 
-          <Tabs defaultValue="overview" className="space-y-6">
-            <TabsList className="grid w-full grid-cols-3 sm:w-fit">
-              <TabsTrigger value="overview">Overview</TabsTrigger>
-              <TabsTrigger value="courses">My courses</TabsTrigger>
-              <TabsTrigger value="settings">Settings</TabsTrigger>
+          <Tabs defaultValue="settings" className="space-y-6">
+            <TabsList className="grid h-auto w-full grid-cols-3 sm:w-fit">
+              <TabsTrigger
+                className="min-h-9 whitespace-normal"
+                value="settings"
+              >
+                {s.settings}
+              </TabsTrigger>
+              <TabsTrigger
+                className="min-h-9 whitespace-normal"
+                value="overview"
+              >
+                {s.overview}
+              </TabsTrigger>
+              <TabsTrigger
+                className="min-h-9 whitespace-normal"
+                value="courses"
+              >
+                {s.courses}
+              </TabsTrigger>
             </TabsList>
 
+            <TabsContent value="settings">
+              <h2 className="sr-only">{s.settings}</h2>
+              <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
+                <div className="space-y-6">
+                  {profile ? (
+                    <ProfileAccount
+                      key={profile.id}
+                      profile={profile}
+                      onSaved={(data) => {
+                        setProfile(data);
+                        void update({}).catch(() => null);
+                      }}
+                    />
+                  ) : profileFailed || !token ? (
+                    <ErrorState
+                      title={p.loadFailed}
+                      message={t.learningCenter.common.loadError}
+                      onRetry={() => {
+                        setProfileFailed(false);
+                        setAttempt((value) => value + 1);
+                      }}
+                      retryLabel={t.learningCenter.common.retry}
+                    />
+                  ) : (
+                    <LoadingRegion label={s.loading}>
+                      <Skeleton className="h-80 w-full" />
+                    </LoadingRegion>
+                  )}
+                  <ProfileSecurity />
+                </div>
+                <div className="space-y-6">
+                  {profile && <ProfilePersonality legacy={settingsLoaded && settings.mbtiEnabled ? profile.mbtiType : null} />}
+                  <Card>
+                    <CardHeader>
+                      <CardTitle className="flex items-center gap-2">
+                        <Bell
+                          aria-hidden="true"
+                          className="size-5 text-primary"
+                        />
+                        {n.prefsTitle}
+                      </CardTitle>
+                      <p className="text-sm text-muted-foreground">
+                        {n.prefsDescription}
+                      </p>
+                    </CardHeader>
+                    <CardContent className="space-y-4">
+                      <NotificationToggleRow
+                        title={n.prefRealtime}
+                        description={n.prefRealtimeHint}
+                        checked={prefs.realtimeEnabled}
+                        onChange={(checked) =>
+                          updatePrefs({ realtimeEnabled: checked })
+                        }
+                      />
+                      <Separator />
+                      <NotificationToggleRow
+                        title={n.prefSound}
+                        description={n.prefSoundHint}
+                        checked={prefs.soundEnabled}
+                        onChange={(checked) =>
+                          updatePrefs({ soundEnabled: checked })
+                        }
+                        extra={
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            onClick={playTestSound}
+                            className="h-8 gap-1.5 text-xs"
+                          >
+                            <Volume2 aria-hidden="true" className="size-3.5" />
+                            {n.testSound}
+                          </Button>
+                        }
+                      />
+                      <Separator />
+                      <NotificationToggleRow
+                        title={n.prefToast}
+                        description={n.prefToastHint}
+                        checked={prefs.toastEnabled}
+                        onChange={(checked) =>
+                          updatePrefs({ toastEnabled: checked })
+                        }
+                      />
+                    </CardContent>
+                  </Card>
+                </div>
+              </div>
+            </TabsContent>
             <TabsContent value="overview" className="space-y-6">
-              <h2 className="sr-only">Overview</h2>
+              <h2 className="sr-only">{s.overview}</h2>
               {loading ? (
-                <LoadingRegion label="Loading your stats" className="grid gap-4 sm:grid-cols-3">
+                <LoadingRegion
+                  label={s.loadingStats}
+                  className="grid gap-4 sm:grid-cols-3"
+                >
                   {Array.from({ length: 3 }).map((_, i) => (
                     <Skeleton key={i} className="h-28" />
                   ))}
@@ -268,35 +383,60 @@ export default function ProfilePage() {
               ) : (
                 <>
                   <dl className="grid gap-4 sm:grid-cols-3">
-                    <ProfileStat icon={BookOpen} label="Enrolled courses" value={(enrollments || []).length} hint="Active learning paths" />
-                    <ProfileStat icon={Trophy} label="Completed courses" value={completedCourses} hint="Certificates earned" />
-                    <ProfileStat icon={CheckCircle} label={p.completedLessons} value={completedLessons} hint={p.totalLessons(totalLessons)} />
+                    <ProfileStat
+                      icon={BookOpen}
+                      label={s.enrolled}
+                      value={(enrollments || []).length}
+                    />
+                    <ProfileStat
+                      icon={Trophy}
+                      label={s.completed}
+                      value={completedCourses}
+                    />
+                    <ProfileStat
+                      icon={CheckCircle}
+                      label={p.completedLessons}
+                      value={completedLessons}
+                      hint={p.totalLessons(totalLessons)}
+                    />
                   </dl>
 
                   <Card>
                     <CardHeader>
-                      <CardTitle>Recent courses</CardTitle>
+                      <CardTitle>{s.recent}</CardTitle>
                     </CardHeader>
                     <CardContent>
                       {(enrollments || []).length > 0 ? (
                         <ul className="divide-y">
                           {(enrollments || []).slice(0, 3).map((enrollment) => (
-                            <li key={enrollment.id} className="flex items-center justify-between gap-4 py-3 first:pt-0 last:pb-0">
+                            <li
+                              key={enrollment.id}
+                              className="flex items-center justify-between gap-4 py-3 first:pt-0 last:pb-0"
+                            >
                               <div className="flex min-w-0 items-center gap-3">
                                 <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-accent text-accent-foreground">
-                                  <BookOpen aria-hidden="true" className="size-5" />
+                                  <BookOpen
+                                    aria-hidden="true"
+                                    className="size-5"
+                                  />
                                 </span>
                                 <div className="min-w-0">
-                                  <p className="truncate font-medium">{enrollment.course.title}</p>
+                                  <p className="truncate font-medium">
+                                    {enrollment.course.title}
+                                  </p>
                                   <p className="truncate text-sm text-muted-foreground">
-                                    by {enrollment.course.author.firstName} {enrollment.course.author.lastName}
+                                    {authorName(enrollment.course.author)}
                                   </p>
                                 </div>
                               </div>
                               <div className="shrink-0 text-right">
-                                <p className="text-sm font-medium tabular-nums">{enrollment.progress}% complete</p>
+                                <p className="text-sm font-medium tabular-nums">
+                                  {enrollment.progress}%
+                                </p>
                                 <p className="text-xs text-muted-foreground">
-                                  {enrollment.course.lessons?.length || 0} lessons
+                                  {p.totalLessons(
+                                    enrollment.course.lessons?.length || 0,
+                                  )}
                                 </p>
                               </div>
                             </li>
@@ -312,10 +452,10 @@ export default function ProfilePage() {
             </TabsContent>
 
             <TabsContent value="courses" className="space-y-6">
-              <h2 className="sr-only">My courses</h2>
+              <h2 className="sr-only">{s.courses}</h2>
               <Card>
                 <CardHeader>
-                  <CardTitle>Enrolled courses</CardTitle>
+                  <CardTitle>{s.enrolled}</CardTitle>
                 </CardHeader>
                 <CardContent>
                   {loading ? (
@@ -327,26 +467,39 @@ export default function ProfilePage() {
                       {(enrollments || []).map((enrollment) => {
                         const done = enrollment.progress >= 100;
                         return (
-                          <li key={enrollment.id} className="rounded-lg border p-4">
+                          <li
+                            key={enrollment.id}
+                            className="rounded-lg border p-4"
+                          >
                             <div className="mb-3 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
                               <div className="min-w-0">
-                                <h4 className="text-base font-semibold">{enrollment.course.title}</h4>
+                                <h4 className="text-base font-semibold">
+                                  {enrollment.course.title}
+                                </h4>
                                 <p className="mt-1 line-clamp-2 text-sm text-muted-foreground">
-                                  {stripHtmlToText(enrollment.course.description)}
+                                  {stripHtmlToText(
+                                    enrollment.course.description,
+                                  )}
                                 </p>
                                 <p className="mt-1 text-sm text-muted-foreground">
-                                  by {enrollment.course.author.firstName} {enrollment.course.author.lastName}
+                                  {authorName(enrollment.course.author)}
                                 </p>
                               </div>
-                              <Badge variant={done ? 'success' : 'secondary'}>
-                                {done ? <CheckCircle aria-hidden="true" /> : null}
-                                {done ? 'Completed' : 'In progress'}
+                              <Badge variant={done ? "success" : "secondary"}>
+                                {done ? (
+                                  <CheckCircle aria-hidden="true" />
+                                ) : null}
+                                {done ? s.done : s.inProgress}
                               </Badge>
                             </div>
                             <div className="space-y-2">
                               <div className="flex justify-between text-sm">
-                                <span id={`progress-${enrollment.id}`}>Progress</span>
-                                <span className="tabular-nums">{enrollment.progress}%</span>
+                                <span id={`progress-${enrollment.id}`}>
+                                  {s.progress}
+                                </span>
+                                <span className="tabular-nums">
+                                  {enrollment.progress}%
+                                </span>
                               </div>
                               <Progress
                                 value={enrollment.progress}
@@ -358,12 +511,23 @@ export default function ProfilePage() {
                               />
                               <div className="mt-3 flex items-center justify-between">
                                 <span className="text-sm text-muted-foreground">
-                                  {enrollment.course.lessons?.length || 0} lessons
+                                  {p.totalLessons(
+                                    enrollment.course.lessons?.length || 0,
+                                  )}
                                 </span>
-                                <Button asChild size="sm" variant={done ? 'outline' : 'default'}>
-                                  <Link href={`/courses/${enrollment.course.id}`}>
-                                    {done ? 'Review' : 'Continue'}
-                                    <span className="sr-only"> {enrollment.course.title}</span>
+                                <Button
+                                  asChild
+                                  size="sm"
+                                  variant={done ? "outline" : "default"}
+                                >
+                                  <Link
+                                    href={`/courses/${enrollment.course.id}`}
+                                  >
+                                    {done ? s.review : s.continue}
+                                    <span className="sr-only">
+                                      {" "}
+                                      {enrollment.course.title}
+                                    </span>
                                   </Link>
                                 </Button>
                               </div>
@@ -375,119 +539,6 @@ export default function ProfilePage() {
                   ) : (
                     coursesEmpty
                   )}
-                </CardContent>
-              </Card>
-            </TabsContent>
-
-            <TabsContent value="settings" className="space-y-6">
-              <h2 className="sr-only">Settings</h2>
-              <Card>
-                <CardHeader className="flex flex-row items-center justify-between gap-4 space-y-0">
-                  <CardTitle>{p.account}</CardTitle>
-                  {!isEditing && (
-                    <Button variant="outline" size="sm" onClick={() => void beginEditing()} disabled={saving}>
-                      <Edit3 aria-hidden="true" />
-                      {p.edit}
-                    </Button>
-                  )}
-                </CardHeader>
-                <CardContent>
-                  <form
-                    className="space-y-4"
-                    onSubmit={(event) => {
-                      event.preventDefault();
-                      handleSave();
-                    }}
-                  >
-                    <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-                      {isEditing ? (
-                        <>
-                          <div className="space-y-2">
-                            <Label htmlFor="profile-first-name">{p.firstName}</Label>
-                            <Input id="profile-first-name" autoComplete="given-name" maxLength={200}
-                              value={editData.firstName} disabled={saving}
-                              onChange={(e) => setEditData({ ...editData, firstName: e.target.value })} />
-                          </div>
-                          <div className="space-y-2">
-                            <Label htmlFor="profile-last-name">{p.lastName}</Label>
-                            <Input id="profile-last-name" autoComplete="family-name" maxLength={200}
-                              value={editData.lastName} disabled={saving}
-                              onChange={(e) => setEditData({ ...editData, lastName: e.target.value })} />
-                          </div>
-                        </>
-                      ) : (
-                        <div className="space-y-2">
-                          <p className="text-sm font-medium">{p.name}</p>
-                          <p className="rounded-md bg-muted px-3 py-2 text-sm">{displayName || '—'}</p>
-                        </div>
-                      )}
-                      <div className="space-y-2">
-                        <p className="text-sm font-medium">{p.email}</p>
-                        <p className="break-all rounded-md bg-muted px-3 py-2 text-sm">{session.user.email}</p>
-                      </div>
-                    </div>
-                    <div className="space-y-2">
-                      <p className="text-sm font-medium">{p.role}</p>
-                      <p className="rounded-md bg-muted px-3 py-2 text-sm capitalize">{session.user.role}</p>
-                    </div>
-
-                    {isEditing && (
-                      <div className="flex flex-wrap gap-2 pt-2">
-                        <Button type="submit" size="sm" disabled={saving}>
-                          <Save aria-hidden="true" />
-                          {p.save}
-                        </Button>
-                        <Button type="button" variant="outline" onClick={() => setIsEditing(false)} disabled={saving} size="sm">
-                          <X aria-hidden="true" />
-                          {t.common.admin.cancel}
-                        </Button>
-                      </div>
-                    )}
-                  </form>
-                </CardContent>
-              </Card>
-
-              <Card>
-                <CardHeader>
-                  <CardTitle className="flex items-center gap-2">
-                    <Bell aria-hidden="true" className="size-5 text-primary" />
-                    {n.prefsTitle}
-                  </CardTitle>
-                  <p className="text-sm text-muted-foreground">{n.prefsDescription}</p>
-                </CardHeader>
-                <CardContent className="space-y-4">
-                  <NotificationToggleRow
-                    title={n.prefRealtime}
-                    description={n.prefRealtimeHint}
-                    checked={prefs.realtimeEnabled}
-                    onChange={(checked) => updatePrefs({ realtimeEnabled: checked })}
-                  />
-                  <Separator />
-                  <NotificationToggleRow
-                    title={n.prefSound}
-                    description={n.prefSoundHint}
-                    checked={prefs.soundEnabled}
-                    onChange={(checked) => updatePrefs({ soundEnabled: checked })}
-                    extra={
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant="outline"
-                        onClick={playTestSound}
-                        className="h-8 gap-1.5 text-xs"
-                      >
-                        <Volume2 aria-hidden="true" className="size-3.5" />
-                        {n.testSound}
-                      </Button>
-                    }
-                  />
-                  <Separator />
-                  <NotificationToggleRow
-                    title={n.prefToast}
-                    description={n.prefToastHint}
-                    checked={prefs.toastEnabled}
-                    onChange={(checked) => updatePrefs({ toastEnabled: checked })}
-                  />
                 </CardContent>
               </Card>
             </TabsContent>
@@ -508,7 +559,7 @@ function ProfileStat({
   icon: LucideIcon;
   label: string;
   value: React.ReactNode;
-  hint: string;
+  hint?: string;
 }) {
   return (
     <div className="surface flex flex-col gap-3 p-5">
@@ -517,8 +568,12 @@ function ProfileStat({
         <Icon aria-hidden="true" className="size-4" />
       </dt>
       <dd className="space-y-1">
-        <span className="block text-2xl font-semibold tracking-tight tabular-nums">{value}</span>
-        <span className="block text-xs text-muted-foreground">{hint}</span>
+        <span className="block text-2xl font-semibold tracking-tight tabular-nums">
+          {value}
+        </span>
+        {hint && (
+          <span className="block text-xs text-muted-foreground">{hint}</span>
+        )}
       </dd>
     </div>
   );
@@ -541,7 +596,9 @@ function NotificationToggleRow({
     <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
       <div className="min-w-0 space-y-0.5">
         <h4 className="text-sm font-semibold text-foreground">{title}</h4>
-        <p className="text-xs leading-relaxed text-muted-foreground">{description}</p>
+        <p className="text-xs leading-relaxed text-muted-foreground">
+          {description}
+        </p>
       </div>
       <div className="flex shrink-0 items-center gap-2.5">
         {extra}
@@ -552,15 +609,15 @@ function NotificationToggleRow({
           aria-label={title}
           onClick={() => onChange(!checked)}
           className={cn(
-            'relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full border-2 border-transparent transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
-            checked ? 'bg-primary' : 'bg-muted-foreground/30',
+            "relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full border-2 border-transparent transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+            checked ? "bg-primary" : "bg-muted-foreground/30",
           )}
         >
           <span
             aria-hidden="true"
             className={cn(
-              'pointer-events-none block size-5 rounded-full bg-white shadow-xs transition-transform',
-              checked ? 'translate-x-5' : 'translate-x-0',
+              "pointer-events-none block size-5 rounded-full bg-white shadow-xs transition-transform",
+              checked ? "translate-x-5" : "translate-x-0",
             )}
           />
         </button>

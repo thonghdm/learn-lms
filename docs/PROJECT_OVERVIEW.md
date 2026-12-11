@@ -458,6 +458,11 @@ flowchart TD
 | [FL-26](flows/FL-26-ai.md) | AI tư vấn và sinh nội dung | [S-10](#s-10), [S-11](#s-11), [S-30](#s-30), [S-33](#s-33) | `backend/src/ai/ai.controller.ts:14` |
 | [FL-27](flows/FL-27-startup-jobs.md) | Khởi động, migration và tác vụ nền | — | `backend/src/main.ts:14` |
 | [FL-28](flows/FL-28-support.md) | Điều hướng hỗ trợ và liên hệ | [S-01](#s-01), [S-02](#s-02), [S-03](#s-03), [S-04](#s-04), [S-05](#s-05), [S-06](#s-06) | `frontend/components/layout/footer.tsx:35` |
+| [FL-29](flows/FL-29-personality-assessment.md) | Khảo sát tính cách tự nguyện trong Academic Learning | Hồ sơ, `/personality`, `/admin/personality` | `backend/src/personality/`, `frontend/app/personality/`, `frontend/app/admin/personality/` |
+
+Mục **Khảo sát tính cách** mở **Ngân hàng câu hỏi** khi người dùng có quyền xem. Các vai trò khác mở tab đầu tiên được cấp quyền. [FL-29](flows/FL-29-personality-assessment.md)
+
+Bộ khảo sát tính cách mặc định Q01–Q28 được tạo dưới dạng bản nháp khi chạy Prisma Migrate. Admin có quyền tạo câu hỏi cũng có thể nhập thêm câu từ Excel vào ngân hàng. Danh sách Bộ khảo sát đánh dấu phiên bản đang được chọn làm mặc định. [FL-29](flows/FL-29-personality-assessment.md)
 
 ## 7. Mô hình dữ liệu
 
@@ -1271,6 +1276,7 @@ Mỗi file có checklist riêng về đường chính, validation, timeout, quy�
 | [FL-26](flows/FL-26-ai.md#checklist-qa) | AI tư vấn và sinh nội dung |
 | [FL-27](flows/FL-27-startup-jobs.md#checklist-qa) | Khởi động, migration và tác vụ nền |
 | [FL-28](flows/FL-28-support.md#checklist-qa) | Điều hướng hỗ trợ và liên hệ |
+| [FL-29](flows/FL-29-personality-assessment.md#checklist-qa) | Lời mời, lưu tiến độ, kết quả riêng tư và thống kê tổng hợp |
 
 ## 10. Bảng bug đã phát hiện
 

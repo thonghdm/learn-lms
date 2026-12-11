@@ -1,5 +1,5 @@
 export const RBAC_ACTIONS = ['view', 'create', 'update', 'delete'] as const;
-export type RbacAction = (typeof RBAC_ACTIONS)[number] | 'review';
+export type RbacAction = (typeof RBAC_ACTIONS)[number] | 'review' | 'publish';
 export const RBAC_MODULES = {
   employee: RBAC_ACTIONS,
   org_unit: RBAC_ACTIONS,
@@ -18,5 +18,9 @@ export const RBAC_MODULES = {
   certificate: ['view', 'create', 'delete'],
   announcement: RBAC_ACTIONS,
   dashboard: ['view'],
+  personality_question: ['view', 'create', 'update'],
+  personality_assessment: ['view', 'create', 'update', 'publish'],
+  personality_report: ['view'],
+  personality_settings: ['view', 'update'],
 } as const satisfies Record<string, readonly RbacAction[]>;
 export type RbacModuleKey = keyof typeof RBAC_MODULES;

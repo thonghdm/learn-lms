@@ -9,6 +9,7 @@ import { Prisma } from '@prisma/client';
 import * as bcrypt from 'bcrypt';
 import { randomUUID } from 'crypto';
 import { PrismaService } from '../../prisma/prisma.service';
+import { erasePersonalityAccount } from '../../personality/personality-erasure';
 import {
   Actor,
   Db,
@@ -287,6 +288,7 @@ export class EnterpriseUsersService {
         target = await this.rbac.user(id, db);
       this.rbac.assertBelow(actor, highestLevel(target));
       await this.protectLastAdmin(db, target);
+      await erasePersonalityAccount(db, id);
       await db.user.delete({ where: { id } });
     });
   }

@@ -28,7 +28,9 @@ export default function AdminLayout({
     /^\/admin\/(users|org-units|roles|tags|media|courses|programs|assessments|settings|notification-settings|certificates|announcements|audit-logs|email-logs)(?:\/|$)/,
   )?.[1];
   const probeUrl =
-    user && user.role !== "admin" && (enterpriseModule || pathname === "/admin")
+    user && user.role !== "admin" && /^\/admin\/personality(?:\/|$)/.test(pathname)
+      ? "/personality/admin-access"
+      : user && user.role !== "admin" && (enterpriseModule || pathname === "/admin")
       ? pathname === "/admin"
         ? "/admin/overview/summary"
         : ["audit-logs", "email-logs"].includes(enterpriseModule ?? "")

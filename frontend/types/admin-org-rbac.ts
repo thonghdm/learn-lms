@@ -1,6 +1,6 @@
 import type { MultiLangValue } from '@/components/admin/shared/MultiLangInput';
 
-export type RbacAction = 'view' | 'create' | 'update' | 'review' | 'delete';
+export type RbacAction = 'view' | 'create' | 'update' | 'review' | 'publish' | 'delete';
 export type RbacModule =
   | 'employee'
   | 'org_unit'
@@ -18,7 +18,11 @@ export type RbacModule =
   | 'email_log'
   | 'certificate'
   | 'announcement'
-  | 'dashboard';
+  | 'dashboard'
+  | 'personality_question'
+  | 'personality_assessment'
+  | 'personality_report'
+  | 'personality_settings';
 export type PermissionMatrix = Partial<Record<RbacModule, Partial<Record<RbacAction, boolean>>>>;
 export type ModuleMatrix = Record<RbacModule, RbacAction[]>;
 export interface Pagination {
@@ -166,6 +170,7 @@ export const RBAC_ACTIONS: RbacAction[] = [
   'create',
   'update',
   'review',
+  'publish',
   'delete',
 ];
 export const MBTI_TYPES = [

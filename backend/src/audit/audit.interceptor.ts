@@ -24,6 +24,13 @@ function deriveActionAndResource(
 
   const rawEntity = segments[0] || 'system';
   const subAction = segments[2];
+  if (rawEntity === 'personality') {
+    const entity = segments[1];
+    const resource = entity === 'questions' ? 'PersonalityQuestion'
+      : entity === 'assessments' ? 'PersonalityVersion' : 'PersonalitySettings';
+    const operation = segments[3] ?? (method === 'POST' ? 'create' : 'update');
+    return { action: `${resource.toUpperCase()}.${operation.toUpperCase()}`, resourceType: resource };
+  }
 
   const entityMap: Record<string, string> = {
     courses: 'Course',

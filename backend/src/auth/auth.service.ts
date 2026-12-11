@@ -28,8 +28,10 @@ export class AuthService {
       role: user.role,
     };
 
+    const accessToken = this.jwtService.sign(payload);
+    void this.recordPersonalityFirstLogin(user.id).catch(() => undefined);
     return {
-      access_token: this.jwtService.sign(payload),
+      access_token: accessToken,
       user: {
         id: user.id,
         username: user.username,
@@ -39,6 +41,19 @@ export class AuthService {
         lastName: user.lastName,
       },
     };
+  }
+
+  private async recordPersonalityFirstLogin(userId: string) {
+    await this.prisma.$executeRaw`
+      INSERT INTO "PersonalityPreference" ("userId", "firstLoginAt")
+      SELECT u.id, NOW() FROM "User" u
+      JOIN "PersonalitySettings" s ON s.id = 'default-academic'
+      WHERE u.id = ${userId} AND u.active AND u."createdAt" >= s."rolloutAt"
+        AND EXISTS (SELECT 1 FROM "Membership" m WHERE m."userId" = u.id
+          AND m."organizationId" = 'default-academic' AND m.active)
+      ON CONFLICT ("userId") DO UPDATE SET "firstLoginAt" = EXCLUDED."firstLoginAt"
+      WHERE "PersonalityPreference"."firstLoginAt" IS NULL
+    `;
   }
 
   async register(userData: {

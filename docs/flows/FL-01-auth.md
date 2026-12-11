@@ -51,6 +51,8 @@ Production yêu cầu JWT_SECRET và NEXTAUTH_SECRET riêng, tối thiểu 32 by
 
 ## Checklist QA
 
+Sau khi phiên đăng nhập có hiệu lực, LMS có thể hiện lời mời khảo sát cho tài khoản mới đủ điều kiện. Lời mời giữ nguyên trang đích sau đăng nhập. Khi API khảo sát lỗi, người dùng vẫn tiếp tục dùng LMS. [FL-29](FL-29-personality-assessment.md)
+
 - [ ] **Happy path** — Hoàn thành đăng ký và đăng nhập rồi đăng xuất.
 - [ ] **Validation** — Email sai, password rỗng/quá dài.
 - [ ] **Mất mạng hoặc timeout** — Ngắt mạng ở submit signup và login.

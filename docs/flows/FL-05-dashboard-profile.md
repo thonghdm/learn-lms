@@ -43,6 +43,8 @@ Form hồ sơ lưu họ và tên của chủ JWT qua PUT /users/profile. Email c
 
 ## Checklist QA
 
+Trong hồ sơ, người dùng có thể chủ động bắt đầu hoặc tiếp tục khảo sát tính cách, xem lịch sử và quản lý đồng ý đóng góp thống kê. Hồ sơ hiển thị MBTI tự khai riêng khi cài đặt hiện có cho phép. [FL-29](FL-29-personality-assessment.md)
+
 - [ ] **Happy path** — Tải dashboard và thử chỉnh hồ sơ.
 - [ ] **Validation** — Tên rỗng/sai/quá dài.
 - [ ] **Mất mạng hoặc timeout** — Timeout ở đọc dashboard.

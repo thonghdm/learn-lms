@@ -12,7 +12,18 @@ export const PERMISSION_GROUPS = [
     key: "training",
     modules: ["course", "course_assignment", "course_homework", "tag", "media"],
   },
-  { key: "assessment", modules: ["quiz", "quiz_assignment", "certificate"] },
+  {
+    key: "assessment",
+    modules: [
+      "quiz",
+      "quiz_assignment",
+      "certificate",
+      "personality_question",
+      "personality_assessment",
+      "personality_report",
+      "personality_settings",
+    ],
+  },
   { key: "reporting", modules: ["dashboard", "announcement"] },
   {
     key: "system",

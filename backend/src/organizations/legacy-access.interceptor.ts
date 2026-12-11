@@ -20,7 +20,10 @@ export class LegacyAccessInterceptor implements NestInterceptor {
     const writing = !['GET', 'HEAD', 'OPTIONS'].includes(req.method);
     const user = req.user;
     const admin = user?.role === 'admin';
-    if (/^\/users(?:\/|$)/.test(path) && path !== '/users/profile') {
+    const selfService =
+      path === '/users/profile' ||
+      (path === '/users/profile/password' && req.method === 'PUT');
+    if (/^\/users(?:\/|$)/.test(path) && !selfService) {
       if (!admin && (path === '/users' || req.params.id !== user?.id))
         throw new ForbiddenException('You can only access your own profile');
       if (writing) {

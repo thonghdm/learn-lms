@@ -1,0 +1,40 @@
+# FL-29 — Khảo sát tính cách
+
+[Tổng quan hệ thống](../PROJECT_OVERVIEW.md#6-sơ-đồ-điều-hướng-toàn-app-và-các-flow) · [API, quyền và cách kích hoạt](../personality-assessment.md)
+
+## Điều kiện và kết quả
+
+Trong Academic Learning, migration `20261224100000_personality_default_questions` tạo bản nháp Q01–Q28. Quản trị viên kiểm tra bản dịch VI/EN/ZH-TW, xuất bản rồi chọn phiên bản mặc định và bật module. Người dùng mới đủ điều kiện nhận lời mời sau đăng nhập. Người dùng cũ có thể mở khảo sát từ hồ sơ. Lời mời tự nguyện và lỗi khảo sát không cản trở việc sử dụng LMS.
+
+```mermaid
+flowchart LR
+  A["Quản trị xuất bản bản nháp"] --> B["Chọn mặc định và bật module"]
+  B --> C["Lời mời sau đăng nhập hoặc mở từ hồ sơ"]
+  C --> D["Lượt làm gắn phiên bản"]
+  D --> E["Lưu đáp án và khôi phục tiến độ"]
+  E --> F["Nộp và tính điểm ở backend"]
+  F --> G["Kết quả riêng tư và lịch sử"]
+  G --> H["Đồng ý đóng góp vào thống kê"]
+```
+
+## Các bước và nhánh lỗi
+
+| Bước | Hành vi | Điểm kiểm tra trong mã |
+| --- | --- | --- |
+| Quản trị phiên bản | Xuất bản tạo bản chụp câu hỏi. Lượt đã bắt đầu tiếp tục dùng phiên bản ban đầu. | `personality-catalog.service.ts` |
+| Lời mời | Có thể bắt đầu, thực hiện sau hoặc từ chối. Từ chối dừng lời mời tự động. | `personality-invitation.tsx`, `personality-preferences.service.ts` |
+| Lưu và nộp | Chỉ báo đã lưu khi API xác nhận. Điểm 0 là câu đã trả lời. Nộp thiếu câu bị chặn. Nộp lại trả cùng kết quả. | `personality-attempt.service.ts`, `scoring.ts` |
+| Hồ sơ và báo cáo | Chỉ chủ sở hữu xem kết quả chi tiết. Kết quả khảo sát lưu riêng với `User.mbtiType`. Thống kê tính cách mặc định tắt đóng góp, áp ngưỡng 10 người và đọc lại sự đồng ý ở lần truy vấn tiếp theo. | `profile-personality.tsx`, `personality-report.service.ts` |
+
+## Checklist QA
+
+- [ ] Bấm **Khảo sát tính cách** để mở **Ngân hàng câu hỏi** nếu có quyền xem. Với vai trò không có quyền đó, mở tab đầu tiên được cấp quyền.
+
+- [ ] Khi v1 và v2 đều đã xuất bản, chỉ bản được chọn trong Cấu hình phát hành có nhãn **Phiên bản mặc định**. Đổi mặc định rồi mở lại danh sách để kiểm tra nhãn chuyển sang bản mới.
+
+- [ ] Admin có quyền tạo câu hỏi tải mẫu Excel và điền `code`, `dimension`, `trait`, `vi`, `en`, `zh-TW`. Xem trước báo lỗi theo dòng. Mã trùng, sai chiều hoặc thiếu dịch chặn toàn bộ lần nhập. Nhập thành công thêm câu vào ngân hàng để chọn khi làm bản nháp.
+
+- [ ] Tài khoản mới nhận lời mời ở lần đủ điều kiện đầu tiên. Tài khoản cũ vào từ hồ sơ. API lời mời lỗi vẫn đến đúng trang đích.
+- [ ] Đáp án trung lập được lưu và khôi phục sau khi tải lại. Đổi phiên bản mặc định trong lúc làm vẫn giữ câu hỏi ban đầu.
+- [ ] User khác và quản trị viên không đọc được kết quả cá nhân. Thu hồi đồng ý có hiệu lực ở lần đọc thống kê tiếp theo.
+- [ ] Bảng dưới ngưỡng chỉ hiển thị thông báo ẩn. Quản lý chỉ nhận báo cáo trong phạm vi được cấp.

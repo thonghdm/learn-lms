@@ -19,6 +19,7 @@ export type AdminModuleKey =
   | "dashboard"
   | "courses"
   | "assessments"
+  | "personality"
   | "tags"
   | "media"
   | "users"
@@ -443,6 +444,7 @@ export interface RolesMessages {
   create: string;
   update: string;
   review: string;
+  publish: string;
   delete: string;
   unsupported: string;
   deleteTitle: string;
@@ -721,6 +723,293 @@ export interface Messages {
     optionalVideo: string;
     createFailed: string;
     saveFailed: string;
+  };
+  personality: {
+    excel: string;
+    excelTemplate: string;
+    excelInstructions: string;
+    excelInvalid: string;
+    excelDuplicate: string;
+    excelRow: string;
+    title: string;
+    intro: string;
+    purpose: string;
+    privacy: string;
+    start: string;
+    later: string;
+    decline: string;
+    resume: string;
+    retake: string;
+    history: string;
+    legacy: string;
+    share: string;
+    erase: string;
+    eraseConfirm: string;
+    loading: string;
+    error: string;
+    retry: string;
+    empty: string;
+    unavailable: string;
+    previous: string;
+    next: string;
+    submit: string;
+    saving: string;
+    saved: string;
+    saveFailed: string;
+    missing: string;
+    answered: string;
+    axisNote: string;
+    uncertain: string;
+    unknown: string;
+    questions: string;
+    assessments: string;
+    reports: string;
+    settings: string;
+    company: string;
+    hidden: string;
+    month: string;
+    create: string;
+    edit: string;
+    duplicate: string;
+    archive: string;
+    publish: string;
+    preview: string;
+    save: string;
+    search: string;
+    all: string;
+    code: string;
+    prompt: string;
+    dimension: string;
+    trait: string;
+    status: string;
+    updated: string;
+    active: string;
+    archived: string;
+    draft: string;
+    published: string;
+    name: string;
+    description: string;
+    durationFrom: string;
+    durationTo: string;
+    enabled: string;
+    invite: string;
+    target: string;
+    defaultVersion: string;
+    allowRetake: string;
+    retakeDays: string;
+    remindDays: string;
+    retentionDays: string;
+    total: string;
+    completed: string;
+    inProgress: string;
+    declined: string;
+    notStarted: string;
+    attempts: string;
+    completionRate: string;
+    validation: string;
+    likert: string[];
+    typeDetails: Record<string, [string, string]>;
+    traitDetails: Record<string, string>;
+    growth: string;
+    questionBank: {
+      adminEyebrow: string;
+      adminDescription: string;
+      subtitle: string;
+      goToAssessments: string;
+      axisTargetHint: (count: number) => string;
+      dimensionNames: {
+        EI: string;
+        SN: string;
+        TF: string;
+        JP: string;
+      };
+      traitLabels: {
+        E: string;
+        I: string;
+        S: string;
+        N: string;
+        T: string;
+        F: string;
+        J: string;
+        P: string;
+      };
+      searchPlaceholder: string;
+      clearFilters: string;
+      allTraits: string;
+      allStatuses: string;
+      translationsLabel: string;
+      codeHint: string;
+      codePlaceholder: string;
+      dimensionLabel: string;
+      traitLabel: string;
+      statusLabel: string;
+      activeHint: string;
+      createTitle: string;
+      createDescription: string;
+      editTitle: string;
+      editDescription: string;
+      duplicateTitle: string;
+      duplicateDescription: string;
+      duplicateSource: string;
+      duplicateCodeHint: string;
+      previewDescription: string;
+      previewLocaleLabel: string;
+      restore: string;
+      restoring: string;
+      archiveConfirmTitle: string;
+      archiveConfirmDescription: string;
+      archiveConfirmAction: string;
+      archiving: string;
+      createdToast: string;
+      updatedToast: string;
+      duplicatedToast: string;
+      archivedToast: string;
+      restoredToast: string;
+      duplicateCodeError: string;
+      emptyTitle: string;
+      emptyDescription: string;
+      noMatchTitle: string;
+      noMatchDescription: string;
+      moreActions: string;
+      cancel: string;
+      close: string;
+    };
+    adminUi: {
+      assessments: {
+        subtitle: string;
+        goToSettings: string;
+        minutesRange: (min: number, max: number) => string;
+        publishedOn: string;
+        questionCount: (count: number) => string;
+        createTitle: string;
+        createDescription: string;
+        editTitle: string;
+        editDescription: string;
+        previewDescription: string;
+        publishConfirmTitle: string;
+        publishConfirmDescription: string;
+        publishConfirmAction: string;
+        publishing: string;
+        archiveConfirmTitle: string;
+        archiveConfirmDescription: string;
+        archiveConfirmAction: string;
+        archiving: string;
+        createdToast: string;
+        updatedToast: string;
+        duplicatedToast: string;
+        publishedToast: string;
+        archivedToast: string;
+        emptyTitle: string;
+        emptyDescription: string;
+        noMatchTitle: string;
+        noMatchDescription: string;
+        searchQuestions: string;
+        selectedQuestions: string;
+        clearSelection: string;
+        pageIndicator: (page: number, totalPages: number) => string;
+      };
+      reports: {
+        subtitle: string;
+        refresh: string;
+        periodLabel: string;
+        participationTitle: string;
+        personalityTitle: string;
+        groupsTitle: string;
+        distributionTitle: string;
+        suppressedTitle: string;
+        emptyTitle: string;
+        emptyDescription: string;
+      };
+      settings: {
+        subtitle: string;
+        moduleSectionTitle: string;
+        moduleSectionDescription: string;
+        enabledHint: string;
+        inviteHint: string;
+        allowRetakeHint: string;
+        rolloutSectionTitle: string;
+        rolloutSectionDescription: string;
+        noDefaultVersionOption: string;
+        defaultVersionPlaceholder: string;
+        noPublishedVersionsHint: string;
+        targetUnitsHint: string;
+        searchUnits: string;
+        allUnitsSelected: string;
+        unitsSelected: (count: number) => string;
+        clearUnits: string;
+        memberCount: (count: number) => string;
+        noMembers: string;
+        moreMembers: (count: number) => string;
+        collapseMembers: string;
+        scheduleSectionTitle: string;
+        scheduleSectionDescription: string;
+        retakeDaysHint: string;
+        remindDaysHint: string;
+        retentionDaysHint: string;
+        daysPlaceholder: string;
+        resetChanges: string;
+        unsavedChanges: string;
+        savedToast: string;
+      };
+    };
+    learnerUi: {
+      pageOf: (current: number, total: number) => string;
+      questionsBadge: string;
+      durationBadge: string;
+      privateBadge: string;
+      axisSectionTitle: string;
+      axisNoteTitle: string;
+      growthTitle: string;
+      partialTypeNote: string;
+      viewResult: string;
+      backToProfile: string;
+      consentSavedToast: string;
+      erasedToast: string;
+      erasing: string;
+    };
+  };
+  profilePage: {
+    subtitle: string;
+    personalDetails: string;
+    contactHint: string;
+    username: string;
+    phone: string;
+    orgUnit: string;
+    saving: string;
+    security: string;
+    passwordHint: string;
+    changePassword: string;
+    passwordRules: string;
+    currentPassword: string;
+    newPassword: string;
+    confirmPassword: string;
+    passwordMismatch: string;
+    incorrectPassword: string;
+    passwordUnchanged: string;
+    passwordChanged: string;
+    passwordFailed: string;
+    courses: string;
+    overview: string;
+    settings: string;
+    loading: string;
+    loadingCourses: string;
+    loadingStats: string;
+    emptyCourses: string;
+    emptyCoursesHint: string;
+    browseCourses: string;
+    enrolled: string;
+    completed: string;
+    recent: string;
+    done: string;
+    inProgress: string;
+    progress: string;
+    review: string;
+    continue: string;
+    memberSince: string;
+    admin: string;
+    student: string;
+    instructor: string;
+    dimensions: readonly (readonly [string, string])[];
   };
   profileSettings: {
     title: string;
@@ -1751,7 +2040,10 @@ export interface AssessmentsMessages {
     byCourseVisibility: string;
     expandLinks: string;
     collapseLinks: string;
-    placementShort: Record<import("@/types/admin-assessments").AssessmentPlacement, string>;
+    placementShort: Record<
+      import("@/types/admin-assessments").AssessmentPlacement,
+      string
+    >;
     manageAssignments: string;
     scoringSummary: (
       questions: number,
@@ -2093,7 +2385,10 @@ export interface AssessmentsMessages {
     byCourseVisibility: string;
     expandLinks: string;
     collapseLinks: string;
-    placementShort: Record<import("@/types/admin-assessments").AssessmentPlacement, string>;
+    placementShort: Record<
+      import("@/types/admin-assessments").AssessmentPlacement,
+      string
+    >;
     manageAssignments: string;
     scoringSummary: (
       questions: number,

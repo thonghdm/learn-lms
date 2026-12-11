@@ -39,6 +39,15 @@ Working rules for Antigravity, Codex, and any coding agent operating in this rep
    - Do not use a running database on port 5432 for database tests.
    - Record the Node and pnpm versions used and compare Node with `.nvmrc`.
 
+## Cập nhật tài liệu bắt buộc
+
+Mỗi thay đổi sửa bug hoặc thêm tính năng phải cập nhật cả hai nơi sau trong cùng bộ thay đổi:
+
+1. [`docs/PROJECT_OVERVIEW.md`](docs/PROJECT_OVERVIEW.md). Cập nhật mục liên quan trong tổng quan, ghi ngắn gọn hành vi sau thay đổi và dẫn đến tài liệu luồng. Với luồng mới, thêm vào danh mục luồng và bảng checklist QA.
+2. [`docs/flows/`](docs/flows/). Cập nhật file `FL-xx-*.md` của từng luồng bị ảnh hưởng. Khi chưa có luồng tương ứng, tạo file với mã FL kế tiếp và liên kết ngược về tổng quan. Với bug, ghi điều kiện tái hiện, hành vi đúng sau khi sửa và ca kiểm tra hồi quy. Với tính năng mới, ghi điểm vào, điều kiện và quyền, các bước chính, kết quả, nhánh lỗi và checklist QA.
+
+Trước khi báo hoàn thành, đối chiếu mô tả với code, kiểm tra liên kết giữa tổng quan và tài liệu luồng, rồi nêu các tệp đã cập nhật trong phần bàn giao.
+
 ## Project Skills
 
 - When turning a `.docx` specification or UI screenshots into an implementation plan, load `.agents/skills/docx-visual-spec/SKILL.md`.
