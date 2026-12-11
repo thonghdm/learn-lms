@@ -28,6 +28,8 @@ Working rules for Antigravity, Codex, and any coding agent operating in this rep
 
 ## Engineering Workflow
 
+- **Code comments:** Do not add comments or docstrings to source code or tests, including TODOs and commented-out code. Use clear names and structure, and put explanations in the relevant project documentation.
+
 1. **Audit first:** Read the real Prisma schema, DTOs, guards/interceptors, services, and frontend pages before proposing or writing code. Ground every field, route, and permission in actual files.
 2. **Scoped execution:** Implement only the requested module or phase; preserve unrelated modules and existing security checks.
 3. **Verify before reporting done:**
