@@ -12,6 +12,9 @@ import {
   FileText,
   Paperclip,
 } from "lucide-react";
+import { ErrorState } from "@/components/ui/error-state";
+import { useSafeMutation } from "@/hooks/useAsyncLifecycle";
+import type { CourseHomeworkResponse } from "@/types/course-homework";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -354,16 +357,28 @@ export function ChapterHomeworkSection({
   courseId,
   token,
   assignments,
-  onSubmitted,
+  initialData,
+  onRefresh,
 }: {
   courseId: string;
   token: string;
   assignments: CourseHomeworkSummaryItem[];
-  onSubmitted?: () => void | Promise<void>;
+  initialData: CourseHomeworkResponse | null;
+  onRefresh: () => Promise<void>;
 }) {
   const { t } = useLocale();
   const d = t.learningUi;
+  const { run, pending } = useSafeMutation(onRefresh);
   if (!assignments.length || !token) return null;
+  if (!initialData) {
+    return (
+      <ErrorState
+        message={t.courseHomework.loadError}
+        onRetry={() => void run().catch(() => undefined)}
+        retrying={pending}
+      />
+    );
+  }
 
   return (
     <section className="space-y-3 rounded-2xl border bg-card p-5 shadow-xs">
@@ -389,9 +404,10 @@ export function ChapterHomeworkSection({
             courseId={courseId}
             token={token}
             assignmentId={hw.id}
+            initialData={initialData}
             collapsible
             defaultExpanded={false}
-            onSubmitted={onSubmitted}
+            onSubmitted={onRefresh}
           />
         ))}
       </div>

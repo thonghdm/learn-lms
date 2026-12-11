@@ -1,5 +1,6 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useState } from "react";
+import { usePolling } from "@/hooks/usePolling";
 import { useSession } from "next-auth/react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -54,10 +55,7 @@ export function OfflineSessionsTab({ courseId, onSaved }: { courseId: string; on
   const [closing, setClosing] = useState<OfflineSession | null>(null);
   const selected = resource.data?.find((s) => s.id === modal?.id);
   const reload = resource.reload;
-  useEffect(() => {
-    const timer = setInterval(reload, 30000);
-    return () => clearInterval(timer);
-  }, [reload]);
+  usePolling(reload, 30_000);
   const visible = resource.data?.filter(
     (s) =>
       (status === "ALL" || s.status === status) &&

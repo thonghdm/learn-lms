@@ -1,8 +1,8 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useSession } from "next-auth/react";
 import {
   ArrowUpRight,
@@ -30,6 +30,8 @@ import {
   SheetTitle,
 } from "@/components/ui/sheet";
 import { LoadingRegion, Skeleton } from "@/components/ui/skeleton";
+import { useAsyncResource } from "@/hooks/useAsyncResource";
+import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { fetchLearnerAssessments, fetchLearnerHomework } from "@/lib/api";
 import { useLocale } from "@/lib/i18n/use-locale";
 import { cn } from "@/lib/utils";
@@ -75,109 +77,97 @@ export function AssessmentsCenterView() {
   const a = d.assessments;
   const hw = d.homework;
 
-  const [activeTab, setActiveTab] = useState<MainTab>("assessments");
+  const searchParams = useSearchParams();
+  const [assignmentId] = useState(() => searchParams.get("assignmentId"));
+  const [initialTab] = useState<MainTab>(() =>
+    searchParams.get("tab") === "homework" || assignmentId
+      ? "homework"
+      : "assessments",
+  );
+  const [activeTab, setActiveTab] = useState(initialTab);
   const [assessmentFilter, setAssessmentFilter] =
     useState<AssessmentFilter>("NOT_STARTED");
-  const [homeworkFilter, setHomeworkFilter] =
-    useState<HomeworkFilter>("NOT_STARTED");
-  const [selectedHomework, setSelectedHomework] =
+  const [homeworkFilter, setHomeworkFilter] = useState<HomeworkFilter>(
+    initialTab === "homework" ? "ALL" : "NOT_STARTED",
+  );
+  const [drawerSelection, setDrawerSelection] =
     useState<LearnerHomeworkRow | null>(null);
-  const deepLinkAssignmentIdRef = useRef<string | null>(null);
-
+  const [deepLinkDismissed, setDeepLinkDismissed] = useState(false);
+  const homeworkChanged = useRef(false);
   const [query, setQuery] = useState("");
-  const [debouncedQuery, setDebouncedQuery] = useState("");
+  const delayedQuery = useDebouncedValue(query.trim(), 220);
+  const debouncedQuery = query.trim() ? delayedQuery : "";
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(12);
-
-  useEffect(() => {
-    const params = new URLSearchParams(window.location.search);
-    const tabParam = params.get("tab");
-    const assignmentIdParam = params.get("assignmentId");
-    if (tabParam === "homework" || assignmentIdParam) {
-      deepLinkAssignmentIdRef.current = assignmentIdParam;
-      const timer = window.setTimeout(() => {
-        setActiveTab("homework");
-        setHomeworkFilter("ALL");
-        setPage(1);
-      }, 0);
-      return () => window.clearTimeout(timer);
-    }
-    return undefined;
-  }, []);
-
-  const [assessmentsData, setAssessmentsData] =
-    useState<LearnerAssessmentsResponse | null>(null);
-  const [homeworkData, setHomeworkData] =
-    useState<LearnerHomeworkResponse | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(false);
+  const [assessmentCounts, setAssessmentCounts] =
+    useState<LearnerAssessmentsResponse["counts"]>();
+  const [homeworkCounts, setHomeworkCounts] =
+    useState<LearnerHomeworkResponse["counts"]>();
+  const [countTab, setCountTab] = useState<MainTab>(
+    initialTab === "homework" ? "assessments" : "homework",
+  );
 
   useEffect(() => {
     if (sessionStatus === "unauthenticated") router.replace("/auth/signin");
   }, [router, sessionStatus]);
 
-  useEffect(() => {
-    const timer = window.setTimeout(() => setDebouncedQuery(query.trim()), 220);
-    return () => window.clearTimeout(timer);
-  }, [query]);
-
-  const load = useCallback(async () => {
-    setLoading(true);
-    setError(false);
-    try {
-      const [aRes, hwRes] = await Promise.all([
-        fetchLearnerAssessments({
-          status: activeTab === "assessments" ? assessmentFilter : "ALL",
-          q:
-            activeTab === "assessments"
-              ? debouncedQuery || undefined
-              : undefined,
-          page: activeTab === "assessments" ? page : 1,
-          pageSize: activeTab === "assessments" ? pageSize : 1,
-        }),
-        fetchLearnerHomework({
-          status: activeTab === "homework" ? homeworkFilter : "ALL",
-          q: activeTab === "homework" ? debouncedQuery || undefined : undefined,
-          page: activeTab === "homework" ? page : 1,
-          pageSize: activeTab === "homework" ? pageSize : 1,
-        }),
-      ]);
-      setAssessmentsData(aRes);
-      setHomeworkData(hwRes);
-      if (deepLinkAssignmentIdRef.current && activeTab === "homework") {
-        const targetId = deepLinkAssignmentIdRef.current;
-        const match = hwRes.items.find(
-          (item) => item.assignmentId === targetId,
+  const enabled = sessionStatus === "authenticated";
+  const active = useAsyncResource(
+    async (signal) => {
+      const params = { q: debouncedQuery || undefined, page, pageSize };
+      if (activeTab === "assessments") {
+        const data = await fetchLearnerAssessments(
+          { ...params, status: assessmentFilter },
+          signal,
         );
-        if (match) {
-          deepLinkAssignmentIdRef.current = null;
-          setSelectedHomework(match);
-        }
+        if (!signal.aborted && !params.q) setAssessmentCounts(data.counts);
+        return { tab: activeTab, data } as const;
       }
-    } catch {
-      setError(true);
-    } finally {
-      setLoading(false);
-    }
-  }, [
-    activeTab,
-    assessmentFilter,
-    homeworkFilter,
-    debouncedQuery,
-    page,
-    pageSize,
-  ]);
+      const data = await fetchLearnerHomework(
+        { ...params, status: homeworkFilter },
+        signal,
+      );
+      if (!signal.aborted && !params.q) setHomeworkCounts(data.counts);
+      return { tab: activeTab, data } as const;
+    },
+    [
+      activeTab,
+      activeTab === "assessments" ? assessmentFilter : homeworkFilter,
+      debouncedQuery,
+      page,
+      pageSize,
+    ],
+    { enabled, keepPreviousData: true },
+  );
+  const { reload: reloadCounts } = useAsyncResource(
+    async (signal) => {
+      const params = { status: "ALL", page: 1, pageSize: 1 } as const;
+      if (countTab === "assessments") {
+        const data = await fetchLearnerAssessments(params, signal);
+        if (!signal.aborted) setAssessmentCounts(data.counts);
+      } else {
+        const data = await fetchLearnerHomework(params, signal);
+        if (!signal.aborted) setHomeworkCounts(data.counts);
+      }
+    },
+    [countTab],
+    { enabled },
+  );
 
-  useEffect(() => {
-    if (sessionStatus !== "authenticated") return;
-    const timer = window.setTimeout(() => void load(), 0);
-    return () => window.clearTimeout(timer);
-  }, [load, sessionStatus]);
+  const assessmentsData =
+    active.data?.tab === "assessments" ? active.data.data : null;
+  const homeworkData =
+    active.data?.tab === "homework" ? active.data.data : null;
+  const { loading, error, reload } = active;
+  const selectedHomework =
+    drawerSelection ??
+    (!deepLinkDismissed && activeTab === "homework" && assignmentId
+      ? homeworkData?.items.find((item) => item.assignmentId === assignmentId)
+      : null);
 
   const switchMainTab = (tab: MainTab) => {
     setActiveTab(tab);
     setQuery("");
-    setDebouncedQuery("");
     setPage(1);
   };
 
@@ -204,7 +194,7 @@ export function AssessmentsCenterView() {
           <ErrorState
             title={a.title}
             message={d.common.loadError}
-            onRetry={load}
+            onRetry={reload}
             retryLabel={d.common.retry}
           />
         </main>
@@ -212,25 +202,27 @@ export function AssessmentsCenterView() {
     );
   }
 
-  const aCounts = assessmentsData?.counts ?? {
-    ALL: 0,
-    NOT_STARTED: 0,
-    SCHEDULED: 0,
-    PASSED: 0,
-    FAILED: 0,
-    OVERDUE: 0,
-  };
-  const hwCounts = homeworkData?.counts ?? {
-    ALL: 0,
-    NOT_STARTED: 0,
-    RETURNED: 0,
-    SUBMITTED: 0,
-    APPROVED: 0,
-    FAILED: 0,
-    SCHEDULED: 0,
-    OVERDUE: 0,
-    actionNeeded: 0,
-  };
+  const aCounts = assessmentsData?.counts ??
+    assessmentCounts ?? {
+      ALL: 0,
+      NOT_STARTED: 0,
+      SCHEDULED: 0,
+      PASSED: 0,
+      FAILED: 0,
+      OVERDUE: 0,
+    };
+  const hwCounts = homeworkData?.counts ??
+    homeworkCounts ?? {
+      ALL: 0,
+      NOT_STARTED: 0,
+      RETURNED: 0,
+      SUBMITTED: 0,
+      APPROVED: 0,
+      FAILED: 0,
+      SCHEDULED: 0,
+      OVERDUE: 0,
+      actionNeeded: 0,
+    };
 
   const assessmentTabs: {
     value: AssessmentFilter;
@@ -459,12 +451,12 @@ export function AssessmentsCenterView() {
                           ? t.offlineCourseAdmin.sessionLabel(item.sessionTitle)
                           : t.assessments.placements.SESSION
                         : item.placement === "PRE_COURSE"
-                        ? a.placementPreCourse
-                        : item.placement === "CHAPTER"
-                          ? a.placementChapter
-                          : item.placement === "POST_COURSE"
-                            ? a.placementPostCourse
-                            : a.placementStandalone;
+                          ? a.placementPreCourse
+                          : item.placement === "CHAPTER"
+                            ? a.placementChapter
+                            : item.placement === "POST_COURSE"
+                              ? a.placementPostCourse
+                              : a.placementStandalone;
 
                     return (
                       <article
@@ -591,7 +583,11 @@ export function AssessmentsCenterView() {
                               ) : null}
                               {item.graded ? (
                                 <span>
-                                  · {a.passScore(item.passScore, item.totalPoints)}
+                                  ·{" "}
+                                  {a.passScore(
+                                    item.passScore,
+                                    item.totalPoints,
+                                  )}
                                 </span>
                               ) : null}
                               {item.bestScore !== null ? (
@@ -772,13 +768,15 @@ export function AssessmentsCenterView() {
                               />
                               <span className="truncate">
                                 {item.sessionTitle
-                                  ? t.offlineCourseAdmin.sessionLabel(item.sessionTitle)
-                                  : item.lessonTitle
-                                  ? hw.chapterLabel(
-                                      item.lessonOrder,
-                                      item.lessonTitle,
+                                  ? t.offlineCourseAdmin.sessionLabel(
+                                      item.sessionTitle,
                                     )
-                                  : hw.courseScope}
+                                  : item.lessonTitle
+                                    ? hw.chapterLabel(
+                                        item.lessonOrder,
+                                        item.lessonTitle,
+                                      )
+                                    : hw.courseScope}
                               </span>
                             </span>
                             {item.availableFrom && isScheduled ? (
@@ -863,7 +861,7 @@ export function AssessmentsCenterView() {
                             type="button"
                             size="sm"
                             variant={item.canSubmit ? "default" : "outline"}
-                            onClick={() => setSelectedHomework(item)}
+                            onClick={() => setDrawerSelection(item)}
                           >
                             {item.canSubmit ? hw.submitNow : hw.viewSubmission}
                             <ArrowUpRight
@@ -901,8 +899,14 @@ export function AssessmentsCenterView() {
         open={Boolean(selectedHomework)}
         onOpenChange={(open) => {
           if (!open) {
-            setSelectedHomework(null);
-            void load();
+            setDrawerSelection(null);
+            setDeepLinkDismissed(true);
+            if (homeworkChanged.current) {
+              homeworkChanged.current = false;
+              reload();
+              setCountTab("assessments");
+              reloadCounts();
+            }
           }
         }}
       >
@@ -919,13 +923,15 @@ export function AssessmentsCenterView() {
                   <span>·</span>
                   <span>
                     {selectedHomework.sessionTitle
-                      ? t.offlineCourseAdmin.sessionLabel(selectedHomework.sessionTitle)
-                      : selectedHomework.lessonTitle
-                      ? hw.chapterLabel(
-                          selectedHomework.lessonOrder,
-                          selectedHomework.lessonTitle,
+                      ? t.offlineCourseAdmin.sessionLabel(
+                          selectedHomework.sessionTitle,
                         )
-                      : hw.courseScope}
+                      : selectedHomework.lessonTitle
+                        ? hw.chapterLabel(
+                            selectedHomework.lessonOrder,
+                            selectedHomework.lessonTitle,
+                          )
+                        : hw.courseScope}
                   </span>
                   <Link
                     href={`/courses/${selectedHomework.courseId}`}
@@ -942,6 +948,9 @@ export function AssessmentsCenterView() {
                     courseId={selectedHomework.courseId}
                     token={accessToken}
                     assignmentId={selectedHomework.assignmentId}
+                    onSubmitted={() => {
+                      homeworkChanged.current = true;
+                    }}
                   />
                 ) : null}
               </div>

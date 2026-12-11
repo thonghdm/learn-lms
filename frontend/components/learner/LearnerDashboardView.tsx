@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useState } from "react";
 import Link from "next/link";
 import {
   AlertTriangle,
@@ -22,6 +22,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { ErrorState } from "@/components/ui/error-state";
 import { Progress } from "@/components/ui/progress";
 import { LoadingRegion, Skeleton } from "@/components/ui/skeleton";
+import { usePolling } from "@/hooks/usePolling";
 import { useLocale } from "@/lib/i18n/use-locale";
 import { cn } from "@/lib/utils";
 import { LearningCenterShell } from "./LearningCenterShell";
@@ -32,38 +33,32 @@ import { LearnerAssessmentsCard } from "./LearnerAssessmentsCard";
 import { PendingHomeworkCard } from "./PendingHomeworkCard";
 import { useLearnerDashboard } from "./useLearnerDashboard";
 
+function LiveGreetingClock() {
+  const { t, intlTag } = useLocale();
+  const [now, setNow] = useState<Date>(() => new Date());
+  usePolling(() => setNow(new Date()), 60_000, { refetchOnFocus: true });
+
+  const date = new Intl.DateTimeFormat(intlTag, { dateStyle: "full" }).format(
+    now,
+  );
+  const time = new Intl.DateTimeFormat(intlTag, { timeStyle: "short" }).format(
+    now,
+  );
+  return (
+    <>
+      <span aria-hidden="true">·</span>
+      <span suppressHydrationWarning>
+        {t.learningCenter.dateTime(date, time)}
+      </span>
+    </>
+  );
+}
+
 export function LearnerDashboardView() {
   const { session, dashboard, programs, loading, error, reload } =
     useLearnerDashboard();
   const { t, locale, intlTag } = useLocale();
   const d = t.learningCenter;
-  const [now, setNow] = useState<Date | null>(null);
-
-  useEffect(() => {
-    const sync = () => setNow(new Date());
-    const init = window.setTimeout(sync, 0);
-    const timer = window.setInterval(sync, 60_000);
-    return () => {
-      window.clearTimeout(init);
-      window.clearInterval(timer);
-    };
-  }, []);
-
-  const dateLabel = useMemo(
-    () =>
-      now
-        ? new Intl.DateTimeFormat(intlTag, { dateStyle: "full" }).format(now)
-        : "",
-    [intlTag, now],
-  );
-  const timeLabel = useMemo(
-    () =>
-      now
-        ? new Intl.DateTimeFormat(intlTag, { timeStyle: "short" }).format(now)
-        : "",
-    [intlTag, now],
-  );
-
   if (loading) {
     return (
       <LearningCenterShell unreadNotifications={0}>
@@ -129,12 +124,7 @@ export function LearnerDashboardView() {
             <div className="space-y-1.5">
               <div className="flex flex-wrap items-center gap-2 text-xs font-semibold uppercase tracking-[0.14em] text-muted-foreground">
                 <span>{d.eyebrow}</span>
-                {dateLabel ? (
-                  <>
-                    <span aria-hidden="true">·</span>
-                    <span>{d.dateTime(dateLabel, timeLabel)}</span>
-                  </>
-                ) : null}
+                <LiveGreetingClock />
               </div>
               <h1 className="text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
                 {d.greeting(learnerName)}

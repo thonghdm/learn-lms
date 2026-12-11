@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import {
   Building2,
   Calendar,
@@ -15,6 +15,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { ErrorState } from "@/components/ui/error-state";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { usePolling } from "@/hooks/usePolling";
 import { useAdminResource } from "@/hooks/useAdminResource";
 import { useLocale } from "@/lib/i18n/use-locale";
 import type { LocalizedPersonality } from "@/lib/personality";
@@ -120,10 +121,7 @@ export default function PersonalityReportsPage() {
   );
   const { reload } = report;
 
-  useEffect(() => {
-    window.addEventListener("focus", reload);
-    return () => window.removeEventListener("focus", reload);
-  }, [reload]);
+  usePolling(reload, null, { refetchOnFocus: true, focusCooldownMs: 15000 });
 
   const percentFormat = new Intl.NumberFormat(locale, {
     style: "percent",

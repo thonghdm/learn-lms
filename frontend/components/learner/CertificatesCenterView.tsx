@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useSession } from 'next-auth/react';
@@ -41,13 +41,11 @@ import {
   fetchLearnerDashboard,
   uploadExternalCertificate,
 } from '@/lib/api';
+import { useAsyncResource } from '@/hooks/useAsyncResource';
+import { openBlobInNewTab } from '@/lib/blob-utils';
 import { useLocale } from '@/lib/i18n/use-locale';
 import { cn } from '@/lib/utils';
-import type {
-  LearnerCertificateItem,
-  LearnerCertificatesResponse,
-  LearnerDashboard,
-} from '@/types/learner-dashboard';
+import type { LearnerCertificateItem } from '@/types/learner-dashboard';
 import { LearningCenterShell } from './LearningCenterShell';
 
 type SourceFilter = 'ALL' | 'COURSE' | 'EXTERNAL';
@@ -61,11 +59,6 @@ export function CertificatesCenterView() {
   const { t, intlTag } = useLocale();
   const d = t.learningCenter;
   const cert = d.certificates;
-
-  const [data, setData] = useState<LearnerCertificatesResponse | null>(null);
-  const [dashboard, setDashboard] = useState<LearnerDashboard | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(false);
 
   const [source, setSource] = useState<SourceFilter>('ALL');
   const [page, setPage] = useState(1);
@@ -92,28 +85,17 @@ export function CertificatesCenterView() {
     if (sessionStatus === 'unauthenticated') router.replace('/auth/signin');
   }, [router, sessionStatus]);
 
-  const load = useCallback(async () => {
-    setLoading(true);
-    setError(false);
-    try {
-      const [certsRes, dashRes] = await Promise.all([
-        fetchLearnerCertificates({ source, page, pageSize }),
-        fetchLearnerDashboard().catch(() => null),
-      ]);
-      setData(certsRes);
-      if (dashRes) setDashboard(dashRes);
-    } catch {
-      setError(true);
-    } finally {
-      setLoading(false);
-    }
-  }, [source, page, pageSize]);
-
-  useEffect(() => {
-    if (sessionStatus !== 'authenticated') return;
-    const timer = window.setTimeout(() => void load(), 0);
-    return () => window.clearTimeout(timer);
-  }, [load, sessionStatus]);
+  const enabled = sessionStatus === 'authenticated';
+  const { data, error, loading, reload } = useAsyncResource(
+    (signal) => fetchLearnerCertificates({ source, page, pageSize }, signal),
+    [source, page, pageSize],
+    { enabled, keepPreviousData: true },
+  );
+  const { data: dashboard, reload: reloadDashboard } = useAsyncResource(
+    fetchLearnerDashboard,
+    [],
+    { enabled, keepPreviousData: true, preserveDataOnError: true },
+  );
 
   useEffect(() => {
     return () => {
@@ -172,7 +154,8 @@ export function CertificatesCenterView() {
       setModalOpen(false);
       resetModal();
       setPage(1);
-      await load();
+      reload();
+      reloadDashboard();
     } catch {
       setFormError(d.common.loadError);
     } finally {
@@ -184,12 +167,11 @@ export function CertificatesCenterView() {
     setOpeningFileId(item.id);
     try {
       const blob = await fetchExternalCertificateFile(item.id);
-      const blobUrl = URL.createObjectURL(blob);
       if (item.fileMimeType?.startsWith('image/')) {
         if (previewImage?.url) URL.revokeObjectURL(previewImage.url);
-        setPreviewImage({ url: blobUrl, alt: item.title });
+        setPreviewImage({ url: URL.createObjectURL(blob), alt: item.title });
       } else {
-        window.open(blobUrl, '_blank', 'noopener,noreferrer');
+        openBlobInNewTab(blob);
       }
     } catch {
       toast.error(d.common.loadError);
@@ -202,7 +184,8 @@ export function CertificatesCenterView() {
     setDeletingId(id);
     try {
       await deleteExternalCertificate(id);
-      await load();
+      reload();
+      reloadDashboard();
     } catch {
       toast.error(d.common.loadError);
     } finally {
@@ -231,7 +214,7 @@ export function CertificatesCenterView() {
     return (
       <LearningCenterShell unreadNotifications={0}>
         <main className='container-page flex-1 py-10'>
-          <ErrorState title={cert.title} message={d.common.loadError} onRetry={load} retryLabel={d.common.retry} />
+          <ErrorState title={cert.title} message={d.common.loadError} onRetry={reload} retryLabel={d.common.retry} />
         </main>
       </LearningCenterShell>
     );

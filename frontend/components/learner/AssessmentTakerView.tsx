@@ -297,10 +297,10 @@ export function AssessmentTakerView({ assessmentId }: AssessmentTakerViewProps) 
       flaggedIds,
       pageSize,
       currentPage,
-      updatedAt: nowMs,
+      updatedAt: Date.now() + serverOffset.current,
     };
     saveExamDraft(userId, detail.id, draft);
-  }, [answers, currentPage, detail, flaggedIds, nowMs, pageSize, phase, startedAt, userId]);
+  }, [answers, currentPage, detail, flaggedIds, pageSize, phase, startedAt, userId]);
 
   // Warn on browser tab close / reload during active attempt
   useEffect(() => {

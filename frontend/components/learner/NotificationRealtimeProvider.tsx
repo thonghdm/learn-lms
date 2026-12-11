@@ -178,14 +178,10 @@ export function NotificationRealtimeProvider({
     return () => window.clearTimeout(timer);
   }, [status, refreshUnreadCount]);
 
-  // Real-time SSE connection with Bearer token & auto-reconnect
+  const accessToken = session?.user?.accessToken ?? session?.accessToken;
+
   useEffect(() => {
-    if (status !== 'authenticated' || !prefs.realtimeEnabled) return;
-    const token =
-      (session as { user?: { accessToken?: string }; accessToken?: string } | null)
-        ?.user?.accessToken ??
-      (session as { accessToken?: string } | null)?.accessToken;
-    if (!token) return;
+    if (status !== 'authenticated' || !prefs.realtimeEnabled || !accessToken) return;
 
     let cancelled = false;
     let controller = new AbortController();
@@ -215,7 +211,7 @@ export function NotificationRealtimeProvider({
           });
         }
       } catch {
-        // ignore malformed heartbeat/event payloads
+        return;
       }
     };
 
@@ -225,11 +221,12 @@ export function NotificationRealtimeProvider({
       try {
         const res = await fetch(`${API_URL}/learner/notifications/stream`, {
           headers: {
-            Authorization: `Bearer ${token}`,
+            Authorization: `Bearer ${accessToken}`,
             Accept: 'text/event-stream',
           },
           signal: controller.signal,
         });
+        if (res.status === 401 || res.status === 403) return;
         if (!res.ok || !res.body) {
           throw new Error(`SSE HTTP ${res.status}`);
         }
@@ -276,7 +273,7 @@ export function NotificationRealtimeProvider({
       controller.abort();
       if (reconnectTimer !== null) window.clearTimeout(reconnectTimer);
     };
-  }, [status, session, prefs.realtimeEnabled, router]);
+  }, [status, accessToken, prefs.realtimeEnabled, router]);
 
   const effectiveUnread = status === 'authenticated' ? unreadCount : 0;
 

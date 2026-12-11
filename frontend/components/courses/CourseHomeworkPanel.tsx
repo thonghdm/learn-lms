@@ -1,6 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useAsyncResource } from "@/hooks/useAsyncResource";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   AlertCircle,
   CalendarClock,
@@ -335,10 +336,12 @@ function HomeworkItem({
                 <Layers aria-hidden="true" className="size-3.5 text-primary" />
                 <span>
                   {assignment.session
-                    ? t.offlineCourseAdmin.sessionLabel(assignment.session.title)
+                    ? t.offlineCourseAdmin.sessionLabel(
+                        assignment.session.title,
+                      )
                     : assignment.lesson
-                    ? copy.lesson(assignment.lesson.title)
-                    : copy.courseScope}
+                      ? copy.lesson(assignment.lesson.title)
+                      : copy.courseScope}
                 </span>
               </span>
 
@@ -670,6 +673,7 @@ export function CourseHomeworkPanel({
   assignmentId,
   collapsible,
   defaultExpanded,
+  initialData,
   onSubmitted,
 }: {
   courseId: string;
@@ -677,26 +681,17 @@ export function CourseHomeworkPanel({
   assignmentId?: string;
   collapsible?: boolean;
   defaultExpanded?: boolean;
+  initialData?: CourseHomeworkResponse;
   onSubmitted?: () => void | Promise<void>;
 }) {
   const { t, intlTag } = useLocale();
   const copy = t.courseHomework;
-  const [data, setData] = useState<CourseHomeworkResponse | null>(null);
-  const [error, setError] = useState(false);
-
-  const load = useCallback(async () => {
-    setError(false);
-    try {
-      setData(await fetchCourseHomework(courseId, token));
-    } catch {
-      setError(true);
-    }
-  }, [courseId, token]);
-
-  useEffect(() => {
-    const timer = window.setTimeout(() => void load(), 0);
-    return () => window.clearTimeout(timer);
-  }, [load]);
+  const resource = useAsyncResource<CourseHomeworkResponse>(
+    (signal) => fetchCourseHomework(courseId, token, signal),
+    [courseId, token],
+    { enabled: initialData === undefined, keepPreviousData: true },
+  );
+  const data = initialData ?? resource.data;
 
   const visibleItems = useMemo(() => {
     if (!data) return [];
@@ -719,7 +714,7 @@ export function CourseHomeworkPanel({
     return { total, approved, pending };
   }, [data, visibleItems]);
 
-  if (error) {
+  if (resource.error) {
     return (
       <Card className={cn("rounded-2xl", !assignmentId && "mt-8")}>
         <CardContent className="flex flex-wrap items-center justify-between gap-3 p-6">
@@ -728,7 +723,7 @@ export function CourseHomeworkPanel({
             type="button"
             variant="outline"
             size="sm"
-            onClick={() => void load()}
+            onClick={resource.reload}
           >
             {copy.retry}
           </Button>
@@ -816,7 +811,7 @@ export function CourseHomeworkPanel({
               defaultExpanded={itemDefaultExpanded}
               collapsible={isCollapsible}
               onSubmitted={async () => {
-                await load();
+                if (initialData === undefined) resource.reload();
                 await onSubmitted?.();
               }}
             />

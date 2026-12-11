@@ -1,5 +1,6 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useState } from "react";
+import { usePolling } from "@/hooks/usePolling";
 import { useSearchParams } from "next/navigation";
 import { RefreshCw } from "lucide-react";
 import { toast } from "sonner";
@@ -33,10 +34,7 @@ export function TeamAttendancePanel({
     kind: "qr" | "signature" | "roster";
   } | null>(null);
   const reload = resource.reload;
-  useEffect(() => {
-    const timer = setInterval(reload, 30000);
-    return () => clearInterval(timer);
-  }, [reload]);
+  usePolling(reload, 30_000, { refetchOnFocus: true });
   const [closing, setClosing] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const selected = resource.data?.find((s) => s.id === modal?.id);

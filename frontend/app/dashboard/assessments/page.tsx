@@ -1,5 +1,11 @@
-import { AssessmentsCenterView } from '@/components/learner/AssessmentsCenterView';
+import { Suspense } from "react";
+import { PageLoading } from "@/components/ui/loading";
+import { AssessmentsCenterView } from "@/components/learner/AssessmentsCenterView";
 
 export default function AssessmentsCenterPage() {
-  return <AssessmentsCenterView />;
+  return (
+    <Suspense fallback={<PageLoading variant="dashboard" />}>
+      <AssessmentsCenterView />
+    </Suspense>
+  );
 }

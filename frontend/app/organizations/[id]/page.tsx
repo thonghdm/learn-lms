@@ -170,8 +170,10 @@ export default function OrganizationPage({ params }: { params: Promise<{ id: str
 
   const query = new URLSearchParams(Object.entries(filters).filter(([, value]) => value)).toString();
 
+  const hasReports = Boolean(data?.org.modules.includes('reports'));
+
   useEffect(() => {
-    if (tab === 'reports' && data?.org.modules.includes('reports')) {
+    if (tab === 'reports' && hasReports) {
       setReport(null);
       const controller = new AbortController();
       void api<Report>(`/reports?${query}`, 'GET', undefined, controller.signal)
@@ -183,7 +185,7 @@ export default function OrganizationPage({ params }: { params: Promise<{ id: str
         });
       return () => controller.abort();
     }
-  }, [tab, query, api, data]);
+  }, [tab, query, api, hasReports]);
 
   const act = async (path: string, body?: unknown, method = 'POST') => {
     const result = await api(path, method, body);

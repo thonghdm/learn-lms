@@ -120,32 +120,32 @@ export function NotificationsCenterView() {
   const counts = data?.counts ?? { all: 0, unread: 0, totalUnread: 0 };
 
   const applyLocalMarkRead = (id: string, readAt: string) => {
-    setData((prev) => {
-      if (!prev) return prev;
-      const target = prev.items.find((item) => item.id === id);
-      const wasUnread = Boolean(target && !target.readAt);
-      const updatedItems =
-        filter === "UNREAD"
-          ? prev.items.filter((item) => item.id !== id)
-          : prev.items.map((item) =>
-              item.id === id ? { ...item, readAt } : item,
-            );
-      const nextTotalUnread = wasUnread
-        ? Math.max(0, prev.counts.totalUnread - 1)
-        : prev.counts.totalUnread;
-      setUnreadCount(nextTotalUnread);
-      return {
-        ...prev,
-        items: updatedItems,
-        counts: {
-          all: prev.counts.all,
-          unread: wasUnread
-            ? Math.max(0, prev.counts.unread - 1)
-            : prev.counts.unread,
-          totalUnread: nextTotalUnread,
-        },
-      };
-    });
+    const prev = data;
+    if (!prev) return;
+    const target = prev.items.find((item) => item.id === id);
+    const wasUnread = Boolean(target && !target.readAt);
+    const updatedItems =
+      filter === "UNREAD"
+        ? prev.items.filter((item) => item.id !== id)
+        : prev.items.map((item) =>
+            item.id === id ? { ...item, readAt } : item,
+          );
+    const nextTotalUnread = wasUnread
+      ? Math.max(0, prev.counts.totalUnread - 1)
+      : prev.counts.totalUnread;
+    const updated = {
+      ...prev,
+      items: updatedItems,
+      counts: {
+        all: prev.counts.all,
+        unread: wasUnread
+          ? Math.max(0, prev.counts.unread - 1)
+          : prev.counts.unread,
+        totalUnread: nextTotalUnread,
+      },
+    };
+    setData(updated);
+    setUnreadCount(nextTotalUnread);
   };
 
   const handleMarkRead = async (id: string) => {

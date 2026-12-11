@@ -23,7 +23,8 @@ export default function AdminLayout({
   const { t } = useLocale();
   const router = useRouter();
   const pathname = usePathname();
-  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [openPath, setOpenPath] = useState<string | null>(null);
+  const mobileMenuOpen = openPath === pathname;
   const enterpriseModule = pathname.match(
     /^\/admin\/(users|org-units|roles|tags|media|courses|programs|assessments|settings|notification-settings|certificates|announcements|audit-logs|email-logs)(?:\/|$)/,
   )?.[1];
@@ -60,10 +61,6 @@ export default function AdminLayout({
       document.body.classList.remove("admin-console-theme");
     };
   }, []);
-
-  useEffect(() => {
-    setMobileMenuOpen(false);
-  }, [pathname]);
 
   if (checkingAccess) {
     return (
@@ -114,12 +111,12 @@ export default function AdminLayout({
       <AdminTopHeader
         navItems={navItems}
         mobileMenuOpen={mobileMenuOpen}
-        onToggleMobileMenu={() => setMobileMenuOpen((open) => !open)}
+        onToggleMobileMenu={() => setOpenPath((path) => (path === pathname ? null : pathname))}
       />
       <AdminSubNav
         navItems={navItems}
         mobileMenuOpen={mobileMenuOpen}
-        onCloseMobileMenu={() => setMobileMenuOpen(false)}
+        onCloseMobileMenu={() => setOpenPath(null)}
       />
       <main
         id="main-content"

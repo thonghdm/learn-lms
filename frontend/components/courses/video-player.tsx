@@ -312,6 +312,15 @@ export default function VideoPlayer({ courseId, lessonId }: VideoPlayerProps) {
     void Promise.resolve().then(loadCourseData);
   }, [status, session, loadCourseData, router]);
 
+  const refreshHomework = async () => {
+    if (!token) return;
+    const updated: CourseHomeworkResponse | null = await fetchCourseHomework(
+      courseId,
+      token,
+    ).catch(() => null);
+    if (updated) setHomework(updated);
+  };
+
   const maybeAutoOpenReview = useCallback(
     (state: LearnerCourseReviewState | null) => {
       if (!state?.eligible || state.review) return false;
@@ -1348,16 +1357,8 @@ export default function VideoPlayer({ courseId, lessonId }: VideoPlayerProps) {
                     courseId={courseId}
                     token={token ?? ""}
                     assignments={chapterHomework}
-                    onSubmitted={async () => {
-                      if (!token) return;
-                      const updated = await fetchCourseHomework(
-                        courseId,
-                        token,
-                      ).catch(() => null);
-                      if (updated) {
-                        setHomework(updated as CourseHomeworkResponse);
-                      }
-                    }}
+                    initialData={homework}
+                    onRefresh={refreshHomework}
                   />
                 </div>
               ) : (
