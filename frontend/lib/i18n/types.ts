@@ -541,6 +541,52 @@ export interface MediaMessages {
 }
 
 export interface Messages {
+  organizationWorkspace: {
+    created: string;
+    certMissing: string;
+    spaces: string;
+    title: string;
+    intro: string;
+    listSignIn: string;
+    listHint: string;
+    empty: string;
+    emptyHint: string;
+    browse: string;
+    workspace: string;
+    courses: string;
+    create: string;
+    createTitle: string;
+    createHint: string;
+    name: string;
+    mode: string;
+    timezone: string;
+    adminEmail: string;
+    join: string;
+    joinHint: string;
+    missingInvitation: string;
+    accept: string;
+    signup: string;
+    signedInAs: string;
+    certSignIn: string;
+    certHint: string;
+    back: string;
+    print: string;
+    certTitle: string;
+    certifies: string;
+    completed: string;
+    issued: string;
+    expiry: string;
+    credential: string;
+    record: string;
+    legacy: string;
+    professional: string;
+    academic: string;
+    teams: string;
+    assessments: string;
+    certifications: string;
+    reminders: string;
+    reports: string;
+  };
   overviewLogs: {
     title: string;
     training: string;

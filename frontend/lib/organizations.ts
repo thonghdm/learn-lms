@@ -1,3 +1,5 @@
+import { HttpResponseError } from "./api-error";
+
 export const modules = [
   "teams",
   "assessments",
@@ -158,17 +160,27 @@ export async function organizationRequest<T>(
       },
       ...(body === undefined ? {} : { body: JSON.stringify(body) }),
     },
-  );
+  ).catch((error: unknown) => {
+    if (error instanceof TypeError)
+      throw new DOMException(error.message, "NetworkError");
+    throw error;
+  });
   if (!response.ok) {
     const error = await response.json().catch((error: unknown) => {
       if (signal?.aborted || timeout.aborted) throw error;
       return {};
     });
-    throw new Error(
-      Array.isArray(error.message)
-        ? error.message.join(". ")
-        : error.message || `Request failed (${response.status})`,
-    );
+    const serverMessage = Array.isArray(error.message)
+      ? error.message
+          .filter(
+            (item: unknown): item is string =>
+              typeof item === "string" && Boolean(item.trim()),
+          )
+          .join(". ")
+      : typeof error.message === "string"
+        ? error.message.trim()
+        : "";
+    throw new HttpResponseError(response.status, serverMessage || undefined);
   }
   return response.json();
 }

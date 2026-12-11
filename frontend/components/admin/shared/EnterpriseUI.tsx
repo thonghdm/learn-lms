@@ -53,8 +53,10 @@ export function EnterprisePagination({
   pagination,
   onPage,
   onSize,
+  disabled,
 }: {
   pagination: Pagination;
+  disabled?: boolean;
   onPage: (page: number) => void;
   onSize: (size: number) => void;
 }) {
@@ -64,6 +66,7 @@ export function EnterprisePagination({
   return (
     <AdminPagination
       {...p}
+      disabled={disabled}
       onPageChange={onPage}
       onPageSizeChange={onSize}
       rowsPerPageLabel={t.courses.pagination.rowsPerPage}

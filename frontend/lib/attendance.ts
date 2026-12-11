@@ -38,11 +38,16 @@ export const manualAttendance = (
   status: AttendanceStatus,
   note: string,
   basePath = attendancePath(id),
+  signal?: AbortSignal,
 ) =>
-  api.patch(`${basePath}/roster/${encodeURIComponent(userId)}`, {
-    status,
-    note,
-  });
+  api.patch(
+    `${basePath}/roster/${encodeURIComponent(userId)}`,
+    {
+      status,
+      note,
+    },
+    { signal },
+  );
 export const formatSessionDateTime = (
   value: string,
   intlTag: string,
@@ -78,10 +83,15 @@ export const cancelAttendance = (
   userId: string,
   note: string,
   basePath = attendancePath(id),
+  signal?: AbortSignal,
 ) =>
-  api.patch(`${basePath}/roster/${encodeURIComponent(userId)}/cancel`, {
-    note,
-  });
+  api.patch(
+    `${basePath}/roster/${encodeURIComponent(userId)}/cancel`,
+    {
+      note,
+    },
+    { signal },
+  );
 export async function saveProctorSignature(
   id: string,
   signature: Blob,

@@ -13,10 +13,32 @@ export type ApiErrorKind =
   | "server"
   | "unknown";
 
+function getErrorName(error: unknown): string | undefined {
+  if (
+    typeof error === "object" &&
+    error !== null &&
+    "name" in error &&
+    typeof (error as { name?: unknown }).name === "string"
+  ) {
+    return (error as { name: string }).name;
+  }
+  return undefined;
+}
+
+export class HttpResponseError extends Error {
+  readonly status: number;
+  readonly serverMessage?: string;
+
+  constructor(status: number, serverMessage?: string) {
+    super(serverMessage || `HTTP ${status}`);
+    this.name = "HttpResponseError";
+    this.status = status;
+    this.serverMessage = serverMessage || undefined;
+  }
+}
+
 export function isCanceledError(error: unknown): boolean {
-  return (
-    isCancel(error) || (error instanceof Error && error.name === "AbortError")
-  );
+  return isCancel(error) || getErrorName(error) === "AbortError";
 }
 
 function classifyStatus(status: number): ApiErrorKind {
@@ -45,6 +67,19 @@ export function classifyApiError(error: unknown): {
 } {
   if (isCanceledError(error))
     return { kind: "canceled", isUncertainOutcome: false };
+  const errorName = getErrorName(error);
+  if (errorName === "TimeoutError")
+    return { kind: "timeout", isUncertainOutcome: true };
+  if (errorName === "NetworkError")
+    return { kind: "network", isUncertainOutcome: true };
+  if (error instanceof HttpResponseError) {
+    return {
+      kind: classifyStatus(error.status),
+      status: error.status,
+      serverMessage: error.serverMessage,
+      isUncertainOutcome: false,
+    };
+  }
   if (!isAxiosError<{ message?: unknown }>(error))
     return { kind: "unknown", isUncertainOutcome: false };
   if (error.response) {
