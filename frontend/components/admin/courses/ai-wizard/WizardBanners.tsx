@@ -1,5 +1,6 @@
 "use client";
 import { AlertTriangle, Info, RefreshCw, Sparkles } from "lucide-react";
+import { InlineLoading } from "@/components/ui/loading";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { useLocale } from "@/lib/i18n/use-locale";
@@ -29,6 +30,7 @@ export function WizardBanners({
 
   return (
     <div className="space-y-3">
+      <InlineLoading active={statusLoading} />
       <div
         role="note"
         className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-warning/30 bg-warning-soft px-4 py-3 text-sm text-warning"

@@ -1,6 +1,7 @@
 "use client";
 import { useId, useState, type ReactNode } from "react";
-import { Button } from "@/components/ui/button";
+import { ButtonLoading } from "@/components/ui/button";
+import { SectionLoading } from "@/components/ui/loading";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -29,9 +30,9 @@ export function FormActions({
   return (
     <div className="flex flex-wrap justify-end gap-2 border-t pt-4">
       {children}
-      <Button type="submit" disabled={busy}>
-        {busy ? t.common.admin.saving : t.common.admin.save}
-      </Button>
+      <ButtonLoading type="submit" loading={busy} loadingText={t.common.loading.saving}>
+        {t.common.admin.save}
+      </ButtonLoading>
     </div>
   );
 }
@@ -112,6 +113,7 @@ export function OptionsState({
   return (
     <EnterpriseState
       loading={resource.loading}
+      skeleton={<SectionLoading variant="list" count={2} />}
       error={resource.error}
       retry={resource.reload}
     >

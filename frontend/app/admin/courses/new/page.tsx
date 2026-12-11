@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Globe, Users } from "lucide-react";
 import { toast } from "sonner";
-import { Button } from "@/components/ui/button";
+import { Button, ButtonLoading } from "@/components/ui/button";
 import { AdminPageHeader } from "@/components/admin/admin-ui";
 import { EnterpriseSelect } from "@/components/admin/shared/EnterpriseUI";
 import { CourseSettingsFields } from "@/components/admin/courses/builder/CourseSettingsFields";
@@ -34,11 +34,22 @@ export default function NewCoursePage() {
   const [deliveryMode, setMode] = useState<DeliveryMode>("ONLINE");
   const [value, setValue] = useState(() => settingsFor());
   const { busy, run } = useBuilderMutation();
+  const [navigating, setNavigating] = useState(false);
+  const saving = busy || navigating;
   useDirtyForm(Boolean(value.title || value.description));
   return (
     <div className="mx-auto max-w-3xl space-y-5">
       <Button asChild variant="ghost">
-        <Link href="/admin/courses">{b.backToCourses}</Link>
+        <Link
+          href="/admin/courses"
+          aria-disabled={saving || undefined}
+          className={saving ? "pointer-events-none opacity-50" : undefined}
+          onClick={(e) => {
+            if (saving) e.preventDefault();
+          }}
+        >
+          {b.backToCourses}
+        </Link>
       </Button>
       <AdminPageHeader title={b.newTitle} description={b.newHint} />
       <ol className="flex gap-5 border-b pb-3 text-sm">
@@ -145,11 +156,12 @@ export default function NewCoursePage() {
                   deliveryMode,
                 },
               );
+              setNavigating(true);
               router.replace(`/admin/courses/${response.data.id}`);
             });
           }}
         >
-          <fieldset disabled={busy} className="space-y-5">
+          <fieldset disabled={saving} className="space-y-5">
             <CourseSettingsFields value={value} onChange={setValue} creation />
             <div className="flex justify-end gap-2 border-t pt-4">
               <Button
@@ -159,9 +171,9 @@ export default function NewCoursePage() {
               >
                 {t.common.admin.back}
               </Button>
-              <Button type="submit" disabled={busy}>
-                {busy ? t.common.admin.saving : b.create}
-              </Button>
+              <ButtonLoading type="submit" disabled={saving} loading={saving} loadingText={t.common.admin.saving}>
+                {b.create}
+              </ButtonLoading>
             </div>
           </fieldset>
         </form>

@@ -15,6 +15,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { moveItem } from "@/lib/admin-course-builder";
+import { isCanceledError } from "@/lib/api-error";
 import api from "@/lib/api";
 import { useLocale } from "@/lib/i18n/use-locale";
 import type {
@@ -46,20 +47,21 @@ export function ProgramCoursesPicker({
   const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
 
   useEffect(() => {
-    let active = true;
+    const controller = new AbortController();
+    const { signal } = controller;
     api
-      .get<ProgramCourseOption[]>(COURSE_OPTIONS_URL)
+      .get<ProgramCourseOption[]>(COURSE_OPTIONS_URL, { signal })
       .then(({ data }) => {
-        if (active) {
+        if (!signal.aborted) {
           setOptions(data);
           setError(null);
         }
       })
       .catch((cause: unknown) => {
-        if (active) setError(cause);
+        if (!signal.aborted && !isCanceledError(cause)) setError(cause);
       });
     return () => {
-      active = false;
+      controller.abort();
     };
   }, [revision]);
 

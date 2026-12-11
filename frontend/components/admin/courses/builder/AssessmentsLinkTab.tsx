@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -63,6 +63,7 @@ function AssessmentLinkCard({
   toggling,
   onToggleRequired,
   onMove,
+  reorderingDisabled,
   onEdit,
   onUnlink,
 }: {
@@ -73,6 +74,7 @@ function AssessmentLinkCard({
   now: number;
   toggling: boolean;
   onToggleRequired: (next: boolean) => void;
+  reorderingDisabled: boolean;
   onMove: (delta: -1 | 1) => void;
   onEdit: () => void;
   onUnlink: () => void;
@@ -183,7 +185,7 @@ function AssessmentLinkCard({
               type="button"
               size="icon-sm"
               variant="ghost"
-              disabled={index === 0}
+              disabled={reorderingDisabled || index === 0}
               aria-label={m.actions.moveUp}
               onClick={() => onMove(-1)}
             >
@@ -193,7 +195,7 @@ function AssessmentLinkCard({
               type="button"
               size="icon-sm"
               variant="ghost"
-              disabled={index === groupLength - 1}
+              disabled={reorderingDisabled || index === groupLength - 1}
               aria-label={m.actions.moveDown}
               onClick={() => onMove(1)}
             >
@@ -280,6 +282,7 @@ export function AssessmentsLinkTab({
   const [drawerId, setDrawerId] = useState<string | "new" | null>(null);
   const [drawerTarget, setDrawerTarget] = useState<PlacementTarget | null>(null);
   const [deleting, setDeleting] = useState<CourseAssessmentLinkSummary | null>(null);
+  const busyLock = useRef(false);
   const [busyKey, setBusyKey] = useState<string | null>(null);
   const resource = useAdminResource<CourseAssessmentLinksResponse>(
     `/admin/courses/${course.id}/assessment-links`,
@@ -330,6 +333,8 @@ export function AssessmentsLinkTab({
   };
 
   const linkAssessments = async (assessmentIds: string[], target: PlacementTarget) => {
+    if (busyLock.current) return;
+    busyLock.current = true;
     setBusyKey(`link:${target.placement}:${target.sessionId ?? target.chapterId ?? "course"}`);
     try {
       for (const assessmentId of assessmentIds) {
@@ -348,6 +353,7 @@ export function AssessmentsLinkTab({
       resource.reload();
       throw error;
     } finally {
+      busyLock.current = false;
       setBusyKey(null);
     }
   };
@@ -359,7 +365,8 @@ export function AssessmentsLinkTab({
     delta: -1 | 1,
   ) => {
     const toIndex = index + delta;
-    if (toIndex < 0 || toIndex >= group.length || busyKey) return;
+    if (toIndex < 0 || toIndex >= group.length || busyLock.current) return;
+    busyLock.current = true;
     const next = [...group];
     [next[index], next[toIndex]] = [next[toIndex], next[index]];
     const key = `reorder:${target.placement}:${target.sessionId ?? target.chapterId ?? "course"}`;
@@ -377,6 +384,7 @@ export function AssessmentsLinkTab({
     } catch (error) {
       toast.error(enterpriseError(error, t));
     } finally {
+      busyLock.current = false;
       setBusyKey(null);
     }
   };
@@ -385,6 +393,8 @@ export function AssessmentsLinkTab({
     link: CourseAssessmentLinkSummary,
     nextRequired: boolean,
   ) => {
+    if (busyLock.current) return;
+    busyLock.current = true;
     const key = `required:${link.id}`;
     setBusyKey(key);
     try {
@@ -397,6 +407,7 @@ export function AssessmentsLinkTab({
     } catch (error) {
       toast.error(enterpriseError(error, t));
     } finally {
+      busyLock.current = false;
       setBusyKey(null);
     }
   };
@@ -414,6 +425,7 @@ export function AssessmentsLinkTab({
             now={now}
             toggling={busyKey === `required:${link.id}`}
             onToggleRequired={(next) => void toggleRequired(link, next)}
+            reorderingDisabled={busyKey !== null}
             onMove={(delta) => void reorder(target, group, index, delta)}
             onEdit={() => {
               setDrawerTarget(null);

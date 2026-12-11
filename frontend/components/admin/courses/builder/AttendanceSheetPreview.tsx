@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { Printer } from "lucide-react";
+import { ProgressLoading } from "@/components/ui/loading";
 import { Button } from "@/components/ui/button";
 import { AttendanceDialog } from "@/components/team-center/attendance-dialog";
 import { resolveMultiLang } from "@/components/admin/shared/MultiLangInput";
@@ -25,16 +26,20 @@ export function AttendanceSheetPreview({
   const o = t.offlineCourseAdmin;
   const [sheet, setSheet] = useState<Sheet | null>(null);
   const [failed, setFailed] = useState(false);
+  const [progress, setProgress] = useState({ current: 0, total: 0 });
   const [version, setVersion] = useState(0);
   useEffect(() => {
-    let active = true;
+    const controller = new AbortController();
+    const { signal } = controller;
     const urls: string[] = [];
     const load = async () => {
       setFailed(false);
       setSheet(null);
+      setProgress({ current: 0, total: 0 });
       try {
         const { data: roster } = await api.get<AttendanceRoster>(
           `${basePath}/attendance-sheet`,
+          { signal },
         );
         const paths = roster.items
           .filter((r) => r.learnerSigned)
@@ -44,17 +49,20 @@ export function AttendanceSheetPreview({
           }));
         if (roster.sessionMeta.proctorSigned)
           paths.push({ id: "proctor", path: "proctor-signature" });
+        if (signal.aborted) return;
+        setProgress({ current: 0, total: paths.length });
         const signatures: Record<string, string> = {};
         // Limit simultaneous protected image requests for large classes.
-        for (let start = 0; start < paths.length && active; start += 8) {
+        for (let start = 0; start < paths.length && !signal.aborted; start += 8) {
           await Promise.all(
             paths.slice(start, start + 8).map(async ({ id, path }) => {
               // A missing signature image leaves its cell blank instead of blocking the sheet.
               try {
                 const { data } = await api.get<Blob>(`${basePath}/${path}`, {
                   responseType: "blob",
+                  signal,
                 });
-                if (!active) return;
+                if (signal.aborted) return;
                 const url = URL.createObjectURL(data);
                 urls.push(url);
                 const image = new Image();
@@ -64,16 +72,17 @@ export function AttendanceSheetPreview({
               } catch {}
             }),
           );
+          if (!signal.aborted) setProgress({ current: Math.min(start + 8, paths.length), total: paths.length });
         }
         await document.fonts.ready;
-        if (active) setSheet({ roster, signatures });
+        if (!signal.aborted) setSheet({ roster, signatures });
       } catch {
-        if (active) setFailed(true);
+        if (!signal.aborted) setFailed(true);
       }
     };
     void load();
     return () => {
-      active = false;
+      controller.abort();
       urls.forEach((url) => URL.revokeObjectURL(url));
     };
   }, [basePath, version]);
@@ -99,9 +108,7 @@ export function AttendanceSheetPreview({
           </Button>
         </div>
       ) : !sheet ? (
-        <p role="status" className="p-8 text-center text-muted-foreground">
-          {t.common.admin.loading}
-        </p>
+        <ProgressLoading {...progress} label={t.common.loading.section} />
       ) : (
         <div className="max-h-[65dvh] overflow-auto rounded-lg border bg-muted/40 p-3 sm:p-6">
           <div className={styles.paper}>

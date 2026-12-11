@@ -5,13 +5,13 @@ import {
   CheckCircle2,
   Download,
   FileSpreadsheet,
-  Loader2,
   Paperclip,
   RefreshCw,
   Upload,
 } from "lucide-react";
 import { toast } from "sonner";
-import { Button } from "@/components/ui/button";
+import { Spinner } from "@/components/ui/spinner";
+import { Button, ButtonLoading } from "@/components/ui/button";
 import {
   Dialog,
   DialogContent,
@@ -22,6 +22,8 @@ import {
 } from "@/components/ui/dialog";
 import { MediaPickerModal } from "@/components/admin/media/MediaPickerModal";
 import { enterpriseError } from "@/lib/admin-enterprise";
+import { downloadBlob, extractFilename } from "@/lib/blob-utils";
+import { ProgressLoading } from "@/components/ui/loading";
 import api from "@/lib/api";
 import { useLocale } from "@/lib/i18n/use-locale";
 import { cn } from "@/lib/utils";
@@ -35,11 +37,6 @@ const MAX_IMPORT_BYTES = 10 * 1024 * 1024;
 function isSpreadsheetFile(file: File): boolean {
   const lower = file.name.toLowerCase();
   return lower.endsWith(".csv") || lower.endsWith(".xlsx");
-}
-
-function extractFilename(disposition: string | undefined, fallback: string) {
-  const match = /filename="?([^";]+)"?/i.exec(disposition ?? "");
-  return match?.[1] ?? fallback;
 }
 
 export function BatchChaptersModal({
@@ -61,10 +58,14 @@ export function BatchChaptersModal({
   const [file, setFile] = useState<File | null>(null);
   const [preview, setPreview] = useState<ChapterImportPreview | null>(null);
   const [dragging, setDragging] = useState(false);
+  const lock = useRef(false);
+  const [progress, setProgress] = useState<number | null>(null);
   const [analyzing, setAnalyzing] = useState(false);
   const [downloading, setDownloading] = useState(false);
   const [committing, setCommitting] = useState(false);
   const [openingLibrary, setOpeningLibrary] = useState(false);
+  const downloadLock = useRef(false);
+  const libraryLock = useRef(false);
   const [libraryFolders, setLibraryFolders] =
     useState<CourseMediaFolders | null>(null);
   const [libraryOpen, setLibraryOpen] = useState(false);
@@ -79,6 +80,9 @@ export function BatchChaptersModal({
   };
 
   const runPreview = async (targetFile: File) => {
+    if (lock.current) return;
+    lock.current = true;
+    setProgress(null);
     setAnalyzing(true);
     try {
       const form = new FormData();
@@ -86,7 +90,12 @@ export function BatchChaptersModal({
       const { data } = await api.post<ChapterImportPreview>(
         `/admin/courses/${courseId}/chapters/import/preview`,
         form,
-        { headers: { "Content-Type": "multipart/form-data" } },
+        {
+          headers: { "Content-Type": "multipart/form-data" },
+          onUploadProgress: ({ loaded, total }) => {
+            if (total && total > 0) setProgress(Math.round(loaded * 100 / total));
+          },
+        },
       );
       setFile(targetFile);
       setPreview(data);
@@ -94,12 +103,13 @@ export function BatchChaptersModal({
     } catch (error) {
       toast.error(enterpriseError(error, t));
     } finally {
+      lock.current = false;
       setAnalyzing(false);
     }
   };
 
   const handleFilePick = (picked: File | undefined) => {
-    if (!picked) return;
+    if (!picked || lock.current) return;
     if (!isSpreadsheetFile(picked)) {
       toast.error(m.invalidFileType);
       return;
@@ -112,6 +122,8 @@ export function BatchChaptersModal({
   };
 
   const handleDownloadTemplate = async () => {
+    if (downloadLock.current) return;
+    downloadLock.current = true;
     setDownloading(true);
     try {
       const response = await api.get<Blob>(
@@ -125,22 +137,18 @@ export function BatchChaptersModal({
         response.headers["content-disposition"],
         `chapter-import-template-${locale}.xlsx`,
       );
-      const url = URL.createObjectURL(response.data);
-      const link = document.createElement("a");
-      link.href = url;
-      link.download = filename;
-      document.body.appendChild(link);
-      link.click();
-      link.remove();
-      URL.revokeObjectURL(url);
+      downloadBlob(response.data, filename);
     } catch (error) {
       toast.error(enterpriseError(error, t));
     } finally {
+      downloadLock.current = false;
       setDownloading(false);
     }
   };
 
   const handleOpenLibrary = async () => {
+    if (libraryLock.current) return;
+    libraryLock.current = true;
     setOpeningLibrary(true);
     try {
       const { data } = await api.post<CourseMediaFolders>(
@@ -151,12 +159,16 @@ export function BatchChaptersModal({
     } catch (error) {
       toast.error(enterpriseError(error, t));
     } finally {
+      libraryLock.current = false;
       setOpeningLibrary(false);
     }
   };
 
   const handleCommit = async () => {
     if (!file || !preview?.canCommit) return;
+    if (lock.current) return;
+    lock.current = true;
+    setProgress(null);
     setCommitting(true);
     try {
       const form = new FormData();
@@ -164,7 +176,12 @@ export function BatchChaptersModal({
       const { data } = await api.post<{ createdCount: number }>(
         `/admin/courses/${courseId}/chapters/import/commit`,
         form,
-        { headers: { "Content-Type": "multipart/form-data" } },
+        {
+          headers: { "Content-Type": "multipart/form-data" },
+          onUploadProgress: ({ loaded, total }) => {
+            if (total && total > 0) setProgress(Math.round(loaded * 100 / total));
+          },
+        },
       );
       toast.success(m.createdSuccess(data.createdCount));
       resetState();
@@ -173,6 +190,7 @@ export function BatchChaptersModal({
     } catch (error) {
       toast.error(enterpriseError(error, t));
     } finally {
+      lock.current = false;
       setCommitting(false);
     }
   };
@@ -182,12 +200,14 @@ export function BatchChaptersModal({
       <Dialog
         open={open}
         onOpenChange={(next) => {
-          if (busy) return;
+          if (lock.current) return;
           if (!next) resetState();
           onOpenChange(next);
         }}
       >
         <DialogContent
+          onEscapeKeyDown={(event) => { if (lock.current) event.preventDefault(); }}
+          onPointerDownOutside={(event) => { if (lock.current) event.preventDefault(); }}
           closeLabel={t.common.admin.close}
           className={cn(
             "max-h-[90dvh] overflow-y-auto rounded-2xl p-6",
@@ -202,6 +222,13 @@ export function BatchChaptersModal({
               {m.subtitle}
             </DialogDescription>
           </DialogHeader>
+          {busy && (
+            <ProgressLoading
+              value={progress}
+              indeterminate={progress === 100}
+              label={progress === 100 ? t.common.loading.processing : t.common.loading.uploading}
+            />
+          )}
 
           <div className="space-y-5">
             <ul className="space-y-2 pl-4 text-sm leading-relaxed text-foreground/85">
@@ -211,34 +238,30 @@ export function BatchChaptersModal({
             </ul>
 
             <div className="flex flex-wrap items-center gap-2.5">
-              <Button
+              <ButtonLoading
                 type="button"
                 variant="outline"
-                disabled={downloading || busy}
+                loading={downloading}
+                loadingText={m.downloadingTemplate}
+                disabled={busy}
                 onClick={() => void handleDownloadTemplate()}
                 className="h-10 rounded-xl px-4 text-sm font-medium"
               >
-                {downloading ? (
-                  <Loader2 aria-hidden="true" className="size-4 animate-spin" />
-                ) : (
-                  <Download aria-hidden="true" className="size-4" />
-                )}
-                {downloading ? m.downloadingTemplate : m.downloadTemplate}
-              </Button>
-              <Button
+                <Download aria-hidden="true" className="size-4" />
+                {m.downloadTemplate}
+              </ButtonLoading>
+              <ButtonLoading
                 type="button"
                 variant="outline"
-                disabled={openingLibrary || busy}
+                loading={openingLibrary}
+                loadingText={m.openingLibrary}
+                disabled={busy}
                 onClick={() => void handleOpenLibrary()}
                 className="h-10 rounded-xl px-4 text-sm font-medium"
               >
-                {openingLibrary ? (
-                  <Loader2 aria-hidden="true" className="size-4 animate-spin" />
-                ) : (
-                  <Upload aria-hidden="true" className="size-4" />
-                )}
-                {openingLibrary ? m.openingLibrary : m.uploadToLibrary}
-              </Button>
+                <Upload aria-hidden="true" className="size-4" />
+                {m.uploadToLibrary}
+              </ButtonLoading>
             </div>
 
             <input
@@ -280,10 +303,7 @@ export function BatchChaptersModal({
               >
                 {analyzing ? (
                   <>
-                    <Loader2
-                      aria-hidden="true"
-                      className="size-6 animate-spin text-primary"
-                    />
+                    <Spinner />
                     <span className="text-sm font-medium text-foreground">
                       {m.analyzing}
                     </span>
@@ -511,19 +531,16 @@ export function BatchChaptersModal({
               {t.common.admin.cancel}
             </Button>
             {preview ? (
-              <Button
+              <ButtonLoading
                 type="button"
-                disabled={busy || !preview.canCommit}
+                loading={committing}
+                loadingText={m.creating}
+                disabled={analyzing || !preview.canCommit}
                 onClick={() => void handleCommit()}
                 className="h-10 rounded-xl px-5 font-medium"
               >
-                {committing ? (
-                  <Loader2 aria-hidden="true" className="size-4 animate-spin" />
-                ) : null}
-                {committing
-                  ? m.creating
-                  : m.confirmCreate(preview.summary.valid)}
-              </Button>
+                {m.confirmCreate(preview.summary.valid)}
+              </ButtonLoading>
             ) : null}
           </DialogFooter>
         </DialogContent>

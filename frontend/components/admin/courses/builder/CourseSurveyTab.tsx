@@ -53,7 +53,9 @@ export function CourseSurveyTab({ courseId }: { courseId: string }) {
 
   return (
     <EnterpriseState
-      loading={resource.loading && !data}
+      skeletonVariant="detail"
+      loading={resource.loading}
+        isRefreshing={resource.isRefreshing}
       error={resource.error}
       retry={resource.reload}
     >
@@ -344,6 +346,7 @@ export function CourseSurveyTab({ courseId }: { courseId: string }) {
                   </div>
 
                   <PaginationBar
+                    disabled={resource.loading}
                     page={data.pagination.page}
                     totalPages={data.pagination.totalPages}
                     total={data.pagination.total}

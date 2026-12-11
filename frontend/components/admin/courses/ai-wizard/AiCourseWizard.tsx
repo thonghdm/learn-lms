@@ -1,11 +1,14 @@
 "use client";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { AdminPageHeader } from "@/components/admin/admin-ui";
 import { ConfirmActionDialog } from "@/components/admin/shared/ConfirmActionDialog";
+import { useSafeMutation } from "@/hooks/useAsyncLifecycle";
+import { LoadingOverlay, ProgressLoading } from "@/components/ui/loading";
+import { getLocalizedApiError } from "@/lib/api-error";
 import { useAdminResource } from "@/hooks/useAdminResource";
 import { useDirtyForm } from "@/hooks/useCourseBuilder";
 import { generateCourseCode } from "@/lib/admin-course-builder";
@@ -54,7 +57,8 @@ export function AiCourseWizard() {
 
   const [step, setStep] = useState(1);
   const [maxReachedStep, setMaxReachedStep] = useState(1);
-  const [busy, setBusy] = useState(false);
+  const generatingLock = useRef(false);
+  const [generating, setGenerating] = useState(false);
   const [completed, setCompleted] = useState(false);
   const [pendingLeave, setPendingLeave] = useState<(() => void) | null>(null);
 
@@ -111,6 +115,7 @@ export function AiCourseWizard() {
   useDirtyForm(dirty);
 
   const goToStep = (next: number) => {
+    if (busy) return;
     if (step === 2 && next >= 3) {
       setChapters((prev) => syncChaptersFromOutline(outlineChapters, prev));
     } else if (step === 3 && next <= 2 && chapters.length > 0) {
@@ -144,7 +149,9 @@ export function AiCourseWizard() {
       toast.error(w.validation.topicRequired);
       return;
     }
-    setBusy(true);
+    if (generatingLock.current || finalizing) return;
+    generatingLock.current = true;
+    setGenerating(true);
     try {
       const payload: AiWizardOutlineRequest = {
         topic: effectiveTopic,
@@ -182,11 +189,13 @@ export function AiCourseWizard() {
     } catch (error) {
       toast.error(wizardError(error, t));
     } finally {
-      setBusy(false);
+      generatingLock.current = false;
+      setGenerating(false);
     }
   };
 
   const handleContinueManually = () => {
+    if (busy) return;
     if (!title.trim() && source.topic.trim()) {
       setTitle(source.topic.trim());
     }
@@ -205,6 +214,7 @@ export function AiCourseWizard() {
   };
 
   const handleOutlineNext = () => {
+    if (busy) return;
     if (!title.trim()) {
       toast.error(w.validation.courseTitleRequired);
       return;
@@ -244,7 +254,9 @@ export function AiCourseWizard() {
       return;
     }
 
-    setBusy(true);
+    if (generatingLock.current || finalizing) return;
+    generatingLock.current = true;
+    setGenerating(true);
     try {
       const payload: AiWizardGenerateContentRequest = {
         title: title.trim(),
@@ -288,11 +300,13 @@ export function AiCourseWizard() {
     } catch (error) {
       toast.error(wizardError(error, t));
     } finally {
-      setBusy(false);
+      generatingLock.current = false;
+      setGenerating(false);
     }
   };
 
   const handleContentNext = () => {
+    if (busy) return;
     if (chapters.length === 0) {
       toast.error(w.validation.chapterRequired);
       return;
@@ -317,7 +331,9 @@ export function AiCourseWizard() {
       toast.error(w.validation.chapterContentRequired);
       return;
     }
-    setBusy(true);
+    if (generatingLock.current || finalizing) return;
+    generatingLock.current = true;
+    setGenerating(true);
     try {
       const payload: AiWizardGenerateQuizRequest = {
         title: title.trim(),
@@ -355,7 +371,8 @@ export function AiCourseWizard() {
     } catch (error) {
       toast.error(wizardError(error, t));
     } finally {
-      setBusy(false);
+      generatingLock.current = false;
+      setGenerating(false);
     }
   };
 
@@ -375,6 +392,7 @@ export function AiCourseWizard() {
   };
 
   const handleQuizNext = () => {
+    if (busy) return;
     if (!validateQuizQuestions()) {
       toast.error(w.validation.quizInvalid);
       return;
@@ -383,7 +401,50 @@ export function AiCourseWizard() {
     setMaxReachedStep((prev) => Math.max(prev, 5));
   };
 
+  const { pending: finalizing, run: finalizeCourse } = useSafeMutation(async () => {
+    const payload: AiWizardFinalizeRequest = {
+      title: title.trim(),
+      code: finalize.code.trim() || generateCourseCode(),
+      description: description.trim(),
+      imageUrl: finalize.imageUrl.trim() || undefined,
+      primaryLanguage: source.primaryLanguage,
+      enrollmentMode: finalize.enrollmentMode,
+      status: finalize.status,
+      tagIds: finalize.tagIds.length ? finalize.tagIds : undefined,
+      chapters: chapters.map((chapter) => ({
+        title: chapter.title.trim(),
+        description: chapter.description.trim() || undefined,
+        content: chapter.content.trim(),
+        minReadMinutes: chapter.minReadMinutes,
+        glossaryJson: chapter.glossaryJson
+          .filter((entry) => entry.term.trim().length > 0)
+          .map((entry) => ({
+            term: entry.term.trim(),
+            definition: entry.definition.trim(),
+          })),
+      })),
+      quizQuestions: quizQuestions.length
+        ? quizQuestions.map((item) => ({
+            question: item.question.trim(),
+            options: item.options.map((opt) => opt.trim()),
+            correctIndex: item.correctIndex,
+            explanation: item.explanation.trim() || undefined,
+          }))
+        : undefined,
+      usageLogIds: usageLogIds.length ? usageLogIds : undefined,
+    };
+    const res = await api.post<AiWizardFinalizeResponse>(
+      "/admin/courses/ai-wizard/finalize",
+      payload,
+    );
+    setCompleted(true);
+    toast.success(w.toasts.created(res.data.title));
+    router.replace(`/admin/courses/${res.data.id}`);
+  }, { keepPendingOnSuccess: true });
+  const busy = generating || finalizing;
+
   const handleFinalize = async () => {
+    if (generatingLock.current) return;
     if (!title.trim()) {
       toast.error(w.validation.courseTitleRequired);
       return;
@@ -415,59 +476,27 @@ export function AiCourseWizard() {
       return;
     }
 
-    setBusy(true);
     try {
-      const payload: AiWizardFinalizeRequest = {
-        title: title.trim(),
-        code: finalize.code.trim() || generateCourseCode(),
-        description: description.trim(),
-        imageUrl: finalize.imageUrl.trim() || undefined,
-        primaryLanguage: source.primaryLanguage,
-        enrollmentMode: finalize.enrollmentMode,
-        status: finalize.status,
-        tagIds: finalize.tagIds.length ? finalize.tagIds : undefined,
-        chapters: chapters.map((chapter) => ({
-          title: chapter.title.trim(),
-          description: chapter.description.trim() || undefined,
-          content: chapter.content.trim(),
-          minReadMinutes: chapter.minReadMinutes,
-          glossaryJson: chapter.glossaryJson
-            .filter((entry) => entry.term.trim().length > 0)
-            .map((entry) => ({
-              term: entry.term.trim(),
-              definition: entry.definition.trim(),
-            })),
-        })),
-        quizQuestions: quizQuestions.length
-          ? quizQuestions.map((item) => ({
-              question: item.question.trim(),
-              options: item.options.map((opt) => opt.trim()),
-              correctIndex: item.correctIndex,
-              explanation: item.explanation.trim() || undefined,
-            }))
-          : undefined,
-        usageLogIds: usageLogIds.length ? usageLogIds : undefined,
-      };
-      const res = await api.post<AiWizardFinalizeResponse>(
-        "/admin/courses/ai-wizard/finalize",
-        payload,
-      );
-      setCompleted(true);
-      toast.success(w.toasts.created(res.data.title));
-      router.replace(`/admin/courses/${res.data.id}`);
+      await finalizeCourse();
     } catch (error) {
-      toast.error(wizardError(error, t));
-    } finally {
-      setBusy(false);
+      toast.error(getLocalizedApiError(error, t, { isCriticalNonIdempotent: true }));
     }
   };
 
   return (
     <div className="space-y-5">
+      <LoadingOverlay open={finalizing} scope="fullscreen" blocking label={t.common.loading.saving} />
+      {generating && <ProgressLoading indeterminate />}
       <Button asChild variant="ghost">
         <Link
           href="/admin/courses"
+          aria-disabled={busy || undefined}
+          className={busy ? "pointer-events-none opacity-50" : undefined}
           onClick={(e) => {
+            if (busy) {
+              e.preventDefault();
+              return;
+            }
             if (dirty) {
               e.preventDefault();
               setPendingLeave(() => () => router.push("/admin/courses"));

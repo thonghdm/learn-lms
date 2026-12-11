@@ -16,6 +16,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ErrorState } from "@/components/ui/error-state";
+import { InlineLoading } from "@/components/ui/loading";
 import { TableSkeleton } from "@/components/admin/admin-ui";
 import { CourseTable } from "@/components/admin/CourseTable";
 import { CoursePagination } from "@/components/admin/courses/CoursePagination";
@@ -136,6 +137,7 @@ export function CourseListTab() {
   if (tagId) params.set("tagId", tagId);
   const resource = useAdminResource<AdminCoursesPaginatedResponse>(
     `/admin/courses?${params}`,
+    { keepPreviousData: true },
   );
   const { reload } = resource;
   const instructorResource =
@@ -156,7 +158,7 @@ export function CourseListTab() {
     draft: 0,
     archived: 0,
   };
-  const isLoading = resource.loading;
+  const isLoading = resource.isInitialLoading;
   const loadError = resource.error ? enterpriseError(resource.error, t) : null;
   useEffect(() => {
     if (
@@ -290,8 +292,9 @@ export function CourseListTab() {
         onResetFilters={handleResetFilters}
       />
 
+      <InlineLoading active={resource.isRefreshing} />
       {isLoading ? (
-        <TableSkeleton label={dict.table.loadingLabel} columns={6} />
+        <TableSkeleton label={dict.table.loadingLabel} columns={8} />
       ) : loadError ? (
         <ErrorState
           title={dict.states.errorTitle}
@@ -326,7 +329,10 @@ export function CourseListTab() {
           />
         )
       ) : (
-        <>
+        <div
+          aria-busy={resource.isRefreshing || undefined}
+          className={resource.isRefreshing ? "space-y-4 opacity-80" : "space-y-4"}
+        >
           <CourseTable
             courses={courses}
             dict={dict}
@@ -340,6 +346,7 @@ export function CourseListTab() {
           />
 
           <CoursePagination
+            disabled={resource.loading}
             page={pagination.page}
             pageSize={pagination.pageSize}
             total={pagination.total}
@@ -350,7 +357,7 @@ export function CourseListTab() {
             }
             dict={dict}
           />
-        </>
+        </div>
       )}
 
       <CourseQuickViewDrawer

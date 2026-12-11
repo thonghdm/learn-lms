@@ -2,7 +2,7 @@
 import { useMemo, useRef, useState } from "react";
 import { Check, Plus, X } from "lucide-react";
 import { toast } from "sonner";
-import { Button } from "@/components/ui/button";
+import { Button, ButtonLoading } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { AdminTextarea } from "@/components/admin/shared/AdminTextarea";
@@ -217,9 +217,10 @@ export function ChapterEditor({
               {b.insertingAt(insertIndex + 1)}
               <button
                 type="button"
+                disabled={busy}
                 aria-label={b.cancelInsert}
                 onClick={onClearInsertIndex}
-                className="rounded-full p-0.5 hover:bg-primary/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                className="rounded-full p-0.5 hover:bg-primary/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50"
               >
                 <X aria-hidden="true" className="size-3" />
               </button>
@@ -483,7 +484,7 @@ export function ChapterEditor({
               {b.clearForm}
             </Button>
           )}
-          <Button
+          <ButtonLoading loading={busy} loadingText={t.common.loading.saving}
             type="submit"
             disabled={busy}
             className="rounded-xl px-5 font-medium"
@@ -493,12 +494,8 @@ export function ChapterEditor({
             ) : (
               <Plus aria-hidden="true" className="size-4" />
             )}
-            {busy
-              ? t.common.admin.saving
-              : chapter
-                ? b.saveChanges
-                : b.addAndContinue}
-          </Button>
+            {chapter ? b.saveChanges : b.addAndContinue}
+          </ButtonLoading>
         </div>
       </fieldset>
     </form>

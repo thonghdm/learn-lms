@@ -21,7 +21,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { Button, ButtonLoading } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
   Select,
@@ -38,6 +38,8 @@ import { useBuilderMutation, useDirtyForm } from "@/hooks/useCourseBuilder";
 import { hasUnsavedChanges, localDateTime } from "@/lib/admin-course-builder";
 import { enterpriseError } from "@/lib/admin-enterprise";
 import api, { downloadCourseHomeworkFile } from "@/lib/api";
+import { ProgressLoading } from "@/components/ui/loading";
+import { useKeyedBusy } from "@/hooks/useAsyncLifecycle";
 import { useLocale } from "@/lib/i18n/use-locale";
 import type { CourseBuilderDetail } from "@/types/admin-course-builder";
 import type {
@@ -151,7 +153,11 @@ function AssignmentEditorBody({
   );
   const [value, setValue] = useState<AssignmentDraft>(initial);
   const [dueReason, setDueReason] = useState("");
+  const uploadLock = useRef(false);
+  const [uploadProgress, setUploadProgress] = useState<number | null>(null);
+  const { isBusy, runKeyed } = useKeyedBusy();
   const [uploadingAttachment, setUploadingAttachment] = useState(false);
+  const [submittingAction, setSubmittingAction] = useState<"save" | "archive" | null>(null);
 
   const dirty = hasUnsavedChanges(initial, value);
   useDirtyForm(dirty, onDirtyChange);
@@ -206,12 +212,17 @@ function AssignmentEditorBody({
         homeworkGraderIds: value.graderIds,
         ...(dueAtChangedWithSubmissions ? { reason: dueReason.trim() } : {}),
       };
-      if (
-        await run(() =>
-          api.patch(`/admin/courses/${course.id}/homework`, legacyPayload),
-        )
-      ) {
-        onSaved(assignment.id);
+      setSubmittingAction("save");
+      try {
+        if (
+          await run(() =>
+            api.patch(`/admin/courses/${course.id}/homework`, legacyPayload),
+          )
+        ) {
+          onSaved(assignment.id);
+        }
+      } finally {
+        setSubmittingAction(null);
       }
       return;
     }
@@ -245,35 +256,48 @@ function AssignmentEditorBody({
 
     if (isCreating) {
       let createdId: string | undefined;
-      if (
-        await run(async () => {
-          const res = await api.post<{ id: string }>(
-            `/admin/courses/${course.id}/homework/assignments`,
-            payload,
-          );
-          createdId = res.data.id;
-        })
-      ) {
-        onSaved(createdId);
+      setSubmittingAction("save");
+      try {
+        if (
+          await run(async () => {
+            const res = await api.post<{ id: string }>(
+              `/admin/courses/${course.id}/homework/assignments`,
+              payload,
+            );
+            createdId = res.data.id;
+          })
+        ) {
+          onSaved(createdId);
+        }
+      } finally {
+        setSubmittingAction(null);
       }
       return;
     }
 
-    if (
-      assignment &&
-      (await run(() =>
-        api.patch(
-          `/admin/courses/${course.id}/homework/assignments/${assignment.id}`,
-          payload,
-        ),
-      ))
-    ) {
-      onSaved(assignment.id);
+    setSubmittingAction("save");
+    try {
+      if (
+        assignment &&
+        (await run(() =>
+          api.patch(
+            `/admin/courses/${course.id}/homework/assignments/${assignment.id}`,
+            payload,
+          ),
+        ))
+      ) {
+        onSaved(assignment.id);
+      }
+    } finally {
+      setSubmittingAction(null);
     }
   };
 
   const handleUploadAttachment = async (file: File) => {
     if (!assignment || isContentLocked) return;
+    if (uploadLock.current) return;
+    uploadLock.current = true;
+    setUploadProgress(null);
     setUploadingAttachment(true);
     try {
       const form = new FormData();
@@ -282,19 +306,25 @@ function AssignmentEditorBody({
       await api.post(
         `/admin/courses/${course.id}/homework/assignments/${assignment.id}/attachments`,
         form,
-        { headers: { "Content-Type": undefined } },
+        {
+          headers: { "Content-Type": undefined },
+          onUploadProgress: ({ loaded, total }) => {
+            if (total && total > 0) setUploadProgress(Math.round(loaded * 100 / total));
+          },
+        },
       );
       toast.success(t.common.admin.saved);
       onSaved(assignment.id);
     } catch (error) {
       toast.error(enterpriseError(error, t));
     } finally {
+      uploadLock.current = false;
       setUploadingAttachment(false);
       if (fileInputRef.current) fileInputRef.current.value = "";
     }
   };
 
-  const handleDeleteAttachment = async (attachmentId: string) => {
+  const handleDeleteAttachment = (attachmentId: string) => runKeyed(attachmentId, async () => {
     if (!assignment || isContentLocked) return;
     try {
       await api.delete(
@@ -306,18 +336,23 @@ function AssignmentEditorBody({
     } catch (error) {
       toast.error(enterpriseError(error, t));
     }
-  };
+  });
 
   const handleArchive = async () => {
     if (!assignment || isLegacyDefault) return;
-    if (
-      await run(() =>
-        api.post(
-          `/admin/courses/${course.id}/homework/assignments/${assignment.id}/archive`,
-        ),
-      )
-    ) {
-      onArchived();
+    setSubmittingAction("archive");
+    try {
+      if (
+        await run(() =>
+          api.post(
+            `/admin/courses/${course.id}/homework/assignments/${assignment.id}/archive`,
+          ),
+        )
+      ) {
+        onArchived();
+      }
+    } finally {
+      setSubmittingAction(null);
     }
   };
 
@@ -519,6 +554,7 @@ function AssignmentEditorBody({
                 ) : null}
               </div>
 
+              {uploadingAttachment && <ProgressLoading value={uploadProgress} label={t.common.loading.uploading} />}
               {assignment.attachments.length > 0 ? (
                 <div className="divide-y rounded-lg border bg-background">
                   {assignment.attachments.map((att) => (
@@ -536,25 +572,29 @@ function AssignmentEditorBody({
                         </span>
                       </span>
                       <div className="flex shrink-0 items-center gap-1">
-                        <Button
+                        <ButtonLoading loading={isBusy(`download:${att.id}`)}
                           type="button"
                           size="icon-sm"
                           variant="ghost"
                           aria-label={hw.review.downloadFile}
                           onClick={() =>
-                            void downloadCourseHomeworkFile(
-                              `/admin/courses/${course.id}/homework/assignments/${assignment.id}/attachments/${att.id}/file`,
-                              undefined,
-                              att.originalName,
-                            ).catch((err) =>
-                              toast.error(enterpriseError(err, t)),
-                            )
+                            void runKeyed(`download:${att.id}`, async () => {
+                              try {
+                                await downloadCourseHomeworkFile(
+                                  `/admin/courses/${course.id}/homework/assignments/${assignment.id}/attachments/${att.id}/file`,
+                                  undefined,
+                                  att.originalName,
+                                );
+                              } catch (error) {
+                                toast.error(enterpriseError(error, t));
+                              }
+                            })
                           }
                         >
                           <Download aria-hidden="true" className="size-4" />
-                        </Button>
+                        </ButtonLoading>
                         {!isContentLocked ? (
-                          <Button
+                          <ButtonLoading loading={isBusy(att.id)}
                             type="button"
                             size="icon-sm"
                             variant="ghost"
@@ -563,7 +603,7 @@ function AssignmentEditorBody({
                             onClick={() => void handleDeleteAttachment(att.id)}
                           >
                             <Trash2 aria-hidden="true" className="size-4" />
-                          </Button>
+                          </ButtonLoading>
                         ) : null}
                       </div>
                     </div>
@@ -853,7 +893,9 @@ function AssignmentEditorBody({
             assignment &&
             !isLegacyDefault &&
             assignment.status !== "ARCHIVED" ? (
-              <Button
+              <ButtonLoading
+                loading={submittingAction === "archive"}
+                loadingText={t.common.loading.saving}
                 type="button"
                 variant="ghost"
                 size="sm"
@@ -863,7 +905,7 @@ function AssignmentEditorBody({
               >
                 <Archive aria-hidden="true" className="size-3.5" />
                 {hw.multi.archiveButton}
-              </Button>
+              </ButtonLoading>
             ) : null}
           </div>
           <div className="flex items-center gap-2">
@@ -887,14 +929,15 @@ function AssignmentEditorBody({
                 {t.courseAssignments.studio.actions.clear}
               </Button>
             ) : null}
-            <Button type="submit" disabled={busy}>
+            <ButtonLoading
+              loading={submittingAction === "save"}
+              loadingText={t.common.loading.saving}
+              type="submit"
+              disabled={busy}
+            >
               <Check aria-hidden="true" className="size-4" />
-              {busy
-                ? t.common.admin.saving
-                : isCreating
-                  ? hw.multi.createSubmit
-                  : hw.settings.saveButton}
-            </Button>
+              {isCreating ? hw.multi.createSubmit : hw.settings.saveButton}
+            </ButtonLoading>
           </div>
         </div>
       </fieldset>

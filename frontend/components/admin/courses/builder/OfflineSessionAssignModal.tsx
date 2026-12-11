@@ -2,7 +2,7 @@
 import { useMemo, useState } from "react";
 import { X } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { Button, ButtonLoading } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -65,6 +65,7 @@ export function OfflineSessionAssignModal({
   const [assignedSearch, setAssignedSearch] = useState("");
   const [userIds, setUserIds] = useState<string[]>([]);
   const [orgUnitIds, setOrgUnitIds] = useState<string[]>([]);
+  const [activeAction, setActiveAction] = useState<"assign" | { removeUserId: string } | null>(null);
 
   const assignedItems = useMemo(
     () =>
@@ -186,30 +187,40 @@ export function OfflineSessionAssignModal({
   };
 
   const assignSelected = async () => {
-    const saved = await run(
-      () =>
-        api.post<{ addedCount: number; alreadyRegisteredCount: number }>(
-          `${basePath}/${session.id}/roster`,
-          { userIds, orgUnitIds },
-        ),
-      ({ data }) => o.assignmentResult(data.addedCount, data.alreadyRegisteredCount),
-    );
-    if (saved) {
-      setUserIds([]);
-      setOrgUnitIds([]);
-      onAssigned();
-      assignedResource.reloadFresh();
+    setActiveAction("assign");
+    try {
+      const saved = await run(
+        () =>
+          api.post<{ addedCount: number; alreadyRegisteredCount: number }>(
+            `${basePath}/${session.id}/roster`,
+            { userIds, orgUnitIds },
+          ),
+        ({ data }) => o.assignmentResult(data.addedCount, data.alreadyRegisteredCount),
+      );
+      if (saved) {
+        setUserIds([]);
+        setOrgUnitIds([]);
+        onAssigned();
+        assignedResource.reloadFresh();
+      }
+    } finally {
+      setActiveAction(null);
     }
   };
 
   const removeLearner = async (userId: string) => {
-    const removed = await run(
-      () => api.delete(`${basePath}/${session.id}/roster/${userId}`),
-      o.removedFromSession,
-    );
-    if (removed) {
-      onAssigned();
-      assignedResource.reloadFresh();
+    setActiveAction({ removeUserId: userId });
+    try {
+      const removed = await run(
+        () => api.delete(`${basePath}/${session.id}/roster/${userId}`),
+        o.removedFromSession,
+      );
+      if (removed) {
+        onAssigned();
+        assignedResource.reloadFresh();
+      }
+    } finally {
+      setActiveAction(null);
     }
   };
 
@@ -221,6 +232,7 @@ export function OfflineSessionAssignModal({
     <AttendanceDialog
       title={d.assign}
       description={session.title}
+      busy={busy}
       className="sm:max-w-4xl"
       onClose={() => {
         if (!busy) onClose();
@@ -365,12 +377,14 @@ export function OfflineSessionAssignModal({
               ) : (
                 <span />
               )}
-              <Button
-                disabled={disabled || selectedCount === 0}
+              <ButtonLoading
+                loading={activeAction === "assign"}
+                loadingText={t.common.loading.saving}
+                disabled={busy || disabled || selectedCount === 0}
                 onClick={() => void assignSelected()}
               >
                 {o.assignSelected(selectedCount)}
-              </Button>
+              </ButtonLoading>
             </div>
           </TeamState>
         </section>
@@ -425,17 +439,22 @@ export function OfflineSessionAssignModal({
                             {d.status[item.status]}
                           </Badge>
                           {item.status === "REGISTERED" ? (
-                            <Button
+                            <ButtonLoading
                               type="button"
                               size="icon"
                               variant="ghost"
                               className="size-7 text-muted-foreground hover:text-destructive"
+                              loading={
+                                activeAction !== null &&
+                                activeAction !== "assign" &&
+                                activeAction.removeUserId === item.userId
+                              }
                               disabled={busy}
                               aria-label={`${o.removeAssigned}: ${displayUserName(item.user)}`}
                               onClick={() => void removeLearner(item.userId)}
                             >
                               <X aria-hidden="true" className="size-3.5" />
-                            </Button>
+                            </ButtonLoading>
                           ) : null}
                         </div>
                       </li>

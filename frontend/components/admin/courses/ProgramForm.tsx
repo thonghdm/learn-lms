@@ -262,6 +262,7 @@ export function ProgramForm({
                 </div>
                 {certificateEnabled ? (
                   <EnterpriseState
+                    skeletonVariant="form"
                     loading={certificateTemplates.loading}
                     error={certificateTemplates.error}
                     retry={certificateTemplates.reload}

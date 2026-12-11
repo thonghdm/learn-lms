@@ -1,12 +1,13 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useState } from "react";
 import Link from "next/link";
 import { toast } from "sonner";
 import { ListVideo, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ErrorState } from "@/components/ui/error-state";
+import { InlineLoading } from "@/components/ui/loading";
 import { LessonTable } from "@/components/admin/LessonTable";
 import CreateLessonModal from "@/components/admin/CreateLessonModal";
 import {
@@ -15,6 +16,7 @@ import {
   getErrorMessage,
 } from "@/components/admin/admin-ui";
 import { CreateLessonData, UpdateLessonData } from "@/types";
+import { useAdminResource } from "@/hooks/useAdminResource";
 import api from "@/lib/api";
 import { useLocale } from "@/lib/i18n/use-locale";
 
@@ -23,48 +25,21 @@ type AdminCourse = Parameters<typeof LessonTable>[0]["courses"][number];
 
 export default function LessonsManagement() {
   const { t } = useLocale();
-  const [lessons, setLessons] = useState<AdminLesson[]>([]);
-  const [courses, setCourses] = useState<AdminCourse[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
-  const [loadError, setLoadError] = useState<string | null>(null);
+  const lessonsResource = useAdminResource<AdminLesson[]>("/admin/lessons", {
+    keepPreviousData: true,
+  });
+  const coursesResource = useAdminResource<AdminCourse[]>("/admin/courses");
+  const lessons = lessonsResource.data ?? [];
+  const courses = coursesResource.data ?? [];
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
-
-  const fetchLessons = useCallback(
-    async (showSkeleton = true) => {
-      if (showSkeleton) setIsLoading(true);
-      setLoadError(null);
-      try {
-        const response = await api.get("/admin/lessons");
-        setLessons(response.data);
-      } catch (error) {
-        setLoadError(getErrorMessage(error, t));
-      } finally {
-        setIsLoading(false);
-      }
-    },
-    [t],
-  );
-
-  const fetchCourses = useCallback(async () => {
-    try {
-      const response = await api.get("/admin/courses");
-      setCourses(response.data);
-    } catch (error) {
-      toast.error(getErrorMessage(error, t));
-    }
-  }, [t]);
-
-  useEffect(() => {
-    void fetchLessons();
-    void fetchCourses();
-  }, [fetchLessons, fetchCourses]);
+  const copy = t.adminLessons;
 
   const handleCreateLesson = async (lessonData: CreateLessonData) => {
     try {
       await api.post("/admin/lessons", lessonData);
-      toast.success(`Lesson “${lessonData.title}” created`);
+      toast.success(copy.created(lessonData.title));
       setIsCreateModalOpen(false);
-      void fetchLessons(false);
+      lessonsResource.reload();
     } catch (error) {
       throw new Error(getErrorMessage(error, t));
     }
@@ -76,8 +51,8 @@ export default function LessonsManagement() {
   ) => {
     try {
       await api.patch(`/admin/lessons/${id}`, lessonData);
-      toast.success("Lesson updated");
-      void fetchLessons(false);
+      toast.success(copy.updated);
+      lessonsResource.reload();
     } catch (error) {
       throw new Error(getErrorMessage(error, t));
     }
@@ -86,63 +61,74 @@ export default function LessonsManagement() {
   const handleDeleteLesson = async (id: string) => {
     try {
       await api.delete(`/admin/lessons/${id}`);
-      toast.success("Lesson deleted");
-      void fetchLessons(false);
+      toast.success(copy.deleted);
+      lessonsResource.reload();
     } catch (error) {
-      toast.error(getErrorMessage(error, t));
+      const message = getErrorMessage(error, t);
+      toast.error(message);
+      throw new Error(message);
     }
   };
 
   const createButton = (
-    <Button onClick={() => setIsCreateModalOpen(true)}>
+    <Button disabled={!courses.length} onClick={() => setIsCreateModalOpen(true)}>
       <Plus aria-hidden="true" />
-      Add lesson
+      {copy.add}
     </Button>
   );
 
   return (
     <div>
       <AdminPageHeader
-        eyebrow="Content"
-        title="Lessons"
-        description="Add, edit, and reorder the lessons inside each course."
+        eyebrow={copy.eyebrow}
+        title={copy.title}
+        description={copy.description}
         action={createButton}
       />
 
-      {isLoading ? (
-        <TableSkeleton label="Loading lessons" columns={6} />
-      ) : loadError ? (
+      <InlineLoading active={lessonsResource.isRefreshing} />
+      {(lessonsResource.isInitialLoading || coursesResource.isInitialLoading) ? (
+        <TableSkeleton columns={5} />
+      ) : lessonsResource.error || coursesResource.error ? (
         <ErrorState
-          title="Lessons couldn't be loaded"
-          message={loadError}
-          onRetry={() => void fetchLessons()}
+          title={copy.loadFailed}
+          message={getErrorMessage(lessonsResource.error ?? coursesResource.error, t)}
+          onRetry={() => {
+            if (lessonsResource.error) lessonsResource.reload();
+            if (coursesResource.error) coursesResource.reload();
+          }}
         />
-      ) : lessons.length === 0 ? (
+      ) : !lessonsResource.isRefreshing && lessons.length === 0 ? (
         <EmptyState
           icon={ListVideo}
-          title="No lessons yet"
+          title={copy.empty}
           description={
             courses.length
-              ? "Add the first lesson to one of your courses."
-              : "Lessons belong to a course. Create a course first, then come back to add lessons."
+              ? copy.emptyWithCourses
+              : copy.emptyWithoutCourses
           }
           action={
             courses.length ? (
               createButton
             ) : (
               <Button asChild>
-                <Link href="/admin/courses">Go to courses</Link>
+                <Link href="/admin/courses">{copy.goToCourses}</Link>
               </Button>
             )
           }
         />
       ) : (
-        <LessonTable
-          lessons={lessons}
-          courses={courses}
-          onUpdate={handleUpdateLesson}
-          onDelete={handleDeleteLesson}
-        />
+        <div
+          aria-busy={lessonsResource.isRefreshing || undefined}
+          className={lessonsResource.isRefreshing ? "opacity-80" : undefined}
+        >
+          <LessonTable
+            lessons={lessons}
+            courses={courses}
+            onUpdate={handleUpdateLesson}
+            onDelete={handleDeleteLesson}
+          />
+        </div>
       )}
 
       <CreateLessonModal

@@ -1,10 +1,10 @@
 "use client";
-import { useMemo, useState } from "react";
+import { useRef, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { Calendar, Check, RotateCcw, X } from "lucide-react";
 import { EnterpriseState } from "@/components/admin/shared/EnterpriseUI";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { Button, ButtonLoading } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useAdminResource } from "@/hooks/useAdminResource";
 import { enterpriseError } from "@/lib/admin-enterprise";
@@ -90,6 +90,7 @@ export function AssignmentForm({
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [dueAt, setDueAt] = useState("");
   const [value, setValue] = useState<AssignmentPayload>(EMPTY_ASSIGNMENT);
+  const busyLock = useRef(false);
   const [busy, setBusy] = useState(false);
   const [pickerVersion, setPickerVersion] = useState(0);
 
@@ -180,6 +181,8 @@ export function AssignmentForm({
       ...(dueAt ? { dueAt: new Date(dueAt).toISOString() } : {}),
       note: value.note.trim(),
     };
+    if (busyLock.current) return;
+    busyLock.current = true;
     setBusy(true);
     try {
       const response = await api.post<AssignmentCreateResponse>(
@@ -203,6 +206,7 @@ export function AssignmentForm({
     } catch (error) {
       toast.error(enterpriseError(error, t));
     } finally {
+      busyLock.current = false;
       setBusy(false);
     }
   };
@@ -215,6 +219,7 @@ export function AssignmentForm({
     >
       {options.data ? (
         <form onSubmit={handleSubmit}>
+          <fieldset disabled={busy} className="contents">
           <div className="grid items-start gap-5 xl:grid-cols-12">
             <div className="space-y-5 xl:col-span-8">
               <AssignmentContentPicker
@@ -490,17 +495,17 @@ export function AssignmentForm({
                 </dl>
 
                 <div className="space-y-2 border-t pt-4">
-                  <Button
+                  <ButtonLoading
                     type="submit"
                     className="h-10 w-full"
                     disabled={!canSubmit}
                     aria-describedby={
                       !canSubmit ? "assignment-required-hint" : undefined
                     }
-                  >
+                   loading={busy} loadingText={t.common.admin.saving}>
                     <Check aria-hidden="true" className="size-4" />
-                    {busy ? t.common.admin.saving : copy.actions.submit}
-                  </Button>
+                    {copy.actions.submit}
+                  </ButtonLoading>
                   {selectedIds.length > 0 || hasAudience || dueAt || value.note ? (
                     <Button
                       type="button"
@@ -528,6 +533,7 @@ export function AssignmentForm({
               </div>
             </aside>
           </div>
+        </fieldset>
         </form>
       ) : null}
     </EnterpriseState>
