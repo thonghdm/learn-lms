@@ -1,5 +1,6 @@
 "use client";
 
+import { ButtonLoading } from "@/components/ui/loading";
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import {
@@ -41,6 +42,7 @@ interface AssessmentResultViewProps {
   result: LearnerAssessmentSubmitResult;
   elapsedSeconds: number | null;
   loadingAttemptId: string | null;
+  starting: boolean;
   onRetake: () => void;
   onBackToOverview: () => void;
   onReviewAttempt: (attemptId: string) => void;
@@ -51,6 +53,7 @@ export function AssessmentResultView({
   result,
   elapsedSeconds,
   loadingAttemptId,
+  starting,
   onRetake,
   onBackToOverview,
   onReviewAttempt,
@@ -318,10 +321,10 @@ export function AssessmentResultView({
 
             <div className="flex flex-wrap items-center gap-2">
               {(result.canRetake ?? result.allowRetake) ? (
-                <Button type="button" size="sm" onClick={onRetake}>
+                <ButtonLoading type="button" size="sm" loading={starting} preserveWidth onClick={onRetake}>
                   <RotateCcw aria-hidden="true" className="size-4" />
                   {a.retakeTest}
-                </Button>
+                </ButtonLoading>
               ) : null}
               <Button
                 type="button"

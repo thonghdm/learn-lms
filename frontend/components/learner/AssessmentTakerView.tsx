@@ -1,5 +1,7 @@
 "use client";
 
+import { ButtonLoading, LoadingOverlay } from "@/components/ui/loading";
+import { getLocalizedApiError } from "@/lib/api-error";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useSession } from "next-auth/react";
@@ -96,6 +98,7 @@ export function AssessmentTakerView({ assessmentId }: AssessmentTakerViewProps) 
   const [currentPage, setCurrentPage] = useState(1);
   const [paletteFilter, setPaletteFilter] = useState<PaletteFilter>("ALL");
 
+  const [starting, setStarting] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [submitDialogOpen, setSubmitDialogOpen] = useState(false);
   const [exitDialogOpen, setExitDialogOpen] = useState(false);
@@ -111,6 +114,8 @@ export function AssessmentTakerView({ assessmentId }: AssessmentTakerViewProps) 
   const startedAtRef = useRef(startedAt);
   const submittingRef = useRef(false);
   const startingRef = useRef(false);
+  const loadRequest = useRef<AbortController | null>(null);
+  const reviewRequest = useRef<AbortController | null>(null);
   const serverOffset = useRef(0);
   const autoSubmittedRef = useRef(false);
   const warned5mRef = useRef(false);
@@ -129,10 +134,14 @@ export function AssessmentTakerView({ assessmentId }: AssessmentTakerViewProps) 
   }, [router, sessionStatus]);
 
   const load = useCallback(async () => {
+    loadRequest.current?.abort();
+    const controller = new AbortController();
+    loadRequest.current = controller;
     setLoading(true);
     setError(false);
     try {
-      const data = await fetchLearnerAssessmentDetail(assessmentId);
+      const data = await fetchLearnerAssessmentDetail(assessmentId, controller.signal);
+      if (controller.signal.aborted) return;
       setDetail(data);
       serverOffset.current = data.serverTime ? Date.parse(data.serverTime) - Date.now() : 0;
       const validIds = new Set(data.questions.map((q) => q.id));
@@ -142,16 +151,24 @@ export function AssessmentTakerView({ assessmentId }: AssessmentTakerViewProps) 
       setExistingDraft(draft?.sessionId === data.session?.id && (!data.timeLimitEnabled || data.session) ? draft : null);
       setNowMs(Date.now() + serverOffset.current);
     } catch {
-      setError(true);
+      if (!controller.signal.aborted) setError(true);
     } finally {
-      setLoading(false);
+      if (!controller.signal.aborted) setLoading(false);
     }
   }, [assessmentId, userId]);
 
   useEffect(() => {
     if (sessionStatus !== "authenticated") return;
-    const timer = window.setTimeout(() => void load(), 0);
-    return () => window.clearTimeout(timer);
+    let disposed = false;
+    void Promise.resolve().then(() => {
+      if (!disposed) return load();
+    });
+    return () => {
+      disposed = true;
+      loadRequest.current?.abort();
+      reviewRequest.current?.abort();
+      reviewRequest.current = null;
+    };
   }, [load, sessionStatus]);
 
   const alreadyPassed = useMemo(
@@ -192,11 +209,12 @@ export function AssessmentTakerView({ assessmentId }: AssessmentTakerViewProps) 
     ) => {
       if (!detail || submittingRef.current) return;
       submittingRef.current = true;
+      if (!detail.session) autoSubmittedRef.current = true;
       setSubmitting(true);
-      setSubmitDialogOpen(false);
       setExitDialogOpen(false);
       try {
         const res = await submitLearnerAssessment(detail.id, payloadAnswers, detail.session?.id);
+        setSubmitDialogOpen(false);
         clearExamDraft(userId, detail.id);
         setExistingDraft(null);
         setResult(res);
@@ -211,15 +229,14 @@ export function AssessmentTakerView({ assessmentId }: AssessmentTakerViewProps) 
         );
         if (refreshed) setDetail(refreshed);
         window.scrollTo({ top: 0, behavior: "smooth" });
-      } catch {
-        autoSubmittedRef.current = false;
-        toast.error(d.common.loadError);
+      } catch (error) {
+        toast.error(getLocalizedApiError(error, t, { isCriticalNonIdempotent: !detail.session, fallback: d.common.loadError }));
       } finally {
         submittingRef.current = false;
         setSubmitting(false);
       }
     },
-    [d.common.loadError, detail, userId],
+    [d.common.loadError, detail, t, userId],
   );
 
   // Live 1s clock while inside exam room
@@ -354,6 +371,7 @@ export function AssessmentTakerView({ assessmentId }: AssessmentTakerViewProps) 
   useEffect(() => {
     if (
       phase !== "taking" ||
+      submitting ||
       submitDialogOpen ||
       exitDialogOpen ||
       mobilePaletteOpen
@@ -401,6 +419,7 @@ export function AssessmentTakerView({ assessmentId }: AssessmentTakerViewProps) 
     pageSize,
     phase,
     submitDialogOpen,
+    submitting,
     totalPages,
   ]);
 
@@ -409,6 +428,7 @@ export function AssessmentTakerView({ assessmentId }: AssessmentTakerViewProps) 
     let exam = detail;
     if (detail.timeLimitEnabled) {
       startingRef.current = true;
+      setStarting(true);
       try {
         exam = await startLearnerAssessment(detail.id);
         if (!exam.session || !exam.canTake) {
@@ -423,6 +443,7 @@ export function AssessmentTakerView({ assessmentId }: AssessmentTakerViewProps) 
         return;
       } finally {
         startingRef.current = false;
+        setStarting(false);
       }
     }
     const now = Date.now() + serverOffset.current;
@@ -473,21 +494,28 @@ export function AssessmentTakerView({ assessmentId }: AssessmentTakerViewProps) 
   };
 
   const handleReviewAttempt = async (attemptId: string) => {
-    if (!detail || loadingAttemptId) return;
+    if (!detail || reviewRequest.current) return;
+    const controller = new AbortController();
+    reviewRequest.current = controller;
     setLoadingAttemptId(attemptId);
     try {
       const review = await fetchLearnerAssessmentAttemptReview(
         detail.id,
         attemptId,
+        controller.signal,
       );
+      if (controller.signal.aborted) return;
       setResult(review);
       setElapsedSeconds(null);
       setPhase("result");
       window.scrollTo({ top: 0, behavior: "smooth" });
-    } catch {
-      toast.error(d.common.loadError);
+    } catch (error) {
+      if (!controller.signal.aborted) toast.error(getLocalizedApiError(error, t));
     } finally {
-      setLoadingAttemptId(null);
+      if (reviewRequest.current === controller) {
+        reviewRequest.current = null;
+        setLoadingAttemptId(null);
+      }
     }
   };
 
@@ -624,12 +652,14 @@ export function AssessmentTakerView({ assessmentId }: AssessmentTakerViewProps) 
             referenceNowMs={nowMs}
             loadingAttemptId={loadingAttemptId}
             submittingExpiredDraft={submitting}
+            starting={starting}
             onStartExam={beginFreshExam}
             onResumeDraft={resumeDraftExam}
             onSubmitExpiredDraft={handleSubmitExpiredDraft}
             onDiscardDraft={discardDraft}
             onReviewAttempt={handleReviewAttempt}
           />
+          <LoadingOverlay open={submitting} scope="fullscreen" blocking label={a.submittingTest} />
         </main>
       </LearningCenterShell>
     );
@@ -645,6 +675,7 @@ export function AssessmentTakerView({ assessmentId }: AssessmentTakerViewProps) 
             result={result}
             elapsedSeconds={elapsedSeconds}
             loadingAttemptId={loadingAttemptId}
+            starting={starting}
             onRetake={beginFreshExam}
             onBackToOverview={() => {
               setPhase("lobby");
@@ -737,19 +768,20 @@ export function AssessmentTakerView({ assessmentId }: AssessmentTakerViewProps) 
               </div>
             )}
 
-            <Button
+            <ButtonLoading
               type="button"
               size="sm"
-              disabled={submitting}
+              loading={submitting}
+              loadingText={a.submittingTest}
               onClick={() => setSubmitDialogOpen(true)}
               className="rounded-xl font-semibold"
             >
               <Send aria-hidden="true" className="size-3.5" />
               <span className="hidden sm:inline">
-                {submitting ? a.submittingTest : ex.reviewAndSubmit}
+                {ex.reviewAndSubmit}
               </span>
               <span className="sm:hidden">{a.submitTest}</span>
-            </Button>
+            </ButtonLoading>
           </div>
         </div>
         <Progress
@@ -902,15 +934,15 @@ export function AssessmentTakerView({ assessmentId }: AssessmentTakerViewProps) 
                     <ChevronRight aria-hidden="true" className="size-4" />
                   </Button>
                 ) : (
-                  <Button
+                  <ButtonLoading
                     type="button"
                     size="sm"
-                    disabled={submitting}
+                    loading={submitting} preserveWidth
                     onClick={() => setSubmitDialogOpen(true)}
                   >
                     <Send aria-hidden="true" className="size-3.5" />
                     {ex.reviewAndSubmit}
-                  </Button>
+                  </ButtonLoading>
                 )}
               </div>
 
@@ -1030,6 +1062,7 @@ export function AssessmentTakerView({ assessmentId }: AssessmentTakerViewProps) 
       </div>
 
       {/* Submit Pre-check Dialog */}
+      <LoadingOverlay open={submitting && !submitDialogOpen} scope="fullscreen" blocking label={a.submittingTest} />
       <SubmitConfirmDialog
         open={submitDialogOpen}
         onOpenChange={setSubmitDialogOpen}

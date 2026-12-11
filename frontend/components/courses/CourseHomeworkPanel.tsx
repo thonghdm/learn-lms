@@ -1,7 +1,11 @@
 "use client";
 
+import { ButtonLoading, LoadingRegion, ProgressLoading } from "@/components/ui/loading";
+import { ErrorState } from "@/components/ui/error-state";
+import { useKeyedBusy } from "@/hooks/useAsyncLifecycle";
+import { useBlobUrl } from "@/hooks/useBlobUrl";
 import { useAsyncResource } from "@/hooks/useAsyncResource";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import {
   AlertCircle,
   CalendarClock,
@@ -15,7 +19,6 @@ import {
   FilePenLine,
   FileText,
   Layers,
-  Loader2,
   Lock,
   Paperclip,
   Upload,
@@ -33,7 +36,7 @@ import { enterpriseError } from "@/lib/admin-enterprise";
 import {
   downloadCourseHomeworkFile,
   fetchCourseHomework,
-  fetchCourseHomeworkBlobUrl,
+  fetchCourseHomeworkBlob,
   submitCourseHomework,
 } from "@/lib/api";
 import { useLocale } from "@/lib/i18n/use-locale";
@@ -141,8 +144,10 @@ function HomeworkItem({
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
   const [expanded, setExpanded] = useState(defaultExpanded);
-  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
-  const [previewLoading, setPreviewLoading] = useState(false);
+  const { url: previewUrl, loading: previewLoading, error: previewError, load: loadPreview, clear: clearPreview } = useBlobUrl();
+  const { isBusy: isDownloading, runKeyed } = useKeyedBusy();
+  const submitLock = useRef(false);
+  const [uploadProgress, setUploadProgress] = useState<number | null>(null);
   const [nowTs] = useState(() => Date.now());
 
   const submission = assignment.submission;
@@ -161,20 +166,18 @@ function HomeworkItem({
     Boolean(assignment.dueAt && new Date(assignment.dueAt).getTime() < nowTs);
   const canSubmit = canLearnerSubmit(homeworkEnabled, assignment);
 
-  useEffect(() => {
-    return () => {
-      if (previewUrl) URL.revokeObjectURL(previewUrl);
-    };
-  }, [previewUrl]);
-
   const send = async () => {
+    if (submitLock.current) return;
     if (!file) {
       toast.error(copy.fileRequired);
       return;
     }
+    submitLock.current = true;
+    setUploadProgress(null);
     setBusy(true);
     try {
-      await submitCourseHomework(courseId, assignment.id, file, note, token);
+      await submitCourseHomework(courseId, assignment.id, file, note, token, setUploadProgress);
+      clearPreview();
       setFile(null);
       setNote("");
       if (fileInputRef.current) fileInputRef.current.value = "";
@@ -183,42 +186,35 @@ function HomeworkItem({
     } catch (error) {
       toast.error(enterpriseError(error, t) || copy.submitError);
     } finally {
+      submitLock.current = false;
       setBusy(false);
     }
   };
 
-  const handleDownload = async (path: string, filename: string) => {
+  const handleDownload = (id: string, path: string, filename: string) => runKeyed(id, async () => {
     try {
       await downloadCourseHomeworkFile(path, token, filename);
     } catch (error) {
       toast.error(enterpriseError(error, t));
     }
-  };
+  });
 
-  const handleTogglePdfPreview = async (attemptId: string) => {
+  const handleTogglePdfPreview = (attemptId: string) => {
     if (previewUrl) {
-      URL.revokeObjectURL(previewUrl);
-      setPreviewUrl(null);
+      clearPreview();
       return;
     }
-    setPreviewLoading(true);
-    try {
-      const url = await fetchCourseHomeworkBlobUrl(
-        `/courses/${courseId}/homework/attempts/${attemptId}/file`,
-        token,
-      );
-      setPreviewUrl(url);
-    } catch (error) {
-      toast.error(enterpriseError(error, t));
-    } finally {
-      setPreviewLoading(false);
-    }
+    return loadPreview((signal) => fetchCourseHomeworkBlob(
+      `/courses/${courseId}/homework/attempts/${attemptId}/file`,
+      token,
+      signal,
+    ));
   };
 
   const handleDrop = (event: React.DragEvent<HTMLDivElement>) => {
     event.preventDefault();
     setDragOver(false);
-    if (busy) return;
+    if (submitLock.current || busy) return;
     const dropped = event.dataTransfer.files?.[0];
     if (dropped) setFile(dropped);
   };
@@ -423,14 +419,16 @@ function HomeworkItem({
             </p>
             <div className="flex flex-wrap gap-2">
               {assignment.attachments.map((attachment) => (
-                <Button
+                <ButtonLoading
                   key={attachment.id}
+                  loading={isDownloading(attachment.id)} preserveWidth
                   type="button"
                   variant="outline"
                   size="sm"
                   className="h-8 rounded-lg bg-background text-xs"
                   onClick={() =>
                     void handleDownload(
+                      attachment.id,
                       `/courses/${courseId}/homework/attachments/${attachment.id}/file`,
                       attachment.originalName,
                     )
@@ -441,7 +439,7 @@ function HomeworkItem({
                     className="size-3.5 text-primary"
                   />
                   {attachment.displayName}
-                </Button>
+                </ButtonLoading>
               ))}
             </div>
           </div>
@@ -482,11 +480,11 @@ function HomeworkItem({
 
             <div className="flex flex-wrap items-center gap-2">
               {currentAttempt?.mimeType === "application/pdf" ? (
-                <Button
+                <ButtonLoading
                   type="button"
                   size="sm"
                   variant="outline"
-                  disabled={previewLoading}
+                  loading={previewLoading} preserveWidth
                   onClick={() => void handleTogglePdfPreview(currentAttempt.id)}
                   className="h-8 text-xs"
                 >
@@ -498,16 +496,18 @@ function HomeworkItem({
                   {previewUrl
                     ? copy.hidePreview
                     : `${copy.previewPdf}: ${currentAttempt.originalName}`}
-                </Button>
+                </ButtonLoading>
               ) : null}
               {submission.attempts.map((attempt) => (
-                <Button
+                <ButtonLoading
                   key={attempt.id}
+                  loading={isDownloading(attempt.id)} preserveWidth
                   type="button"
                   size="sm"
                   variant="secondary"
                   onClick={() =>
                     void handleDownload(
+                      attempt.id,
                       `/courses/${courseId}/homework/attempts/${attempt.id}/file`,
                       attempt.originalName,
                     )
@@ -516,10 +516,13 @@ function HomeworkItem({
                 >
                   <Download aria-hidden="true" className="size-3.5" />
                   {copy.attempt(attempt.attemptNumber)}
-                </Button>
+                </ButtonLoading>
               ))}
             </div>
 
+            {Boolean(previewError) && currentAttempt ? (
+              <ErrorState message={enterpriseError(previewError, t)} retrying={previewLoading} onRetry={() => void handleTogglePdfPreview(currentAttempt.id)} />
+            ) : null}
             {previewUrl ? (
               <iframe
                 src={previewUrl}
@@ -645,20 +648,19 @@ function HomeworkItem({
               className="min-h-[72px] resize-y rounded-xl bg-muted/20"
             />
 
+            {busy ? <ProgressLoading value={uploadProgress} label={t.common.loading.uploading} /> : null}
             <div className="flex items-center justify-end">
-              <Button
+              <ButtonLoading
                 type="button"
                 onClick={() => void send()}
-                disabled={busy || !file}
+                disabled={!file}
+                loading={busy}
+                loadingText={copy.submitting}
                 className="rounded-xl px-5 font-semibold"
               >
-                {busy ? (
-                  <Loader2 aria-hidden="true" className="size-4 animate-spin" />
-                ) : (
-                  <Upload aria-hidden="true" className="size-4" />
-                )}
-                {busy ? copy.submitting : copy.submit}
-              </Button>
+                <Upload aria-hidden="true" className="size-4" />
+                {copy.submit}
+              </ButtonLoading>
             </div>
           </div>
         ) : null}
@@ -733,10 +735,10 @@ export function CourseHomeworkPanel({
   }
   if (!data) {
     return (
-      <div className={cn("space-y-3", !assignmentId && "mt-8")}>
+      <LoadingRegion label={t.common.loading.section} className={cn("space-y-3", !assignmentId && "mt-8")}>
         <Skeleton className="h-6 w-48" />
         <Skeleton className="h-40 w-full rounded-2xl" />
-      </div>
+      </LoadingRegion>
     );
   }
   if (visibleItems.length === 0) {

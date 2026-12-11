@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useState } from "react";
+import { useId, useRef, useState } from "react";
 import {
   CheckCircle2,
   ClipboardList,
@@ -21,7 +21,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
-import { Spinner } from "@/components/ui/spinner";
+import { ButtonLoading } from "@/components/ui/loading";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { submitLearnerCourseSurvey } from "@/lib/api";
@@ -134,13 +134,14 @@ function CourseSurveyDialogBody({
     existing?.anonymous ?? false,
   );
   const [validationError, setValidationError] = useState<string | null>(null);
+  const submitLock = useRef(false);
   const [submitting, setSubmitting] = useState(false);
 
   const templateTitle = resolveMultiLang(template.nameI18n, locale);
 
   const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
-    if (submitting) return;
+    if (submitLock.current) return;
 
     for (const question of template.questions) {
       if (
@@ -153,6 +154,7 @@ function CourseSurveyDialogBody({
     }
 
     setValidationError(null);
+    submitLock.current = true;
     setSubmitting(true);
 
     try {
@@ -188,12 +190,13 @@ function CourseSurveyDialogBody({
         code === "SURVEY_NOT_ATTACHED" ? s.notAttachedError : s.saveError,
       );
     } finally {
+      submitLock.current = false;
       setSubmitting(false);
     }
   };
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog open={open} onOpenChange={(next) => { if (!submitLock.current) onOpenChange(next); }}>
       <DialogContent
         closeLabel={t.common.admin.close}
         className="max-h-[90vh] overflow-y-auto border-border/80 p-0 sm:max-w-xl"
@@ -237,6 +240,7 @@ function CourseSurveyDialogBody({
         </div>
 
         <form onSubmit={handleSubmit} className="space-y-4 px-6 py-5">
+          <fieldset disabled={submitting} className="contents">
           <div className="space-y-3.5">
             {template.questions.map((question, index) => {
               const answer = answers[question.id];
@@ -466,6 +470,7 @@ function CourseSurveyDialogBody({
             </p>
           ) : null}
 
+          </fieldset>
           <DialogFooter className="gap-2 border-t pt-4 sm:gap-2">
             <Button
               type="button"
@@ -476,19 +481,16 @@ function CourseSurveyDialogBody({
             >
               {s.closeBtn}
             </Button>
-            <Button
+            <ButtonLoading
               type="submit"
-              disabled={submitting}
-              aria-busy={submitting}
+              loading={submitting}
+              loadingText={s.submittingBtn}
               className="rounded-xl bg-indigo-600 font-semibold text-white shadow-xs hover:bg-indigo-700 dark:bg-indigo-500 dark:hover:bg-indigo-400"
             >
-              {submitting ? <Spinner /> : null}
-              {submitting
-                ? s.submittingBtn
-                : existing
+              {existing
                   ? s.updateBtn
                   : s.submitBtn}
-            </Button>
+            </ButtonLoading>
           </DialogFooter>
         </form>
       </DialogContent>

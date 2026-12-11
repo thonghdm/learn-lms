@@ -1,4 +1,5 @@
 "use client";
+import { SectionLoading } from "@/components/ui/loading";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Maximize } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -50,6 +51,7 @@ export function LessonMedia({
   const [revision, setRevision] = useState(0);
   const [canFullscreen, setCanFullscreen] = useState(false);
   const videoId = youtubeVideoId(url);
+  const [readyPlayer, setReadyPlayer] = useState<{ videoId: string; revision: number } | null>(null);
   const pause = useCallback(() => {
     native.current?.pause();
     youtube.current?.pauseVideo();
@@ -84,7 +86,9 @@ export function LessonMedia({
           playerVars: { origin: window.location.origin, playsinline: 1, fs: 0 },
           events: {
             onReady: (event) => {
+              if (disposed) return;
               youtube.current = event.target;
+              setReadyPlayer({ videoId, revision });
               event.target.getIframe().title = d.videoTitle(title);
               const length = event.target.getDuration();
               if (Number.isFinite(length) && length > 0) onDuration?.(length);
@@ -138,6 +142,9 @@ export function LessonMedia({
             onEnded={() => setPlaying(false)}
           />
         )}
+        {videoId && !failed && (readyPlayer?.videoId !== videoId || readyPlayer.revision !== revision) ? (
+          <SectionLoading variant="media" className="absolute inset-0" />
+        ) : null}
         <ContentWatermarkOverlay identity={identity} tone="on-dark" />
         {canFullscreen ? (
           <Button

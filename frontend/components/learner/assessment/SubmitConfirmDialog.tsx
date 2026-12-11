@@ -1,9 +1,9 @@
 "use client";
 
+import { ButtonLoading, LoadingOverlay } from "@/components/ui/loading";
 import { AlertTriangle, CheckCircle2, Flag, Send } from "lucide-react";
 import {
   AlertDialog,
-  AlertDialogAction,
   AlertDialogCancel,
   AlertDialogContent,
   AlertDialogDescription,
@@ -46,7 +46,7 @@ export function SubmitConfirmDialog({
   const flaggedCount = flaggedNumbers.length;
 
   return (
-    <AlertDialog open={open} onOpenChange={onOpenChange}>
+    <AlertDialog open={open} onOpenChange={(next) => { if (!submitting) onOpenChange(next); }}>
       <AlertDialogContent className="sm:max-w-lg">
         <AlertDialogHeader>
           <AlertDialogTitle>{ex.confirmSubmitTitle}</AlertDialogTitle>
@@ -111,6 +111,7 @@ export function SubmitConfirmDialog({
                   type="button"
                   size="sm"
                   variant="outline"
+                  disabled={submitting}
                   onClick={() => {
                     onOpenChange(false);
                     onJumpToQuestionNumber(unansweredNumbers[0]);
@@ -142,6 +143,7 @@ export function SubmitConfirmDialog({
                   type="button"
                   size="sm"
                   variant="outline"
+                  disabled={submitting}
                   onClick={() => {
                     onOpenChange(false);
                     onJumpToQuestionNumber(flaggedNumbers[0]);
@@ -169,17 +171,26 @@ export function SubmitConfirmDialog({
           <AlertDialogCancel disabled={submitting}>
             {ex.backToReview}
           </AlertDialogCancel>
-          <AlertDialogAction
-            disabled={submitting}
+          <ButtonLoading
+            type="button"
+            loading={submitting}
+            loadingText={t.learningCenter.assessments.submittingTest}
             onClick={(e) => {
               e.preventDefault();
               onConfirmSubmit();
             }}
           >
             <Send aria-hidden="true" className="size-4" />
-            {submitting ? t.learningCenter.assessments.submittingTest : ex.confirmSubmitAction}
-          </AlertDialogAction>
+            {ex.confirmSubmitAction}
+          </ButtonLoading>
         </AlertDialogFooter>
+        <LoadingOverlay
+          open={submitting}
+          scope="fullscreen"
+          blocking
+          label={t.learningCenter.assessments.submittingTest}
+          className="inset-auto top-1/2 left-1/2 h-dvh w-dvw -translate-x-1/2 -translate-y-1/2"
+        />
       </AlertDialogContent>
     </AlertDialog>
   );

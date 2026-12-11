@@ -1,5 +1,6 @@
 "use client";
 
+import { ButtonLoading } from "@/components/ui/loading";
 import { useState, useEffect, useCallback, useRef } from "react";
 import { useSession } from "next-auth/react";
 import { useRouter } from "next/navigation";
@@ -138,6 +139,9 @@ export default function VideoPlayer({ courseId, lessonId }: VideoPlayerProps) {
   const [passedAssessmentIds, setPassedAssessmentIds] = useState<Set<string>>(
     () => new Set(),
   );
+  const [redirecting, setRedirecting] = useState(false);
+  const dataRequest = useRef<AbortController | null>(null);
+  const completionLock = useRef(false);
   const [isLoading, setIsLoading] = useState(true);
   const [overallProgress, setOverallProgress] = useState(0);
   const [isMarkingComplete, setIsMarkingComplete] = useState(false);
@@ -159,6 +163,7 @@ export default function VideoPlayer({ courseId, lessonId }: VideoPlayerProps) {
   const [surveyDialogOpen, setSurveyDialogOpen] = useState(false);
   const contentEndRef = useRef<HTMLDivElement | null>(null);
   const autoCompletedRef = useRef(false);
+  const autoCompleteRetryAtRef = useRef(0);
 
   const primaryMedia = currentLesson?.primaryMedia ?? null;
   const hasPrimaryVideoAsset = Boolean(
@@ -237,13 +242,19 @@ export default function VideoPlayer({ courseId, lessonId }: VideoPlayerProps) {
 
   const loadCourseData = useCallback(async () => {
     if (!token) return;
+    dataRequest.current?.abort();
+    const controller = new AbortController();
+    dataRequest.current = controller;
+    const { signal } = controller;
     try {
       setIsLoading(true);
       setLoadError(false);
 
-      const enrollmentStatus = await checkEnrollmentStatus(courseId, token);
+      const enrollmentStatus = await checkEnrollmentStatus(courseId, token, signal);
 
+      if (signal.aborted) return;
       if (!enrollmentStatus.isEnrolled) {
+        setRedirecting(true);
         toast.error(d.enrollmentRequired);
         router.push(`/courses/${courseId}`);
         return;
@@ -251,13 +262,14 @@ export default function VideoPlayer({ courseId, lessonId }: VideoPlayerProps) {
 
       const [courseData, progressData, homeworkData, reviewData, surveyData] =
         await Promise.all([
-          fetchCourseById(courseId, token),
-          getCourseVideosProgress(courseId, token),
-          fetchCourseHomework(courseId, token).catch(() => null),
-          fetchLearnerCourseReview(courseId, token).catch(() => null),
-          fetchLearnerCourseSurvey(courseId, token).catch(() => null),
+          fetchCourseById(courseId, token, signal),
+          getCourseVideosProgress(courseId, token, signal),
+          fetchCourseHomework(courseId, token, signal).catch(() => null),
+          fetchLearnerCourseReview(courseId, token, signal).catch(() => null),
+          fetchLearnerCourseSurvey(courseId, token, signal).catch(() => null),
         ]);
 
+      if (signal.aborted) return;
       const lessonsWithProgress = courseData.lessons.map((lesson: Lesson) => {
         const progressLesson = progressData.lessons.find(
           (p: { id: string; completed: boolean; watchTime: number }) =>
@@ -294,23 +306,32 @@ export default function VideoPlayer({ courseId, lessonId }: VideoPlayerProps) {
         (l: LessonWithProgress) => l.id === lessonId,
       );
       setCurrentLesson(current || null);
+      autoCompleteRetryAtRef.current = 0;
     } catch (error) {
+      if (signal.aborted) return;
       console.error("Error loading course data:", error);
       setLoadError(true);
     } finally {
-      setIsLoading(false);
+      if (!signal.aborted) setIsLoading(false);
     }
   }, [courseId, lessonId, token, router, d.enrollmentRequired]);
 
   useEffect(() => {
     if (status === "loading") return;
-    if (!session) {
+    if (!token) {
       router.push("/auth/signin");
       return;
     }
 
-    void Promise.resolve().then(loadCourseData);
-  }, [status, session, loadCourseData, router]);
+    let disposed = false;
+    void Promise.resolve().then(() => {
+      if (!disposed) return loadCourseData();
+    });
+    return () => {
+      disposed = true;
+      dataRequest.current?.abort();
+    };
+  }, [status, token, loadCourseData, router]);
 
   const refreshHomework = async () => {
     if (!token) return;
@@ -344,10 +365,11 @@ export default function VideoPlayer({ courseId, lessonId }: VideoPlayerProps) {
       saved: boolean;
       reviewState: LearnerCourseReviewState | null;
     }> => {
-      if (!currentLesson || !token) {
+      if (!currentLesson || !token || completionLock.current) {
         return { saved: false, reviewState: null };
       }
 
+      completionLock.current = true;
       try {
         setIsMarkingComplete(true);
 
@@ -388,9 +410,12 @@ export default function VideoPlayer({ courseId, lessonId }: VideoPlayerProps) {
             maybeAutoOpenReview(refreshedReview);
           }
         }
+        autoCompleteRetryAtRef.current = 0;
         toast.success(d.lessonSaved);
         return { saved: true, reviewState: refreshedReview };
       } catch (error) {
+        autoCompletedRef.current = false;
+        autoCompleteRetryAtRef.current = Date.now() + 15_000;
         console.error("Error marking lesson as completed:", error);
         const code = (
           error as { response?: { data?: { code?: string } } } | undefined
@@ -406,6 +431,7 @@ export default function VideoPlayer({ courseId, lessonId }: VideoPlayerProps) {
         );
         return { saved: false, reviewState: null };
       } finally {
+        completionLock.current = false;
         setIsMarkingComplete(false);
       }
     },
@@ -474,7 +500,8 @@ export default function VideoPlayer({ courseId, lessonId }: VideoPlayerProps) {
       !effectiveVideoDuration ||
       effectiveVideoDuration <= 0 ||
       autoCompletedRef.current ||
-      isMarkingComplete
+      completionLock.current ||
+      Date.now() < autoCompleteRetryAtRef.current
     ) {
       return;
     }
@@ -484,8 +511,11 @@ export default function VideoPlayer({ courseId, lessonId }: VideoPlayerProps) {
       ? videoReq
       : Math.max(videoReq, (currentLesson.minReadMinutes ?? 0) * 60);
     if (totalSeconds >= required) {
-      autoCompletedRef.current = true;
-      const timer = window.setTimeout(() => void markAsCompleted(), 0);
+      const timer = window.setTimeout(() => {
+        if (completionLock.current) return;
+        autoCompletedRef.current = true;
+        void markAsCompleted();
+      }, 0);
       return () => window.clearTimeout(timer);
     }
     return undefined;
@@ -496,12 +526,11 @@ export default function VideoPlayer({ courseId, lessonId }: VideoPlayerProps) {
     dbVideoDuration,
     effectiveVideoDuration,
     hasVideoLesson,
-    isMarkingComplete,
     markAsCompleted,
     totalSeconds,
   ]);
 
-  if (isLoading) {
+  if (isLoading || redirecting) {
     return (
       <LoadingRegion label={d.loadingLesson} className="space-y-6">
         <Skeleton className="h-16 w-full rounded-2xl" />
@@ -1405,7 +1434,7 @@ export default function VideoPlayer({ courseId, lessonId }: VideoPlayerProps) {
             )}
 
             {nextLesson ? (
-              <Button
+              <ButtonLoading
                 type="button"
                 variant={
                   nextChapterLocked
@@ -1415,7 +1444,7 @@ export default function VideoPlayer({ courseId, lessonId }: VideoPlayerProps) {
                       : "outline"
                 }
                 size="sm"
-                disabled={isMarkingComplete}
+                loading={isMarkingComplete} preserveWidth
                 onClick={() => void handleProceedNext()}
                 className="h-10 rounded-xl px-4 font-semibold"
                 title={nextChapterLocked ? d.assessmentRequiredLocked : undefined}
@@ -1429,12 +1458,13 @@ export default function VideoPlayer({ courseId, lessonId }: VideoPlayerProps) {
                 {!nextChapterLocked ? (
                   <ChevronRight aria-hidden="true" className="size-4" />
                 ) : null}
-              </Button>
+              </ButtonLoading>
             ) : !currentLesson.completed ? (
-              <Button
+              <ButtonLoading
                 type="button"
                 size="sm"
-                disabled={isMarkingComplete || !canComplete}
+                disabled={!canComplete}
+                loading={isMarkingComplete} preserveWidth
                 onClick={() => void handleProceedNext()}
                 className="h-10 rounded-xl px-4 font-semibold"
                 title={!canComplete ? incompleteReason : undefined}
@@ -1445,7 +1475,7 @@ export default function VideoPlayer({ courseId, lessonId }: VideoPlayerProps) {
                   <Lock aria-hidden="true" className="size-3.5" />
                 )}
                 <span>{d.finishCourse}</span>
-              </Button>
+              </ButtonLoading>
             ) : currentLesson.completed &&
               (reviewState?.eligible ||
                 surveyState?.eligible ||
