@@ -15,7 +15,6 @@ export function ConfirmAction({
   size = "sm",
 }: {
   trigger: React.ReactNode;
-  /** Accessible name for the trigger when its visible text is ambiguous out of context. */
   triggerLabel?: string;
   title: string;
   description: React.ReactNode;

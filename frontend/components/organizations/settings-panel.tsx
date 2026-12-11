@@ -1,14 +1,16 @@
-'use client';
+"use client";
 
-import { useState } from 'react';
-import { AlertCircle, CheckCircle2, Mail, RotateCcw } from 'lucide-react';
-import { Alert, AlertDescription } from '@/components/ui/alert';
-import { Badge, type BadgeProps } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
-import { EmptyState } from '@/components/ui/empty-state';
-import { SelectField } from '@/components/ui/select-field';
-import { Spinner } from '@/components/ui/spinner';
-import { FormAlert } from '@/components/ui/form-alert';
+import { useState } from "react";
+import { AlertCircle, CheckCircle2, Mail, RotateCcw } from "lucide-react";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Badge, type BadgeProps } from "@/components/ui/badge";
+import { ButtonLoading } from "@/components/ui/button";
+import { EmptyState } from "@/components/ui/empty-state";
+import { SelectField } from "@/components/ui/select-field";
+import { useLocale } from "@/lib/i18n/use-locale";
+import { getLocalizedApiError } from "@/lib/api-error";
+import { useSafeMutation, useKeyedBusy } from "@/hooks/useAsyncLifecycle";
+import { FormAlert } from "@/components/ui/form-alert";
 import {
   check,
   control,
@@ -19,16 +21,15 @@ import {
   learningModes,
   Organization,
   panel,
-} from '@/lib/organizations';
+} from "@/lib/organizations";
 
-const deliveryVariant: Record<string, BadgeProps['variant']> = {
-  // Values written by backend/src/organizations/notifications.service.ts
-  sent: 'success',
-  pending: 'info',
-  sending: 'info',
-  failed: 'destructive',
-  cancelled: 'secondary',
-  disabled: 'secondary',
+const deliveryVariant: Record<string, BadgeProps["variant"]> = {
+  sent: "success",
+  pending: "info",
+  sending: "info",
+  failed: "destructive",
+  cancelled: "secondary",
+  disabled: "secondary",
 };
 
 export function SettingsPanel({
@@ -42,76 +43,103 @@ export function SettingsPanel({
 }) {
   const [enabled, setEnabled] = useState(organization.modules);
   const [mode, setMode] = useState(organization.mode);
-  const [busy, setBusy] = useState(false);
-  const [retrying, setRetrying] = useState<string | null>(null);
-  const [error, setError] = useState('');
+  const { t } = useLocale();
+  const saving = useSafeMutation(async (data: FormData) =>
+    act(
+      "",
+      {
+        name: data.get("name"),
+        timezone: data.get("timezone"),
+        mode,
+        modules: enabled,
+      },
+      "PATCH",
+    ),
+  );
+  const retries = useKeyedBusy();
+  const [error, setError] = useState("");
 
   return (
-    <div className='space-y-6'>
+    <div className="space-y-6">
       <FormAlert message={error || null} />
 
       <form
         className={panel}
-        aria-labelledby='settings-heading'
-        onSubmit={async (event) => {
+        aria-labelledby="settings-heading"
+        onSubmit={(event) => {
           event.preventDefault();
-          const data = new FormData(event.currentTarget);
-          setBusy(true);
-          setError('');
-          try {
-            await act('', { name: data.get('name'), timezone: data.get('timezone'), mode, modules: enabled }, 'PATCH');
-          } catch (e) {
-            setError((e as Error).message);
-          } finally {
-            setBusy(false);
-          }
+          setError("");
+          void saving
+            .run(new FormData(event.currentTarget))
+            .catch((failure) => setError(getLocalizedApiError(failure, t)));
         }}
       >
-        <h2 id='settings-heading' className='text-lg font-semibold'>
+        <h2 id="settings-heading" className="text-lg font-semibold">
           Workspace settings
         </h2>
-        <div className='grid gap-4 sm:grid-cols-2'>
+        <div className="grid gap-4 sm:grid-cols-2">
           <label className={fieldLabel}>
             Name
-            <input className={control} name='name' required defaultValue={organization.name} />
+            <input
+              disabled={saving.pending}
+              className={control}
+              name="name"
+              required
+              defaultValue={organization.name}
+            />
           </label>
           <label className={fieldLabel}>
             Timezone
-            <input className={control} name='timezone' required defaultValue={organization.timezone} />
+            <input
+              disabled={saving.pending}
+              className={control}
+              name="timezone"
+              required
+              defaultValue={organization.timezone}
+            />
           </label>
         </div>
         <SelectField
-          label='Learning mode'
-          className='sm:max-w-xs'
+          disabled={saving.pending}
+          label="Learning mode"
+          className="sm:max-w-xs"
           value={mode}
-          aria-describedby='mode-hint'
+          aria-describedby="mode-hint"
           onValueChange={(next) => {
             setMode(next);
-            setEnabled(next === 'professional' ? [...modules] : ['certifications']);
+            setEnabled(
+              next === "professional" ? [...modules] : ["certifications"],
+            );
           }}
           options={learningModes}
         />
-        <p id='mode-hint' className='-mt-2 text-sm text-muted-foreground'>
+        <p id="mode-hint" className="-mt-2 text-sm text-muted-foreground">
           Changing the mode resets modules to that mode&apos;s defaults.
         </p>
-        <fieldset className='space-y-3' aria-describedby='modules-hint'>
-          <legend className='font-semibold'>Modules</legend>
-          <p id='modules-hint' className='text-sm text-muted-foreground'>
-            Courses and the AI coach are always available. Reports require Teams &amp; training. Complete or cancel
-            dependent training before disabling a module.
+        <fieldset className="space-y-3" aria-describedby="modules-hint">
+          <legend className="font-semibold">Modules</legend>
+          <p id="modules-hint" className="text-sm text-muted-foreground">
+            Courses and the AI coach are always available. Reports require Teams
+            &amp; training. Complete or cancel dependent training before
+            disabling a module.
           </p>
-          <div className='grid gap-2 sm:grid-cols-2'>
+          <div className="grid gap-2 sm:grid-cols-2">
             {modules.map((module) => (
               <label
                 key={module}
-                className='flex cursor-pointer items-center gap-3 rounded-lg border p-3 text-sm transition-colors hover:bg-muted/50 has-[:checked]:border-primary/60 has-[:checked]:bg-accent/60'
+                className="flex cursor-pointer items-center gap-3 rounded-lg border p-3 text-sm transition-colors hover:bg-muted/50 has-[:checked]:border-primary/60 has-[:checked]:bg-accent/60"
               >
                 <input
+                  disabled={saving.pending}
                   className={check}
-                  type='checkbox'
+                  type="checkbox"
                   checked={enabled.includes(module)}
                   onChange={(e) =>
-                    setEnabled(e.target.checked ? [...enabled, module] : enabled.filter((m) => m !== module))
+                    setEnabled(
+                      e.target.checked
+                        ? [...enabled, module]
+                        : enabled.filter((m) => m !== module),
+                    )
                   }
                 />
                 {moduleNames[module]}
@@ -119,93 +147,121 @@ export function SettingsPanel({
             ))}
           </div>
         </fieldset>
-        <Button disabled={busy}>
-          {busy ? <Spinner /> : null}
-          {busy ? 'Saving…' : 'Save settings'}
-        </Button>
+        <ButtonLoading
+          loading={saving.pending}
+          loadingText={t.common.loading.saving}
+        >
+          Save settings
+        </ButtonLoading>
       </form>
 
-      <section className={panel} aria-labelledby='email-heading'>
-        <h2 id='email-heading' className='text-lg font-semibold'>
+      <section className={panel} aria-labelledby="email-heading">
+        <h2 id="email-heading" className="text-lg font-semibold">
           Email delivery
         </h2>
         {organization.email?.configured ? (
-          <Alert variant='success'>
-            <CheckCircle2 aria-hidden='true' />
-            <AlertDescription>Email delivery is enabled. Failed messages are retried automatically.</AlertDescription>
+          <Alert variant="success">
+            <CheckCircle2 aria-hidden="true" />
+            <AlertDescription>
+              Email delivery is enabled. Failed messages are retried
+              automatically.
+            </AlertDescription>
           </Alert>
         ) : (
-          <Alert variant='warning'>
-            <AlertCircle aria-hidden='true' />
+          <Alert variant="warning">
+            <AlertCircle aria-hidden="true" />
             <AlertDescription>
-              Email delivery isn&apos;t configured. In-app reminders and shareable invitation links still work.
-              Configure SMTP on the server to enable email.
+              Email delivery isn&apos;t configured. In-app reminders and
+              shareable invitation links still work. Configure SMTP on the
+              server to enable email.
             </AlertDescription>
           </Alert>
         )}
 
         {deliveries.length === 0 ? (
           <EmptyState
-            size='sm'
+            size="sm"
             icon={Mail}
-            title='No email messages yet'
-            description='Invitations and reminders sent by email will be listed here with their delivery status.'
+            title="No email messages yet"
+            description="Invitations and reminders sent by email will be listed here with their delivery status."
           />
         ) : (
-          <div className='-mx-5 overflow-x-auto sm:-mx-6'>
-            <table className='w-full text-left text-sm'>
-              <caption className='sr-only'>Email delivery log</caption>
-              <thead className='border-y bg-muted/40 text-muted-foreground'>
+          <div className="-mx-5 overflow-x-auto sm:-mx-6">
+            <table className="w-full text-left text-sm">
+              <caption className="sr-only">Email delivery log</caption>
+              <thead className="border-y bg-muted/40 text-muted-foreground">
                 <tr>
-                  <th scope='col' className='px-4 py-2.5 pl-5 font-medium sm:pl-6'>
+                  <th
+                    scope="col"
+                    className="px-4 py-2.5 pl-5 font-medium sm:pl-6"
+                  >
                     Recipient / message
                   </th>
-                  <th scope='col' className='px-4 py-2.5 font-medium'>
+                  <th scope="col" className="px-4 py-2.5 font-medium">
                     Status
                   </th>
-                  <th scope='col' className='px-4 py-2.5 pr-5 text-right font-medium sm:pr-6'>
+                  <th
+                    scope="col"
+                    className="px-4 py-2.5 pr-5 text-right font-medium sm:pr-6"
+                  >
                     Attempts
                   </th>
                 </tr>
               </thead>
-              <tbody className='divide-y'>
+              <tbody className="divide-y">
                 {deliveries.map((delivery) => (
-                  <tr key={delivery.id} className='align-top'>
-                    <td className='px-4 py-3 pl-5 sm:pl-6'>
-                      <p className='font-medium'>{delivery.recipient}</p>
-                      <p className='text-muted-foreground'>{delivery.subject}</p>
-                      {delivery.lastError && <p className='mt-1 text-destructive'>{delivery.lastError}</p>}
+                  <tr key={delivery.id} className="align-top">
+                    <td className="px-4 py-3 pl-5 sm:pl-6">
+                      <p className="font-medium">{delivery.recipient}</p>
+                      <p className="text-muted-foreground">
+                        {delivery.subject}
+                      </p>
+                      {delivery.lastError && (
+                        <p className="mt-1 text-destructive">
+                          {delivery.lastError}
+                        </p>
+                      )}
                     </td>
-                    <td className='px-4 py-3'>
-                      <div className='flex flex-wrap items-center gap-2'>
-                        <Badge variant={deliveryVariant[delivery.emailStatus] ?? 'secondary'} className='capitalize'>
+                    <td className="px-4 py-3">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <Badge
+                          variant={
+                            deliveryVariant[delivery.emailStatus] ?? "secondary"
+                          }
+                          className="capitalize"
+                        >
                           {delivery.emailStatus}
                         </Badge>
-                        {delivery.emailStatus === 'failed' && (
-                          <Button
-                            size='sm'
-                            variant='outline'
-                            disabled={busy || retrying !== null}
-                            aria-label={`Retry email to ${delivery.recipient}`}
-                            onClick={async () => {
-                              setRetrying(delivery.id);
-                              setError('');
-                              try {
-                                await act(`/deliveries/${delivery.id}/retry`, {});
-                              } catch (e) {
-                                setError((e as Error).message);
-                              } finally {
-                                setRetrying(null);
-                              }
+                        {delivery.emailStatus === "failed" && (
+                          <ButtonLoading
+                            size="sm"
+                            variant="outline"
+                            loading={retries.isBusy(delivery.id)}
+                            loadingText={t.common.loading.submitting}
+                            aria-label={t.common.loading.retry}
+                            onClick={() => {
+                              setError("");
+                              void retries
+                                .runKeyed(delivery.id, () =>
+                                  act(
+                                    "/deliveries/" + delivery.id + "/retry",
+                                    {},
+                                  ),
+                                )
+                                .catch((failure) =>
+                                  setError(getLocalizedApiError(failure, t)),
+                                );
                             }}
                           >
-                            {retrying === delivery.id ? <Spinner /> : <RotateCcw aria-hidden='true' />}
-                            Retry
-                          </Button>
+                            <RotateCcw aria-hidden="true" />
+                            {t.common.loading.retry}
+                          </ButtonLoading>
                         )}
                       </div>
                     </td>
-                    <td className='px-4 py-3 pr-5 text-right tabular-nums sm:pr-6'>{delivery.attempts}</td>
+                    <td className="px-4 py-3 pr-5 text-right tabular-nums sm:pr-6">
+                      {delivery.attempts}
+                    </td>
                   </tr>
                 ))}
               </tbody>
