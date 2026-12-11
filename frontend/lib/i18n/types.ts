@@ -1010,6 +1010,7 @@ export interface Messages {
       growthTitle: string;
       partialTypeNote: string;
       viewResult: string;
+      resultUnavailable: string;
       backToProfile: string;
       consentSavedToast: string;
       erasedToast: string;
@@ -3303,6 +3304,11 @@ export interface LearningCenterMessages {
     pageHeading: string;
     congratsLine: (courseTitle: string) => string;
     downloadButton: string;
+    searchPlaceholder: string;
+    learnerName: string;
+    backToCourse: string;
+    downloadSuccess: string;
+    downloadPrintFallback: string;
     downloading: string;
     artworkTitle: string;
     artworkCertifies: string;

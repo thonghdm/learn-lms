@@ -72,7 +72,7 @@ export function FileDropzone({
       />
       <label
         htmlFor={id}
-        className="inline-flex cursor-pointer rounded-md peer-focus-visible:ring-2 peer-disabled:pointer-events-none"
+        className="flex w-full cursor-pointer justify-center rounded-md peer-focus-visible:ring-2 peer-disabled:pointer-events-none"
         aria-disabled={locked || undefined}
       >
         {children ?? t.media.upload}

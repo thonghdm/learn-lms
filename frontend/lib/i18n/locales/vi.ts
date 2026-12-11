@@ -2003,6 +2003,7 @@ export const vi: Messages = {
       partialTypeNote:
         "Chữ «X» xuất hiện ở những trục có điểm cân bằng gần 50%, cho thấy bạn linh hoạt giữa cả hai xu hướng.",
       viewResult: "Xem chi tiết",
+      resultUnavailable: "Chưa có kết quả đánh giá",
       backToProfile: "Về trang hồ sơ",
       consentSavedToast: "Đã cập nhật lựa chọn chia sẻ thống kê.",
       erasedToast: "Đã xóa toàn bộ dữ liệu khảo sát của bạn.",
@@ -3551,6 +3552,11 @@ export const vi: Messages = {
       congratsLine: (courseTitle: string) =>
         `Chúc mừng bạn đã hoàn thành khóa học ${courseTitle}.`,
       downloadButton: "Tải chứng chỉ",
+      searchPlaceholder: "Tìm chứng chỉ",
+      learnerName: "Học viên",
+      backToCourse: "Về khóa học",
+      downloadSuccess: "Đã tải chứng chỉ.",
+      downloadPrintFallback: "Không thể tạo ảnh. Hãy dùng cửa sổ in để lưu PDF.",
       downloading: "Đang tạo tệp tải...",
       artworkTitle: "Chứng nhận hoàn thành",
       artworkCertifies: "Chứng nhận học viên",

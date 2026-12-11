@@ -2000,6 +2000,7 @@ export const en: Messages = {
       partialTypeNote:
         "An “X” indicates a balanced score near 50% on that dimension, meaning you adapt comfortably across both poles.",
       viewResult: "View details",
+      resultUnavailable: "No assessment result available",
       backToProfile: "Back to profile",
       consentSavedToast: "Sharing preference updated.",
       erasedToast: "Your personality data has been erased.",
@@ -3551,6 +3552,11 @@ export const en: Messages = {
       congratsLine: (courseTitle: string) =>
         `Congratulations on completing ${courseTitle}.`,
       downloadButton: "Download certificate",
+      searchPlaceholder: "Search certificates",
+      learnerName: "Learner",
+      backToCourse: "Back to course",
+      downloadSuccess: "Certificate downloaded.",
+      downloadPrintFallback: "The image could not be created. Use the print window to save a PDF.",
       downloading: "Preparing download…",
       artworkTitle: "Certificate of Completion",
       artworkCertifies: "This certifies that",

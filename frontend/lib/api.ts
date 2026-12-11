@@ -602,7 +602,7 @@ export const submitCourseHomework = async (
   return response.data;
 };
 
-const fetchCourseHomeworkBlob = async (
+export const fetchCourseHomeworkBlob = async (
   path: string,
   token?: string,
   signal?: AbortSignal,
