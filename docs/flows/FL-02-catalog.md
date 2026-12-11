@@ -43,6 +43,8 @@ Danh mục lọc scope, từ khóa, tính counts và chọn ID của trang trong
 
 ## Checklist QA
 
+- [ ] Mở trang chủ khi phiên đăng nhập đang được kiểm tra. CTA tạo tài khoản chỉ hiện với khách sau khi có kết quả. Khi tải khóa học nổi bật bị lỗi, thử lại ngay trong vùng thông báo lỗi. Chuyển sang chi tiết khóa học trên mạng chậm để kiểm tra khung chờ của phần giới thiệu, chương trình học và cột thông tin.
+
 - [ ] **Retry danh mục** — Cho `GET /courses` trả 4xx hoặc hủy yêu cầu qua signal. Kiểm tra helper không gửi lại request. Lỗi tạm thời vẫn dùng giới hạn retry hiện có.
 
 - [ ] **Happy path** — Mở danh mục và chi tiết đúng.

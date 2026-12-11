@@ -39,6 +39,8 @@ flowchart TD
 
 ## Checklist QA
 
+- [ ] Mở danh sách buổi học trực tiếp trong trình chỉnh sửa khóa. Kiểm tra tải lại theo chu kỳ 30 giây khi tab hiển thị và tạm dừng khi tab bị ẩn.
+
 - [ ] **Happy path** — Tạo buổi, gán proctor rồi học viên đăng ký/hủy.
 - [ ] **Validation** — Ngày sai/rỗng/quá dài và capacity.
 - [ ] **Mất mạng hoặc timeout** — Timeout khi giữ chỗ.

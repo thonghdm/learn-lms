@@ -43,6 +43,8 @@ Màn hình admin hiển thị quyền bị từ chối với 403/404, lỗi hạ
 
 ## Checklist QA
 
+- [ ] Mở menu quản trị trên màn hình nhỏ rồi chuyển đường dẫn. Kiểm tra menu đóng khi sang đường dẫn khác.
+
 - [ ] **Happy path** — Tạo tài khoản và cấp role đúng.
 - [ ] **Validation** — Email trống/sai/quá dài.
 - [ ] **Mất mạng hoặc timeout** — Timeout import và đổi role.

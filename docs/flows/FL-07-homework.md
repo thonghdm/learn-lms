@@ -48,6 +48,8 @@ PATCH homeworkEnabled trên settings legacy đổi trạng thái bài mặc đ�
 
 ## Checklist QA
 
+- [ ] Trong bài học có nhiều bài tập, nộp một bài rồi kiểm tra dữ liệu của cả chương cập nhật từ cùng một phản hồi. Mở riêng bảng bài tập từ nơi khác để kiểm tra bảng vẫn tự tải và hủy yêu cầu đọc khi bị tháo khỏi trang.
+
 - [ ] **Tải tệp bài tập** — Tải tệp từ mục bài nộp và xác nhận tên tệp giữ nguyên. Helper thu hồi URL sau khi kích hoạt lượt tải. Helper gửi bài nhận callback tiến độ tùy chọn và chỉ báo phần trăm khi có tổng số byte.
 
 - [ ] **Happy path** — Tạo và publish, nộp, approve qua khóa.

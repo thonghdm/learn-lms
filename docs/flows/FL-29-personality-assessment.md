@@ -28,6 +28,8 @@ flowchart LR
 
 ## Checklist QA
 
+- [ ] Rời trang khi yêu cầu kiểm tra lời mời còn chờ và kiểm tra yêu cầu bị hủy. Khi chọn để sau hoặc từ chối trên mạng chậm, chỉ nút được chọn hiển thị đang xử lý và hộp thoại giữ mở trong lúc gửi. Trên báo cáo quản trị, lấy lại tiêu điểm nhiều lần trong 15 giây để kiểm tra chỉ có một lần tải lại. Để trang mở để kiểm tra không phát sinh tải định kỳ.
+
 - [ ] Bấm **Khảo sát tính cách** để mở **Ngân hàng câu hỏi** nếu có quyền xem. Với vai trò không có quyền đó, mở tab đầu tiên được cấp quyền.
 
 - [ ] Khi v1 và v2 đều đã xuất bản, chỉ bản được chọn trong Cấu hình phát hành có nhãn **Phiên bản mặc định**. Đổi mặc định rồi mở lại danh sách để kiểm tra nhãn chuyển sang bản mới.

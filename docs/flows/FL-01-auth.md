@@ -51,6 +51,8 @@ Production yêu cầu JWT_SECRET và NEXTAUTH_SECRET riêng, tối thiểu 32 by
 
 ## Checklist QA
 
+- [ ] Dùng mạng chậm rồi gửi đăng nhập, đăng ký hoặc đăng xuất hai lần. Mỗi thao tác chỉ gửi một yêu cầu trong lúc nút bị khóa. Đăng nhập và đăng ký giữ trạng thái đang xử lý đến khi chuyển trang. Khi có lỗi, nút mở lại và dữ liệu đã nhập vẫn còn.
+
 - [ ] **Lỗi đăng ký** — Cho `POST /auth/register` trả 409 hoặc ngắt mạng. Kiểm tra biểu mẫu xử lý lỗi ngay khi request kết thúc và Network không có `GET /health` phát sinh.
 - [ ] **Giới hạn đăng nhập** — Giữ API đăng nhập không phản hồi. Kiểm tra yêu cầu từ NextAuth tới API kết thúc sau khoảng 15 giây.
 

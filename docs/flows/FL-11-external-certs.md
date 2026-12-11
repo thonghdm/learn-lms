@@ -41,6 +41,8 @@ sequenceDiagram
 
 ## Checklist QA
 
+- [ ] Đổi nguồn hoặc trang danh sách chứng chỉ và kiểm tra chỉ danh sách gửi yêu cầu. Tạo hoặc xóa chứng chỉ ngoài để kiểm tra danh sách và bảng điều khiển cùng tải lại. Mở PDF và kiểm tra URL tạm được thu hồi sau 60 giây.
+
 - [ ] **Tiến độ tải chứng chỉ** — Khi gọi helper với callback, kiểm tra tỷ lệ từ số byte do Axios báo. Nếu tổng số byte chưa biết, helper không báo phần trăm.
 
 - [ ] **Happy path** — Thêm/xem/xóa ảnh.

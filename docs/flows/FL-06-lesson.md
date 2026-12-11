@@ -42,6 +42,8 @@ sequenceDiagram
 
 ## Checklist QA
 
+- [ ] Mở bài học có nhiều bài tập và chuyển đến tab công việc. Kiểm tra chỉ có một yêu cầu tải bài tập khi mở bài. Nếu yêu cầu thất bại, vùng bài tập có một nút thử lại dùng chung.
+
 - [ ] **Lỗi trang quản lý bài học** — Mô phỏng timeout và mất mạng với `/admin/lessons`; kiểm tra thông báo đúng theo ngôn ngữ đang chọn. Khi thao tác xác nhận ném lỗi, hộp thoại dùng chung giữ nguyên trạng thái mở.
 
 - [ ] **Happy path** — Xem video và học hết bài.

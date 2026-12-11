@@ -51,6 +51,8 @@ sequenceDiagram
 
 ## Checklist QA
 
+- [ ] Mở mã QR khi buổi học đang diễn ra và kiểm tra yêu cầu làm mới theo chu kỳ 45 giây dừng khi tab bị ẩn. Để buổi học hết hạn và kiểm tra đồng hồ ngừng đếm, mã QR được thay bằng thông báo hết hạn.
+
 - [ ] **Hủy request và tiến độ chữ ký** — Các helper đọc danh sách, mã QR, roster và xử lý token điểm danh nhận signal tùy chọn. Với callback tải chữ ký, kiểm tra chỉ báo phần trăm khi biết tổng số byte.
 
 - [ ] **Happy path** — Mở pha, quét và nộp đúng, đóng và in roster.

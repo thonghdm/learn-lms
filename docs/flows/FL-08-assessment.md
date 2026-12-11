@@ -53,6 +53,8 @@ sequenceDiagram
 
 ## Checklist QA
 
+- [ ] Để bài kiểm tra mở vài giây mà không đổi câu trả lời hay trang. Đồng hồ vẫn chạy và bản nháp chỉ ghi khi dữ liệu thay đổi. Tại danh sách, nhập từ khóa để kiểm tra chỉ tab hiện tại gửi yêu cầu. Mở URL có `assignmentId`, nộp bài và đóng ngăn để kiểm tra các bộ đếm cập nhật.
+
 - [ ] **Happy path** — Mở, nộp, xem điểm và cấp thêm.
 - [ ] **Validation** — Answers thiếu/sai kiểu/quá dài.
 - [ ] **Mất mạng hoặc timeout** — Mất mạng ngay nộp và khôi phục nháp.

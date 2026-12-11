@@ -89,6 +89,11 @@ Các thành phần dùng chung có nhãn vi, zh-TW và en. Màn hình quản tr�
 
 Helper đọc dữ liệu có thể nhận `AbortSignal`. Hook tài nguyên bỏ qua phản hồi cũ và có tùy chọn giữ dữ liệu trong lúc tải lại hoặc khi tải lại thất bại. Danh mục không retry phản hồi 4xx hay request đã hủy. Lỗi đăng ký trở về ngay khi yêu cầu đăng ký kết thúc, và NextAuth đặt timeout gọi login là 15 giây.
 
+- Điều hướng và biểu mẫu xác thực báo trạng thái tải theo phiên. Biểu mẫu khóa nút trong khi gửi và giữ dữ liệu khi có lỗi. Route chi tiết khóa học có khung chờ theo bố cục thực tế. [FL-01](flows/FL-01-auth.md) · [FL-02](flows/FL-02-catalog.md)
+- Bài học dùng chung một phản hồi bài tập. Danh sách bài kiểm tra chỉ tải nội dung của tab đang mở, bản nháp bỏ qua nhịp đồng hồ và danh sách chứng chỉ tải độc lập với dashboard. [FL-06](flows/FL-06-lesson.md) · [FL-07](flows/FL-07-homework.md) · [FL-08](flows/FL-08-assessment.md) · [FL-11](flows/FL-11-external-certs.md)
+- SSE dùng token ổn định và dừng kết nối lại khi nhận 401 hoặc 403. Đồng hồ lời chào cập nhật riêng, menu quản trị theo đường dẫn và báo cáo tổ chức chỉ tải lại khi đầu vào của báo cáo thay đổi. [FL-05](flows/FL-05-dashboard-profile.md) · [FL-13](flows/FL-13-notifications.md) · [FL-14](flows/FL-14-accounts-rbac.md) · [FL-22](flows/FL-22-org-training.md)
+- `usePolling` nhận chu kỳ dạng số hoặc `null`. Với `null`, hook chỉ nghe sự kiện focus và hiển thị tab khi bật `refetchOnFocus`, như báo cáo Personality với khoảng chờ 15 giây. Điểm danh và buổi học trực tiếp tạm dừng tải định kỳ khi tab ẩn. [FL-23](flows/FL-23-team.md) · [FL-24](flows/FL-24-offline-sessions.md) · [FL-25](flows/FL-25-attendance.md) · [FL-29](flows/FL-29-personality-assessment.md)
+
 Ca QA liên quan nằm trong [đăng nhập](flows/FL-01-auth.md#checklist-qa), [danh mục](flows/FL-02-catalog.md#checklist-qa), [bài học](flows/FL-06-lesson.md#checklist-qa), [bài tập](flows/FL-07-homework.md#checklist-qa), [quản trị bài kiểm tra](flows/FL-09-assessment-admin.md#checklist-qa), [chứng chỉ ngoài](flows/FL-11-external-certs.md#checklist-qa), [báo cáo quản trị](flows/FL-20-admin-reports.md#checklist-qa), [đào tạo tổ chức](flows/FL-22-org-training.md#checklist-qa), [Trung tâm nhóm](flows/FL-23-team.md#checklist-qa) và [điểm danh](flows/FL-25-attendance.md#checklist-qa).
 
 ## 3. Vai trò người dùng & ma trận phân quyền

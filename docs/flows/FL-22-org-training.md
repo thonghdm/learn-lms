@@ -49,6 +49,8 @@ Giao đồng thời cùng org, khóa và học viên trả cùng assignment chư
 
 ## Checklist QA
 
+- [ ] Mở báo cáo, thực hiện thao tác làm mới dữ liệu tổ chức mà quyền dùng báo cáo giữ nguyên rồi kiểm tra không phát sinh yêu cầu tải báo cáo. Đổi bộ lọc để kiểm tra báo cáo vẫn tải lại.
+
 - [ ] **Lỗi xác nhận thao tác** — Khi callback của hộp thoại ném lỗi, kiểm tra hộp thoại vẫn mở, hiển thị lỗi và cho phép thử lại. Khi đang gửi, bấm nhanh hai lần chỉ gọi callback một lần.
 
 - [ ] **Happy path** — Soạn và giao khóa, học, thi đạt và mở chứng chỉ.

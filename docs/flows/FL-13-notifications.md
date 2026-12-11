@@ -42,6 +42,8 @@ sequenceDiagram
 
 ## Checklist QA
 
+- [ ] Đánh dấu đọc nhiều mục gần nhau và kiểm tra danh sách cùng huy hiệu chưa đọc được cập nhật. Làm mới đối tượng phiên với cùng token để kiểm tra SSE giữ kết nối. Khi SSE nhận `401` hoặc `403`, kiểm tra không có yêu cầu kết nối lại.
+
 - [ ] **Happy path** — Phát announcement tới đúng nhóm và đánh dấu đọc.
 - [ ] **Validation** — Tiêu đề rỗng/sai lịch/quá dài.
 - [ ] **Mất mạng hoặc timeout** — Ngắt SSE và SMTP.

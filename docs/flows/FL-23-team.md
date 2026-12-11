@@ -39,6 +39,8 @@ flowchart TD
 
 ## Checklist QA
 
+- [ ] Ẩn tab Trung tâm nhóm khi đang mở điểm danh. Kiểm tra yêu cầu làm mới mỗi 30 giây tạm dừng khi ẩn và tiếp tục trong tab đang hiển thị.
+
 - [ ] **Đọc dữ liệu và xuất báo cáo** — Helper có thể nhận signal tùy chọn. Mở Trung tâm nhóm, kiểm tra tải phạm vi và bộ lọc, rồi xuất CSV với tên báo cáo như trước.
 
 - [ ] **Happy path** — So sánh unit/repeat/satisfaction với fixture.
