@@ -47,8 +47,6 @@ api.interceptors.request.use(
       config.headers.Authorization = `Bearer ${session.accessToken}`;
     }
 
-    // You can add logging here for debugging
-    // console.log(`Making ${config.method} request to ${config.url}`);
     return config;
   },
   (error) => {

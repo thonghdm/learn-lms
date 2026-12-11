@@ -168,15 +168,26 @@ export function NotificationRealtimeProvider({
       const res = await fetchLearnerNotifications({ page: 1, pageSize: 1 });
       setUnreadCount(res.counts.totalUnread);
     } catch {
-      // non-blocking
+      return;
     }
   }, [status]);
 
   useEffect(() => {
     if (status !== 'authenticated') return;
-    const timer = window.setTimeout(() => void refreshUnreadCount(), 0);
-    return () => window.clearTimeout(timer);
-  }, [status, refreshUnreadCount]);
+    const controller = new AbortController();
+    async function run() {
+      try {
+        const res = await fetchLearnerNotifications({ page: 1, pageSize: 1 }, controller.signal);
+        if (!controller.signal.aborted) {
+          setUnreadCount(res.counts.totalUnread);
+        }
+      } catch {
+        return;
+      }
+    }
+    void run();
+    return () => controller.abort();
+  }, [status]);
 
   const accessToken = session?.user?.accessToken ?? session?.accessToken;
 
