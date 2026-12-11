@@ -56,6 +56,8 @@ Danh sách duyệt giữ hàng khi đổi trang. Khu cấu hình và xem trướ
 
 ## Checklist QA
 
+- [ ] **B10** — Mở trang chứng chỉ (`certificate.tsx`) trên mạng chậm rồi chuyển sang khóa khác hoặc rời màn hình. Trước đây lần đọc được khởi động qua timer 0 ms. Giờ vòng đời đọc khởi động trực tiếp và dọn yêu cầu đang chạy qua AbortSignal. Kiểm tra trong Network rằng yêu cầu cũ bị hủy và phản hồi trễ không cập nhật màn hình mới.
+
 - [ ] Giảm tốc độ mạng rồi đổi trang danh sách duyệt và mở bản xem trước.
 
 - [ ] Trì hoãn tạo PNG, kiểm tra nút tải còn khóa. Buộc tạo PNG lỗi rồi kiểm tra CSS tạm được gỡ và thử lại tải. Cho API cấp chứng chỉ trả 404 rồi kiểm tra chuyển về chi tiết khóa mà không lóe trạng thái thiếu khóa.

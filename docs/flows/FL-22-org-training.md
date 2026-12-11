@@ -49,7 +49,7 @@ Giao đồng thời cùng org, khóa và học viên trả cùng assignment chư
 
 ## Checklist QA
 
-- [ ] Mở báo cáo, thực hiện thao tác làm mới dữ liệu tổ chức mà quyền dùng báo cáo giữ nguyên rồi kiểm tra không phát sinh yêu cầu tải báo cáo. Đổi bộ lọc để kiểm tra báo cáo vẫn tải lại.
+- [ ] **B6** — Mở tab báo cáo và làm mới dữ liệu workspace trong khi quyền/module giữ nguyên. Trước đây báo cáo phụ thuộc cả object workspace và có thể kẹt ở skeleton khi lỗi. Giờ báo cáo dựa vào query và điều kiện bật gồm token, tab, workspace đúng, module reports và vai trò admin/manager. Kiểm tra làm mới workspace không phát sinh GET báo cáo, đổi bộ lọc có GET, lỗi ban đầu có nút thử lại và lỗi tải lại giữ bảng hiện có.
 
 - [ ] **Lỗi xác nhận thao tác** — Khi callback của hộp thoại ném lỗi, kiểm tra hộp thoại vẫn mở, hiển thị lỗi và cho phép thử lại. Khi đang gửi, bấm nhanh hai lần chỉ gọi callback một lần.
 

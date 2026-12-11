@@ -55,9 +55,9 @@ Học viên mở liên kết QR để điểm danh. Màn hình có khung chờ k
 
 ## Checklist QA
 
-- [ ] Mở liên kết QR trên mạng chậm. Vẽ chữ ký, bấm gửi hai lần và kiểm tra một yêu cầu. Cho lần gửi trả lỗi từ máy chủ rồi thử lại với cùng chữ ký.
+- [ ] **B9** — Mở QR qua mốc 45 giây hoặc để phiên hết hạn. Trước đây lần tải lại làm mất QR và đồng hồ tiếp tục tick sau khi hết hạn. Giờ nền giữ QR khi tải hoặc lỗi, poll tạm dừng ở tab ẩn và đồng hồ dừng khi hết hạn, thay mã QR bằng thông báo hết hạn. Kiểm tra Network, QR hiện tại và thông báo hết hạn.
 
-- [ ] Mở mã QR khi buổi học đang diễn ra và kiểm tra yêu cầu làm mới theo chu kỳ 45 giây dừng khi tab bị ẩn. Để buổi học hết hạn và kiểm tra đồng hồ ngừng đếm, mã QR được thay bằng thông báo hết hạn.
+- [ ] Mở liên kết QR trên mạng chậm. Vẽ chữ ký, bấm gửi hai lần và kiểm tra một yêu cầu. Cho lần gửi trả lỗi từ máy chủ rồi thử lại với cùng chữ ký.
 
 - [ ] **Hủy request và tiến độ chữ ký** — Các helper đọc danh sách, mã QR, roster và xử lý token điểm danh nhận signal tùy chọn. Với callback tải chữ ký, kiểm tra chỉ báo phần trăm khi biết tổng số byte.
 

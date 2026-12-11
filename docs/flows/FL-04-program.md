@@ -57,6 +57,8 @@ Danh sách chương trình giữ dữ liệu khi lọc, đổi trang hoặc tả
 
 ## Checklist QA
 
+- [ ] **B10** — Mở `MyCoursesView` hoặc `ProgramDetailView` trên mạng chậm; với `MyCoursesView` đổi bộ lọc/từ khóa/trang hoặc rời màn hình, còn với `ProgramDetailView` đổi lộ trình, đổi trạng thái phiên hoặc rời màn hình. Trước đây lần đọc được khởi động qua timer 0 ms. Giờ vòng đời đọc khởi động trực tiếp và dọn yêu cầu đang chạy qua AbortSignal. Kiểm tra trong Network rằng yêu cầu cũ bị hủy và phản hồi trễ không cập nhật màn hình mới.
+
 - [ ] Thử ghim rồi nhân bản trên cùng một hàng khi yêu cầu ghim vẫn đang chờ phản hồi.
 
 - [ ] Lọc khi đang ở trang sau của Khóa học của tôi. Trên chi tiết lộ trình, bấm đăng ký nhanh hai lần rồi trì hoãn lần tải sau gửi. Kiểm tra dữ liệu hiện có vẫn hiển thị và có thể tải lại khi lỗi.

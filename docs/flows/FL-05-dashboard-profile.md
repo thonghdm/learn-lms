@@ -47,9 +47,10 @@ Dashboard báo lỗi nếu không tải được danh sách lộ trình. Hồ s�
 
 ## Checklist QA
 
-- [ ] Cho yêu cầu lộ trình trả lỗi trong khi dashboard trả thành công, kiểm tra màn hình báo lỗi và có thể thử lại. Mở hồ sơ trên mạng chậm rồi rời trang. Kiểm tra khung chờ cột khảo sát và trạng thái nút khi gửi biểu mẫu.
+- [ ] **B8** — Để dashboard mở qua mốc cập nhật 60 giây. Trước đây nhịp đồng hồ cập nhật state ở gốc dashboard. Giờ `LiveGreetingClock` tự cập nhật và tạm dừng khi ẩn tab. Dùng React Profiler qua một nhịp để kiểm tra phần thẻ không render lại do đồng hồ, rồi ẩn tab để kiểm tra đồng hồ ngừng cập nhật định kỳ và hiện tab lại để kiểm tra thời gian được đồng bộ lại.
+- [ ] **B10** — Mở dashboard (`useLearnerDashboard`) trên mạng chậm rồi rời màn hình hoặc đổi trạng thái phiên. Trước đây lần đọc được khởi động qua timer 0 ms. Giờ vòng đời đọc khởi động trực tiếp và dọn yêu cầu đang chạy qua AbortSignal. Kiểm tra trong Network rằng yêu cầu đang chạy bị hủy và phản hồi trễ không cập nhật màn hình mới.
 
-- [ ] Để bảng điều khiển mở qua lần đổi phút. Chỉ đồng hồ lời chào cập nhật theo chu kỳ. Ẩn tab để kiểm tra đồng hồ ngừng cập nhật định kỳ rồi hiện tab để kiểm tra thời gian được đồng bộ lại.
+- [ ] Cho yêu cầu lộ trình trả lỗi trong khi dashboard trả thành công, kiểm tra màn hình báo lỗi và có thể thử lại. Mở hồ sơ trên mạng chậm rồi rời trang. Kiểm tra khung chờ cột khảo sát và trạng thái nút khi gửi biểu mẫu.
 
 Trong hồ sơ, người dùng có thể chủ động bắt đầu hoặc tiếp tục khảo sát tính cách, xem lịch sử và quản lý đồng ý đóng góp thống kê. Hồ sơ hiển thị MBTI tự khai riêng khi cài đặt hiện có cho phép. [FL-29](FL-29-personality-assessment.md)
 

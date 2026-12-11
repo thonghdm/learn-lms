@@ -45,9 +45,10 @@ Tại trung tâm chứng chỉ đã đăng nhập, tìm kiếm có độ trễ v
 
 ## Checklist QA
 
-- [ ] Tải tệp trên mạng chậm, thử đóng bằng phím Escape và bấm gửi lần hai. Kiểm tra nút xem hoặc xóa trên thẻ khác vẫn có trạng thái độc lập. Cho tìm kiếm thất bại và kiểm tra trường tìm vẫn giữ từ khóa khi thử lại.
+- [ ] **B4** — Đổi trang hoặc bộ lọc ở trung tâm chứng chỉ rồi mở PDF chứng chỉ ngoài. Trước đây dashboard tải lại theo danh sách và URL PDF không được thu hồi. Giờ dashboard có tài nguyên riêng, được tải lại sau khi thêm hoặc xóa chứng chỉ ngoài. Kiểm tra hai nhóm yêu cầu trong Network và xác nhận `openBlobInNewTab` thu hồi URL mặc định sau 60 giây.
+- [ ] **B10** — Mở `CertificatesCenterView` trên mạng chậm rồi đổi đầu vào truy vấn hoặc rời màn hình. Trước đây lần đọc được khởi động qua timer 0 ms. Giờ vòng đời đọc khởi động trực tiếp và dọn yêu cầu đang chạy qua AbortSignal. Kiểm tra trong Network rằng yêu cầu cũ bị hủy và phản hồi trễ không cập nhật màn hình mới.
 
-- [ ] Đổi nguồn hoặc trang danh sách chứng chỉ và kiểm tra chỉ danh sách gửi yêu cầu. Tạo hoặc xóa chứng chỉ ngoài để kiểm tra danh sách và bảng điều khiển cùng tải lại. Mở PDF và kiểm tra URL tạm được thu hồi sau 60 giây.
+- [ ] Tải tệp trên mạng chậm, thử đóng bằng phím Escape và bấm gửi lần hai. Kiểm tra nút xem hoặc xóa trên thẻ khác vẫn có trạng thái độc lập. Cho tìm kiếm thất bại và kiểm tra trường tìm vẫn giữ từ khóa khi thử lại.
 
 - [ ] **Tiến độ tải chứng chỉ** — Khi gọi helper với callback, kiểm tra tỷ lệ từ số byte do Axios báo. Nếu tổng số byte chưa biết, helper không báo phần trăm.
 

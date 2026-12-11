@@ -56,6 +56,8 @@ Yêu cầu tải tệp xuất và quyết định duyệt bài có khóa đồng
 
 ## Checklist QA
 
+- [ ] **B10** — Mở `CourseHomeworkPanel` ở chế độ độc lập trên mạng chậm rồi đổi khóa học hoặc rời màn hình. Trước đây lần đọc được khởi động qua timer 0 ms. Giờ vòng đời đọc khởi động trực tiếp và dọn yêu cầu đang chạy qua AbortSignal. Kiểm tra trong Network rằng yêu cầu cũ bị hủy và phản hồi trễ không cập nhật màn hình mới.
+
 - [ ] Bấm đúp nút xuất, đổi bài đang xem và mô phỏng lỗi tải PDF.
 
 - [ ] Bấm gửi hai lần, kiểm tra một yêu cầu tải lên. Trì hoãn hai lượt tải tệp khác nhau. Mở, đóng và mở lại PDF. Giả lập lỗi tải PDF, kiểm tra nút thử lại.

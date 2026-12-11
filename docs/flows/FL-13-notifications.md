@@ -50,6 +50,10 @@ Nút nhân bản có trạng thái xử lý theo hàng. Hộp soạn thông báo
 
 ## Checklist QA
 
+- [ ] **B1** — Đánh dấu đã đọc khi danh sách đang đồng bộ. Trước đây updater của danh sách cập nhật luôn state của provider. Giờ `NotificationsCenterView` đồng bộ bộ đếm từ dữ liệu trả về trong effect riêng. Đánh dấu theo hàng rồi đánh dấu tất cả và xác nhận huy hiệu khớp số chưa đọc trên máy chủ.
+- [ ] **B7** — Làm mới đối tượng phiên với cùng access token, rồi mô phỏng SSE trả 401 hoặc 403. Trước đây đổi đối tượng phiên làm reconnect và lỗi quyền tiếp tục thử. Giờ `NotificationRealtimeProvider` dùng chuỗi token và dừng vòng reconnect khi gặp hai mã này. Kiểm tra kết nối giữ nguyên khi token giữ nguyên và không mở lại sau lỗi quyền.
+- [ ] **B10** — Mở `NotificationsCenterView` trên mạng chậm rồi đổi bộ lọc/từ khóa/trang hoặc rời màn hình, và kiểm tra lần đọc số chưa đọc ban đầu trong `NotificationRealtimeProvider` khi đổi phiên hoặc rời màn hình. Trước đây cả hai lần đọc được khởi động qua timer 0 ms. Giờ vòng đời đọc khởi động trực tiếp và dọn yêu cầu đang chạy qua AbortSignal. Kiểm tra trong Network rằng yêu cầu cũ bị hủy và phản hồi trễ không cập nhật màn hình mới.
+
 - [ ] Bấm đúp nút nhân bản, rồi thử nhấn Escape khi đang lưu bản nháp.
 
 - [ ] Cho đánh dấu một hàng và đánh dấu tất cả lần lượt trả lỗi. Kiểm tra có thông báo và nút dùng lại được. Cho lần tải lại danh sách trả lỗi và thử lại ngay dưới thanh tìm kiếm.

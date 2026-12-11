@@ -47,9 +47,9 @@ Xuất người dùng và lưu biểu mẫu có khóa đồng bộ. Nhập CSV v
 
 ## Checklist QA
 
-- [ ] Bấm đúp, thử đóng bằng Escape hoặc nhấp bên ngoài, rồi mô phỏng timeout trong lúc nhập hoặc chuyển quyền.
+- [ ] **B11** — Mở menu quản trị trên viewport nhỏ rồi đi sang đường dẫn khác. Trước đây effect đóng menu sau khi pathname đổi. Giờ `app/admin/layout.tsx` tính trạng thái mở từ `openPath === pathname`. Kiểm tra đích mới hiển thị với menu đóng ngay.
 
-- [ ] Mở menu quản trị trên màn hình nhỏ rồi chuyển đường dẫn. Kiểm tra menu đóng khi sang đường dẫn khác.
+- [ ] Bấm đúp, thử đóng bằng Escape hoặc nhấp bên ngoài, rồi mô phỏng timeout trong lúc nhập hoặc chuyển quyền.
 
 - [ ] **Happy path** — Tạo tài khoản và cấp role đúng.
 - [ ] **Validation** — Email trống/sai/quá dài.

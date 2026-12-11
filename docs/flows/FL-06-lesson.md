@@ -46,9 +46,9 @@ Khi mở bài học, yêu cầu đọc được hủy khi rời bài. Nếu thi�
 
 ## Checklist QA
 
-- [ ] Mở bài bằng tài khoản chưa đăng ký và kiểm tra không lóe thông báo thiếu bài. Trì hoãn khởi tạo YouTube. Cho lần tự lưu hoàn thành trả lỗi rồi kiểm tra có thể lưu lại tiến độ qua nút điều hướng.
+- [ ] **B2** — Mở bài học có nhiều bài tập cùng chương rồi chuyển sang tab công việc. Trước đây các panel tải lại dữ liệu mà `VideoPlayer` đã lấy. Giờ dữ liệu và trạng thái lỗi/thử lại được chia sẻ qua `ChapterHomeworkSection`. Trong Network, kiểm tra chỉ có một GET bài tập khi mở bài, rồi mô phỏng lỗi để kiểm tra vùng bài tập có một nút thử lại dùng chung.
 
-- [ ] Mở bài học có nhiều bài tập và chuyển đến tab công việc. Kiểm tra chỉ có một yêu cầu tải bài tập khi mở bài. Nếu yêu cầu thất bại, vùng bài tập có một nút thử lại dùng chung.
+- [ ] Mở bài bằng tài khoản chưa đăng ký và kiểm tra không lóe thông báo thiếu bài. Trì hoãn khởi tạo YouTube. Cho lần tự lưu hoàn thành trả lỗi rồi kiểm tra có thể lưu lại tiến độ qua nút điều hướng.
 
 - [ ] **Lỗi trang quản lý bài học** — Mô phỏng timeout và mất mạng với `/admin/lessons`; kiểm tra thông báo đúng theo ngôn ngữ đang chọn. Khi thao tác xác nhận ném lỗi, hộp thoại dùng chung giữ nguyên trạng thái mở.
 

@@ -47,6 +47,8 @@ Từ danh mục công khai hoặc trang đăng ký đã đăng nhập, nhập t�
 
 ## Checklist QA
 
+- [ ] **B10** — Mở `RegistrationCenterView` trên mạng chậm rồi đổi đầu vào truy vấn hoặc rời màn hình. Trước đây lần đọc được khởi động qua timer 0 ms. Giờ vòng đời đọc khởi động trực tiếp và dọn yêu cầu đang chạy qua AbortSignal. Kiểm tra trong Network rằng yêu cầu cũ bị hủy và phản hồi trễ không cập nhật màn hình mới.
+
 - [ ] Dùng mạng chậm, nhập liên tiếp hai từ khóa rồi cho lần tải cuối trả lỗi. Kiểm tra khung chờ ban đầu, kết quả cũ trong lúc tải, thông báo dưới thanh công cụ và nút thử lại giữ đúng từ khóa.
 
 - [ ] Mở trang chủ khi phiên đăng nhập đang được kiểm tra. CTA tạo tài khoản chỉ hiện với khách sau khi có kết quả. Khi tải khóa học nổi bật bị lỗi, thử lại ngay trong vùng thông báo lỗi. Chuyển sang chi tiết khóa học trên mạng chậm để kiểm tra khung chờ của phần giới thiệu, chương trình học và cột thông tin.

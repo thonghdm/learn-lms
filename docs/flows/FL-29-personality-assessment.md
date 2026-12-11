@@ -36,6 +36,8 @@ Báo cáo giữ dữ liệu khi làm mới và báo lỗi nền qua toast. Nhậ
 
 ## Checklist QA
 
+- [ ] **B9** — Chuyển focus liên tiếp khi mở báo cáo Personality. Trước đây focus có thể phát yêu cầu liên tiếp. Giờ `usePolling` dùng chu kỳ `null` và cooldown 15 giây. Làm focus nhiều lần trong 15 giây, kiểm tra chỉ có một lần tải lại, giữ dữ liệu khi lỗi và không phát yêu cầu định kỳ.
+
 - [ ] Mô phỏng mất kết nối khi lấy lại báo cáo và thử đóng hộp nhập Excel trong lúc gửi.
 
 - [ ] Mở khảo sát ở hai tab để tạo xung đột revision rồi kiểm tra tab gửi sau dùng revision mới. Khi nộp, mô phỏng timeout và kiểm tra cảnh báo kết quả chưa xác định, đáp án còn và không tự gửi lại. Cho xóa từ hồ sơ trả lỗi, kiểm tra hộp xác nhận và lịch sử còn nguyên.

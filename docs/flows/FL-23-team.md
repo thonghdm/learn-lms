@@ -39,7 +39,7 @@ flowchart TD
 
 ## Checklist QA
 
-- [ ] Ẩn tab Trung tâm nhóm khi đang mở điểm danh. Kiểm tra yêu cầu làm mới mỗi 30 giây tạm dừng khi ẩn và tiếp tục trong tab đang hiển thị.
+- [ ] **B9** — Mở tab điểm danh trong Trung tâm nhóm rồi ẩn tab trình duyệt hoặc gây lỗi khi poll. Trước đây poll vẫn chạy ở tab ẩn và có thể thay danh sách bằng trạng thái chờ/lỗi. Giờ chu kỳ 30 giây tạm dừng khi ẩn, tiếp tục khi tab hiển thị lại và lỗi nền giữ danh sách. Theo dõi Network qua một chu kỳ và mô phỏng lỗi sau khi có dữ liệu.
 
 - [ ] **Đọc dữ liệu và xuất báo cáo** — Helper có thể nhận signal tùy chọn. Mở Trung tâm nhóm, kiểm tra tải phạm vi và bộ lọc, rồi xuất CSV với tên báo cáo như trước.
 

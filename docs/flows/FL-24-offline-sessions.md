@@ -47,6 +47,8 @@ Polling giữ danh sách khi làm mới hoặc lỗi nền. Bản xem trước b
 
 ## Checklist QA
 
+- [ ] **B9** — Mở `OfflineSessionsTab` trong builder, ẩn tab hoặc cho lần poll thất bại. Giờ chu kỳ 30 giây tạm dừng ở tab ẩn và dữ liệu cũ còn khi tải lại hoặc lỗi nền. Kiểm tra Network và các hàng đã tải trong cả hai trường hợp.
+
 - [ ] Mô phỏng lỗi polling khi đang xem danh sách rồi đóng bản xem trước khi chữ ký còn tải.
 
 - [ ] Trì hoãn đăng ký một buổi, bấm hai lần vào cùng nút và kiểm tra buổi khác có thể thao tác trước lần tải lại. Kiểm tra danh sách không bị thay bằng khung chờ sau khi gửi.

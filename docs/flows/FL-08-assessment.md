@@ -57,9 +57,11 @@ Trung tâm bài kiểm tra giữ dữ liệu của tab trong lúc tải lại b�
 
 ## Checklist QA
 
-- [ ] Đổi bộ lọc khi tải chậm, kiểm tra thanh tìm kiếm vẫn dùng được. Bấm nộp hai lần và thử dùng Tab hoặc Escape. Ngắt mạng sau khi gửi bài không giới hạn giờ, kiểm tra đáp án vẫn còn và không có lần gửi lại tự động.
+- [ ] **B3** — Mở bài thi có đồng hồ và giữ nguyên đáp án lẫn trang qua nhiều nhịp. Trước đây mỗi nhịp ghi bản nháp vào localStorage. Giờ đồng hồ vẫn chạy nhưng bản nháp chỉ ghi khi dữ liệu thay đổi, với `updatedAt` tính theo giờ có bù lệch máy chủ tại thời điểm ghi. Theo dõi lượt ghi khi để yên và sau khi đổi đáp án.
+- [ ] **B5** — Gõ từ khóa khi mở một tab của trung tâm bài kiểm tra. Trước đây tab ẩn cũng tải theo từ khóa và tab mở từ URL được đặt qua timer. Giờ `useSearchParams` cung cấp đầu vào URL, truy vấn danh sách chỉ áp dụng cho tab đang mở và truy vấn bộ đếm độc lập. Sau lần tải ban đầu, dùng Network kiểm tra chỉ tab mở tải khi đổi từ khóa; mở URL có `assignmentId`, nộp bài và đóng ngăn để kiểm tra mở đúng bài và các bộ đếm cập nhật.
+- [ ] **B10** — Mở `AssessmentTakerView` (đổi bài thi hoặc rời màn hình) và `AssessmentsCenterView` (đổi tab/bộ lọc/từ khóa/trang hoặc rời màn hình) trên mạng chậm. Trước đây lần đọc được khởi động qua timer 0 ms. Giờ vòng đời đọc khởi động trực tiếp và dọn yêu cầu đang chạy qua AbortSignal. Kiểm tra trong Network rằng yêu cầu cũ bị hủy và phản hồi trễ không cập nhật màn hình mới.
 
-- [ ] Để bài kiểm tra mở vài giây mà không đổi câu trả lời hay trang. Đồng hồ vẫn chạy và bản nháp chỉ ghi khi dữ liệu thay đổi. Tại danh sách, nhập từ khóa để kiểm tra chỉ tab hiện tại gửi yêu cầu. Mở URL có `assignmentId`, nộp bài và đóng ngăn để kiểm tra các bộ đếm cập nhật.
+- [ ] Đổi bộ lọc khi tải chậm, kiểm tra thanh tìm kiếm vẫn dùng được. Bấm nộp hai lần và thử dùng Tab hoặc Escape. Ngắt mạng sau khi gửi bài không giới hạn giờ, kiểm tra đáp án vẫn còn và không có lần gửi lại tự động.
 
 - [ ] **Happy path** — Mở, nộp, xem điểm và cấp thêm.
 - [ ] **Validation** — Answers thiếu/sai kiểu/quá dài.

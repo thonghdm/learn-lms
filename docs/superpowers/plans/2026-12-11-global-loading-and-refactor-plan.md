@@ -266,14 +266,14 @@ Checkpoint after T-09: `pnpm --filter lets-learn-web-frontend lint` + Verify TS.
 **T-38** Run and record: `node -v; pnpm -v; Get-Content .nvmrc` · `pnpm --filter lets-learn-web-frontend lint` · `Set-Location frontend; npx tsc --noEmit; Set-Location ..` · `pnpm --filter lets-learn-web-frontend build`. Static checks with `Select-String`: no `Loader2` outside `components/ui/spinner.tsx`; no `setTimeout(() => void load(), 0)` in migrated files; no hardcoded loading strings. Final report (9 items): audited modules/flows; total API/async call sites (use verified counts: ~365 across 363 files audited — recount if code changed); locations improved + loading type; files created/modified/deleted; bugs/risks found; not implemented + reason; lint/tsc/build/test results; unverified gaps (browser/slow-network/live-DB runs are "chưa kiểm chứng" unless actually run).
 
 ## 4. Progress Checklist
-- [ ] P0/P1 (run in this order): T-01 T-02 T-04 T-03 T-05 T-08 T-06 T-07 T-09
-- [ ] P2: T-10 T-11 T-12 T-13
-- [ ] P3: T-14 T-15 T-16
-- [ ] P4: T-17 T-18 T-19 T-20 T-21 T-22
-- [ ] P5: T-23 T-24 T-25 T-26
-- [ ] P6: T-27 T-28 T-29 T-30 T-31 T-32 T-33
+- [x] P0/P1 (run in this order): T-01 T-02 T-04 T-03 T-05 T-08 T-06 T-07 T-09
+- [x] P2: T-10 T-11 T-12 T-13
+- [x] P3: T-14 T-15 T-16
+- [x] P4: T-17 T-18 T-19 T-20 T-21 T-22
+- [x] P5: T-23 T-24 T-25 T-26
+- [x] P6: T-27 T-28 T-29 T-30 T-31 T-32 T-33
 - [ ] P7 (optional): T-34 T-35 T-36
-- [ ] P8: T-37 T-38
+- [x] P8: T-37 T-38
 
 ## 5. Handoff Prompts
 
