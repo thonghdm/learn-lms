@@ -39,7 +39,7 @@ export const authOptions: AuthOptions = {
           const response = await axios.post(`${API_URL}/auth/login`, {
             username: credentials.username,
             password: credentials.password,
-          });
+          }, { timeout: 15_000 });
 
           const data = response.data;
 

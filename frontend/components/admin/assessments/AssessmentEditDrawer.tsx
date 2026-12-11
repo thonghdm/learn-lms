@@ -1,4 +1,5 @@
 "use client";
+import { buildOpenPreset } from "@/lib/date-presets";
 import { useId, useState } from "react";
 import { AlertTriangle, Calendar, Check, X } from "lucide-react";
 import { toast } from "sonner";
@@ -42,24 +43,6 @@ import {
   DrawerQuestionsTab,
 } from "./AssessmentDrawerTabs";
 import { DrawerAttemptsTab } from "./DrawerAttemptsTab";
-
-function toLocalDateTimeInput(date: Date) {
-  const pad = (value: number) => String(value).padStart(2, "0");
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
-}
-
-function buildOpenPreset(preset: "tomorrow" | "nextMonday") {
-  const target = new Date();
-  if (preset === "tomorrow") {
-    target.setDate(target.getDate() + 1);
-  } else {
-    const day = target.getDay();
-    const daysUntilMonday = ((8 - day) % 7) || 7;
-    target.setDate(target.getDate() + daysUntilMonday);
-  }
-  target.setHours(8, 0, 0, 0);
-  return toLocalDateTimeInput(target);
-}
 
 function initialBasicForm(
   detail: AssessmentDetail | null,
@@ -308,7 +291,9 @@ function BasicSettingsForm({
             <Switch
               id={`${id}-graded`}
               checked={form.graded}
-              onCheckedChange={(checked) => setForm({ ...form, graded: checked })}
+              onCheckedChange={(checked) =>
+                setForm({ ...form, graded: checked })
+              }
             />
           </div>
 
@@ -456,7 +441,10 @@ function BasicSettingsForm({
         />
 
         <div className="space-y-1.5 rounded-xl border bg-muted/30 p-4">
-          <Label htmlFor={`${id}-available-from`} className="text-sm font-semibold">
+          <Label
+            htmlFor={`${id}-available-from`}
+            className="text-sm font-semibold"
+          >
             {t.courseBuilder.homeworkStudio.schedule.label}
           </Label>
           <div className="flex items-center gap-2 pt-1">
@@ -580,9 +568,7 @@ export function AssessmentEditDrawer({
         className="admin-console-theme sm:max-w-2xl"
       >
         <SheetHeader>
-          <SheetTitle>
-            {isNew ? d.createTitle : d.editTitle}
-          </SheetTitle>
+          <SheetTitle>{isNew ? d.createTitle : d.editTitle}</SheetTitle>
           <SheetDescription>
             {isNew ? d.createDescription : d.editDescription}
           </SheetDescription>

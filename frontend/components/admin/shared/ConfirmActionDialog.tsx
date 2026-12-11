@@ -1,18 +1,6 @@
-'use client';
+"use client";
 
-import { useState } from 'react';
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from '@/components/ui/alert-dialog';
-import { buttonVariants } from '@/components/ui/button';
-import { Spinner } from '@/components/ui/spinner';
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 
 export function ConfirmActionDialog({
   open,
@@ -35,43 +23,18 @@ export function ConfirmActionDialog({
   destructive?: boolean;
   onConfirm: () => Promise<void>;
 }) {
-  const [submitting, setSubmitting] = useState(false);
-
-  const handleConfirm = async () => {
-    if (submitting) return;
-    setSubmitting(true);
-    try {
-      await onConfirm();
-      onOpenChange(false);
-    } catch {
-      // Keep open on error so caller toast / feedback remains actionable
-    } finally {
-      setSubmitting(false);
-    }
-  };
-
   return (
-    <AlertDialog open={open} onOpenChange={next => !submitting && onOpenChange(next)}>
-      <AlertDialogContent className='admin-console-theme'>
-        <AlertDialogHeader>
-          <AlertDialogTitle>{title}</AlertDialogTitle>
-          <AlertDialogDescription>{description}</AlertDialogDescription>
-        </AlertDialogHeader>
-        <AlertDialogFooter>
-          <AlertDialogCancel disabled={submitting}>{cancelLabel}</AlertDialogCancel>
-          <AlertDialogAction
-            disabled={submitting}
-            className={destructive ? buttonVariants({ variant: 'destructive' }) : undefined}
-            onClick={event => {
-              event.preventDefault();
-              void handleConfirm();
-            }}
-          >
-            {submitting ? <Spinner /> : null}
-            {submitting ? confirmingLabel || confirmLabel : confirmLabel}
-          </AlertDialogAction>
-        </AlertDialogFooter>
-      </AlertDialogContent>
-    </AlertDialog>
+    <ConfirmDialog
+      open={open}
+      onOpenChange={onOpenChange}
+      title={title}
+      description={description}
+      confirmLabel={confirmLabel}
+      confirmingLabel={confirmingLabel ?? confirmLabel}
+      cancelLabel={cancelLabel}
+      destructive={destructive}
+      onConfirm={onConfirm}
+      className="admin-console-theme"
+    />
   );
 }

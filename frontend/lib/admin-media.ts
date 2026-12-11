@@ -1,3 +1,4 @@
+import { formatBytes } from "./utils";
 import { isAxiosError } from "axios";
 import type { Messages } from "@/lib/i18n";
 import { enterpriseError } from "./admin-enterprise";
@@ -38,9 +39,7 @@ export function formatMediaSize(
   intlTag: string,
   units: Messages["media"]["units"],
 ) {
-  const index =
-    bytes > 0 ? Math.min(3, Math.floor(Math.log(bytes) / Math.log(1024))) : 0;
-  return `${new Intl.NumberFormat(intlTag, { maximumFractionDigits: index ? 1 : 0 }).format(bytes / 1024 ** index)} ${units[index]}`;
+  return formatBytes(bytes, intlTag, units);
 }
 export function mediaError(error: unknown, t: Messages) {
   if (isAxiosError(error) && error.response?.status === 413)

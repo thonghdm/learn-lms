@@ -1,27 +1,32 @@
-'use client';
-import { useCallback, useEffect, useRef, useState } from 'react';
-import api from '@/lib/api';
+"use client";
+import { useCallback, useEffect, useRef, useState } from "react";
+import api from "@/lib/api";
+import { isCanceledError } from "@/lib/api-error";
 
 export function useAdminResource<T>(
   url: string | null,
-  options: { keepPreviousData?: boolean } = {},
+  {
+    keepPreviousData = false,
+    preserveDataOnError = false,
+  }: { keepPreviousData?: boolean; preserveDataOnError?: boolean } = {},
 ) {
   const [snapshot, setSnapshot] = useState<{
     url: string | null;
     revision: number;
     data: T | null;
     error: unknown;
+    canceled?: boolean;
   }>({ url: null, revision: -1, data: null, error: null });
   const [revision, setRevision] = useState(0);
   const sequence = useRef(0);
   const bypassCacheOnNextRequest = useRef(false);
   const reload = useCallback(() => {
     bypassCacheOnNextRequest.current = false;
-    setRevision(value => value + 1);
+    setRevision((value) => value + 1);
   }, []);
   const reloadFresh = useCallback(() => {
     bypassCacheOnNextRequest.current = true;
-    setRevision(value => value + 1);
+    setRevision((value) => value + 1);
   }, []);
   useEffect(() => {
     const request = ++sequence.current;
@@ -34,35 +39,54 @@ export function useAdminResource<T>(
       : url;
     api
       .get<T>(requestUrl, { signal: controller.signal })
-      .then(response => {
+      .then((response) => {
         if (!controller.signal.aborted && request === sequence.current)
           setSnapshot({ url, revision, data: response.data, error: null });
       })
-      .catch(error => {
-        if (!controller.signal.aborted && request === sequence.current)
-          setSnapshot({ url, revision, data: null, error });
+      .catch((error) => {
+        if (controller.signal.aborted || request !== sequence.current) return;
+        const canceled = isCanceledError(error);
+        setSnapshot((previous) => ({
+          url,
+          revision,
+          data:
+            (preserveDataOnError || canceled) &&
+            (previous.url === url || keepPreviousData)
+              ? previous.data
+              : null,
+          error: canceled ? null : error,
+          canceled,
+        }));
       });
     return () => controller.abort();
-  }, [url, revision]);
+  }, [url, revision, keepPreviousData, preserveDataOnError]);
   const current = snapshot.url === url;
   const data = current
     ? snapshot.data
-    : options.keepPreviousData
+    : keepPreviousData
       ? snapshot.data
       : null;
+  const loading = Boolean(url && (!current || snapshot.revision !== revision));
+  const error = current ? snapshot.error : null;
+  const status = !url
+    ? "idle"
+    : loading
+      ? "pending"
+      : error
+        ? "error"
+        : snapshot.canceled
+          ? "idle"
+          : "success";
   return {
     data,
-    error: current ? snapshot.error : null,
-    loading: Boolean(url && (!current || snapshot.revision !== revision)),
+    error: data === null ? error : null,
+    backgroundError: data === null ? null : error,
+    loading,
+    isInitialLoading: loading && data === null,
+    isRefreshing: loading && data !== null,
+    status,
     reload,
     reloadFresh,
-  };
+  } as const;
 }
-export function useDebouncedValue(value: string, delay = 300) {
-  const [debounced, setDebounced] = useState(value);
-  useEffect(() => {
-    const timer = setTimeout(() => setDebounced(value), delay);
-    return () => clearTimeout(timer);
-  }, [value, delay]);
-  return debounced;
-}
+export { useDebouncedValue } from "./useDebouncedValue";

@@ -167,12 +167,12 @@ function AuditLogTable({
         setPagination(res.data.pagination);
         setDistinctActions(res.data.distinctActions);
       } catch (err) {
-        setError(getErrorMessage(err, dict.table.loadFailed));
+        setError(getErrorMessage(err, t, dict.table.loadFailed));
       } finally {
         setLoading(false);
       }
     },
-    [appliedFilters, page, pageSize, buildParams, dict.table.loadFailed],
+    [appliedFilters, page, pageSize, buildParams, dict.table.loadFailed, t],
   );
 
   useEffect(() => {
@@ -207,7 +207,7 @@ function AuditLogTable({
       link.click();
       URL.revokeObjectURL(url);
     } catch (err) {
-      toast.error(getErrorMessage(err, dict.table.loadFailed));
+      toast.error(getErrorMessage(err, t, dict.table.loadFailed));
     } finally {
       setExporting(false);
     }

@@ -15,12 +15,14 @@ import { useTeamResource } from "@/components/team-center/use-team-resource";
 import { fetchTeamScope } from "@/lib/team-center";
 import { useLocale } from "@/lib/i18n/use-locale";
 
+const loadTeamScope = (token: string) => fetchTeamScope(token);
+
 export default function TeamCenterPage() {
   const { data: session, status } = useSession();
   const { t } = useLocale();
   const d = t.teamCenter;
   const token = status === "authenticated" ? session?.accessToken : undefined;
-  const resource = useTeamResource(token, {}, fetchTeamScope);
+  const resource = useTeamResource(token, {}, loadTeamScope);
   return (
     <div className="flex min-h-screen flex-col bg-background text-foreground">
       <MainNav />

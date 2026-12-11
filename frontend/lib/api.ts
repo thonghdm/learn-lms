@@ -1,4 +1,7 @@
+import { uploadProgress } from "./upload-progress";
+import { downloadBlob } from "./blob-utils";
 import axios from "axios";
+import { classifyApiError } from "./api-error";
 import { getSession, signOut } from "next-auth/react";
 import type {
   LearnerAssessmentDetail,
@@ -25,7 +28,6 @@ let signingOutOn401 = false;
 
 // Use a fixed API URL for debugging - change back to process.env.NEXT_PUBLIC_API_URL later
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:3001";
-console.log("Using API URL:", API_URL);
 
 const api = axios.create({
   baseURL: API_URL,
@@ -127,27 +129,46 @@ if (typeof window !== "undefined") {
   }
 }
 
-// Utility function for retrying failed requests
 const retryRequest = async <T>(
   fn: () => Promise<T>,
+  signal?: AbortSignal,
   retries = 3,
   delay = 1000,
 ): Promise<T> => {
+  signal?.throwIfAborted();
   try {
     return await fn();
   } catch (error) {
-    if (retries <= 0) throw error;
-
-    console.log(`Retrying request... Attempts left: ${retries}`);
-    await new Promise((resolve) => setTimeout(resolve, delay));
-    return retryRequest(fn, retries - 1, delay);
+    const { kind, status } = classifyApiError(error);
+    if (
+      retries <= 0 ||
+      signal?.aborted ||
+      kind === "canceled" ||
+      (status !== undefined && status >= 400 && status < 500)
+    )
+      throw error;
+    await new Promise<void>((resolve, reject) => {
+      const timer = setTimeout(() => {
+        signal?.removeEventListener("abort", abort);
+        resolve();
+      }, delay);
+      function abort() {
+        clearTimeout(timer);
+        reject(signal?.reason);
+      }
+      signal?.addEventListener("abort", abort, { once: true });
+    });
+    return retryRequest(fn, signal, retries - 1, delay);
   }
 };
 
-export const fetchCourses = async () => {
+export const fetchCourses = async (signal?: AbortSignal) => {
   try {
     // Use the retry mechanism for the request
-    const response = await retryRequest(() => api.get("/courses"));
+    const response = await retryRequest(
+      () => api.get("/courses", { signal }),
+      signal,
+    );
     return response.data;
   } catch (error) {
     console.error("Error fetching courses:", error);
@@ -164,13 +185,17 @@ export const fetchCourses = async () => {
   }
 };
 
-export const fetchCourseById = async (id: string, token?: string) => {
+export const fetchCourseById = async (
+  id: string,
+  token?: string,
+  signal?: AbortSignal,
+) => {
   try {
     if (token) setAuthToken(token);
-    const response = await api.get(
-      `/courses/${id}`,
-      token ? { headers: { Authorization: `Bearer ${token}` } } : undefined,
-    );
+    const response = await api.get(`/courses/${id}`, {
+      signal,
+      ...(token ? { headers: { Authorization: `Bearer ${token}` } } : {}),
+    });
     return response.data;
   } catch (error) {
     console.error(`Error fetching course ${id}:`, error);
@@ -178,9 +203,9 @@ export const fetchCourseById = async (id: string, token?: string) => {
   }
 };
 
-export const fetchLessons = async (courseId: string) => {
+export const fetchLessons = async (courseId: string, signal?: AbortSignal) => {
   try {
-    const response = await api.get(`/lessons?courseId=${courseId}`);
+    const response = await api.get(`/lessons?courseId=${courseId}`, { signal });
     return response.data;
   } catch (error) {
     console.error(`Error fetching lessons for course ${courseId}:`, error);
@@ -188,10 +213,10 @@ export const fetchLessons = async (courseId: string) => {
   }
 };
 
-export const fetchEnrollments = async (token: string) => {
+export const fetchEnrollments = async (token: string, signal?: AbortSignal) => {
   setAuthToken(token);
   try {
-    const response = await api.get("/enrollments/my-courses");
+    const response = await api.get("/enrollments/my-courses", { signal });
     return response.data;
   } catch (error) {
     console.error("Error fetching enrollments:", error);
@@ -199,20 +224,25 @@ export const fetchEnrollments = async (token: string) => {
   }
 };
 
-export const fetchLearnerDashboard = async () => {
-  const response = await api.get<LearnerDashboard>("/learner/dashboard");
+export const fetchLearnerDashboard = async (signal?: AbortSignal) => {
+  const response = await api.get<LearnerDashboard>("/learner/dashboard", {
+    signal,
+  });
   return response.data;
 };
 
-export const fetchLearnerNotifications = async (params?: {
-  status?: "ALL" | "UNREAD";
-  q?: string;
-  page?: number;
-  pageSize?: number;
-}) => {
+export const fetchLearnerNotifications = async (
+  params?: {
+    status?: "ALL" | "UNREAD";
+    q?: string;
+    page?: number;
+    pageSize?: number;
+  },
+  signal?: AbortSignal,
+) => {
   const response = await api.get<LearnerNotificationsResponse>(
     "/learner/notifications",
-    { params },
+    { params, signal },
   );
   return response.data;
 };
@@ -231,23 +261,31 @@ export const markAllLearnerNotificationsRead = async () => {
   return response.data;
 };
 
-export const fetchLearnerCatalog = async (params: {
-  type?: "all" | "program" | "course";
-  enrollment?: "all" | "enrolled" | "available";
-  q?: string;
-  sort?: "display_order" | "popular" | "lessons" | "alphabetical";
-  page?: number;
-  pageSize?: number;
-}) => {
+export const fetchLearnerCatalog = async (
+  params: {
+    type?: "all" | "program" | "course";
+    enrollment?: "all" | "enrolled" | "available";
+    q?: string;
+    sort?: "display_order" | "popular" | "lessons" | "alphabetical";
+    page?: number;
+    pageSize?: number;
+  },
+  signal?: AbortSignal,
+) => {
   const response = await api.get<LearnerCatalogResponse>("/learner/catalog", {
     params,
+    signal,
   });
   return response.data;
 };
 
-export const fetchLearnerProgramDetail = async (programId: string) => {
+export const fetchLearnerProgramDetail = async (
+  programId: string,
+  signal?: AbortSignal,
+) => {
   const response = await api.get<LearnerProgramDetail>(
     `/learner/programs/${programId}`,
+    { signal },
   );
   return response.data;
 };
@@ -262,44 +300,57 @@ export const enrollInLearnerProgram = async (programId: string) => {
   return response.data;
 };
 
-export const fetchLearnerMyCourses = async (params: {
-  kind?: "course" | "program";
-  status?: "ALL" | "IN_PROGRESS" | "COMPLETED" | "NOT_STARTED";
-  q?: string;
-  page?: number;
-  pageSize?: number;
-}) => {
+export const fetchLearnerMyCourses = async (
+  params: {
+    kind?: "course" | "program";
+    status?: "ALL" | "IN_PROGRESS" | "COMPLETED" | "NOT_STARTED";
+    q?: string;
+    page?: number;
+    pageSize?: number;
+  },
+  signal?: AbortSignal,
+) => {
   const response = await api.get<LearnerMyCoursesResponse>(
     "/learner/my-courses",
-    { params },
+    { params, signal },
   );
   return response.data;
 };
 
-export const fetchLearnerCertificates = async (params?: {
-  source?: "ALL" | "COURSE" | "EXTERNAL";
-  q?: string;
-  page?: number;
-  pageSize?: number;
-}) => {
+export const fetchLearnerCertificates = async (
+  params?: {
+    source?: "ALL" | "COURSE" | "EXTERNAL";
+    q?: string;
+    page?: number;
+    pageSize?: number;
+  },
+  signal?: AbortSignal,
+) => {
   const response = await api.get<LearnerCertificatesResponse>(
     "/learner/certificates",
-    { params },
+    { params, signal },
   );
   return response.data;
 };
 
-export const uploadExternalCertificate = async (formData: FormData) => {
+export const uploadExternalCertificate = async (
+  formData: FormData,
+  onUploadProgress?: (percent: number) => void,
+) => {
   const response = await api.post("/learner/certificates/external", formData, {
     headers: { "Content-Type": undefined },
+    onUploadProgress: uploadProgress(onUploadProgress),
   });
   return response.data;
 };
 
-export const fetchExternalCertificateFile = async (certificateId: string) => {
+export const fetchExternalCertificateFile = async (
+  certificateId: string,
+  signal?: AbortSignal,
+) => {
   const response = await api.get<Blob>(
     `/learner/certificates/${certificateId}/file`,
-    { responseType: "blob" },
+    { responseType: "blob", signal },
   );
   return response.data;
 };
@@ -311,41 +362,48 @@ export const deleteExternalCertificate = async (certificateId: string) => {
   return response.data;
 };
 
-export const fetchLearnerAssessments = async (params?: {
-  status?:
-    | "ALL"
-    | "NOT_STARTED"
-    | "SCHEDULED"
-    | "PASSED"
-    | "FAILED"
-    | "OVERDUE";
-  q?: string;
-  page?: number;
-  pageSize?: number;
-}) => {
+export const fetchLearnerAssessments = async (
+  params?: {
+    status?:
+      | "ALL"
+      | "NOT_STARTED"
+      | "SCHEDULED"
+      | "PASSED"
+      | "FAILED"
+      | "OVERDUE";
+    q?: string;
+    page?: number;
+    pageSize?: number;
+  },
+  signal?: AbortSignal,
+) => {
   const response = await api.get<LearnerAssessmentsResponse>(
     "/learner/assessments",
-    { params },
+    { params, signal },
   );
   return response.data;
 };
 
-export const fetchLearnerHomework = async (params?: {
-  status?:
-    | "ALL"
-    | "NOT_STARTED"
-    | "SUBMITTED"
-    | "RETURNED"
-    | "APPROVED"
-    | "FAILED"
-    | "SCHEDULED"
-    | "OVERDUE";
-  q?: string;
-  page?: number;
-  pageSize?: number;
-}) => {
+export const fetchLearnerHomework = async (
+  params?: {
+    status?:
+      | "ALL"
+      | "NOT_STARTED"
+      | "SUBMITTED"
+      | "RETURNED"
+      | "APPROVED"
+      | "FAILED"
+      | "SCHEDULED"
+      | "OVERDUE";
+    q?: string;
+    page?: number;
+    pageSize?: number;
+  },
+  signal?: AbortSignal,
+) => {
   const response = await api.get<LearnerHomeworkResponse>("/learner/homework", {
     params,
+    signal,
   });
   return response.data;
 };
@@ -397,37 +455,20 @@ export const registerUser = async (userData: {
   firstName?: string;
   lastName?: string;
 }) => {
-  try {
-    console.log("Attempting to register user at:", API_URL + "/auth/register");
-    const response = await api.post("/auth/register", userData);
-    console.log("Registration successful:", response.data);
-    return response.data;
-  } catch (error) {
-    console.error("Error registering user:", error);
-
-    // Check if the server is running
-    try {
-      console.log("Testing backend connection...");
-      await axios.get(API_URL + "/health", { timeout: 5000 });
-      console.log("Backend is reachable");
-    } catch (healthError) {
-      console.error(
-        "Backend server appears to be down or unreachable:",
-        healthError,
-      );
-    }
-
-    throw error;
-  }
+  const response = await api.post("/auth/register", userData);
+  return response.data;
 };
 
 export const checkEnrollmentStatus = async (
   courseId: string,
   token: string,
+  signal?: AbortSignal,
 ) => {
   setAuthToken(token);
   try {
-    const response = await api.get(`/enrollments/${courseId}/status`);
+    const response = await api.get(`/enrollments/${courseId}/status`, {
+      signal,
+    });
     return response.data;
   } catch (error) {
     console.error(
@@ -438,10 +479,16 @@ export const checkEnrollmentStatus = async (
   }
 };
 
-export const getVideoProgress = async (lessonId: string, token: string) => {
+export const getVideoProgress = async (
+  lessonId: string,
+  token: string,
+  signal?: AbortSignal,
+) => {
   setAuthToken(token);
   try {
-    const response = await api.get(`/progress/video/lesson/${lessonId}`);
+    const response = await api.get(`/progress/video/lesson/${lessonId}`, {
+      signal,
+    });
     return response.data;
   } catch (error) {
     console.error(
@@ -455,10 +502,11 @@ export const getVideoProgress = async (lessonId: string, token: string) => {
 export const getCourseVideosProgress = async (
   courseId: string,
   token: string,
+  signal?: AbortSignal,
 ) => {
   setAuthToken(token);
   try {
-    const response = await api.get(`/progress/video/${courseId}`);
+    const response = await api.get(`/progress/video/${courseId}`, { signal });
     return response.data;
   } catch (error) {
     console.error(
@@ -513,16 +561,22 @@ export default api;
 export const fetchCompletionCertificate = async (
   courseId: string,
   token: string,
+  signal?: AbortSignal,
 ): Promise<{ issuedAt: string | null; legacy: boolean }> => {
   const response = await api.get(`/enrollments/${courseId}/certificate`, {
+    signal,
     headers: { Authorization: `Bearer ${token}` },
   });
   return response.data;
 };
 
-export const fetchCourseHomework = async (courseId: string, token: string) => {
+export const fetchCourseHomework = async (
+  courseId: string,
+  token: string,
+  signal?: AbortSignal,
+) => {
   setAuthToken(token);
-  const response = await api.get(`/courses/${courseId}/homework`);
+  const response = await api.get(`/courses/${courseId}/homework`, { signal });
   return response.data;
 };
 
@@ -532,6 +586,7 @@ export const submitCourseHomework = async (
   file: File,
   learnerNote: string,
   token: string,
+  onUploadProgress?: (percent: number) => void,
 ) => {
   setAuthToken(token);
   const form = new FormData();
@@ -540,43 +595,50 @@ export const submitCourseHomework = async (
   const response = await api.post(
     `/courses/${courseId}/homework/assignments/${assignmentId}/submissions`,
     form,
-    { headers: { "Content-Type": undefined } },
+    {
+      headers: { "Content-Type": undefined },
+      onUploadProgress: uploadProgress(onUploadProgress),
+    },
   );
+  return response.data;
+};
+
+const fetchCourseHomeworkBlob = async (
+  path: string,
+  token?: string,
+  signal?: AbortSignal,
+) => {
+  if (token) setAuthToken(token);
+  const response = await api.get<Blob>(path, {
+    signal,
+    responseType: "blob",
+    ...(token ? { headers: { Authorization: `Bearer ${token}` } } : {}),
+  });
   return response.data;
 };
 
 export const fetchCourseHomeworkBlobUrl = async (
   path: string,
   token?: string,
-) => {
-  if (token) setAuthToken(token);
-  const response = await api.get(path, {
-    responseType: "blob",
-    ...(token ? { headers: { Authorization: `Bearer ${token}` } } : {}),
-  });
-  return URL.createObjectURL(response.data as Blob);
-};
+  signal?: AbortSignal,
+) => URL.createObjectURL(await fetchCourseHomeworkBlob(path, token, signal));
 
 export const downloadCourseHomeworkFile = async (
   path: string,
   token: string | undefined,
   filename: string,
+  signal?: AbortSignal,
 ) => {
-  const url = await fetchCourseHomeworkBlobUrl(path, token);
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = filename;
-  document.body.appendChild(link);
-  link.click();
-  link.remove();
-  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+  downloadBlob(await fetchCourseHomeworkBlob(path, token, signal), filename);
 };
 
 export const fetchLearnerAssessmentDetail = async (
   assessmentId: string,
+  signal?: AbortSignal,
 ): Promise<LearnerAssessmentDetail> => {
   const response = await api.get<LearnerAssessmentDetail>(
     `/learner/assessments/${encodeURIComponent(assessmentId)}`,
+    { signal },
   );
   return response.data;
 };
@@ -603,9 +665,11 @@ export const submitLearnerAssessment = async (
 export const fetchLearnerAssessmentAttemptReview = async (
   assessmentId: string,
   attemptId: string,
+  signal?: AbortSignal,
 ): Promise<LearnerAssessmentSubmitResult> => {
   const response = await api.get<LearnerAssessmentSubmitResult>(
     `/learner/assessments/${encodeURIComponent(assessmentId)}/attempts/${encodeURIComponent(attemptId)}`,
+    { signal },
   );
   return response.data;
 };
@@ -613,11 +677,15 @@ export const fetchLearnerAssessmentAttemptReview = async (
 export const fetchLearnerCourseReview = async (
   courseId: string,
   token?: string,
+  signal?: AbortSignal,
 ): Promise<LearnerCourseReviewState> => {
   if (token) setAuthToken(token);
   const response = await api.get<LearnerCourseReviewState>(
     `/learner/courses/${encodeURIComponent(courseId)}/review`,
-    token ? { headers: { Authorization: `Bearer ${token}` } } : undefined,
+    {
+      signal,
+      ...(token ? { headers: { Authorization: `Bearer ${token}` } } : {}),
+    },
   );
   return response.data;
 };
@@ -639,11 +707,15 @@ export const submitLearnerCourseReview = async (
 export const fetchLearnerCourseSurvey = async (
   courseId: string,
   token?: string,
+  signal?: AbortSignal,
 ): Promise<LearnerCourseSurveyState> => {
   if (token) setAuthToken(token);
   const response = await api.get<LearnerCourseSurveyState>(
     `/learner/courses/${encodeURIComponent(courseId)}/survey`,
-    token ? { headers: { Authorization: `Bearer ${token}` } } : undefined,
+    {
+      signal,
+      ...(token ? { headers: { Authorization: `Bearer ${token}` } } : {}),
+    },
   );
   return response.data;
 };
