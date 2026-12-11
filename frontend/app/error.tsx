@@ -1,9 +1,9 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useTransition } from "react";
 import Link from "next/link";
 import { RotateCcw } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { Button, ButtonLoading } from "@/components/ui/button";
 import { useLocale } from "@/lib/i18n/use-locale";
 import { StatusPage } from "@/components/layout/status-page";
 
@@ -16,13 +16,14 @@ export default function RouteError({
 }) {
   const { t } = useLocale();
   const common = t.learningCenter.common;
+  const [retrying, startTransition] = useTransition();
   useEffect(() => {
     console.error(error);
   }, [error]);
 
   return (
     <StatusPage
-      title={t.common.admin.errorTitle}
+      title={t.common.loading.errorTitle}
       description={
         <>
           {common.loadError}
@@ -32,10 +33,10 @@ export default function RouteError({
         </>
       }
     >
-      <Button onClick={reset}>
+      <ButtonLoading loading={retrying} loadingText={t.common.loading.refreshing} onClick={() => startTransition(reset)}>
         <RotateCcw aria-hidden="true" />
         {common.retry}
-      </Button>
+      </ButtonLoading>
       <Button asChild variant="outline">
         <Link href="/">{t.common.home}</Link>
       </Button>

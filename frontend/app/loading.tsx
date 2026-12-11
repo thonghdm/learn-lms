@@ -1,8 +1,9 @@
-import { LoadingRegion, Skeleton } from "@/components/ui/skeleton";
+import { PageLoadingRegion } from "@/components/ui/loading";
+import { Skeleton } from "@/components/ui/skeleton";
 
 export default function Loading() {
   return (
-    <LoadingRegion label="Loading page" className="min-h-screen bg-background">
+    <PageLoadingRegion className="min-h-screen bg-background">
       <div className="border-b">
         <div className="container-page flex h-16 items-center justify-between">
           <Skeleton className="h-8 w-32" />
@@ -28,6 +29,6 @@ export default function Loading() {
           ))}
         </div>
       </div>
-    </LoadingRegion>
+    </PageLoadingRegion>
   );
 }

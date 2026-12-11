@@ -4,7 +4,8 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useSession } from "next-auth/react";
-import { Button } from "@/components/ui/button";
+import { useSafeMutation } from "@/hooks/useAsyncLifecycle";
+import { Button, ButtonLoading } from "@/components/ui/button";
 import {
   Dialog,
   DialogContent,
@@ -21,8 +22,7 @@ export function PersonalityInvitation() {
   const { t } = useLocale();
   const s = t.personality;
   const [open, setOpen] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState(false);
+  const [action, setAction] = useState<"later" | "decline" | null>(null);
   const checked = useRef<string | null>(null);
   const token = session?.accessToken;
   const url =
@@ -37,14 +37,13 @@ export function PersonalityInvitation() {
       checked.current === token
     )
       return;
-    // An optional survey check must never trigger the shared client's automatic sign-out.
+    const controller = new AbortController();
     const idle = window.setTimeout(() => {
-      checked.current = token;
       fetch(url + "/check", {
         method: "POST",
         headers: { Authorization: "Bearer " + token },
         cache: "no-store",
-        signal: AbortSignal.timeout(4000),
+        signal: AbortSignal.any([controller.signal, AbortSignal.timeout(4000)]),
       })
         .then((response) =>
           response.ok
@@ -52,69 +51,78 @@ export function PersonalityInvitation() {
             : null,
         )
         .then((data) => {
-          if (data?.invite) setOpen(true);
+          if (!controller.signal.aborted && data?.invite) setOpen(true);
         })
-        .catch(() => {});
+        .catch(() => undefined)
+        .finally(() => {
+          if (!controller.signal.aborted) checked.current = token;
+        });
     }, 250);
-    return () => window.clearTimeout(idle);
+    return () => {
+      window.clearTimeout(idle);
+      controller.abort();
+    };
   }, [pathname, token, url]);
 
-  async function decide(decision: "DEFERRED" | "DECLINED") {
-    if (!token || busy) return;
-    setBusy(true);
-    setError(false);
-    try {
-      const response = await fetch(url, {
-        method: "PUT",
-        headers: {
-          Authorization: "Bearer " + token,
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({ decision }),
-        signal: AbortSignal.timeout(4000),
-      });
-      if (!response.ok) throw new Error();
-      setOpen(false);
-    } catch {
-      setError(true);
-    } finally {
-      setBusy(false);
-    }
-  }
+  const { run, pending, status } = useSafeMutation(async (next: "later" | "decline") => {
+    if (!token) return;
+    setAction(next);
+    const response = await fetch(url, {
+      method: "PUT",
+      headers: {
+        Authorization: "Bearer " + token,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ decision: next === "later" ? "DEFERRED" : "DECLINED" }),
+      signal: AbortSignal.timeout(4000),
+    });
+    if (!response.ok) throw new Error();
+    setOpen(false);
+  });
 
   return (
-    <Dialog open={Boolean(token && open)} onOpenChange={setOpen}>
+    <Dialog open={Boolean(token && open)} onOpenChange={(next) => {
+      if (!pending) setOpen(next);
+    }}>
       <DialogContent>
         <DialogHeader>
           <DialogTitle>{s.intro}</DialogTitle>
           <DialogDescription>{s.purpose}</DialogDescription>
         </DialogHeader>
         <p className="text-sm text-muted-foreground">{s.privacy}</p>
-        {error && (
+        {status === "error" && (
           <p role="alert" className="text-destructive">
             {s.error}
           </p>
         )}
         <div className="flex flex-wrap gap-2">
-          <Button asChild>
-            <Link href="/personality" onClick={() => setOpen(false)}>
-              {s.start}
-            </Link>
-          </Button>
-          <Button
+          {pending ? (
+            <Button disabled>{s.start}</Button>
+          ) : (
+            <Button asChild>
+              <Link href="/personality" onClick={() => setOpen(false)}>
+                {s.start}
+              </Link>
+            </Button>
+          )}
+          <ButtonLoading
             variant="outline"
-            disabled={busy}
-            onClick={() => void decide("DEFERRED")}
+            disabled={pending}
+            loading={pending && action === "later"}
+            loadingText={t.common.loading.saving}
+            onClick={() => void run("later").catch(() => undefined)}
           >
             {s.later}
-          </Button>
-          <Button
+          </ButtonLoading>
+          <ButtonLoading
             variant="ghost"
-            disabled={busy}
-            onClick={() => void decide("DECLINED")}
+            disabled={pending}
+            loading={pending && action === "decline"}
+            loadingText={t.common.loading.saving}
+            onClick={() => void run("decline").catch(() => undefined)}
           >
             {s.decline}
-          </Button>
+          </ButtonLoading>
         </div>
       </DialogContent>
     </Dialog>
