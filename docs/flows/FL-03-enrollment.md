@@ -46,7 +46,13 @@ sequenceDiagram
 
 Hai yêu cầu duyệt đồng thời cho cùng học viên và khóa giữ một yêu cầu PENDING. Từ chương trình, yêu cầu khóa cần duyệt dùng chung quy tắc này. Duyệt một yêu cầu cũ cho khóa đã chuyển sang chỉ phân công trả 403. [B-011](../BUGS.md#b-011).
 
+## Trạng thái tải ở màn học viên
+
+Từ chi tiết khóa khi đã đăng nhập, trạng thái đăng ký phải tải thành công trước khi hiện hành động phù hợp. Lỗi có nút thử lại. Nút gửi khóa ngay khi bắt đầu gửi.
+
 ## Checklist QA
+
+- [ ] Cho yêu cầu kiểm tra đăng ký trả lỗi mạng, xác nhận nút đăng ký không xuất hiện. Khôi phục mạng, thử lại rồi bấm đăng ký hai lần liên tiếp và kiểm tra chỉ có một yêu cầu gửi.
 
 - [ ] **Happy path** — Tạo enrollment và duyệt request.
 - [ ] **Validation** — ID rỗng sai dài.

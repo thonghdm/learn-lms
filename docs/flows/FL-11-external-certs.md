@@ -39,7 +39,13 @@ sequenceDiagram
 
 **Dữ liệu biên** Không có ảnh, loại MIME không khớp, ngày hết hạn trước ngày cấp.
 
+## Trạng thái tải ở màn học viên
+
+Tại trung tâm chứng chỉ đã đăng nhập, tìm kiếm có độ trễ và lọc giữ danh sách trong lúc cập nhật. Hộp tải chứng chỉ khóa đóng khi gửi. Thanh tiến độ hiển thị phần trăm nếu có số liệu. Mỗi nút xem hoặc xóa có trạng thái chờ riêng.
+
 ## Checklist QA
+
+- [ ] Tải tệp trên mạng chậm, thử đóng bằng phím Escape và bấm gửi lần hai. Kiểm tra nút xem hoặc xóa trên thẻ khác vẫn có trạng thái độc lập. Cho tìm kiếm thất bại và kiểm tra trường tìm vẫn giữ từ khóa khi thử lại.
 
 - [ ] Đổi nguồn hoặc trang danh sách chứng chỉ và kiểm tra chỉ danh sách gửi yêu cầu. Tạo hoặc xóa chứng chỉ ngoài để kiểm tra danh sách và bảng điều khiển cùng tải lại. Mở PDF và kiểm tra URL tạm được thu hồi sau 60 giây.
 

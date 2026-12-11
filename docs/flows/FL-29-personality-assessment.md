@@ -26,7 +26,13 @@ flowchart LR
 | Lưu và nộp | Chỉ báo đã lưu khi API xác nhận. Điểm 0 là câu đã trả lời. Nộp thiếu câu bị chặn. Nộp lại trả cùng kết quả. | `personality-attempt.service.ts`, `scoring.ts` |
 | Hồ sơ và báo cáo | Chỉ chủ sở hữu xem kết quả chi tiết. Kết quả khảo sát lưu riêng với `User.mbtiType`. Thống kê tính cách mặc định tắt đóng góp, áp ngưỡng 10 người và đọc lại sự đồng ý ở lần truy vấn tiếp theo. | `profile-personality.tsx`, `personality-report.service.ts` |
 
+## Trạng thái tải ở màn học viên
+
+Trang hồ sơ giữ lịch sử khi phân trang, khóa phân trang lúc tải và cho thử lại khi lỗi. Lỗi xóa giữ hộp xác nhận và trang lịch sử. Trang khảo sát giữ phần giới thiệu khi bắt đầu, giữ đáp án khi nộp lỗi và khóa đến lúc chuyển kết quả khi nộp thành công. Khi lưu đáp án gặp answerChanged, trang lấy revision mới và thử lưu lại một lần cho xung đột đó. Trang kết quả báo rỗng hoặc lỗi.
+
 ## Checklist QA
+
+- [ ] Mở khảo sát ở hai tab để tạo xung đột revision rồi kiểm tra tab gửi sau dùng revision mới. Khi nộp, mô phỏng timeout và kiểm tra cảnh báo kết quả chưa xác định, đáp án còn và không tự gửi lại. Cho xóa từ hồ sơ trả lỗi, kiểm tra hộp xác nhận và lịch sử còn nguyên.
 
 - [ ] Rời trang khi yêu cầu kiểm tra lời mời còn chờ và kiểm tra yêu cầu bị hủy. Khi chọn để sau hoặc từ chối trên mạng chậm, chỉ nút được chọn hiển thị đang xử lý và hộp thoại giữ mở trong lúc gửi. Trên báo cáo quản trị, lấy lại tiêu điểm nhiều lần trong 15 giây để kiểm tra chỉ có một lần tải lại. Để trang mở để kiểm tra không phát sinh tải định kỳ.
 

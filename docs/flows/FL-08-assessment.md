@@ -51,7 +51,13 @@ sequenceDiagram
 
 Đề timed dùng POST /start để nhận câu hỏi, sessionId và mốc server. Hai lần start trả chung phiên khi còn hạn. Submit mang sessionId, sau hạn trả 403. Mã phiên đã chấm trả attempt cũ. Lượt hết hạn tính vào quota khi đề giới hạn lượt. Khi hết giờ, giao diện kết thúc phiên và nạp lại lobby. [B-004](../BUGS.md#b-004).
 
+## Trạng thái tải ở màn học viên
+
+Trung tâm bài kiểm tra giữ dữ liệu của tab trong lúc tải lại bộ lọc. Khi học viên bắt đầu hoặc thi lại, nút báo đang xử lý. Khi xác nhận nộp, hộp thoại còn mở và lớp chờ khóa thao tác. Bài không giới hạn giờ gặp mất mạng hoặc timeout giữ nguyên câu trả lời và báo kết quả chưa xác định.
+
 ## Checklist QA
+
+- [ ] Đổi bộ lọc khi tải chậm, kiểm tra thanh tìm kiếm vẫn dùng được. Bấm nộp hai lần và thử dùng Tab hoặc Escape. Ngắt mạng sau khi gửi bài không giới hạn giờ, kiểm tra đáp án vẫn còn và không có lần gửi lại tự động.
 
 - [ ] Để bài kiểm tra mở vài giây mà không đổi câu trả lời hay trang. Đồng hồ vẫn chạy và bản nháp chỉ ghi khi dữ liệu thay đổi. Tại danh sách, nhập từ khóa để kiểm tra chỉ tab hiện tại gửi yêu cầu. Mở URL có `assignmentId`, nộp bài và đóng ngăn để kiểm tra các bộ đếm cập nhật.
 

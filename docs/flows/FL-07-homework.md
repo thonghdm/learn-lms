@@ -46,7 +46,13 @@ sequenceDiagram
 
 PATCH homeworkEnabled trên settings legacy đổi trạng thái bài mặc định. Cờ ở khóa tổng hợp các bài PUBLISHED. PATCH bỏ field giữ trạng thái bài mặc định. Lịch sử nộp còn sau khi lưu trữ bài. [B-023](../BUGS.md#b-023), [B-024](../BUGS.md#b-024).
 
+## Trạng thái tải ở màn học viên
+
+Học viên mở bài tập từ bài học hoặc trung tâm bài kiểm tra. Nút gửi khóa ngay, hiển thị tiến độ tệp thật khi trình duyệt cung cấp tổng dung lượng. Mỗi tệp tải xuống có trạng thái riêng. Xem PDF báo lỗi và cho tải lại, đồng thời giải phóng URL khi đóng bản xem hoặc rời màn hình.
+
 ## Checklist QA
+
+- [ ] Bấm gửi hai lần, kiểm tra một yêu cầu tải lên. Trì hoãn hai lượt tải tệp khác nhau. Mở, đóng và mở lại PDF. Giả lập lỗi tải PDF, kiểm tra nút thử lại.
 
 - [ ] Trong bài học có nhiều bài tập, nộp một bài rồi kiểm tra dữ liệu của cả chương cập nhật từ cùng một phản hồi. Mở riêng bảng bài tập từ nơi khác để kiểm tra bảng vẫn tự tải và hủy yêu cầu đọc khi bị tháo khỏi trang.
 

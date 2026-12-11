@@ -40,7 +40,13 @@ sequenceDiagram
 
 **Dữ liệu biên** Video chưa có duration, bài không video, homework bị trả lại, assessment bắt buộc, khác tab.
 
+## Trạng thái tải ở màn học viên
+
+Khi mở bài học, yêu cầu đọc được hủy khi rời bài. Nếu thiếu đăng ký, trang tiếp tục hiển thị khung chờ trong lúc chuyển về khóa. Video YouTube có khung chờ đến khi player sẵn sàng. Nút Tiếp theo và Hoàn thành báo đang lưu tiến độ.
+
 ## Checklist QA
+
+- [ ] Mở bài bằng tài khoản chưa đăng ký và kiểm tra không lóe thông báo thiếu bài. Trì hoãn khởi tạo YouTube. Cho lần tự lưu hoàn thành trả lỗi rồi kiểm tra có thể lưu lại tiến độ qua nút điều hướng.
 
 - [ ] Mở bài học có nhiều bài tập và chuyển đến tab công việc. Kiểm tra chỉ có một yêu cầu tải bài tập khi mở bài. Nếu yêu cầu thất bại, vùng bài tập có một nút thử lại dùng chung.
 

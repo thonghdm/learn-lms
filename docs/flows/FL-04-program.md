@@ -47,7 +47,13 @@ flowchart TD
 
 Tự đăng ký và duyệt chương trình áp cùng chính sách khóa. Duyệt chương trình chưa cấp quyền cho khóa cần duyệt riêng. Nhãn chính sách nằm trên từng khóa chưa có enrollment. API giữ status ENROLLED sau khi xử lý và trả enrolledCourseCount để biểu thị số khóa đang học thực tế. Giao theo gói là thao tác phân công có quyền riêng. [B-005](../BUGS.md#b-005), [B-011](../BUGS.md#b-011).
 
+## Trạng thái tải ở màn học viên
+
+Khóa học của tôi giữ danh sách khi tìm kiếm, lọc và phân trang. Trang chi tiết lộ trình hiển thị khung chờ khi tải lần đầu. Khi học viên đủ điều kiện đăng ký, nút khóa trong lúc gửi và chi tiết vẫn hiển thị trong lần cập nhật sau gửi. Nếu tải lại thất bại, trang giữ chi tiết và hiện nút thử lại.
+
 ## Checklist QA
+
+- [ ] Lọc khi đang ở trang sau của Khóa học của tôi. Trên chi tiết lộ trình, bấm đăng ký nhanh hai lần rồi trì hoãn lần tải sau gửi. Kiểm tra dữ liệu hiện có vẫn hiển thị và có thể tải lại khi lỗi.
 
 - [ ] **Happy path** — Mở và đăng ký lộ trình nhiều khóa.
 - [ ] **Validation** — ID sai và query quá dài.

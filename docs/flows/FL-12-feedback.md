@@ -37,7 +37,13 @@ flowchart TD
 
 **Dữ liệu biên** Template bị archive, không đủ điều kiện, update response, báo cáo 0 mục.
 
+## Trạng thái tải ở màn học viên
+
+Khi học viên đủ điều kiện gửi nhận xét hoặc khảo sát, biểu mẫu khóa trường nhập và đóng hộp thoại trong khi gửi. Lỗi giữ biểu mẫu để người dùng sửa hoặc thử lại.
+
 ## Checklist QA
+
+- [ ] Trì hoãn lần gửi và thử bấm hai lần, chỉnh trường nhập hoặc đóng bằng Escape. Cho yêu cầu thất bại, kiểm tra biểu mẫu mở lại thao tác và giữ dữ liệu.
 
 - [ ] **Happy path** — Gửi review và survey rồi xem số liệu.
 - [ ] **Validation** — Thiếu điểm/câu, nội dung quá dài.

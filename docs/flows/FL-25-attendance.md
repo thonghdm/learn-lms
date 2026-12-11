@@ -49,7 +49,13 @@ sequenceDiagram
 
 Điểm danh chưa tham gia vào xét hoàn thành. API quản trị từ chối true ở requireAttendanceForCompletion, giữ false cho dữ liệu hiện hữu. [B-017](../BUGS.md#b-017).
 
+## Trạng thái tải ở màn học viên
+
+Học viên mở liên kết QR để điểm danh. Màn hình có khung chờ khi đọc phiên. Khi gửi, nút khóa và chữ ký hiển thị tiến độ nếu có số liệu. Lỗi hiển thị thông báo API và giữ chữ ký.
+
 ## Checklist QA
+
+- [ ] Mở liên kết QR trên mạng chậm. Vẽ chữ ký, bấm gửi hai lần và kiểm tra một yêu cầu. Cho lần gửi trả lỗi từ máy chủ rồi thử lại với cùng chữ ký.
 
 - [ ] Mở mã QR khi buổi học đang diễn ra và kiểm tra yêu cầu làm mới theo chu kỳ 45 giây dừng khi tab bị ẩn. Để buổi học hết hạn và kiểm tra đồng hồ ngừng đếm, mã QR được thay bằng thông báo hết hạn.
 

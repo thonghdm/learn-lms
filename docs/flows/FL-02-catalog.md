@@ -41,7 +41,13 @@ flowchart TD
 
 Danh mục lọc scope, từ khóa, tính counts và chọn ID của trang trong PostgreSQL rồi tải card. Chi tiết khóa dùng 404 cho khóa vắng, chuyển timeout/5xx tới error boundary có thử lại. Tiêu đề tab giữ tên khóa và lấy tên thương hiệu từ cài đặt. [B-008](../BUGS.md#b-008), [B-013](../BUGS.md#b-013), [B-019](../BUGS.md#b-019), [B-020](../BUGS.md#b-020).
 
+## Trạng thái tải ở màn học viên
+
+Từ danh mục công khai hoặc trang đăng ký đã đăng nhập, nhập từ khóa hay đổi bộ lọc. Giao diện giữ kết quả cũ trong lúc tải và giữ thanh công cụ khi lần tải thất bại.
+
 ## Checklist QA
+
+- [ ] Dùng mạng chậm, nhập liên tiếp hai từ khóa rồi cho lần tải cuối trả lỗi. Kiểm tra khung chờ ban đầu, kết quả cũ trong lúc tải, thông báo dưới thanh công cụ và nút thử lại giữ đúng từ khóa.
 
 - [ ] Mở trang chủ khi phiên đăng nhập đang được kiểm tra. CTA tạo tài khoản chỉ hiện với khách sau khi có kết quả. Khi tải khóa học nổi bật bị lỗi, thử lại ngay trong vùng thông báo lỗi. Chuyển sang chi tiết khóa học trên mạng chậm để kiểm tra khung chờ của phần giới thiệu, chương trình học và cột thông tin.
 

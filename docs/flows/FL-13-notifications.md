@@ -40,7 +40,13 @@ sequenceDiagram
 
 **Dữ liệu biên** Bật/tắt email, hai worker, đọc lại, reconnect, gửi lỗi.
 
+## Trạng thái tải ở màn học viên
+
+Trung tâm thông báo giữ danh sách khi tải lại theo tìm kiếm, bộ lọc hoặc cập nhật realtime. Đánh dấu đã đọc có trạng thái riêng cho từng hàng và một trạng thái riêng cho đánh dấu tất cả. Sau khi lưu, danh sách tải lại để đồng bộ số chưa đọc. Lỗi thao tác có thông báo.
+
 ## Checklist QA
+
+- [ ] Cho đánh dấu một hàng và đánh dấu tất cả lần lượt trả lỗi. Kiểm tra có thông báo và nút dùng lại được. Cho lần tải lại danh sách trả lỗi và thử lại ngay dưới thanh tìm kiếm.
 
 - [ ] Đánh dấu đọc nhiều mục gần nhau và kiểm tra danh sách cùng huy hiệu chưa đọc được cập nhật. Làm mới đối tượng phiên với cùng token để kiểm tra SSE giữ kết nối. Khi SSE nhận `401` hoặc `403`, kiểm tra không có yêu cầu kết nối lại.
 

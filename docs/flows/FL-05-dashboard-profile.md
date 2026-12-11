@@ -41,7 +41,13 @@ flowchart TD
 
 Form hồ sơ lưu họ và tên của chủ JWT qua PUT /users/profile. Email chỉ đọc. NextAuth làm mới tên hiển thị từ API. Overview lấy completedLessonCount cùng enrollment, lỗi tải hiện trạng thái lỗi và nút thử lại. [B-007](../BUGS.md#b-007), [B-012](../BUGS.md#b-012).
 
+## Trạng thái tải ở màn học viên
+
+Dashboard báo lỗi nếu không tải được danh sách lộ trình. Hồ sơ hủy tải khóa đã đăng ký khi rời trang, giữ chỗ cho cột khảo sát tính cách khi tải hồ sơ, và báo đang lưu trên nút lưu tài khoản hoặc đổi mật khẩu.
+
 ## Checklist QA
+
+- [ ] Cho yêu cầu lộ trình trả lỗi trong khi dashboard trả thành công, kiểm tra màn hình báo lỗi và có thể thử lại. Mở hồ sơ trên mạng chậm rồi rời trang. Kiểm tra khung chờ cột khảo sát và trạng thái nút khi gửi biểu mẫu.
 
 - [ ] Để bảng điều khiển mở qua lần đổi phút. Chỉ đồng hồ lời chào cập nhật theo chu kỳ. Ẩn tab để kiểm tra đồng hồ ngừng cập nhật định kỳ rồi hiện tab để kiểm tra thời gian được đồng bộ lại.
 

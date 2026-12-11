@@ -37,7 +37,13 @@ flowchart TD
 
 **Dữ liệu biên** Hết chỗ, trùng enrollment, lịch qua ngày, thứ tự đổi.
 
+## Trạng thái tải ở màn học viên
+
+Học viên đã đăng nhập mở danh sách buổi trực tiếp từ khóa học. Nút đăng ký hoặc hủy báo đang xử lý theo buổi. Khi tải lại sau thao tác, danh sách hiện tại vẫn hiển thị cùng chỉ báo cập nhật.
+
 ## Checklist QA
+
+- [ ] Trì hoãn đăng ký một buổi, bấm hai lần vào cùng nút và kiểm tra buổi khác có thể thao tác trước lần tải lại. Kiểm tra danh sách không bị thay bằng khung chờ sau khi gửi.
 
 - [ ] Mở danh sách buổi học trực tiếp trong trình chỉnh sửa khóa. Kiểm tra tải lại theo chu kỳ 30 giây khi tab hiển thị và tạm dừng khi tab bị ẩn.
 
