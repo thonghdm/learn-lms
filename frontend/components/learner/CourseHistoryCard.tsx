@@ -159,6 +159,7 @@ export function CourseHistoryCard({
               ariaLabel={d.courseHistory.filterByKind}
               size="sm"
               surface="muted"
+              className="self-start"
             />
 
             <SegmentedControl
@@ -168,6 +169,7 @@ export function CourseHistoryCard({
               ariaLabel={d.courseHistory.filterByStatus}
               size="sm"
               surface="card"
+              wrap
             />
           </div>
         </CardHeader>
@@ -179,7 +181,7 @@ export function CourseHistoryCard({
                 {d.courseHistory.empty}
               </div>
             ) : (
-              <div className="max-h-[34rem] divide-y overflow-y-auto rounded-xl border bg-background/40">
+              <div className="divide-y rounded-xl border bg-background/40 lg:max-h-[34rem] lg:overflow-y-auto">
                 {pagedCourses.map((course) => (
                   <CourseHistoryRow key={course.courseId} course={course} />
                 ))}
@@ -198,7 +200,7 @@ export function CourseHistoryCard({
               </Button>
             </div>
           ) : (
-            <div className="max-h-[34rem] divide-y overflow-y-auto rounded-xl border bg-background/40">
+            <div className="divide-y rounded-xl border bg-background/40 lg:max-h-[34rem] lg:overflow-y-auto">
               {pagedPrograms.map((program) => (
                 <ProgramHistoryRow key={program.programId} program={program} />
               ))}
@@ -237,79 +239,90 @@ function CourseHistoryRow({
         : { label: d.common.statusNotStarted, variant: "secondary" as const };
 
   return (
-    <article className="interactive-row flex flex-col gap-3 px-4 py-3.5 sm:flex-row sm:items-center">
-      <CourseCover
-        src={course.imageUrl}
-        title={course.title}
-        alt=""
-        className="aspect-[4/3] w-16 shrink-0 rounded-lg border"
-      />
-      <div className="min-w-0 flex-1 space-y-1.5">
-        <div className="flex flex-wrap items-center gap-2">
-          <h3 title={course.title} className="truncate text-sm font-semibold text-foreground">
-            {course.title}
-          </h3>
-          <Badge
-            variant={statusBadge.variant}
-            dot
-            className="shrink-0 font-semibold"
-          >
-            {statusBadge.label}
-          </Badge>
+    <article className="interactive-row flex flex-col gap-2.5 px-3.5 py-3 sm:flex-row sm:items-center sm:gap-3 sm:px-4 sm:py-3.5">
+      <div className="flex min-w-0 flex-1 items-start gap-3 sm:items-center">
+        <CourseCover
+          src={course.imageUrl}
+          title={course.title}
+          alt=""
+          className="aspect-[4/3] w-16 shrink-0 rounded-lg border"
+          fallbackClassName="min-h-0 [&_svg]:size-5"
+        />
+        <div className="min-w-0 flex-1 space-y-1.5">
+          <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+            <h3 title={course.title} className="line-clamp-2 text-sm font-semibold text-foreground sm:truncate">
+              {course.title}
+            </h3>
+            <Badge
+              variant={statusBadge.variant}
+              dot
+              className="shrink-0 font-semibold"
+            >
+              {statusBadge.label}
+            </Badge>
+          </div>
+          <div className="flex items-center gap-3">
+            <Progress
+              value={course.progress}
+              aria-label={`${course.title} ${d.common.progressLabel(course.progress)}`}
+              className="h-2 flex-1"
+            />
+            <span className="w-10 shrink-0 text-right text-xs font-semibold tabular-nums text-foreground">
+              {course.progress}%
+            </span>
+          </div>
+          <p className="hidden text-xs text-muted-foreground sm:block">
+            {d.courseHistory.lessons(
+              course.completedLessonCount,
+              course.lessonCount,
+            )}
+          </p>
         </div>
-        <div className="flex items-center gap-3">
-          <Progress
-            value={course.progress}
-            aria-label={`${course.title} ${d.common.progressLabel(course.progress)}`}
-            className="h-2 flex-1"
-          />
-          <span className="w-10 shrink-0 text-right text-xs font-semibold tabular-nums text-foreground">
-            {course.progress}%
-          </span>
-        </div>
-        <p className="text-xs text-muted-foreground">
+      </div>
+      <div className="flex shrink-0 items-center justify-between gap-2 sm:w-36 sm:justify-end sm:gap-1.5">
+        <p className="text-xs text-muted-foreground sm:hidden">
           {d.courseHistory.lessons(
             course.completedLessonCount,
             course.lessonCount,
           )}
         </p>
-      </div>
-      <div className="flex shrink-0 items-center justify-end gap-1.5 sm:w-36">
-        {completed ? (
+        <div className="flex items-center gap-1.5">
+          {completed ? (
+            <Button
+              asChild
+              size="icon"
+              variant="outline"
+              title={d.courseHistory.certificate}
+            >
+              <Link
+                href={`/courses/${course.courseId}/certificate`}
+                aria-label={`${d.courseHistory.certificate}: ${course.title}`}
+              >
+                <Award aria-hidden="true" className="size-4 text-success" />
+              </Link>
+            </Button>
+          ) : null}
           <Button
             asChild
-            size="icon"
-            variant="outline"
-            title={d.courseHistory.certificate}
+            variant={completed ? "outline" : "default"}
+            className="justify-center rounded-lg font-semibold sm:min-w-28"
           >
-            <Link
-              href={`/courses/${course.courseId}/certificate`}
-              aria-label={`${d.courseHistory.certificate}: ${course.title}`}
-            >
-              <Award aria-hidden="true" className="size-4 text-success" />
+            <Link href={href}>
+              {completed ? (
+                <RotateCcw aria-hidden="true" className="size-3.5" />
+              ) : (
+                <Play aria-hidden="true" className="size-3.5" />
+              )}
+              <span>
+                {completed
+                  ? d.courseHistory.review
+                  : course.progress
+                    ? d.courseHistory.continue
+                    : d.courseHistory.start}
+              </span>
             </Link>
           </Button>
-        ) : null}
-        <Button
-          asChild
-          variant={completed ? "outline" : "default"}
-          className="min-w-28 justify-center rounded-lg font-semibold"
-        >
-          <Link href={href}>
-            {completed ? (
-              <RotateCcw aria-hidden="true" className="size-3.5" />
-            ) : (
-              <Play aria-hidden="true" className="size-3.5" />
-            )}
-            <span>
-              {completed
-                ? d.courseHistory.review
-                : course.progress
-                  ? d.courseHistory.continue
-                  : d.courseHistory.start}
-            </span>
-          </Link>
-        </Button>
+        </div>
       </div>
     </article>
   );
@@ -354,60 +367,66 @@ function ProgramHistoryRow({ program }: { program: LearnerMyProgramItem }) {
   }
 
   return (
-    <article className="interactive-row flex flex-col gap-3 px-4 py-3.5 sm:flex-row sm:items-center">
-      <div className="relative shrink-0 pt-1 pr-1">
-        <div
-          aria-hidden="true"
-          className="absolute top-0 right-0 h-12 w-16 rounded-lg border border-border bg-muted"
-        />
-        <CourseCover
-          src={program.imageUrl}
-          title={program.title}
-          alt=""
-          kind="program"
-          className="relative aspect-[4/3] w-16 rounded-lg border"
-        />
+    <article className="interactive-row flex flex-col gap-2.5 px-3.5 py-3 sm:flex-row sm:items-center sm:gap-3 sm:px-4 sm:py-3.5">
+      <div className="flex min-w-0 flex-1 items-start gap-3 sm:items-center">
+        <div className="relative shrink-0 pt-1 pr-1">
+          <div
+            aria-hidden="true"
+            className="absolute top-0 right-0 h-12 w-16 rounded-lg border border-border bg-muted"
+          />
+          <CourseCover
+            src={program.imageUrl}
+            title={program.title}
+            alt=""
+            kind="program"
+            className="relative aspect-[4/3] w-16 rounded-lg border"
+            fallbackClassName="min-h-0 [&_svg]:size-5"
+          />
+        </div>
+
+        <div className="min-w-0 flex-1 space-y-1.5">
+          <div className="flex flex-wrap items-center gap-1.5">
+            <Badge variant="secondary" className="shrink-0">
+              <Layers aria-hidden="true" className="size-3" />
+              {c.programBadge}
+            </Badge>
+            <h3 title={program.title} className="line-clamp-2 text-sm font-semibold text-foreground sm:truncate">
+              {program.title}
+            </h3>
+            <Badge
+              variant={statusBadge.variant}
+              dot
+              className="shrink-0 font-semibold"
+            >
+              {statusBadge.label}
+            </Badge>
+          </div>
+
+          <div className="flex items-center gap-3">
+            <Progress
+              value={program.progress}
+              aria-label={`${program.title} ${d.common.progressLabel(program.progress)}`}
+              className="h-2 flex-1"
+            />
+            <span className="w-10 shrink-0 text-right text-xs font-semibold tabular-nums text-foreground">
+              {program.progress}%
+            </span>
+          </div>
+
+          <p className="hidden text-xs leading-relaxed text-muted-foreground sm:block">
+            {secondaryMeta.join(" · ")}
+          </p>
+        </div>
       </div>
 
-      <div className="min-w-0 flex-1 space-y-1.5">
-        <div className="flex flex-wrap items-center gap-1.5">
-          <Badge variant="secondary" className="shrink-0">
-            <Layers aria-hidden="true" className="size-3" />
-            {c.programBadge}
-          </Badge>
-          <h3 title={program.title} className="truncate text-sm font-semibold text-foreground">
-            {program.title}
-          </h3>
-          <Badge
-            variant={statusBadge.variant}
-            dot
-            className="shrink-0 font-semibold"
-          >
-            {statusBadge.label}
-          </Badge>
-        </div>
-
-        <div className="flex items-center gap-3">
-          <Progress
-            value={program.progress}
-            aria-label={`${program.title} ${d.common.progressLabel(program.progress)}`}
-            className="h-2 flex-1"
-          />
-          <span className="w-10 shrink-0 text-right text-xs font-semibold tabular-nums text-foreground">
-            {program.progress}%
-          </span>
-        </div>
-
-        <p className="text-xs leading-relaxed text-muted-foreground">
+      <div className="flex shrink-0 items-center justify-between gap-2 sm:w-36 sm:justify-end">
+        <p className="min-w-0 flex-1 text-xs leading-relaxed text-muted-foreground sm:hidden">
           {secondaryMeta.join(" · ")}
         </p>
-      </div>
-
-      <div className="flex shrink-0 items-center justify-end sm:w-36">
         <Button
           asChild
           variant={completed ? "outline" : "default"}
-          className="min-w-28 justify-center rounded-lg font-semibold"
+          className="shrink-0 justify-center rounded-lg font-semibold sm:min-w-28"
         >
           <Link href={`/programs/${program.programId}`}>
             {completed ? (

@@ -83,7 +83,7 @@ export function LearnerAssessmentsCard({
             {d.assessments.empty}
           </p>
         ) : (
-          <div className="max-h-[30rem] space-y-3 overflow-y-auto pr-1">
+          <div className="space-y-3 lg:max-h-[30rem] lg:overflow-y-auto lg:pr-1">
             {assessments.map((assessment) => (
               <AssessmentRow
                 key={assessment.id}
@@ -197,7 +197,6 @@ function AssessmentRow({
           </p>
         ) : null}
 
-        {/* Key metrics chips */}
         <div className="flex flex-wrap items-center gap-1.5 pt-0.5 text-[11px] text-muted-foreground">
           {typeof assessment.questionCount === "number" ? (
             <span className="rounded bg-muted px-1.5 py-0.5 font-medium text-foreground/80">
@@ -224,7 +223,6 @@ function AssessmentRow({
           ) : null}
         </div>
 
-        {/* Open time or Due date */}
         <div className="pt-0.5">
           {isScheduled && assessment.availableFrom ? (
             <span className="inline-flex items-center gap-1 rounded-md bg-warning-soft px-2 py-0.5 text-[11px] font-medium text-warning">
@@ -260,14 +258,13 @@ function AssessmentRow({
         </div>
       </div>
 
-      {/* Prominent Action Button */}
-      <div className="pt-0.5">
+      <div className="flex justify-end pt-0.5 lg:block">
         {locked ? (
           <Button
             type="button"
             variant="outline"
             disabled
-            className="w-full rounded-lg text-xs"
+            className="rounded-lg text-xs lg:w-full"
           >
             <Lock aria-hidden="true" className="size-3.5" />
             <span>{isScheduled ? a.lockedScheduled : a.lockedOverdue}</span>
@@ -276,7 +273,7 @@ function AssessmentRow({
           <Button
             asChild
             variant={assessment.status === "PASSED" ? "outline" : "default"}
-            className="w-full rounded-lg text-xs font-semibold"
+            className="rounded-lg text-xs font-semibold lg:w-full"
           >
             <Link href={`/dashboard/assessments/${assessment.id}`}>
               <span>{a.openCourse}</span>

@@ -20,6 +20,7 @@ export interface SegmentedControlProps<T extends string> {
   ariaLabel: string;
   size?: "sm" | "default";
   surface?: "muted" | "card";
+  wrap?: boolean;
   disabled?: boolean;
   className?: string;
 }
@@ -31,6 +32,7 @@ export function SegmentedControl<T extends string>({
   ariaLabel,
   size = "default",
   surface = "card",
+  wrap = false,
   disabled = false,
   className,
 }: SegmentedControlProps<T>) {
@@ -39,8 +41,16 @@ export function SegmentedControl<T extends string>({
       role="group"
       aria-label={ariaLabel}
       className={cn(
-        "no-scrollbar inline-flex max-w-full items-center overflow-x-auto rounded-lg border border-border p-[3px] [@media(pointer:coarse)]:h-auto",
-        size === "sm" ? "h-9 gap-0.5" : "h-10 gap-1",
+        "rounded-lg border border-border p-[3px]",
+        wrap
+          ? cn(
+              "inline-flex h-auto w-full flex-wrap items-center gap-1 sm:w-fit sm:flex-nowrap",
+              size === "sm" ? "sm:h-9 sm:gap-0.5" : "sm:h-10 sm:gap-1",
+            )
+          : cn(
+              "no-scrollbar inline-flex w-fit max-w-full items-center overflow-x-auto [@media(pointer:coarse)]:h-auto",
+              size === "sm" ? "h-9 gap-0.5" : "h-10 gap-1",
+            ),
         surface === "muted" ? "bg-muted" : "bg-card",
         className,
       )}
@@ -48,24 +58,30 @@ export function SegmentedControl<T extends string>({
       {options.map((option) => {
         const active = value === option.value;
         const itemDisabled = disabled || option.disabled;
+        const heightClass = wrap
+          ? "min-h-8 sm:h-full [@media(pointer:coarse)]:min-h-11"
+          : "h-full [@media(pointer:coarse)]:min-h-11";
         return (
           <button
             key={option.value}
             type="button"
             disabled={itemDisabled}
             aria-pressed={active}
-            aria-label={option.ariaLabel ?? (option.iconOnly ? option.label : undefined)}
+            aria-label={
+              option.ariaLabel ?? (option.iconOnly ? option.label : undefined)
+            }
             title={option.iconOnly ? option.label : undefined}
             onClick={() => onValueChange(option.value)}
             className={cn(
               "relative inline-flex shrink-0 items-center justify-center gap-1.5 rounded-md font-medium whitespace-nowrap transition-[color,background-color,box-shadow,translate,scale] duration-150 ease-[cubic-bezier(0.16,1,0.3,1)] focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-ring focus-visible:-outline-offset-2 disabled:cursor-not-allowed disabled:opacity-50 motion-safe:active:scale-[0.97] [&_svg]:pointer-events-none [&_svg]:shrink-0",
+              heightClass,
               size === "sm"
                 ? option.iconOnly
-                  ? "h-full w-7 px-0 text-xs [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:min-w-11"
-                  : "h-full px-2.5 text-xs [@media(pointer:coarse)]:min-h-11"
+                  ? "w-7 px-0 text-xs [@media(pointer:coarse)]:min-w-11"
+                  : "px-2.5 text-xs"
                 : option.iconOnly
-                  ? "h-full w-8 px-0 text-sm [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:min-w-11"
-                  : "h-full px-3 text-xs sm:text-sm [@media(pointer:coarse)]:min-h-11",
+                  ? "w-8 px-0 text-sm [@media(pointer:coarse)]:min-w-11"
+                  : "px-3 text-xs sm:text-sm",
               active
                 ? "bg-accent font-semibold text-accent-foreground ring-1 ring-inset ring-accent-foreground/65"
                 : "text-muted-foreground after:absolute after:inset-x-0 after:top-0 after:-bottom-px after:content-[''] hover:bg-surface-hover hover:text-foreground hover:shadow-control-hover motion-safe:hover:not-active:-translate-y-px",
@@ -79,7 +95,9 @@ export function SegmentedControl<T extends string>({
                   "rounded-full px-1.5 py-0.5 text-[11px] font-semibold leading-none tabular-nums",
                   active
                     ? "bg-accent-foreground/15 text-accent-foreground"
-                    : "bg-muted text-muted-foreground",
+                    : surface === "muted"
+                      ? "bg-card text-muted-foreground"
+                      : "bg-muted text-muted-foreground",
                 )}
               >
                 {option.count}

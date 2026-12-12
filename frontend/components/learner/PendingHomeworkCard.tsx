@@ -53,7 +53,7 @@ export function PendingHomeworkCard({
         </div>
       </CardHeader>
 
-      <CardContent className="max-h-[26rem] space-y-3 overflow-y-auto pr-1">
+      <CardContent className="space-y-3 lg:max-h-[26rem] lg:overflow-y-auto lg:pr-1">
         {dashboard.pendingHomework.map((homework) => {
           const isReturned = homework.status === "RETURNED";
           const effectiveDue = isReturned
@@ -153,12 +153,11 @@ export function PendingHomeworkCard({
                 </p>
               ) : null}
 
-              {/* Prominent CTA */}
-              <div className="pt-0.5">
+              <div className="flex justify-end pt-0.5 lg:block">
                 <Button
                   asChild
                   variant="default"
-                  className="w-full rounded-lg text-xs font-semibold"
+                  className="rounded-lg text-xs font-semibold lg:w-full"
                 >
                   <Link
                     href={`/dashboard/assessments?tab=homework&assignmentId=${homework.assignmentId}`}
