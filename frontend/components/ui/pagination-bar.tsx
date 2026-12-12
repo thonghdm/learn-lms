@@ -65,7 +65,6 @@ export function PaginationBar({
         <Button
           type="button"
           variant="outline"
-          size="sm"
           onClick={() => onPageChange(page - 1)}
           disabled={disabled || page <= 1}
           aria-label={d.common.previous}
@@ -79,7 +78,6 @@ export function PaginationBar({
         <Button
           type="button"
           variant="outline"
-          size="sm"
           onClick={() => onPageChange(page + 1)}
           disabled={disabled || page >= totalPages}
           aria-label={d.common.next}
@@ -131,7 +129,7 @@ export function PaginationBar({
           <Button
             type="button"
             variant="outline"
-            size="icon-sm"
+            size="icon"
             disabled={disabled || page <= 1}
             onClick={() => onPageChange(page - 1)}
             aria-label={d.common.previous}
@@ -143,7 +141,7 @@ export function PaginationBar({
               key={num}
               disabled={disabled}
               type="button"
-              size="icon-sm"
+              size="icon"
               variant={num === page ? "default" : "outline"}
               onClick={() => onPageChange(num)}
               aria-current={num === page ? "page" : undefined}
@@ -155,7 +153,7 @@ export function PaginationBar({
           <Button
             type="button"
             variant="outline"
-            size="icon-sm"
+            size="icon"
             disabled={disabled || page >= totalPages}
             onClick={() => onPageChange(page + 1)}
             aria-label={d.common.next}

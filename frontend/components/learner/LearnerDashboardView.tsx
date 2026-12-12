@@ -239,8 +239,7 @@ export function LearnerDashboardView() {
                   </div>
                   <Button
                     asChild
-                    size="sm"
-                    className="h-9 shrink-0 rounded-lg px-4 font-semibold"
+                    className="shrink-0 rounded-lg font-semibold"
                   >
                     <Link href={dashboard.todayFocus.href}>
                       {d.focus.open}

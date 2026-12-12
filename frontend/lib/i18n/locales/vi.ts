@@ -3417,6 +3417,7 @@ export const vi: Messages = {
       title: "Khóa học bắt buộc",
       description:
         "Các khóa được giao theo vai trò, đơn vị hoặc trực tiếp cho bạn.",
+      viewMode: "Chế độ xem khóa học bắt buộc",
       byGroup: "Theo nhóm",
       byDue: "Theo hạn hoàn thành",
       directGroup: "Được giao trực tiếp",
@@ -3449,6 +3450,8 @@ export const vi: Messages = {
       searchPlaceholder: "Tìm kiếm khóa học theo tên hoặc mã...",
       viewGrid: "Dạng lưới",
       viewList: "Dạng danh sách",
+      filterByKind: "Chọn loại khóa học hoặc lộ trình",
+      filterByStatus: "Lọc theo trạng thái học tập",
       all: "Tất cả",
       inProgress: "Đang học",
       completed: "Đã hoàn thành",
@@ -3770,6 +3773,9 @@ export const vi: Messages = {
       coursesTab: "Khóa học",
       available: "Chưa đăng ký",
       enrolled: "Đã đăng ký",
+      filterByType: "Lọc theo loại nội dung",
+      filterByEnrollment: "Lọc theo trạng thái đăng ký",
+      viewMode: "Chế độ hiển thị danh mục",
       programBadge: "Lộ trình",
       stagedBadge: "Mở khóa theo cấp",
       stagedNotice:

@@ -6,7 +6,6 @@ import {
   ArrowRight,
   ArrowUpRight,
   Award,
-  BookOpen,
   Layers,
   Play,
   RotateCcw,
@@ -121,13 +120,11 @@ export function CourseHistoryCard({
       value: "course" as const,
       label: d.catalog.coursesTab,
       count: dashboard.courseHistory.length,
-      icon: <BookOpen aria-hidden="true" className="size-3.5" />,
     },
     {
       value: "program" as const,
       label: d.catalog.programsTab,
       count: programs.length,
-      icon: <Layers aria-hidden="true" className="size-3.5" />,
     },
   ];
 
@@ -151,23 +148,19 @@ export function CourseHistoryCard({
             </Link>
           </div>
 
-          <div className="flex flex-col gap-2.5 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
+          <div className="flex flex-col items-start gap-2 sm:flex-row sm:flex-wrap sm:items-center">
             <SegmentedControl
               options={kindOptions}
               value={kind}
               onValueChange={switchKind}
-              ariaLabel={d.courseHistory.title}
-              size="sm"
-              surface="muted"
+              ariaLabel={d.courseHistory.filterByKind}
             />
 
             <SegmentedControl
               options={filters}
               value={filter}
               onValueChange={updateFilter}
-              ariaLabel={d.courseHistory.title}
-              size="sm"
-              surface="card"
+              ariaLabel={d.courseHistory.filterByStatus}
             />
           </div>
         </CardHeader>
@@ -190,7 +183,7 @@ export function CourseHistoryCard({
               <p className="text-sm text-muted-foreground">
                 {d.programs.empty}
               </p>
-              <Button asChild size="sm" variant="outline">
+              <Button asChild variant="outline">
                 <Link href="/courses">
                   {d.programs.exploreCta}
                   <ArrowUpRight aria-hidden="true" className="size-3.5" />
@@ -246,7 +239,7 @@ function CourseHistoryRow({
       />
       <div className="min-w-0 flex-1 space-y-1.5">
         <div className="flex flex-wrap items-center gap-2">
-          <h3 className="truncate text-sm font-semibold text-foreground">
+          <h3 title={course.title} className="truncate text-sm font-semibold text-foreground">
             {course.title}
           </h3>
           <Badge
@@ -278,7 +271,7 @@ function CourseHistoryRow({
         {completed ? (
           <Button
             asChild
-            size="icon-sm"
+            size="icon"
             variant="outline"
             title={d.courseHistory.certificate}
           >
@@ -292,7 +285,6 @@ function CourseHistoryRow({
         ) : null}
         <Button
           asChild
-          size="sm"
           variant={completed ? "outline" : "default"}
           className="min-w-28 justify-center rounded-lg font-semibold"
         >
@@ -376,7 +368,7 @@ function ProgramHistoryRow({ program }: { program: LearnerMyProgramItem }) {
             <Layers aria-hidden="true" className="size-3" />
             {c.programBadge}
           </Badge>
-          <h3 className="truncate text-sm font-semibold text-foreground">
+          <h3 title={program.title} className="truncate text-sm font-semibold text-foreground">
             {program.title}
           </h3>
           <Badge
@@ -399,7 +391,7 @@ function ProgramHistoryRow({ program }: { program: LearnerMyProgramItem }) {
           </span>
         </div>
 
-        <p className="truncate text-xs text-muted-foreground">
+        <p className="text-xs leading-relaxed text-muted-foreground">
           {secondaryMeta.join(" · ")}
         </p>
       </div>
@@ -407,7 +399,6 @@ function ProgramHistoryRow({ program }: { program: LearnerMyProgramItem }) {
       <div className="flex shrink-0 items-center justify-end sm:w-36">
         <Button
           asChild
-          size="sm"
           variant={completed ? "outline" : "default"}
           className="min-w-28 justify-center rounded-lg font-semibold"
         >

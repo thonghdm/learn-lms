@@ -3185,6 +3185,7 @@ export interface LearningCenterMessages {
   mandatory: {
     title: string;
     description: string;
+    viewMode: string;
     byGroup: string;
     byDue: string;
     directGroup: string;
@@ -3215,6 +3216,8 @@ export interface LearningCenterMessages {
     searchPlaceholder: string;
     viewGrid: string;
     viewList: string;
+    filterByKind: string;
+    filterByStatus: string;
     all: string;
     inProgress: string;
     completed: string;
@@ -3501,6 +3504,9 @@ export interface LearningCenterMessages {
     coursesTab: string;
     available: string;
     enrolled: string;
+    filterByType: string;
+    filterByEnrollment: string;
+    viewMode: string;
     programBadge: string;
     stagedBadge: string;
     stagedNotice: string;

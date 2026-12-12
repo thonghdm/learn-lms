@@ -12,6 +12,7 @@ import { ErrorState } from '@/components/ui/error-state';
 import { Input } from '@/components/ui/input';
 import { PaginationBar } from '@/components/ui/pagination-bar';
 import { Progress } from '@/components/ui/progress';
+import { SegmentedControl } from '@/components/ui/segmented-control';
 import { CardSkeleton, InlineLoading } from '@/components/ui/loading';
 import { useAsyncResource } from '@/hooks/useAsyncResource';
 import { useDebouncedValue } from '@/hooks/useDebouncedValue';
@@ -91,80 +92,31 @@ export function MyCoursesView() {
             <p className='text-sm text-muted-foreground'>{d.courseHistory.description}</p>
           </header>
 
-          {/* Row 1: Status Filter Pills */}
-          <div className='flex flex-wrap items-center gap-1.5' role='group' aria-label={d.nav.courses}>
-            {tabs.map((tab) => {
-              const active = filter === tab.value;
-              return (
-                <button
-                  key={tab.value}
-                  type='button'
-                  onClick={() => {
-                    setFilter(tab.value);
-                    setPage(1);
-                  }}
-                  className={cn(
-                    'inline-flex items-center gap-2 rounded-lg border px-3 py-1.5 text-sm font-medium transition-all',
-                    active
-                      ? 'border-primary bg-primary text-primary-foreground shadow-xs'
-                      : 'border-border bg-card text-muted-foreground hover:bg-muted hover:text-foreground',
-                  )}
-                >
-                  <span>{tab.label}</span>
-                  <span
-                    className={cn(
-                      'rounded-full px-1.5 py-0.5 text-[11px] font-semibold leading-none tabular-nums',
-                      active ? 'bg-primary-foreground/20 text-primary-foreground' : 'bg-muted text-muted-foreground',
-                    )}
-                  >
-                    {tab.count}
-                  </span>
-                </button>
-              );
-            })}
-          </div>
-
-          {/* Row 2: Kind Switcher (Lộ trình / Khóa học) + Search + View Switcher */}
-          <div className='flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between'>
-            <div className='inline-flex w-fit items-center gap-1 rounded-lg border bg-card p-1'>
-              <button
-                type='button'
-                onClick={() => {
-                  setKind('program');
+          <div className='flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between'>
+            <div className='flex min-w-0 flex-col items-start gap-2 sm:flex-row sm:flex-wrap sm:items-center'>
+              <SegmentedControl<Kind>
+                options={[
+                  { value: 'course', label: c.coursesTab, count: counts.coursesTotal },
+                  { value: 'program', label: c.programsTab, count: counts.programsTotal },
+                ]}
+                value={kind}
+                onValueChange={(next) => {
+                  setKind(next);
                   setFilter('ALL');
                   setPage(1);
                 }}
-                className={cn(
-                  'inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-semibold transition-colors',
-                  kind === 'program'
-                    ? 'bg-accent text-accent-foreground'
-                    : 'text-muted-foreground hover:text-foreground',
-                )}
-              >
-                <Layers aria-hidden='true' className='size-3.5' />
-                <span>{c.programsTab}</span>
-                <span className='tabular-nums opacity-75'>({counts.programsTotal})</span>
-              </button>
-              <button
-                type='button'
-                onClick={() => {
-                  setKind('course');
-                  setFilter('ALL');
+                ariaLabel={d.courseHistory.filterByKind}
+              />
+              <SegmentedControl
+                options={tabs}
+                value={filter}
+                onValueChange={(next) => {
+                  setFilter(next);
                   setPage(1);
                 }}
-                className={cn(
-                  'inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-semibold transition-colors',
-                  kind === 'course'
-                    ? 'bg-accent text-accent-foreground'
-                    : 'text-muted-foreground hover:text-foreground',
-                )}
-              >
-                <BookOpen aria-hidden='true' className='size-3.5' />
-                <span>{c.coursesTab}</span>
-                <span className='tabular-nums opacity-75'>({counts.coursesTotal})</span>
-              </button>
+                ariaLabel={d.courseHistory.filterByStatus}
+              />
             </div>
-
             <div className='flex items-center gap-2'>
               <div className='relative w-full sm:w-64'>
                 <Search aria-hidden='true' className='pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground' />
@@ -178,26 +130,16 @@ export function MyCoursesView() {
                   className='h-9 bg-card pl-9'
                 />
               </div>
-              <div className='flex shrink-0 rounded-lg border bg-card p-0.5'>
-                <Button
-                  type='button'
-                  size='icon-sm'
-                  variant={viewMode === 'list' ? 'secondary' : 'ghost'}
-                  onClick={() => setViewMode('list')}
-                  aria-label={d.courseHistory.viewList}
-                >
-                  <List aria-hidden='true' className='size-4' />
-                </Button>
-                <Button
-                  type='button'
-                  size='icon-sm'
-                  variant={viewMode === 'grid' ? 'secondary' : 'ghost'}
-                  onClick={() => setViewMode('grid')}
-                  aria-label={d.courseHistory.viewGrid}
-                >
-                  <LayoutGrid aria-hidden='true' className='size-4' />
-                </Button>
-              </div>
+              <SegmentedControl<ViewMode>
+                options={[
+                  { value: 'list', label: d.courseHistory.viewList, icon: <List aria-hidden='true' className='size-4' />, iconOnly: true },
+                  { value: 'grid', label: d.courseHistory.viewGrid, icon: <LayoutGrid aria-hidden='true' className='size-4' />, iconOnly: true },
+                ]}
+                value={viewMode}
+                onValueChange={setViewMode}
+                ariaLabel={c.viewMode}
+                className='shrink-0'
+              />
             </div>
           </div>
 

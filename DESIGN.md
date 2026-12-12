@@ -37,7 +37,7 @@
 | Hạng mục | Hiện trạng trong code | Mục tiêu |
 | --- | --- | --- |
 | Token màu | Token Brand v2 nằm tập trung trong `frontend/app/globals.css`, kích hoạt qua `body:has([data-brand="v2"])` từ `LearnerThemeScope`. Đã xóa 2 file CSS module thử nghiệm | Nâng lên `:root`/`.dark` ở Phase 5 khi mọi route đã duyệt |
-| Route dùng bảng mới | **Phase 1 hoàn tất:** `/courses`, `/courses/[id]`, `/dashboard` (bao gồm thanh điều hướng, footer, menu portal và hộp thoại đánh giá/khảo sát) đồng nhất trên `data-brand="v2"` | Mở rộng Phase 2–4 tới 50 route còn lại |
+| Route dùng bảng mới | **Phase 1 hoàn tất:** `/courses`, `/courses/[id]`, `/dashboard` (bao gồm thanh điều hướng, footer, menu portal, hộp thoại đánh giá/khảo sát; đã vá lỗi vòng focus bàn phím Tailwind v4, vùng chạm tối thiểu 36px trên desktop, xuống dòng tiến độ lộ trình ở màn hẹp, nhãn `aria-label` riêng cho từng nhóm lọc và tương thích `Tabs` với Admin) đồng nhất trên `data-brand="v2"` | Mở rộng Phase 2–4 tới 50 route còn lại |
 | Hành vi hover, focus, nhấn | Nằm trực tiếp trong primitive (`Button`, `Badge` có `dot`, `Tabs`, `SegmentedControl`, `CourseCover`) và `.interactive-card`/`.interactive-row` trong `globals.css` | Giữ nhất quán toàn hệ thống |
 | Admin | `.admin-console-theme` giữ bảng xanh dương tạm thời đến Phase 4 | Phase 4 thống nhất thương hiệu v2 với mật độ cao |
 | Phông | `Geist` subset `latin` + `vietnamese`, `Geist_Mono` `latin` (`preload: false`), fallback CJK hệ thống | Giữ ổn định toàn hệ thống |
@@ -191,7 +191,8 @@ Hành vi chung (trong `button.tsx`, không ghi đè từ ngoài):
 - **Nhấn:** `motion-safe:active:scale-[0.97]`.
 - **Vô hiệu hóa:** `opacity-50`, `cursor-not-allowed`, không có phản hồi hover.
 - **Loading:** giữ nguyên chiều rộng khi cần (`preserveWidth`), `aria-busy`.
-- Vùng chạm: tối thiểu 36px chiều cao trên desktop (sàn WCAG 2.2 AA là 24px). Trên con trỏ thô (`@media (pointer: coarse)`) tối thiểu 44px. Nút biểu tượng thuần có `aria-label`.
+- **Vùng chạm:** mặc định trên desktop là tối thiểu 36px chiều cao (`h-9` / `size-9`, sàn WCAG 2.2 AA là 24px). Biến thể `sm`/`xs` (`32px`/`28px`) chỉ dành cho bảng dữ liệu mật độ cao ở Admin (Phase 4). Trên con trỏ thô (`@media (pointer: coarse)`) mọi biến thể đều tối thiểu 44px. Nút biểu tượng thuần có `aria-label`.
+- **Focus (Tailwind v4):** luôn đặt `focus-visible:outline-solid` cùng `focus-visible:outline-2`, không trộn `outline-none` làm `--tw-outline-style` kẹt ở `none`. Trong khung có `overflow-hidden`, dùng `focus-visible:-outline-offset-2`.
 
 ### 8.2 Badge
 
@@ -220,7 +221,7 @@ Một primitive (cao tối thiểu `min-h-9`, `min-h-11` trên con trỏ thô) t
 
 ### 8.4 Tabs
 
-Giữ `@radix-ui/react-tabs`. Tab đang chọn: nền `--card`, chữ `--foreground`, đổ bóng nhẹ trong thanh `bg-muted`. Tab chưa chọn: hover `--surface-hover`, nhấc nhẹ. Chỉ dùng cho nội dung cùng trang. Điều hướng giữa trang dùng thanh liên kết ([LearningCenterShell](frontend/components/learner/LearningCenterShell.tsx)).
+Giữ `@radix-ui/react-tabs`. `TabsList` cơ sở giữ `h-9 p-[3px]` không viền để không va chạm với `tabListClass` gạch chân của Admin; các thanh tab dạng hộp (như chi tiết khóa học) tự truyền `border border-border`. Tab đang chọn: nền `--card`, chữ `--foreground`, đổ bóng nhẹ trong thanh `bg-muted`. Tab chưa chọn: hover `--surface-hover` (không dịch trục Y để tab gạch chân giữ đúng đường cơ sở). Chỉ dùng cho nội dung cùng trang. Điều hướng giữa trang dùng thanh liên kết ([LearningCenterShell](frontend/components/learner/LearningCenterShell.tsx)).
 
 ### 8.5 Thẻ, hàng và hai lớp tiện ích tương tác
 

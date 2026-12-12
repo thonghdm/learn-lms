@@ -3418,6 +3418,7 @@ export const en: Messages = {
     mandatory: {
       title: "Mandatory courses",
       description: "Courses assigned to your role, team or directly to you.",
+      viewMode: "Mandatory courses view mode",
       byGroup: "By group",
       byDue: "By due date",
       directGroup: "Assigned directly",
@@ -3450,6 +3451,8 @@ export const en: Messages = {
       searchPlaceholder: "Search courses by title or code...",
       viewGrid: "Grid view",
       viewList: "List view",
+      filterByKind: "Switch between courses and programs",
+      filterByStatus: "Filter by learning status",
       all: "All",
       inProgress: "In progress",
       completed: "Completed",
@@ -3772,6 +3775,9 @@ export const en: Messages = {
       coursesTab: "Courses",
       available: "Not enrolled",
       enrolled: "Enrolled",
+      filterByType: "Filter by content type",
+      filterByEnrollment: "Filter by enrollment status",
+      viewMode: "Catalog display mode",
       programBadge: "Program",
       stagedBadge: "Staged unlock",
       stagedNotice:

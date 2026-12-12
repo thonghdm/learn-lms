@@ -78,9 +78,7 @@ export function MandatoryCoursesCard({
           options={modeOptions}
           value={mode}
           onValueChange={setModeAndReset}
-          ariaLabel={d.mandatory.title}
-          size="sm"
-          surface="muted"
+          ariaLabel={d.mandatory.viewMode}
           className="shrink-0"
         />
       </CardHeader>
@@ -180,7 +178,7 @@ function MandatoryGroupAccordion({
           <span className="flex size-7 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground">
             <GroupIcon aria-hidden="true" className="size-4" />
           </span>
-          <span className="truncate">{title}</span>
+          <span title={title} className="truncate">{title}</span>
         </div>
         <div className="flex shrink-0 items-center gap-3">
           <div className="hidden items-center gap-2 sm:flex">
@@ -264,7 +262,7 @@ function MandatoryCourseRow({
       />
       <div className="min-w-0 space-y-2">
         <div className="flex flex-wrap items-center gap-2">
-          <p className="truncate font-semibold text-foreground">
+          <p title={course.title} className="truncate font-semibold text-foreground">
             {course.title}
           </p>
           <Badge variant={statusBadge.variant} dot className="font-semibold">
@@ -300,7 +298,6 @@ function MandatoryCourseRow({
       </div>
       <Button
         asChild
-        size="sm"
         variant={course.status === "COMPLETED" ? "outline" : "default"}
         className="rounded-lg font-semibold"
       >

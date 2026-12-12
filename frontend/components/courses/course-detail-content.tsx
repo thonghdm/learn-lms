@@ -209,7 +209,6 @@ export default function CourseDetailContent({ course }: { course: Course }) {
     <div className="container-page py-7 md:py-10">
       <Button
         variant="ghost"
-        size="sm"
         asChild
         className="-ml-2 mb-5 text-muted-foreground hover:text-foreground"
       >
@@ -270,7 +269,7 @@ export default function CourseDetailContent({ course }: { course: Course }) {
           </div>
 
           <Tabs defaultValue="overview" className="w-full">
-            <TabsList className="h-11 w-full rounded-xl p-1 sm:w-fit">
+            <TabsList className="h-11 w-full rounded-xl border border-border p-1 sm:w-fit">
               <TabsTrigger
                 value="overview"
                 className="rounded-lg px-5 text-sm font-medium"

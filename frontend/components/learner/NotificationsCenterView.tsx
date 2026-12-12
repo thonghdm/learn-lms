@@ -32,6 +32,7 @@ import {
 } from "@/components/ui/dialog";
 import { ErrorState } from "@/components/ui/error-state";
 import { Input } from "@/components/ui/input";
+import { SegmentedControl } from "@/components/ui/segmented-control";
 import { PaginationBar } from "@/components/ui/pagination-bar";
 import { SafeRichText } from "@/components/ui/safe-rich-text";
 import { ButtonLoading, InlineLoading, SectionLoading } from "@/components/ui/loading";
@@ -227,50 +228,18 @@ export function NotificationsCenterView() {
 
           {/* Filter Pills + Search (Mobile-first) */}
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <div
-              className="flex items-center gap-1.5"
-              role="group"
-              aria-label={n.title}
-            >
-              {[
-                { value: "ALL" as const, label: n.all, count: counts.all },
-                {
-                  value: "UNREAD" as const,
-                  label: n.unreadTab,
-                  count: counts.unread,
-                },
-              ].map((tab) => {
-                const active = filter === tab.value;
-                return (
-                  <button
-                    key={tab.value}
-                    type="button"
-                    onClick={() => {
-                      setFilter(tab.value);
-                      setPage(1);
-                    }}
-                    className={cn(
-                      "inline-flex items-center gap-2 rounded-lg border px-3 py-1.5 text-sm font-medium transition-all",
-                      active
-                        ? "border-primary bg-primary text-primary-foreground shadow-xs"
-                        : "border-border bg-card text-muted-foreground hover:bg-muted hover:text-foreground",
-                    )}
-                  >
-                    <span>{tab.label}</span>
-                    <span
-                      className={cn(
-                        "rounded-full px-1.5 py-0.5 text-[11px] font-semibold leading-none tabular-nums",
-                        active
-                          ? "bg-primary-foreground/20 text-primary-foreground"
-                          : "bg-muted text-muted-foreground",
-                      )}
-                    >
-                      {tab.count}
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
+            <SegmentedControl
+              options={[
+                { value: "ALL", label: n.all, count: counts.all },
+                { value: "UNREAD", label: n.unreadTab, count: counts.unread },
+              ]}
+              value={filter}
+              onValueChange={(next) => {
+                setFilter(next);
+                setPage(1);
+              }}
+              ariaLabel={n.title}
+            />
 
             <div className="relative w-full sm:w-72">
               <Search

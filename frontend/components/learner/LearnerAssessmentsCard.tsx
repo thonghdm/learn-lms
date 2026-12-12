@@ -265,10 +265,9 @@ function AssessmentRow({
         {locked ? (
           <Button
             type="button"
-            size="sm"
             variant="outline"
             disabled
-            className="h-8 w-full rounded-lg text-xs"
+            className="w-full rounded-lg text-xs"
           >
             <Lock aria-hidden="true" className="size-3.5" />
             <span>{isScheduled ? a.lockedScheduled : a.lockedOverdue}</span>
@@ -276,9 +275,8 @@ function AssessmentRow({
         ) : (
           <Button
             asChild
-            size="sm"
             variant={assessment.status === "PASSED" ? "outline" : "default"}
-            className="h-8 w-full rounded-lg text-xs font-semibold"
+            className="w-full rounded-lg text-xs font-semibold"
           >
             <Link href={`/dashboard/assessments/${assessment.id}`}>
               <span>{a.openCourse}</span>

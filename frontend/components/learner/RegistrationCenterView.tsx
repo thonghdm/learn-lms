@@ -138,7 +138,7 @@ export function RegistrationCenterView() {
         </header>
 
         <div className='flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between'>
-          <div className='flex flex-col gap-2.5 sm:flex-row sm:flex-wrap sm:items-center'>
+          <div className='flex min-w-0 flex-col items-start gap-2 sm:flex-row sm:flex-wrap sm:items-center'>
             <div className='relative w-full sm:w-64'>
               <Search aria-hidden='true' className='pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground' />
               <Input
@@ -159,8 +159,7 @@ export function RegistrationCenterView() {
                 setTypeFilter(next);
                 setPage(1);
               }}
-              ariaLabel={c.title}
-              surface='muted'
+              ariaLabel={c.filterByType}
             />
 
             {sessionStatus === 'authenticated' ? (
@@ -171,9 +170,7 @@ export function RegistrationCenterView() {
                   setEnrollmentFilter(next);
                   setPage(1);
                 }}
-                ariaLabel={c.enrolled}
-                size='sm'
-                surface='card'
+                ariaLabel={c.filterByEnrollment}
               />
             ) : null}
           </div>
@@ -193,9 +190,8 @@ export function RegistrationCenterView() {
               options={layoutOptions}
               value={viewMode}
               onValueChange={setViewMode}
-              ariaLabel={d.courseHistory.viewGrid}
-              size='sm'
-              surface='card'
+              ariaLabel={c.viewMode}
+              className='shrink-0'
             />
           </div>
         </div>
@@ -236,7 +232,7 @@ export function RegistrationCenterView() {
                     isProgram && 'border-primary/25',
                   )}
                 >
-                  <Link href={href} className='relative block overflow-hidden bg-muted'>
+                  <Link href={href} className='relative block overflow-hidden bg-muted focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-ring focus-visible:-outline-offset-2'>
                     <CourseCover
                       src={item.imageUrl}
                       title={item.title}
@@ -276,7 +272,7 @@ export function RegistrationCenterView() {
 
                   <div className='flex flex-1 flex-col justify-between gap-3.5 p-4'>
                     <div className='space-y-2'>
-                      <Link href={href} className='block'>
+                      <Link href={href} className='block rounded-sm'>
                         <h2 className='line-clamp-2 min-h-[2.5rem] text-[15px] font-semibold leading-snug text-foreground'>
                           {item.title}
                         </h2>
@@ -318,7 +314,7 @@ export function RegistrationCenterView() {
                       />
                       <Link
                         href={href}
-                        className='inline-flex items-center gap-1 text-xs font-semibold text-primary underline-offset-4 hover:underline'
+                        className='inline-flex items-center gap-1 rounded-sm text-xs font-semibold text-primary underline-offset-4 hover:underline'
                       >
                         <span>
                           {isProgram
@@ -371,7 +367,7 @@ export function RegistrationCenterView() {
                   <Link
                     key={`${item.kind}:${item.id}`}
                     href={href}
-                    className='interactive-row group flex flex-col gap-3 px-4 py-3.5 sm:flex-row sm:items-center'
+                    className='interactive-row group flex flex-col gap-3 px-4 py-3.5 focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-ring focus-visible:-outline-offset-2 sm:flex-row sm:items-center'
                   >
                     <div className='flex min-w-0 flex-1 items-start gap-3 sm:items-center'>
                       <CourseCover

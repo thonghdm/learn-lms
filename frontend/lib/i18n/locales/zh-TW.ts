@@ -3170,6 +3170,7 @@ export const zhTW: Messages = {
     mandatory: {
       title: "必修課程",
       description: "依你的角色、組織單位或直接指派的課程。",
+      viewMode: "必修課程檢視方式",
       byGroup: "依群組",
       byDue: "依截止日期",
       directGroup: "直接指派",
@@ -3201,6 +3202,8 @@ export const zhTW: Messages = {
       searchPlaceholder: "依名稱或代碼搜尋課程...",
       viewGrid: "網格檢視",
       viewList: "清單檢視",
+      filterByKind: "切換課程或學程",
+      filterByStatus: "依學習狀態篩選",
       all: "全部",
       inProgress: "學習中",
       completed: "已完成",
@@ -3505,6 +3508,9 @@ export const zhTW: Messages = {
       coursesTab: "課程",
       available: "未註冊",
       enrolled: "已註冊",
+      filterByType: "依內容類型篩選",
+      filterByEnrollment: "依註冊狀態篩選",
+      viewMode: "目錄檢視模式",
       programBadge: "學程",
       stagedBadge: "分階段解鎖",
       stagedNotice:

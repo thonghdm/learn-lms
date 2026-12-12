@@ -157,9 +157,8 @@ export function PendingHomeworkCard({
               <div className="pt-0.5">
                 <Button
                   asChild
-                  size="sm"
                   variant="default"
-                  className="h-8 w-full rounded-lg text-xs font-semibold"
+                  className="w-full rounded-lg text-xs font-semibold"
                 >
                   <Link
                     href={`/dashboard/assessments?tab=homework&assignmentId=${homework.assignmentId}`}
