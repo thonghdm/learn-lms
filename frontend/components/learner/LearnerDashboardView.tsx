@@ -163,85 +163,88 @@ export function LearnerDashboardView() {
             {/* Left Primary Column */}
             <div className="min-w-0 space-y-6">
               {/* Today Focus Hero Strip */}
-              <Card
-                className={cn(
-                  "overflow-hidden rounded-2xl border shadow-xs",
-                  focusBannerClass,
-                )}
-              >
-                <CardContent className="flex flex-col gap-4 p-5 sm:flex-row sm:items-center sm:justify-between">
-                  <div className="min-w-0 flex-1 space-y-2">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.14em] text-primary">
-                        <Sparkles aria-hidden="true" className="size-3.5" />
-                        {d.focus.label}
-                      </span>
-                      <Badge
-                        variant={
-                          focusType === "OVERDUE"
-                            ? "destructive"
-                            : focusType === "ALL_CLEAR"
-                              ? "success"
-                              : "warning"
-                        }
-                      >
-                        {focusLabel}
-                      </Badge>
-                      {dashboard.todayFocus.dueAt ? (
-                        <span className="inline-flex items-center gap-1 rounded-md bg-background/80 px-2 py-0.5 text-[11px] font-medium text-muted-foreground">
-                          <CalendarClock
-                            aria-hidden="true"
-                            className="size-3"
-                          />
-                          {new Intl.DateTimeFormat(intlTag, {
-                            dateStyle: "medium",
-                          }).format(new Date(dashboard.todayFocus.dueAt))}
+              <div data-learner-card-hit>
+                <Card
+                  data-learner-card
+                  className={cn(
+                    "overflow-hidden rounded-2xl border shadow-xs",
+                    focusBannerClass,
+                  )}
+                >
+                  <CardContent className="flex flex-col gap-4 p-5 sm:flex-row sm:items-center sm:justify-between">
+                    <div className="min-w-0 flex-1 space-y-2">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.14em] text-primary">
+                          <Sparkles aria-hidden="true" className="size-3.5" />
+                          {d.focus.label}
                         </span>
-                      ) : null}
-                    </div>
-                    <p className="truncate text-base font-bold text-foreground sm:text-lg">
-                      {focusType === "ALL_CLEAR"
-                        ? d.focus.allClear
-                        : dashboard.todayFocus.title}
-                    </p>
-                    {dashboard.todayFocus.progress !== undefined ? (
-                      <div className="max-w-sm space-y-1">
-                        <div className="flex items-center justify-between text-xs">
-                          <span className="text-muted-foreground">
-                            {d.common.progressLabel(
+                        <Badge
+                          variant={
+                            focusType === "OVERDUE"
+                              ? "destructive"
+                              : focusType === "ALL_CLEAR"
+                                ? "success"
+                                : "warning"
+                          }
+                        >
+                          {focusLabel}
+                        </Badge>
+                        {dashboard.todayFocus.dueAt ? (
+                          <span className="inline-flex items-center gap-1 rounded-md bg-background/80 px-2 py-0.5 text-[11px] font-medium text-muted-foreground">
+                            <CalendarClock
+                              aria-hidden="true"
+                              className="size-3"
+                            />
+                            {new Intl.DateTimeFormat(intlTag, {
+                              dateStyle: "medium",
+                            }).format(new Date(dashboard.todayFocus.dueAt))}
+                          </span>
+                        ) : null}
+                      </div>
+                      <p className="truncate text-base font-bold text-foreground sm:text-lg">
+                        {focusType === "ALL_CLEAR"
+                          ? d.focus.allClear
+                          : dashboard.todayFocus.title}
+                      </p>
+                      {dashboard.todayFocus.progress !== undefined ? (
+                        <div className="max-w-sm space-y-1">
+                          <div className="flex items-center justify-between text-xs">
+                            <span className="text-muted-foreground">
+                              {d.common.progressLabel(
+                                dashboard.todayFocus.progress,
+                              )}
+                            </span>
+                            <span className="font-semibold tabular-nums text-primary">
+                              {dashboard.todayFocus.progress}%
+                            </span>
+                          </div>
+                          <Progress
+                            value={dashboard.todayFocus.progress}
+                            aria-label={d.common.progressLabel(
                               dashboard.todayFocus.progress,
                             )}
-                          </span>
-                          <span className="font-semibold tabular-nums text-primary">
-                            {dashboard.todayFocus.progress}%
-                          </span>
+                            className="h-1.5"
+                          />
                         </div>
-                        <Progress
-                          value={dashboard.todayFocus.progress}
-                          aria-label={d.common.progressLabel(
-                            dashboard.todayFocus.progress,
-                          )}
-                          className="h-1.5"
-                        />
-                      </div>
-                    ) : (
-                      <p className="text-sm text-muted-foreground">
-                        {d.description}
-                      </p>
-                    )}
-                  </div>
-                  <Button
-                    asChild
-                    size="sm"
-                    className="h-9 shrink-0 rounded-xl px-4 font-semibold shadow-xs"
-                  >
-                    <Link href={dashboard.todayFocus.href}>
-                      {d.focus.open}
-                      <ArrowRight aria-hidden="true" className="size-4" />
-                    </Link>
-                  </Button>
-                </CardContent>
-              </Card>
+                      ) : (
+                        <p className="text-sm text-muted-foreground">
+                          {d.description}
+                        </p>
+                      )}
+                    </div>
+                    <Button
+                      asChild
+                      size="sm"
+                      className="h-9 shrink-0 rounded-xl px-4 font-semibold shadow-xs"
+                    >
+                      <Link href={dashboard.todayFocus.href}>
+                        {d.focus.open}
+                        <ArrowRight aria-hidden="true" className="size-4" />
+                      </Link>
+                    </Button>
+                  </CardContent>
+                </Card>
+              </div>
 
               {/* 4 KPI Summary Strip */}
               <section
@@ -332,7 +335,7 @@ function Kpi({
   hint?: string;
 }) {
   return (
-    <Card className="rounded-2xl shadow-xs transition-all hover:border-primary/35 hover:shadow-sm">
+    <Card className="rounded-2xl shadow-xs">
       <CardContent className="flex min-h-[6.75rem] flex-col justify-between gap-2 p-4">
         <div className="flex items-center justify-between gap-2">
           <p className="truncate text-[11px] font-semibold uppercase tracking-[0.06em] text-muted-foreground">

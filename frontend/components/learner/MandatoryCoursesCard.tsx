@@ -75,6 +75,7 @@ export function MandatoryCoursesCard({
         >
           <button
             type="button"
+            aria-pressed={mode === "group"}
             onClick={() => setModeAndReset("group")}
             className={cn(
               "rounded-md px-3 py-1.5 text-xs font-medium whitespace-nowrap transition-all",
@@ -87,6 +88,7 @@ export function MandatoryCoursesCard({
           </button>
           <button
             type="button"
+            aria-pressed={mode === "due"}
             onClick={() => setModeAndReset("due")}
             className={cn(
               "rounded-md px-3 py-1.5 text-xs font-medium whitespace-nowrap transition-all",

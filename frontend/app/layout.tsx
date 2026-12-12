@@ -5,6 +5,7 @@ import { Toaster } from "@/components/ui/sonner";
 import { AuthProvider } from "@/components/auth/auth-provider";
 import { ThemeProvider } from "@/components/theme/theme-provider";
 import { Footer } from "@/components/layout/footer";
+import { LearnerThemeScope } from "@/components/layout/LearnerThemeScope";
 import { SkipLink } from "@/components/layout/skip-link";
 import { DEFAULT_LOCALE } from "@/lib/i18n/types";
 import { DEFAULT_SITE_SETTINGS } from "@/lib/site-settings";
@@ -54,7 +55,7 @@ export default function RootLayout({
           <AuthProvider>
             <SiteSettingsProvider>
               <NotificationRealtimeProvider>
-                <div className="flex flex-1 flex-col">{children}</div>
+                <LearnerThemeScope>{children}</LearnerThemeScope>
                 <Footer />
                 <Toaster richColors closeButton position="top-right" />
               </NotificationRealtimeProvider>

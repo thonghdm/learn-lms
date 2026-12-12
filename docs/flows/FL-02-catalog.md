@@ -47,11 +47,11 @@ Từ danh mục công khai hoặc trang đăng ký đã đăng nhập, nhập t�
 
 ## Thử bảng màu danh mục
 
-Khách và học viên đã đăng nhập xem nội dung `/courses` theo theme hiện tại. Light dùng đỏ trên nền xám lạnh sáng. Dark dùng hồng xám trên nền xám lạnh tối. Bộ lọc đang chọn, menu sắp xếp, menu số mục mỗi trang, đường dẫn và viền focus dùng màu của danh mục. Nhãn đăng ký dùng chung nền trung tính. Chữ, chấm và viền lấy màu từ trạng thái tương ứng: xanh khi đã đăng ký, vàng khi chờ duyệt, đỏ khi bị từ chối và xám khi chưa đăng ký.
+Khách và học viên đã đăng nhập xem nội dung `/courses` theo theme hiện tại. Light dùng đỏ trên nền xám lạnh sáng. Dark dùng đỏ trên nền than, với hồng sáng cho chữ nhấn và focus. Bộ lọc đang chọn, menu sắp xếp, menu số mục mỗi trang, đường dẫn và viền focus dùng màu của danh mục. Nhãn đăng ký dùng chung nền trung tính. Chữ, chấm và viền lấy màu từ trạng thái tương ứng: xanh khi đã đăng ký, vàng khi chờ duyệt, đỏ khi bị từ chối và xám khi chưa đăng ký.
 
 ### Chỉnh bảng màu
 
-Sửa [registration-center-theme.module.css](../../frontend/components/learner/registration-center-theme.module.css). Khối `.theme` là Light, khối `:global(.dark) .theme` là Dark. Trang danh mục, menu sắp xếp và menu phân trang đều nhận cùng class theme.
+Sửa [registration-center-theme.module.css](../../frontend/components/learner/registration-center-theme.module.css). Khối đầu là Light, khối có `.dark` là Dark. Danh mục và các menu của danh mục nhận class theme. Chi tiết khóa và dashboard học viên nhận cùng bảng màu qua [LearnerThemeScope](../../frontend/components/layout/LearnerThemeScope.tsx), gồm cả menu ngôn ngữ và hộp thoại qua portal.
 
 | Muốn đổi | Biến màu |
 | --- | --- |
@@ -70,6 +70,8 @@ Màu hover được tính từ các biến trên. Khi chỉnh thời gian hay c�
 Khi dùng bảng màu này ở trang tiếp theo, các component chung tiếp tục đọc các biến theo vai trò, chẳng hạn `bg-warning-soft text-warning` cho trạng thái chờ duyệt. Cặp `--warning` và `--warning-foreground` dùng cho nhãn có nền cảnh báo đậm.
 
 ## Checklist QA
+
+- [ ] Trên chi tiết khóa, thử tab chưa chọn, nút ghi danh hoặc tiếp tục học, hàng bài có liên kết và menu ngôn ngữ. Kiểm tra trạng thái hover, focus bằng Tab và thẻ hành động khi bật hoặc tắt giảm chuyển động.
 
 - [ ] Mở khóa và lộ trình có hoặc thiếu ảnh bìa ở Light và Dark. Kiểm tra bìa trống, biểu tượng đang chọn khi chuyển giữa danh sách và lưới, viền và bóng khi rê qua thẻ, và thẻ chỉ dịch lên 2 px khi cho phép chuyển động.
 

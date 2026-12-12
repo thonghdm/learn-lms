@@ -47,6 +47,10 @@ Dashboard báo lỗi nếu không tải được danh sách lộ trình. Hồ s�
 
 ## Checklist QA
 
+- [ ] Rê qua bộ lọc lịch sử, chế độ nhóm của khóa bắt buộc, hàng khóa đã học và thẻ công việc hôm nay. Kiểm tra mục đang chọn giữ màu, mục chưa chọn hiện bóng và focus bằng Tab nhìn thấy rõ. Bật giảm chuyển động để kiểm tra bộ lọc và thẻ vẫn đổi nền, viền hoặc bóng khi hover.
+
+- [ ] Mở `/dashboard` trên desktop và mobile ở Light và Dark. Kiểm tra điều hướng đang chọn, thẻ công việc hôm nay, các trạng thái tải, lỗi, rỗng và menu ngôn ngữ. Mở `/dashboard/courses` để xác nhận bảng màu thử chỉ áp dụng cho trang dashboard tổng quan.
+
 - [ ] **B8** — Để dashboard mở qua mốc cập nhật 60 giây. Trước đây nhịp đồng hồ cập nhật state ở gốc dashboard. Giờ `LiveGreetingClock` tự cập nhật và tạm dừng khi ẩn tab. Dùng React Profiler qua một nhịp để kiểm tra phần thẻ không render lại do đồng hồ, rồi ẩn tab để kiểm tra đồng hồ ngừng cập nhật định kỳ và hiện tab lại để kiểm tra thời gian được đồng bộ lại.
 - [ ] **B10** — Mở dashboard (`useLearnerDashboard`) trên mạng chậm rồi rời màn hình hoặc đổi trạng thái phiên. Trước đây lần đọc được khởi động qua timer 0 ms. Giờ vòng đời đọc khởi động trực tiếp và dọn yêu cầu đang chạy qua AbortSignal. Kiểm tra trong Network rằng yêu cầu đang chạy bị hủy và phản hồi trễ không cập nhật màn hình mới.
 

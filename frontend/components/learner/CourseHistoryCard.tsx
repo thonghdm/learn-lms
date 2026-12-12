@@ -143,6 +143,7 @@ export function CourseHistoryCard({
             <div className="inline-flex w-fit rounded-xl border bg-muted/40 p-1">
               <button
                 type="button"
+                aria-pressed={kind === "course"}
                 onClick={() => switchKind("course")}
                 className={cn(
                   "inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold whitespace-nowrap transition-all",
@@ -167,6 +168,7 @@ export function CourseHistoryCard({
 
               <button
                 type="button"
+                aria-pressed={kind === "program"}
                 onClick={() => switchKind("program")}
                 className={cn(
                   "inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold whitespace-nowrap transition-all",
@@ -201,6 +203,7 @@ export function CourseHistoryCard({
                   <button
                     key={value}
                     type="button"
+                    aria-pressed={active}
                     onClick={() => updateFilter(value)}
                     className={cn(
                       "inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-semibold whitespace-nowrap transition-all",
@@ -292,7 +295,7 @@ function CourseHistoryRow({
         : { label: d.common.statusNotStarted, variant: "secondary" as const };
 
   return (
-    <article className="flex flex-col gap-3 px-4 py-3.5 transition-colors hover:bg-muted/40 sm:flex-row sm:items-center">
+    <article data-learner-row className="flex flex-col gap-3 px-4 py-3.5 transition-colors hover:bg-muted/40 sm:flex-row sm:items-center">
       <CourseCover
         src={course.imageUrl}
         title={course.title}
@@ -383,7 +386,7 @@ function ProgramHistoryRow({ program }: { program: LearnerMyProgramItem }) {
         : { label: d.common.statusNotStarted, variant: "secondary" as const };
 
   return (
-    <article className="flex flex-col gap-3 px-4 py-3.5 transition-colors hover:bg-muted/40 sm:flex-row sm:items-center">
+    <article data-learner-row className="flex flex-col gap-3 px-4 py-3.5 transition-colors hover:bg-muted/40 sm:flex-row sm:items-center">
       {/* Stacked thumbnail to visually distinguish a program */}
       <div className="relative shrink-0 pt-1 pr-1">
         <div

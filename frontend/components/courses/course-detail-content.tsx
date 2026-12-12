@@ -39,6 +39,7 @@ import {
 } from "@/lib/api";
 import { useLocale } from "@/lib/i18n/use-locale";
 import { CourseCover } from "@/components/courses/course-cover";
+import catalogStyles from "@/components/learner/registration-center.module.css";
 import { CourseHomeworkPanel } from "@/components/courses/CourseHomeworkPanel";
 import { CourseReviewDialog } from "@/components/courses/CourseReviewDialog";
 import { CourseSurveyDialog } from "@/components/courses/CourseSurveyDialog";
@@ -230,12 +231,13 @@ export default function CourseDetailContent({ course }: { course: Course }) {
               <CourseCover
                 src={course.imageUrl}
                 title={course.title}
+                fallbackClassName={catalogStyles.coverPlaceholder}
                 className="aspect-[16/7] w-full rounded-none border-0"
               />
               {isEnrolled ? (
                 <div className="absolute top-3.5 left-3.5">
-                  <span className="inline-flex items-center gap-1.5 rounded-full bg-success px-3 py-1 text-xs font-semibold text-white shadow-sm">
-                    <CheckCircle2 aria-hidden="true" className="size-3.5" />
+                  <span className="inline-flex items-center gap-1.5 rounded-full border border-success/55 bg-card px-3 py-1 text-xs font-semibold text-card-foreground shadow-sm">
+                    <CheckCircle2 aria-hidden="true" className="size-3.5 text-success" />
                     {cd.enrolledBadge}
                   </span>
                 </div>
@@ -409,7 +411,7 @@ export default function CourseDetailContent({ course }: { course: Course }) {
                                 </span>
                               </>
                             ) : (
-                              <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-accent/80 text-primary transition-colors group-hover:bg-primary group-hover:text-primary-foreground">
+                              <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-accent/80 text-accent-foreground transition-colors group-hover:bg-primary group-hover:text-primary-foreground">
                                 <PlayCircle
                                   aria-hidden="true"
                                   className="size-4"
@@ -432,6 +434,7 @@ export default function CourseDetailContent({ course }: { course: Course }) {
                           {isEnrolled ? (
                             <Link
                               href={`/courses/${course.id}/lessons/${lesson.id}`}
+                              data-learner-row
                               className="group flex items-center gap-3.5 px-5 py-3.5 transition-colors hover:bg-muted/40 focus-visible:-outline-offset-2"
                             >
                               {body}
@@ -463,9 +466,10 @@ export default function CourseDetailContent({ course }: { course: Course }) {
         {/* Right Sticky Action Card */}
         <aside
           aria-labelledby="enroll-heading"
+          data-learner-card-hit
           className="lg:sticky lg:top-24 lg:self-start"
         >
-          <div className="overflow-hidden rounded-2xl border bg-card shadow-sm">
+          <div data-learner-card className="overflow-hidden rounded-2xl border bg-card shadow-sm">
             <div className="border-b bg-gradient-to-br from-accent/70 via-card to-card px-6 py-5">
               {isEnrolled ? (
                 <Badge variant="success" className="mb-2.5 gap-1">
@@ -551,13 +555,13 @@ export default function CourseDetailContent({ course }: { course: Course }) {
                         type="button"
                         size="lg"
                         variant="outline"
-                        className="h-11 w-full justify-between rounded-xl border-amber-500/40 bg-amber-500/10 font-semibold text-amber-700 hover:bg-amber-500/15 dark:text-amber-300"
+                        className="h-11 w-full justify-between rounded-xl font-semibold"
                         onClick={() => setReviewDialogOpen(true)}
                       >
                         <span className="inline-flex items-center gap-2">
                           <Star
                             aria-hidden="true"
-                            className="size-4 text-amber-500"
+                            className="size-4 text-warning"
                             fill={reviewState.review ? "currentColor" : "none"}
                           />
                           <span>
@@ -567,10 +571,7 @@ export default function CourseDetailContent({ course }: { course: Course }) {
                           </span>
                         </span>
                         {reviewState.review ? (
-                          <Badge
-                            variant="outline"
-                            className="border-amber-500/40 bg-amber-500/15 text-[11px] font-bold text-amber-700 dark:text-amber-200"
-                          >
+                          <Badge variant="secondary" className="text-[11px] font-bold">
                             {t.courseReview.ratedBadge(
                               reviewState.review.rating,
                             )}
@@ -583,11 +584,11 @@ export default function CourseDetailContent({ course }: { course: Course }) {
                         type="button"
                         size="lg"
                         variant="outline"
-                        className="h-11 w-full justify-between rounded-xl border-indigo-500/40 bg-indigo-500/10 font-semibold text-indigo-700 hover:bg-indigo-500/15 dark:text-indigo-300"
+                        className="h-11 w-full justify-between rounded-xl font-semibold"
                         onClick={() => setSurveyDialogOpen(true)}
                       >
                         <span className="inline-flex items-center gap-2">
-                          <ClipboardList aria-hidden="true" className="size-4" />
+                          <ClipboardList aria-hidden="true" className="size-4 text-accent-foreground" />
                           <span>
                             {surveyState.response
                               ? t.courseSurvey.editSurveyBtn
@@ -595,12 +596,8 @@ export default function CourseDetailContent({ course }: { course: Course }) {
                           </span>
                         </span>
                         <Badge
-                          variant="outline"
-                          className={
-                            surveyState.response
-                              ? "border-emerald-500/40 bg-emerald-500/15 text-[11px] font-semibold text-emerald-700 dark:text-emerald-300"
-                              : "border-indigo-500/40 bg-indigo-500/15 text-[11px] font-semibold text-indigo-700 dark:text-indigo-200"
-                          }
+                          variant={surveyState.response ? "success" : "secondary"}
+                          className="text-[11px] font-semibold"
                         >
                           {surveyState.response
                             ? t.courseSurvey.submittedBadge
