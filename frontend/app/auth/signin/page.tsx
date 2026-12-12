@@ -31,7 +31,7 @@ export default function SignInPage() {
       <MainNav />
       <main
         id="main-content"
-        className="flex flex-1 items-center justify-center px-4 py-12 sm:py-16"
+        className="flex flex-1 items-center justify-center px-4 py-6 sm:py-16"
       >
         <div className="w-full max-w-md space-y-5">
           <div className="flex items-center justify-center gap-2">
@@ -46,7 +46,7 @@ export default function SignInPage() {
                   ? t.learningUi.signingIn
                   : t.learningUi.checkingSession
               }
-              className="surface w-full max-w-md space-y-6 p-6 sm:p-8"
+              className="w-full max-w-md space-y-6 rounded-xl border bg-card p-5 sm:p-8"
             >
               <div className="space-y-3">
                 <Skeleton className="h-3 w-24" />

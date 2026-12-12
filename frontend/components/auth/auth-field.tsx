@@ -48,7 +48,7 @@ export const AuthField = forwardRef<HTMLInputElement, AuthFieldProps>(
             type={isPassword && visible ? "text" : type}
             aria-invalid={error ? true : undefined}
             aria-describedby={describedBy}
-            className={cn(isPassword && "pr-11", className)}
+            className={cn(isPassword && "pr-12", className)}
             {...props}
           />
           {isPassword ? (
@@ -60,7 +60,7 @@ export const AuthField = forwardRef<HTMLInputElement, AuthFieldProps>(
                 visible ? t.learningUi.hidePassword : t.learningUi.showPassword
               }
               aria-controls={id}
-              className="absolute inset-y-0 right-1 my-auto flex size-8 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+              className="absolute inset-y-0 right-0 my-auto flex size-9 [@media(pointer:coarse)]:size-11 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-surface-hover hover:text-foreground focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-ring focus-visible:-outline-offset-2"
             >
               {visible ? (
                 <EyeOff aria-hidden="true" className="size-4" />
@@ -109,13 +109,13 @@ export function AuthCard({
   return (
     <div
       className={cn(
-        "surface w-full max-w-md space-y-6 p-6 shadow-sm sm:p-8",
+        "w-full max-w-md space-y-6 rounded-xl border bg-card p-5 sm:p-8",
         className,
       )}
     >
       <div className="space-y-2">
-        <p className="eyebrow">{eyebrow}</p>
-        <h1 className="text-2xl font-semibold tracking-tight text-foreground sm:text-3xl">
+        <p className="text-sm font-medium text-muted-foreground">{eyebrow}</p>
+        <h1 className="text-xl font-semibold tracking-tight text-foreground sm:text-3xl">
           {title}
         </h1>
         <p className="text-sm leading-6 text-muted-foreground">{description}</p>

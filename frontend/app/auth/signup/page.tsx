@@ -5,7 +5,7 @@ export default function SignUpPage() {
   return (
     <div className="flex flex-1 flex-col bg-background">
       <MainNav />
-      <main id="main-content" className="flex flex-1 items-center justify-center px-4 py-12 sm:py-16">
+      <main id="main-content" className="flex flex-1 items-center justify-center px-4 py-6 sm:py-16">
         <SignUpForm />
       </main>
     </div>

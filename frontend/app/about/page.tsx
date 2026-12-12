@@ -22,10 +22,10 @@ export default function AboutPage() {
   return (
     <div className="flex flex-1 flex-col bg-background">
       <MainNav />
-      <main id="main-content" className="container-page w-full flex-1 max-w-4xl py-12 md:py-16">
+      <main id="main-content" className="container-page w-full flex-1 max-w-4xl py-6 sm:py-12 md:py-16">
         {/* Hero Section */}
-        <div className="text-center mb-12">
-          <h1 className="mb-4 text-3xl font-semibold tracking-tight text-foreground md:text-4xl">
+        <div className="mb-8 text-center sm:mb-12">
+          <h1 className="mb-4 text-xl font-semibold tracking-tight text-foreground sm:text-3xl md:text-4xl">
             About Let&apos;s Learn
           </h1>
           <p className="mx-auto max-w-2xl text-base leading-7 text-muted-foreground md:text-lg">
@@ -38,7 +38,7 @@ export default function AboutPage() {
         <Card className="mb-8">
           <CardHeader>
             <h2 className="text-lg font-semibold leading-tight tracking-tight flex items-center gap-2">
-              <Target aria-hidden="true" className="h-5 w-5 text-primary" />
+              <Target aria-hidden="true" className="size-5 text-muted-foreground" />
               Our Mission
             </h2>
           </CardHeader>
@@ -55,14 +55,14 @@ export default function AboutPage() {
 
         {/* Values Section */}
         <div className="mb-12">
-          <h2 className="text-2xl font-semibold text-foreground mb-6 text-center">
+          <h2 className="mb-6 text-center text-lg font-semibold text-foreground sm:text-2xl">
             Our Values
           </h2>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             <Card>
               <CardHeader>
                 <h3 className="text-base font-semibold leading-tight tracking-tight flex items-center gap-2">
-                  <Heart aria-hidden="true" className="h-5 w-5 text-primary" />
+                  <Heart aria-hidden="true" className="size-5 text-muted-foreground" />
                   Accessibility
                 </h3>
               </CardHeader>
@@ -77,7 +77,7 @@ export default function AboutPage() {
             <Card>
               <CardHeader>
                 <h3 className="text-base font-semibold leading-tight tracking-tight flex items-center gap-2">
-                  <Award aria-hidden="true" className="h-5 w-5 text-primary" />
+                  <Award aria-hidden="true" className="size-5 text-muted-foreground" />
                   Excellence
                 </h3>
               </CardHeader>
@@ -92,7 +92,7 @@ export default function AboutPage() {
             <Card>
               <CardHeader>
                 <h3 className="text-base font-semibold leading-tight tracking-tight flex items-center gap-2">
-                  <Lightbulb aria-hidden="true" className="h-5 w-5 text-primary" />
+                  <Lightbulb aria-hidden="true" className="size-5 text-muted-foreground" />
                   Innovation
                 </h3>
               </CardHeader>
@@ -107,7 +107,7 @@ export default function AboutPage() {
             <Card>
               <CardHeader>
                 <h3 className="text-base font-semibold leading-tight tracking-tight flex items-center gap-2">
-                  <Users aria-hidden="true" className="h-5 w-5 text-primary" />
+                  <Users aria-hidden="true" className="size-5 text-muted-foreground" />
                   Community
                 </h3>
               </CardHeader>
@@ -129,15 +129,15 @@ export default function AboutPage() {
           <CardContent>
             <div className="grid grid-cols-1 md:grid-cols-3 gap-6 text-center">
               <div>
-                <div className="text-3xl font-semibold text-primary mb-2">10,000+</div>
+                <div className="mb-2 text-2xl font-bold tabular-nums text-foreground sm:text-3xl">10,000+</div>
                 <p className="text-muted-foreground">Active Learners</p>
               </div>
               <div>
-                <div className="text-3xl font-semibold text-primary mb-2">500+</div>
+                <div className="mb-2 text-2xl font-bold tabular-nums text-foreground sm:text-3xl">500+</div>
                 <p className="text-muted-foreground">Courses Available</p>
               </div>
               <div>
-                <div className="text-3xl font-semibold text-primary mb-2">50+</div>
+                <div className="mb-2 text-2xl font-bold tabular-nums text-foreground sm:text-3xl">50+</div>
                 <p className="text-muted-foreground">Expert Instructors</p>
               </div>
             </div>
@@ -148,7 +148,7 @@ export default function AboutPage() {
         <Card className="mb-8">
           <CardHeader>
             <h2 className="text-lg font-semibold leading-tight tracking-tight flex items-center gap-2">
-              <BookOpen aria-hidden="true" className="h-5 w-5 text-primary" />
+              <BookOpen aria-hidden="true" className="size-5 text-muted-foreground" />
               Our Story
             </h2>
           </CardHeader>
@@ -181,7 +181,7 @@ export default function AboutPage() {
           <CardContent>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div className="flex items-start gap-3">
-                <Globe aria-hidden="true" className="h-5 w-5 text-primary mt-0.5" />
+                <Globe aria-hidden="true" className="mt-0.5 size-5 shrink-0 text-muted-foreground" />
                 <div>
                   <h3 className="font-medium mb-1">Global Access</h3>
                   <p className="text-sm text-muted-foreground">
@@ -190,7 +190,7 @@ export default function AboutPage() {
                 </div>
               </div>
               <div className="flex items-start gap-3">
-                <Shield aria-hidden="true" className="h-5 w-5 text-primary mt-0.5" />
+                <Shield aria-hidden="true" className="mt-0.5 size-5 shrink-0 text-muted-foreground" />
                 <div>
                   <h3 className="font-medium mb-1">Secure Platform</h3>
                   <p className="text-sm text-muted-foreground">
@@ -199,7 +199,7 @@ export default function AboutPage() {
                 </div>
               </div>
               <div className="flex items-start gap-3">
-                <Users aria-hidden="true" className="h-5 w-5 text-primary mt-0.5" />
+                <Users aria-hidden="true" className="mt-0.5 size-5 shrink-0 text-muted-foreground" />
                 <div>
                   <h3 className="font-medium mb-1">Expert Instructors</h3>
                   <p className="text-sm text-muted-foreground">
@@ -208,7 +208,7 @@ export default function AboutPage() {
                 </div>
               </div>
               <div className="flex items-start gap-3">
-                <Award aria-hidden="true" className="h-5 w-5 text-primary mt-0.5" />
+                <Award aria-hidden="true" className="mt-0.5 size-5 shrink-0 text-muted-foreground" />
                 <div>
                   <h3 className="font-medium mb-1">Certificates</h3>
                   <p className="text-sm text-muted-foreground">
@@ -222,7 +222,7 @@ export default function AboutPage() {
 
         {/* CTA Section */}
         <div className="text-center">
-          <h2 className="text-2xl font-semibold text-foreground mb-4">
+          <h2 className="mb-4 text-lg font-semibold text-foreground sm:text-2xl">
             Ready to Start Learning?
           </h2>
           <p className="text-muted-foreground mb-6">

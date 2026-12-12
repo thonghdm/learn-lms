@@ -19,10 +19,10 @@ export default function TermsPage() {
   return (
     <div className="flex flex-1 flex-col bg-background">
       <MainNav />
-      <main id="main-content" className="container-page w-full flex-1 max-w-4xl py-12 md:py-16">
+      <main id="main-content" className="container-page w-full flex-1 max-w-4xl py-6 sm:py-12 md:py-16">
         {/* Header */}
-        <div className="text-center mb-8">
-          <h1 className="mb-4 text-3xl font-semibold tracking-tight text-foreground md:text-4xl">
+        <div className="mb-8 text-center">
+          <h1 className="mb-4 text-xl font-semibold tracking-tight text-foreground sm:text-3xl md:text-4xl">
             Terms of Service
           </h1>
           <p className="text-muted-foreground">
@@ -34,7 +34,7 @@ export default function TermsPage() {
         <Card className="mb-6">
           <CardHeader>
             <h2 className="text-lg font-semibold leading-tight tracking-tight flex items-center gap-2">
-              <FileText aria-hidden="true" className="h-5 w-5 text-primary" />
+              <FileText aria-hidden="true" className="size-5 text-muted-foreground" />
               Introduction
             </h2>
           </CardHeader>
@@ -51,7 +51,7 @@ export default function TermsPage() {
         <Card className="mb-6">
           <CardHeader>
             <h2 className="text-lg font-semibold leading-tight tracking-tight flex items-center gap-2">
-              <Users aria-hidden="true" className="h-5 w-5 text-primary" />
+              <Users aria-hidden="true" className="size-5 text-muted-foreground" />
               Account Terms
             </h2>
           </CardHeader>
@@ -85,7 +85,7 @@ export default function TermsPage() {
         <Card className="mb-6">
           <CardHeader>
             <h2 className="text-lg font-semibold leading-tight tracking-tight flex items-center gap-2">
-              <Shield aria-hidden="true" className="h-5 w-5 text-primary" />
+              <Shield aria-hidden="true" className="size-5 text-muted-foreground" />
               Acceptable Use
             </h2>
           </CardHeader>
@@ -116,7 +116,7 @@ export default function TermsPage() {
         <Card className="mb-6">
           <CardHeader>
             <h2 className="text-lg font-semibold leading-tight tracking-tight flex items-center gap-2">
-              <CreditCard aria-hidden="true" className="h-5 w-5 text-primary" />
+              <CreditCard aria-hidden="true" className="size-5 text-muted-foreground" />
               Payment Terms
             </h2>
           </CardHeader>
@@ -150,7 +150,7 @@ export default function TermsPage() {
         <Card className="mb-6">
           <CardHeader>
             <h2 className="text-lg font-semibold leading-tight tracking-tight flex items-center gap-2">
-              <Scale aria-hidden="true" className="h-5 w-5 text-primary" />
+              <Scale aria-hidden="true" className="size-5 text-muted-foreground" />
               Intellectual Property
             </h2>
           </CardHeader>
@@ -184,7 +184,7 @@ export default function TermsPage() {
         <Card className="mb-6">
           <CardHeader>
             <h2 className="text-lg font-semibold leading-tight tracking-tight flex items-center gap-2">
-              <AlertTriangle aria-hidden="true" className="h-5 w-5 text-warning" />
+              <AlertTriangle aria-hidden="true" className="size-5 text-muted-foreground" />
               Disclaimers and Limitations
             </h2>
           </CardHeader>

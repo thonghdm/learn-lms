@@ -56,10 +56,10 @@ export default function ContactPage() {
   return (
     <div className="flex flex-1 flex-col bg-background">
       <MainNav />
-      <main id="main-content" className="container-page w-full flex-1 max-w-6xl py-12 md:py-16">
+      <main id="main-content" className="container-page w-full flex-1 max-w-6xl py-6 sm:py-12 md:py-16">
         {/* Header */}
-        <div className="text-center mb-12">
-          <h1 className="mb-4 text-3xl font-semibold tracking-tight text-foreground md:text-4xl">
+        <div className="mb-8 text-center sm:mb-12">
+          <h1 className="mb-4 text-xl font-semibold tracking-tight text-foreground sm:text-3xl md:text-4xl">
             Contact Us
           </h1>
           <p className="mx-auto max-w-2xl text-base leading-7 text-muted-foreground md:text-lg">
@@ -72,7 +72,7 @@ export default function ContactPage() {
           <Card>
             <CardHeader>
               <h2 className="text-lg font-semibold leading-tight tracking-tight flex items-center gap-2">
-                <Send aria-hidden="true" className="h-5 w-5 text-primary" />
+                <Send aria-hidden="true" className="size-5 text-muted-foreground" />
                 Send us a Message
               </h2>
             </CardHeader>
@@ -86,7 +86,7 @@ export default function ContactPage() {
             <Card>
               <CardHeader>
                 <h2 className="text-lg font-semibold leading-tight tracking-tight flex items-center gap-2">
-                  <HelpCircle aria-hidden="true" className="h-5 w-5 text-primary" />
+                  <HelpCircle aria-hidden="true" className="size-5 text-muted-foreground" />
                   Get in Touch
                 </h2>
               </CardHeader>
@@ -94,7 +94,7 @@ export default function ContactPage() {
                 <div className="space-y-4">
                   {contactMethods.map((method, index) => (
                     <div key={index} className="flex items-start gap-3 rounded-lg p-3">
-                      <method.icon aria-hidden="true" className="h-5 w-5 text-primary mt-0.5" />
+                      <method.icon aria-hidden="true" className="mt-0.5 size-5 shrink-0 text-muted-foreground" />
                       <div>
                         <h3 className="font-semibold">{method.title}</h3>
                         <p className="text-sm text-muted-foreground mb-1">
@@ -123,7 +123,7 @@ export default function ContactPage() {
             <Card>
               <CardHeader>
                 <h2 className="text-lg font-semibold leading-tight tracking-tight flex items-center gap-2">
-                  <Users aria-hidden="true" className="h-5 w-5 text-primary" />
+                  <Users aria-hidden="true" className="size-5 text-muted-foreground" />
                   Departments
                 </h2>
               </CardHeader>
@@ -150,8 +150,8 @@ export default function ContactPage() {
           </CardHeader>
           <CardContent>
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-              <div className="text-center p-4 rounded-lg bg-muted">
-                <HelpCircle aria-hidden="true" className="h-8 w-8 text-primary mx-auto mb-2" />
+              <div className="rounded-xl bg-muted p-4 text-center">
+                <HelpCircle aria-hidden="true" className="mx-auto mb-2 size-8 text-muted-foreground" />
                 <h3 className="font-semibold mb-1">Check our FAQ</h3>
                 <p className="text-sm text-muted-foreground mb-3">
                   Find answers to common questions
@@ -160,8 +160,8 @@ export default function ContactPage() {
                   <Link href="/help#faq">View FAQ</Link>
                 </Button>
               </div>
-              <div className="text-center p-4 rounded-lg bg-muted">
-                <MessageSquare aria-hidden="true" className="h-8 w-8 text-primary mx-auto mb-2" />
+              <div className="rounded-xl bg-muted p-4 text-center">
+                <MessageSquare aria-hidden="true" className="mx-auto mb-2 size-8 text-muted-foreground" />
                 <h3 className="font-semibold mb-1">Browse guides</h3>
                 <p className="text-sm text-muted-foreground mb-3">
                   Step-by-step help for accounts, courses, and billing
@@ -170,8 +170,8 @@ export default function ContactPage() {
                   <Link href="/help">Visit help center</Link>
                 </Button>
               </div>
-              <div className="text-center p-4 rounded-lg bg-muted">
-                <Mail aria-hidden="true" className="h-8 w-8 text-primary mx-auto mb-2" />
+              <div className="rounded-xl bg-muted p-4 text-center">
+                <Mail aria-hidden="true" className="mx-auto mb-2 size-8 text-muted-foreground" />
                 <h3 className="font-semibold mb-1">Email Us</h3>
                 <p className="text-sm text-muted-foreground mb-3">
                   Send us an email for detailed help

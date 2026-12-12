@@ -21,10 +21,10 @@ export default function PrivacyPage() {
   return (
     <div className="flex flex-1 flex-col bg-background">
       <MainNav />
-      <main id="main-content" className="container-page w-full flex-1 max-w-4xl py-12 md:py-16">
+      <main id="main-content" className="container-page w-full flex-1 max-w-4xl py-6 sm:py-12 md:py-16">
         {/* Header */}
-        <div className="text-center mb-8">
-          <h1 className="mb-4 text-3xl font-semibold tracking-tight text-foreground md:text-4xl">
+        <div className="mb-8 text-center">
+          <h1 className="mb-4 text-xl font-semibold tracking-tight text-foreground sm:text-3xl md:text-4xl">
             Privacy Policy
           </h1>
           <p className="text-muted-foreground">
@@ -36,7 +36,7 @@ export default function PrivacyPage() {
         <Card className="mb-6">
           <CardHeader>
             <h2 className="text-lg font-semibold leading-tight tracking-tight flex items-center gap-2">
-              <Shield aria-hidden="true" className="h-5 w-5 text-primary" />
+              <Shield aria-hidden="true" className="size-5 text-muted-foreground" />
               Introduction
             </h2>
           </CardHeader>
@@ -53,7 +53,7 @@ export default function PrivacyPage() {
         <Card className="mb-6">
           <CardHeader>
             <h2 className="text-lg font-semibold leading-tight tracking-tight flex items-center gap-2">
-              <Database aria-hidden="true" className="h-5 w-5 text-primary" />
+              <Database aria-hidden="true" className="size-5 text-muted-foreground" />
               Information We Collect
             </h2>
           </CardHeader>
@@ -99,7 +99,7 @@ export default function PrivacyPage() {
         <Card className="mb-6">
           <CardHeader>
             <h2 className="text-lg font-semibold leading-tight tracking-tight flex items-center gap-2">
-              <Eye aria-hidden="true" className="h-5 w-5 text-primary" />
+              <Eye aria-hidden="true" className="size-5 text-muted-foreground" />
               How We Use Your Information
             </h2>
           </CardHeader>
@@ -139,7 +139,7 @@ export default function PrivacyPage() {
         <Card className="mb-6">
           <CardHeader>
             <h2 className="text-lg font-semibold leading-tight tracking-tight flex items-center gap-2">
-              <Share2 className="h-5 w-5 text-primary" />
+              <Share2 aria-hidden="true" className="size-5 text-muted-foreground" />
               Information Sharing and Disclosure
             </h2>
           </CardHeader>
@@ -177,7 +177,7 @@ export default function PrivacyPage() {
         <Card className="mb-6">
           <CardHeader>
             <h2 className="text-lg font-semibold leading-tight tracking-tight flex items-center gap-2">
-              <Lock aria-hidden="true" className="h-5 w-5 text-primary" />
+              <Lock aria-hidden="true" className="size-5 text-muted-foreground" />
               Data Security
             </h2>
           </CardHeader>
@@ -209,7 +209,7 @@ export default function PrivacyPage() {
         <Card className="mb-6">
           <CardHeader>
             <h2 className="text-lg font-semibold leading-tight tracking-tight flex items-center gap-2">
-              <Settings aria-hidden="true" className="h-5 w-5 text-primary" />
+              <Settings aria-hidden="true" className="size-5 text-muted-foreground" />
               Your Rights and Choices
             </h2>
           </CardHeader>
@@ -248,7 +248,7 @@ export default function PrivacyPage() {
         <Card className="mb-6">
           <CardHeader>
             <h2 className="text-lg font-semibold leading-tight tracking-tight flex items-center gap-2">
-              <Cookie aria-hidden="true" className="h-5 w-5 text-primary" />
+              <Cookie aria-hidden="true" className="size-5 text-muted-foreground" />
               Cookies and Tracking Technologies
             </h2>
           </CardHeader>
@@ -326,7 +326,7 @@ export default function PrivacyPage() {
         <Card>
           <CardHeader>
             <h2 className="text-lg font-semibold leading-tight tracking-tight flex items-center gap-2">
-              <Mail aria-hidden="true" className="h-5 w-5 text-primary" />
+              <Mail aria-hidden="true" className="size-5 text-muted-foreground" />
               Contact Us
             </h2>
           </CardHeader>
