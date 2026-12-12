@@ -269,7 +269,7 @@ export default function CourseDetailContent({ course }: { course: Course }) {
           </div>
 
           <Tabs defaultValue="overview" className="w-full">
-            <TabsList className="h-11 w-full rounded-xl border border-border p-1 sm:w-fit">
+            <TabsList className="min-h-11 h-auto w-full items-stretch rounded-xl border border-border p-1 sm:w-fit">
               <TabsTrigger
                 value="overview"
                 className="rounded-lg px-5 text-sm font-medium"
@@ -338,7 +338,7 @@ export default function CourseDetailContent({ course }: { course: Course }) {
                                 </Badge>
                               ) : null}
                             </span>
-                            <span className="mt-0.5 flex items-center gap-1.5 text-xs text-muted-foreground">
+                            <span className="mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs text-muted-foreground">
                               {lesson.hasVideo || lesson.videoUrl ? (
                                 <span className="inline-flex items-center gap-1 rounded bg-muted px-1.5 py-0.5 text-[11px] font-medium">
                                   <PlayCircle
@@ -357,7 +357,7 @@ export default function CourseDetailContent({ course }: { course: Course }) {
                                 )}
                               </span>
                               {chapterLocked ? (
-                                <span className="hidden truncate sm:inline">
+                                <span>
                                   · {cd.chapterLockedNotice}
                                 </span>
                               ) : null}
