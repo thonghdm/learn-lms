@@ -37,7 +37,7 @@
 | Hạng mục | Hiện trạng trong code | Mục tiêu |
 | --- | --- | --- |
 | Token màu | Token Brand v2 nằm tập trung trong `frontend/app/globals.css`, kích hoạt qua `body:has([data-brand="v2"])` từ `LearnerThemeScope`. Đã xóa 2 file CSS module thử nghiệm | Nâng lên `:root`/`.dark` ở Phase 5 khi mọi route đã duyệt |
-| Route dùng bảng mới | **Phase 1 hoàn tất:** `/courses`, `/courses/[id]`, `/dashboard` (bao gồm thanh điều hướng, footer, menu portal, hộp thoại đánh giá/khảo sát; đã vá lỗi vòng focus bàn phím Tailwind v4, vùng chạm tối thiểu 36px trên desktop, xuống dòng tiến độ lộ trình ở màn hẹp, nhãn `aria-label` riêng cho từng nhóm lọc và tương thích `Tabs` với Admin) đồng nhất trên `data-brand="v2"` | Mở rộng Phase 2–4 tới 50 route còn lại |
+| Route dùng bảng mới | **Phase 1 & Phase 1.5 hoàn tất:** `/courses`, `/courses/[id]`, `/dashboard` đồng nhất trên `data-brand="v2"` (gồm thanh điều hướng `MainNav` 56px trên mobile + Unified Drawer `Sheet`, `MobileBottomNav` 5 mục + `useVirtualKeyboardOpen`, `CatalogFilterSheet`, `StickyBottomBar` + `CourseEnrollmentActions`, Two-Band Grid `1→7`, `Sheet`/`Dialog` nút đóng 44px cảm ứng, `PaginationBar` compact `< sm`, `SegmentedControl` `w-fit`/`wrap`, hộp thoại đánh giá/khảo sát `90dvh` header/footer cố định) | Mở rộng Phase 2–4 tới 50 route còn lại |
 | Hành vi hover, focus, nhấn | Nằm trực tiếp trong primitive (`Button`, `Badge` có `dot`, `Tabs`, `SegmentedControl`, `CourseCover`) và `.interactive-card`/`.interactive-row` trong `globals.css` | Giữ nhất quán toàn hệ thống |
 | Admin | `.admin-console-theme` giữ bảng xanh dương tạm thời đến Phase 4 | Phase 4 thống nhất thương hiệu v2 với mật độ cao |
 | Phông | `Geist` subset `latin` + `vietnamese`, `Geist_Mono` `latin` (`preload: false`), fallback CJK hệ thống | Giữ ổn định toàn hệ thống |
@@ -215,8 +215,8 @@ Một hàng danh sách có tối đa hai nhãn. Thông tin thứ ba trở đi ch
 Một primitive (khung ngoài cao `h-9` / `36px` cho `size="sm"` và `h-10` / `40px` cho `size="default"` với `p-[3px]`, nút con `h-full` cao `28px`/`32px` trên desktop đạt sàn WCAG 2.2 AA ≥ 24px, và `min-h-11` / `44px` trên con trỏ thô) thay cho sáu nhóm nút `aria-pressed` tự viết: bộ lọc loại và đăng ký ở `/courses`, chuyển `Khóa học/Lộ trình` và lọc trạng thái ở lịch sử khóa học, chuyển `Theo nhóm/Theo hạn` ở khóa bắt buộc, chuyển lưới/danh sách. Khớp chiều cao chuẩn `36px` của `Button`, `Input`, `SelectField` (`sm`) và `TabsList`.
 
 - API tối giản: `options` (giá trị, nhãn, `count?`, `icon?`), `value`, `onValueChange`, `aria-label`, `size`.
-- Thanh chứa `bg-muted` hoặc `bg-card` có viền. Mục đang chọn: `bg-accent text-accent-foreground font-semibold` kèm `ring-1 ring-inset ring-accent-foreground/65` (đạt 3,27:1 trên `--muted` và 3,76:1 trên `--card` Light, kiểm bằng `verify-design-tokens.mjs`). Mục chưa chọn: `text-muted-foreground`, hover `--surface-hover` và `--shadow-control-hover`, nhấc `-1px` trong `motion-safe`.
-- Số đếm là một nhãn nhỏ bên trong, đổi nền theo trạng thái chọn.
+- Thanh chứa `bg-muted` hoặc `bg-card` có viền, mặc định `w-fit` để không kéo giãn thừa trong khung `flex-col`; truyền `wrap` khi cần bọc hàng trên `< sm` để không khuất mục lọc. Mục đang chọn: `bg-accent text-accent-foreground font-semibold` kèm `ring-1 ring-inset ring-accent-foreground/65` (đạt 3,27:1 trên `--muted` và 3,76:1 trên `--card` Light, kiểm bằng `verify-design-tokens.mjs`). Mục chưa chọn: `text-muted-foreground`, hover `--surface-hover` và `--shadow-control-hover`, nhấc `-1px` trong `motion-safe`.
+- Số đếm là một nhãn nhỏ bên trong: khi đang chọn dùng `bg-accent-foreground/15 text-accent-foreground`; khi chưa chọn dùng `bg-card` trên `surface="muted"` (tránh trùng màu nền) và `bg-muted` trên `surface="card"`.
 - `aria-pressed` trên từng nút. Điều hướng bằng Tab. Không dùng Radix ToggleGroup trừ khi cần phím mũi tên (xem rủi ro trong kế hoạch).
 
 ### 8.4 Tabs
@@ -255,9 +255,9 @@ Giữ `@radix-ui/react-tabs`. `TabsList` cơ sở giữ `h-9 p-[3px]` không vi�
 
 ## 10. Bộ lọc, thanh công cụ và điều hướng
 
-- Thanh công cụ danh mục: ô tìm kiếm, `SegmentedControl` loại, `SegmentedControl` đăng ký (khi đã đăng nhập), sắp xếp, chuyển lưới/danh sách. Một hàng trên desktop, xếp dọc trên mobile, cuộn ngang trong vùng lọc (`no-scrollbar`).
-- Điều hướng: `MainNav` và `LearningCenterShell`. Mục hiện tại dùng `aria-current="page"` kèm `bg-accent text-accent-foreground`. Huy hiệu thông báo dùng `destructive` (nghĩa: cần chú ý).
-- Phân trang: `PaginationBar`. Nút bị vô hiệu hóa theo §8.1.
+- Thanh công cụ danh mục: ô tìm kiếm, `SegmentedControl` loại, `SegmentedControl` đăng ký (khi đã đăng nhập), sắp xếp, chuyển lưới/danh sách (`viewMode="auto"` hiển thị danh sách ngang gọn `< md`, lưới `>= md`). Trên `< md`, lọc phụ và sắp xếp vào `CatalogFilterSheet` kèm chip đang lọc và đặt lại.
+- Điều hướng: `MainNav` (`h-14 md:h-16` + Unified Drawer `Sheet`) và `LearningCenterShell` (thanh tab ngang trên `md:`, `MobileBottomNav` 5 mục trên `< md` tự ẩn khi bàn phím ảo mở). Mục hiện tại dùng `aria-current="page"` kèm `bg-accent text-accent-foreground`. Huy hiệu thông báo dùng `destructive` (nghĩa: cần chú ý).
+- Phân trang: `PaginationBar` tự thu gọn thành compact (`<` — trang hiện tại — `>`) ở `< sm` để không tràn ở `360px`, giữ full bar từ `sm:` trở lên. Nút bị vô hiệu hóa theo §8.1.
 
 ## 11. Surface recipe tham chiếu
 
@@ -346,7 +346,23 @@ Câu hỏi kiểm trước khi hoàn thành một màn hình:
 
 ## 17. Tham chiếu
 
-- Kế hoạch: [docs/superpowers/plans/2026-12-12-design-system-foundation.md](docs/superpowers/plans/2026-12-12-design-system-foundation.md)
+- Kế hoạch tổng thể: [docs/superpowers/plans/2026-12-12-design-system-foundation.md](docs/superpowers/plans/2026-12-12-design-system-foundation.md)
+- Kế hoạch Phase 1.5 Mobile UX: [docs/superpowers/plans/2026-12-12-phase-1-5-mobile-ux.md](docs/superpowers/plans/2026-12-12-phase-1-5-mobile-ux.md)
 - Bản xem trước bảng màu: [docs/design-system/palette-preview.html](docs/design-system/palette-preview.html)
 - Quy tắc kho mã: [AGENTS.md](AGENTS.md)
 - Tổng quan: [docs/PROJECT_OVERVIEW.md](docs/PROJECT_OVERVIEW.md)
+
+## 18. Tiêu chuẩn Mobile UX (Mobile UX Standards)
+
+Áp dụng thống nhất từ Phase 1.5 cho toàn bộ Phase 2–5:
+
+1. **Mobile Navigation:** Header đơn `56px` (`h-14 md:h-16`), tối đa 2–3 nút hành động trên thanh; không chồng hai thanh `sticky`; các route trong `LearningCenterShell` dùng `MobileBottomNav` 5 mục (`h-[3.75rem]` + `safe-area-inset-bottom`), mở thêm mục qua Unified Drawer `Sheet`.
+2. **Responsive Layout:** Mobile-first 1 cột (`px-4`), breakpoint chính `sm` (`640px`), `md` (`768px`), `lg` (`1024px`). Thứ tự DOM ưu tiên mobile trước; trên desktop sắp cột bằng Two-Band CSS Grid (`lg:grid-cols-...`), không nhân đôi component bằng JS.
+3. **Touch Target:** Mọi nút, liên kết dạng nút, nút đóng `Dialog`/`Sheet`, item lựa chọn và nút điều hướng trên `pointer: coarse` tối thiểu `44×44px` với khoảng cách tối thiểu `8px` (`gap-2`) giữa các vùng chạm kề nhau.
+4. **Sticky Actions & Safe Area:** Khai báo `viewportFit: "cover"` trong `app/layout.tsx`; mọi thanh đáy dùng `pb-[max(0.75rem,env(safe-area-inset-bottom))]` hoặc `pb-[env(safe-area-inset-bottom)]`; không đặt đồng thời `MobileBottomNav` và `StickyBottomBar` trên cùng route; tự ẩn thanh đáy khi bàn phím ảo mở (`useVirtualKeyboardOpen`) hoặc khi `Dialog` mở; phân tầng z-index chuẩn (`header / bottom-bar: z-40`, `dialog / sheet / popover: z-50`).
+5. **Filter Bottom Sheet:** Trên `< md`, chỉ giữ ô tìm kiếm + nút Bộ lọc (kèm badge đếm) + một bộ chuyển nhanh chính (`SegmentedControl` loại); gom bộ lọc phụ, sắp xếp và chế độ xem vào `Sheet side="bottom"` (`max-h-[85dvh]`) có nút Đặt lại và Áp dụng, kèm chip xóa nhanh ngoài màn hình.
+6. **Mobile List/Card:** Ưu tiên bố cục hàng ngang gọn (ảnh bìa `w-16` hoặc `w-24` tỉ lệ `4/3` nằm bên trái cạnh tiêu đề + badge trạng thái, thanh tiến độ bên dưới, và dòng metadata + nút hành động gọn cùng hàng ở đáy); tránh để ảnh bìa đứng lẻ một dòng trên đầu.
+7. **Dialog & Drawer:** Dialog trên mobile dùng `max-h-[90dvh]`, tách header cố định (`pr-14`) + vùng form cuộn độc lập (`overflow-y-auto`) + footer cố định kèm safe-area; thang chọn 1–10 xếp `grid-cols-5 sm:flex`; nút đóng `size-9 [@media(pointer:coarse)]:size-11` trên cả `Dialog` và `Sheet`.
+8. **Pagination:** `PaginationBar` tự thu gọn thành compact (`<` — trang hiện tại — `>`) ở `< sm` để tuyệt đối không tràn ở `360px`, giữ full bar từ `sm:` trở lên.
+9. **Scroll Behavior:** Không đặt `max-h` + `overflow-y-auto` cố định cho danh sách thẻ trên `< lg` (chỉ áp `lg:max-h-[...] lg:overflow-y-auto` để tránh scroll-trap khi vuốt dọc trên mobile).
+10. **Typography & Spacing:** Ô nhập `<input>` / `<textarea>` trên mobile giữ `text-base md:text-sm` (`16px`) tránh iOS/Safari tự zoom; cỡ chữ tối thiểu `text-[11px]`; tiêu đề trang mobile `text-xl sm:text-3xl` vừa mắt để nội dung trọng tâm lộ sớm trong màn hình đầu.
