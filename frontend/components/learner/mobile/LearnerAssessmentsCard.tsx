@@ -225,8 +225,8 @@ function AssessmentRow({
           ) : null}
         </div>
 
-        <div className="pt-0.5">
-          {isScheduled && assessment.availableFrom ? (
+        {isScheduled && assessment.availableFrom ? (
+          <div className="pt-0.5">
             <span className="inline-flex items-center gap-1 rounded-md bg-warning-soft px-2 py-0.5 text-xs font-medium text-warning">
               <Clock3 aria-hidden="true" className="size-3.5 shrink-0" />
               {a.available}:{" "}
@@ -235,7 +235,9 @@ function AssessmentRow({
                 timeStyle: "short",
               }).format(new Date(assessment.availableFrom))}
             </span>
-          ) : assessment.dueAt ? (
+          </div>
+        ) : assessment.dueAt ? (
+          <div className="pt-0.5">
             <span
               className={cn(
                 "inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-xs font-medium",
@@ -251,13 +253,15 @@ function AssessmentRow({
                 timeStyle: "short",
               }).format(new Date(assessment.dueAt))}
             </span>
-          ) : (
-            <span className="hidden sm:inline-flex items-center gap-1 text-xs text-muted-foreground">
+          </div>
+        ) : (
+          <div className="hidden pt-0.5 sm:block">
+            <span className="inline-flex items-center gap-1 text-xs text-muted-foreground">
               <CalendarClock aria-hidden="true" className="size-3.5 shrink-0" />
               {a.noDueDate}
             </span>
-          )}
-        </div>
+          </div>
+        )}
       </div>
 
       {locked ? (

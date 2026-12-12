@@ -54,13 +54,22 @@ Dashboard trên mobile không phụ thuộc vào yêu cầu lộ trình. Khi r�
 
 - **Phase 1.5 Mobile-first UX (`/dashboard` và Shell):**
   - *Điều kiện tái hiện trước khi sửa:* `MainNav` (`64px`) + `LearningCenterShell` (`48px`) chồng hai thanh sticky trên cùng (`112px`), góc phải header mobile nhồi 4 nút, menu mobile thiếu 6 mục Learning Center; trên `/dashboard` mobile, bài tập và bài kiểm tra bị đẩy xuống sau lịch sử khóa học, 4 vùng `max-h overflow-y-auto` tạo scroll-trap, ảnh bìa `w-16` đứng lẻ một dòng trên đầu thẻ, nút ở `PendingHomeworkCard` & `LearnerAssessmentsCard` ép `w-full`; thanh `SegmentedControl` loại bị kéo giãn thừa khoảng xám trên nền `muted` làm mất nền tròn số đếm chưa chọn, và nhóm lọc 4 trạng thái bị `overflow-x-auto` che mất mục cuối (`Chưa bắt đầu`).
-  - *Hành vi hiện tại* MainNav mobile 56px kèm menu chung. MobileBottomNav cao 60px cộng vùng an toàn. Shell chừa đúng chiều cao này và nội dung có khoảng đệm riêng 16px. Khi bàn phím hoặc hộp thoại mở, thanh đáy ẩn.
+  - *Hành vi hiện tại* MainNav mobile 56px kèm menu chung. MobileBottomNav cao 60px (`data-mobile-bottom-nav`) cộng vùng an toàn; phần đệm đáy tương ứng nằm ở `Footer` khi thanh đáy hiển thị trên `< md` để không tạo khoảng nền trống phía trên `Footer`, còn nội dung trang giữ khoảng đệm `16px`. Khi bàn phím hoặc hộp thoại mở, thanh đáy ẩn.
 
 ## Phase 2.5 · Bố cục mobile và nhãn dùng chung
 
 Bố cục mobile từng ảnh hưởng cả desktop. Thử các bước dưới đây ở 767px. Tại 768px và 1280px, so sánh bố cục và thao tác với e6a2505. Trên cả hai phiên bản, kiểm tra [nhãn](../../DESIGN.md) đậm vừa, không bị cắt hoặc lẫn với mô tả. Từ 48rem, Dashboard giữ bộ lọc lịch sử và lộ trình. Hồ sơ giữ ba tab. Kiểm tra nhãn KPI và trường hồ sơ ở độ đậm 600 bằng [Playwright](../../frontend/tests/mobile-layout.spec.ts).
 
 Trên mobile, trước đây Dashboard lặp bộ lọc của thư viện, còn Profile tải danh sách khi chỉ cần sửa tài khoản. Dashboard nay chỉ đọc /learner/dashboard, hiện tối đa ba khóa theo enrolledAt giảm dần. Xem tất cả tới /dashboard/courses. KPI và việc cần làm đứng trước các khóa trên mobile. Thư viện dùng hàng có tên, số bài, phần trăm và trạng thái. Học tiếp và chứng chỉ có đích riêng.
+
+## Bố cục 2 cột độc lập trên desktop và ưu tiên trên tablet
+
+- **Điều kiện tái hiện trước khi sửa:**
+  - Desktop/Tablet: `LearnerDashboardView` tách phần thân thành hai khối `grid` riêng (Two-Band Grid). Khi `PendingHomeworkCard` trả về `null` hoặc cột trái cao hơn nhiều, `SkillDistributionCard` bị đẩy xuống ngang mép trên của `CourseHistoryCard`, tạo khoảng trống lớn dưới `LearnerAssessmentsCard`. Đồng thời `.container-page` dùng `sm:py-8` tạo khoảng đệm đáy `32px` phía trên sticky footer.
+  - Mobile (`< 768px`): `LearningCenterShell` đặt `pb-[calc(3.75rem+env(safe-area-inset-bottom))]` nằm phía trên `<Footer />`, cộng với `py-4 sm:py-8` ở `mobile/LearnerDashboardView` tạo khoảng nền trống `76–92px` giữa thẻ cuối và `Footer`, đồng thời `mobile/LearnerDashboardView` còn sót class `grid`/`contents`/`order-*` và `mobile/LearnerAssessmentsCard` giữ wrapper `pt-0.5` rỗng trên `< sm` khi không có hạn nộp.
+- **Hành vi đúng sau khi sửa:**
+  - Desktop (`>= 1024px`) & Tablet (`768–1023px`): Gộp thành một CSS Grid duy nhất (`items-start`) với hai cột `flex flex-col` độc lập chiều cao trên desktop (tỷ lệ `2fr : minmax(20rem, 1fr)`, `gap-6` = `24px`), và 1 cột `contents` (`gap-4` = `16px`) trên tablet theo thứ tự ưu tiên `TodayFocus` → `MandatoryCoursesCard` → `PendingHomeworkCard` & `LearnerAssessmentsCard` → `CourseHistoryCard` → `SkillDistributionCard`. `PendingHomeworkCard` đặt cùng nhóm với `LearnerAssessmentsCard` nên khi trả về `null` không sinh khoảng trống. Sticky footer giữ nguyên với `pb-6` (`24px`).
+  - Mobile (`< 768px`): `mobile/LearnerDashboardView` dùng `flex flex-col gap-4` và `py-4` (`16px` đồng nhất trên toàn dải `320–767px`, không còn class `grid`/`contents`/`order-*`); khi `MandatoryCoursesCard`, `PendingHomeworkCard` hoặc `LearnerAssessmentsCard` vắng mặt thì không phát sinh khoảng trống; `mobile/LearnerAssessmentsCard` ẩn hẳn wrapper hạn nộp khi không có ngày trên `< sm`; phần đệm đáy nhường cho `MobileBottomNav` được chuyển từ `LearningCenterShell` sang `Footer` (`max-md:[body:has([data-mobile-bottom-nav])_&]:pb-[calc(4.75rem+env(safe-area-inset-bottom))]`), đưa `Footer` sát `16px` ngay dưới thẻ cuối và nổi rõ phía trên `MobileBottomNav`.
 
 ## Checklist QA
 
@@ -88,6 +97,7 @@ Trong hồ sơ, người dùng có thể chủ động bắt đầu hoặc tiế
 - [ ] **Thao tác lặp** — Gửi lưu lặp khi tải.
 - [ ] **Dữ liệu cũ hoặc rỗng** — Enrollment cũ hoặc rỗng.
 - [ ] **Ca đặc thù** — Kiểm tra summary và ghi nhận giới hạn sửa hồ sơ.
+- [ ] **Bố cục dashboard desktop/tablet/mobile (`dashboard-layout.spec.ts`)** — Khi `pendingHomework` rỗng hoặc nhiều dữ liệu, khoảng cách giữa `LearnerAssessmentsCard` và `SkillDistributionCard` trên desktop (`>= 1024px`) đúng `24px` (không còn khoảng chết của Two-Band Grid); trên tablet (`768–1023px`) xếp 1 cột `16px` với bài tập/kiểm tra đứng trước lịch sử khóa học; trên mobile (`390×844` và `767×900`) xếp 1 cột `16px`, không có khoảng trống thừa phía trên `Footer` và `Footer` chừa khoảng dưới `>= 76px` cho `MobileBottomNav`; padding đáy `24px` trên desktop/tablet, sticky footer giữ nguyên, kiểm tra cả Light và Dark mode.
 
 ### Ca hồi quy đã chạy trên worktree
 

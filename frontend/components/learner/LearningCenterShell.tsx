@@ -40,7 +40,7 @@ export function LearningCenterShell({
   ];
 
   return (
-    <div className='flex flex-1 flex-col bg-background pb-[calc(3.75rem+env(safe-area-inset-bottom))] md:pb-0'>
+    <div className='flex flex-1 flex-col bg-background'>
       <MainNav
         mobileMenuOpen={drawerOpen}
         onMobileMenuOpenChange={(open) => setOpenPath(open ? pathname : null)}

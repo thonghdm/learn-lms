@@ -124,7 +124,7 @@ export function LearnerDashboardView() {
   return (
     <LearningCenterShell unreadNotifications={dashboard.unreadNotifications}>
       <main id="main-content" className="flex-1">
-        <div className="container-page space-y-4 py-4 sm:space-y-6 sm:py-8">
+        <div className="container-page space-y-4 pt-4 pb-6 sm:pt-8 sm:pb-6 lg:space-y-6">
           <header className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
             <div className="space-y-1">
               <div className="flex flex-wrap items-center gap-2 text-xs font-medium text-muted-foreground">
@@ -207,11 +207,11 @@ export function LearnerDashboardView() {
             />
           </section>
 
-          <div className="grid items-start gap-4 sm:gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(20rem,1fr)]">
-            <div className="min-w-0 space-y-4 sm:space-y-6">
+          <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(20rem,1fr)] lg:gap-6">
+            <div className="contents lg:flex lg:min-w-0 lg:flex-col lg:gap-6">
               <Card
                 className={cn(
-                  "interactive-card overflow-hidden rounded-xl border shadow-none",
+                  "interactive-card order-1 overflow-hidden rounded-xl border shadow-none lg:order-none",
                   focusBannerClass,
                 )}
               >
@@ -293,21 +293,24 @@ export function LearnerDashboardView() {
                 </CardContent>
               </Card>
 
-              <MandatoryCoursesCard dashboard={dashboard} />
+              <div className="order-2 min-w-0 lg:order-none">
+                <MandatoryCoursesCard dashboard={dashboard} />
+              </div>
+
+              <div className="order-4 min-w-0 lg:order-none">
+                <CourseHistoryCard dashboard={dashboard} programs={programs} />
+              </div>
             </div>
 
-            <div className="min-w-0 space-y-4 sm:space-y-6">
-              <PendingHomeworkCard dashboard={dashboard} />
-              <LearnerAssessmentsCard dashboard={dashboard} compact />
-            </div>
-          </div>
+            <div className="contents lg:flex lg:min-w-0 lg:flex-col lg:gap-6">
+              <div className="order-3 flex min-w-0 flex-col gap-4 lg:order-none lg:gap-6">
+                <PendingHomeworkCard dashboard={dashboard} />
+                <LearnerAssessmentsCard dashboard={dashboard} compact />
+              </div>
 
-          <div className="grid items-start gap-4 sm:gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(20rem,1fr)]">
-            <div className="min-w-0">
-              <CourseHistoryCard dashboard={dashboard} programs={programs} />
-            </div>
-            <div className="min-w-0">
-              <SkillDistributionCard dashboard={dashboard} />
+              <div className="order-5 min-w-0 lg:order-none">
+                <SkillDistributionCard dashboard={dashboard} />
+              </div>
             </div>
           </div>
         </div>
@@ -378,14 +381,14 @@ function Kpi({
 function DashboardSkeleton() {
   const { t } = useLocale();
   return (
-    <main className="container-page flex-1 space-y-6 py-8">
+    <main className="container-page flex-1 space-y-4 pt-8 pb-6 lg:space-y-6">
       <LoadingRegion label={t.learningCenter.common.loading}>
         <div className="space-y-2.5">
           <Skeleton className="h-3 w-48" />
           <Skeleton className="h-8 w-72" />
         </div>
-        <div className="mt-6 grid gap-6 lg:grid-cols-[2fr_1fr]">
-          <div className="space-y-6">
+        <div className="mt-6 grid grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(20rem,1fr)] lg:gap-6">
+          <div className="flex min-w-0 flex-col gap-4 lg:gap-6">
             <Skeleton className="h-28 rounded-xl" />
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
               {Array.from({ length: 4 }).map((_, index) => (
@@ -395,7 +398,7 @@ function DashboardSkeleton() {
             <Skeleton className="h-64 rounded-xl" />
             <Skeleton className="h-80 rounded-xl" />
           </div>
-          <div className="space-y-6">
+          <div className="flex min-w-0 flex-col gap-4 lg:gap-6">
             <Skeleton className="h-56 rounded-xl" />
             <Skeleton className="h-72 rounded-xl" />
           </div>

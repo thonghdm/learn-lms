@@ -50,6 +50,7 @@ export function MobileBottomNav({
 
   return (
     <nav
+      data-mobile-bottom-nav=""
       aria-label={d.mobileNavAria}
       className="[body:has([role=dialog][data-state=open])_&]:hidden fixed inset-x-0 bottom-0 z-40 border-t bg-card/95 pb-[env(safe-area-inset-bottom)] shadow-md backdrop-blur-md md:hidden"
     >
