@@ -20,7 +20,6 @@ import {
   Lock,
   RefreshCw,
   ShieldCheck,
-  Sparkles,
 } from "lucide-react";
 import { MainNav } from "@/components/layout/main-nav";
 import { LikertRow } from "@/components/personality/likert-row";
@@ -36,10 +35,8 @@ import type {
   PersonalityAttempt,
   PersonalityOverview,
 } from "@/lib/personality";
-import { AXIS_VISUALS, type PersonalityAxisKey } from "@/lib/personality-theme";
 import { cn } from "@/lib/utils";
 
-const INTRO_AXES: PersonalityAxisKey[] = ["EI", "SN", "TF", "JP"];
 
 export default function PersonalityPage() {
   const { t, locale } = useLocale();
@@ -187,7 +184,7 @@ export default function PersonalityPage() {
     <div className="flex flex-1 flex-col bg-background">
       <MainNav />
 
-      <main className="mx-auto w-full max-w-3xl flex-1 space-y-6 px-4 py-8 sm:px-6">
+      <main className="mx-auto w-full max-w-3xl flex-1 space-y-6 px-4 py-4 sm:px-6 sm:py-8">
         <div>
           <Button
             asChild
@@ -205,8 +202,8 @@ export default function PersonalityPage() {
         {status !== "authenticated" || loading ? (
           <LoadingRegion label={s.loading} className="space-y-4">
             <Skeleton className="h-9 w-64" />
-            <Skeleton className="h-56 w-full rounded-3xl" />
-            <Skeleton className="h-40 w-full rounded-3xl" />
+            <Skeleton className="h-56 w-full rounded-xl" />
+            <Skeleton className="h-40 w-full rounded-xl" />
           </LoadingRegion>
         ) : error ? (
           <ErrorState
@@ -216,44 +213,13 @@ export default function PersonalityPage() {
             onRetry={reload}
           />
         ) : !attempt ? (
-          <section className="relative overflow-hidden rounded-3xl border bg-gradient-to-br from-primary/10 via-card to-violet-500/10 p-6 shadow-lg sm:p-10">
-            <div
-              aria-hidden="true"
-              className="pointer-events-none absolute -top-24 -right-24 size-72 rounded-full bg-primary/15 blur-3xl"
-            />
-            <div
-              aria-hidden="true"
-              className="pointer-events-none absolute -bottom-24 -left-24 size-64 rounded-full bg-violet-500/15 blur-3xl"
-            />
-
-            <div className="relative space-y-6">
-              <div className="flex flex-wrap items-center justify-between gap-4">
-                <div className="flex size-13 items-center justify-center rounded-2xl border border-primary/25 bg-primary/10 text-primary shadow-sm">
-                  <Sparkles aria-hidden="true" className="size-6" />
-                </div>
-
-                {/* 4-Axis Mini Spectrum Accent */}
-                <div
-                  aria-hidden="true"
-                  className="flex items-center gap-1.5 rounded-full border bg-background/70 px-3 py-1.5 backdrop-blur-xs"
-                >
-                  {INTRO_AXES.map((axis) => (
-                    <span
-                      key={axis}
-                      className={cn(
-                        "h-2 w-5 rounded-full",
-                        AXIS_VISUALS[axis].bar,
-                      )}
-                    />
-                  ))}
-                </div>
-              </div>
-
+          <section className="rounded-xl border bg-card p-4 sm:p-8">
+            <div className="space-y-5">
               <div className="space-y-3">
                 <h1
                   ref={heading}
                   tabIndex={-1}
-                  className="text-2xl font-bold tracking-tight text-foreground sm:text-4xl"
+                  className="text-xl font-semibold tracking-tight text-foreground sm:text-3xl"
                 >
                   {s.intro}
                 </h1>
@@ -263,28 +229,28 @@ export default function PersonalityPage() {
               </div>
 
               <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
-                <div className="flex items-center gap-2.5 rounded-2xl border bg-background/75 px-4 py-3 backdrop-blur-xs">
+                <div className="flex items-center gap-2.5 py-2">
                   <HelpCircle
                     aria-hidden="true"
-                    className="size-4 shrink-0 text-sky-500"
+                    className="size-4 shrink-0 text-muted-foreground"
                   />
                   <span className="text-sm font-medium text-foreground">
                     {ui.questionsBadge}
                   </span>
                 </div>
-                <div className="flex items-center gap-2.5 rounded-2xl border bg-background/75 px-4 py-3 backdrop-blur-xs">
+                <div className="flex items-center gap-2.5 py-2">
                   <Clock
                     aria-hidden="true"
-                    className="size-4 shrink-0 text-emerald-500"
+                    className="size-4 shrink-0 text-muted-foreground"
                   />
                   <span className="text-sm font-medium text-foreground">
                     {ui.durationBadge}
                   </span>
                 </div>
-                <div className="flex items-center gap-2.5 rounded-2xl border bg-background/75 px-4 py-3 backdrop-blur-xs">
+                <div className="flex items-center gap-2.5 py-2">
                   <Lock
                     aria-hidden="true"
-                    className="size-4 shrink-0 text-violet-500"
+                    className="size-4 shrink-0 text-muted-foreground"
                   />
                   <span className="text-sm font-medium text-foreground">
                     {ui.privateBadge}
@@ -292,10 +258,10 @@ export default function PersonalityPage() {
                 </div>
               </div>
 
-              <div className="flex items-start gap-3 rounded-2xl border bg-background/60 p-4 text-sm text-muted-foreground backdrop-blur-xs">
+              <div className="flex items-start gap-3 rounded-xl bg-muted/50 p-4 text-sm text-muted-foreground">
                 <ShieldCheck
                   aria-hidden="true"
-                  className="mt-0.5 size-4 shrink-0 text-primary"
+                  className="mt-0.5 size-4 shrink-0 text-muted-foreground"
                 />
                 <p className="leading-relaxed">{s.privacy}</p>
               </div>
@@ -307,7 +273,7 @@ export default function PersonalityPage() {
                     loading={starting}
                     loadingText={t.common.loading.starting}
                     onClick={() => void start().catch((error) => toast.error(getLocalizedApiError(error, t, { fallback: s.error })))}
-                    className="h-12 w-full rounded-xl px-7 text-base font-semibold shadow-md sm:w-auto"
+                    className="h-12 w-full rounded-xl px-7 text-base font-semibold sm:w-auto"
                   >
                     <span>{s.start}</span>
                     <ArrowRight aria-hidden="true" className="size-4" />
@@ -323,7 +289,7 @@ export default function PersonalityPage() {
         ) : (
           <div className="space-y-5">
             {/* Sticky Glass Progress Header */}
-            <div className="sticky top-16 z-20 space-y-3.5 rounded-2xl border bg-card/90 p-4 shadow-md backdrop-blur-md sm:p-5">
+            <div className="sticky top-14 md:top-16 z-20 space-y-3.5 rounded-xl border bg-card/90 p-4 backdrop-blur-md sm:p-5">
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div className="min-w-0 space-y-1">
                   <div className="flex flex-wrap items-center gap-2">
@@ -350,34 +316,22 @@ export default function PersonalityPage() {
                   </h1>
                 </div>
 
-                <div
-                  aria-live="polite"
-                  className={cn(
-                    "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium",
-                    failed
-                      ? "border-destructive/40 bg-destructive/10 text-destructive"
-                      : saving
-                        ? "border-border bg-muted text-muted-foreground"
-                        : count
-                          ? "border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-800/60 dark:bg-emerald-950/50 dark:text-emerald-300"
-                          : "border-transparent bg-transparent text-transparent",
-                  )}
-                >
+                <div aria-live="polite" className="min-h-6">
                   {saving ? (
-                    <>
+                    <Badge variant="outline">
                       <Spinner className="size-3" />
                       <span>{s.saving}</span>
-                    </>
+                    </Badge>
                   ) : failed ? (
-                    <>
-                      <AlertCircle aria-hidden="true" className="size-3.5" />
+                    <Badge variant="destructive">
+                      <AlertCircle aria-hidden="true" />
                       <span>{s.saveFailed}</span>
-                    </>
+                    </Badge>
                   ) : count ? (
-                    <>
-                      <Check aria-hidden="true" className="size-3.5" />
+                    <Badge variant="success">
+                      <Check aria-hidden="true" />
                       <span>{s.saved}</span>
-                    </>
+                    </Badge>
                   ) : null}
                 </div>
               </div>
@@ -404,7 +358,7 @@ export default function PersonalityPage() {
                       )}
                     >
                       <div
-                        className="h-full rounded-full bg-gradient-to-r from-primary to-sky-400 transition-all duration-300"
+                        className="h-full rounded-full bg-primary transition-colors duration-300"
                         style={{ width: `${fillPct}%` }}
                       />
                     </div>
@@ -419,7 +373,7 @@ export default function PersonalityPage() {
                     type="button"
                     size="sm"
                     variant="outline"
-                    className="h-7 text-xs"
+                    className="text-xs"
                     onClick={() => void flush()}
                   >
                     <RefreshCw aria-hidden="true" className="size-3" />
@@ -430,7 +384,7 @@ export default function PersonalityPage() {
             </div>
 
             {/* Likert Questions Card */}
-            <div className="rounded-3xl border bg-card px-4 py-2 shadow-sm sm:px-8">
+            <div className="rounded-xl border bg-card px-2 py-2 sm:px-8">
               {items.map(({ id, prompt }, index) => (
                 <LikertRow
                   key={id}
@@ -450,7 +404,7 @@ export default function PersonalityPage() {
             </div>
 
             {/* Bottom Navigation */}
-            <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border bg-card p-4 shadow-xs">
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-card p-4">
               <Button
                 type="button"
                 variant="outline"
@@ -466,7 +420,7 @@ export default function PersonalityPage() {
                   <span
                     key={idx}
                     className={cn(
-                      "h-2 rounded-full transition-all",
+                      "h-2 rounded-full transition-colors",
                       idx === page
                         ? "w-6 bg-primary"
                         : idx < page

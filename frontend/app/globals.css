@@ -627,6 +627,7 @@ body:has([data-brand="v2"]) {
   }
 
   @media (pointer: coarse) {
+
     body:has([data-brand="v2"]) :where(button, [role="button"], [role="menuitem"], [role="option"], input:not([type="hidden"]), select) {
       min-inline-size: 44px;
       min-block-size: 44px;
@@ -637,4 +638,11 @@ body:has([data-brand="v2"]) {
 @utility viewport-dialog {
   top: calc(var(--visible-top, 0px) + var(--visible-height, 100dvh) / 2);
   max-height: min(90dvh, var(--visible-height, 100dvh) - 1rem);
+}
+
+@media (pointer: coarse) {
+  body:has([data-brand="v2"]) [role="switch"] {
+    border-block-width: 12px;
+    background-clip: padding-box;
+  }
 }

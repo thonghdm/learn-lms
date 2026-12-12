@@ -56,7 +56,7 @@ export function ProfileAccount({
     <Card>
       <CardHeader>
         <CardTitle className="flex items-center gap-2">
-          <Fingerprint aria-hidden="true" className="size-5 text-primary" />
+          <Fingerprint aria-hidden="true" className="size-5 text-muted-foreground" />
           {s.personalDetails}
         </CardTitle>
         <p className="text-sm text-muted-foreground">{s.contactHint}</p>
@@ -152,7 +152,7 @@ export function ProfileSecurity() {
     <Card>
       <CardHeader>
         <CardTitle className="flex items-center gap-2">
-          <KeyRound aria-hidden="true" className="size-5 text-primary" />
+          <KeyRound aria-hidden="true" className="size-5 text-muted-foreground" />
           {s.security}
         </CardTitle>
         <p className="text-sm text-muted-foreground">{s.passwordHint}</p>
@@ -169,13 +169,13 @@ export function ProfileSecurity() {
           <DialogTrigger asChild>
             <Button variant="outline">{s.changePassword}</Button>
           </DialogTrigger>
-          <DialogContent>
-            <DialogHeader>
+          <DialogContent closeLabel={t.common.admin.close} className="viewport-dialog overflow-hidden p-0">
+            <DialogHeader className="shrink-0 border-b p-4 pr-14">
               <DialogTitle>{s.changePassword}</DialogTitle>
               <DialogDescription>{s.passwordRules}</DialogDescription>
             </DialogHeader>
             <form
-              className="space-y-4"
+              className="flex min-h-0 flex-1 flex-col"
               onSubmit={async (event) => {
                 event.preventDefault();
                 if (submitLock.current) return;
@@ -213,6 +213,7 @@ export function ProfileSecurity() {
                 }
               }}
             >
+              <div className="min-h-0 space-y-4 overflow-y-auto p-4">
               <fieldset disabled={saving} className="space-y-4">
                 {(
                   [
@@ -244,9 +245,12 @@ export function ProfileSecurity() {
                   {error}
                 </p>
               )}
+              </div>
+              <div className="shrink-0 border-t p-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
               <ButtonLoading type="submit" loading={saving} loadingText={s.saving}>
                 {s.changePassword}
               </ButtonLoading>
+              </div>
             </form>
           </DialogContent>
         </Dialog>

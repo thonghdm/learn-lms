@@ -28,7 +28,7 @@ import {
 import { MainNav } from "@/components/layout/main-nav";
 import { useNotificationRealtime } from "@/components/learner/NotificationRealtimeProvider";
 import { useLocale } from "@/lib/i18n/use-locale";
-import { cn } from "@/lib/utils";
+import { Switch } from "@/components/ui/switch";
 import api, { fetchEnrollments } from "@/lib/api";
 import { useSiteSettings } from "@/lib/site-settings-context";
 import {
@@ -110,12 +110,12 @@ export default function ProfilePage() {
         <main id="main-content" className="flex-1">
           <LoadingRegion
             label={s.loading}
-            className="container-page max-w-6xl space-y-8 py-10 sm:py-12"
+            className="container-page max-w-6xl space-y-8 py-4 sm:py-8"
           >
             <div className="flex items-center gap-4">
               <Skeleton className="size-16 rounded-full sm:size-20" />
-              <div className="flex-1 space-y-2">
-                <Skeleton className="h-8 w-48" />
+              <div className="min-w-0 flex-1 space-y-2">
+                <Skeleton className="h-8 w-48 max-w-full" />
                 <Skeleton className="h-4 w-64 max-w-full" />
               </div>
             </div>
@@ -204,13 +204,12 @@ export default function ProfilePage() {
     <div className="flex flex-1 flex-col bg-background">
       <MainNav />
       <main id="main-content" className="flex-1">
-        <div className="container-page max-w-6xl py-10 sm:py-12">
-          <header className="mb-7 overflow-hidden rounded-2xl border bg-card">
-            <div className="h-1.5 bg-primary" aria-hidden="true" />
-            <div className="flex flex-col gap-5 p-5 sm:flex-row sm:items-center sm:p-8">
+        <div className="container-page max-w-6xl py-4 sm:py-8">
+          <header className="mb-7 overflow-hidden rounded-xl border bg-card">
+            <div className="flex gap-3 p-4 sm:flex-row sm:items-center sm:p-8">
               <span
                 aria-hidden="true"
-                className="grid size-16 shrink-0 place-items-center rounded-2xl bg-primary/10 text-2xl font-semibold text-primary sm:size-20"
+                className="grid size-12 shrink-0 place-items-center rounded-xl bg-muted text-xl font-semibold text-foreground sm:size-20"
               >
                 {initials}
               </span>
@@ -218,7 +217,7 @@ export default function ProfilePage() {
                 <p className="text-sm font-medium text-muted-foreground">
                   {p.title}
                 </p>
-                <h1 className="break-words text-2xl font-bold tracking-tight sm:text-3xl">
+                <h1 className="break-words text-xl font-semibold tracking-tight sm:text-3xl">
                   {displayName || p.title}
                 </h1>
                 <p className="text-sm text-muted-foreground">{s.subtitle}</p>
@@ -239,21 +238,21 @@ export default function ProfilePage() {
           </header>
 
           <Tabs defaultValue="settings" className="space-y-6">
-            <TabsList className="grid h-auto w-full grid-cols-3 sm:w-fit">
+            <TabsList className="grid h-auto min-h-11 w-full grid-cols-3 gap-2 sm:w-fit">
               <TabsTrigger
-                className="min-h-9 whitespace-normal"
+                className="h-auto min-h-11 min-w-0 whitespace-normal px-1 text-xs sm:px-3 sm:text-sm"
                 value="settings"
               >
                 {s.settings}
               </TabsTrigger>
               <TabsTrigger
-                className="min-h-9 whitespace-normal"
+                className="h-auto min-h-11 min-w-0 whitespace-normal px-1 text-xs sm:px-3 sm:text-sm"
                 value="overview"
               >
                 {s.overview}
               </TabsTrigger>
               <TabsTrigger
-                className="min-h-9 whitespace-normal"
+                className="h-auto min-h-11 min-w-0 whitespace-normal px-1 text-xs sm:px-3 sm:text-sm"
                 value="courses"
               >
                 {s.courses}
@@ -303,7 +302,7 @@ export default function ProfilePage() {
                       <CardTitle className="flex items-center gap-2">
                         <Bell
                           aria-hidden="true"
-                          className="size-5 text-primary"
+                          className="size-5 text-muted-foreground"
                         />
                         {n.prefsTitle}
                       </CardTitle>
@@ -334,7 +333,7 @@ export default function ProfilePage() {
                             size="sm"
                             variant="outline"
                             onClick={playTestSound}
-                            className="h-8 gap-1.5 text-xs"
+                            className="gap-1.5 text-xs"
                           >
                             <Volume2 aria-hidden="true" className="size-3.5" />
                             {n.testSound}
@@ -402,7 +401,7 @@ export default function ProfilePage() {
                               className="flex items-center justify-between gap-4 py-3 first:pt-0 last:pb-0"
                             >
                               <div className="flex min-w-0 items-center gap-3">
-                                <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-accent text-accent-foreground">
+                                <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground">
                                   <BookOpen
                                     aria-hidden="true"
                                     className="size-5"
@@ -451,13 +450,13 @@ export default function ProfilePage() {
                   ) : loadErrorState ? (
                     loadErrorState
                   ) : (enrollments || []).length > 0 ? (
-                    <ul className="space-y-4">
+                    <ul className="divide-y">
                       {(enrollments || []).map((enrollment) => {
                         const done = enrollment.progress >= 100;
                         return (
                           <li
                             key={enrollment.id}
-                            className="rounded-lg border p-4"
+                            className="py-4 first:pt-0 last:pb-0"
                           >
                             <div className="mb-3 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
                               <div className="min-w-0">
@@ -497,7 +496,7 @@ export default function ProfilePage() {
                                 aria-valuenow={enrollment.progress}
                                 aria-labelledby={`progress-${enrollment.id}`}
                               />
-                              <div className="mt-3 flex items-center justify-between">
+                              <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
                                 <span className="text-sm text-muted-foreground">
                                   {p.totalLessons(
                                     enrollment.course.lessons?.length || 0,
@@ -589,25 +588,7 @@ function NotificationToggleRow({
       </div>
       <div className="flex shrink-0 items-center gap-2.5">
         {extra}
-        <button
-          type="button"
-          role="switch"
-          aria-checked={checked}
-          aria-label={title}
-          onClick={() => onChange(!checked)}
-          className={cn(
-            "relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full border-2 border-transparent transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-            checked ? "bg-primary" : "bg-muted-foreground/30",
-          )}
-        >
-          <span
-            aria-hidden="true"
-            className={cn(
-              "pointer-events-none block size-5 rounded-full bg-white shadow-xs transition-transform",
-              checked ? "translate-x-5" : "translate-x-0",
-            )}
-          />
-        </button>
+        <Switch aria-label={title} checked={checked} onCheckedChange={onChange} />
       </div>
     </div>
   );

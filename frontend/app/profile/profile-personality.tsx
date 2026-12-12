@@ -11,11 +11,10 @@ import {
   Play,
   RotateCcw,
   ShieldCheck,
-  Sparkles,
   Trash2,
 } from "lucide-react";
 import { toast } from "sonner";
-import { ConfirmActionDialog } from "@/components/admin/shared/ConfirmActionDialog";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -32,25 +31,19 @@ import type {
 } from "@/lib/personality";
 import {
   AXIS_VISUALS,
-  getTemperamentTheme,
   type PersonalityAxisKey,
 } from "@/lib/personality-theme";
 import { cn } from "@/lib/utils";
 
 const AXES: PersonalityAxisKey[] = ["EI", "SN", "TF", "JP"];
 
-const STATE_BADGE_STYLES: Record<PersonalityOverview["state"], string> = {
-  COMPLETED:
-    "border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-800/60 dark:bg-emerald-950/50 dark:text-emerald-300",
-  IN_PROGRESS:
-    "border-sky-200 bg-sky-50 text-sky-700 dark:border-sky-800/60 dark:bg-sky-950/50 dark:text-sky-300",
-  DEFERRED:
-    "border-amber-200 bg-amber-50 text-amber-800 dark:border-amber-800/60 dark:bg-amber-950/50 dark:text-amber-300",
-  DECLINED:
-    "border-slate-200 bg-slate-100 text-slate-600 dark:border-slate-700 dark:bg-slate-800/70 dark:text-slate-300",
-  NOT_STARTED:
-    "border-slate-200 bg-slate-100 text-slate-700 dark:border-slate-700 dark:bg-slate-800/70 dark:text-slate-300",
-};
+const stateVariants = {
+  COMPLETED: "success",
+  IN_PROGRESS: "info",
+  DEFERRED: "warning",
+  DECLINED: "outline",
+  NOT_STARTED: "outline",
+} as const;
 
 export function ProfilePersonality({ legacy }: { legacy: string | null }) {
   const { t, locale } = useLocale();
@@ -99,16 +92,13 @@ export function ProfilePersonality({ legacy }: { legacy: string | null }) {
 
   const latestType = data?.latest?.result?.personalityType;
   const latestDetail = latestType ? s.typeDetails[latestType] : undefined;
-  const theme = getTemperamentTheme(latestType);
+
 
   return (
-    <Card className="overflow-hidden shadow-sm">
+    <Card className="overflow-hidden">
       <CardHeader className="border-b bg-muted/20 pb-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2.5">
-            <div className="flex size-9 items-center justify-center rounded-xl border border-primary/20 bg-primary/10 text-primary">
-              <Sparkles aria-hidden="true" className="size-4" />
-            </div>
             <CardTitle className="text-base">{s.title}</CardTitle>
           </div>
 
@@ -119,13 +109,7 @@ export function ProfilePersonality({ legacy }: { legacy: string | null }) {
               </Badge>
             ) : null}
             {data ? (
-              <Badge
-                variant="outline"
-                className={cn(
-                  "text-xs font-medium",
-                  STATE_BADGE_STYLES[data.state],
-                )}
-              >
+              <Badge dot variant={stateVariants[data.state]}>
                 {stateLabel(data.state)}
               </Badge>
             ) : null}
@@ -136,7 +120,7 @@ export function ProfilePersonality({ legacy }: { legacy: string | null }) {
       <CardContent className="space-y-4 pt-5">
         {summary.loading && !data ? (
           <LoadingRegion label={s.loading} className="space-y-3">
-            <Skeleton className="h-24 w-full rounded-2xl" />
+            <Skeleton className="h-24 w-full rounded-xl" />
             <Skeleton className="h-10 w-44 rounded-lg" />
           </LoadingRegion>
         ) : summary.error || (error && !data) ? (
@@ -151,18 +135,8 @@ export function ProfilePersonality({ legacy }: { legacy: string | null }) {
             {data.latest?.result ? (
               <Link
                 href={"/personality/results/" + data.latest.result.id}
-                className={cn(
-                  "group relative block overflow-hidden rounded-2xl border p-4 transition-all hover:shadow-md sm:p-5",
-                  theme.surface,
-                )}
+                className="interactive-row group block rounded-xl p-3 focus-visible:-outline-offset-2"
               >
-                <div
-                  aria-hidden="true"
-                  className={cn(
-                    "pointer-events-none absolute -top-12 -right-12 size-36 rounded-full blur-2xl",
-                    theme.glow,
-                  )}
-                />
                 <div className="relative flex flex-wrap items-center justify-between gap-4">
                   <div className="flex flex-wrap items-center gap-3.5">
                     {latestType === "XXXX" ? (
@@ -175,7 +149,7 @@ export function ProfilePersonality({ legacy }: { legacy: string | null }) {
                           <span
                             key={axis}
                             className={cn(
-                              "flex size-10 items-center justify-center rounded-xl border font-mono text-lg font-bold shadow-2xs backdrop-blur-xs",
+                              "flex size-10 items-center justify-center rounded-xl border font-mono text-lg font-bold backdrop-blur-xs",
                               AXIS_VISUALS[axis].tile,
                             )}
                           >
@@ -202,17 +176,17 @@ export function ProfilePersonality({ legacy }: { legacy: string | null }) {
                     </div>
                   </div>
 
-                  <span className="inline-flex items-center gap-1.5 rounded-full border bg-background/80 px-3 py-1 text-xs font-semibold text-primary shadow-2xs backdrop-blur-xs">
+                  <span className="inline-flex items-center gap-1.5 rounded-full border bg-background/80 px-3 py-1 text-xs font-semibold text-primary backdrop-blur-xs">
                     <span>{ui.viewResult}</span>
                     <ArrowRight
                       aria-hidden="true"
-                      className="size-3.5 transition-transform group-hover:translate-x-0.5"
+                      className="size-3.5 transition-transform motion-safe:group-hover:translate-x-0.5"
                     />
                   </span>
                 </div>
               </Link>
             ) : (
-              <div className="relative overflow-hidden rounded-2xl border bg-gradient-to-br from-primary/8 via-card to-violet-500/8 p-4 sm:p-5">
+              <div className="py-2">
                 <div className="space-y-2.5">
                   <div className="flex items-center justify-between gap-2">
                     <p className="text-sm font-semibold text-foreground">
@@ -243,14 +217,14 @@ export function ProfilePersonality({ legacy }: { legacy: string | null }) {
             <div className="flex items-start gap-2.5 rounded-xl border bg-muted/25 p-3.5 text-xs leading-relaxed text-muted-foreground">
               <ShieldCheck
                 aria-hidden="true"
-                className="mt-0.5 size-4 shrink-0 text-primary"
+                className="mt-0.5 size-4 shrink-0 text-muted-foreground"
               />
               <p>{s.privacy}</p>
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
               {data.currentAttemptId || data.canStart ? (
-                <Button asChild className="shadow-xs">
+                <Button asChild>
                   <Link href="/personality">
                     {data.currentAttemptId || !data.latest ? (
                       <Play aria-hidden="true" className="size-4" />
@@ -294,8 +268,8 @@ export function ProfilePersonality({ legacy }: { legacy: string | null }) {
             </div>
 
             {page > 0 ? (
-              <div className="space-y-3 rounded-2xl border bg-muted/20 p-3.5" aria-busy={history.loading}>
-                <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+              <div className="space-y-3 rounded-xl border bg-muted/20 p-3.5" aria-busy={history.loading}>
+                <p className="text-xs font-semibold text-muted-foreground">
                   {s.history}
                 </p>
                 <InlineLoading active={history.loading} />
@@ -310,7 +284,7 @@ export function ProfilePersonality({ legacy }: { legacy: string | null }) {
                         <li key={item.id}>
                           <Link
                             href={"/personality/results/" + item.id}
-                            className="flex items-center justify-between gap-3 rounded-xl border bg-card px-3.5 py-2.5 text-sm transition-colors hover:border-primary/40 hover:bg-muted/40"
+                            className="interactive-row flex min-h-11 flex-wrap items-center justify-between gap-2 rounded-lg p-2 text-sm"
                           >
                             <div className="flex min-w-0 items-center gap-2.5">
                               <Badge
@@ -399,7 +373,7 @@ export function ProfilePersonality({ legacy }: { legacy: string | null }) {
         ) : null}
       </CardContent>
 
-      <ConfirmActionDialog
+      <ConfirmDialog
         open={confirmErase}
         onOpenChange={setConfirmErase}
         title={s.erase}
