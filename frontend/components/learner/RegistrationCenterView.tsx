@@ -160,6 +160,7 @@ export function RegistrationCenterView() {
                 setPage(1);
               }}
               ariaLabel={c.filterByType}
+              size='sm'
               surface='muted'
             />
 

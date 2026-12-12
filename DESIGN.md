@@ -212,7 +212,7 @@ Một hàng danh sách có tối đa hai nhãn. Thông tin thứ ba trở đi ch
 
 ### 8.3 SegmentedControl (mới)
 
-Một primitive (cao tối thiểu `min-h-9`, `min-h-11` trên con trỏ thô) thay cho sáu nhóm nút `aria-pressed` tự viết: bộ lọc loại và đăng ký ở `/courses`, chuyển `Khóa học/Lộ trình` và lọc trạng thái ở lịch sử khóa học, chuyển `Theo nhóm/Theo hạn` ở khóa bắt buộc, chuyển lưới/danh sách.
+Một primitive (khung ngoài cao `h-9` / `36px` cho `size="sm"` và `h-10` / `40px` cho `size="default"` với `p-[3px]`, nút con `h-full` cao `28px`/`32px` trên desktop đạt sàn WCAG 2.2 AA ≥ 24px, và `min-h-11` / `44px` trên con trỏ thô) thay cho sáu nhóm nút `aria-pressed` tự viết: bộ lọc loại và đăng ký ở `/courses`, chuyển `Khóa học/Lộ trình` và lọc trạng thái ở lịch sử khóa học, chuyển `Theo nhóm/Theo hạn` ở khóa bắt buộc, chuyển lưới/danh sách. Khớp chiều cao chuẩn `36px` của `Button`, `Input`, `SelectField` (`sm`) và `TabsList`.
 
 - API tối giản: `options` (giá trị, nhãn, `count?`, `icon?`), `value`, `onValueChange`, `aria-label`, `size`.
 - Thanh chứa `bg-muted` hoặc `bg-card` có viền. Mục đang chọn: `bg-accent text-accent-foreground font-semibold` kèm `ring-1 ring-inset ring-accent-foreground/65` (đạt 3,27:1 trên `--muted` và 3,76:1 trên `--card` Light, kiểm bằng `verify-design-tokens.mjs`). Mục chưa chọn: `text-muted-foreground`, hover `--surface-hover` và `--shadow-control-hover`, nhấc `-1px` trong `motion-safe`.
