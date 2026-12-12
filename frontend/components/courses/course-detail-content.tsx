@@ -9,14 +9,11 @@ import {
   ArrowLeft,
   Award,
   BookOpen,
-  CheckCircle2,
   ClipboardList,
   Clock,
   ListVideo,
   Lock,
-  MonitorSmartphone,
   PlayCircle,
-  Sparkles,
   Star,
   User,
   Users,
@@ -39,7 +36,6 @@ import {
 } from "@/lib/api";
 import { useLocale } from "@/lib/i18n/use-locale";
 import { CourseCover } from "@/components/courses/course-cover";
-import catalogStyles from "@/components/learner/registration-center.module.css";
 import { CourseHomeworkPanel } from "@/components/courses/CourseHomeworkPanel";
 import { CourseReviewDialog } from "@/components/courses/CourseReviewDialog";
 import { CourseSurveyDialog } from "@/components/courses/CourseSurveyDialog";
@@ -224,53 +220,49 @@ export default function CourseDetailContent({ course }: { course: Course }) {
       </Button>
 
       <div className="grid gap-7 lg:grid-cols-[minmax(0,2fr)_minmax(19rem,1fr)] lg:gap-10">
-        {/* Left column: Hero + Tabs */}
         <div className="min-w-0 space-y-6">
-          <div className="overflow-hidden rounded-2xl border bg-card shadow-xs">
+          <div className="overflow-hidden rounded-xl border bg-card">
             <div className="relative">
               <CourseCover
                 src={course.imageUrl}
                 title={course.title}
-                fallbackClassName={catalogStyles.coverPlaceholder}
                 className="aspect-[16/7] w-full rounded-none border-0"
               />
               {isEnrolled ? (
                 <div className="absolute top-3.5 left-3.5">
-                  <span className="inline-flex items-center gap-1.5 rounded-full border border-success/55 bg-card px-3 py-1 text-xs font-semibold text-card-foreground shadow-sm">
-                    <CheckCircle2 aria-hidden="true" className="size-3.5 text-success" />
+                  <Badge variant="success" dot className="bg-card px-3 py-1 text-xs font-semibold">
                     {cd.enrolledBadge}
-                  </span>
+                  </Badge>
                 </div>
               ) : null}
             </div>
 
             <div className="space-y-4 p-5 sm:p-6">
-              <h1 className="text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
+              <h1 className="text-2xl font-semibold tracking-tight text-foreground sm:text-3xl">
                 {course.title}
               </h1>
 
-              {/* Metadata chips */}
               <div className="flex flex-wrap items-center gap-2 text-xs">
                 <span className="inline-flex items-center gap-1.5 rounded-lg border bg-muted/40 px-2.5 py-1.5 font-medium text-foreground">
-                  <User aria-hidden="true" className="size-3.5 text-primary" />
+                  <User aria-hidden="true" className="size-3.5 text-muted-foreground" />
                   <span className="text-muted-foreground">
                     {cd.byInstructor}:
                   </span>
                   <span>{course.author.username}</span>
                 </span>
                 <span className="inline-flex items-center gap-1.5 rounded-lg border bg-muted/40 px-2.5 py-1.5 font-medium text-foreground">
-                  <Users aria-hidden="true" className="size-3.5 text-primary" />
+                  <Users aria-hidden="true" className="size-3.5 text-muted-foreground" />
                   <span>{cd.learnersCount(course._count.enrollments)}</span>
                 </span>
                 <span className="inline-flex items-center gap-1.5 rounded-lg border bg-muted/40 px-2.5 py-1.5 font-medium text-foreground">
                   <BookOpen
                     aria-hidden="true"
-                    className="size-3.5 text-primary"
+                    className="size-3.5 text-muted-foreground"
                   />
                   <span>{cd.lessonsCount(lessons.length)}</span>
                 </span>
                 <span className="inline-flex items-center gap-1.5 rounded-lg border bg-muted/40 px-2.5 py-1.5 font-medium text-foreground">
-                  <Clock aria-hidden="true" className="size-3.5 text-primary" />
+                  <Clock aria-hidden="true" className="size-3.5 text-muted-foreground" />
                   <span>{cd.estimatedMinutes(totalMinutes)}</span>
                 </span>
               </div>
@@ -278,7 +270,7 @@ export default function CourseDetailContent({ course }: { course: Course }) {
           </div>
 
           <Tabs defaultValue="overview" className="w-full">
-            <TabsList className="h-11 w-full rounded-xl border bg-card p-1 sm:w-fit">
+            <TabsList className="h-11 w-full rounded-xl p-1 sm:w-fit">
               <TabsTrigger
                 value="overview"
                 className="rounded-lg px-5 text-sm font-medium"
@@ -300,7 +292,7 @@ export default function CourseDetailContent({ course }: { course: Course }) {
             </TabsList>
 
             <TabsContent value="overview" className="mt-5 space-y-5">
-              <section className="rounded-2xl border bg-card p-5 shadow-xs sm:p-6">
+              <section className="rounded-xl border bg-card p-5 sm:p-6">
                 <h2 className="text-base font-semibold tracking-tight text-foreground">
                   {cd.aboutTitle}
                 </h2>
@@ -310,35 +302,10 @@ export default function CourseDetailContent({ course }: { course: Course }) {
                   className="mt-3 text-sm leading-relaxed text-muted-foreground"
                 />
               </section>
-
-              <section className="rounded-2xl border bg-card p-5 shadow-xs sm:p-6">
-                <div className="flex items-center gap-2">
-                  <span className="flex size-7 items-center justify-center rounded-lg bg-accent text-primary">
-                    <Sparkles aria-hidden="true" className="size-4" />
-                  </span>
-                  <h2 className="text-base font-semibold tracking-tight text-foreground">
-                    {cd.whatYouLearnTitle}
-                  </h2>
-                </div>
-                <ul className="mt-4 grid gap-3 text-sm text-foreground/85 sm:grid-cols-2">
-                  {cd.whatYouLearnItems.map((item) => (
-                    <li
-                      key={item}
-                      className="flex items-start gap-2.5 rounded-xl border border-border/60 bg-muted/25 px-3.5 py-2.5"
-                    >
-                      <CheckCircle2
-                        aria-hidden="true"
-                        className="mt-0.5 size-4 shrink-0 text-success"
-                      />
-                      <span className="leading-snug">{item}</span>
-                    </li>
-                  ))}
-                </ul>
-              </section>
             </TabsContent>
 
             <TabsContent value="curriculum" className="mt-5">
-              <div className="overflow-hidden rounded-2xl border bg-card shadow-xs">
+              <div className="overflow-hidden rounded-xl border bg-card">
                 <div className="flex flex-wrap items-center justify-between gap-2 border-b bg-muted/25 px-5 py-4">
                   <h2 className="text-base font-semibold text-foreground">
                     {cd.courseContentTitle}
@@ -355,7 +322,7 @@ export default function CourseDetailContent({ course }: { course: Course }) {
                         isEnrolled && lesson.locked === true;
                       const body = (
                         <>
-                          <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-accent text-xs font-bold tabular-nums text-primary">
+                          <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-muted text-xs font-semibold tabular-nums text-muted-foreground">
                             {index + 1}
                           </span>
                           <span className="min-w-0 flex-1">
@@ -366,7 +333,7 @@ export default function CourseDetailContent({ course }: { course: Course }) {
                               {chapterLocked ? (
                                 <Badge
                                   variant="outline"
-                                  className="h-5 shrink-0 px-1.5 text-[10px]"
+                                  className="h-5 shrink-0 px-1.5 text-[11px]"
                                 >
                                   {cd.chapterLockedBadge}
                                 </Badge>
@@ -434,8 +401,7 @@ export default function CourseDetailContent({ course }: { course: Course }) {
                           {isEnrolled ? (
                             <Link
                               href={`/courses/${course.id}/lessons/${lesson.id}`}
-                              data-learner-row
-                              className="group flex items-center gap-3.5 px-5 py-3.5 transition-colors hover:bg-muted/40 focus-visible:-outline-offset-2"
+                              className="interactive-row group flex items-center gap-3.5 px-5 py-3.5 focus-visible:-outline-offset-2"
                             >
                               {body}
                             </Link>
@@ -466,20 +432,18 @@ export default function CourseDetailContent({ course }: { course: Course }) {
         {/* Right Sticky Action Card */}
         <aside
           aria-labelledby="enroll-heading"
-          data-learner-card-hit
           className="lg:sticky lg:top-24 lg:self-start"
         >
-          <div data-learner-card className="overflow-hidden rounded-2xl border bg-card shadow-sm">
-            <div className="border-b bg-gradient-to-br from-accent/70 via-card to-card px-6 py-5">
+          <div className="interactive-card overflow-hidden rounded-xl border bg-card">
+            <div className="border-b bg-card px-6 py-5">
               {isEnrolled ? (
-                <Badge variant="success" className="mb-2.5 gap-1">
-                  <CheckCircle2 aria-hidden="true" className="size-3" />
+                <Badge variant="success" dot className="mb-2.5">
                   {cd.enrolledBadge}
                 </Badge>
               ) : null}
               <h2
                 id="enroll-heading"
-                className="text-lg font-bold tracking-tight text-foreground"
+                className="text-lg font-semibold tracking-tight text-foreground"
               >
                 {isEnrolled ? cd.enrolledTitle : cd.joinTitle}
               </h2>
@@ -491,7 +455,7 @@ export default function CourseDetailContent({ course }: { course: Course }) {
             <div className="p-6">
               <ul className="space-y-3 text-sm text-foreground">
                 <li className="flex items-center gap-3">
-                  <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-accent text-primary">
+                  <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground">
                     <BookOpen aria-hidden="true" className="size-4" />
                   </span>
                   <span className="font-medium">
@@ -500,24 +464,12 @@ export default function CourseDetailContent({ course }: { course: Course }) {
                 </li>
                 {course.certificationEnabled !== false ? (
                   <li className="flex items-center gap-3">
-                    <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-accent text-primary">
+                    <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground">
                       <Award aria-hidden="true" className="size-4" />
                     </span>
                     <span>{cd.benefitCertificate}</span>
                   </li>
                 ) : null}
-                <li className="flex items-center gap-3">
-                  <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-accent text-primary">
-                    <Clock aria-hidden="true" className="size-4" />
-                  </span>
-                  <span>{cd.benefitLifetime}</span>
-                </li>
-                <li className="flex items-center gap-3">
-                  <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-accent text-primary">
-                    <MonitorSmartphone aria-hidden="true" className="size-4" />
-                  </span>
-                  <span>{cd.benefitDevices}</span>
-                </li>
               </ul>
 
               <div className="mt-6 border-t pt-5">
@@ -535,7 +487,7 @@ export default function CourseDetailContent({ course }: { course: Course }) {
                     {continueLesson ? (
                       <Button
                         size="lg"
-                        className="h-11 w-full rounded-xl font-semibold shadow-xs"
+                        className="h-11 w-full rounded-xl font-semibold"
                         asChild
                       >
                         <Link
@@ -571,7 +523,7 @@ export default function CourseDetailContent({ course }: { course: Course }) {
                           </span>
                         </span>
                         {reviewState.review ? (
-                          <Badge variant="secondary" className="text-[11px] font-bold">
+                          <Badge variant="secondary" className="text-[11px] font-semibold">
                             {t.courseReview.ratedBadge(
                               reviewState.review.rating,
                             )}
@@ -588,7 +540,7 @@ export default function CourseDetailContent({ course }: { course: Course }) {
                         onClick={() => setSurveyDialogOpen(true)}
                       >
                         <span className="inline-flex items-center gap-2">
-                          <ClipboardList aria-hidden="true" className="size-4 text-accent-foreground" />
+                          <ClipboardList aria-hidden="true" className="size-4 text-muted-foreground" />
                           <span>
                             {surveyState.response
                               ? t.courseSurvey.editSurveyBtn
@@ -597,6 +549,7 @@ export default function CourseDetailContent({ course }: { course: Course }) {
                         </span>
                         <Badge
                           variant={surveyState.response ? "success" : "secondary"}
+                          dot={Boolean(surveyState.response)}
                           className="text-[11px] font-semibold"
                         >
                           {surveyState.response
@@ -633,7 +586,7 @@ export default function CourseDetailContent({ course }: { course: Course }) {
                 ) : (
                   <ButtonLoading
                     size="lg"
-                    className="h-11 w-full rounded-xl font-semibold shadow-xs"
+                    className="h-11 w-full rounded-xl font-semibold"
                     onClick={handleEnroll}
                     loading={isEnrolling}
                     loadingText={c.enrolling}

@@ -45,9 +45,17 @@ Form hồ sơ lưu họ và tên của chủ JWT qua PUT /users/profile. Email c
 
 Dashboard báo lỗi nếu không tải được danh sách lộ trình. Hồ sơ hủy tải khóa đã đăng ký khi rời trang, giữ chỗ cho cột khảo sát tính cách khi tải hồ sơ, và báo đang lưu trên nút lưu tài khoản hoặc đổi mật khẩu.
 
+## Đồng bộ Design System Phase 1
+
+`/dashboard` sử dụng thống nhất Brand v2 qua [LearnerThemeScope](../../frontend/components/layout/LearnerThemeScope.tsx) (`data-brand="v2"`) và các primitive dùng chung (`SegmentedControl`, `Badge dot`, `CourseCover`, `.interactive-card`, `.interactive-row`) theo [DESIGN.md](../../DESIGN.md).
+
+- **Điều kiện tái hiện trước khi sửa:** Dark mode `--destructive-soft` `#762020` với chữ `#ef4444` chỉ đạt 2,79:1 ở KPI quá hạn; huy hiệu đếm số bài tập bị gắn chấm tròn; hàng khóa học bắt buộc thiếu `.interactive-row`; thẻ việc hôm nay và bài tập/kiểm tra dùng `Sparkles`, gradient, eyebrow IN HOA giãn chữ và thanh viền một bên `border-l-[3px]`.
+- **Hành vi đúng sau khi sửa:** Mọi nhãn hạn dùng `CalendarClock` thống nhất theo tone trạng thái (`destructive`/`warning`/trung tính); thẻ nghỉ chỉ viền `rounded-xl`, thẻ KPI giữ tĩnh, thẻ việc hôm nay dùng `.interactive-card`; huy hiệu đếm dùng `Badge variant="secondary"` không chấm; bộ lọc dùng `SegmentedControl` với vùng chạm ≥ 44px trên cảm ứng.
+
 ## Checklist QA
 
-- [ ] Rê qua bộ lọc lịch sử, chế độ nhóm của khóa bắt buộc, hàng khóa đã học và thẻ công việc hôm nay. Kiểm tra mục đang chọn giữ màu, mục chưa chọn hiện bóng và focus bằng Tab nhìn thấy rõ. Bật giảm chuyển động để kiểm tra bộ lọc và thẻ vẫn đổi nền, viền hoặc bóng khi hover.
+- [ ] Rê qua `SegmentedControl` lịch sử, chế độ nhóm của khóa bắt buộc, hàng khóa đã học và thẻ công việc hôm nay. Kiểm tra mục đang chọn (`accent` + viền trong `ring-accent-foreground/65`), mục chưa chọn nhấc 1px, focus một lớp bằng Tab nhìn thấy rõ, và giảm chuyển động tắt dịch chuyển nhưng giữ phản hồi màu.
+- [ ] Kiểm tra Dark mode ở KPI quá hạn và nhãn quá hạn (`destructive` trên `destructive-soft`) đạt tương phản ≥ 4,5:1, huy hiệu đếm bài tập không có chấm, và bìa trống đồng bộ với `/courses`.
 
 - [ ] Mở `/dashboard` trên desktop và mobile ở Light và Dark. Kiểm tra điều hướng đang chọn, thẻ công việc hôm nay, các trạng thái tải, lỗi, rỗng và menu ngôn ngữ. Mở `/dashboard/courses` để xác nhận bảng màu thử chỉ áp dụng cho trang dashboard tổng quan.
 

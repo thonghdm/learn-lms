@@ -14,13 +14,14 @@ import { NotificationRealtimeProvider } from "@/components/learner/NotificationR
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
-  subsets: ["latin"],
+  subsets: ["latin", "vietnamese"],
   display: "swap",
 });
 
 const geistMono = Geist_Mono({
   variable: "--font-geist-mono",
   subsets: ["latin"],
+  preload: false,
   display: "swap",
 });
 

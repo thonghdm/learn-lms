@@ -28,16 +28,16 @@ export function PendingHomeworkCard({
   if (!dashboard.pendingHomework.length) return null;
 
   return (
-    <Card className="rounded-2xl shadow-xs">
+    <Card className="rounded-xl shadow-none">
       <CardHeader className="space-y-1 pb-3">
         <div className="flex items-center justify-between gap-2">
-          <CardTitle className="flex items-center gap-2 text-base font-bold">
-            <span className="flex size-7 items-center justify-center rounded-lg bg-warning-soft text-warning">
+          <CardTitle className="flex items-center gap-2 text-base font-semibold">
+            <span className="flex size-7 items-center justify-center rounded-lg bg-muted text-muted-foreground">
               <FilePenLine aria-hidden="true" className="size-4" />
             </span>
             <span>{hw.title}</span>
             <Badge
-              variant="warning"
+              variant="secondary"
               className="h-5 px-2 text-[11px] tabular-nums"
             >
               {dashboard.pendingHomework.length}
@@ -64,44 +64,43 @@ export function PendingHomeworkCard({
             <article
               key={homework.assignmentId}
               className={cn(
-                "space-y-2.5 rounded-xl border border-l-[3px] p-3.5 transition-colors",
+                "interactive-row space-y-2.5 rounded-xl border p-3.5",
                 isReturned
-                  ? "border-l-warning bg-warning-soft/25 hover:bg-warning-soft/40"
-                  : "border-l-primary bg-card hover:bg-muted/35",
+                  ? "border-warning/55 bg-card"
+                  : "border-border bg-card",
               )}
             >
-              {/* Title + Status & Type Badges */}
               <div className="space-y-1.5">
                 <div className="flex flex-wrap items-center gap-1.5">
                   <Badge
                     variant={isReturned ? "warning" : "info"}
-                    className="h-5 px-2 text-[10px] font-semibold"
+                    dot
+                    className="h-5 px-2 text-[11px] font-semibold"
                   >
                     {isReturned ? hw.returned : hw.notStarted}
                   </Badge>
-                  <span className="rounded-md bg-accent px-1.5 py-0.5 text-[10px] font-semibold text-primary">
-                    {homework.lessonTitle ? hw.typeChapter : hw.typeCourse}
-                  </span>
                   {homework.requiredForCompletion ? (
                     <Badge
                       variant="outline"
-                      className="h-5 px-1.5 text-[10px] font-medium"
+                      className="h-5 px-2 text-[11px] font-medium"
                     >
                       {hw.requiredBadge}
                     </Badge>
                   ) : null}
+                  <span className="text-[11px] font-medium text-muted-foreground">
+                    {homework.lessonTitle ? hw.typeChapter : hw.typeCourse}
+                  </span>
                 </div>
                 <h3 className="text-sm font-semibold leading-snug text-foreground">
                   {homework.title}
                 </h3>
               </div>
 
-              {/* Structured Metadata: Course, Chapter/Scope, Deadline */}
               <div className="space-y-1.5 text-xs">
                 <p className="flex items-center gap-1.5 font-medium text-foreground/85">
                   <BookOpen
                     aria-hidden="true"
-                    className="size-3.5 shrink-0 text-primary"
+                    className="size-3.5 shrink-0 text-muted-foreground"
                   />
                   <span className="truncate">{homework.courseTitle}</span>
                 </p>
@@ -160,7 +159,7 @@ export function PendingHomeworkCard({
                   asChild
                   size="sm"
                   variant="default"
-                  className="h-8 w-full rounded-lg text-xs font-semibold shadow-xs"
+                  className="h-8 w-full rounded-lg text-xs font-semibold"
                 >
                   <Link
                     href={`/dashboard/assessments?tab=homework&assignmentId=${homework.assignmentId}`}

@@ -15,7 +15,6 @@ export interface PaginationBarProps {
   pageSize?: number;
   itemCount?: number;
   pageSizeOptions?: number[];
-  pageSizeContentClassName?: string;
   onPageSizeChange?: (pageSize: number) => void;
   compact?: boolean;
   disabled?: boolean;
@@ -30,7 +29,6 @@ export function PaginationBar({
   pageSize,
   itemCount,
   pageSizeOptions = [8, 12, 24],
-  pageSizeContentClassName,
   onPageSizeChange,
   compact = false,
   disabled = false,
@@ -113,7 +111,6 @@ export function PaginationBar({
             <SelectField
               size="sm"
               className="w-28"
-              contentClassName={pageSizeContentClassName}
               value={String(resolvedSize)}
               onValueChange={(value) => onPageSizeChange(Number(value))}
               options={sizeSelectOptions}

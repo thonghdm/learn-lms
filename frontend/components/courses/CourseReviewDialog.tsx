@@ -1,7 +1,7 @@
 "use client";
 
 import { useId, useRef, useState } from "react";
-import { CheckCircle2, Eye, EyeOff, Sparkles, Star } from "lucide-react";
+import { Eye, EyeOff, Star } from "lucide-react";
 import { toast } from "sonner";
 import {
   Dialog,
@@ -27,12 +27,15 @@ import type {
 
 const MAX_COMMENT_LENGTH = 2000;
 
-const RATING_BADGE_STYLES: Record<number, string> = {
-  1: "border-rose-500/30 bg-rose-500/10 text-rose-700 dark:text-rose-300",
-  2: "border-orange-500/30 bg-orange-500/10 text-orange-700 dark:text-orange-300",
-  3: "border-amber-500/35 bg-amber-500/15 text-amber-700 dark:text-amber-300",
-  4: "border-sky-500/35 bg-sky-500/15 text-sky-700 dark:text-sky-300",
-  5: "border-emerald-500/35 bg-emerald-500/15 text-emerald-700 dark:text-emerald-300",
+const RATING_BADGE_VARIANTS: Record<
+  number,
+  "destructive" | "warning" | "info" | "success"
+> = {
+  1: "destructive",
+  2: "destructive",
+  3: "warning",
+  4: "info",
+  5: "success",
 };
 
 interface CourseReviewDialogProps {
@@ -151,21 +154,17 @@ function CourseReviewDialogBody({
         closeLabel={t.common.admin.close}
         className="max-h-[90vh] overflow-y-auto border-border/80 p-0 sm:max-w-lg"
       >
-        <div className="border-b bg-gradient-to-br from-amber-500/12 via-warning-soft/45 to-card px-6 pt-6 pb-5">
+        <div className="border-b bg-card px-6 pt-6 pb-5">
           <DialogHeader className="space-y-2.5 text-left">
             <div className="flex flex-wrap items-center gap-2">
-              <span className="inline-flex size-9 items-center justify-center rounded-xl bg-amber-500/15 text-amber-600 ring-1 ring-amber-500/25 dark:text-amber-300">
-                <Sparkles aria-hidden="true" className="size-4.5" />
+              <span className="inline-flex size-9 items-center justify-center rounded-xl bg-muted text-muted-foreground">
+                <Star aria-hidden="true" className="size-4.5" />
               </span>
-              <Badge
-                variant="outline"
-                className="gap-1 border-emerald-500/35 bg-emerald-500/12 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-700 dark:text-emerald-300"
-              >
-                <CheckCircle2 aria-hidden="true" className="size-3" />
+              <Badge variant="success" dot>
                 {r.completedBadge}
               </Badge>
             </div>
-            <DialogTitle className="text-xl font-bold tracking-tight">
+            <DialogTitle className="text-xl font-semibold tracking-tight">
               {existing ? r.dialogEditTitle : r.dialogTitle}
             </DialogTitle>
             <DialogDescription className="space-y-1">
@@ -181,8 +180,7 @@ function CourseReviewDialogBody({
 
         <form onSubmit={handleSubmit} className="space-y-5 px-6 py-5">
           <fieldset disabled={submitting} className="contents">
-          {/* Star Rating */}
-          <fieldset className="space-y-3 rounded-2xl border border-amber-500/25 bg-amber-500/[0.04] p-4">
+          <fieldset className="space-y-3 rounded-xl border border-border bg-muted/40 p-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <legend className="text-sm font-semibold text-foreground">
                 {r.ratingLabel}{" "}
@@ -191,15 +189,10 @@ function CourseReviewDialogBody({
                 </span>
               </legend>
               {activeStar > 0 ? (
-                <span
-                  className={cn(
-                    "inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-xs font-semibold transition-colors",
-                    RATING_BADGE_STYLES[activeStar],
-                  )}
-                >
+                <Badge variant={RATING_BADGE_VARIANTS[activeStar]}>
                   <Star aria-hidden="true" className="size-3 fill-current" />
                   {activeStar}/5 · {r.ratingWords[activeStar - 1]}
-                </span>
+                </Badge>
               ) : null}
             </div>
 
@@ -226,10 +219,10 @@ function CourseReviewDialogBody({
                       }
                     }}
                     className={cn(
-                      "flex size-11 items-center justify-center rounded-xl border transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                      "flex size-11 items-center justify-center rounded-xl border transition-[color,background-color,border-color,scale] duration-150 ease-[cubic-bezier(0.16,1,0.3,1)] focus-visible:outline-2 focus-visible:outline-ring focus-visible:outline-offset-2 motion-safe:active:scale-[0.97]",
                       active
-                        ? "scale-105 border-amber-400/50 bg-amber-500/15 text-amber-500 shadow-xs dark:text-amber-300"
-                        : "border-border/70 bg-card text-muted-foreground/45 hover:border-amber-400/35 hover:text-amber-500/80",
+                        ? "border-warning/60 bg-warning-soft text-warning"
+                        : "border-border bg-card text-muted-foreground hover:border-warning/40 hover:text-warning",
                     )}
                   >
                     <Star
@@ -260,17 +253,16 @@ function CourseReviewDialogBody({
               placeholder={r.commentPlaceholder}
               value={comment}
               onChange={(event) => setComment(event.target.value)}
-              className="resize-none rounded-xl border-border/80 bg-background/80 focus-visible:ring-amber-500/35"
+              className="resize-none rounded-xl border-input bg-card"
             />
           </div>
 
-          {/* Anonymous Toggle */}
           <div
             className={cn(
-              "flex items-start justify-between gap-4 rounded-2xl border px-4 py-3.5 transition-colors",
+              "flex items-start justify-between gap-4 rounded-xl border px-4 py-3.5 transition-colors",
               anonymous
-                ? "border-violet-500/35 bg-violet-500/[0.06]"
-                : "border-border/80 bg-muted/25",
+                ? "border-accent-foreground/45 bg-accent/55"
+                : "border-border bg-muted/40",
             )}
           >
             <div className="space-y-1">
@@ -282,25 +274,17 @@ function CourseReviewDialogBody({
                   {anonymous ? (
                     <EyeOff
                       aria-hidden="true"
-                      className="size-4 text-violet-600 dark:text-violet-300"
+                      className="size-4 text-foreground"
                     />
                   ) : (
                     <Eye
                       aria-hidden="true"
-                      className="size-4 text-sky-600 dark:text-sky-300"
+                      className="size-4 text-muted-foreground"
                     />
                   )}
                   <span>{r.anonymousLabel}</span>
                 </Label>
-                <Badge
-                  variant="outline"
-                  className={cn(
-                    "px-2 py-0 text-[10px] font-semibold",
-                    anonymous
-                      ? "border-violet-500/35 bg-violet-500/15 text-violet-700 dark:text-violet-300"
-                      : "border-sky-500/35 bg-sky-500/12 text-sky-700 dark:text-sky-300",
-                  )}
-                >
+                <Badge variant="secondary">
                   {anonymous ? r.anonymousOnBadge : r.anonymousOffBadge}
                 </Badge>
               </div>
@@ -318,7 +302,7 @@ function CourseReviewDialogBody({
           {validationError ? (
             <p
               role="alert"
-              className="rounded-xl border border-rose-500/35 bg-rose-500/10 px-3.5 py-2.5 text-xs font-semibold text-rose-700 dark:text-rose-300"
+              className="rounded-xl border border-destructive/50 bg-destructive-soft px-3.5 py-2.5 text-xs font-semibold text-destructive"
             >
               {validationError}
             </p>
@@ -339,7 +323,7 @@ function CourseReviewDialogBody({
               type="submit"
               loading={submitting}
               loadingText={r.submittingBtn}
-              className="rounded-xl bg-amber-500 font-semibold text-white shadow-xs hover:bg-amber-600 dark:bg-amber-500 dark:hover:bg-amber-400 dark:text-slate-950"
+              className="rounded-xl font-semibold"
             >
               {existing
                   ? r.updateBtn

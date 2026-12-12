@@ -11,9 +11,9 @@ export function SkillDistributionCard({ dashboard }: { dashboard: LearnerDashboa
   const { t, locale } = useLocale();
   const d = t.learningCenter;
   return (
-    <Card>
+    <Card className="rounded-xl shadow-none">
       <CardHeader>
-        <CardTitle className='flex items-center gap-2'><BarChart3 aria-hidden='true' className='size-5 text-primary' />{d.skills.title}</CardTitle>
+        <CardTitle className='flex items-center gap-2'><BarChart3 aria-hidden='true' className='size-5 text-muted-foreground' />{d.skills.title}</CardTitle>
         <p className='text-sm leading-6 text-muted-foreground'>{d.skills.description}</p>
       </CardHeader>
       <CardContent>

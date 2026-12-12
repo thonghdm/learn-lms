@@ -2,7 +2,6 @@
 
 import { useId, useRef, useState } from "react";
 import {
-  CheckCircle2,
   ClipboardList,
   Eye,
   EyeOff,
@@ -201,31 +200,24 @@ function CourseSurveyDialogBody({
         closeLabel={t.common.admin.close}
         className="max-h-[90vh] overflow-y-auto border-border/80 p-0 sm:max-w-xl"
       >
-        <div className="border-b bg-gradient-to-br from-indigo-500/12 via-primary/8 to-card px-6 pt-6 pb-5">
+        <div className="border-b bg-card px-6 pt-6 pb-5">
           <DialogHeader className="space-y-2.5 text-left">
             <div className="flex flex-wrap items-center gap-2">
-              <span className="inline-flex size-9 items-center justify-center rounded-xl bg-indigo-500/15 text-indigo-600 ring-1 ring-indigo-500/25 dark:text-indigo-300">
+              <span className="inline-flex size-9 items-center justify-center rounded-xl bg-muted text-muted-foreground">
                 <ClipboardList aria-hidden="true" className="size-4.5" />
               </span>
               {templateTitle ? (
-                <Badge
-                  variant="outline"
-                  className="border-indigo-500/35 bg-indigo-500/12 px-2.5 py-0.5 text-[11px] font-semibold text-indigo-700 dark:text-indigo-300"
-                >
+                <Badge variant="secondary">
                   {templateTitle}
                 </Badge>
               ) : null}
               {existing ? (
-                <Badge
-                  variant="outline"
-                  className="gap-1 border-emerald-500/35 bg-emerald-500/12 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-700 dark:text-emerald-300"
-                >
-                  <CheckCircle2 aria-hidden="true" className="size-3" />
+                <Badge variant="success" dot>
                   {s.submittedBadge}
                 </Badge>
               ) : null}
             </div>
-            <DialogTitle className="text-xl font-bold tracking-tight">
+            <DialogTitle className="text-xl font-semibold tracking-tight">
               {existing ? s.dialogEditTitle : s.dialogTitle}
             </DialogTitle>
             <DialogDescription className="space-y-1">
@@ -247,23 +239,19 @@ function CourseSurveyDialogBody({
               return (
                 <fieldset
                   key={question.id}
-                  className="min-w-0 space-y-3 rounded-2xl border border-border/80 bg-muted/15 p-4"
+                  className="min-w-0 space-y-3 rounded-xl border border-border bg-muted/30 p-4"
                 >
                   <div className="flex flex-wrap items-start justify-between gap-2">
                     <legend className="flex items-start gap-2.5 text-sm font-semibold text-foreground">
-                      <span className="mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-lg bg-indigo-500/15 text-xs font-bold tabular-nums text-indigo-700 dark:text-indigo-300">
+                      <span className="mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-lg bg-muted text-xs font-semibold tabular-nums text-muted-foreground">
                         {index + 1}
                       </span>
                       <span className="leading-snug">{question.prompt}</span>
                     </legend>
                     <Badge
-                      variant="outline"
-                      className={cn(
-                        "shrink-0 px-2 py-0 text-[10px] font-semibold",
-                        question.required
-                          ? "border-rose-500/35 bg-rose-500/10 text-rose-700 dark:text-rose-300"
-                          : "border-border bg-muted/60 text-muted-foreground",
-                      )}
+                      variant={question.required ? "destructive" : "secondary"}
+                      dot={question.required}
+                      className="shrink-0"
                     >
                       {question.required ? s.requiredBadge : s.optionalBadge}
                     </Badge>
@@ -301,10 +289,10 @@ function CourseSurveyDialogBody({
                             <label
                               key={optIndex}
                               className={cn(
-                                "flex cursor-pointer items-center gap-2.5 rounded-xl border px-3.5 py-2.5 text-sm transition-colors",
+                                "flex cursor-pointer items-center gap-2.5 rounded-xl border px-3.5 py-2.5 text-sm transition-[color,background-color,border-color] duration-150 ease-[cubic-bezier(0.16,1,0.3,1)]",
                                 selected
-                                  ? "border-indigo-500/45 bg-indigo-500/10 font-medium text-foreground"
-                                  : "border-border/75 bg-card hover:bg-muted/40",
+                                  ? "border-accent-foreground/60 bg-accent font-medium text-foreground"
+                                  : "border-border bg-card hover:bg-surface-hover",
                               )}
                             >
                               {question.type === "MULTIPLE_CHOICE" ? (
@@ -383,12 +371,12 @@ function CourseSurveyDialogBody({
                               }));
                             }}
                             className={cn(
-                              "flex size-9 items-center justify-center rounded-xl border text-sm font-semibold transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                              "flex min-h-9 min-w-9 items-center justify-center rounded-lg border text-sm font-semibold transition-[color,background-color,border-color,scale] duration-150 ease-[cubic-bezier(0.16,1,0.3,1)] focus-visible:outline-2 focus-visible:outline-ring focus-visible:outline-offset-2 motion-safe:active:scale-[0.97] [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:min-w-11",
                               selected
                                 ? question.type === "RATING"
-                                  ? "border-amber-400/50 bg-amber-500/15 text-amber-500 dark:text-amber-300"
-                                  : "border-indigo-500/50 bg-indigo-500 text-white shadow-xs"
-                                : "border-border/75 bg-card text-muted-foreground hover:border-indigo-400/40 hover:text-foreground",
+                                  ? "border-warning/60 bg-warning-soft text-warning"
+                                  : "border-primary bg-primary text-primary-foreground"
+                                : "border-border bg-card text-muted-foreground hover:bg-surface-hover hover:text-foreground",
                             )}
                           >
                             {question.type === "RATING" ? (
@@ -410,13 +398,12 @@ function CourseSurveyDialogBody({
             })}
           </div>
 
-          {/* Anonymous Toggle */}
           <div
             className={cn(
-              "flex items-start justify-between gap-4 rounded-2xl border px-4 py-3.5 transition-colors",
+              "flex items-start justify-between gap-4 rounded-xl border px-4 py-3.5 transition-colors",
               anonymous
-                ? "border-violet-500/35 bg-violet-500/[0.06]"
-                : "border-border/80 bg-muted/25",
+                ? "border-accent-foreground/45 bg-accent/55"
+                : "border-border bg-muted/40",
             )}
           >
             <div className="space-y-1">
@@ -428,25 +415,17 @@ function CourseSurveyDialogBody({
                   {anonymous ? (
                     <EyeOff
                       aria-hidden="true"
-                      className="size-4 text-violet-600 dark:text-violet-300"
+                      className="size-4 text-foreground"
                     />
                   ) : (
                     <Eye
                       aria-hidden="true"
-                      className="size-4 text-sky-600 dark:text-sky-300"
+                      className="size-4 text-muted-foreground"
                     />
                   )}
                   <span>{s.anonymousLabel}</span>
                 </Label>
-                <Badge
-                  variant="outline"
-                  className={cn(
-                    "px-2 py-0 text-[10px] font-semibold",
-                    anonymous
-                      ? "border-violet-500/35 bg-violet-500/15 text-violet-700 dark:text-violet-300"
-                      : "border-sky-500/35 bg-sky-500/12 text-sky-700 dark:text-sky-300",
-                  )}
-                >
+                <Badge variant="secondary">
                   {anonymous ? s.anonymousOnBadge : s.anonymousOffBadge}
                 </Badge>
               </div>
@@ -464,7 +443,7 @@ function CourseSurveyDialogBody({
           {validationError ? (
             <p
               role="alert"
-              className="rounded-xl border border-rose-500/35 bg-rose-500/10 px-3.5 py-2.5 text-xs font-semibold text-rose-700 dark:text-rose-300"
+              className="rounded-xl border border-destructive/50 bg-destructive-soft px-3.5 py-2.5 text-xs font-semibold text-destructive"
             >
               {validationError}
             </p>
@@ -485,7 +464,7 @@ function CourseSurveyDialogBody({
               type="submit"
               loading={submitting}
               loadingText={s.submittingBtn}
-              className="rounded-xl bg-indigo-600 font-semibold text-white shadow-xs hover:bg-indigo-700 dark:bg-indigo-500 dark:hover:bg-indigo-400"
+              className="rounded-xl font-semibold"
             >
               {existing
                   ? s.updateBtn

@@ -50,7 +50,7 @@ export function CourseCover({
       ) : (
         <div
           className={cn(
-            "flex h-full min-h-32 items-center justify-center bg-accent text-accent-foreground",
+            "flex h-full min-h-32 items-center justify-center bg-cover-placeholder text-cover-icon",
             fallbackClassName,
           )}
         >

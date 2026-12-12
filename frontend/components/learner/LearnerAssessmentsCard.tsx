@@ -45,11 +45,11 @@ export function LearnerAssessmentsCard({
   );
 
   return (
-    <Card id="assessments" className="scroll-mt-28 rounded-2xl shadow-xs">
+    <Card id="assessments" className="scroll-mt-28 rounded-xl shadow-none">
       <CardHeader className="space-y-1.5 pb-3">
         <div className="flex items-center justify-between gap-2">
-          <CardTitle className="flex items-center gap-2 text-base font-bold">
-            <span className="flex size-7 items-center justify-center rounded-lg bg-accent text-primary">
+          <CardTitle className="flex items-center gap-2 text-base font-semibold">
+            <span className="flex size-7 items-center justify-center rounded-lg bg-muted text-muted-foreground">
               <ClipboardCheck aria-hidden="true" className="size-4" />
             </span>
             <span>{d.assessments.tabLabel}</span>
@@ -139,48 +139,48 @@ function AssessmentRow({
   return (
     <article
       className={cn(
-        "space-y-2.5 rounded-xl border border-l-[3px] p-3.5 transition-colors",
+        "space-y-2.5 rounded-xl border p-3.5",
+        !locked && "interactive-row",
         assessment.status === "PASSED"
-          ? "border-l-success bg-card hover:bg-muted/35"
+          ? "border-success/45 bg-card"
           : isOverdue || assessment.status === "FAILED"
-            ? "border-l-destructive bg-destructive-soft/15 hover:bg-destructive-soft/25"
+            ? "border-destructive/55 bg-card"
             : isScheduled
-              ? "border-l-muted-foreground/40 bg-muted/25"
-              : "border-l-primary bg-card hover:bg-muted/35",
+              ? "border-border bg-muted/40"
+              : "border-border bg-card",
       )}
     >
-      {/* Badges + Title */}
       <div className="space-y-1.5">
         <div className="flex flex-wrap items-center gap-1.5">
           <Badge
             variant={status.variant}
-            className="h-5 px-2 text-[10px] font-semibold"
+            dot
+            className="h-5 px-2 text-[11px] font-semibold"
           >
             {status.label}
           </Badge>
-          <span className="rounded-md bg-accent px-1.5 py-0.5 text-[10px] font-semibold text-primary">
-            {placementLabel}
-          </span>
           {assessment.allowRetake === false &&
           (assessment.attemptCount ?? 0) > 0 &&
           assessment.status !== "PASSED" ? (
-            <Badge variant="outline" className="h-5 px-1.5 text-[10px]">
+            <Badge variant="outline" className="h-5 px-2 text-[11px]">
               {a.noRetake}
             </Badge>
           ) : null}
+          <span className="text-[11px] font-medium text-muted-foreground">
+            {placementLabel}
+          </span>
         </div>
         <h3 className="text-sm font-semibold leading-snug text-foreground">
           {assessment.title}
         </h3>
       </div>
 
-      {/* Course + Chapter + Open/Due Time */}
       <div className="space-y-1.5 text-xs">
         {assessment.courseTitle ? (
           <p className="flex items-center gap-1.5 font-medium text-foreground/85">
             <BookOpen
               aria-hidden="true"
-              className="size-3.5 shrink-0 text-primary"
+              className="size-3.5 shrink-0 text-muted-foreground"
             />
             <span className="truncate">{assessment.courseTitle}</span>
           </p>
@@ -278,7 +278,7 @@ function AssessmentRow({
             asChild
             size="sm"
             variant={assessment.status === "PASSED" ? "outline" : "default"}
-            className="h-8 w-full rounded-lg text-xs font-semibold shadow-xs"
+            className="h-8 w-full rounded-lg text-xs font-semibold"
           >
             <Link href={`/dashboard/assessments/${assessment.id}`}>
               <span>{a.openCourse}</span>

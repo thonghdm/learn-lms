@@ -7,9 +7,7 @@ import {
   ArrowUpRight,
   Award,
   BookOpen,
-  CheckCircle2,
   Layers,
-  ListOrdered,
   Play,
   RotateCcw,
 } from "lucide-react";
@@ -18,8 +16,8 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { CourseCover } from "@/components/courses/course-cover";
 import { Progress } from "@/components/ui/progress";
+import { SegmentedControl } from "@/components/ui/segmented-control";
 import { useLocale } from "@/lib/i18n/use-locale";
-import { cn } from "@/lib/utils";
 import type {
   LearnerDashboard,
   LearnerDashboardStatus,
@@ -118,9 +116,24 @@ export function CourseHistoryCard({
     setPage(1);
   };
 
+  const kindOptions = [
+    {
+      value: "course" as const,
+      label: d.catalog.coursesTab,
+      count: dashboard.courseHistory.length,
+      icon: <BookOpen aria-hidden="true" className="size-3.5" />,
+    },
+    {
+      value: "program" as const,
+      label: d.catalog.programsTab,
+      count: programs.length,
+      icon: <Layers aria-hidden="true" className="size-3.5" />,
+    },
+  ];
+
   return (
     <div id="course-history" className="scroll-mt-28">
-      <Card className="rounded-2xl shadow-xs">
+      <Card className="rounded-xl shadow-none">
         <CardHeader className="space-y-3.5">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div className="space-y-0.5">
@@ -138,95 +151,24 @@ export function CourseHistoryCard({
             </Link>
           </div>
 
-          {/* Primary Kind Switcher (Khóa học | Lộ trình) + Status Filters */}
           <div className="flex flex-col gap-2.5 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
-            <div className="inline-flex w-fit rounded-xl border bg-muted/40 p-1">
-              <button
-                type="button"
-                aria-pressed={kind === "course"}
-                onClick={() => switchKind("course")}
-                className={cn(
-                  "inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold whitespace-nowrap transition-all",
-                  kind === "course"
-                    ? "bg-primary text-primary-foreground shadow-xs"
-                    : "text-muted-foreground hover:text-foreground",
-                )}
-              >
-                <BookOpen aria-hidden="true" className="size-3.5" />
-                <span>{d.catalog.coursesTab}</span>
-                <span
-                  className={cn(
-                    "rounded-full px-1.5 py-0.5 text-[10px] font-semibold leading-none tabular-nums",
-                    kind === "course"
-                      ? "bg-primary-foreground/20 text-primary-foreground"
-                      : "bg-background text-muted-foreground",
-                  )}
-                >
-                  {dashboard.courseHistory.length}
-                </span>
-              </button>
+            <SegmentedControl
+              options={kindOptions}
+              value={kind}
+              onValueChange={switchKind}
+              ariaLabel={d.courseHistory.title}
+              size="sm"
+              surface="muted"
+            />
 
-              <button
-                type="button"
-                aria-pressed={kind === "program"}
-                onClick={() => switchKind("program")}
-                className={cn(
-                  "inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold whitespace-nowrap transition-all",
-                  kind === "program"
-                    ? "bg-primary text-primary-foreground shadow-xs"
-                    : "text-muted-foreground hover:text-foreground",
-                )}
-              >
-                <Layers aria-hidden="true" className="size-3.5" />
-                <span>{d.catalog.programsTab}</span>
-                <span
-                  className={cn(
-                    "rounded-full px-1.5 py-0.5 text-[10px] font-semibold leading-none tabular-nums",
-                    kind === "program"
-                      ? "bg-primary-foreground/20 text-primary-foreground"
-                      : "bg-background text-muted-foreground",
-                  )}
-                >
-                  {programs.length}
-                </span>
-              </button>
-            </div>
-
-            <div
-              className="flex flex-wrap items-center gap-1.5"
-              role="group"
-              aria-label={d.courseHistory.title}
-            >
-              {filters.map(({ value, label, count }) => {
-                const active = filter === value;
-                return (
-                  <button
-                    key={value}
-                    type="button"
-                    aria-pressed={active}
-                    onClick={() => updateFilter(value)}
-                    className={cn(
-                      "inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-semibold whitespace-nowrap transition-all",
-                      active
-                        ? "border-primary bg-primary text-primary-foreground shadow-xs"
-                        : "border-border/80 bg-card text-muted-foreground hover:border-primary/40 hover:bg-muted hover:text-foreground",
-                    )}
-                  >
-                    <span>{label}</span>
-                    <span
-                      className={cn(
-                        "rounded-full px-1.5 py-0.5 text-[10px] font-semibold leading-none tabular-nums",
-                        active
-                          ? "bg-primary-foreground/20 text-primary-foreground"
-                          : "bg-muted text-muted-foreground",
-                      )}
-                    >
-                      {count}
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
+            <SegmentedControl
+              options={filters}
+              value={filter}
+              onValueChange={updateFilter}
+              ariaLabel={d.courseHistory.title}
+              size="sm"
+              surface="card"
+            />
           </div>
         </CardHeader>
 
@@ -295,7 +237,7 @@ function CourseHistoryRow({
         : { label: d.common.statusNotStarted, variant: "secondary" as const };
 
   return (
-    <article data-learner-row className="flex flex-col gap-3 px-4 py-3.5 transition-colors hover:bg-muted/40 sm:flex-row sm:items-center">
+    <article className="interactive-row flex flex-col gap-3 px-4 py-3.5 sm:flex-row sm:items-center">
       <CourseCover
         src={course.imageUrl}
         title={course.title}
@@ -309,6 +251,7 @@ function CourseHistoryRow({
           </h3>
           <Badge
             variant={statusBadge.variant}
+            dot
             className="shrink-0 font-semibold"
           >
             {statusBadge.label}
@@ -320,7 +263,7 @@ function CourseHistoryRow({
             aria-label={`${course.title} ${d.common.progressLabel(course.progress)}`}
             className="h-2 flex-1"
           />
-          <span className="w-10 shrink-0 text-right text-xs font-bold tabular-nums text-foreground">
+          <span className="w-10 shrink-0 text-right text-xs font-semibold tabular-nums text-foreground">
             {course.progress}%
           </span>
         </div>
@@ -351,7 +294,7 @@ function CourseHistoryRow({
           asChild
           size="sm"
           variant={completed ? "outline" : "default"}
-          className="min-w-28 justify-center rounded-lg font-semibold shadow-xs"
+          className="min-w-28 justify-center rounded-lg font-semibold"
         >
           <Link href={href}>
             {completed ? (
@@ -385,43 +328,64 @@ function ProgramHistoryRow({ program }: { program: LearnerMyProgramItem }) {
         ? { label: d.common.statusInProgress, variant: "info" as const }
         : { label: d.common.statusNotStarted, variant: "secondary" as const };
 
+  const secondaryMeta: string[] = [
+    d.programs.completedCourses(
+      program.completedCourseCount,
+      program.courseCount,
+    ),
+  ];
+  if (program.staged) {
+    secondaryMeta.push(c.stagedBadge);
+  }
+  if (program.completion.requiredTotal > 0) {
+    secondaryMeta.push(
+      c.requiredProgress(
+        program.completion.requiredCompleted,
+        program.completion.requiredTotal,
+      ),
+    );
+  }
+  if (program.completion.electiveRequired > 0) {
+    secondaryMeta.push(
+      c.electiveProgress(
+        program.completion.electiveCompleted,
+        program.completion.electiveRequired,
+      ),
+    );
+  }
+
   return (
-    <article data-learner-row className="flex flex-col gap-3 px-4 py-3.5 transition-colors hover:bg-muted/40 sm:flex-row sm:items-center">
-      {/* Stacked thumbnail to visually distinguish a program */}
+    <article className="interactive-row flex flex-col gap-3 px-4 py-3.5 sm:flex-row sm:items-center">
       <div className="relative shrink-0 pt-1 pr-1">
         <div
           aria-hidden="true"
-          className="absolute top-0 right-0 h-12 w-16 rounded-lg border border-primary/25 bg-accent/80"
+          className="absolute top-0 right-0 h-12 w-16 rounded-lg border border-border bg-muted"
         />
         <CourseCover
           src={program.imageUrl}
           title={program.title}
           alt=""
-          className="relative aspect-[4/3] w-16 rounded-lg border shadow-2xs"
+          kind="program"
+          className="relative aspect-[4/3] w-16 rounded-lg border"
         />
       </div>
 
       <div className="min-w-0 flex-1 space-y-1.5">
         <div className="flex flex-wrap items-center gap-1.5">
-          <span className="inline-flex items-center gap-1 rounded-md border border-primary/25 bg-primary/10 px-2 py-0.5 text-[10px] font-semibold text-primary">
+          <Badge variant="secondary" className="shrink-0">
             <Layers aria-hidden="true" className="size-3" />
             {c.programBadge}
-          </span>
+          </Badge>
           <h3 className="truncate text-sm font-semibold text-foreground">
             {program.title}
           </h3>
           <Badge
             variant={statusBadge.variant}
+            dot
             className="shrink-0 font-semibold"
           >
             {statusBadge.label}
           </Badge>
-          {program.staged ? (
-            <span className="inline-flex items-center gap-1 rounded-md bg-warning-soft px-2 py-0.5 text-[10px] font-semibold text-warning">
-              <ListOrdered aria-hidden="true" className="size-3" />
-              {c.stagedBadge}
-            </span>
-          ) : null}
         </div>
 
         <div className="flex items-center gap-3">
@@ -430,36 +394,14 @@ function ProgramHistoryRow({ program }: { program: LearnerMyProgramItem }) {
             aria-label={`${program.title} ${d.common.progressLabel(program.progress)}`}
             className="h-2 flex-1"
           />
-          <span className="w-10 shrink-0 text-right text-xs font-bold tabular-nums text-primary">
+          <span className="w-10 shrink-0 text-right text-xs font-semibold tabular-nums text-foreground">
             {program.progress}%
           </span>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2 text-xs">
-          <span className="inline-flex items-center rounded-md bg-muted px-2 py-0.5 font-medium text-foreground/80">
-            {d.programs.completedCourses(
-              program.completedCourseCount,
-              program.courseCount,
-            )}
-          </span>
-          {program.completion.requiredTotal > 0 ? (
-            <span className="inline-flex items-center gap-1 rounded-md bg-success-soft/70 px-2 py-0.5 font-medium text-success">
-              <CheckCircle2 aria-hidden="true" className="size-3" />
-              {c.requiredProgress(
-                program.completion.requiredCompleted,
-                program.completion.requiredTotal,
-              )}
-            </span>
-          ) : null}
-          {program.completion.electiveRequired > 0 ? (
-            <span className="inline-flex items-center rounded-md bg-accent px-2 py-0.5 font-medium text-primary">
-              {c.electiveProgress(
-                program.completion.electiveCompleted,
-                program.completion.electiveRequired,
-              )}
-            </span>
-          ) : null}
-        </div>
+        <p className="truncate text-xs text-muted-foreground">
+          {secondaryMeta.join(" · ")}
+        </p>
       </div>
 
       <div className="flex shrink-0 items-center justify-end sm:w-36">
@@ -467,7 +409,7 @@ function ProgramHistoryRow({ program }: { program: LearnerMyProgramItem }) {
           asChild
           size="sm"
           variant={completed ? "outline" : "default"}
-          className="min-w-28 justify-center rounded-lg font-semibold shadow-xs"
+          className="min-w-28 justify-center rounded-lg font-semibold"
         >
           <Link href={`/programs/${program.programId}`}>
             {completed ? (

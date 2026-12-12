@@ -11,7 +11,6 @@ import {
   CalendarClock,
   CheckCircle2,
   Clock3,
-  Sparkles,
   Target,
   type LucideIcon,
 } from "lucide-react";
@@ -110,23 +109,29 @@ export function LearnerDashboardView() {
 
   const focusBannerClass =
     focusType === "OVERDUE"
-      ? "border-destructive/30 bg-gradient-to-r from-destructive-soft/80 via-card to-card"
+      ? "border-destructive/55 bg-card"
       : focusType === "DUE_SOON" || focusType === "RETURNED_HOMEWORK"
-        ? "border-warning/35 bg-gradient-to-r from-warning-soft/80 via-card to-card"
-        : "border-primary/25 bg-gradient-to-r from-accent/85 via-card to-card";
+        ? "border-warning/55 bg-card"
+        : "border-border bg-card";
+
+  const focusDueToneClass =
+    focusType === "OVERDUE"
+      ? "bg-destructive-soft text-destructive"
+      : focusType === "DUE_SOON" || focusType === "RETURNED_HOMEWORK"
+        ? "bg-warning-soft text-warning"
+        : "bg-muted text-muted-foreground";
 
   return (
     <LearningCenterShell unreadNotifications={dashboard.unreadNotifications}>
       <main id="main-content" className="flex-1">
         <div className="container-page space-y-6 py-7 sm:py-8">
-          {/* Executive Greeting + Learner Context */}
           <header className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
             <div className="space-y-1.5">
-              <div className="flex flex-wrap items-center gap-2 text-xs font-semibold uppercase tracking-[0.14em] text-muted-foreground">
+              <div className="flex flex-wrap items-center gap-2 text-xs font-medium text-muted-foreground">
                 <span>{d.eyebrow}</span>
                 <LiveGreetingClock />
               </div>
-              <h1 className="text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
+              <h1 className="text-2xl font-semibold tracking-tight text-foreground sm:text-3xl">
                 {d.greeting(learnerName)}
               </h1>
             </div>
@@ -134,10 +139,10 @@ export function LearnerDashboardView() {
             {orgUnitName || roleNames.length > 0 ? (
               <div className="flex flex-wrap items-center gap-2 text-xs">
                 {orgUnitName ? (
-                  <span className="inline-flex items-center gap-1.5 rounded-lg border bg-card px-2.5 py-1.5 font-medium text-foreground shadow-2xs">
+                  <span className="inline-flex items-center gap-1.5 rounded-lg border bg-card px-2.5 py-1.5 font-medium text-foreground">
                     <Building2
                       aria-hidden="true"
-                      className="size-3.5 text-primary"
+                      className="size-3.5 text-muted-foreground"
                     />
                     <span>{orgUnitName}</span>
                   </span>
@@ -145,11 +150,11 @@ export function LearnerDashboardView() {
                 {roleNames.slice(0, 2).map((role) => (
                   <span
                     key={role}
-                    className="inline-flex items-center gap-1.5 rounded-lg border bg-card px-2.5 py-1.5 font-medium text-muted-foreground shadow-2xs"
+                    className="inline-flex items-center gap-1.5 rounded-lg border bg-card px-2.5 py-1.5 font-medium text-muted-foreground"
                   >
                     <Briefcase
                       aria-hidden="true"
-                      className="size-3.5 text-primary"
+                      className="size-3.5 text-muted-foreground"
                     />
                     <span>{role}</span>
                   </span>
@@ -158,93 +163,92 @@ export function LearnerDashboardView() {
             ) : null}
           </header>
 
-          {/* Main 2-column Bento Workspace */}
           <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(20rem,1fr)]">
-            {/* Left Primary Column */}
             <div className="min-w-0 space-y-6">
-              {/* Today Focus Hero Strip */}
-              <div data-learner-card-hit>
-                <Card
-                  data-learner-card
-                  className={cn(
-                    "overflow-hidden rounded-2xl border shadow-xs",
-                    focusBannerClass,
-                  )}
-                >
-                  <CardContent className="flex flex-col gap-4 p-5 sm:flex-row sm:items-center sm:justify-between">
-                    <div className="min-w-0 flex-1 space-y-2">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.14em] text-primary">
-                          <Sparkles aria-hidden="true" className="size-3.5" />
-                          {d.focus.label}
-                        </span>
-                        <Badge
-                          variant={
-                            focusType === "OVERDUE"
-                              ? "destructive"
-                              : focusType === "ALL_CLEAR"
-                                ? "success"
-                                : "warning"
-                          }
+              <Card
+                className={cn(
+                  "interactive-card overflow-hidden rounded-xl border shadow-none",
+                  focusBannerClass,
+                )}
+              >
+                <CardContent className="flex flex-col gap-4 p-5 sm:flex-row sm:items-center sm:justify-between">
+                  <div className="min-w-0 flex-1 space-y-2">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="text-xs font-semibold text-foreground">
+                        {d.focus.label}
+                      </span>
+                      <Badge
+                        dot
+                        variant={
+                          focusType === "OVERDUE"
+                            ? "destructive"
+                            : focusType === "ALL_CLEAR"
+                              ? "success"
+                              : "warning"
+                        }
+                      >
+                        {focusLabel}
+                      </Badge>
+                      {dashboard.todayFocus.dueAt ? (
+                        <span
+                          className={cn(
+                            "inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[11px] font-medium",
+                            focusDueToneClass,
+                          )}
                         >
-                          {focusLabel}
-                        </Badge>
-                        {dashboard.todayFocus.dueAt ? (
-                          <span className="inline-flex items-center gap-1 rounded-md bg-background/80 px-2 py-0.5 text-[11px] font-medium text-muted-foreground">
-                            <CalendarClock
-                              aria-hidden="true"
-                              className="size-3"
-                            />
-                            {new Intl.DateTimeFormat(intlTag, {
-                              dateStyle: "medium",
-                            }).format(new Date(dashboard.todayFocus.dueAt))}
-                          </span>
-                        ) : null}
-                      </div>
-                      <p className="truncate text-base font-bold text-foreground sm:text-lg">
-                        {focusType === "ALL_CLEAR"
-                          ? d.focus.allClear
-                          : dashboard.todayFocus.title}
-                      </p>
-                      {dashboard.todayFocus.progress !== undefined ? (
-                        <div className="max-w-sm space-y-1">
-                          <div className="flex items-center justify-between text-xs">
-                            <span className="text-muted-foreground">
-                              {d.common.progressLabel(
-                                dashboard.todayFocus.progress,
-                              )}
-                            </span>
-                            <span className="font-semibold tabular-nums text-primary">
-                              {dashboard.todayFocus.progress}%
-                            </span>
-                          </div>
-                          <Progress
-                            value={dashboard.todayFocus.progress}
-                            aria-label={d.common.progressLabel(
+                          <CalendarClock
+                            aria-hidden="true"
+                            className="size-3.5 shrink-0"
+                          />
+                          {new Intl.DateTimeFormat(intlTag, {
+                            dateStyle: "medium",
+                          }).format(new Date(dashboard.todayFocus.dueAt))}
+                        </span>
+                      ) : null}
+                    </div>
+                    <p className="truncate text-base font-semibold text-foreground sm:text-lg">
+                      {focusType === "ALL_CLEAR"
+                        ? d.focus.allClear
+                        : dashboard.todayFocus.title}
+                    </p>
+                    {dashboard.todayFocus.progress !== undefined ? (
+                      <div className="max-w-sm space-y-1">
+                        <div className="flex items-center justify-between text-xs">
+                          <span className="text-muted-foreground">
+                            {d.common.progressLabel(
                               dashboard.todayFocus.progress,
                             )}
-                            className="h-1.5"
-                          />
+                          </span>
+                          <span className="font-semibold tabular-nums text-primary">
+                            {dashboard.todayFocus.progress}%
+                          </span>
                         </div>
-                      ) : (
-                        <p className="text-sm text-muted-foreground">
-                          {d.description}
-                        </p>
-                      )}
-                    </div>
-                    <Button
-                      asChild
-                      size="sm"
-                      className="h-9 shrink-0 rounded-xl px-4 font-semibold shadow-xs"
-                    >
-                      <Link href={dashboard.todayFocus.href}>
-                        {d.focus.open}
-                        <ArrowRight aria-hidden="true" className="size-4" />
-                      </Link>
-                    </Button>
-                  </CardContent>
-                </Card>
-              </div>
+                        <Progress
+                          value={dashboard.todayFocus.progress}
+                          aria-label={d.common.progressLabel(
+                            dashboard.todayFocus.progress,
+                          )}
+                          className="h-1.5"
+                        />
+                      </div>
+                    ) : (
+                      <p className="text-sm text-muted-foreground">
+                        {d.description}
+                      </p>
+                    )}
+                  </div>
+                  <Button
+                    asChild
+                    size="sm"
+                    className="h-9 shrink-0 rounded-lg px-4 font-semibold"
+                  >
+                    <Link href={dashboard.todayFocus.href}>
+                      {d.focus.open}
+                      <ArrowRight aria-hidden="true" className="size-4" />
+                    </Link>
+                  </Button>
+                </CardContent>
+              </Card>
 
               {/* 4 KPI Summary Strip */}
               <section
@@ -312,9 +316,9 @@ export function LearnerDashboardView() {
 }
 
 const KPI_TONES = {
-  primary: "bg-accent text-primary",
-  info: "bg-info-soft text-info",
-  success: "bg-success-soft text-success",
+  primary: "bg-muted text-muted-foreground",
+  info: "bg-muted text-muted-foreground",
+  success: "bg-muted text-muted-foreground",
   destructive: "bg-destructive-soft text-destructive",
   neutral: "bg-muted text-muted-foreground",
 } as const;
@@ -335,10 +339,10 @@ function Kpi({
   hint?: string;
 }) {
   return (
-    <Card className="rounded-2xl shadow-xs">
+    <Card className="rounded-xl shadow-none">
       <CardContent className="flex min-h-[6.75rem] flex-col justify-between gap-2 p-4">
         <div className="flex items-center justify-between gap-2">
-          <p className="truncate text-[11px] font-semibold uppercase tracking-[0.06em] text-muted-foreground">
+          <p className="truncate text-xs font-medium text-muted-foreground">
             {label}
           </p>
           <span
@@ -381,18 +385,18 @@ function DashboardSkeleton() {
         </div>
         <div className="mt-6 grid gap-6 lg:grid-cols-[2fr_1fr]">
           <div className="space-y-6">
-            <Skeleton className="h-28 rounded-2xl" />
+            <Skeleton className="h-28 rounded-xl" />
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
               {Array.from({ length: 4 }).map((_, index) => (
-                <Skeleton key={index} className="h-26 rounded-2xl" />
+                <Skeleton key={index} className="h-26 rounded-xl" />
               ))}
             </div>
-            <Skeleton className="h-64 rounded-2xl" />
-            <Skeleton className="h-80 rounded-2xl" />
+            <Skeleton className="h-64 rounded-xl" />
+            <Skeleton className="h-80 rounded-xl" />
           </div>
           <div className="space-y-6">
-            <Skeleton className="h-56 rounded-2xl" />
-            <Skeleton className="h-72 rounded-2xl" />
+            <Skeleton className="h-56 rounded-xl" />
+            <Skeleton className="h-72 rounded-xl" />
           </div>
         </div>
       </LoadingRegion>

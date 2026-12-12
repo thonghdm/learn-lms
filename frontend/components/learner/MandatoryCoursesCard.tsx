@@ -16,6 +16,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
+import { SegmentedControl } from "@/components/ui/segmented-control";
 import { CourseCover } from "@/components/courses/course-cover";
 import { useLocale } from "@/lib/i18n/use-locale";
 import { cn } from "@/lib/utils";
@@ -59,8 +60,13 @@ export function MandatoryCoursesCard({
       ? dashboard.mandatoryByDue.length > 0
       : dashboard.mandatoryGroups.length > 0;
 
+  const modeOptions = [
+    { value: "group" as const, label: d.mandatory.byGroup },
+    { value: "due" as const, label: d.mandatory.byDue },
+  ];
+
   return (
-    <Card id="mandatory-courses" className="scroll-mt-28">
+    <Card id="mandatory-courses" className="scroll-mt-28 rounded-xl shadow-none">
       <CardHeader className="gap-4 sm:flex-row sm:items-start sm:justify-between">
         <div className="space-y-1">
           <CardTitle>{d.mandatory.title}</CardTitle>
@@ -68,38 +74,15 @@ export function MandatoryCoursesCard({
             {d.mandatory.description}
           </p>
         </div>
-        <div
-          className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-border/80 bg-muted/60 p-1"
-          role="group"
-          aria-label={d.mandatory.title}
-        >
-          <button
-            type="button"
-            aria-pressed={mode === "group"}
-            onClick={() => setModeAndReset("group")}
-            className={cn(
-              "rounded-md px-3 py-1.5 text-xs font-medium whitespace-nowrap transition-all",
-              mode === "group"
-                ? "bg-primary text-primary-foreground shadow-xs"
-                : "text-muted-foreground hover:text-foreground",
-            )}
-          >
-            {d.mandatory.byGroup}
-          </button>
-          <button
-            type="button"
-            aria-pressed={mode === "due"}
-            onClick={() => setModeAndReset("due")}
-            className={cn(
-              "rounded-md px-3 py-1.5 text-xs font-medium whitespace-nowrap transition-all",
-              mode === "due"
-                ? "bg-primary text-primary-foreground shadow-xs"
-                : "text-muted-foreground hover:text-foreground",
-            )}
-          >
-            {d.mandatory.byDue}
-          </button>
-        </div>
+        <SegmentedControl
+          options={modeOptions}
+          value={mode}
+          onValueChange={setModeAndReset}
+          ariaLabel={d.mandatory.title}
+          size="sm"
+          surface="muted"
+          className="shrink-0"
+        />
       </CardHeader>
       <CardContent>
         {!hasCourses ? (
@@ -194,7 +177,7 @@ function MandatoryGroupAccordion({
     >
       <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-4 py-3.5 text-sm font-semibold marker:hidden">
         <div className="flex min-w-0 items-center gap-2.5">
-          <span className="flex size-7 shrink-0 items-center justify-center rounded-lg bg-accent text-accent-foreground">
+          <span className="flex size-7 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground">
             <GroupIcon aria-hidden="true" className="size-4" />
           </span>
           <span className="truncate">{title}</span>
@@ -272,7 +255,7 @@ function MandatoryCourseRow({
         ? { label: d.common.statusInProgress, variant: "info" as const }
         : { label: d.common.statusNotStarted, variant: "secondary" as const };
   return (
-    <div className="grid gap-3 px-4 py-4 sm:grid-cols-[4.5rem_minmax(0,1fr)_auto] sm:items-center">
+    <div className="interactive-row grid gap-3 px-4 py-4 sm:grid-cols-[4.5rem_minmax(0,1fr)_auto] sm:items-center">
       <CourseCover
         src={course.imageUrl}
         title={course.title}
@@ -284,7 +267,7 @@ function MandatoryCourseRow({
           <p className="truncate font-semibold text-foreground">
             {course.title}
           </p>
-          <Badge variant={statusBadge.variant} className="font-semibold">
+          <Badge variant={statusBadge.variant} dot className="font-semibold">
             {statusBadge.label}
           </Badge>
         </div>
@@ -319,7 +302,7 @@ function MandatoryCourseRow({
         asChild
         size="sm"
         variant={course.status === "COMPLETED" ? "outline" : "default"}
-        className="rounded-lg font-semibold shadow-xs"
+        className="rounded-lg font-semibold"
       >
         <Link href={href}>
           {course.status === "COMPLETED" ? (

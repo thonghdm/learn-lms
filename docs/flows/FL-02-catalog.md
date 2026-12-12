@@ -47,27 +47,27 @@ Từ danh mục công khai hoặc trang đăng ký đã đăng nhập, nhập t�
 
 ## Thử bảng màu danh mục
 
-Khách và học viên đã đăng nhập xem nội dung `/courses` theo theme hiện tại. Light dùng đỏ trên nền xám lạnh sáng. Dark dùng đỏ trên nền than, với hồng sáng cho chữ nhấn và focus. Bộ lọc đang chọn, menu sắp xếp, menu số mục mỗi trang, đường dẫn và viền focus dùng màu của danh mục. Nhãn đăng ký dùng chung nền trung tính. Chữ, chấm và viền lấy màu từ trạng thái tương ứng: xanh khi đã đăng ký, vàng khi chờ duyệt, đỏ khi bị từ chối và xám khi chưa đăng ký.
+Khách và học viên đã đăng nhập xem `/courses` và `/courses/[id]` đồng nhất theo Brand v2 qua [LearnerThemeScope](../../frontend/components/layout/LearnerThemeScope.tsx) (`data-brand="v2"`), bao gồm thanh điều hướng, footer, menu ngôn ngữ, menu sắp xếp, phân trang và hộp thoại đánh giá/khảo sát qua portal.
+
+- **Sửa lỗi đã xử lý trong Design System Phase 1:**
+  - *Điều kiện tái hiện trước khi sửa:* `/courses` chỉ gắn theme lên `<main>` khiến thanh điều hướng/footer lệch màu xanh dương cũ; `--primary` `#d42f3d` và `--destructive` Light `#dc2626` trên `--destructive-soft` chưa đạt tương phản 4,5:1; nút có vòng focus kép và vùng chạm bộ lọc chỉ 28px; chi tiết khóa hiển thị hai khối khẳng định cố định ("Bạn sẽ học được gì", "Truy cập trọn đời") không có dữ liệu thật và hộp thoại đánh giá/khảo sát dùng literal màu Tailwind.
+  - *Hành vi đúng sau khi sửa:* Token tập trung trong [globals.css](../../frontend/app/globals.css) (`#b02238` Light / `#ea5f73` Dark, `--destructive` `#c62828` Light / `#f0605d` Dark), các bộ lọc dùng `SegmentedControl` với `ring-accent-foreground/65` và vùng chạm ≥ 44px trên cảm ứng, `Badge dot` hiển thị trạng thái trên nền trung tính, thẻ danh mục chỉ giữ nhấc 2px, đổi viền/bóng và dịch mũi tên 2px, chi tiết khóa bỏ khẳng định cố định không có dữ liệu thật.
 
 ### Chỉnh bảng màu
 
-Sửa [registration-center-theme.module.css](../../frontend/components/learner/registration-center-theme.module.css). Khối đầu là Light, khối có `.dark` là Dark. Danh mục và các menu của danh mục nhận class theme. Chi tiết khóa và dashboard học viên nhận cùng bảng màu qua [LearnerThemeScope](../../frontend/components/layout/LearnerThemeScope.tsx), gồm cả menu ngôn ngữ và hộp thoại qua portal.
+Sửa khối `body:has([data-brand="v2"])` và `.dark body:has([data-brand="v2"])` trong [globals.css](../../frontend/app/globals.css) theo quy chuẩn của [DESIGN.md](../../DESIGN.md). Kiểm tra lại tương phản bằng `node frontend/scripts/verify-design-tokens.mjs`.
 
 | Muốn đổi | Biến màu |
 | --- | --- |
 | Nền trang, thẻ và chữ chính | `--background`, `--card`, `--foreground` |
-| Nút chính và chữ trên nút | `--primary`, `--primary-foreground` |
+| Nút chính và chữ trên nút | `--primary`, `--primary-foreground`, `--primary-hover` |
 | Nền nhấn nhẹ và chữ trên nền nhấn | `--accent`, `--accent-foreground` |
-| Nút phụ và nội dung ít nổi bật | `--secondary`, `--secondary-foreground`, `--muted`, `--muted-foreground` |
+| Nút phụ và nội dung ít nổi bật | `--secondary`, `--secondary-foreground`, `--muted`, `--muted-foreground`, `--surface-hover` |
 | Trạng thái thành công, cảnh báo, lỗi và thông tin | `--success`, `--warning`, `--destructive`, `--info` và các cặp `-soft`, `-foreground` tương ứng |
-| Lớp phủ và chữ trên ảnh bìa | `--catalog-cover-overlay`, `--catalog-cover-foreground` |
-| Nền và biểu tượng bìa trống | `--catalog-cover-placeholder`, `--catalog-cover-icon` |
-| Nền và biểu tượng nút bố cục đang chọn | `--catalog-selected-layout`, `--catalog-selected-layout-foreground` |
+| Lớp phủ, nền và biểu tượng bìa trống | `--cover-overlay`, `--cover-foreground`, `--cover-placeholder`, `--cover-icon` |
 | Viền ô nhập và focus bàn phím | `--input`, `--ring` |
 
-Màu hover được tính từ các biến trên. Khi chỉnh thời gian hay cách hover, dùng [registration-center.module.css](../../frontend/components/learner/registration-center.module.css). Xem lại cả Light và Dark, gồm menu sắp xếp, phân trang và focus.
-
-Khi dùng bảng màu này ở trang tiếp theo, các component chung tiếp tục đọc các biến theo vai trò, chẳng hạn `bg-warning-soft text-warning` cho trạng thái chờ duyệt. Cặp `--warning` và `--warning-foreground` dùng cho nhãn có nền cảnh báo đậm.
+Hành vi hover và focus nằm trực tiếp trong `Button`, `Badge`, `Tabs`, `SegmentedControl`, `CourseCover` và hai lớp `.interactive-card`, `.interactive-row` trong [globals.css](../../frontend/app/globals.css). Xem lại cả Light và Dark, gồm menu sắp xếp, phân trang, hộp thoại đánh giá/khảo sát và focus bàn phím.
 
 ## Checklist QA
 
@@ -81,7 +81,8 @@ Khi dùng bảng màu này ở trang tiếp theo, các component chung tiếp t�
 
 - [ ] Trên `/courses`, rê chuột qua bộ lọc, nút đổi bố cục, phân trang và liên kết. Kiểm tra con trỏ, màu hover, phản hồi khi nhấn, viền và bóng thẻ lưới, nền hàng danh sách và viền focus bằng Tab. Bật giảm chuyển động để kiểm tra nút và hình thẻ không phóng hoặc thu nhỏ.
 
-- [ ] Mở `/courses` ở light và dark mode, thử dạng lưới và danh sách. Kiểm tra bộ lọc đang chọn, menu sắp xếp, phân trang, hover thẻ và viền focus khi dùng Tab. Mở chi tiết một khóa để xác nhận bảng màu thử chỉ áp dụng trong danh mục.
+- [ ] Mở `/courses` ở light và dark mode, thử dạng lưới và danh sách. Kiểm tra bộ lọc đang chọn (`SegmentedControl` với viền trong đạt tương phản), thanh điều hướng, footer, menu sắp xếp, phân trang, hover thẻ (nhấc 2px, đổi viền/bóng, dịch mũi tên; không phóng ảnh/đổi màu tiêu đề) và viền focus một lớp khi dùng Tab.
+- [ ] Mở `/courses/[id]` ở Light và Dark: kiểm tra hộp thoại đánh giá và khảo sát đúng bảng màu (không literal màu), không còn khối khẳng định cố định không có dữ liệu, và hàng bài học bị khóa không phản hồi hover.
 
 - [ ] **B10** — Mở `RegistrationCenterView` trên mạng chậm rồi đổi đầu vào truy vấn hoặc rời màn hình. Trước đây lần đọc được khởi động qua timer 0 ms. Giờ vòng đời đọc khởi động trực tiếp và dọn yêu cầu đang chạy qua AbortSignal. Kiểm tra trong Network rằng yêu cầu cũ bị hủy và phản hồi trễ không cập nhật màn hình mới.
 
