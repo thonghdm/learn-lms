@@ -95,7 +95,7 @@ export function ProfileAccount({
               ] as const
             ).map(([key, label, autoComplete, type, maxLength]) => (
               <div key={key} className="space-y-2">
-                <Label htmlFor={`profile-${key}`}>{label}</Label>
+                <Label className="font-semibold text-foreground" htmlFor={`profile-${key}`}>{label}</Label>
                 <Input
                   id={`profile-${key}`}
                   type={type}
@@ -123,7 +123,7 @@ export function ProfileAccount({
                 : []),
             ].map(([label, value]) => (
               <div key={label} className="min-w-0 space-y-1">
-                <dt className="text-xs text-muted-foreground">{label}</dt>
+                <dt className="text-xs font-semibold text-foreground">{label}</dt>
                 <dd className="break-all font-medium">{value}</dd>
               </div>
             ))}
@@ -223,7 +223,7 @@ export function ProfileSecurity() {
                   ] as const
                 ).map(([key, label]) => (
                   <div key={key} className="space-y-2">
-                    <Label htmlFor={key}>{label}</Label>
+                    <Label className="font-semibold text-foreground" htmlFor={key}>{label}</Label>
                     <Input
                       id={key}
                       name={key}

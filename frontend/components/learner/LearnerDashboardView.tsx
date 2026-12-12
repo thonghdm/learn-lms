@@ -343,7 +343,7 @@ function Kpi({
     <Card className="rounded-xl shadow-none">
       <CardContent className="flex min-h-[4.75rem] flex-col justify-between gap-1.5 p-3 sm:min-h-[6.75rem] sm:gap-2 sm:p-4">
         <div className="flex items-center justify-between gap-2">
-          <p className="truncate text-xs font-medium text-muted-foreground">
+          <p className="truncate text-xs font-semibold text-foreground">
             {label}
           </p>
           <span

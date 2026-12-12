@@ -56,7 +56,7 @@ export default function PersonalityResultPage() {
     <div className="flex flex-1 flex-col bg-background">
       <MainNav />
 
-      <main className="mx-auto w-full max-w-3xl flex-1 space-y-6 px-4 py-4 sm:px-6 sm:py-8">
+      <main id="main-content" className="mx-auto w-full max-w-3xl flex-1 space-y-6 px-4 py-4 sm:px-6 sm:py-8">
         <div>
           <Button
             asChild
@@ -102,7 +102,7 @@ export default function PersonalityResultPage() {
 
                   <Badge
                     variant="outline"
-                    className="gap-1.5 bg-background/70 px-3 py-1 text-xs tabular-nums text-muted-foreground backdrop-blur-xs"
+                    className="gap-1.5 px-3 py-1 text-xs tabular-nums font-semibold text-foreground/85 md:bg-background/70 md:backdrop-blur-xs max-md:max-w-full max-md:whitespace-normal max-md:px-2"
                   >
                     <Calendar aria-hidden="true" className="size-3.5" />
                     <span>

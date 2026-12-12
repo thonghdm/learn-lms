@@ -158,7 +158,7 @@ export function MyCoursesView() {
                   <SheetHeader><SheetTitle>{c.filtersButton}</SheetTitle></SheetHeader>
                   <div className='min-h-0 space-y-3 overflow-y-auto p-4'>
                     <SegmentedControl wrap size='sm' ariaLabel={d.nav.courses} options={tabs} value={draftFilter} onValueChange={setDraftFilter} />
-                    <p className='text-sm font-medium'>{c.viewMode}</p>
+                    <p className='text-sm font-semibold text-foreground'>{c.viewMode}</p>
                     <SegmentedControl ariaLabel={c.viewMode} options={modes} value={draftMode === 'auto' ? 'list' : draftMode} onValueChange={setDraftMode} />
                   </div>
                   <SheetFooter className='shrink-0 px-4'>

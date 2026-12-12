@@ -448,13 +448,29 @@ Tổng cộng hệ thống có 53 route `page.tsx` dưới `frontend/app/`. Sau 
 
 ---
 
+<a id="responsive-qa"></a>
+
+### Phạm vi và kiểm tra hồi quy cho Phase 3–5
+
+[Phase 2.5](phase-2-5/README.md) đã chốt. Các phase dưới đây là kế hoạch. Mỗi đợt ghi rõ route, thành phần dùng chung, thay đổi được phép trên từng kích thước và hành vi cần giữ trước khi sửa.
+
+| Phạm vi | Dưới 48rem | Từ 48rem |
+| --- | --- | --- |
+| Nhãn đã duyệt | Chữ đậm vừa 600, màu theo [DESIGN.md](../../../DESIGN.md) | Cùng quy tắc, giữ kích thước, độ rộng cột và mật độ hiện có |
+| Tinh chỉnh mobile | Chỉ đổi những dòng, bộ lọc, bảng trượt và thao tác đã nêu trong đợt | Giữ thứ tự, tab, số mục, nút, phím tắt và dữ liệu tải như trước |
+| Đổi token thương hiệu | Kiểm tra sáng và tối trong phạm vi route | Chỉ thay token đã duyệt. Thay bố cục desktop phải có phạm vi riêng |
+
+1. Chụp trước và sau với cùng tài khoản, dữ liệu, locale và theme. Kiểm tra 360, 390, 767, 768, 1024 và 1280px, thêm 320px cho nhãn dài. Đối chiếu vi, zh-TW, en ở sáng và tối. Chỉ chấp nhận sai khác đã ghi trong phạm vi.
+2. Ưu tiên một nguồn trạng thái và một cây nội dung. Dùng max-md cho thay đổi chỉ trên mobile. Nếu cần hai giao diện, dùng chung dữ liệu, kiểm tra khi đổi chiều rộng để tránh gọi API hai lần, mất bản nháp, mất focus hay gửi lặp. Không đặt lại kiểu mặc định của primitive chỉ để sửa một màn hình.
+3. Chạy `pnpm --dir frontend exec playwright test tests/mobile-layout.spec.ts` với frontend đang chạy và thêm ca kiểm tra cho route vừa sửa. Đo độ đậm nhãn, kiểm tra tràn ngang, bàn phím, trạng thái chọn, hủy, lỗi và thử lại. Ghi kết quả theo từng kích thước. Nếu giao diện ngoài phạm vi thay đổi, sửa tại thành phần gây ra trước khi mở rộng sang route khác.
+
 ### Phase 3 — Không gian Đọc bài học, Phòng thi, Chứng chỉ & Tổ chức (7 route)
 
 **Phạm vi route:** `/courses/[id]/lessons/[lessonId]`, `/courses/[id]/certificate`, `/dashboard/assessments/[id]`, `/organizations`, `/organizations/[id]`, `/organizations/[id]/certificates/[certificateId]`, `/organizations/join`.
 
 **Nguyên tắc chế độ Read & Focus (`DESIGN.md §9`):** tuyệt đối **không** dùng `.interactive-card` nhấc `-2px` hay hiệu ứng trang trí gây xao nhãng khi đọc bài và làm bài thi; giữ cột đọc `max-w-prose`; màu đỏ chỉ dành cho cảnh báo hết giờ hoặc vi phạm.
 
-**Dependencies:** Phase 2 hoàn tất.
+**Điều kiện bắt đầu:** Phase 2 và 2.5 đã chốt. Chưa triển khai Phase 3.
 
 **Các task chi tiết:**
 - **T3.1 — Trình phát bài học (`components/courses/player/*` & `Lesson*`):**
@@ -472,15 +488,16 @@ Tổng cộng hệ thống có 53 route `page.tsx` dưới `frontend/app/`. Sau 
 - **T3.5 — Nghiệm thu & Tài liệu Phase 3:** cập nhật `DESIGN.md §2`, `PROJECT_OVERVIEW.md`, `FL-06`, `FL-07`, `FL-08`, `FL-10`, `FL-22`, `FL-26`.
 
 **Acceptance Criteria & Checklist Phase 3:**
+- [ ] Áp dụng [kiểm tra hai kích thước](#responsive-qa). Chuyển từ 767 sang 768px rồi quay lại khi đang học và làm bài. Giữ vị trí đọc, câu trả lời, đồng hồ và trạng thái khóa. Kiểm tra liên kết chứng chỉ theo quyền, không thay điều kiện hoàn thành.
 - 0 literal màu ở `components/courses/player/*` và `assessment/*`; 0 `border-l-[3px]` và eyebrow IN HOA ở trình phát/bài tập.
 - Kiểm chế độ đọc dài và phòng thi không nhấp nháy/không chuyển động thừa; kiểm in/xem chứng chỉ Light/Dark.
 - **Rollback:** gỡ route Phase 3 khỏi allowlist `LearnerThemeScope` hoặc `git revert` từng task.
 
 ---
 
-### Phase 4 — Team Center, Điểm danh & Admin Console (27 route)
+### Phase 4 — Team Center, Điểm danh & Admin Console (28 route)
 
-**Phạm vi route:** `/team-center`, `/attendance/scan`, và toàn bộ 25 route `/admin/*` (`/admin`, `/admin/users`, `/admin/users/[id]`, `/admin/org-units`, `/admin/roles`, `/admin/roles/[id]`, `/admin/tags`, `/admin/media`, `/admin/courses`, `/admin/courses/new`, `/admin/courses/[id]`, `/admin/courses/ai-wizard`, `/admin/lessons`, `/admin/assessments`, `/admin/assessments/import`, `/admin/certificates`, `/admin/announcements`, `/admin/settings`, `/admin/notification-settings`, `/admin/audit-logs`, `/admin/email-logs`, `/admin/personality`, `/admin/personality/assessments`, `/admin/personality/questions`, `/admin/personality/reports`, `/admin/personality/settings`).
+**Phạm vi route:** `/team-center`, `/attendance/scan`, và toàn bộ 26 route `/admin/*` (`/admin`, `/admin/users`, `/admin/users/[id]`, `/admin/org-units`, `/admin/roles`, `/admin/roles/[id]`, `/admin/tags`, `/admin/media`, `/admin/courses`, `/admin/courses/new`, `/admin/courses/[id]`, `/admin/courses/ai-wizard`, `/admin/lessons`, `/admin/assessments`, `/admin/assessments/import`, `/admin/certificates`, `/admin/announcements`, `/admin/settings`, `/admin/notification-settings`, `/admin/audit-logs`, `/admin/email-logs`, `/admin/personality`, `/admin/personality/assessments`, `/admin/personality/questions`, `/admin/personality/reports`, `/admin/personality/settings`).
 
 **Dependencies:** Phase 3 hoàn tất; giữ nguyên quy ước dùng chung nhận diện thương hiệu v2 cho Team Center và Admin với mật độ dữ liệu cao (D-7).
 
@@ -502,9 +519,10 @@ Tổng cộng hệ thống có 53 route `page.tsx` dưới `frontend/app/`. Sau 
   - Tệp: `app/admin/personality/*`, `components/admin/certificates/*`, `settings/*`, `overview/*`, `audit-logs`, `email-logs`.
   - Giữ các mã hex có chủ đích trong `CertificateInspector.tsx` và trình thiết kế mẫu chứng chỉ.
 - **T4.7 — Nghiệm thu & Tài liệu Phase 4:**
-  - Chạy kiểm chứng toàn bộ 27 route Light/Dark, 3 ngôn ngữ, bảng nhiều cột không vỡ layout; cập nhật `DESIGN.md §2`, `PROJECT_OVERVIEW.md` và các file `FL-09`..`FL-25`.
+  - Chạy kiểm chứng toàn bộ 28 route Light/Dark, 3 ngôn ngữ, bảng nhiều cột không vỡ layout; cập nhật `DESIGN.md §2`, `PROJECT_OVERVIEW.md` và các file `FL-09`..`FL-25`.
 
 **Acceptance Criteria & Checklist Phase 4:**
+- [ ] Áp dụng [kiểm tra hai kích thước](#responsive-qa) cho từng nhóm route. Giữ cột, thứ tự, phân trang, bộ lọc, thao tác hàng và quyền theo vai trò trên desktop. Thử hủy bộ lọc mobile, mở bàn phím, đổi chiều khi đang nhập hoặc ký. Đối chiếu số liệu với cùng tài khoản và phạm vi đơn vị.
 - 0 class `admin-console-theme` còn lại; 0 literal màu Tailwind ngoài danh sách ngoại lệ có chủ đích.
 - Toàn bộ bảng quản trị, drawer, modal, bulk action bar và toast hiển thị đúng Light/Dark với tương phản đạt chuẩn.
 - **Rollback:** `git revert` theo từng module (`T4.2`..`T4.6`); nếu cần giữ Admin ở xanh dương tạm thời, hoàn tác `T4.3` không ảnh hưởng Learner.
@@ -527,10 +545,11 @@ Tổng cộng hệ thống có 53 route `page.tsx` dưới `frontend/app/`. Sau 
   - Chỉnh `verify-design-tokens.mjs` kiểm trực tiếp `:root` và `.dark`.
   - Grep toàn repo xác nhận: 0 `data-brand`, 0 `routeTheme`, 0 `admin-console-theme`, 0 literal màu Tailwind ngoài ngoại lệ đã ghi nhận.
 - **T5.4 — Nghiệm thu cuối cùng & Tài liệu:**
-  - Chạy `verify-design-tokens.mjs`, `lint`, `tsc --noEmit`, `build`, kiểm tra ngẫu nhiên trên cả Learner, Team Center, Admin.
+  - Chạy `verify-design-tokens.mjs`, `lint`, `tsc --noEmit`, `build`, đối chiếu ảnh và kiểm tra hành vi theo bảng phạm vi trên Learner, Team Center và Admin.
   - Cập nhật `DESIGN.md §2` (100% route hoàn tất) và `docs/PROJECT_OVERVIEW.md`.
 
 **Acceptance Criteria & Checklist Phase 5:**
+- [ ] Chạy lại [ma trận hồi quy](#responsive-qa) trước và sau khi bỏ allowlist. So sánh màu và độ đậm nhãn trong trang, Dialog, Sheet và menu portal ở cả hai theme. Chỉ gỡ lớp chuyển tiếp khi không còn thay đổi ngoài phạm vi ở các phase trước.
 - Không còn tầng tương thích hay allowlist route nào; `:root` và `.dark` là nguồn token duy nhất toàn web.
 - **Rollback:** `git revert` 2 commit `T5.1`/`T5.2` khôi phục ngay cơ chế allowlist nếu phát hiện màn hình sót chưa kiểm.
 

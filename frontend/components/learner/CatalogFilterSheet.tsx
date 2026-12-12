@@ -76,7 +76,7 @@ export function CatalogFilterSheet<
         <div className="flex-1 space-y-5 overflow-y-auto px-5 py-4">
           {isAuthenticated ? (
             <div className="space-y-2">
-              <p className="text-xs font-medium text-muted-foreground">
+              <p className="text-xs font-semibold text-foreground">
                 {c.filterByEnrollment}
               </p>
               <div
@@ -110,7 +110,7 @@ export function CatalogFilterSheet<
           <div className="space-y-2">
             <label
               htmlFor="mobile-catalog-sort"
-              className="block text-xs font-medium text-muted-foreground"
+              className="block text-xs font-semibold text-foreground"
             >
               {c.sortLabel}
             </label>
@@ -124,7 +124,7 @@ export function CatalogFilterSheet<
           </div>
 
           <div className="space-y-2">
-            <p className="text-xs font-medium text-muted-foreground">
+            <p className="text-xs font-semibold text-foreground">
               {c.viewMode}
             </p>
             <div

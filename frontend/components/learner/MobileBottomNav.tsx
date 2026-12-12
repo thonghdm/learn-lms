@@ -62,10 +62,10 @@ export function MobileBottomNav({
               href={href}
               aria-current={active ? "page" : undefined}
               className={cn(
-                "flex min-h-11 flex-col items-center justify-center gap-0.5 px-1 text-[11px] font-medium leading-tight transition-colors focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-ring focus-visible:-outline-offset-2",
+                "flex min-h-11 flex-col items-center justify-center gap-0.5 px-1 text-[11px] font-semibold leading-tight transition-colors focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-ring focus-visible:-outline-offset-2",
                 active
                   ? "text-primary font-semibold"
-                  : "text-muted-foreground hover:text-foreground",
+                  : "text-foreground/85 hover:text-foreground",
               )}
             >
               <Icon
@@ -82,10 +82,10 @@ export function MobileBottomNav({
           onClick={onOpenMore}
           aria-haspopup="dialog"
           className={cn(
-            "relative flex min-h-11 flex-col items-center justify-center gap-0.5 px-1 text-[11px] font-medium leading-tight transition-colors focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-ring focus-visible:-outline-offset-2",
+            "relative flex min-h-11 flex-col items-center justify-center gap-0.5 px-1 text-[11px] font-semibold leading-tight transition-colors focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-ring focus-visible:-outline-offset-2",
             moreActive
               ? "text-primary font-semibold"
-              : "text-muted-foreground hover:text-foreground",
+              : "text-foreground/85 hover:text-foreground",
           )}
         >
           <span className="relative inline-flex">

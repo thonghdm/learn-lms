@@ -1,3 +1,5 @@
+import { MobileLayout } from "@/components/layout/mobile-layout";
+import { HelpView } from "./mobile-help-content";
 import { MainNav } from '@/components/layout/main-nav';
 import { Button } from '@/components/ui/button';
 import { HelpContent } from './help-content';
@@ -95,6 +97,7 @@ export default function HelpPage() {
   return (
     <div className="flex flex-1 flex-col bg-background">
       <MainNav />
+      <MobileLayout mobile={<HelpView />}>
       <main id="main-content" className="container-page w-full flex-1 max-w-6xl py-6 sm:py-12 md:py-16">
         <header className="mb-8 text-center sm:mb-12">
           <h1 className="mb-4 text-xl font-semibold tracking-tight text-foreground sm:text-3xl md:text-4xl">Help center</h1>
@@ -159,6 +162,7 @@ export default function HelpPage() {
           </Button>
         </section>
       </main>
+      </MobileLayout>
     </div>
   );
 }

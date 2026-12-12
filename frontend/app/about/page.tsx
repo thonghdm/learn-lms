@@ -24,7 +24,7 @@ export default function AboutPage() {
       <MainNav />
       <main id="main-content" className="container-page w-full flex-1 max-w-4xl py-6 sm:py-12 md:py-16">
         {/* Hero Section */}
-        <div className="mb-8 text-center sm:mb-12">
+        <div className="mb-5 text-center sm:mb-12">
           <h1 className="mb-4 text-xl font-semibold tracking-tight text-foreground sm:text-3xl md:text-4xl">
             About Let&apos;s Learn
           </h1>
@@ -54,8 +54,8 @@ export default function AboutPage() {
         </Card>
 
         {/* Values Section */}
-        <div className="mb-12">
-          <h2 className="mb-6 text-center text-lg font-semibold text-foreground sm:text-2xl">
+        <div className="mb-7 sm:mb-12">
+          <h2 className="mb-4 sm:mb-6 text-center text-lg font-semibold text-foreground sm:text-2xl">
             Our Values
           </h2>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
@@ -67,7 +67,7 @@ export default function AboutPage() {
                 </h3>
               </CardHeader>
               <CardContent>
-                <p className="text-muted-foreground">
+                <p className="font-semibold text-foreground/85 max-md:text-sm">
                   We&apos;re committed to making learning accessible to everyone, 
                   breaking down barriers and creating opportunities for all.
                 </p>
@@ -82,7 +82,7 @@ export default function AboutPage() {
                 </h3>
               </CardHeader>
               <CardContent>
-                <p className="text-muted-foreground">
+                <p className="font-semibold text-foreground/85 max-md:text-sm">
                   We maintain the highest standards in course content, 
                   platform design, and user experience.
                 </p>
@@ -97,7 +97,7 @@ export default function AboutPage() {
                 </h3>
               </CardHeader>
               <CardContent>
-                <p className="text-muted-foreground">
+                <p className="font-semibold text-foreground/85 max-md:text-sm">
                   We continuously evolve our platform with cutting-edge 
                   technology to enhance the learning experience.
                 </p>
@@ -112,7 +112,7 @@ export default function AboutPage() {
                 </h3>
               </CardHeader>
               <CardContent>
-                <p className="text-muted-foreground">
+                <p className="font-semibold text-foreground/85 max-md:text-sm">
                   We foster a supportive community where learners and 
                   instructors can connect, collaborate, and grow together.
                 </p>
@@ -130,15 +130,15 @@ export default function AboutPage() {
             <div className="grid grid-cols-1 md:grid-cols-3 gap-6 text-center">
               <div>
                 <div className="mb-2 text-2xl font-bold tabular-nums text-foreground sm:text-3xl">10,000+</div>
-                <p className="text-muted-foreground">Active Learners</p>
+                <p className="font-semibold text-foreground/85 max-md:text-sm">Active Learners</p>
               </div>
               <div>
                 <div className="mb-2 text-2xl font-bold tabular-nums text-foreground sm:text-3xl">500+</div>
-                <p className="text-muted-foreground">Courses Available</p>
+                <p className="font-semibold text-foreground/85 max-md:text-sm">Courses Available</p>
               </div>
               <div>
                 <div className="mb-2 text-2xl font-bold tabular-nums text-foreground sm:text-3xl">50+</div>
-                <p className="text-muted-foreground">Expert Instructors</p>
+                <p className="font-semibold text-foreground/85 max-md:text-sm">Expert Instructors</p>
               </div>
             </div>
           </CardContent>
@@ -225,7 +225,7 @@ export default function AboutPage() {
           <h2 className="mb-4 text-lg font-semibold text-foreground sm:text-2xl">
             Ready to Start Learning?
           </h2>
-          <p className="text-muted-foreground mb-6">
+          <p className="text-muted-foreground mb-4 sm:mb-6">
             Join thousands of learners and start your journey today.
           </p>
           <div className="flex flex-col sm:flex-row gap-4 justify-center">

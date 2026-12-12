@@ -56,7 +56,15 @@ Yêu cầu tải tệp xuất và quyết định duyệt bài có khóa đồng
 
 [`HomeworkSettingsStudio`](../../frontend/components/admin/courses/builder/homework/HomeworkSettingsStudio.tsx) chọn bài để sửa, còn [`useHomeworkAssignmentEditor`](../../frontend/components/admin/courses/builder/homework/useHomeworkAssignmentEditor.ts) giữ khóa lưu, lưu trữ và upload tệp. [`useCourseHomework`](../../frontend/components/courses/homework/useCourseHomework.ts) dùng dữ liệu truyền từ bài học hoặc tự tải với AbortSignal ở chế độ độc lập. [Phần soạn bài](../../frontend/components/courses/homework/HomeworkSubmissionComposer.tsx) hiển thị tiến độ thật, còn [lịch sử nộp](../../frontend/components/courses/homework/HomeworkSubmissionHistory.tsx) hiển thị trạng thái tải tệp và xem trước PDF.
 
+## Phase 2.5 · Bố cục mobile và nhãn dùng chung
+
+Bố cục mobile từng ảnh hưởng cả desktop. Thử các bước dưới đây ở 767px. Tại 768px và 1280px, so sánh bố cục và thao tác với e6a2505. Trên cả hai phiên bản, kiểm tra [nhãn](../../DESIGN.md) đậm vừa, không bị cắt hoặc lẫn với mô tả. Từ 48rem giữ bố cục cũ.
+
+Từ /dashboard/assessments chọn Bài tập. Trên mobile, chạm tên trạng thái để mở bảng lọc và Áp dụng. Chạm hàng để mở chi tiết bài tập, giữ lý do khóa và ghi chú trả bài.
+
 ## Checklist QA
+
+- [ ] Kiểm tra liên kết tab=homework kèm assignmentId, bài chưa mở, bài bị trả lại và xem bài đã nộp. Đóng bộ lọc chưa áp dụng giữ danh sách cũ.
 
 - [ ] **B10** — Mở `CourseHomeworkPanel` ở chế độ độc lập trên mạng chậm rồi đổi khóa học hoặc rời màn hình. Trước đây lần đọc được khởi động qua timer 0 ms. Giờ vòng đời đọc khởi động trực tiếp và dọn yêu cầu đang chạy qua AbortSignal. Kiểm tra trong Network rằng yêu cầu cũ bị hủy và phản hồi trễ không cập nhật màn hình mới.
 

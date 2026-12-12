@@ -37,12 +37,28 @@
 | Hạng mục | Hiện trạng trong code | Mục tiêu |
 | --- | --- | --- |
 | Token màu | Token Brand v2 nằm tập trung trong `frontend/app/globals.css`, kích hoạt qua `body:has([data-brand="v2"])` từ `LearnerThemeScope`. Đã xóa 2 file CSS module thử nghiệm | Nâng lên `:root`/`.dark` ở Phase 5 khi mọi route đã duyệt |
-| Route dùng bảng mới | **Phase 1 & Phase 1.5 hoàn tất:** `/courses`, `/courses/[id]`, `/dashboard` đồng nhất trên `data-brand="v2"` (gồm thanh điều hướng `MainNav` 56px trên mobile + Unified Drawer `Sheet`, `MobileBottomNav` 5 mục + `useVirtualKeyboardOpen`, `CatalogFilterSheet`, `StickyBottomBar` + `CourseEnrollmentActions`, Two-Band Grid `1→7`, `Sheet`/`Dialog` nút đóng 44px cảm ứng, `PaginationBar` compact `< sm`, `SegmentedControl` `w-fit`/`wrap`, hộp thoại đánh giá/khảo sát `90dvh` header/footer cố định) | Mở rộng Phase 2–4 tới 50 route còn lại |
+| Route dùng bảng mới | **Phase 1 & Phase 1.5 hoàn tất:** `/courses`, `/courses/[id]`, `/dashboard` đồng nhất trên `data-brand="v2"` (gồm thanh điều hướng `MainNav` 56px trên mobile + Unified Drawer `Sheet`, `MobileBottomNav` 5 mục + `useVirtualKeyboardOpen`, `CatalogFilterSheet`, `StickyBottomBar` + `CourseEnrollmentActions`, Two-Band Grid `1→7`, `Sheet`/`Dialog` nút đóng 44px cảm ứng, `PaginationBar` compact `< sm`, `SegmentedControl` `w-fit`/`wrap`, hộp thoại đánh giá/khảo sát `90dvh` header/footer cố định) | Phase 2 đã áp dụng token cho 16 route. Phase 2.5 đã chốt phạm vi, QA thiết bị thật chưa kiểm chứng |
 | Hành vi hover, focus, nhấn | Nằm trực tiếp trong primitive (`Button`, `Badge` có `dot`, `Tabs`, `SegmentedControl`, `CourseCover`) và `.interactive-card`/`.interactive-row` trong `globals.css` | Giữ nhất quán toàn hệ thống |
 | Admin | `.admin-console-theme` giữ bảng xanh dương tạm thời đến Phase 4 | Phase 4 thống nhất thương hiệu v2 với mật độ cao |
 | Phông | `Geist` subset `latin` + `vietnamese`, `Geist_Mono` `latin` (`preload: false`), fallback CJK hệ thống | Giữ ổn định toàn hệ thống |
 
 Cập nhật bảng này mỗi khi một phase hoàn tất.
+
+**Cập nhật 12/12/2026.** Phase 2 đã có đủ 16 route trong [LearnerThemeScope](frontend/components/layout/LearnerThemeScope.tsx) theo [phạm vi §10](docs/superpowers/plans/2026-12-12-design-system-foundation.md). Đã triển khai [Phase 2.5](docs/superpowers/plans/phase-2-5/README.md). Phase 3 chưa mở. Không mở rộng phạm vi token.
+
+### 2.1 Phase 2.5 — Nhãn chung, bố cục riêng theo màn hình
+
+**Cả web và mobile** dùng nhãn trường, nhóm, KPI và điều hướng có độ đậm 600 (font-semibold). Dùng text-foreground trên nền thường, giữ màu ngữ nghĩa cho trạng thái được chọn, cảnh báo và lỗi. Mô tả và gợi ý dùng text-muted-foreground. Giữ nguyên cỡ chữ và khoảng cách hiện có. Áp dụng tại thành phần sử dụng, giữ mặc định của primitive cho các màn hình khác.
+
+**Chỉ mobile** áp dụng các thay đổi bố cục và thao tác dưới đây, cùng ngưỡng dưới 48rem với MobileBottomNav. Từ md (768px mặc định), giữ bố cục, bộ lọc và thao tác của e6a2505. So sánh 767px và 768px khi sửa thành phần chung. [Quy tắc kiểm tra Phase 3–5](docs/superpowers/plans/2026-12-12-design-system-foundation.md#responsive-qa).
+
+[Preview học tập](docs/superpowers/plans/phase-2-5/learning.png) · [Preview tài khoản, Inbox và bộ lọc](docs/superpowers/plans/phase-2-5/account.png)
+
+- Tổng quan trả lời “Tôi nên làm gì tiếp?”. Hiển thị KPI, công việc, tối đa ba khóa mới đăng ký và phân bố kỹ năng. Trên mobile, chạm hàng có dấu › để điều hướng. Bỏ nút nền đặc lặp lại ở từng khóa và bài kiểm tra. Giữ nút rõ ràng khi xác nhận, bắt đầu tính giờ, nộp hoặc lưu. Tab chọn dùng chữ foreground và gạch chân primary. Thanh tiến độ mảnh hơn, có số liệu kèm theo.
+- Trung tâm danh sách sở hữu tìm kiếm, bộ lọc và phân trang. Bổ sung cho §8 và §18.5 trên mobile, nhóm chuyển loại có hai lựa chọn ngang bằng, gạch chân mục đang chọn, không khung nền ngoài. Giữ ngữ nghĩa nút chọn khi lọc, dùng Tabs khi đổi panel. Dùng lại primitive theo phạm vi, giữ mặc định nơi khác.
+- Mỗi nhóm dùng một nền card, chia hàng bằng border. Lề màn hình 16px, đệm hàng 12–16px, cách nhóm 16–20px. Không đặt chiều cao tối thiểu chỉ để lấp màn hình. Khoảng cuối khi cuộn hết do shell quản lý một lần, cộng safe area một lần. Giữ vùng chạm và focus theo §18.
+- Inbox dùng chấm primary, tiêu đề đậm và nền pha nhẹ (accent/25 trên card) cho tin mới. Tin đã đọc dùng card và chữ thường. Ghim độc lập với trạng thái đọc. Đặt “Đánh dấu đã đọc” trong menu … riêng. Giữ tên trạng thái cho trình đọc màn hình.
+- Tài khoản nhóm thông tin cá nhân, cài đặt và lối tắt học tập. Hàng chỉ đọc không có mũi tên. Chỉ tải biểu mẫu nặng khi cần nếu vẫn giữ được dữ liệu đang sửa. Không tạo bản sao danh sách khóa học.
 
 ## 3. Kiến trúc ba tầng
 

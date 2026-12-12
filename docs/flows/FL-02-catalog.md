@@ -114,3 +114,7 @@ Hành vi hover và focus nằm trực tiếp trong `Button`, `Badge`, `Tabs`, `S
 - [x] **PASS** · B-008 · Playwright mock upstream 404/500/timeout.
 - [x] **PASS** · B-013 · Jest admin-courses.e2e-spec.ts kiểm lọc, counts và trang cuối. Benchmark HTTP 5.000 khóa xác nhận chỉ tải chi tiết 5 mục với pageSize=5.
 - [x] **PASS** · B-019 · Playwright đối chiếu title hai khóa.
+
+## Phase 2.5 · Nhãn bộ lọc
+
+Trong bảng lọc, nhãn tình trạng đăng ký, sắp xếp và chế độ xem trước đây dùng màu chữ phụ. Các nhãn này dùng chữ đậm vừa và màu nội dung chính. Kiểm tra ở 390px và 767px, thử đổi rồi hủy bộ lọc. Tại 768px và 1280px, thanh lọc cũ vẫn hoạt động và giữ thứ tự. [Tổng quan](../PROJECT_OVERVIEW.md)

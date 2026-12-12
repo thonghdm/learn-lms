@@ -34,7 +34,15 @@ Trang hồ sơ giữ lịch sử khi phân trang, khóa phân trang lúc tải v
 
 Báo cáo giữ dữ liệu khi làm mới và báo lỗi nền qua toast. Nhập Excel hiển thị tiến độ tải và xử lý, còn danh sách phiên bản giữ dữ liệu khi cập nhật. [Trạng thái tải và lỗi dùng chung ở frontend](../PROJECT_OVERVIEW.md#trạng-thái-tải-và-lỗi-dùng-chung-ở-frontend).
 
+## Phase 2.5 · Bố cục mobile và nhãn dùng chung
+
+Bố cục mobile từng ảnh hưởng cả desktop. Thử các bước dưới đây ở 767px. Tại 768px và 1280px, so sánh bố cục và thao tác với e6a2505. Trên cả hai phiên bản, kiểm tra [nhãn](../../DESIGN.md) đậm vừa, không bị cắt hoặc lẫn với mô tả. Từ 48rem giữ bố cục cũ.
+
+Từ /profile chọn Khảo sát tính cách để xem lịch sử, đồng ý chia sẻ hoặc mở bài. Trước đây bảy lựa chọn một hàng bị hẹp trên điện thoại. Khi vùng trả lời dưới 356px, bảy mức chuyển sang hàng dọc có nhãn. Giữ nguyên thứ tự và điểm. Trang kết quả cho phép ngày xuống dòng.
+
 ## Checklist QA
+
+- [ ] Kiểm tra đủ bảy radio, nhãn và focus ở 320, 360 và 768px. Thử chọn bằng phím, lưu lại, nộp và mở lịch sử trong Tài khoản.
 
 - [ ] **B9** — Chuyển focus liên tiếp khi mở báo cáo Personality. Trước đây focus có thể phát yêu cầu liên tiếp. Giờ `usePolling` dùng chu kỳ `null` và cooldown 15 giây. Làm focus nhiều lần trong 15 giây, kiểm tra chỉ có một lần tải lại, giữ dữ liệu khi lỗi và không phát yêu cầu định kỳ.
 

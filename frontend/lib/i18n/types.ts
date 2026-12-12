@@ -862,6 +862,45 @@ export interface Messages {
   offlineCourseAdmin: OfflineCourseAdminMessages;
   attendance: AttendanceMessages;
   teamCenter: TeamCenterMessages;
+  learnerSupport: {
+    cta: string;
+    intro: string;
+    help: string;
+    ways: string;
+    contact: string;
+    support: string;
+    faq: string;
+    topics: string;
+    search: string;
+    results: string;
+    empty: string;
+    retry: string;
+    clear: string;
+    ask: string;
+    compose: string;
+    departmentsTitle: string;
+    department: string;
+    optional: string;
+    none: string;
+    subject: string;
+    message: string;
+    required: string;
+    send: string;
+    unavailable: string;
+    missing: string;
+    draft: string;
+    draftHint: string;
+    invalidName: string;
+    missingEmail: string;
+    invalidEmail: string;
+    invalidSubject: string;
+    invalidMessage: string;
+    subjectHint: string;
+    messageHint: string;
+    faqs: { question: string; answer: string }[];
+    departments: { name: string; description: string }[];
+    topicsList: { title: string; description: string }[];
+  };
   homeLanding: {
     hero: {
       eyebrow: string;
@@ -1191,6 +1230,10 @@ export interface Messages {
     };
   };
   profilePage: {
+    editProfile: string;
+    preferences: string;
+    learning: string;
+    backToAccount: string;
     subtitle: string;
     personalDetails: string;
     contactHint: string;
@@ -3224,6 +3267,10 @@ export interface LearningCenterMessages {
     completedCourses: (completed: number, total: number) => string;
   };
   courseHistory: {
+    noMatches: string;
+    searchTasks: string;
+    newEnrollments: string;
+    shortSearch: string;
     title: string;
     description: string;
     goToPage: string;
@@ -3573,6 +3620,11 @@ export interface LearningCenterMessages {
     removeFilter: (label: string) => string;
   };
   notifications: {
+    recentGroup: string;
+    pinnedGroup: string;
+    shortSearch: string;
+    shortMarkAll: string;
+    markAllScope: string;
     title: string;
     description: string;
     searchPlaceholder: string;

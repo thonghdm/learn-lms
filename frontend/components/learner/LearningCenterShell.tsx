@@ -40,7 +40,7 @@ export function LearningCenterShell({
   ];
 
   return (
-    <div className='flex flex-1 flex-col bg-background pb-[calc(4.5rem+env(safe-area-inset-bottom))] md:pb-0'>
+    <div className='flex flex-1 flex-col bg-background pb-[calc(3.75rem+env(safe-area-inset-bottom))] md:pb-0'>
       <MainNav
         mobileMenuOpen={drawerOpen}
         onMobileMenuOpenChange={(open) => setOpenPath(open ? pathname : null)}
@@ -59,10 +59,10 @@ export function LearningCenterShell({
                 href={href}
                 aria-current={active ? 'page' : undefined}
                 className={cn(
-                  'group relative inline-flex shrink-0 items-center gap-2 rounded-lg px-3.5 py-1.5 text-[13px] font-medium whitespace-nowrap transition-all duration-150 focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-ring focus-visible:-outline-offset-2',
+                  'group relative inline-flex shrink-0 items-center gap-2 rounded-lg px-3.5 py-1.5 text-[13px] font-semibold whitespace-nowrap transition-all duration-150 focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-ring focus-visible:-outline-offset-2',
                   active
                     ? 'bg-accent text-accent-foreground shadow-2xs ring-1 ring-inset ring-accent-foreground/65'
-                    : 'text-muted-foreground hover:bg-surface-hover hover:text-foreground',
+                    : 'text-foreground/85 hover:bg-surface-hover hover:text-foreground',
                 )}
               >
                 <Icon

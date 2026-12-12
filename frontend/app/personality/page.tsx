@@ -184,7 +184,7 @@ export default function PersonalityPage() {
     <div className="flex flex-1 flex-col bg-background">
       <MainNav />
 
-      <main className="mx-auto w-full max-w-3xl flex-1 space-y-6 px-4 py-4 sm:px-6 sm:py-8">
+      <main id="main-content" className="mx-auto w-full max-w-3xl flex-1 space-y-4 sm:space-y-6 px-4 py-4 sm:px-6 sm:py-8">
         <div>
           <Button
             asChild

@@ -461,7 +461,7 @@ export function CertificatesCenterView() {
             <form onSubmit={handleSubmitExternal} className='flex min-h-0 flex-col'>
               <div className='min-h-0 space-y-4 overflow-y-auto p-4'>
             <div className='space-y-1.5'>
-              <Label htmlFor='ext-cert-title'>{cert.fieldTitle}</Label>
+              <Label className="font-semibold text-foreground" htmlFor='ext-cert-title'>{cert.fieldTitle}</Label>
               <Input
                 id='ext-cert-title'
                 disabled={submitting}
@@ -474,7 +474,7 @@ export function CertificatesCenterView() {
             </div>
 
             <div className='space-y-1.5'>
-              <Label htmlFor='ext-cert-issuer'>{cert.fieldIssuer}</Label>
+              <Label className="font-semibold text-foreground" htmlFor='ext-cert-issuer'>{cert.fieldIssuer}</Label>
               <Input
                 id='ext-cert-issuer'
                 disabled={submitting}
@@ -488,7 +488,7 @@ export function CertificatesCenterView() {
 
             <div className='grid grid-cols-1 gap-3 sm:grid-cols-2'>
               <div className='space-y-1.5'>
-                <Label htmlFor='ext-cert-issued'>{cert.fieldIssuedAt}</Label>
+                <Label className="font-semibold text-foreground" htmlFor='ext-cert-issued'>{cert.fieldIssuedAt}</Label>
                 <Input
                   id='ext-cert-issued'
                 disabled={submitting}
@@ -499,7 +499,7 @@ export function CertificatesCenterView() {
                 />
               </div>
               <div className='space-y-1.5'>
-                <Label htmlFor='ext-cert-expires'>{cert.fieldExpiresAt}</Label>
+                <Label className="font-semibold text-foreground" htmlFor='ext-cert-expires'>{cert.fieldExpiresAt}</Label>
                 <Input
                   id='ext-cert-expires'
                 disabled={submitting}
@@ -511,7 +511,7 @@ export function CertificatesCenterView() {
             </div>
 
             <div className='space-y-1.5'>
-              <Label>{cert.fieldFile}</Label>
+              <Label className="font-semibold text-foreground">{cert.fieldFile}</Label>
               <FileDropzone
                 accept='application/pdf,image/jpeg,image/png'
                 maxBytes={MAX_FILE_BYTES}

@@ -40,7 +40,15 @@ Trước đây, cuộn xuống cuối các trang có footer sẽ thấy các c�
 
 Thuộc tính lang của tài liệu đồng bộ sau khi đổi locale ở trình duyệt. [B-018](../BUGS.md#b-018).
 
+## Phase 2.5 · Bố cục mobile và nhãn dùng chung
+
+Bố cục mobile từng ảnh hưởng cả desktop. Thử các bước dưới đây ở 767px. Tại 768px và 1280px, so sánh bố cục và thao tác với e6a2505. Trên cả hai phiên bản, kiểm tra [nhãn](../../DESIGN.md) đậm vừa, không bị cắt hoặc lẫn với mô tả. Từ 48rem giữ bố cục cũ.
+
+Trang /help có tìm kiếm FAQ, danh sách chủ đề và liên kết hỗ trợ. Trang /contact hiển thị kênh email nếu được cấu hình. Nhãn, kiểm tra dữ liệu, trạng thái và nội dung thư soạn sẵn theo vi, zh-TW hoặc en. Không gửi thư tự động. Trang chủ ẩn lời mời đăng ký cuối trang khi đã đăng nhập. Các trang giới thiệu và pháp lý thu khoảng cách mobile, giữ nguyên nội dung pháp lý.
+
 ## Checklist QA
+
+- [ ] Thử ba ngôn ngữ, FAQ không khớp, xóa tìm kiếm và liên kết /help#faq. Kiểm tra thiếu email không tạo mailto. Khi có cấu hình, kiểm tra trường bắt buộc và bản nháp, không gửi thật.
 
 - [ ] **Footer** — Kiểm tra trang chủ, danh mục, đăng nhập và trang quản trị ở cả ba locale. Mỗi trang có một footer với đúng dòng bản quyền căn giữa trên desktop và mobile; trang ngắn (như `/auth/signin`) không xuất hiện thanh cuộn dọc thừa; trang in chứng chỉ ẩn footer khi in.
 - [ ] **Happy path** — Mở FAQ và soạn thư.

@@ -1,3 +1,5 @@
+import { MobileLayout } from "@/components/layout/mobile-layout";
+import { ContactView } from "./contact-view";
 import { MainNav } from '@/components/layout/main-nav';
 import { Card, CardContent, CardHeader, } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -56,6 +58,7 @@ export default function ContactPage() {
   return (
     <div className="flex flex-1 flex-col bg-background">
       <MainNav />
+      <MobileLayout mobile={<ContactView />}>
       <main id="main-content" className="container-page w-full flex-1 max-w-6xl py-6 sm:py-12 md:py-16">
         {/* Header */}
         <div className="mb-8 text-center sm:mb-12">
@@ -190,6 +193,7 @@ export default function ContactPage() {
 
 
       </main>
+      </MobileLayout>
     </div>
   );
 }

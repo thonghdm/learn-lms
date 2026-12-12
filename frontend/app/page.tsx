@@ -1,3 +1,5 @@
+import { MobileLayout } from "@/components/layout/mobile-layout";
+import { MobileCta } from "./mobile-cta";
 import { Button } from '@/components/ui/button';
 import Link from 'next/link';
 import { MainNav } from '@/components/layout/main-nav';
@@ -14,6 +16,7 @@ export default function Home() {
         <FeaturedCourses />
         <GrowthFeatures />
 
+        <MobileLayout mobile={<MobileCta />}>
         <section aria-labelledby="cta-heading" className="bg-background py-10 sm:py-16 md:py-24">
           <div className="container-page">
             <div className="grid gap-6 rounded-xl border bg-card p-5 sm:p-6 md:grid-cols-[1fr_auto] md:items-center md:gap-8 md:p-10">
@@ -36,6 +39,7 @@ export default function Home() {
             </div>
           </div>
         </section>
+        </MobileLayout>
       </main>
     </div>
   );

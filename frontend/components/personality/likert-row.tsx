@@ -37,19 +37,19 @@ export function LikertRow({
         missing && "rounded-xl bg-destructive-soft",
       )}
     >
-      <legend className="mx-auto max-w-xl px-1 text-center text-base font-medium leading-relaxed text-foreground sm:text-lg">
+      <legend className="mx-auto max-w-xl px-1 text-center text-base font-semibold leading-relaxed text-foreground sm:text-lg">
         {statement}
       </legend>
 
-      <div className="mx-auto mt-5 max-w-lg">
-        <div className="grid grid-cols-7 items-center min-[406px]:gap-2">
+      <div className="max-md:@container mx-auto mt-5 max-md:mt-4 max-w-lg">
+        <div className="grid grid-cols-7 items-center gap-2 max-md:@max-[356px]:grid-cols-1">
           {levels.map((level, index) => {
             const selected = value === level;
             const ringColor = level === 0 ? "#6B7280" : colors[index];
             return (
               <label
                 key={level}
-                className="group relative grid min-h-12 min-w-0 cursor-pointer place-items-center"
+                className="group relative grid min-h-12 min-w-0 cursor-pointer place-items-center max-md:flex max-md:min-h-11 max-md:gap-3 max-md:@min-[356px]:justify-center"
               >
                 <input
                   className="peer absolute inset-0 size-full cursor-pointer opacity-0"
@@ -80,6 +80,7 @@ export function LikertRow({
                     />
                   ) : null}
                 </span>
+                <span className="hidden text-sm font-semibold max-md:@max-[356px]:inline">{t.personality.likert[index]}</span>
               </label>
             );
           })}
@@ -87,7 +88,7 @@ export function LikertRow({
 
         <div
           aria-hidden="true"
-          className="mt-2.5 flex items-center justify-between gap-3 text-xs font-medium"
+          className="mt-2.5 flex max-md:@max-[356px]:hidden items-center justify-between gap-3 text-xs font-medium"
         >
           <span className="text-foreground">
             {t.personality.likert[0]}

@@ -1,4 +1,6 @@
 "use client";
+import { MobileLayout } from "@/components/layout/mobile-layout";
+import MobileProfile from "./mobile-profile";
 
 import { useAsyncResource } from "@/hooks/useAsyncResource";
 import { useSession } from "next-auth/react";
@@ -66,6 +68,14 @@ interface Enrollment {
 }
 
 export default function ProfilePage() {
+  return (
+    <MobileLayout mobile={<MobileProfile />}>
+      <DesktopProfile />
+    </MobileLayout>
+  );
+}
+
+function DesktopProfile() {
   const { data: session, status, update } = useSession();
   const { t, intlTag } = useLocale();
   const s = t.profilePage;
@@ -240,19 +250,19 @@ export default function ProfilePage() {
           <Tabs defaultValue="settings" className="space-y-6">
             <TabsList className="grid h-auto min-h-11 w-full grid-cols-3 gap-2 sm:w-fit">
               <TabsTrigger
-                className="h-auto min-h-11 min-w-0 whitespace-normal px-1 text-xs sm:px-3 sm:text-sm"
+                className="h-auto min-h-11 min-w-0 whitespace-normal px-1 text-xs font-semibold sm:px-3 sm:text-sm"
                 value="settings"
               >
                 {s.settings}
               </TabsTrigger>
               <TabsTrigger
-                className="h-auto min-h-11 min-w-0 whitespace-normal px-1 text-xs sm:px-3 sm:text-sm"
+                className="h-auto min-h-11 min-w-0 whitespace-normal px-1 text-xs font-semibold sm:px-3 sm:text-sm"
                 value="overview"
               >
                 {s.overview}
               </TabsTrigger>
               <TabsTrigger
-                className="h-auto min-h-11 min-w-0 whitespace-normal px-1 text-xs sm:px-3 sm:text-sm"
+                className="h-auto min-h-11 min-w-0 whitespace-normal px-1 text-xs font-semibold sm:px-3 sm:text-sm"
                 value="courses"
               >
                 {s.courses}
@@ -549,7 +559,7 @@ function ProfileStat({
 }) {
   return (
     <div className="surface flex flex-col gap-3 p-5">
-      <dt className="flex items-center justify-between gap-2 text-sm font-medium text-muted-foreground">
+      <dt className="flex items-center justify-between gap-2 text-sm font-semibold text-foreground">
         {label}
         <Icon aria-hidden="true" className="size-4" />
       </dt>

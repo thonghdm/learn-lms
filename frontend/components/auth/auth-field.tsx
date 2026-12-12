@@ -32,7 +32,7 @@ export const AuthField = forwardRef<HTMLInputElement, AuthFieldProps>(
       <div className="space-y-2">
         <label
           htmlFor={id}
-          className="flex items-baseline justify-between text-sm font-medium text-foreground"
+          className="flex items-baseline justify-between text-sm font-semibold text-foreground"
         >
           {label}
           {optional ? (

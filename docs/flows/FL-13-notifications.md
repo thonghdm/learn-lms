@@ -48,7 +48,15 @@ Trung tâm thông báo giữ danh sách khi tải lại theo tìm kiếm, bộ l
 
 Nút nhân bản có trạng thái xử lý theo hàng. Hộp soạn thông báo giữ nội dung khi lưu lỗi và chặn đóng trong lúc gửi. [Trạng thái tải và lỗi dùng chung ở frontend](../PROJECT_OVERVIEW.md#trạng-thái-tải-và-lỗi-dùng-chung-ở-frontend).
 
+## Phase 2.5 · Bố cục mobile và nhãn dùng chung
+
+Bố cục mobile từng ảnh hưởng cả desktop. Thử các bước dưới đây ở 767px. Tại 768px và 1280px, so sánh bố cục và thao tác với e6a2505. Trên cả hai phiên bản, kiểm tra [nhãn](../../DESIGN.md) đậm vừa, không bị cắt hoặc lẫn với mô tả. Từ 48rem giữ bố cục cũ.
+
+Trước đây tin đã đọc và chưa đọc có tiêu đề cùng độ đậm. Hộp thư chia nhóm Đã ghim và Gần đây theo từng trang. Tin chưa đọc có chấm, tiêu đề đậm và nền accent nhẹ. Mở tin vẫn đánh dấu đã đọc rồi hiển thị chi tiết hoặc chuyển tới actionUrl. Menu … cho phép đánh dấu riêng. Đọc tất cả bao gồm cả tin ngoài kết quả tìm kiếm và yêu cầu xác nhận khi có từ khóa.
+
 ## Checklist QA
+
+- [ ] Kiểm tra cả bốn tổ hợp ghim và đã đọc. Mở menu không làm thay đổi trạng thái. Đánh dấu tin cuối trên trang Chưa đọc, kiểm tra về trang trước, bộ đếm và cập nhật realtime. Thử hủy xác nhận khi đang tìm.
 
 - [ ] **B1** — Đánh dấu đã đọc khi danh sách đang đồng bộ. Trước đây updater của danh sách cập nhật luôn state của provider. Giờ `NotificationsCenterView` đồng bộ bộ đếm từ dữ liệu trả về trong effect riêng. Đánh dấu theo hàng rồi đánh dấu tất cả và xác nhận huy hiệu khớp số chưa đọc trên máy chủ.
 - [ ] **B7** — Làm mới đối tượng phiên với cùng access token, rồi mô phỏng SSE trả 401 hoặc 403. Trước đây đổi đối tượng phiên làm reconnect và lỗi quyền tiếp tục thử. Giờ `NotificationRealtimeProvider` dùng chuỗi token và dừng vòng reconnect khi gặp hai mã này. Kiểm tra kết nối giữ nguyên khi token giữ nguyên và không mở lại sau lỗi quyền.

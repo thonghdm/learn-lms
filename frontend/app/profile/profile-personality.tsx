@@ -349,7 +349,7 @@ export function ProfilePersonality({ legacy }: { legacy: string | null }) {
             <div className="flex items-center justify-between gap-4 rounded-xl border bg-muted/25 px-3.5 py-3">
               <Label
                 htmlFor="profile-personality-share"
-                className="cursor-pointer text-sm font-medium leading-snug text-foreground"
+                className="cursor-pointer text-sm font-semibold leading-snug text-foreground"
               >
                 {s.share}
               </Label>

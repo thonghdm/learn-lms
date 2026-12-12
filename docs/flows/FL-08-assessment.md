@@ -57,7 +57,15 @@ Trung tâm bài kiểm tra giữ dữ liệu của tab trong lúc tải lại b�
 
 [`useExamSession`](../../frontend/components/learner/assessment/useExamSession.ts) quản lý giờ máy chủ, lưu nháp khi dữ liệu thay đổi, khóa bắt đầu/nộp và hủy yêu cầu tải hoặc xem lại. [`ExamRoomDialogs`](../../frontend/components/learner/assessment/ExamRoomDialogs.tsx) dựng hộp thoại xác nhận và lớp chặn toàn màn hình. [`useAssessmentsCenter`](../../frontend/components/learner/assessments-center/useAssessmentsCenter.ts) giữ dữ liệu danh sách khi tải lại, chỉ tải danh sách của tab đang mở và lấy bộ đếm độc lập. [`HomeworkDetailSheet`](../../frontend/components/learner/assessments-center/HomeworkDetailSheet.tsx) hiển thị bài tập được chọn từ danh sách hoặc URL.
 
+## Phase 2.5 · Bố cục mobile và nhãn dùng chung
+
+Bố cục mobile từng ảnh hưởng cả desktop. Thử các bước dưới đây ở 767px. Tại 768px và 1280px, so sánh bố cục và thao tác với e6a2505. Trên cả hai phiên bản, kiểm tra [nhãn](../../DESIGN.md) đậm vừa, không bị cắt hoặc lẫn với mô tả. Từ 48rem giữ bố cục cũ.
+
+Trước đây hai tầng chọn đẩy danh sách xuống và nút Vào làm bài lặp ở mỗi hàng. Trên màn hình dưới lg chỉ hiển thị bộ chọn loại, tìm kiếm và trạng thái, danh sách trạng thái nằm trong Sheet. Hàng mở được dẫn tới /dashboard/assessments/[id], chưa tạo lượt thi.
+
 ## Checklist QA
+
+- [ ] Kiểm tra mặc định Chưa làm, hủy, đặt lại, áp dụng, xóa lọc rỗng và trang 1. Thử bằng bàn phím và xác nhận bài chưa mở hoặc quá hạn không có liên kết làm bài.
 
 - [ ] **B3** — Mở bài thi có đồng hồ và giữ nguyên đáp án lẫn trang qua nhiều nhịp. Trước đây mỗi nhịp ghi bản nháp vào localStorage. Giờ đồng hồ vẫn chạy nhưng bản nháp chỉ ghi khi dữ liệu thay đổi, với `updatedAt` tính theo giờ có bù lệch máy chủ tại thời điểm ghi. Theo dõi lượt ghi khi để yên và sau khi đổi đáp án.
 - [ ] **B5** — Gõ từ khóa khi mở một tab của trung tâm bài kiểm tra. Trước đây tab ẩn cũng tải theo từ khóa và tab mở từ URL được đặt qua timer. Giờ `useSearchParams` cung cấp đầu vào URL, truy vấn danh sách chỉ áp dụng cho tab đang mở và truy vấn bộ đếm độc lập. Sau lần tải ban đầu, dùng Network kiểm tra chỉ tab mở tải khi đổi từ khóa; mở URL có `assignmentId`, nộp bài và đóng ngăn để kiểm tra mở đúng bài và các bộ đếm cập nhật.
