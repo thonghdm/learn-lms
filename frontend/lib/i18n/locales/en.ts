@@ -1225,6 +1225,8 @@ export const en: Messages = {
     alreadyEnrolled: "You're already enrolled in this course.",
     enrollError:
       "We couldn't enroll you right now. Please try again in a moment.",
+    rejectedTitle: "Enrollment request was rejected",
+    summaryCardTitle: "Course details",
   },
   courseHomework: {
     title: "Course homework",

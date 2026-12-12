@@ -1148,6 +1148,8 @@ export const zhTW: Messages = {
     enrollSuccess: "報名成功！您可以立即開始第一堂課。",
     alreadyEnrolled: "您已經報名過此課程。",
     enrollError: "目前無法報名，請稍後再試。",
+    rejectedTitle: "報名申請已被婉拒",
+    summaryCardTitle: "課程資訊",
   },
   courseHomework: {
     title: "課程作業",

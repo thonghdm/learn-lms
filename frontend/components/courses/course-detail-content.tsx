@@ -21,9 +21,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
-import { ButtonLoading } from "@/components/ui/loading";
-import { ErrorState } from "@/components/ui/error-state";
-import { getLocalizedApiError } from "@/lib/api-error";
+import { StickyBottomBar } from "@/components/ui/sticky-bottom-bar";
 import { EmptyState } from "@/components/ui/empty-state";
 import { SafeRichText } from "@/components/ui/safe-rich-text";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -36,6 +34,7 @@ import {
 } from "@/lib/api";
 import { useLocale } from "@/lib/i18n/use-locale";
 import { CourseCover } from "@/components/courses/course-cover";
+import { CourseEnrollmentActions } from "@/components/courses/CourseEnrollmentActions";
 import { CourseHomeworkPanel } from "@/components/courses/CourseHomeworkPanel";
 import { CourseReviewDialog } from "@/components/courses/CourseReviewDialog";
 import { CourseSurveyDialog } from "@/components/courses/CourseSurveyDialog";
@@ -205,8 +204,11 @@ export default function CourseDetailContent({ course }: { course: Course }) {
       ? configuredMinutes
       : lessons.length * MINUTES_PER_LESSON;
 
+  const showSecondaryActions =
+    isEnrolled && Boolean(reviewState?.eligible || surveyState?.eligible);
+
   return (
-    <div className="container-page py-7 md:py-10">
+    <div className="container-page pt-6 pb-28 md:pt-10 lg:pb-10">
       <Button
         variant="ghost"
         asChild
@@ -428,13 +430,12 @@ export default function CourseDetailContent({ course }: { course: Course }) {
           </Tabs>
         </div>
 
-        {/* Right Sticky Action Card */}
         <aside
           aria-labelledby="enroll-heading"
           className="lg:sticky lg:top-24 lg:self-start"
         >
           <div className="interactive-card overflow-hidden rounded-xl border bg-card">
-            <div className="border-b bg-card px-6 py-5">
+            <div className="border-b bg-card px-5 py-4 sm:px-6 sm:py-5">
               {isEnrolled ? (
                 <Badge variant="success" dot className="mb-2.5">
                   {cd.enrolledBadge}
@@ -444,14 +445,19 @@ export default function CourseDetailContent({ course }: { course: Course }) {
                 id="enroll-heading"
                 className="text-lg font-semibold tracking-tight text-foreground"
               >
-                {isEnrolled ? cd.enrolledTitle : cd.joinTitle}
+                <span className="lg:hidden">
+                  {isEnrolled ? cd.enrolledTitle : cd.summaryCardTitle}
+                </span>
+                <span className="hidden lg:inline">
+                  {isEnrolled ? cd.enrolledTitle : cd.joinTitle}
+                </span>
               </h2>
-              <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
+              <p className="mt-1 hidden text-xs leading-relaxed text-muted-foreground lg:block">
                 {isEnrolled ? cd.enrolledSubtitle : cd.joinSubtitle}
               </p>
             </div>
 
-            <div className="p-6">
+            <div className="p-5 sm:p-6">
               <ul className="space-y-3 text-sm text-foreground">
                 <li className="flex items-center gap-3">
                   <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground">
@@ -471,137 +477,109 @@ export default function CourseDetailContent({ course }: { course: Course }) {
                 ) : null}
               </ul>
 
-              <div className="mt-6 border-t pt-5">
-                {checkingEnrollment ? (
-                  <Skeleton className="h-11 w-full rounded-xl" />
-                ) : Boolean(currentCheck?.error) ? (
-                  <ErrorState
-                    message={getLocalizedApiError(currentCheck?.error, t)}
+              <div
+                className={
+                  showSecondaryActions
+                    ? "mt-6 space-y-2.5 border-t pt-5"
+                    : "mt-6 hidden space-y-2.5 border-t pt-5 lg:block"
+                }
+              >
+                <div className="hidden lg:block">
+                  <CourseEnrollmentActions
+                    variant="card"
+                    courseId={course.id}
+                    checking={checkingEnrollment}
+                    error={currentCheck?.error ?? null}
                     onRetry={() => {
                       setEnrollmentRevision((value) => value + 1);
                     }}
+                    isEnrolled={isEnrolled}
+                    continueLessonId={continueLesson?.id}
+                    enrollmentMode={course.enrollmentMode}
+                    requestStatus={requestStatus}
+                    isAuthenticated={Boolean(session)}
+                    isEnrolling={isEnrolling}
+                    onEnroll={handleEnroll}
                   />
-                ) : isEnrolled ? (
-                  <div className="space-y-2.5">
-                    {continueLesson ? (
-                      <Button
-                        size="lg"
-                        className="h-11 w-full rounded-xl font-semibold"
-                        asChild
-                      >
-                        <Link
-                          href={`/courses/${course.id}/lessons/${continueLesson.id}`}
-                        >
-                          <PlayCircle aria-hidden="true" className="size-4" />
-                          {cd.continueLearning}
-                        </Link>
-                      </Button>
-                    ) : (
-                      <p className="text-center text-sm text-muted-foreground">
-                        {cd.lessonsSoonHint}
-                      </p>
-                    )}
-                    {reviewState?.eligible ? (
-                      <Button
-                        type="button"
-                        size="lg"
-                        variant="outline"
-                        className="h-11 w-full justify-between rounded-xl font-semibold"
-                        onClick={() => setReviewDialogOpen(true)}
-                      >
-                        <span className="inline-flex items-center gap-2">
-                          <Star
-                            aria-hidden="true"
-                            className="size-4 text-warning"
-                            fill={reviewState.review ? "currentColor" : "none"}
-                          />
-                          <span>
-                            {reviewState.review
-                              ? t.courseReview.editReviewBtn
-                              : t.courseReview.rateCourseBtn}
-                          </span>
-                        </span>
-                        {reviewState.review ? (
-                          <Badge variant="secondary" className="text-[11px] font-semibold">
-                            {t.courseReview.ratedBadge(
-                              reviewState.review.rating,
-                            )}
-                          </Badge>
-                        ) : null}
-                      </Button>
-                    ) : null}
-                    {surveyState?.eligible ? (
-                      <Button
-                        type="button"
-                        size="lg"
-                        variant="outline"
-                        className="h-11 w-full justify-between rounded-xl font-semibold"
-                        onClick={() => setSurveyDialogOpen(true)}
-                      >
-                        <span className="inline-flex items-center gap-2">
-                          <ClipboardList aria-hidden="true" className="size-4 text-muted-foreground" />
-                          <span>
-                            {surveyState.response
-                              ? t.courseSurvey.editSurveyBtn
-                              : t.courseSurvey.takeSurveyBtn}
-                          </span>
-                        </span>
-                        <Badge
-                          variant={surveyState.response ? "success" : "secondary"}
-                          dot={Boolean(surveyState.response)}
-                          className="text-[11px] font-semibold"
-                        >
-                          {surveyState.response
-                            ? t.courseSurvey.submittedBadge
-                            : t.courseSurvey.pendingBadge}
-                        </Badge>
-                      </Button>
-                    ) : null}
-                  </div>
-                ) : course.enrollmentMode === "ASSIGNED_ONLY" ? (
-                  <div className="space-y-2 text-center">
-                    <Button
-                      size="lg"
-                      variant="outline"
-                      className="h-11 w-full rounded-xl"
-                      disabled
-                    >
-                      <Lock aria-hidden="true" className="size-4" />
-                      {c.assignedOnlyBadge}
-                    </Button>
-                    <p className="text-xs text-muted-foreground">
-                      {c.assignedOnlyNotice}
-                    </p>
-                  </div>
-                ) : requestStatus === "PENDING" ? (
+                </div>
+                {reviewState?.eligible ? (
                   <Button
+                    type="button"
                     size="lg"
                     variant="outline"
-                    className="h-11 w-full rounded-xl"
-                    disabled
+                    className="h-11 w-full justify-between rounded-xl font-semibold"
+                    onClick={() => setReviewDialogOpen(true)}
                   >
-                    {c.pendingApprovalBadge}
+                    <span className="inline-flex items-center gap-2">
+                      <Star
+                        aria-hidden="true"
+                        className="size-4 text-warning"
+                        fill={reviewState.review ? "currentColor" : "none"}
+                      />
+                      <span>
+                        {reviewState.review
+                          ? t.courseReview.editReviewBtn
+                          : t.courseReview.rateCourseBtn}
+                      </span>
+                    </span>
+                    {reviewState.review ? (
+                      <Badge variant="secondary" className="text-[11px] font-semibold">
+                        {t.courseReview.ratedBadge(reviewState.review.rating)}
+                      </Badge>
+                    ) : null}
                   </Button>
-                ) : (
-                  <ButtonLoading
+                ) : null}
+                {surveyState?.eligible ? (
+                  <Button
+                    type="button"
                     size="lg"
-                    className="h-11 w-full rounded-xl font-semibold"
-                    onClick={handleEnroll}
-                    loading={isEnrolling}
-                    loadingText={c.enrolling}
+                    variant="outline"
+                    className="h-11 w-full justify-between rounded-xl font-semibold"
+                    onClick={() => setSurveyDialogOpen(true)}
                   >
-                    {!session
-                        ? c.signInToEnroll
-                        : course.enrollmentMode === "APPROVAL_REQUIRED"
-                          ? c.requestEnroll
-                          : cd.enrollNow}
-                  </ButtonLoading>
-                )}
+                    <span className="inline-flex items-center gap-2">
+                      <ClipboardList aria-hidden="true" className="size-4 text-muted-foreground" />
+                      <span>
+                        {surveyState.response
+                          ? t.courseSurvey.editSurveyBtn
+                          : t.courseSurvey.takeSurveyBtn}
+                      </span>
+                    </span>
+                    <Badge
+                      variant={surveyState.response ? "success" : "secondary"}
+                      dot={Boolean(surveyState.response)}
+                      className="text-[11px] font-semibold"
+                    >
+                      {surveyState.response
+                        ? t.courseSurvey.submittedBadge
+                        : t.courseSurvey.pendingBadge}
+                    </Badge>
+                  </Button>
+                ) : null}
               </div>
             </div>
           </div>
         </aside>
       </div>
+
+      <StickyBottomBar hidden={reviewDialogOpen || surveyDialogOpen}>
+        <CourseEnrollmentActions
+          variant="sticky"
+          courseId={course.id}
+          checking={checkingEnrollment}
+          error={currentCheck?.error ?? null}
+          onRetry={() => {
+            setEnrollmentRevision((value) => value + 1);
+          }}
+          isEnrolled={isEnrolled}
+          continueLessonId={continueLesson?.id}
+          enrollmentMode={course.enrollmentMode}
+          requestStatus={requestStatus}
+          isAuthenticated={Boolean(session)}
+          isEnrolling={isEnrolling}
+          onEnroll={handleEnroll}
+        />
+      </StickyBottomBar>
 
       {isEnrolled && session ? (
         <>

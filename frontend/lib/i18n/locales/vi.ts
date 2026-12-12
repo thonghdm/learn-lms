@@ -1225,6 +1225,8 @@ export const vi: Messages = {
       "Ghi danh thành công! Bạn có thể bắt đầu bài học đầu tiên ngay bây giờ.",
     alreadyEnrolled: "Bạn đã ghi danh khóa học này rồi.",
     enrollError: "Không thể ghi danh lúc này. Vui lòng thử lại sau.",
+    rejectedTitle: "Yêu cầu ghi danh đã bị từ chối",
+    summaryCardTitle: "Thông tin khóa học",
   },
   courseHomework: {
     title: "Bài tập khóa học",

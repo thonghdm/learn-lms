@@ -1403,6 +1403,8 @@ export interface CourseDetailMessages {
   enrollSuccess: string;
   alreadyEnrolled: string;
   enrollError: string;
+  rejectedTitle: string;
+  summaryCardTitle: string;
 }
 
 export interface CourseHomeworkMessages {

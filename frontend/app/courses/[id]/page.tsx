@@ -45,7 +45,7 @@ export default async function CourseDetailPage({
       <main id="main-content" className="flex-1">
         <CourseDetailContent course={course} />
         {course.deliveryMode === "OFFLINE" ? (
-          <div className="container-page pb-8">
+          <div className="container-page pb-28 lg:pb-8">
             <LearnerOfflineSessions
               courseId={id}
               assessmentLinks={course.assessmentLinks}
