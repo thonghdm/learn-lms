@@ -87,7 +87,7 @@ export function HomeworkTabPanel({
               className={cn(
                 "flex flex-col gap-3 rounded-lg p-3 transition-colors sm:flex-row sm:items-center sm:justify-between sm:px-5",
                 item.status === "RETURNED"
-                  ? "border border-warning/60 bg-warning-soft/30"
+                  ? "border border-warning/50 bg-card"
                   : isScheduled
                     ? "bg-muted/25"
                     : "bg-card",

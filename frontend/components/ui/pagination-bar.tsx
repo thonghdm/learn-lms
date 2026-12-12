@@ -114,7 +114,7 @@ export function PaginationBar({
             <span>{c.perPage}</span>
             <SelectField
               size="sm"
-              className="w-28"
+              className="w-32"
               value={String(resolvedSize)}
               onValueChange={(value) => onPageSizeChange(Number(value))}
               options={sizeSelectOptions}

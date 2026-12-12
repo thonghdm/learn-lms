@@ -157,7 +157,7 @@ export function NotificationsCenterView() {
       return {
         label: n.kindAssessment,
         Icon: ClipboardCheck,
-        tone: "bg-info-soft text-info",
+        tone: "bg-muted text-muted-foreground",
       };
     }
     if (
@@ -168,7 +168,7 @@ export function NotificationsCenterView() {
       return {
         label: n.kindAssignment,
         Icon: BookOpen,
-        tone: "bg-info-soft text-info",
+        tone: "bg-muted text-muted-foreground",
       };
     }
     if (
@@ -179,7 +179,7 @@ export function NotificationsCenterView() {
       return {
         label: n.kindReminder,
         Icon: Clock3,
-        tone: "bg-warning-soft text-warning",
+        tone: "bg-muted text-muted-foreground",
       };
     }
     return {
@@ -277,7 +277,7 @@ export function NotificationsCenterView() {
                 loading && "opacity-60",
               )}
             >
-              <div className="space-y-2 p-2">
+              <div className="divide-y">
                 {items.map((item) => {
                   const isUnread = !item.readAt;
                   const meta = kindMeta(item.kind);
@@ -285,9 +285,9 @@ export function NotificationsCenterView() {
                   return (
                     <div
                       key={item.id}
-                    className={cn(
-                      "interactive-row relative flex flex-col gap-3 rounded-lg border p-3 sm:flex-row sm:items-start sm:justify-between",
-                      isUnread ? "border-info/50 bg-info-soft" : "border-transparent",
+                      className={cn(
+                        "interactive-row relative flex flex-col gap-3 px-4 py-3.5 sm:flex-row sm:items-start sm:justify-between sm:px-5",
+                        isUnread ? "bg-secondary/45" : "bg-card",
                       )}
                     >
                       <div className="flex min-w-0 flex-1 items-start gap-3.5">
@@ -302,7 +302,11 @@ export function NotificationsCenterView() {
                         <div className="min-w-0 flex-1 space-y-1">
                           <div className="flex flex-wrap items-center gap-2">
                           <h2 className="text-sm font-semibold text-foreground">
-                            <button type="button" className="text-left after:absolute after:inset-0" onClick={() => handleOpenDetail(item)}>
+                            <button
+                              type="button"
+                              className="rounded-sm text-left after:absolute after:inset-0 focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:outline-solid focus-visible:after:outline-ring focus-visible:after:-outline-offset-2"
+                              onClick={() => handleOpenDetail(item)}
+                            >
                               {item.subject}
                             </button>
                           </h2>
@@ -322,10 +326,10 @@ export function NotificationsCenterView() {
                               </Badge>
                             )}
                             {item.pinned ? (
-                              <span className="inline-flex items-center gap-1 rounded-md bg-warning-soft px-2 py-0.5 text-[11px] font-semibold text-warning">
-                                <Pin aria-hidden="true" className="size-3" />
+                              <Badge variant="warning">
+                                <Pin aria-hidden="true" />
                                 {n.pinnedLabel}
-                              </span>
+                              </Badge>
                             ) : null}
                             <span className="text-[11px] font-medium text-muted-foreground">
                               {meta.label}
@@ -366,7 +370,7 @@ export function NotificationsCenterView() {
                               e.stopPropagation();
                               void handleMarkRead(item.id);
                             }}
-                            className="relative h-8 gap-1 text-xs"
+                            className="relative z-10 gap-1 text-xs"
                           >
                             <Check aria-hidden="true" className="size-3.5" />
                             <span>{n.markRead}</span>
