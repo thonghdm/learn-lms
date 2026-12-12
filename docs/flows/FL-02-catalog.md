@@ -77,6 +77,8 @@ Hành vi hover và focus nằm trực tiếp trong `Button`, `Badge`, `Tabs`, `S
 
 ## Checklist QA
 
+- [ ] Ở 320–430 px, mở danh mục có khóa thiếu ảnh và tiêu đề dài. Kiểm tra bìa danh sách gọn, các bộ lọc loại chia đều và sheet vẫn mở được. Mở chi tiết khóa, kiểm tra khối thông tin hai cột, tab và thanh hành động dưới màn hình.
+
 - [ ] Trên chi tiết khóa, thử tab chưa chọn, nút ghi danh hoặc tiếp tục học, hàng bài có liên kết và menu ngôn ngữ. Kiểm tra trạng thái hover, focus bằng Tab và thẻ hành động khi bật hoặc tắt giảm chuyển động.
 
 - [ ] Mở khóa và lộ trình có hoặc thiếu ảnh bìa ở Light và Dark. Kiểm tra bìa trống, biểu tượng đang chọn khi chuyển giữa danh sách và lưới, viền và bóng khi rê qua thẻ, và thẻ chỉ dịch lên 2 px khi cho phép chuyển động.

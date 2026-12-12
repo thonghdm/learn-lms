@@ -58,6 +58,8 @@ Dashboard báo lỗi nếu không tải được danh sách lộ trình. Hồ s�
 
 ## Checklist QA
 
+- [ ] Ở 320–430 px, mở dashboard có khóa bắt buộc, bài kiểm tra và lịch sử. Kiểm tra nút của mục trọng tâm, khóa bắt buộc và bài kiểm tra có cùng chiều rộng vùng nội dung. Kiểm tra lọc lịch sử xếp hai cột, đọc được nhãn dài và chạm từng nút.
+
 - [ ] Rê qua `SegmentedControl` lịch sử, chế độ nhóm của khóa bắt buộc, hàng khóa đã học và thẻ công việc hôm nay. Kiểm tra mục đang chọn (`accent` + viền trong `ring-accent-foreground/65`), `aria-label` riêng cho từng nhóm lọc, chiều cao tối thiểu 36px của nút hành động/bộ lọc trên desktop, vòng focus `outline-solid` khi nhấn Tab qua nút và liên kết, dòng tiến độ bắt buộc/tự chọn của lộ trình xuống dòng đầy đủ trên màn hình 360px, và giảm chuyển động tắt dịch chuyển nhưng giữ phản hồi màu.
 - [ ] Kiểm tra Dark mode ở KPI quá hạn và nhãn quá hạn (`destructive` trên `destructive-soft`) đạt tương phản ≥ 4,5:1, huy hiệu đếm bài tập không có chấm, và bìa trống đồng bộ với `/courses`.
 

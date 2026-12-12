@@ -46,8 +46,8 @@ export function LearnerAssessmentsCard({
 
   return (
     <Card id="assessments" className="scroll-mt-28 rounded-xl shadow-none">
-      <CardHeader className="space-y-1.5 pb-3">
-        <div className="flex items-center justify-between gap-2">
+      <CardHeader className="space-y-1.5 pb-3 max-sm:px-4 max-sm:pt-4">
+        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
           <CardTitle className="flex items-center gap-2 text-base font-semibold">
             <span className="flex size-7 items-center justify-center rounded-lg bg-muted text-muted-foreground">
               <ClipboardCheck aria-hidden="true" className="size-4" />
@@ -77,7 +77,7 @@ export function LearnerAssessmentsCard({
         ) : null}
       </CardHeader>
 
-      <CardContent>
+      <CardContent className="max-sm:px-4 max-sm:pb-4">
         {assessments.length === 0 ? (
           <p className="rounded-xl border border-dashed px-4 py-8 text-center text-sm text-muted-foreground">
             {d.assessments.empty}
@@ -258,13 +258,13 @@ function AssessmentRow({
         </div>
       </div>
 
-      <div className="flex justify-end pt-0.5 lg:block">
+      <div className="flex pt-1 sm:justify-end lg:block">
         {locked ? (
           <Button
             type="button"
             variant="outline"
             disabled
-            className="rounded-lg text-xs lg:w-full"
+            className="w-full rounded-lg text-xs sm:w-auto lg:w-full"
           >
             <Lock aria-hidden="true" className="size-3.5" />
             <span>{isScheduled ? a.lockedScheduled : a.lockedOverdue}</span>
@@ -273,7 +273,7 @@ function AssessmentRow({
           <Button
             asChild
             variant={assessment.status === "PASSED" ? "outline" : "default"}
-            className="rounded-lg text-xs font-semibold lg:w-full"
+            className="w-full justify-between rounded-lg text-xs font-semibold sm:w-auto sm:justify-center lg:w-full"
           >
             <Link href={`/dashboard/assessments/${assessment.id}`}>
               <span>{a.openCourse}</span>

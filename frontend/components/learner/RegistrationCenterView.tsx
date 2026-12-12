@@ -337,7 +337,7 @@ export function RegistrationCenterView() {
                   title={item.title}
                   alt=''
                   kind={item.kind}
-                  className='aspect-[4/3] w-24 shrink-0 rounded-lg sm:aspect-[16/10] sm:w-20'
+                  className='aspect-[4/3] w-20 shrink-0 rounded-lg sm:aspect-[16/10]'
                   fallbackClassName='min-h-0 [&_svg]:size-6'
                 />
                 <div className='min-w-0 flex-1 space-y-1'>
@@ -451,7 +451,7 @@ export function RegistrationCenterView() {
               ariaLabel={c.filterByType}
               size='sm'
               surface='muted'
-              className='self-start'
+              className='self-start max-md:w-full max-md:[&>button]:flex-1'
             />
 
             {sessionStatus === 'authenticated' ? (

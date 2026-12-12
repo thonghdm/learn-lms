@@ -208,11 +208,11 @@ export default function CourseDetailContent({ course }: { course: Course }) {
     isEnrolled && Boolean(reviewState?.eligible || surveyState?.eligible);
 
   return (
-    <div className="container-page pt-6 pb-28 md:pt-10 lg:pb-10">
+    <div className="container-page pt-3 pb-28 sm:pt-6 md:pt-10 lg:pb-10">
       <Button
         variant="ghost"
         asChild
-        className="-ml-2 mb-5 text-muted-foreground hover:text-foreground"
+        className="-ml-2 mb-3 text-muted-foreground hover:text-foreground sm:mb-5"
       >
         <Link href={session ? "/dashboard/courses" : "/courses"}>
           <ArrowLeft aria-hidden="true" className="size-4" />
@@ -220,8 +220,8 @@ export default function CourseDetailContent({ course }: { course: Course }) {
         </Link>
       </Button>
 
-      <div className="grid gap-7 lg:grid-cols-[minmax(0,2fr)_minmax(19rem,1fr)] lg:gap-10">
-        <div className="min-w-0 space-y-6">
+      <div className="grid gap-4 sm:gap-7 lg:grid-cols-[minmax(0,2fr)_minmax(19rem,1fr)] lg:gap-10">
+        <div className="min-w-0 space-y-4 sm:space-y-6">
           <div className="overflow-hidden rounded-xl border bg-card">
             <div className="relative">
               <CourseCover
@@ -238,18 +238,18 @@ export default function CourseDetailContent({ course }: { course: Course }) {
               ) : null}
             </div>
 
-            <div className="space-y-4 p-5 sm:p-6">
+            <div className="space-y-3 p-4 sm:space-y-4 sm:p-6">
               <h1 className="text-2xl font-semibold tracking-tight text-foreground sm:text-3xl">
                 {course.title}
               </h1>
 
-              <div className="flex flex-wrap items-center gap-2 text-xs">
+              <div className="grid grid-cols-2 gap-2 text-xs sm:flex sm:flex-wrap sm:items-center">
                 <span className="inline-flex items-center gap-1.5 rounded-lg border bg-muted/40 px-2.5 py-1.5 font-medium text-foreground">
-                  <User aria-hidden="true" className="size-3.5 text-muted-foreground" />
-                  <span className="text-muted-foreground">
-                    {cd.byInstructor}:
+                  <User aria-hidden="true" className="size-3.5 shrink-0 text-muted-foreground" />
+                  <span className="min-w-0 [overflow-wrap:anywhere]">
+                    <span className="text-muted-foreground">{cd.byInstructor}: </span>
+                    {course.author.username}
                   </span>
-                  <span>{course.author.username}</span>
                 </span>
                 <span className="inline-flex items-center gap-1.5 rounded-lg border bg-muted/40 px-2.5 py-1.5 font-medium text-foreground">
                   <Users aria-hidden="true" className="size-3.5 text-muted-foreground" />
@@ -274,13 +274,13 @@ export default function CourseDetailContent({ course }: { course: Course }) {
             <TabsList className="min-h-11 h-auto w-full items-stretch rounded-xl border border-border p-1 sm:w-fit">
               <TabsTrigger
                 value="overview"
-                className="rounded-lg px-5 text-sm font-medium"
+                className="min-w-0 rounded-lg px-2 text-sm font-medium sm:px-5"
               >
                 {cd.tabOverview}
               </TabsTrigger>
               <TabsTrigger
                 value="curriculum"
-                className="gap-2 rounded-lg px-5 text-sm font-medium"
+                className="min-w-0 gap-1.5 rounded-lg px-2 text-sm font-medium sm:gap-2 sm:px-5"
               >
                 <span>{cd.tabCurriculum}</span>
                 <Badge

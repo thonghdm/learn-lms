@@ -134,7 +134,7 @@ export function CourseHistoryCard({
   return (
     <div id="course-history" className="scroll-mt-28">
       <Card className="rounded-xl shadow-none">
-        <CardHeader className="space-y-3.5">
+        <CardHeader className="space-y-3 max-sm:p-4 max-sm:pb-3 sm:space-y-3.5">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div className="space-y-0.5">
               <CardTitle>{d.courseHistory.title}</CardTitle>
@@ -159,7 +159,7 @@ export function CourseHistoryCard({
               ariaLabel={d.courseHistory.filterByKind}
               size="sm"
               surface="muted"
-              className="self-start"
+              className="self-start max-sm:w-full max-sm:[&>button]:flex-1"
             />
 
             <SegmentedControl
@@ -170,11 +170,12 @@ export function CourseHistoryCard({
               size="sm"
               surface="card"
               wrap
+              className="max-sm:grid max-sm:grid-cols-2 max-sm:[&>button]:min-w-0 max-sm:[&>button]:whitespace-normal"
             />
           </div>
         </CardHeader>
 
-        <CardContent>
+        <CardContent className="max-sm:px-4 max-sm:pb-4">
           {kind === "course" ? (
             pagedCourses.length === 0 ? (
               <div className="rounded-xl border border-dashed px-6 py-10 text-center text-sm text-muted-foreground">
@@ -279,7 +280,7 @@ function CourseHistoryRow({
           </p>
         </div>
       </div>
-      <div className="flex shrink-0 items-center justify-between gap-2 sm:w-36 sm:justify-end sm:gap-1.5">
+      <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 sm:w-36 sm:flex-nowrap sm:justify-end sm:gap-1.5">
         <p className="text-xs text-muted-foreground sm:hidden">
           {d.courseHistory.lessons(
             course.completedLessonCount,

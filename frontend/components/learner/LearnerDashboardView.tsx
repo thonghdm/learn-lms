@@ -250,7 +250,7 @@ export function LearnerDashboardView() {
                         </span>
                       ) : null}
                     </div>
-                    <p className="truncate text-base font-semibold text-foreground sm:text-lg">
+                    <p className="line-clamp-2 text-base font-semibold text-foreground sm:truncate sm:text-lg">
                       {focusType === "ALL_CLEAR"
                         ? d.focus.allClear
                         : dashboard.todayFocus.title}
@@ -283,7 +283,7 @@ export function LearnerDashboardView() {
                   </div>
                   <Button
                     asChild
-                    className="shrink-0 self-start rounded-lg font-semibold sm:self-auto"
+                    className="w-full shrink-0 justify-between rounded-lg font-semibold sm:w-auto sm:justify-center"
                   >
                     <Link href={dashboard.todayFocus.href}>
                       {d.focus.open}

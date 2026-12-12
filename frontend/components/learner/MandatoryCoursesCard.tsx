@@ -67,7 +67,7 @@ export function MandatoryCoursesCard({
 
   return (
     <Card id="mandatory-courses" className="scroll-mt-28 rounded-xl shadow-none">
-      <CardHeader className="gap-4 sm:flex-row sm:items-start sm:justify-between">
+      <CardHeader className="gap-3 max-sm:p-4 max-sm:pb-3 sm:flex-row sm:items-start sm:justify-between sm:gap-4">
         <div className="space-y-1">
           <CardTitle>{d.mandatory.title}</CardTitle>
           <p className="text-sm leading-6 text-muted-foreground">
@@ -81,10 +81,10 @@ export function MandatoryCoursesCard({
           ariaLabel={d.mandatory.viewMode}
           size="sm"
           surface="muted"
-          className="shrink-0 self-start"
+          className="shrink-0 self-start max-sm:w-full max-sm:[&>button]:flex-1"
         />
       </CardHeader>
-      <CardContent>
+      <CardContent className="max-sm:px-4 max-sm:pb-4">
         {!hasCourses ? (
           <EmptyMandatory />
         ) : mode === "group" ? (
@@ -175,7 +175,7 @@ function MandatoryGroupAccordion({
       open={defaultOpen}
       className="group rounded-xl border bg-background/40"
     >
-      <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-4 py-3.5 text-sm font-semibold marker:hidden">
+      <summary className="flex cursor-pointer list-none items-center justify-between gap-2 px-3 py-3 text-sm font-semibold marker:hidden sm:gap-3 sm:px-4 sm:py-3.5">
         <div className="flex min-w-0 items-center gap-2.5">
           <span className="flex size-7 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground">
             <GroupIcon aria-hidden="true" className="size-4" />
@@ -301,11 +301,11 @@ function MandatoryCourseRow({
           />
         </div>
       </div>
-      <div className="flex justify-end sm:block">
+      <div className="flex sm:block">
         <Button
           asChild
           variant={course.status === "COMPLETED" ? "outline" : "default"}
-          className="rounded-lg font-semibold"
+          className="w-full justify-between rounded-lg font-semibold sm:w-auto sm:justify-center"
         >
           <Link href={href}>
             {course.status === "COMPLETED" ? (
