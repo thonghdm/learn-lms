@@ -3027,6 +3027,12 @@ export interface LearningUiMessages {
   getStarted: string;
   openMenu: string;
   closeMenu: string;
+  menuDrawerTitle: string;
+  themeLabel: string;
+  themeSystem: string;
+  themeLight: string;
+  themeDark: string;
+  more: string;
   welcome: string;
   signInDescription: string;
   noAccount: string;
@@ -3158,6 +3164,12 @@ export interface LearningCenterMessages {
     registration: string;
     notifications: string;
     aria: string;
+    shortDashboard: string;
+    shortCourses: string;
+    shortAssessments: string;
+    shortRegistration: string;
+    shortMore: string;
+    mobileNavAria: string;
   };
   eyebrow: string;
   title: string;
