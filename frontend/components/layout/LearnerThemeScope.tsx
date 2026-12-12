@@ -3,12 +3,30 @@
 import type { ReactNode } from 'react';
 import { usePathname } from 'next/navigation';
 
+const learnerRoutes = new Set([
+  '/',
+  '/courses',
+  '/dashboard',
+  '/dashboard/courses',
+  '/dashboard/assessments',
+  '/dashboard/certificates',
+  '/dashboard/notifications',
+  '/profile',
+  '/auth/signin',
+  '/auth/signup',
+  '/personality',
+  '/about',
+  '/contact',
+  '/help',
+  '/privacy',
+  '/terms',
+]);
+
 export function LearnerThemeScope({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const useLearnerTheme =
-    pathname === '/courses' ||
-    pathname === '/dashboard' ||
-    /^\/courses\/[^/]+$/.test(pathname);
+    learnerRoutes.has(pathname) ||
+    /^\/(courses|programs|personality\/results)\/[^/]+$/.test(pathname);
 
   return (
     <div

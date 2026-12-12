@@ -620,3 +620,16 @@ body:has([data-brand="v2"]) {
     );
   }
 }
+
+@layer base {
+  body:has([data-brand="v2"]) {
+    overflow-wrap: anywhere;
+  }
+
+  @media (pointer: coarse) {
+    body:has([data-brand="v2"]) :where(button, [role="button"], [role="menuitem"], [role="option"], input:not([type="hidden"]), select) {
+      min-inline-size: 44px;
+      min-block-size: 44px;
+    }
+  }
+}

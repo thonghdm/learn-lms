@@ -51,7 +51,7 @@ export function MobileBottomNav({
   return (
     <nav
       aria-label={d.mobileNavAria}
-      className="fixed inset-x-0 bottom-0 z-40 border-t bg-card/95 pb-[env(safe-area-inset-bottom)] shadow-md backdrop-blur-md md:hidden"
+      className="[body:has([role=dialog][data-state=open])_&]:hidden fixed inset-x-0 bottom-0 z-40 border-t bg-card/95 pb-[env(safe-area-inset-bottom)] shadow-md backdrop-blur-md md:hidden"
     >
       <div className="grid h-[3.75rem] grid-cols-5 items-stretch">
         {items.map(({ href, label, icon: Icon }) => {

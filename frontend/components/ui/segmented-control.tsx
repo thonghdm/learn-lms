@@ -41,11 +41,11 @@ export function SegmentedControl<T extends string>({
       role="group"
       aria-label={ariaLabel}
       className={cn(
-        "rounded-lg border border-border p-[3px]",
+        "rounded-lg border border-border p-[3px] [@media(pointer:coarse)]:gap-2",
         wrap
           ? cn(
-              "inline-flex h-auto w-full flex-wrap items-center gap-1 sm:w-fit sm:flex-nowrap",
-              size === "sm" ? "sm:h-9 sm:gap-0.5" : "sm:h-10 sm:gap-1",
+              "inline-flex h-auto w-full flex-wrap items-center max-w-full gap-1 sm:w-fit",
+              size === "sm" ? "sm:gap-0.5" : "sm:gap-1",
             )
           : cn(
               "no-scrollbar inline-flex w-fit max-w-full items-center overflow-x-auto [@media(pointer:coarse)]:h-auto",
@@ -59,7 +59,7 @@ export function SegmentedControl<T extends string>({
         const active = value === option.value;
         const itemDisabled = disabled || option.disabled;
         const heightClass = wrap
-          ? "min-h-8 sm:h-full [@media(pointer:coarse)]:min-h-11"
+          ? "min-h-8 [@media(pointer:coarse)]:min-h-11"
           : "h-full [@media(pointer:coarse)]:min-h-11";
         return (
           <button

@@ -21,7 +21,7 @@ export function StickyBottomBar({
     <div
       data-slot="sticky-bottom-bar"
       className={cn(
-        "fixed inset-x-0 bottom-0 z-40 border-t bg-card/95 px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] shadow-md backdrop-blur-md lg:hidden",
+        "[body:has([role=dialog][data-state=open])_&]:hidden fixed inset-x-0 bottom-0 z-40 border-t bg-card/95 px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] shadow-md backdrop-blur-md lg:hidden",
         className,
       )}
     >
