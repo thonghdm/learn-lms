@@ -43,11 +43,11 @@ export function HomeworkItem(props: Parameters<typeof useHomeworkItem>[0]) {
     <Card
       id={`homework-assignment-${assignment.id}`}
       className={cn(
-        "scroll-mt-24 overflow-hidden rounded-2xl border-l-[3.5px] shadow-xs transition-shadow hover:shadow-sm",
+        "scroll-mt-24 overflow-hidden rounded-xl",
         statusDisplay.accent,
       )}
     >
-      <div className="flex flex-col gap-3 p-5 sm:flex-row sm:items-start sm:justify-between">
+      <div className="flex flex-col gap-3 p-3 sm:p-5 sm:flex-row sm:items-start sm:justify-between">
         <div className="flex min-w-0 items-start gap-3.5">
           <span
             className={cn(
@@ -78,7 +78,7 @@ export function HomeworkItem(props: Parameters<typeof useHomeworkItem>[0]) {
 
             <div className="flex flex-wrap items-center gap-2 text-xs">
               <span className="inline-flex items-center gap-1.5 rounded-md bg-muted/70 px-2 py-0.5 font-medium text-foreground/80">
-                <Layers aria-hidden="true" className="size-3.5 text-primary" />
+                <Layers aria-hidden="true" className="size-3.5 text-muted-foreground" />
                 <span>
                   {assignment.session
                     ? t.offlineCourseAdmin.sessionLabel(
@@ -136,19 +136,19 @@ export function HomeworkItem(props: Parameters<typeof useHomeworkItem>[0]) {
         ) : null}
       </div>
 
-      <CardContent className="space-y-4 border-t bg-muted/10 px-5 py-4">
+      <CardContent className="space-y-4 border-t bg-muted/10 px-3 py-4 sm:px-5">
         {isScheduledLocked && opensAtText ? (
           <div className="flex items-center gap-2.5 rounded-xl border border-primary/20 bg-accent/60 px-3.5 py-2.5 text-sm text-foreground">
             <Clock3
               aria-hidden="true"
-              className="size-4 shrink-0 text-primary"
+              className="size-4 shrink-0 text-muted-foreground"
             />
             <span>
               {t.courseBuilder.homeworkStudio.schedule.opensAt(opensAtText)}
             </span>
           </div>
         ) : assignment.prompt ? (
-          <div className="rounded-xl border bg-background px-4 py-3">
+          <div className="overflow-x-auto py-2">
             <SafeRichText
               html={assignment.prompt}
               className="text-sm leading-relaxed text-foreground/85"
@@ -158,7 +158,7 @@ export function HomeworkItem(props: Parameters<typeof useHomeworkItem>[0]) {
 
         {assignment.attachments.length > 0 ? (
           <div className="space-y-2">
-            <p className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+            <p className="inline-flex items-center gap-1.5 text-xs font-semibold text-muted-foreground">
               <Paperclip aria-hidden="true" className="size-3.5" />
               {copy.attachments}
             </p>
@@ -171,7 +171,7 @@ export function HomeworkItem(props: Parameters<typeof useHomeworkItem>[0]) {
                   type="button"
                   variant="outline"
                   size="sm"
-                  className="h-8 rounded-lg bg-background text-xs"
+                  className="h-auto min-h-9 max-w-full whitespace-normal rounded-lg bg-background text-xs"
                   onClick={() =>
                     void handleDownload(
                       attachment.id,
@@ -182,7 +182,7 @@ export function HomeworkItem(props: Parameters<typeof useHomeworkItem>[0]) {
                 >
                   <Download
                     aria-hidden="true"
-                    className="size-3.5 text-primary"
+                    className="size-3.5 text-muted-foreground"
                   />
                   {attachment.displayName}
                 </ButtonLoading>

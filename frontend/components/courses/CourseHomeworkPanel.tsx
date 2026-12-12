@@ -57,7 +57,7 @@ export function CourseHomeworkPanel({
 
   if (resource.error) {
     return (
-      <Card className={cn("rounded-2xl", !assignmentId && "mt-8")}>
+      <Card className={cn("rounded-xl", !assignmentId && "mt-8")}>
         <CardContent className="flex flex-wrap items-center justify-between gap-3 p-6">
           <p className="text-sm text-destructive">{copy.loadError}</p>
           <Button
@@ -79,7 +79,7 @@ export function CourseHomeworkPanel({
         className={cn("space-y-3", !assignmentId && "mt-8")}
       >
         <Skeleton className="h-6 w-48" />
-        <Skeleton className="h-40 w-full rounded-2xl" />
+        <Skeleton className="h-40 w-full rounded-xl" />
       </LoadingRegion>
     );
   }
@@ -98,7 +98,7 @@ export function CourseHomeworkPanel({
       {!assignmentId ? (
         <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
           <div className="flex items-start gap-3">
-            <span className="mt-0.5 flex size-10 shrink-0 items-center justify-center rounded-xl bg-accent text-primary">
+            <span className="mt-0.5 flex size-10 shrink-0 items-center justify-center rounded-xl bg-muted text-muted-foreground">
               <FilePenLine aria-hidden="true" className="size-5" />
             </span>
             <div>

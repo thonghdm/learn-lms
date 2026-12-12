@@ -150,7 +150,7 @@ export function useHomeworkItem({
         return {
           label: copy.status.APPROVED,
           variant: "success" as const,
-          accent: "border-l-success",
+          accent: "border-success",
           iconBg: "bg-success-soft text-success",
           Icon: CheckCircle2,
         };
@@ -159,7 +159,7 @@ export function useHomeworkItem({
         return {
           label: copy.status.RETURNED,
           variant: "warning" as const,
-          accent: "border-l-warning",
+          accent: "border-warning",
           iconBg: "bg-warning-soft text-warning",
           Icon: AlertCircle,
         };
@@ -168,7 +168,7 @@ export function useHomeworkItem({
         return {
           label: copy.status.FAILED,
           variant: "destructive" as const,
-          accent: "border-l-destructive",
+          accent: "border-destructive",
           iconBg: "bg-destructive-soft text-destructive",
           Icon: AlertCircle,
         };
@@ -176,8 +176,8 @@ export function useHomeworkItem({
       return {
         label: copy.status[submission.currentStatus],
         variant: "info" as const,
-        accent: "border-l-primary",
-        iconBg: "bg-accent text-primary",
+        accent: "border-border",
+        iconBg: "bg-muted text-muted-foreground",
         Icon: Clock3,
       };
     }
@@ -185,7 +185,7 @@ export function useHomeworkItem({
       return {
         label: copy.scheduled,
         variant: "secondary" as const,
-        accent: "border-l-muted-foreground/40",
+        accent: "border-muted-foreground/40",
         iconBg: "bg-muted text-muted-foreground",
         Icon: Lock,
       };
@@ -194,7 +194,7 @@ export function useHomeworkItem({
       return {
         label: copy.overdue,
         variant: "destructive" as const,
-        accent: "border-l-destructive",
+        accent: "border-destructive",
         iconBg: "bg-destructive-soft text-destructive",
         Icon: AlertCircle,
       };
@@ -202,8 +202,8 @@ export function useHomeworkItem({
     return {
       label: copy.notSubmitted,
       variant: "outline" as const,
-      accent: "border-l-primary/70",
-      iconBg: "bg-accent text-primary",
+      accent: "border-border",
+      iconBg: "bg-muted text-muted-foreground",
       Icon: FilePenLine,
     };
   })();

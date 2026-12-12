@@ -57,7 +57,7 @@ export function HomeworkSubmissionComposer({
           {FORMAT_BADGES.map((fmt) => (
             <span
               key={fmt}
-              className="rounded bg-muted px-1.5 py-0.5 text-[10px] font-semibold tracking-wide text-muted-foreground"
+              className="rounded bg-muted px-1.5 py-0.5 text-[11px] font-semibold tracking-wide text-muted-foreground"
             >
               {fmt}
             </span>
@@ -78,7 +78,7 @@ export function HomeworkSubmissionComposer({
       {file ? (
         <div className="flex items-center justify-between gap-3 rounded-xl border border-primary/30 bg-accent/40 px-3.5 py-3">
           <div className="flex min-w-0 items-center gap-3">
-            <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground">
+            <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground">
               {isArchiveFile ? (
                 <FileArchive aria-hidden="true" className="size-4" />
               ) : (
@@ -126,14 +126,14 @@ export function HomeworkSubmissionComposer({
           onDragLeave={() => setDragOver(false)}
           onDrop={handleDrop}
           className={cn(
-            "group flex cursor-pointer flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed px-4 py-6 text-center transition-all",
+            "group flex cursor-pointer flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed px-4 py-6 text-center transition-colors",
             dragOver
               ? "border-primary bg-accent/60"
               : "border-border bg-muted/20 hover:border-primary/50 hover:bg-accent/30",
             busy && "pointer-events-none opacity-60",
           )}
         >
-          <span className="flex size-10 items-center justify-center rounded-xl bg-accent text-primary transition-transform group-hover:scale-105">
+          <span className="flex size-10 items-center justify-center rounded-xl bg-muted text-muted-foreground">
             <UploadCloud aria-hidden="true" className="size-5" />
           </span>
           <div className="space-y-0.5">
@@ -152,7 +152,7 @@ export function HomeworkSubmissionComposer({
         aria-label={copy.notePlaceholder}
         disabled={busy}
         rows={2}
-        className="min-h-[72px] resize-y rounded-xl bg-muted/20"
+        className="min-h-[72px] scroll-mb-20 resize-y rounded-xl bg-muted/20"
       />
 
       {busy ? (
@@ -161,7 +161,7 @@ export function HomeworkSubmissionComposer({
           label={t.common.loading.uploading}
         />
       ) : null}
-      <div className="flex items-center justify-end">
+      <div className="flex items-center justify-end [[role=dialog]_&]:sticky bottom-0 bg-card py-2">
         <ButtonLoading
           type="button"
           onClick={() => void send()}
