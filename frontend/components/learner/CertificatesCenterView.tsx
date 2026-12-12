@@ -29,7 +29,6 @@ import {
 import { ErrorState } from '@/components/ui/error-state';
 import { ImageLightbox } from '@/components/ui/image-lightbox';
 import { Input } from '@/components/ui/input';
-import { SegmentedControl } from '@/components/ui/segmented-control';
 import { Label } from '@/components/ui/label';
 import { PaginationBar } from '@/components/ui/pagination-bar';
 import { Progress } from '@/components/ui/progress';
@@ -205,15 +204,33 @@ export function CertificatesCenterView() {
             </div>
 
             <div className='flex flex-col gap-2.5 sm:flex-row sm:flex-wrap sm:items-center'>
-              <SegmentedControl
-                options={filterTabs}
-                value={source}
-                onValueChange={(next) => {
-                  setSource(next);
-                  setPage(1);
-                }}
-                ariaLabel={cert.title}
-              />
+              <div
+                className='no-scrollbar flex items-center gap-1.5 overflow-x-auto'
+                role='group'
+                aria-label={cert.title}
+              >
+                {filterTabs.map((tab) => {
+                  const active = source === tab.value;
+                  return (
+                    <button
+                      key={tab.value}
+                      type='button'
+                      onClick={() => {
+                        setSource(tab.value);
+                        setPage(1);
+                      }}
+                      className={cn(
+                        'shrink-0 rounded-lg border px-3 py-1.5 text-sm font-medium whitespace-nowrap transition-all',
+                        active
+                          ? 'border-primary bg-primary text-primary-foreground shadow-xs'
+                          : 'border-border bg-card text-muted-foreground hover:bg-muted hover:text-foreground',
+                      )}
+                    >
+                      {tab.label}
+                    </button>
+                  );
+                })}
+              </div>
 
               <Button
                 type='button'

@@ -6,6 +6,7 @@ import {
   ArrowRight,
   ArrowUpRight,
   Award,
+  BookOpen,
   Layers,
   Play,
   RotateCcw,
@@ -120,11 +121,13 @@ export function CourseHistoryCard({
       value: "course" as const,
       label: d.catalog.coursesTab,
       count: dashboard.courseHistory.length,
+      icon: <BookOpen aria-hidden="true" className="size-3.5" />,
     },
     {
       value: "program" as const,
       label: d.catalog.programsTab,
       count: programs.length,
+      icon: <Layers aria-hidden="true" className="size-3.5" />,
     },
   ];
 
@@ -148,12 +151,14 @@ export function CourseHistoryCard({
             </Link>
           </div>
 
-          <div className="flex flex-col items-start gap-2 sm:flex-row sm:flex-wrap sm:items-center">
+          <div className="flex flex-col gap-2.5 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
             <SegmentedControl
               options={kindOptions}
               value={kind}
               onValueChange={switchKind}
               ariaLabel={d.courseHistory.filterByKind}
+              size="sm"
+              surface="muted"
             />
 
             <SegmentedControl
@@ -161,6 +166,8 @@ export function CourseHistoryCard({
               value={filter}
               onValueChange={updateFilter}
               ariaLabel={d.courseHistory.filterByStatus}
+              size="sm"
+              surface="card"
             />
           </div>
         </CardHeader>

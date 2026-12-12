@@ -79,6 +79,8 @@ export function MandatoryCoursesCard({
           value={mode}
           onValueChange={setModeAndReset}
           ariaLabel={d.mandatory.viewMode}
+          size="sm"
+          surface="muted"
           className="shrink-0"
         />
       </CardHeader>

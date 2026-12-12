@@ -138,7 +138,7 @@ export function RegistrationCenterView() {
         </header>
 
         <div className='flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between'>
-          <div className='flex min-w-0 flex-col items-start gap-2 sm:flex-row sm:flex-wrap sm:items-center'>
+          <div className='flex flex-col gap-2.5 sm:flex-row sm:flex-wrap sm:items-center'>
             <div className='relative w-full sm:w-64'>
               <Search aria-hidden='true' className='pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground' />
               <Input
@@ -160,6 +160,7 @@ export function RegistrationCenterView() {
                 setPage(1);
               }}
               ariaLabel={c.filterByType}
+              surface='muted'
             />
 
             {sessionStatus === 'authenticated' ? (
@@ -171,6 +172,8 @@ export function RegistrationCenterView() {
                   setPage(1);
                 }}
                 ariaLabel={c.filterByEnrollment}
+                size='sm'
+                surface='card'
               />
             ) : null}
           </div>
@@ -191,7 +194,8 @@ export function RegistrationCenterView() {
               value={viewMode}
               onValueChange={setViewMode}
               ariaLabel={c.viewMode}
-              className='shrink-0'
+              size='sm'
+              surface='card'
             />
           </div>
         </div>
