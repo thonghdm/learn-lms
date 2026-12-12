@@ -3562,6 +3562,13 @@ export interface LearningCenterMessages {
     emptyFiltered: string;
     clearFilters: string;
     loadError: string;
+    filtersButton: string;
+    filterSheetTitle: string;
+    sortLabel: string;
+    applyFilters: (count: number) => string;
+    resetFilters: string;
+    activeFiltersAria: string;
+    removeFilter: (label: string) => string;
   };
   notifications: {
     title: string;

@@ -3835,6 +3835,13 @@ export const en: Messages = {
       emptyFiltered: "No items match your search or filter.",
       clearFilters: "Clear filters",
       loadError: "Couldn’t load the catalog.",
+      filtersButton: "Filters",
+      filterSheetTitle: "Filters & Sort",
+      sortLabel: "Sort by",
+      applyFilters: (count: number) => `Apply (${count})`,
+      resetFilters: "Reset",
+      activeFiltersAria: "Active filters",
+      removeFilter: (label: string) => `Remove filter ${label}`,
     },
     notifications: {
       title: "Notifications",

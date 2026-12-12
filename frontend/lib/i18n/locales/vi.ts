@@ -3833,6 +3833,13 @@ export const vi: Messages = {
       emptyFiltered: "Không tìm thấy kết quả phù hợp với từ khóa hoặc bộ lọc.",
       clearFilters: "Xóa bộ lọc",
       loadError: "Không thể tải danh sách khóa học.",
+      filtersButton: "Bộ lọc",
+      filterSheetTitle: "Bộ lọc & Sắp xếp",
+      sortLabel: "Sắp xếp theo",
+      applyFilters: (count: number) => `Áp dụng (${count})`,
+      resetFilters: "Đặt lại",
+      activeFiltersAria: "Bộ lọc đang bật",
+      removeFilter: (label: string) => `Bỏ lọc ${label}`,
     },
     notifications: {
       title: "Thông báo",

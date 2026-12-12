@@ -3565,6 +3565,13 @@ export const zhTW: Messages = {
       emptyFiltered: "沒有符合搜尋或篩選條件的項目。",
       clearFilters: "清除篩選",
       loadError: "無法載入課程目錄。",
+      filtersButton: "篩選",
+      filterSheetTitle: "篩選與排序",
+      sortLabel: "排序方式",
+      applyFilters: (count: number) => `套用 (${count})`,
+      resetFilters: "重設",
+      activeFiltersAria: "已套用篩選",
+      removeFilter: (label: string) => `移除篩選 ${label}`,
     },
     notifications: {
       title: "通知",
