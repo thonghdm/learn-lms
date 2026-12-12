@@ -633,3 +633,8 @@ body:has([data-brand="v2"]) {
     }
   }
 }
+
+@utility viewport-dialog {
+  top: calc(var(--visible-top, 0px) + var(--visible-height, 100dvh) / 2);
+  max-height: min(90dvh, var(--visible-height, 100dvh) - 1rem);
+}

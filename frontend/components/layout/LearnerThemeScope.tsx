@@ -1,6 +1,6 @@
 'use client';
 
-import type { ReactNode } from 'react';
+import { useEffect, type ReactNode } from 'react';
 import { usePathname } from 'next/navigation';
 
 const learnerRoutes = new Set([
@@ -27,6 +27,25 @@ export function LearnerThemeScope({ children }: { children: ReactNode }) {
   const useLearnerTheme =
     learnerRoutes.has(pathname) ||
     /^\/(courses|programs|personality\/results)\/[^/]+$/.test(pathname);
+
+  useEffect(() => {
+    const viewport = window.visualViewport;
+    if (!useLearnerTheme || !viewport) return;
+    const style = document.body.style;
+    const sync = () => {
+      style.setProperty('--visible-height', viewport.height + 'px');
+      style.setProperty('--visible-top', viewport.offsetTop + 'px');
+    };
+    sync();
+    viewport.addEventListener('resize', sync);
+    viewport.addEventListener('scroll', sync);
+    return () => {
+      viewport.removeEventListener('resize', sync);
+      viewport.removeEventListener('scroll', sync);
+      style.removeProperty('--visible-height');
+      style.removeProperty('--visible-top');
+    };
+  }, [useLearnerTheme]);
 
   return (
     <div

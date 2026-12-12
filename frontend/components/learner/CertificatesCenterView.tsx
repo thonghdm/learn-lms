@@ -1,5 +1,6 @@
 'use client';
 
+import { SegmentedControl } from '@/components/ui/segmented-control';
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -193,44 +194,24 @@ export function CertificatesCenterView() {
   return (
     <LearningCenterShell unreadNotifications={dashboard?.unreadNotifications ?? 0}>
       <main aria-busy={loading} id='main-content' className='flex-1'>
-        <div className='container-page space-y-7 py-7 sm:py-8'>
+        <div className='container-page space-y-4 py-4 sm:py-8'>
           {/* Header + Source Filter Tabs + Import External CTA */}
           <header className='flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between'>
             <div className='space-y-1'>
-              <h1 className='text-2xl font-bold tracking-tight text-foreground'>{cert.title}</h1>
+              <h1 className='text-xl font-semibold tracking-tight text-foreground sm:text-3xl'>{cert.title}</h1>
               <p className='text-sm text-muted-foreground'>
                 {cert.summaryLine(counts.all, counts.course, counts.external)}
               </p>
             </div>
 
             <div className='flex flex-col gap-2.5 sm:flex-row sm:flex-wrap sm:items-center'>
-              <div
-                className='no-scrollbar flex items-center gap-1.5 overflow-x-auto'
-                role='group'
-                aria-label={cert.title}
-              >
-                {filterTabs.map((tab) => {
-                  const active = source === tab.value;
-                  return (
-                    <button
-                      key={tab.value}
-                      type='button'
-                      onClick={() => {
-                        setSource(tab.value);
-                        setPage(1);
-                      }}
-                      className={cn(
-                        'shrink-0 rounded-lg border px-3 py-1.5 text-sm font-medium whitespace-nowrap transition-all',
-                        active
-                          ? 'border-primary bg-primary text-primary-foreground shadow-xs'
-                          : 'border-border bg-card text-muted-foreground hover:bg-muted hover:text-foreground',
-                      )}
-                    >
-                      {tab.label}
-                    </button>
-                  );
-                })}
-              </div>
+              <SegmentedControl<SourceFilter>
+                ariaLabel={cert.title} wrap size='sm' options={filterTabs} value={source}
+                onValueChange={(value) => {
+                  setSource(value);
+                  setPage(1);
+                }}
+              />
 
               <Button
                 type='button'
@@ -263,9 +244,9 @@ export function CertificatesCenterView() {
           ) : error ? (
             <ErrorState title={cert.title} message={getLocalizedApiError(error, t, { fallback: d.common.loadError })} onRetry={reload} retryLabel={d.common.retry} />
           ) : loading && items.length === 0 ? null : items.length === 0 ? (
-            <Card className='rounded-2xl'>
+            <Card className='rounded-xl'>
               <CardContent className='flex flex-col items-center gap-3 py-16 text-center'>
-                <span className='flex size-12 items-center justify-center rounded-2xl bg-accent text-primary'>
+                <span className='flex size-12 items-center justify-center rounded-xl bg-muted text-muted-foreground'>
                   <Award aria-hidden='true' className='size-6' />
                 </span>
                 <p className='max-w-md text-sm text-muted-foreground'>{cert.emptyEarned}</p>
@@ -285,7 +266,7 @@ export function CertificatesCenterView() {
                 return (
                   <Card
                     key={item.id}
-                    className='group flex flex-col overflow-hidden rounded-2xl transition-all duration-200 hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-md'
+                    className='group flex flex-col overflow-hidden rounded-xl'
                   >
                     {!isExternal ? (
                       <div className='relative overflow-hidden bg-muted'>
@@ -293,15 +274,15 @@ export function CertificatesCenterView() {
                           src={item.courseImageUrl}
                           title={item.title}
                           alt=''
-                          className='aspect-[16/10] transition-transform duration-300 group-hover:scale-[1.03]'
+                          className='aspect-[16/10]'
                         />
-                        <span className='absolute top-2.5 left-2.5 inline-flex items-center rounded-full bg-success/90 px-2.5 py-0.5 text-[11px] font-semibold text-success-foreground backdrop-blur-md shadow-xs'>
+                        <span className='absolute top-2.5 left-2.5 inline-flex items-center rounded-full bg-success/90 px-2.5 py-0.5 text-[11px] font-semibold text-success-foreground backdrop-blur-md'>
                           {cert.tabCourse}
                         </span>
                       </div>
                     ) : (
-                      <div className='flex items-center justify-between border-b bg-accent/40 px-4 py-3'>
-                        <span className='inline-flex items-center gap-1.5 text-xs font-semibold text-primary'>
+                      <div className='flex items-center justify-between border-b bg-muted px-4 py-3'>
+                        <span className='inline-flex items-center gap-1.5 text-xs font-semibold text-muted-foreground'>
                           <FileText aria-hidden='true' className='size-4' />
                           {cert.tabExternal}
                         </span>
@@ -315,7 +296,7 @@ export function CertificatesCenterView() {
                           {item.title}
                         </h2>
                         {item.issuerName ? (
-                          <p className='inline-flex items-center gap-1.5 text-xs text-muted-foreground'>
+                          <p className='inline-flex max-w-full items-center gap-1.5 text-xs text-muted-foreground'>
                             <Building2 aria-hidden='true' className='size-3.5 shrink-0' />
                             <span className='truncate'>{item.issuerName}</span>
                           </p>
@@ -354,7 +335,7 @@ export function CertificatesCenterView() {
                             asChild
                             size='sm'
                             variant='outline'
-                            className='flex-1 border-primary/30 text-primary hover:bg-primary hover:text-primary-foreground'
+                            className='flex-1 whitespace-normal'
                           >
                             <Link href={`/courses/${item.courseId}/certificate`}>
                               <Award aria-hidden='true' className='size-4' />
@@ -414,12 +395,12 @@ export function CertificatesCenterView() {
 
           {/* In-progress Courses */}
           {inProgress.length > 0 ? (
-            <Card className='rounded-2xl'>
+            <Card className='rounded-xl'>
               <CardHeader>
                 <CardTitle className='text-base'>{cert.inProgressSection}</CardTitle>
               </CardHeader>
               <CardContent>
-                <div className='max-h-[22rem] divide-y overflow-y-auto rounded-xl border'>
+                <div className='divide-y lg:max-h-[22rem] lg:overflow-y-auto'>
                   {inProgress.map((course) => (
                     <div
                       key={course.courseId}
@@ -466,9 +447,9 @@ export function CertificatesCenterView() {
           if (!open) resetModal();
         }}
       >
-        <DialogContent className='max-w-md rounded-2xl'>
-          <DialogHeader className='flex-row items-start gap-3 space-y-0 text-left'>
-            <span className='flex size-10 shrink-0 items-center justify-center rounded-xl bg-accent text-primary'>
+          <DialogContent closeLabel={t.common.admin.close} className='overflow-hidden viewport-dialog p-0 sm:max-w-md'>
+            <DialogHeader className='shrink-0 flex-row items-start gap-3 space-y-0 border-b p-4 pr-14 text-left'>
+            <span className='flex size-10 shrink-0 items-center justify-center rounded-xl bg-muted text-muted-foreground'>
               <Upload aria-hidden='true' className='size-5' />
             </span>
             <div className='space-y-0.5'>
@@ -477,7 +458,8 @@ export function CertificatesCenterView() {
             </div>
           </DialogHeader>
 
-          <form onSubmit={handleSubmitExternal} className='space-y-4'>
+            <form onSubmit={handleSubmitExternal} className='flex min-h-0 flex-col'>
+              <div className='min-h-0 space-y-4 overflow-y-auto p-4'>
             <div className='space-y-1.5'>
               <Label htmlFor='ext-cert-title'>{cert.fieldTitle}</Label>
               <Input
@@ -556,7 +538,8 @@ export function CertificatesCenterView() {
               </p>
             ) : null}
 
-            <DialogFooter className='grid grid-cols-2 gap-2 sm:gap-2'>
+              </div>
+              <DialogFooter className='grid shrink-0 grid-cols-2 gap-2 border-t p-4 pb-[max(1rem,env(safe-area-inset-bottom))] [&_button]:h-auto [&_button]:min-h-11 [&_button]:whitespace-normal'>
               <Button
                 type='button'
                 variant='outline'
