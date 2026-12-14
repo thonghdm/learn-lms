@@ -12,6 +12,9 @@ async function bootstrap() {
   await runAutoMigrations();
 
   const app = await NestFactory.create<NestExpressApplication>(AppModule);
+  if (process.env.TRUST_PROXY === 'true') {
+    app.set('trust proxy', 1);
+  }
   registerAdminJsonParsers(app);
 
   // Configure CORS for frontend communication

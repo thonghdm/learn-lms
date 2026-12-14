@@ -9,6 +9,7 @@ import { Prisma } from '@prisma/client';
 import * as bcrypt from 'bcrypt';
 import { randomUUID } from 'crypto';
 import { PrismaService } from '../../prisma/prisma.service';
+import { assertPasswordByteLimit } from '../../auth/auth.service';
 import { erasePersonalityAccount } from '../../personality/personality-erasure';
 import {
   Actor,
@@ -133,6 +134,7 @@ export class EnterpriseUsersService {
   async createInTransaction(db: Db, actor: Actor, dto: CreateUserDto) {
     if (!dto.username || !dto.password)
       throw new BadRequestException('Username and password required');
+    assertPasswordByteLimit(dto.password);
     const roles = await this.rbac.assignableRoles(
       db,
       actor,
@@ -237,6 +239,9 @@ export class EnterpriseUsersService {
         leaveDate,
         ...fields
       } = dto;
+      if (password !== undefined) {
+        assertPasswordByteLimit(password);
+      }
       if (changeRoles) {
         await db.userRole.deleteMany({ where: { userId: id } });
         await db.userRole.createMany({

@@ -27,7 +27,8 @@ export function extractClientIp(req: {
   ip?: string;
   socket?: { remoteAddress?: string };
 }): string | null {
-  const forwarded = req.headers?.['x-forwarded-for'];
+  const trustProxy = process.env.TRUST_PROXY === 'true';
+  const forwarded = trustProxy ? req.headers?.['x-forwarded-for'] : undefined;
   const raw = Array.isArray(forwarded)
     ? forwarded[0]
     : typeof forwarded === 'string'

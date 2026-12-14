@@ -66,6 +66,12 @@ export class PersonalityController {
     return this.preferences.overview(user.id, true);
   }
 
+  @Post('invitation/shown')
+  @HttpCode(204)
+  invitationShown(@Req() { user }: ActorRequest) {
+    return this.preferences.markInvitationShown(user.id);
+  }
+
   @Put('invitation')
   @HttpCode(204)
   decision(
