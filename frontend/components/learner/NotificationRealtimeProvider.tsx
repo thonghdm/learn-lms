@@ -12,6 +12,7 @@ import { useRouter } from 'next/navigation';
 import { useSession } from 'next-auth/react';
 import { toast } from 'sonner';
 import { fetchLearnerNotifications } from '@/lib/api';
+import { handleUnauthorizedResponse } from '@/lib/auth-client';
 import { useLocale } from '@/lib/i18n/use-locale';
 
 export interface NotificationPrefs {
@@ -237,7 +238,11 @@ export function NotificationRealtimeProvider({
           },
           signal: controller.signal,
         });
-        if (res.status === 401 || res.status === 403) return;
+        if (res.status === 401) {
+          void handleUnauthorizedResponse();
+          return;
+        }
+        if (res.status === 403) return;
         if (!res.ok || !res.body) {
           throw new Error(`SSE HTTP ${res.status}`);
         }

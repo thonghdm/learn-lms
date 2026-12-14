@@ -1457,6 +1457,7 @@ export interface Messages {
       doNotClose: string;
       timeoutError: string;
       networkError: string;
+      rateLimited: string;
       ambiguousOutcome: string;
       errorTitle: string;
       errorFallback: string;
@@ -3230,6 +3231,14 @@ export interface LearningUiMessages {
   passwordInvalid: string;
   credentialsInvalid: string;
   connectionFailed: string;
+  rateLimited: string;
+  serverError: string;
+  timeoutError: string;
+  usernameTooLong: string;
+  passwordTooLong: string;
+  emailTooLong: string;
+  nameTooLong: string;
+  sessionExpired: string;
   signedIn: string;
   signingIn: string;
   checkingSession: string;

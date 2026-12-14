@@ -1,5 +1,6 @@
 "use client";
 
+import { useSyncExternalStore } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
@@ -11,15 +12,48 @@ import { useSafeMutation } from "@/hooks/useAsyncLifecycle";
 import { ButtonLoading } from "@/components/ui/button";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { AuthCard, AuthField } from "@/components/auth/auth-field";
+import { buildAuthHref, safeCallbackUrl } from "@/lib/callback-url";
 import { useLocale } from "@/lib/i18n/use-locale";
 
 class SignInFailure extends Error {}
 
+function mapSignInError(
+  code: string | undefined,
+  d: ReturnType<typeof useLocale>["t"]["learningUi"],
+): string {
+  switch (code) {
+    case "AUTH_INVALID_CREDENTIALS":
+    case "CredentialsSignin":
+      return d.credentialsInvalid;
+    case "AUTH_RATE_LIMITED":
+      return d.rateLimited;
+    case "AUTH_TIMEOUT":
+      return d.timeoutError;
+    case "AUTH_SERVER_ERROR":
+      return d.serverError;
+    case "AUTH_NETWORK_ERROR":
+    default:
+      return d.connectionFailed;
+  }
+}
+
+const emptySubscribe = () => () => undefined;
+
 export function SignInForm() {
   const { t } = useLocale();
   const d = t.learningUi;
+  const callbackUrl = useSyncExternalStore(
+    emptySubscribe,
+    () => safeCallbackUrl(window.location.search, window.location.origin),
+    () => null,
+  );
+
   const formSchema = z.object({
-    username: z.string().min(3, { message: d.usernameInvalid }),
+    username: z
+      .string()
+      .trim()
+      .min(3, { message: d.usernameInvalid })
+      .max(80, { message: d.usernameTooLong }),
     password: z.string().min(6, { message: d.passwordInvalid }),
   });
   const {
@@ -33,14 +67,19 @@ export function SignInForm() {
   const { run, pending, error, status } = useSafeMutation(
     async (data: z.infer<typeof formSchema>) => {
       const response = await signIn("credentials", {
-        username: data.username,
+        username: data.username.trim(),
         password: data.password,
         redirect: false,
       });
-      if (response?.error) throw new SignInFailure(d.credentialsInvalid);
-      if (!response?.ok) throw new SignInFailure(d.connectionFailed);
+      if (response?.error) {
+        throw new SignInFailure(mapSignInError(response.error, d));
+      }
+      if (!response?.ok) {
+        throw new SignInFailure(d.connectionFailed);
+      }
       toast.success(d.signedIn);
     },
+    { keepPendingOnSuccess: true },
   );
   const formError =
     status === "error"
@@ -57,7 +96,7 @@ export function SignInForm() {
       footer={
         <>
           {d.noAccount}{" "}
-          <Link href="/auth/signup" className="link">
+          <Link href={buildAuthHref("/auth/signup", callbackUrl)} className="link">
             {d.createAccount}
           </Link>
         </>
@@ -94,7 +133,13 @@ export function SignInForm() {
           error={errors.password?.message}
           {...register("password")}
         />
-        <ButtonLoading type="submit" size="lg" className="w-full" loading={pending} loadingText={d.signingIn}>
+        <ButtonLoading
+          type="submit"
+          size="lg"
+          className="w-full"
+          loading={pending}
+          loadingText={d.signingIn}
+        >
           {d.signIn}
         </ButtonLoading>
       </form>

@@ -1,14 +1,25 @@
-/** Where to go after sign-in: a same-origin callbackUrl, or the dashboard. */
-export function callbackDestination(search: string, origin: string): string {
+export function safeCallbackUrl(search: string, origin: string): string | null {
   const target = new URLSearchParams(search).get("callbackUrl");
-  if (!target) return "/dashboard";
+  if (!target) return null;
   try {
-    // Resolving catches forms browsers treat as external, such as //host and /\host.
     const url = new URL(target, origin);
-    if (url.origin !== origin || url.pathname.startsWith("/auth/"))
-      return "/dashboard";
+    if (url.origin !== origin || url.pathname.startsWith("/auth/")) {
+      return null;
+    }
     return `${url.pathname}${url.search}${url.hash}`;
   } catch {
-    return "/dashboard";
+    return null;
   }
+}
+
+export function callbackDestination(search: string, origin: string): string {
+  return safeCallbackUrl(search, origin) ?? "/dashboard";
+}
+
+export function buildAuthHref(
+  basePath: "/auth/signin" | "/auth/signup",
+  callbackUrl?: string | null,
+): string {
+  if (!callbackUrl) return basePath;
+  return `${basePath}?callbackUrl=${encodeURIComponent(callbackUrl)}`;
 }

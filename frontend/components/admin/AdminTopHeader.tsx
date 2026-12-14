@@ -38,7 +38,7 @@ export function AdminTopHeader({
   mobileMenuOpen: boolean;
   onToggleMobileMenu: () => void;
 }) {
-  const { user, logout } = useAuth();
+  const { user, logout, isLoggingOut } = useAuth();
   const { locale, setLocale, t } = useLocale();
   const dict = t.shell;
 
@@ -148,7 +148,7 @@ export function AdminTopHeader({
                   <div className="hidden min-w-0 flex-col items-end sm:flex">
                     <div className="flex items-center gap-1.5">
                       <span className="max-w-32 truncate text-xs font-semibold text-foreground">
-                        {user.username}
+                        {user.name || user.username}
                       </span>
                       <Badge variant="warning" className="gap-1 px-1.5 py-0 text-[11px]">
                         <Star
@@ -180,7 +180,10 @@ export function AdminTopHeader({
                 </DropdownMenuItem>
                 <DropdownMenuSeparator />
                 <DropdownMenuItem
-                  onSelect={logout}
+                  disabled={isLoggingOut}
+                  onSelect={() => {
+                    void logout();
+                  }}
                   className="text-destructive focus:bg-destructive-soft focus:text-destructive"
                 >
                   <LogOut aria-hidden="true" />

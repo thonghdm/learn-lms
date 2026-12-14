@@ -1,4 +1,5 @@
 import { HttpResponseError } from "./api-error";
+import { handleUnauthorizedResponse } from "./auth-client";
 
 export const modules = [
   "teams",
@@ -180,6 +181,9 @@ export async function organizationRequest<T>(
       : typeof error.message === "string"
         ? error.message.trim()
         : "";
+    if (response.status === 401) {
+      void handleUnauthorizedResponse();
+    }
     throw new HttpResponseError(response.status, serverMessage || undefined);
   }
   return response.json();

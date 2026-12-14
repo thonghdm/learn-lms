@@ -10,6 +10,7 @@ export type ApiErrorKind =
   | "not_found"
   | "conflict"
   | "validation"
+  | "rate_limited"
   | "server"
   | "unknown";
 
@@ -54,6 +55,8 @@ function classifyStatus(status: number): ApiErrorKind {
     case 400:
     case 422:
       return "validation";
+    case 429:
+      return "rate_limited";
     default:
       return status >= 500 ? "server" : "unknown";
   }
@@ -118,6 +121,7 @@ export function getLocalizedApiError(
     return loading.ambiguousOutcome;
   if (kind === "timeout") return loading.timeoutError;
   if (kind === "network") return loading.networkError;
+  if (kind === "rate_limited") return loading.rateLimited;
   if (serverMessage) return serverMessage;
   if (kind === "unauthorized") return admin.unauthorized;
   if (kind === "forbidden") return admin.forbidden;
