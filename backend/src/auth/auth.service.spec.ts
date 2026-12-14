@@ -1,4 +1,4 @@
-import { BadRequestException, ConflictException, HttpException } from '@nestjs/common';
+import { BadRequestException, ConflictException, ForbiddenException, HttpException } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { JwtService } from '@nestjs/jwt';
 import { Test, TestingModule } from '@nestjs/testing';
@@ -8,6 +8,11 @@ import { PrismaService } from '../prisma/prisma.service';
 import { AuthRateLimitGuard } from './auth-rate-limit.guard';
 import { AuthService } from './auth.service';
 import { jwtConstants } from './constants';
+import {
+  INTERNAL_API_KEY_HEADER,
+  InternalApiKeyGuard,
+  resolveInternalApiKey,
+} from './internal-api-key.guard';
 
 describe('AuthService', () => {
   let service: AuthService;
@@ -197,5 +202,60 @@ describe('jwtConstants production validation', () => {
 
     process.env.NEXTAUTH_SECRET = 'b'.repeat(40);
     expect(jwtConstants.secret).toBe(strong);
+  });
+});
+
+describe('InternalApiKeyGuard & resolveInternalApiKey', () => {
+  const prevEnv = { ...process.env };
+
+  afterEach(() => {
+    process.env = { ...prevEnv };
+  });
+
+  it('validates production INTERNAL_API_KEY requirements and independence', () => {
+    process.env.NODE_ENV = 'production';
+    process.env.INTERNAL_API_KEY = '';
+    expect(() => resolveInternalApiKey()).toThrow();
+
+    process.env.INTERNAL_API_KEY = 'change-me-in-production';
+    expect(() => resolveInternalApiKey()).toThrow();
+
+    const strong = 'k'.repeat(64);
+    process.env.INTERNAL_API_KEY = strong;
+    process.env.JWT_SECRET = strong;
+    expect(() => resolveInternalApiKey()).toThrow();
+
+    process.env.JWT_SECRET = 'j'.repeat(64);
+    process.env.NEXTAUTH_SECRET = 'n'.repeat(64);
+    expect(resolveInternalApiKey()).toBe(strong);
+  });
+
+  it('rejects missing or invalid key with 403, allows valid key and /health', () => {
+    process.env.NODE_ENV = 'test';
+    process.env.INTERNAL_API_KEY = 'f'.repeat(64);
+    const guard = new InternalApiKeyGuard();
+
+    const makeCtx = (path: string, key?: string) => {
+      const req: Record<string, any> = {
+        method: 'GET',
+        path,
+        headers: key ? { [INTERNAL_API_KEY_HEADER]: key } : {},
+      };
+      return {
+        req,
+        ctx: {
+          getType: () => 'http',
+          switchToHttp: () => ({ getRequest: () => req }),
+        } as any,
+      };
+    };
+
+    expect(guard.canActivate(makeCtx('/health').ctx)).toBe(true);
+    expect(() => guard.canActivate(makeCtx('/courses').ctx)).toThrow(ForbiddenException);
+    expect(() => guard.canActivate(makeCtx('/courses', 'wrong').ctx)).toThrow(ForbiddenException);
+
+    const valid = makeCtx('/courses', 'f'.repeat(64));
+    expect(guard.canActivate(valid.ctx)).toBe(true);
+    expect(valid.req.isTrustedInternalProxy).toBe(true);
   });
 });

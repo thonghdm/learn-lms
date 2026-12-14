@@ -293,4 +293,27 @@ describe('FL-01 Authentication Lifecycle (PostgreSQL)', () => {
       .expect(200)
       .expect(({ body }) => expect(body.invite).toBe(false));
   });
+
+  it('rejects direct requests missing or having invalid X-Internal-API-Key when configured', async () => {
+    const prevKey = process.env.INTERNAL_API_KEY;
+    process.env.INTERNAL_API_KEY = '0123456789abcdef'.repeat(4);
+    try {
+      await http().get('/health').expect(200);
+      await http().get('/courses').expect(403);
+      await http()
+        .get('/courses')
+        .set('X-Internal-API-Key', 'wrong-key')
+        .expect(403);
+      await http()
+        .get('/courses')
+        .set('X-Internal-API-Key', process.env.INTERNAL_API_KEY)
+        .expect(200);
+    } finally {
+      if (prevKey === undefined) {
+        delete process.env.INTERNAL_API_KEY;
+      } else {
+        process.env.INTERNAL_API_KEY = prevKey;
+      }
+    }
+  });
 });
