@@ -52,3 +52,10 @@ Cây giữ dữ liệu đã tải khi tìm kiếm. Nhập CSV và biểu mẫu c
 - [ ] **Thao tác lặp** — Hai transfer cùng user.
 - [ ] **Dữ liệu cũ hoặc rỗng** — Cây rỗng hoặc đơn vị archive.
 - [ ] **Ca đặc thù** — Kiểm thời điểm hiệu lực và scope sau tick.
+
+
+## Giao diện Phase 4B
+
+Chuyển `/admin/org-units` sang Brand v2 (`data-brand="v2"`), bỏ `admin-console-theme`, dọn literal màu ở cây đơn vị (`OrgUnitTree`), danh sách thành viên (`OrgUnitMembers`) và hộp thoại điều chuyển (`TransferEmployeeModal`).
+
+- [ ] Kiểm tra Light/Dark, cây đơn vị, danh sách thành viên và điều chuyển trên trình duyệt (chưa kiểm chứng).

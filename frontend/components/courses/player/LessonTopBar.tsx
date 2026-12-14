@@ -51,7 +51,7 @@ export function LessonTopBar({
     ruleMet,
   } = player;
   return (
-    <header className="flex flex-col gap-3 rounded-2xl border bg-card px-4 py-3.5 shadow-xs sm:px-5 lg:flex-row lg:items-center lg:justify-between">
+    <header className="flex flex-col gap-3 rounded-xl border bg-card px-4 py-3.5 sm:px-5 lg:flex-row lg:items-center lg:justify-between">
       <div className="min-w-0 space-y-1">
         <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
           <Link
@@ -66,7 +66,7 @@ export function LessonTopBar({
             {d.lessonPosition(currentIndex + 1, totalLessons)}
           </span>
         </div>
-        <h1 className="truncate text-lg font-bold tracking-tight text-foreground sm:text-xl">
+        <h1 className="truncate text-lg font-semibold tracking-tight text-foreground sm:text-xl">
           {currentLesson.title}
         </h1>
       </div>
@@ -85,9 +85,9 @@ export function LessonTopBar({
             type="button"
             onClick={() => setActiveTab("conditions")}
             className={cn(
-              "inline-flex h-8 items-center gap-1.5 rounded-lg border px-2.5 text-xs font-semibold tabular-nums transition-colors",
+              "inline-flex h-8 items-center gap-1.5 rounded-lg border px-2.5 text-xs font-semibold tabular-nums transition-[color,background-color,border-color,box-shadow,translate,scale] duration-150 ease-[cubic-bezier(0.16,1,0.3,1)] hover:shadow-control-hover motion-safe:hover:not-active:-translate-y-px motion-safe:active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-ring focus-visible:outline-offset-2",
               ruleMet
-                ? "border-success/35 bg-success-soft text-success"
+                ? "border-success/35 bg-success-soft text-success hover:bg-surface-hover"
                 : "border-warning/35 bg-warning-soft/70 text-warning hover:bg-warning-soft",
             )}
             title={d.conditionsTitle}
@@ -105,15 +105,12 @@ export function LessonTopBar({
         ) : null}
 
         {surveyState?.eligible ? (
-          <button
+          <Button
             type="button"
+            variant="outline"
+            size="sm"
             onClick={() => setSurveyDialogOpen(true)}
-            className={cn(
-              "inline-flex h-8 items-center gap-1.5 rounded-lg border px-2.5 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-              surveyState.response
-                ? "border-emerald-500/35 bg-emerald-500/10 text-emerald-700 hover:bg-emerald-500/15 dark:text-emerald-300"
-                : "border-indigo-500/35 bg-indigo-500/10 text-indigo-700 hover:bg-indigo-500/15 dark:text-indigo-300",
-            )}
+            className="gap-1.5 rounded-lg px-2.5 text-xs font-semibold"
           >
             <ClipboardList aria-hidden="true" className="size-3.5" />
             <span>
@@ -121,27 +118,24 @@ export function LessonTopBar({
                 ? t.courseSurvey.editSurveyBtn
                 : t.courseSurvey.takeSurveyBtn}
             </span>
-            <span
-              className={cn(
-                "rounded-full px-1.5 py-0.5 text-[10px] leading-none font-bold",
-                surveyState.response
-                  ? "bg-emerald-500/20 text-emerald-700 dark:text-emerald-200"
-                  : "bg-indigo-500/20 text-indigo-700 dark:text-indigo-200",
-              )}
+            <Badge
+              dot={Boolean(surveyState.response)}
+              variant={surveyState.response ? "success" : "secondary"}
+              className="px-1.5 py-0 text-[11px] leading-tight"
             >
               {surveyState.response
                 ? t.courseSurvey.submittedBadge
                 : t.courseSurvey.pendingBadge}
-            </span>
-          </button>
+            </Badge>
+          </Button>
         ) : null}
 
         <Button
           type="button"
           variant="outline"
-          size="icon-sm"
+          size="icon"
           onClick={() => setFocusMode((v) => !v)}
-          className="hidden h-9 w-9 rounded-xl lg:inline-flex"
+          className="hidden rounded-lg lg:inline-flex"
           aria-label={focusMode ? d.showOutline : d.focusMode}
           title={focusMode ? d.showOutline : d.focusMode}
         >

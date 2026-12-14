@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Button } from "@/components/ui/button";
+import { SegmentedControl } from "@/components/ui/segmented-control";
 import { resolveMultiLang } from "@/components/admin/shared/MultiLangInput";
 import { useLocale } from "@/lib/i18n/use-locale";
 import type { OverviewSummary } from "@/types/admin-overview-logs";
@@ -25,19 +25,17 @@ export function OrgAndActivitySection({ data }: { data: OverviewSummary }) {
             <h2 className="font-semibold">{d.activity}</h2>
             <p className="mt-1 text-sm text-muted-foreground">{d.trend}</p>
           </div>
-          <div aria-label={d.period} className="flex gap-1" role="group">
-            {(["day", "week", "month"] as const).map((value) => (
-              <Button
-                key={value}
-                aria-pressed={value === period}
-                onClick={() => setPeriod(value)}
-                size="sm"
-                variant={value === period ? "default" : "outline"}
-              >
-                {d[value]}
-              </Button>
-            ))}
-          </div>
+          <SegmentedControl
+            size="sm"
+            surface="muted"
+            ariaLabel={d.period}
+            value={period}
+            onValueChange={(next) => setPeriod(next as ActivityPeriod)}
+            options={(["day", "week", "month"] as const).map((value) => ({
+              value,
+              label: d[value],
+            }))}
+          />
         </div>
         <div
           aria-label={d.activity}
@@ -53,10 +51,10 @@ export function OrgAndActivitySection({ data }: { data: OverviewSummary }) {
             const isToday = period === "day" && index === rows.length - 1;
             const isHighest = row.count === highest && row.count > 0;
             const barTone = isToday
-              ? "bg-emerald-500"
+              ? "bg-success"
               : isHighest
-                ? "bg-sky-600 dark:bg-sky-400"
-                : "bg-sky-500/45 dark:bg-sky-400/40";
+                ? "bg-primary"
+                : "bg-primary/45";
             return (
               <div
                 key={row.label}
@@ -75,13 +73,13 @@ export function OrgAndActivitySection({ data }: { data: OverviewSummary }) {
                     </span>
                   ) : null}
                   <div
-                    className={`w-full rounded-t-md transition-all ${barTone}`}
+                    className={`w-full rounded-t-md transition-[height] ${barTone}`}
                     style={{
                       height: `${row.count ? Math.max(8, (row.count / max) * 85) : 0}%`,
                     }}
                   />
                 </div>
-                <span className="w-full truncate text-center text-[10px] text-muted-foreground sm:text-xs">
+                <span className="w-full truncate text-center text-[11px] text-muted-foreground sm:text-xs">
                   {label}
                 </span>
               </div>
@@ -108,7 +106,7 @@ export function OrgAndActivitySection({ data }: { data: OverviewSummary }) {
                   label: resolveMultiLang(row.roleNameI18n, locale),
                   count: row.count,
                 }))}
-                color="bg-violet-500"
+                color="bg-primary"
               />
               <DistributionBars
                 label={d.byUnit}
@@ -117,7 +115,7 @@ export function OrgAndActivitySection({ data }: { data: OverviewSummary }) {
                   label: resolveMultiLang(row.unitNameI18n, locale),
                   count: row.count,
                 }))}
-                color="bg-sky-500"
+                color="bg-info"
               />
             </div>
             <dl className="flex flex-wrap gap-2 border-t pt-3">
@@ -154,10 +152,10 @@ export function OrgAndActivitySection({ data }: { data: OverviewSummary }) {
                 {data.trainingKpis.topUnits.map((unit, index) => {
                   const tone =
                     unit.completionRate >= 80
-                      ? "bg-emerald-500"
+                      ? "bg-success"
                       : unit.completionRate >= 40
-                        ? "bg-sky-500"
-                        : "bg-amber-500";
+                        ? "bg-info"
+                        : "bg-warning";
                   return (
                     <li className="space-y-2" key={unit.id}>
                       <div className="flex items-center justify-between gap-3">

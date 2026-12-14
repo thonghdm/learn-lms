@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { pillStyles } from "@/components/ui/pill-styles";
 import { Input } from "@/components/ui/input";
 import {
   Select,
@@ -35,12 +36,7 @@ const RENDER_BATCH = 40;
 const MAX_CHIPS = 8;
 
 const ICON_TONES = [
-  "bg-sky-500/15 text-sky-600 dark:text-sky-300",
-  "bg-amber-500/15 text-amber-600 dark:text-amber-300",
-  "bg-indigo-500/15 text-indigo-600 dark:text-indigo-300",
-  "bg-violet-500/15 text-violet-600 dark:text-violet-300",
-  "bg-emerald-500/15 text-emerald-600 dark:text-emerald-300",
-  "bg-rose-500/15 text-rose-600 dark:text-rose-300",
+  "bg-muted text-muted-foreground",
 ] as const;
 
 export function AssignmentContentPicker({
@@ -275,22 +271,14 @@ export function AssignmentContentPicker({
               <button
                 type="button"
                 onClick={() => setOnlySelected(false)}
-                className={`rounded-md px-2 py-1 font-medium transition-colors ${
-                  !onlySelected
-                    ? "bg-primary/15 text-primary"
-                    : "text-muted-foreground hover:bg-muted"
-                }`}
+                className={`rounded-md px-2 py-1 font-medium ${pillStyles(!onlySelected)}`}
               >
                 {copy.allItemsTab(items.length)}
               </button>
               <button
                 type="button"
                 onClick={() => setOnlySelected(true)}
-                className={`rounded-md px-2 py-1 font-medium transition-colors ${
-                  onlySelected
-                    ? "bg-primary/15 text-primary"
-                    : "text-muted-foreground hover:bg-muted"
-                }`}
+                className={`rounded-md px-2 py-1 font-medium ${pillStyles(onlySelected)}`}
               >
                 {copy.selectedOnlyTab(selectedIds.length)}
               </button>
@@ -335,7 +323,7 @@ export function AssignmentContentPicker({
                       className={`flex w-full items-center gap-3 px-3 py-2 text-left transition-colors ${
                         selected
                           ? "bg-primary/8 hover:bg-primary/12"
-                          : "hover:bg-muted/50"
+                          : "hover:bg-surface-hover"
                       }`}
                     >
                       <span

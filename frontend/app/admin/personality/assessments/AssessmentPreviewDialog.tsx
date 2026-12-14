@@ -41,7 +41,7 @@ export function AssessmentPreviewDialog({
       }}
     >
       {version ? (
-        <DialogContent className="admin-console-theme max-h-[90dvh] overflow-y-auto sm:max-w-2xl">
+        <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-2xl">
           <DialogHeader>
             <DialogTitle className="flex flex-wrap items-center gap-2">
               <span>{version.name[previewLocale]}</span>

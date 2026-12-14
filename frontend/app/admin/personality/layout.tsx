@@ -67,7 +67,6 @@ export default function PersonalityAdminLayout({
     <PersonalityAdminAccessContext.Provider value={access.data ?? {}}>
       <div className="space-y-6">
         <AdminPageHeader
-          eyebrow={qb.adminEyebrow}
           title={s.title}
           description={qb.adminDescription}
         />

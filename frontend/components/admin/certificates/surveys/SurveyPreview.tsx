@@ -124,7 +124,7 @@ export function SurveyPreview({
                       role="radio"
                       aria-checked={answer === score}
                       aria-label={d.scoreLabel(question.prompt, score)}
-                      className={`flex size-8 items-center justify-center rounded-lg border text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${typeof answer === "number" && (question.type === "RATING" ? answer >= score : answer === score) ? "border-warning/40 bg-warning-soft text-warning" : "text-muted-foreground"}`}
+                      className={`flex size-8 items-center justify-center rounded-lg border text-sm focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-ring focus-visible:outline-offset-2 ${typeof answer === "number" && (question.type === "RATING" ? answer >= score : answer === score) ? "border-warning/40 bg-warning-soft text-warning" : "text-muted-foreground"}`}
                       onClick={() =>
                         setAnswers({ ...answers, [question.id]: score })
                       }

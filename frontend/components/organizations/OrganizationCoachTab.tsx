@@ -76,7 +76,7 @@ export function OrganizationCoachTab({
       <div aria-live="polite">
         {coach && (
           <div className="rounded-lg border bg-muted/40 p-4">
-            <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+            <p className="mb-2 text-xs font-semibold text-muted-foreground">
               {copy.coachResponse}
             </p>
             <p className="whitespace-pre-wrap text-sm leading-6">{coach}</p>

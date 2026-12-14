@@ -24,7 +24,7 @@ export function HelpContent({ faqs }: { faqs: Faq[] }) {
   return (
     <section id='faq' aria-labelledby='faq-heading' className='scroll-mt-24'>
       <div className='mb-6 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between'>
-        <h2 id='faq-heading' className='text-2xl font-semibold tracking-tight text-foreground'>
+        <h2 id='faq-heading' className='text-lg font-semibold tracking-tight text-foreground sm:text-2xl'>
           Frequently asked questions
         </h2>
         <div className='w-full sm:max-w-xs'>
@@ -56,7 +56,7 @@ export function HelpContent({ faqs }: { faqs: Faq[] }) {
         <div className='divide-y overflow-hidden rounded-xl border bg-card'>
           {results.map((faq) => (
             <details key={faq.question} className='group'>
-              <summary className='flex cursor-pointer list-none items-center justify-between gap-4 px-5 py-4 font-medium text-foreground transition-colors hover:bg-muted focus-visible:-outline-offset-2 [&::-webkit-details-marker]:hidden'>
+              <summary className='flex min-h-11 cursor-pointer list-none items-center justify-between gap-4 px-5 py-4 font-medium text-foreground transition-colors hover:bg-surface-hover focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-ring focus-visible:-outline-offset-2 [&::-webkit-details-marker]:hidden'>
                 {faq.question}
                 <ChevronDown
                   aria-hidden='true'

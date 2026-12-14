@@ -38,7 +38,7 @@ export default function TagsPage() {
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div className="space-y-1">
-          <h1 className="text-xl font-bold tracking-tight text-foreground sm:text-2xl">
+          <h1 className="text-xl font-semibold tracking-tight text-foreground sm:text-2xl">
             {d.title}
           </h1>
           <p className="text-sm text-muted-foreground tabular-nums">

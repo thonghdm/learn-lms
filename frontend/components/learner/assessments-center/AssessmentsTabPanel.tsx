@@ -26,7 +26,7 @@ export function AssessmentsTabPanel({
   "t" | "intlTag" | "a" | "hw" | "assessmentsData" | "loading"
 >) {
   return (assessmentsData?.items.length ?? 0) === 0 ? (
-    <Card className="rounded-2xl">
+    <Card className="rounded-xl">
       <CardContent className="py-14 text-center text-sm text-muted-foreground">
         {a.empty}
       </CardContent>
@@ -34,7 +34,7 @@ export function AssessmentsTabPanel({
   ) : (
     <Card
       className={cn(
-        "overflow-hidden rounded-2xl transition-opacity",
+        "overflow-hidden rounded-xl transition-opacity",
         loading && "opacity-60",
       )}
     >
@@ -80,7 +80,7 @@ export function AssessmentsTabPanel({
               key={item.id}
               className={cn(
                 "flex flex-col gap-3 px-4 py-4 transition-colors sm:flex-row sm:items-center sm:justify-between sm:px-5",
-                locked ? "bg-muted/25" : "hover:bg-muted/35",
+                locked ? "bg-muted/25" : "bg-card",
               )}
             >
               <div className="flex min-w-0 items-start gap-3">
@@ -89,7 +89,7 @@ export function AssessmentsTabPanel({
                     "mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-xl",
                     locked
                       ? "bg-muted text-muted-foreground"
-                      : "bg-accent text-primary",
+                      : "bg-muted text-muted-foreground",
                   )}
                 >
                   {locked ? (
@@ -100,10 +100,10 @@ export function AssessmentsTabPanel({
                 </span>
                 <div className="min-w-0 space-y-2">
                   <div className="flex flex-wrap items-center gap-2">
-                    <h2 className="truncate text-sm font-semibold text-foreground">
+                    <h2 title={item.title} className="line-clamp-2 text-sm font-semibold text-foreground">
                       {item.title}
                     </h2>
-                    <Badge variant={statusBadge.variant}>
+                    <Badge dot variant={statusBadge.variant}>
                       {statusBadge.label}
                     </Badge>
                     <span className="rounded-md bg-accent px-2 py-0.5 text-[11px] font-medium text-accent-foreground">
@@ -118,16 +118,16 @@ export function AssessmentsTabPanel({
 
                   <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs">
                     {item.courseTitle ? (
-                      <span className="inline-flex items-center gap-1.5 font-medium text-foreground/85">
+                      <span className="inline-flex min-w-0 max-w-full items-center gap-1.5 font-medium text-foreground/85">
                         <BookOpen
                           aria-hidden="true"
-                          className="size-3.5 shrink-0 text-primary"
+                          className="size-3.5 shrink-0 text-muted-foreground"
                         />
                         <span className="truncate">{item.courseTitle}</span>
                       </span>
                     ) : null}
                     {item.chapterTitle ? (
-                      <span className="inline-flex items-center gap-1.5 text-muted-foreground">
+                      <span className="inline-flex min-w-0 max-w-full items-center gap-1.5 text-muted-foreground">
                         <Layers
                           aria-hidden="true"
                           className="size-3.5 shrink-0"
@@ -204,7 +204,7 @@ export function AssessmentsTabPanel({
                 </div>
               </div>
 
-              <div className="flex shrink-0 items-center justify-end pl-12 sm:pl-0">
+              <div className="flex shrink-0 items-center justify-end [&_button]:h-auto [&_button]:min-h-9 [&_button]:whitespace-normal">
                 {item.status === "SCHEDULED" ? (
                   <Button type="button" size="sm" variant="outline" disabled>
                     <Lock aria-hidden="true" className="size-3.5" />

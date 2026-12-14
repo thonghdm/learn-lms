@@ -2,7 +2,6 @@
 
 import { useId, useRef, useState } from "react";
 import {
-  CheckCircle2,
   ClipboardList,
   Eye,
   EyeOff,
@@ -199,33 +198,26 @@ function CourseSurveyDialogBody({
     <Dialog open={open} onOpenChange={(next) => { if (!submitLock.current) onOpenChange(next); }}>
       <DialogContent
         closeLabel={t.common.admin.close}
-        className="max-h-[90vh] overflow-y-auto border-border/80 p-0 sm:max-w-xl"
+        className="flex max-h-[90dvh] flex-col gap-0 overflow-hidden border-border/80 p-0 sm:max-w-xl"
       >
-        <div className="border-b bg-gradient-to-br from-indigo-500/12 via-primary/8 to-card px-6 pt-6 pb-5">
+        <div className="shrink-0 border-b bg-card px-4 pt-5 pb-4 pr-14 sm:px-6 sm:pt-6 sm:pb-5 sm:pr-14">
           <DialogHeader className="space-y-2.5 text-left">
             <div className="flex flex-wrap items-center gap-2">
-              <span className="inline-flex size-9 items-center justify-center rounded-xl bg-indigo-500/15 text-indigo-600 ring-1 ring-indigo-500/25 dark:text-indigo-300">
+              <span className="inline-flex size-9 items-center justify-center rounded-xl bg-muted text-muted-foreground">
                 <ClipboardList aria-hidden="true" className="size-4.5" />
               </span>
               {templateTitle ? (
-                <Badge
-                  variant="outline"
-                  className="border-indigo-500/35 bg-indigo-500/12 px-2.5 py-0.5 text-[11px] font-semibold text-indigo-700 dark:text-indigo-300"
-                >
+                <Badge variant="secondary">
                   {templateTitle}
                 </Badge>
               ) : null}
               {existing ? (
-                <Badge
-                  variant="outline"
-                  className="gap-1 border-emerald-500/35 bg-emerald-500/12 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-700 dark:text-emerald-300"
-                >
-                  <CheckCircle2 aria-hidden="true" className="size-3" />
+                <Badge variant="success" dot>
                   {s.submittedBadge}
                 </Badge>
               ) : null}
             </div>
-            <DialogTitle className="text-xl font-bold tracking-tight">
+            <DialogTitle className="text-xl font-semibold tracking-tight">
               {existing ? s.dialogEditTitle : s.dialogTitle}
             </DialogTitle>
             <DialogDescription className="space-y-1">
@@ -239,239 +231,240 @@ function CourseSurveyDialogBody({
           </DialogHeader>
         </div>
 
-        <form onSubmit={handleSubmit} className="space-y-4 px-6 py-5">
-          <fieldset disabled={submitting} className="contents">
-          <div className="space-y-3.5">
-            {template.questions.map((question, index) => {
-              const answer = answers[question.id];
-              return (
-                <fieldset
-                  key={question.id}
-                  className="min-w-0 space-y-3 rounded-2xl border border-border/80 bg-muted/15 p-4"
-                >
-                  <div className="flex flex-wrap items-start justify-between gap-2">
-                    <legend className="flex items-start gap-2.5 text-sm font-semibold text-foreground">
-                      <span className="mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-lg bg-indigo-500/15 text-xs font-bold tabular-nums text-indigo-700 dark:text-indigo-300">
-                        {index + 1}
-                      </span>
-                      <span className="leading-snug">{question.prompt}</span>
-                    </legend>
-                    <Badge
-                      variant="outline"
-                      className={cn(
-                        "shrink-0 px-2 py-0 text-[10px] font-semibold",
-                        question.required
-                          ? "border-rose-500/35 bg-rose-500/10 text-rose-700 dark:text-rose-300"
-                          : "border-border bg-muted/60 text-muted-foreground",
-                      )}
+        <form
+          onSubmit={handleSubmit}
+          className="flex min-h-0 flex-1 flex-col overflow-hidden"
+        >
+          <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4 sm:px-6 sm:py-5">
+            <fieldset disabled={submitting} className="space-y-4">
+              <div className="space-y-3.5">
+                {template.questions.map((question, index) => {
+                  const answer = answers[question.id];
+                  return (
+                    <fieldset
+                      key={question.id}
+                      className="min-w-0 space-y-3 rounded-xl border border-border bg-muted/30 p-3.5 sm:p-4"
                     >
-                      {question.required ? s.requiredBadge : s.optionalBadge}
+                      <div className="flex flex-wrap items-start justify-between gap-2">
+                        <legend className="flex items-start gap-2.5 text-sm font-semibold text-foreground">
+                          <span className="mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-lg bg-muted text-xs font-semibold tabular-nums text-muted-foreground">
+                            {index + 1}
+                          </span>
+                          <span className="leading-snug">{question.prompt}</span>
+                        </legend>
+                        <Badge
+                          variant={question.required ? "destructive" : "secondary"}
+                          dot={question.required}
+                          className="shrink-0"
+                        >
+                          {question.required ? s.requiredBadge : s.optionalBadge}
+                        </Badge>
+                      </div>
+
+                      {question.type === "TEXT" ? (
+                        <Textarea
+                          aria-label={question.prompt}
+                          placeholder={s.answerPlaceholder}
+                          rows={2}
+                          maxLength={MAX_TEXT_LENGTH}
+                          value={typeof answer === "string" ? answer : ""}
+                          onChange={(event) => {
+                            setValidationError(null);
+                            setAnswers((prev) => ({
+                              ...prev,
+                              [question.id]: event.target.value,
+                            }));
+                          }}
+                          className="resize-none rounded-xl bg-background"
+                        />
+                      ) : choiceQuestion(question.type) ? (
+                        <div className="space-y-2">
+                          {!question.options.length ? (
+                            <p className="text-xs text-muted-foreground">
+                              {s.optionsUnavailable}
+                            </p>
+                          ) : (
+                            question.options.map((option, optIndex) => {
+                              const selected =
+                                question.type === "MULTIPLE_CHOICE"
+                                  ? Array.isArray(answer) &&
+                                    answer.includes(option)
+                                  : answer === option;
+                              return (
+                                <label
+                                  key={optIndex}
+                                  className={cn(
+                                    "flex min-h-11 cursor-pointer items-center gap-2.5 rounded-xl border px-3.5 py-2.5 text-sm transition-[color,background-color,border-color] duration-150 ease-[cubic-bezier(0.16,1,0.3,1)]",
+                                    selected
+                                      ? "border-accent-foreground/60 bg-accent font-medium text-foreground"
+                                      : "border-border bg-card hover:bg-surface-hover",
+                                  )}
+                                >
+                                  {question.type === "MULTIPLE_CHOICE" ? (
+                                    <Checkbox
+                                      checked={selected}
+                                      onCheckedChange={(checked) => {
+                                        setValidationError(null);
+                                        const current = Array.isArray(answer)
+                                          ? answer
+                                          : [];
+                                        setAnswers((prev) => ({
+                                          ...prev,
+                                          [question.id]: checked
+                                            ? [
+                                                ...current.filter(
+                                                  (v) => v !== option,
+                                                ),
+                                                option,
+                                              ]
+                                            : current.filter(
+                                                (v) => v !== option,
+                                              ),
+                                        }));
+                                      }}
+                                    />
+                                  ) : (
+                                    <input
+                                      type="radio"
+                                      name={`survey-${question.id}`}
+                                      value={option}
+                                      checked={selected}
+                                      className="size-4 shrink-0 focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-ring focus-visible:outline-offset-2"
+                                      onChange={() => {
+                                        setValidationError(null);
+                                        setAnswers((prev) => ({
+                                          ...prev,
+                                          [question.id]: option,
+                                        }));
+                                      }}
+                                    />
+                                  )}
+                                  <span>{option}</span>
+                                </label>
+                              );
+                            })
+                          )}
+                        </div>
+                      ) : (
+                        <div
+                          role="radiogroup"
+                          aria-label={question.prompt}
+                          className={cn(
+                            question.type === "RATING"
+                              ? "flex flex-wrap gap-2"
+                              : "grid grid-cols-5 gap-2 sm:flex sm:flex-wrap",
+                          )}
+                        >
+                          {Array.from(
+                            { length: question.type === "RATING" ? 5 : 10 },
+                            (_, idx) => idx + 1,
+                          ).map((score) => {
+                            const selected =
+                              typeof answer === "number" &&
+                              (question.type === "RATING"
+                                ? answer >= score
+                                : answer === score);
+                            return (
+                              <button
+                                key={score}
+                                type="button"
+                                role="radio"
+                                aria-checked={answer === score}
+                                aria-label={
+                                  question.type === "RATING"
+                                    ? s.starLabel(score)
+                                    : s.scaleLabel(score)
+                                }
+                                onClick={() => {
+                                  setValidationError(null);
+                                  setAnswers((prev) => ({
+                                    ...prev,
+                                    [question.id]: score,
+                                  }));
+                                }}
+                                className={cn(
+                                  "flex min-h-9 min-w-9 items-center justify-center rounded-lg border text-sm font-semibold transition-[color,background-color,border-color,scale] duration-150 ease-[cubic-bezier(0.16,1,0.3,1)] focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-ring focus-visible:outline-offset-2 motion-safe:active:scale-[0.97] [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:min-w-11",
+                                  question.type !== "RATING" &&
+                                    "w-full sm:w-auto",
+                                  selected
+                                    ? question.type === "RATING"
+                                      ? "border-warning/60 bg-warning-soft text-warning"
+                                      : "border-primary bg-primary text-primary-foreground"
+                                    : "border-border bg-card text-muted-foreground hover:bg-surface-hover hover:text-foreground",
+                                )}
+                              >
+                                {question.type === "RATING" ? (
+                                  <Star
+                                    aria-hidden="true"
+                                    className="size-4"
+                                    fill={selected ? "currentColor" : "none"}
+                                  />
+                                ) : (
+                                  score
+                                )}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      )}
+                    </fieldset>
+                  );
+                })}
+              </div>
+
+              <div
+                className={cn(
+                  "flex min-h-11 items-start justify-between gap-4 rounded-xl border px-4 py-3.5 transition-colors",
+                  anonymous
+                    ? "border-accent-foreground/45 bg-accent/55"
+                    : "border-border bg-muted/40",
+                )}
+              >
+                <div className="space-y-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Label
+                      htmlFor={anonSwitchId}
+                      className="inline-flex cursor-pointer items-center gap-1.5 text-sm font-semibold text-foreground"
+                    >
+                      {anonymous ? (
+                        <EyeOff
+                          aria-hidden="true"
+                          className="size-4 text-foreground"
+                        />
+                      ) : (
+                        <Eye
+                          aria-hidden="true"
+                          className="size-4 text-muted-foreground"
+                        />
+                      )}
+                      <span>{s.anonymousLabel}</span>
+                    </Label>
+                    <Badge variant="secondary">
+                      {anonymous ? s.anonymousOnBadge : s.anonymousOffBadge}
                     </Badge>
                   </div>
-
-                  {question.type === "TEXT" ? (
-                    <Textarea
-                      aria-label={question.prompt}
-                      placeholder={s.answerPlaceholder}
-                      rows={2}
-                      maxLength={MAX_TEXT_LENGTH}
-                      value={typeof answer === "string" ? answer : ""}
-                      onChange={(event) => {
-                        setValidationError(null);
-                        setAnswers((prev) => ({
-                          ...prev,
-                          [question.id]: event.target.value,
-                        }));
-                      }}
-                      className="resize-none rounded-xl bg-background"
-                    />
-                  ) : choiceQuestion(question.type) ? (
-                    <div className="space-y-2">
-                      {!question.options.length ? (
-                        <p className="text-xs text-muted-foreground">
-                          {s.optionsUnavailable}
-                        </p>
-                      ) : (
-                        question.options.map((option, optIndex) => {
-                          const selected =
-                            question.type === "MULTIPLE_CHOICE"
-                              ? Array.isArray(answer) && answer.includes(option)
-                              : answer === option;
-                          return (
-                            <label
-                              key={optIndex}
-                              className={cn(
-                                "flex cursor-pointer items-center gap-2.5 rounded-xl border px-3.5 py-2.5 text-sm transition-colors",
-                                selected
-                                  ? "border-indigo-500/45 bg-indigo-500/10 font-medium text-foreground"
-                                  : "border-border/75 bg-card hover:bg-muted/40",
-                              )}
-                            >
-                              {question.type === "MULTIPLE_CHOICE" ? (
-                                <Checkbox
-                                  checked={selected}
-                                  onCheckedChange={(checked) => {
-                                    setValidationError(null);
-                                    const current = Array.isArray(answer)
-                                      ? answer
-                                      : [];
-                                    setAnswers((prev) => ({
-                                      ...prev,
-                                      [question.id]: checked
-                                        ? [
-                                            ...current.filter(
-                                              (v) => v !== option,
-                                            ),
-                                            option,
-                                          ]
-                                        : current.filter((v) => v !== option),
-                                    }));
-                                  }}
-                                />
-                              ) : (
-                                <input
-                                  type="radio"
-                                  name={`survey-${question.id}`}
-                                  value={option}
-                                  checked={selected}
-                                  onChange={() => {
-                                    setValidationError(null);
-                                    setAnswers((prev) => ({
-                                      ...prev,
-                                      [question.id]: option,
-                                    }));
-                                  }}
-                                />
-                              )}
-                              <span>{option}</span>
-                            </label>
-                          );
-                        })
-                      )}
-                    </div>
-                  ) : (
-                    <div
-                      role="radiogroup"
-                      aria-label={question.prompt}
-                      className="flex flex-wrap gap-1.5"
-                    >
-                      {Array.from(
-                        { length: question.type === "RATING" ? 5 : 10 },
-                        (_, idx) => idx + 1,
-                      ).map((score) => {
-                        const selected =
-                          typeof answer === "number" &&
-                          (question.type === "RATING"
-                            ? answer >= score
-                            : answer === score);
-                        return (
-                          <button
-                            key={score}
-                            type="button"
-                            role="radio"
-                            aria-checked={answer === score}
-                            aria-label={
-                              question.type === "RATING"
-                                ? s.starLabel(score)
-                                : s.scaleLabel(score)
-                            }
-                            onClick={() => {
-                              setValidationError(null);
-                              setAnswers((prev) => ({
-                                ...prev,
-                                [question.id]: score,
-                              }));
-                            }}
-                            className={cn(
-                              "flex size-9 items-center justify-center rounded-xl border text-sm font-semibold transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                              selected
-                                ? question.type === "RATING"
-                                  ? "border-amber-400/50 bg-amber-500/15 text-amber-500 dark:text-amber-300"
-                                  : "border-indigo-500/50 bg-indigo-500 text-white shadow-xs"
-                                : "border-border/75 bg-card text-muted-foreground hover:border-indigo-400/40 hover:text-foreground",
-                            )}
-                          >
-                            {question.type === "RATING" ? (
-                              <Star
-                                aria-hidden="true"
-                                className="size-4"
-                                fill={selected ? "currentColor" : "none"}
-                              />
-                            ) : (
-                              score
-                            )}
-                          </button>
-                        );
-                      })}
-                    </div>
-                  )}
-                </fieldset>
-              );
-            })}
-          </div>
-
-          {/* Anonymous Toggle */}
-          <div
-            className={cn(
-              "flex items-start justify-between gap-4 rounded-2xl border px-4 py-3.5 transition-colors",
-              anonymous
-                ? "border-violet-500/35 bg-violet-500/[0.06]"
-                : "border-border/80 bg-muted/25",
-            )}
-          >
-            <div className="space-y-1">
-              <div className="flex flex-wrap items-center gap-2">
-                <Label
-                  htmlFor={anonSwitchId}
-                  className="inline-flex cursor-pointer items-center gap-1.5 text-sm font-semibold text-foreground"
-                >
-                  {anonymous ? (
-                    <EyeOff
-                      aria-hidden="true"
-                      className="size-4 text-violet-600 dark:text-violet-300"
-                    />
-                  ) : (
-                    <Eye
-                      aria-hidden="true"
-                      className="size-4 text-sky-600 dark:text-sky-300"
-                    />
-                  )}
-                  <span>{s.anonymousLabel}</span>
-                </Label>
-                <Badge
-                  variant="outline"
-                  className={cn(
-                    "px-2 py-0 text-[10px] font-semibold",
-                    anonymous
-                      ? "border-violet-500/35 bg-violet-500/15 text-violet-700 dark:text-violet-300"
-                      : "border-sky-500/35 bg-sky-500/12 text-sky-700 dark:text-sky-300",
-                  )}
-                >
-                  {anonymous ? s.anonymousOnBadge : s.anonymousOffBadge}
-                </Badge>
+                  <p className="text-xs leading-relaxed text-muted-foreground">
+                    {s.anonymousHint}
+                  </p>
+                </div>
+                <Switch
+                  id={anonSwitchId}
+                  checked={anonymous}
+                  onCheckedChange={setAnonymous}
+                />
               </div>
-              <p className="text-xs leading-relaxed text-muted-foreground">
-                {s.anonymousHint}
-              </p>
-            </div>
-            <Switch
-              id={anonSwitchId}
-              checked={anonymous}
-              onCheckedChange={setAnonymous}
-            />
+
+              {validationError ? (
+                <p
+                  role="alert"
+                  className="rounded-xl border border-destructive/50 bg-destructive-soft px-3.5 py-2.5 text-xs font-semibold text-destructive"
+                >
+                  {validationError}
+                </p>
+              ) : null}
+            </fieldset>
           </div>
-
-          {validationError ? (
-            <p
-              role="alert"
-              className="rounded-xl border border-rose-500/35 bg-rose-500/10 px-3.5 py-2.5 text-xs font-semibold text-rose-700 dark:text-rose-300"
-            >
-              {validationError}
-            </p>
-          ) : null}
-
-          </fieldset>
-          <DialogFooter className="gap-2 border-t pt-4 sm:gap-2">
+          <DialogFooter className="shrink-0 gap-2 border-t bg-card px-4 pt-4 pb-[max(1rem,env(safe-area-inset-bottom))] sm:gap-2 sm:px-6">
             <Button
               type="button"
               variant="outline"
@@ -485,11 +478,9 @@ function CourseSurveyDialogBody({
               type="submit"
               loading={submitting}
               loadingText={s.submittingBtn}
-              className="rounded-xl bg-indigo-600 font-semibold text-white shadow-xs hover:bg-indigo-700 dark:bg-indigo-500 dark:hover:bg-indigo-400"
+              className="rounded-xl font-semibold"
             >
-              {existing
-                  ? s.updateBtn
-                  : s.submitBtn}
+              {existing ? s.updateBtn : s.submitBtn}
             </ButtonLoading>
           </DialogFooter>
         </form>

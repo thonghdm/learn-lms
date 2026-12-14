@@ -16,6 +16,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
+import { SegmentedControl } from "@/components/ui/segmented-control";
 import { CourseCover } from "@/components/courses/course-cover";
 import { useLocale } from "@/lib/i18n/use-locale";
 import { cn } from "@/lib/utils";
@@ -59,51 +60,35 @@ export function MandatoryCoursesCard({
       ? dashboard.mandatoryByDue.length > 0
       : dashboard.mandatoryGroups.length > 0;
 
+  const modeOptions = [
+    { value: "group" as const, label: d.mandatory.byGroup },
+    { value: "due" as const, label: d.mandatory.byDue },
+  ];
+
   return (
-    <Card id="mandatory-courses" className="scroll-mt-28">
-      <CardHeader className="gap-4 sm:flex-row sm:items-start sm:justify-between">
+    <Card id="mandatory-courses" className="scroll-mt-28 rounded-xl shadow-none">
+      <CardHeader className="gap-3 max-sm:p-4 max-sm:pb-3 sm:flex-row sm:items-start sm:justify-between sm:gap-4">
         <div className="space-y-1">
           <CardTitle>{d.mandatory.title}</CardTitle>
           <p className="text-sm leading-6 text-muted-foreground">
             {d.mandatory.description}
           </p>
         </div>
-        <div
-          className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-border/80 bg-muted/60 p-1"
-          role="group"
-          aria-label={d.mandatory.title}
-        >
-          <button
-            type="button"
-            onClick={() => setModeAndReset("group")}
-            className={cn(
-              "rounded-md px-3 py-1.5 text-xs font-medium whitespace-nowrap transition-all",
-              mode === "group"
-                ? "bg-primary text-primary-foreground shadow-xs"
-                : "text-muted-foreground hover:text-foreground",
-            )}
-          >
-            {d.mandatory.byGroup}
-          </button>
-          <button
-            type="button"
-            onClick={() => setModeAndReset("due")}
-            className={cn(
-              "rounded-md px-3 py-1.5 text-xs font-medium whitespace-nowrap transition-all",
-              mode === "due"
-                ? "bg-primary text-primary-foreground shadow-xs"
-                : "text-muted-foreground hover:text-foreground",
-            )}
-          >
-            {d.mandatory.byDue}
-          </button>
-        </div>
+        <SegmentedControl
+          options={modeOptions}
+          value={mode}
+          onValueChange={setModeAndReset}
+          ariaLabel={d.mandatory.viewMode}
+          size="sm"
+          surface="muted"
+          className="shrink-0 self-start max-sm:w-full max-sm:[&>button]:flex-1"
+        />
       </CardHeader>
-      <CardContent>
+      <CardContent className="max-sm:px-4 max-sm:pb-4">
         {!hasCourses ? (
           <EmptyMandatory />
         ) : mode === "group" ? (
-          <div className="max-h-[30rem] space-y-3 overflow-y-auto pr-1">
+          <div className="space-y-3 lg:max-h-[30rem] lg:overflow-y-auto lg:pr-1">
             {dashboard.mandatoryGroups.map((group, index) => (
               <MandatoryGroupAccordion
                 key={group.key}
@@ -118,7 +103,7 @@ export function MandatoryCoursesCard({
           </div>
         ) : (
           <>
-            <div className="max-h-[30rem] divide-y overflow-y-auto rounded-xl border bg-background/40 pr-1">
+            <div className="divide-y rounded-xl border bg-background/40 lg:max-h-[30rem] lg:overflow-y-auto lg:pr-1">
               {visibleDue.map((course) => (
                 <MandatoryCourseRow
                   key={course.courseId}
@@ -190,12 +175,12 @@ function MandatoryGroupAccordion({
       open={defaultOpen}
       className="group rounded-xl border bg-background/40"
     >
-      <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-4 py-3.5 text-sm font-semibold marker:hidden">
+      <summary className="flex cursor-pointer list-none items-center justify-between gap-2 px-3 py-3 text-sm font-semibold marker:hidden sm:gap-3 sm:px-4 sm:py-3.5">
         <div className="flex min-w-0 items-center gap-2.5">
-          <span className="flex size-7 shrink-0 items-center justify-center rounded-lg bg-accent text-accent-foreground">
+          <span className="flex size-7 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground">
             <GroupIcon aria-hidden="true" className="size-4" />
           </span>
-          <span className="truncate">{title}</span>
+          <span title={title} className="truncate">{title}</span>
         </div>
         <div className="flex shrink-0 items-center gap-3">
           <div className="hidden items-center gap-2 sm:flex">
@@ -270,69 +255,73 @@ function MandatoryCourseRow({
         ? { label: d.common.statusInProgress, variant: "info" as const }
         : { label: d.common.statusNotStarted, variant: "secondary" as const };
   return (
-    <div className="grid gap-3 px-4 py-4 sm:grid-cols-[4.5rem_minmax(0,1fr)_auto] sm:items-center">
-      <CourseCover
-        src={course.imageUrl}
-        title={course.title}
-        alt=""
-        className="aspect-square w-16 rounded-lg border"
-      />
-      <div className="min-w-0 space-y-2">
-        <div className="flex flex-wrap items-center gap-2">
-          <p className="truncate font-semibold text-foreground">
-            {course.title}
-          </p>
-          <Badge variant={statusBadge.variant} className="font-semibold">
-            {statusBadge.label}
-          </Badge>
-        </div>
-        <div className="flex flex-wrap items-center gap-2 text-xs">
-          <span
-            className={cn(
-              "inline-flex items-center gap-1 rounded-md px-2 py-0.5 font-medium",
-              course.overdue
-                ? "bg-destructive-soft text-destructive"
-                : course.dueSoon
-                  ? "bg-warning-soft text-warning"
-                  : "bg-muted text-muted-foreground",
-            )}
-          >
-            <CalendarClock aria-hidden="true" className="size-3.5" />
-            {dueLabel}
-          </span>
-          <span className="inline-flex items-center rounded-md bg-muted/60 px-2 py-0.5 font-medium text-muted-foreground">
-            {d.mandatory.completedSummary(
-              course.completedLessonCount,
-              course.lessonCount,
-            )}
-          </span>
-        </div>
-        <Progress
-          value={course.progress}
-          aria-label={`${course.title} ${d.common.progressLabel(course.progress)}`}
-          className="h-2"
+    <div className="interactive-row flex flex-col gap-3 px-3.5 py-3.5 sm:grid sm:grid-cols-[4.5rem_minmax(0,1fr)_auto] sm:items-center sm:px-4 sm:py-4">
+      <div className="flex min-w-0 items-start gap-3 sm:contents">
+        <CourseCover
+          src={course.imageUrl}
+          title={course.title}
+          alt=""
+          className="aspect-[4/3] w-16 shrink-0 rounded-lg border sm:aspect-square"
+          fallbackClassName="min-h-0 [&_svg]:size-5"
         />
+        <div className="min-w-0 flex-1 space-y-1.5 sm:space-y-2">
+          <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+            <p title={course.title} className="line-clamp-2 font-semibold text-foreground sm:truncate">
+              {course.title}
+            </p>
+            <Badge variant={statusBadge.variant} dot className="font-semibold">
+              {statusBadge.label}
+            </Badge>
+          </div>
+          <div className="flex flex-wrap items-center gap-2 text-xs">
+            <span
+              className={cn(
+                "inline-flex items-center gap-1 rounded-md px-2 py-0.5 font-medium",
+                course.overdue
+                  ? "bg-destructive-soft text-destructive"
+                  : course.dueSoon
+                    ? "bg-warning-soft text-warning"
+                    : "bg-muted text-muted-foreground",
+              )}
+            >
+              <CalendarClock aria-hidden="true" className="size-3.5" />
+              {dueLabel}
+            </span>
+            <span className="inline-flex items-center rounded-md bg-muted/60 px-2 py-0.5 font-medium text-muted-foreground">
+              {d.mandatory.completedSummary(
+                course.completedLessonCount,
+                course.lessonCount,
+              )}
+            </span>
+          </div>
+          <Progress
+            value={course.progress}
+            aria-label={`${course.title} ${d.common.progressLabel(course.progress)}`}
+            className="h-2"
+          />
+        </div>
       </div>
-      <Button
-        asChild
-        size="sm"
-        variant={course.status === "COMPLETED" ? "outline" : "default"}
-        className="rounded-lg font-semibold shadow-xs"
-      >
-        <Link href={href}>
-          {course.status === "COMPLETED" ? (
-            <CircleCheck aria-hidden="true" />
-          ) : (
-            <Play aria-hidden="true" />
-          )}
-          <span>
-            {course.status === "COMPLETED"
-              ? d.courseHistory.review
-              : d.mandatory.openCourse}
-          </span>
-          <ChevronRight aria-hidden="true" />
-        </Link>
-      </Button>
+      <div className="flex sm:block">
+        <Button
+          asChild
+          variant={course.status === "COMPLETED" ? "outline" : "default"}
+          className="w-full justify-between rounded-lg font-semibold sm:w-auto sm:justify-center"
+        >
+          <Link href={href}>
+            {course.status === "COMPLETED" ? (
+              <CircleCheck aria-hidden="true" />
+            ) : (
+              <Play aria-hidden="true" />
+            )}
+            <span>
+              {course.status === "COMPLETED"
+                ? d.courseHistory.review
+                : d.mandatory.openCourse}
+            </span>
+            <ChevronRight aria-hidden="true" />
+          </Link>
+        </Button>
+      </div>
     </div>
   );
 }

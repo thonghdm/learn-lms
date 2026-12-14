@@ -95,15 +95,16 @@ function Row({
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
             <Icon
               aria-hidden="true"
-              className="size-3.5 shrink-0 text-primary"
+              className="size-3.5 shrink-0 text-muted-foreground"
             />
             <p className="text-[13px] font-semibold leading-snug text-foreground">
               {label}
             </p>
             {tag ? (
               <Badge
+                dot={tagVariant === "info"}
                 variant={tagVariant}
-                className="h-4 px-1.5 text-[10px] font-semibold"
+                className="h-4 px-1.5 text-[11px] font-semibold"
               >
                 {tag}
               </Badge>
@@ -185,33 +186,31 @@ export function LessonConditionsCard({
   return (
     <section
       aria-labelledby="conditions-heading"
-      className="overflow-hidden rounded-2xl border bg-card shadow-xs"
+      className="overflow-hidden rounded-xl border bg-card"
     >
       <div className="flex items-center gap-2 border-b bg-muted/30 px-4 py-3">
-        <span className="flex size-7 items-center justify-center rounded-lg bg-accent text-primary">
+        <span className="flex size-7 items-center justify-center rounded-lg bg-muted text-muted-foreground">
           <ClipboardCheck aria-hidden="true" className="size-4" />
         </span>
         <h2
           id="conditions-heading"
-          className="text-sm font-bold text-foreground"
+          className="text-sm font-semibold text-foreground"
         >
           {d.conditionsTitle}
         </h2>
       </div>
 
       <div className="space-y-4 p-4">
-        {/* Clear learner note explaining mandatory requirements */}
         <div className="flex items-start gap-2.5 rounded-xl border border-primary/20 bg-accent/45 px-3.5 py-2.5 text-xs leading-relaxed text-foreground/90">
           <Info
             aria-hidden="true"
-            className="mt-0.5 size-4 shrink-0 text-primary"
+            className="mt-0.5 size-4 shrink-0 text-muted-foreground"
           />
           <p>{d.conditionsNote}</p>
         </div>
 
-        {/* Group 1: Lesson completion rule (enforced by the server) */}
         <div className="space-y-2">
-          <p className="px-0.5 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+          <p className="px-0.5 text-[11px] font-semibold text-muted-foreground">
             {d.lessonConditionsTitle}
           </p>
           <ul className="space-y-2">
@@ -302,10 +301,9 @@ export function LessonConditionsCard({
           </ul>
         </div>
 
-        {/* Group 2: Course certificate requirements (only when enabled on course) */}
         {certificationEnabled ? (
           <div className="space-y-2">
-            <p className="px-0.5 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+            <p className="px-0.5 text-[11px] font-semibold text-muted-foreground">
               {d.courseConditionsTitle}
             </p>
             <ul className="space-y-2">

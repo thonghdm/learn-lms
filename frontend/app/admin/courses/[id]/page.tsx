@@ -68,7 +68,7 @@ export default function CourseBuilderPage() {
               leave(() => router.push("/admin/courses"));
             }
           }}
-          className="inline-flex items-center gap-1.5 font-medium text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="inline-flex items-center gap-1.5 font-medium text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-ring focus-visible:outline-offset-2"
         >
           <ArrowLeft aria-hidden="true" className="size-3.5" />
           {b.backToCourses}
@@ -87,7 +87,7 @@ export default function CourseBuilderPage() {
         {course ? (
           <>
             <header className="space-y-1">
-              <h1 className="text-2xl font-bold tracking-tight text-foreground">
+              <h1 className="text-2xl font-semibold tracking-tight text-foreground">
                 {b.detailTitle}
               </h1>
               <p className="text-sm text-muted-foreground">

@@ -80,7 +80,7 @@ export function CourseSkillTagsField({
                   onClick={() =>
                     onChange(tagIds.filter((tid) => tid !== tag.id))
                   }
-                  className="rounded-full p-0.5 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  className="rounded-full p-0.5 text-muted-foreground transition-colors hover:bg-surface-hover hover:text-foreground focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-ring focus-visible:outline-offset-2"
                 >
                   <X aria-hidden="true" className="size-3" />
                 </button>

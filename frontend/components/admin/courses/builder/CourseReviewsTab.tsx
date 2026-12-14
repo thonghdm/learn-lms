@@ -17,19 +17,19 @@ import type {
 import { panelClass } from "./BuilderUI";
 
 const STAR_BAR_COLORS: Record<number, string> = {
-  5: "bg-emerald-500",
-  4: "bg-sky-500",
-  3: "bg-amber-400",
-  2: "bg-orange-500",
-  1: "bg-rose-500",
+  5: "bg-success",
+  4: "bg-info",
+  3: "bg-warning",
+  2: "bg-warning/75",
+  1: "bg-destructive",
 };
 
 const STAR_PILL_COLORS: Record<number, string> = {
-  5: "border-emerald-500/35 bg-emerald-500/12 text-emerald-700 dark:text-emerald-300",
-  4: "border-sky-500/35 bg-sky-500/12 text-sky-700 dark:text-sky-300",
-  3: "border-amber-500/35 bg-amber-500/15 text-amber-700 dark:text-amber-300",
-  2: "border-orange-500/35 bg-orange-500/12 text-orange-700 dark:text-orange-300",
-  1: "border-rose-500/35 bg-rose-500/12 text-rose-700 dark:text-rose-300",
+  5: "border-success/35 bg-success-soft text-success",
+  4: "border-info/35 bg-info-soft text-info",
+  3: "border-warning/35 bg-warning-soft text-warning",
+  2: "border-warning/35 bg-warning-soft text-warning",
+  1: "border-destructive/35 bg-destructive-soft text-destructive",
 };
 
 function formatReviewerName(reviewer: AdminCoursePersonSummary): string {
@@ -90,14 +90,8 @@ export function CourseReviewsTab({ courseId }: { courseId: string }) {
             <p className="text-sm text-muted-foreground">{r.tabSubtitle}</p>
           </div>
 
-          {/* KPI Cards */}
           <div className="grid gap-4 sm:grid-cols-3">
-            <div
-              className={cn(
-                panelClass,
-                "border-amber-500/25 bg-gradient-to-br from-amber-500/[0.08] via-card to-card",
-              )}
-            >
+            <div className={panelClass}>
               <p className="text-sm font-medium text-muted-foreground">
                 {r.averageRating}
               </p>
@@ -112,7 +106,7 @@ export function CourseReviewsTab({ courseId }: { courseId: string }) {
                 </span>
               </div>
               <div
-                className="mt-2 flex items-center gap-0.5 text-amber-500"
+                className="mt-2 flex items-center gap-0.5 text-warning"
                 aria-hidden="true"
               >
                 {[1, 2, 3, 4, 5].map((star) => (
@@ -129,12 +123,7 @@ export function CourseReviewsTab({ courseId }: { courseId: string }) {
               </div>
             </div>
 
-            <div
-              className={cn(
-                panelClass,
-                "border-sky-500/25 bg-gradient-to-br from-sky-500/[0.07] via-card to-card",
-              )}
-            >
+            <div className={panelClass}>
               <p className="text-sm font-medium text-muted-foreground">
                 {r.totalReviews}
               </p>
@@ -143,12 +132,7 @@ export function CourseReviewsTab({ courseId }: { courseId: string }) {
               </p>
             </div>
 
-            <div
-              className={cn(
-                panelClass,
-                "border-violet-500/25 bg-gradient-to-br from-violet-500/[0.07] via-card to-card",
-              )}
-            >
+            <div className={panelClass}>
               <p className="text-sm font-medium text-muted-foreground">
                 {r.anonymousReviews}
               </p>
@@ -198,8 +182,8 @@ export function CourseReviewsTab({ courseId }: { courseId: string }) {
                     aria-label={r.filterByStar(star)}
                     onClick={() => handleToggleStarFilter(star)}
                     className={cn(
-                      "flex w-full items-center gap-3 rounded-xl px-3 py-2 text-left text-sm transition-colors hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                      active ? "bg-accent/70 ring-1 ring-primary/40" : "",
+                      "flex w-full items-center gap-3 rounded-xl px-3 py-2 text-left text-sm transition-colors hover:bg-surface-hover focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-ring focus-visible:outline-offset-2",
+                      active ? "bg-accent text-accent-foreground ring-1 ring-inset ring-accent-foreground/65" : "",
                     )}
                   >
                     <Badge
@@ -214,7 +198,7 @@ export function CourseReviewsTab({ courseId }: { courseId: string }) {
                     <div className="h-2.5 flex-1 overflow-hidden rounded-full bg-muted">
                       <div
                         className={cn(
-                          "h-full rounded-full transition-all",
+                          "h-full rounded-full transition-[width]",
                           STAR_BAR_COLORS[star],
                         )}
                         style={{ width: `${percent}%` }}
@@ -268,7 +252,7 @@ export function CourseReviewsTab({ courseId }: { courseId: string }) {
                   return (
                     <article
                       key={item.id}
-                      className="space-y-3 rounded-xl border bg-card p-4 shadow-xs sm:p-5"
+                      className="space-y-3 rounded-xl border bg-card p-4 sm:p-5"
                     >
                       <div className="flex flex-wrap items-start justify-between gap-3">
                         <div className="flex items-center gap-3">
@@ -276,8 +260,8 @@ export function CourseReviewsTab({ courseId }: { courseId: string }) {
                             className={cn(
                               "flex size-9 shrink-0 items-center justify-center rounded-full border",
                               isAnon
-                                ? "border-violet-500/30 bg-violet-500/12 text-violet-600 dark:text-violet-300"
-                                : "border-sky-500/30 bg-sky-500/12 text-sky-600 dark:text-sky-300",
+                                ? "border-border bg-muted text-muted-foreground"
+                                : "border-info/30 bg-info-soft text-info",
                             )}
                           >
                             {isAnon ? (
@@ -294,13 +278,8 @@ export function CourseReviewsTab({ courseId }: { courseId: string }) {
                                   : formatReviewerName(item.reviewer)}
                               </p>
                               <Badge
-                                variant="outline"
-                                className={cn(
-                                  "gap-1 px-2 py-0 text-[10px] font-semibold",
-                                  isAnon
-                                    ? "border-violet-500/35 bg-violet-500/12 text-violet-700 dark:text-violet-300"
-                                    : "border-sky-500/35 bg-sky-500/12 text-sky-700 dark:text-sky-300",
-                                )}
+                                variant={isAnon ? "secondary" : "info"}
+                                className="gap-1 px-2 py-0 text-[11px] font-semibold"
                               >
                                 {isAnon ? (
                                   <EyeOff

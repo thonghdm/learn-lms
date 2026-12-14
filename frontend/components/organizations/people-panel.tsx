@@ -1,5 +1,6 @@
 "use client";
 
+import { cn } from "@/lib/utils";
 import { useLocale } from "@/lib/i18n/use-locale";
 import { getLocalizedApiError } from "@/lib/api-error";
 import { useKeyedBusy } from "@/hooks/useAsyncLifecycle";
@@ -29,29 +30,6 @@ type Action = (
   method?: string,
 ) => Promise<unknown>;
 
-const roles = [
-  {
-    value: "learner",
-    label: "Learner",
-    description: "Completes training and earns certificates",
-  },
-  {
-    value: "manager",
-    label: "Manager",
-    description: "Assigns training and views team progress",
-  },
-  {
-    value: "instructor",
-    label: "Instructor",
-    description: "Creates and edits courses",
-  },
-  {
-    value: "admin",
-    label: "Admin",
-    description: "Manages members, courses, and settings",
-  },
-];
-
 export function PeoplePanel({
   members,
   teams,
@@ -69,6 +47,13 @@ export function PeoplePanel({
 }) {
   const [error, setError] = useState("");
   const { t } = useLocale();
+  const pp = t.organizationWorkspaceDetail.peoplePanel;
+  const roles = [
+    { value: "learner", label: pp.roleLearner, description: pp.roleLearnerDesc },
+    { value: "manager", label: pp.roleManager, description: pp.roleManagerDesc },
+    { value: "instructor", label: pp.roleInstructor, description: pp.roleInstructorDesc },
+    { value: "admin", label: pp.roleAdmin, description: pp.roleAdminDesc },
+  ];
   const actions = useKeyedBusy();
   const [inviteUrl, setInviteUrl] = useState("");
   const [copied, setCopied] = useState(false);
@@ -93,12 +78,10 @@ export function PeoplePanel({
     try {
       await navigator.clipboard.writeText(inviteUrl);
       setCopied(true);
-      toast.success("Invitation link copied");
+      toast.success(pp.linkCopiedToast);
       setTimeout(() => setCopied(false), 2000);
     } catch {
-      toast.error(
-        "Couldn't copy automatically — select the link and copy it manually.",
-      );
+      toast.error(pp.linkCopyFailedToast);
     }
   };
 
@@ -126,16 +109,15 @@ export function PeoplePanel({
         >
           <div className="space-y-1">
             <h2 id="invite-heading" className="text-lg font-semibold">
-              Invite a member
+              {pp.inviteMember}
             </h2>
             <p className="text-sm text-muted-foreground">
-              We&apos;ll create a link you can share. It&apos;s valid for seven
-              days.
+              {pp.inviteHint}
             </p>
           </div>
           <div className="grid gap-4 md:grid-cols-[1fr_12rem_auto] md:items-end">
             <label className={fieldLabel}>
-              Email
+              {pp.email}
               <input
                 disabled={actions.isBusy("invite")}
                 className={control}
@@ -147,7 +129,7 @@ export function PeoplePanel({
             </label>
             <SelectField
               disabled={actions.isBusy("invite")}
-              label="Organization role"
+              label={pp.orgRole}
               name="role"
               defaultValue="learner"
               options={roles}
@@ -155,16 +137,15 @@ export function PeoplePanel({
             <ButtonLoading
               loading={actions.isBusy("invite")}
               loadingText={t.common.loading.saving}
-              className="h-10"
             >
               <UserPlus aria-hidden="true" />
-              Create invitation
+              {pp.createInvitation}
             </ButtonLoading>
           </div>
           {inviteUrl && (
             <div className="space-y-1.5 rounded-lg border bg-muted/40 p-4">
-              <label htmlFor="invite-url" className="text-sm font-medium">
-                Invitation link
+              <label htmlFor="invite-url" className="text-sm font-semibold">
+                {pp.invitationLink}
               </label>
               <div className="flex gap-2">
                 <input
@@ -177,7 +158,7 @@ export function PeoplePanel({
                 <Button
                   type="button"
                   variant="outline"
-                  className="h-10 shrink-0"
+                  className="shrink-0"
                   onClick={() => void copyInvite()}
                 >
                   {copied ? (
@@ -185,7 +166,7 @@ export function PeoplePanel({
                   ) : (
                     <Copy aria-hidden="true" />
                   )}
-                  {copied ? "Copied" : "Copy"}
+                  {copied ? pp.copied : pp.copy}
                 </Button>
               </div>
             </div>
@@ -196,59 +177,57 @@ export function PeoplePanel({
       <section className={panel} aria-labelledby="members-heading">
         <div className="flex items-center justify-between gap-3">
           <h2 id="members-heading" className="text-lg font-semibold">
-            Members
+            {pp.membersHeading}
           </h2>
-          <span className="text-sm text-muted-foreground">
-            {members.length} total
+          <span className="text-sm tabular-nums text-muted-foreground">
+            {pp.membersTotal(members.length)}
           </span>
         </div>
         {members.length === 0 ? (
           <EmptyState
             size="sm"
             icon={Users}
-            title="No members yet"
+            title={pp.noMembersYet}
             description={
-              admin
-                ? "Invite people using the form above."
-                : "Ask an administrator to invite members."
+              admin ? pp.noMembersAdminHint : pp.noMembersMemberHint
             }
           />
         ) : (
-          <div className="-mx-5 overflow-x-auto sm:-mx-6">
+          <div className="relative -mx-5 overflow-x-auto sm:-mx-6">
             <table className="w-full text-left text-sm">
-              <caption className="sr-only">Organization members</caption>
+              <caption className="sr-only">{pp.membersTableCaption}</caption>
               <thead className="border-y bg-muted/40 text-muted-foreground">
                 <tr>
                   <th
                     scope="col"
-                    className="px-4 py-2.5 pl-5 font-medium sm:pl-6"
+                    className="px-4 py-2.5 pl-5 font-semibold sm:pl-6"
                   >
-                    Name
+                    {pp.colName}
                   </th>
-                  <th scope="col" className="px-4 py-2.5 font-medium">
-                    Role
+                  <th scope="col" className="px-4 py-2.5 font-semibold">
+                    {pp.colRole}
                   </th>
                   {teamsEnabled && (
-                    <th scope="col" className="px-4 py-2.5 font-medium">
-                      Department
+                    <th scope="col" className="px-4 py-2.5 font-semibold">
+                      {pp.colDepartment}
                     </th>
                   )}
-                  <th scope="col" className="px-4 py-2.5 font-medium">
-                    Status
+                  <th scope="col" className="px-4 py-2.5 font-semibold">
+                    {pp.colStatus}
                   </th>
                   {admin && (
                     <th
                       scope="col"
-                      className="px-4 py-2.5 pr-5 text-right font-medium sm:pr-6"
+                      className="px-4 py-2.5 pr-5 text-right font-semibold sm:pr-6"
                     >
-                      <span className="sr-only">Actions</span>
+                      <span className="sr-only">{pp.colActions}</span>
                     </th>
                   )}
                 </tr>
               </thead>
               <tbody className="divide-y">
                 {members.map((member) => (
-                  <tr key={member.id}>
+                  <tr key={member.id} className={admin ? "interactive-row" : undefined}>
                     <td className="px-4 py-3 pl-5 sm:pl-6">
                       <p className="font-medium">{member.user.username}</p>
                       <p className="text-muted-foreground">
@@ -258,7 +237,7 @@ export function PeoplePanel({
                     <td className="px-4 py-3">
                       {admin ? (
                         <SelectField
-                          aria-label={`Role for ${member.user.username}`}
+                          aria-label={pp.roleFor(member.user.username)}
                           className="min-w-32"
                           size="sm"
                           disabled={actions.isBusy(member.id)}
@@ -278,7 +257,7 @@ export function PeoplePanel({
                       <td className="px-4 py-3">
                         {admin ? (
                           <SelectField
-                            aria-label={`Department for ${member.user.username}`}
+                            aria-label={pp.departmentFor(member.user.username)}
                             className="min-w-36"
                             size="sm"
                             disabled={actions.isBusy(member.id)}
@@ -293,7 +272,7 @@ export function PeoplePanel({
                               ).catch(() => undefined)
                             }
                             options={[
-                              { value: "", label: "Unassigned" },
+                              { value: "", label: pp.unassigned },
                               ...departmentOptions,
                             ]}
                           />
@@ -304,19 +283,19 @@ export function PeoplePanel({
                       </td>
                     )}
                     <td className="px-4 py-3">
-                      <Badge variant={member.active ? "success" : "secondary"}>
-                        {member.active ? "Active" : "Inactive"}
+                      <Badge dot variant={member.active ? "success" : "secondary"}>
+                        {member.active ? pp.statusActive : pp.statusInactive}
                       </Badge>
                     </td>
                     {admin && (
                       <td className="px-4 py-3 pr-5 text-right sm:pr-6">
                         {member.active ? (
                           <ConfirmAction
-                            trigger="Deactivate"
-                            triggerLabel={`Deactivate ${member.user.username}`}
-                            title={`Deactivate ${member.user.username}?`}
-                            description="They'll lose access to this workspace until reactivated. Their training history is kept."
-                            confirmLabel="Deactivate"
+                            trigger={pp.deactivate}
+                            triggerLabel={pp.deactivateLabel(member.user.username)}
+                            title={pp.deactivateTitle(member.user.username)}
+                            description={pp.deactivateDesc}
+                            confirmLabel={pp.deactivate}
                             disabled={actions.isBusy(member.id)}
                             onConfirm={() =>
                               run(member.id, () =>
@@ -334,7 +313,7 @@ export function PeoplePanel({
                             size="sm"
                             loading={actions.isBusy(member.id)}
                             loadingText={t.common.loading.saving}
-                            aria-label={`Reactivate ${member.user.username}`}
+                            aria-label={pp.reactivateLabel(member.user.username)}
                             onClick={() =>
                               void run(member.id, () =>
                                 act(
@@ -345,7 +324,7 @@ export function PeoplePanel({
                               ).catch(() => undefined)
                             }
                           >
-                            Reactivate
+                            {pp.reactivate}
                           </ButtonLoading>
                         )}
                       </td>
@@ -362,33 +341,33 @@ export function PeoplePanel({
         <>
           <section className={panel} aria-labelledby="teams-heading">
             <h2 id="teams-heading" className="text-lg font-semibold">
-              Teams
+              {pp.teamsHeading}
             </h2>
             {teams.length === 0 ? (
               <EmptyState
                 size="sm"
                 icon={Users}
-                title="No teams yet"
+                title={pp.noTeamsYet}
                 description={
-                  admin
-                    ? "Create a team below to assign training to a group at once."
-                    : "An administrator can create teams."
+                  admin ? pp.noTeamsAdminHint : pp.noTeamsMemberHint
                 }
               />
             ) : (
               <ul className="divide-y">
                 {teams.map((team) => (
                   <li
-                    className="flex items-center justify-between gap-3 py-3 first:pt-0 last:pb-0"
+                    className={cn(
+                      "flex items-center justify-between gap-3 rounded-lg px-2 py-3 first:pt-2 last:pb-2",
+                      admin && "interactive-row",
+                    )}
                     key={team.id}
                   >
                     <div>
                       <p className="font-medium">{team.name}</p>
                       <p className="text-sm text-muted-foreground">
-                        {team.members.length}{" "}
-                        {team.members.length === 1 ? "member" : "members"} ·{" "}
+                        {pp.memberCount(team.members.length)} ·{" "}
                         {departments.find((d) => d.id === team.departmentId)
-                          ?.name || "No department"}
+                          ?.name || pp.noDepartment}
                       </p>
                     </div>
                     {admin && (
@@ -396,9 +375,9 @@ export function PeoplePanel({
                         variant="outline"
                         size="sm"
                         onClick={() => setEditingTeam(team)}
-                        aria-label={`Edit team ${team.name}`}
+                        aria-label={pp.editTeamLabel(team.name)}
                       >
-                        Edit
+                        {t.organizationWorkspaceDetail.edit}
                       </Button>
                     )}
                   </li>
@@ -425,10 +404,10 @@ export function PeoplePanel({
                 }}
               >
                 <h2 id="department-heading" className="text-lg font-semibold">
-                  Add department
+                  {pp.addDepartment}
                 </h2>
                 <label className={fieldLabel}>
-                  Department name
+                  {pp.departmentName}
                   <input
                     disabled={actions.isBusy("department")}
                     className={control}
@@ -440,7 +419,7 @@ export function PeoplePanel({
                   loading={actions.isBusy("department")}
                   loadingText={t.common.loading.saving}
                 >
-                  Add department
+                  {pp.addDepartment}
                 </ButtonLoading>
               </form>
 
@@ -476,11 +455,11 @@ export function PeoplePanel({
               >
                 <h2 id="team-form-heading" className="text-lg font-semibold">
                   {editingTeam
-                    ? `Edit team: ${editingTeam.name}`
-                    : "Create team"}
+                    ? pp.editTeamTitle(editingTeam.name)
+                    : pp.createTeam}
                 </h2>
                 <label className={fieldLabel}>
-                  Team name
+                  {pp.teamName}
                   <input
                     disabled={actions.isBusy("team")}
                     className={control}
@@ -491,11 +470,11 @@ export function PeoplePanel({
                 </label>
                 <SelectField
                   disabled={actions.isBusy("team")}
-                  label="Department"
+                  label={pp.colDepartment}
                   name="departmentId"
                   defaultValue={editingTeam?.departmentId || ""}
                   options={[
-                    { value: "", label: "No department" },
+                    { value: "", label: pp.noDepartment },
                     ...departmentOptions,
                   ]}
                 />
@@ -503,15 +482,15 @@ export function PeoplePanel({
                   disabled={actions.isBusy("team")}
                   className="space-y-2"
                 >
-                  <legend className="mb-2 text-sm font-medium">
-                    Members and managers
+                  <legend className="mb-2 text-sm font-semibold">
+                    {pp.membersAndManagers}
                   </legend>
                   <ul className="divide-y rounded-lg border">
                     {members
                       .filter((m) => m.active)
                       .map((member) => (
                         <li
-                          className="flex flex-wrap items-center justify-between gap-2 px-3 py-2.5"
+                          className="interactive-row flex flex-wrap items-center justify-between gap-2 px-3 py-2.5"
                           key={member.id}
                         >
                           <label className="flex items-center gap-2 text-sm">
@@ -533,13 +512,13 @@ export function PeoplePanel({
                                 type="checkbox"
                                 name="managers"
                                 value={member.id}
-                                aria-label={`${member.user.username} manages this team`}
+                                aria-label={pp.managesTeamLabel(member.user.username)}
                                 defaultChecked={editingTeam?.members.some(
                                   (m) =>
                                     m.membershipId === member.id && m.isManager,
                                 )}
                               />
-                              Manages this team
+                              {pp.managesThisTeam}
                             </label>
                           )}
                         </li>
@@ -551,7 +530,7 @@ export function PeoplePanel({
                     loading={actions.isBusy("team")}
                     loadingText={t.common.loading.saving}
                   >
-                    Save team
+                    {pp.saveTeam}
                   </ButtonLoading>
                   {editingTeam && (
                     <Button
@@ -560,7 +539,7 @@ export function PeoplePanel({
                       disabled={actions.isBusy("team")}
                       onClick={() => setEditingTeam(null)}
                     >
-                      Cancel
+                      {t.organizationWorkspaceDetail.cancel}
                     </Button>
                   )}
                 </div>

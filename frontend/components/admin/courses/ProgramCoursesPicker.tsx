@@ -312,10 +312,10 @@ export function ProgramCoursesPicker({
                             ),
                           )
                         }
-                        className={`shrink-0 rounded-full border px-2.5 py-0.5 text-[11px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+                        className={`shrink-0 rounded-full border px-2.5 py-0.5 text-[11px] font-medium transition-colors focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-ring focus-visible:outline-offset-2 ${
                           item.isRequired
-                            ? "border-sky-500/30 bg-sky-500/10 text-sky-700 hover:bg-sky-500/15 dark:text-sky-300"
-                            : "border-amber-500/30 bg-amber-500/10 text-amber-700 hover:bg-amber-500/15 dark:text-amber-300"
+                            ? "border-info/30 bg-info-soft text-info hover:bg-info-soft/80"
+                            : "border-warning/30 bg-warning-soft text-warning hover:bg-warning-soft/80"
                         }`}
                       >
                         {item.isRequired ? p.required : p.elective}

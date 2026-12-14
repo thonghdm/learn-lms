@@ -39,19 +39,19 @@ export function AnnouncementPreviewDialog({
       id: `unit-${unit.id}`,
       label: resolveMultiLang(unit.nameI18n, locale),
       className:
-        "border-orange-500/25 bg-orange-500/10 text-orange-800 dark:text-orange-200",
+        "border-warning/30 bg-warning-soft text-warning",
     })),
     ...announcement.targets.roles.map((role) => ({
       id: `role-${role.id}`,
       label: resolveMultiLang(role.nameI18n, locale),
       className:
-        "border-violet-500/25 bg-violet-500/10 text-violet-800 dark:text-violet-200",
+        "border-accent-foreground/30 bg-accent text-accent-foreground",
     })),
     ...announcement.targets.users.map((user) => ({
       id: `user-${user.id}`,
       label: userName(user),
       className:
-        "border-teal-500/25 bg-teal-500/10 text-teal-800 dark:text-teal-200",
+        "border-success/30 bg-success-soft text-success",
     })),
   ];
 
@@ -59,7 +59,7 @@ export function AnnouncementPreviewDialog({
     <Dialog open onOpenChange={(open) => !open && onClose()}>
       <DialogContent
         closeLabel={t.common.admin.close}
-        className="admin-console-theme max-h-[88dvh] overflow-y-auto sm:max-w-2xl"
+        className="max-h-[88dvh] overflow-y-auto sm:max-w-2xl"
       >
         <DialogHeader>
           <DialogTitle>{a.preview.title}</DialogTitle>
@@ -70,7 +70,7 @@ export function AnnouncementPreviewDialog({
           <div className="flex flex-wrap items-center gap-2">
             <Badge variant="outline">{a.statuses[announcement.status]}</Badge>
             {announcement.pinned ? (
-              <Badge className="border-amber-500/25 bg-amber-500/10 text-amber-800 dark:text-amber-200">
+              <Badge variant="warning">
                 <Pin aria-hidden="true" />
                 {a.pinnedBadge}
               </Badge>
@@ -80,7 +80,7 @@ export function AnnouncementPreviewDialog({
           <section className="space-y-2">
             <h3 className="text-sm font-semibold">{a.preview.audience}</h3>
             {announcement.targetType === "ALL" ? (
-              <Badge className="border-sky-500/25 bg-sky-500/10 text-sky-800 dark:text-sky-200">
+              <Badge variant="info">
                 {a.targets.allCompany}
               </Badge>
             ) : (
@@ -149,7 +149,7 @@ export function AnnouncementPreviewDialog({
           <section className="space-y-2 border-t pt-4">
             <h3 className="text-sm font-semibold">{a.preview.content}</h3>
             <div
-              className="announcement-content min-h-24 break-words text-sm leading-7 [&_blockquote]:border-l-2 [&_blockquote]:border-primary/40 [&_blockquote]:pl-3 [&_h1]:my-3 [&_h1]:text-xl [&_h2]:my-3 [&_h2]:text-lg [&_h3]:my-2 [&_h3]:font-semibold [&_li]:ml-5 [&_ol]:list-decimal [&_p]:my-2 [&_pre]:overflow-x-auto [&_ul]:list-disc"
+              className="announcement-content min-h-24 break-words text-sm leading-7 [&_blockquote]:border-s-2 [&_blockquote]:border-primary/40 [&_blockquote]:ps-3 [&_h1]:my-3 [&_h1]:text-xl [&_h2]:my-3 [&_h2]:text-lg [&_h3]:my-2 [&_h3]:font-semibold [&_li]:ml-5 [&_ol]:list-decimal [&_p]:my-2 [&_pre]:overflow-x-auto [&_ul]:list-disc"
               dangerouslySetInnerHTML={{ __html: announcement.contentHtml }}
             />
           </section>

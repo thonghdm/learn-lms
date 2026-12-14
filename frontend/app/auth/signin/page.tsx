@@ -31,10 +31,10 @@ export default function SignInPage() {
       <MainNav />
       <main
         id="main-content"
-        className="flex flex-1 items-center justify-center px-4 py-12 sm:py-16"
+        className="flex flex-1 items-start justify-center px-4 py-4 sm:py-10 md:items-center md:py-16"
       >
         <div className="w-full max-w-md space-y-5">
-          <div className="flex items-center justify-center gap-2">
+          <div className="hidden items-center justify-center gap-2 md:flex">
             <SiteBrand />
           </div>
           {status === "unauthenticated" ? (
@@ -46,7 +46,7 @@ export default function SignInPage() {
                   ? t.learningUi.signingIn
                   : t.learningUi.checkingSession
               }
-              className="surface w-full max-w-md space-y-6 p-6 sm:p-8"
+              className="w-full max-w-md space-y-6 rounded-xl border bg-card p-5 sm:p-8"
             >
               <div className="space-y-3">
                 <Skeleton className="h-3 w-24" />

@@ -196,7 +196,6 @@ export function EnrollmentRequestsTab() {
           onEscapeKeyDown={(event) => { if (busy) event.preventDefault(); }}
           onPointerDownOutside={(event) => { if (busy) event.preventDefault(); }}
           closeLabel={t.common.admin.close}
-          className="admin-console-theme"
         >
           <DialogHeader>
             <DialogTitle>

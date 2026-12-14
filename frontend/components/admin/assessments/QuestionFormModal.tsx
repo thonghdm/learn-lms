@@ -3,6 +3,7 @@ import { useRef, useId, useState } from "react";
 import { Check, Plus, X } from "lucide-react";
 import { toast } from "sonner";
 import { Button, ButtonLoading } from "@/components/ui/button";
+import { pillStyles } from "@/components/ui/pill-styles";
 import {
   Dialog,
   DialogContent,
@@ -173,7 +174,7 @@ export function QuestionFormModal({
         onEscapeKeyDown={event => { if (busyLock.current) event.preventDefault(); }}
         onPointerDownOutside={event => { if (busyLock.current) event.preventDefault(); }}
         closeLabel={t.common.admin.close}
-        className="admin-console-theme max-h-[90dvh] gap-0 overflow-hidden p-0 sm:max-w-2xl"
+        className="max-h-[90dvh] gap-0 overflow-hidden p-0 sm:max-w-2xl"
       >
         <DialogHeader className="shrink-0 border-b px-6 py-4">
           <DialogTitle>{question ? m.editTitle : m.createTitle}</DialogTitle>
@@ -204,11 +205,7 @@ export function QuestionFormModal({
                       role="radio"
                       aria-checked={active}
                       onClick={() => handleTypeChange(value)}
-                      className={`rounded-lg px-3 py-2 text-sm font-medium transition-colors ${
-                        active
-                          ? "bg-card text-foreground shadow-xs"
-                          : "text-muted-foreground hover:text-foreground"
-                      }`}
+                      className={`rounded-lg px-3 py-2 text-sm font-medium ${pillStyles(active)}`}
                     >
                       {t.assessments.questionTypes[value]}
                     </button>

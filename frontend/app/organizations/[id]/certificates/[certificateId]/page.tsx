@@ -25,7 +25,7 @@ export default function CertificatePage({
 }) {
   const { id, certificateId } = use(params);
   const { data: session, status } = useSession();
-  const { t } = useLocale();
+  const { t, intlTag } = useLocale();
   const d = t.organizationWorkspace;
   const token = status === "authenticated" ? session?.accessToken : undefined;
   const { data, error, reload } = useAsyncResource(
@@ -88,7 +88,7 @@ export default function CertificatePage({
   return (
     <main
       id="main-content"
-      className="mx-auto max-w-4xl space-y-8 px-4 py-8 sm:px-8 print:p-0"
+      className="mx-auto w-full max-w-4xl space-y-8 px-4 py-8 sm:px-8 print:p-0"
     >
       <div className="flex flex-wrap items-center justify-between gap-3 print:hidden">
         <Button variant="ghost" asChild className="-ml-3 text-muted-foreground">
@@ -116,7 +116,7 @@ export default function CertificatePage({
       ) : !data || !certificate ? (
         <LoadingRegion
           label={t.common.loading.section}
-          className="flex flex-col items-center gap-6 rounded-2xl border-4 border-muted p-10"
+          className="flex flex-col items-center gap-6 rounded-xl border-4 border-muted p-10"
         >
           <Skeleton className="size-16 rounded-full" />
           <Skeleton className="h-4 w-40" />
@@ -125,9 +125,9 @@ export default function CertificatePage({
           <Skeleton className="h-7 w-72 max-w-full" />
         </LoadingRegion>
       ) : (
-        <article className="space-y-8 rounded-2xl border-4 border-primary/30 bg-card p-8 text-center text-card-foreground sm:p-12 print:rounded-none print:border-primary">
+        <article className="space-y-8 wrap-anywhere rounded-xl border-4 border-primary/30 bg-card p-8 text-center text-card-foreground sm:p-12 print:rounded-none print:border-primary">
           <Award aria-hidden="true" className="mx-auto size-16 text-primary" />
-          <p className="text-sm font-medium uppercase tracking-[0.2em] text-muted-foreground">
+          <p className="text-sm font-semibold text-muted-foreground">
             {data.org.name}
           </p>
           <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">
@@ -147,7 +147,7 @@ export default function CertificatePage({
               <dd>
                 {certificate.legacy
                   ? d.legacy
-                  : `${d.issued} ${displayDate(certificate.issuedAt, data.org.timezone)}`}
+                  : `${d.issued} ${displayDate(certificate.issuedAt, data.org.timezone, intlTag)}`}
               </dd>
             </div>
             {certificate.expiresAt && (
@@ -155,7 +155,7 @@ export default function CertificatePage({
                 <dt className="sr-only">{d.expiry}</dt>
                 <dd>
                   {d.expiry}{" "}
-                  {displayDate(certificate.expiresAt, data.org.timezone)}
+                  {displayDate(certificate.expiresAt, data.org.timezone, intlTag)}
                 </dd>
               </div>
             )}

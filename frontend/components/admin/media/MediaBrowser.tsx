@@ -13,6 +13,7 @@ import {
   Trash2,
   Upload,
 } from "lucide-react";
+import { SegmentedControl } from "@/components/ui/segmented-control";
 import { toast } from "sonner";
 import { ProgressLoading } from "@/components/ui/loading";
 import { Button, ButtonLoading } from "@/components/ui/button";
@@ -290,24 +291,17 @@ export function MediaBrowser({
             ]}
           />
           <div className="flex gap-1">
-            {(
-              [
-                { value: "list", label: d.list, Icon: List },
-                { value: "grid", label: d.grid, Icon: Grid2X2 },
-              ] as const
-            ).map(({ value, label, Icon }) => (
-              <Button
-                type="button"
-                key={value}
-                size="icon-sm"
-                variant={view === value ? "default" : "outline"}
-                aria-label={label}
-                aria-pressed={view === value}
-                onClick={() => setView(value)}
-              >
-                <Icon aria-hidden />
-              </Button>
-            ))}
+          <SegmentedControl
+            size="sm"
+            surface="muted"
+            ariaLabel={d.list}
+            value={view}
+            onValueChange={(next) => setView(next as "list" | "grid")}
+            options={[
+              { value: "list", label: d.list, icon: <List aria-hidden="true" className="size-3.5" /> },
+              { value: "grid", label: d.grid, icon: <Grid2X2 aria-hidden="true" className="size-3.5" /> },
+            ]}
+          />
           </div>
         </div>
         {!onSelect ? (

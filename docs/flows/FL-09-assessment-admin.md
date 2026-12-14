@@ -54,3 +54,10 @@ Bảng giữ dữ liệu khi đổi bộ lọc. Nhập câu hỏi khóa thao tá
 - [ ] **Thao tác lặp** — Commit cùng CSV hai lần.
 - [ ] **Dữ liệu cũ hoặc rỗng** — Xóa đề đang có attempt/không có câu.
 - [ ] **Ca đặc thù** — Kiểm relink/unlink và câu hỏi chưa chỉnh format.
+
+
+## Giao diện Phase 4B
+
+Chuyển toàn bộ `/admin/assessments` và `/admin/assessments/import` sang Brand v2 (`data-brand="v2"`), bỏ `admin-console-theme`, chuẩn hóa `QuestionTypeBadge` và drawer bài kiểm tra theo token semantic.
+
+- [ ] Kiểm tra Light/Dark, drawer, bảng và import câu hỏi trên trình duyệt ở desktop và mobile (chưa kiểm chứng).

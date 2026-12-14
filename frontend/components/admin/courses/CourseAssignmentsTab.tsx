@@ -123,19 +123,19 @@ export function CourseAssignmentsTab({ mode }: { mode: "course" | "program" }) {
                             id: `unit-${unit.id}`,
                             label: resolveMultiLang(unit.nameI18n, locale),
                             className:
-                              "border-amber-500/25 bg-amber-500/10 text-amber-800 dark:text-amber-200",
+                              "border-warning/30 bg-warning-soft text-warning",
                           })),
                           ...rule.targets.roles.map((role) => ({
                             id: `role-${role.id}`,
                             label: resolveMultiLang(role.nameI18n, locale),
                             className:
-                              "border-violet-500/25 bg-violet-500/10 text-violet-800 dark:text-violet-200",
+                              "border-info/30 bg-info-soft text-info",
                           })),
                           ...rule.targets.users.map((user) => ({
                             id: `user-${user.id}`,
                             label: userName(user),
                             className:
-                              "border-teal-500/25 bg-teal-500/10 text-teal-800 dark:text-teal-200",
+                              "border-success/30 bg-success-soft text-success",
                           })),
                         ];
                         return (

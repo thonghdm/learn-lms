@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Xem trước bảng màu Let's Learn LMS (đề xuất D-1)</title>
+<style>
+  :root { font-family: system-ui, "Segoe UI", sans-serif; }
+  body { margin: 0; display: grid; grid-template-columns: 1fr 1fr; min-height: 100vh; }
+  @media (max-width: 900px) { body { grid-template-columns: 1fr; } }
+  .pane { padding: 28px; background: var(--background); color: var(--foreground); }
+  .light {
+    --background:#e8ebf0; --foreground:#1b2230; --card:#f1f3f6; --popover:#f1f3f6;
+    --primary:#b02238; --primary-foreground:#ffffff; --primary-hover:color-mix(in oklab,var(--primary) 90%,black);
+    --secondary:#dde1e8; --secondary-foreground:#2b3445; --muted:#e0e4ea; --muted-foreground:#566174;
+    --accent:#f8e1e5; --accent-foreground:#9a1b30; --border:#d0d6df; --input:#788497;
+    --success:#15803d; --warning:#b45309; --destructive:#c62828; --info:#0369a1;
+    --shadow-hover:0 6px 16px -8px rgb(27 34 48 / .30);
+  }
+  .dark {
+    --background:#111317; --foreground:#f2f3f5; --card:#1a1d23; --popover:#20242c;
+    --primary:#ea5f73; --primary-foreground:#220509; --primary-hover:color-mix(in oklab,var(--primary) 90%,white);
+    --secondary:#232730; --secondary-foreground:#f2f3f5; --muted:#161920; --muted-foreground:#a1a7b3;
+    --accent:#3a1c22; --accent-foreground:#ff9aa8; --border:#2b2f38; --input:#6b7280;
+    --success:#22c55e; --warning:#f59e0b; --destructive:#f0605d; --info:#38bdf8;
+    --shadow-hover:0 8px 18px -7px rgb(0 0 0 / .65);
+  }
+  h2 { margin: 0 0 4px; font-size: 22px; font-weight: 600; letter-spacing: -.01em; }
+  p { margin: 0 0 16px; color: var(--muted-foreground); font-size: 14px; }
+  .card { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 16px; margin-bottom: 16px; }
+  .card.hov:hover { transform: translateY(-2px); box-shadow: var(--shadow-hover); border-color: color-mix(in oklab,var(--primary) 60%,var(--border)); transition: transform 160ms cubic-bezier(0.16, 1, 0.3, 1), box-shadow 160ms cubic-bezier(0.16, 1, 0.3, 1), border-color 140ms cubic-bezier(0.16, 1, 0.3, 1); }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  button { font: inherit; font-size: 14px; font-weight: 500; border-radius: 8px; padding: 8px 14px; border: 1px solid transparent; cursor: pointer; }
+  .btn-primary { background: var(--primary); color: var(--primary-foreground); }
+  .btn-primary:hover { background: var(--primary-hover); }
+  .btn-outline { background: var(--card); color: var(--foreground); border-color: var(--border); }
+  .btn-outline:hover { background: color-mix(in oklab,var(--card) 94%,var(--foreground)); }
+  .seg { display: inline-flex; gap: 2px; padding: 3px; background: var(--muted); border: 1px solid var(--border); border-radius: 10px; }
+  .seg button { background: transparent; color: var(--muted-foreground); padding: 5px 12px; font-size: 13px; }
+  .seg button[aria-pressed=true] { background: var(--accent); color: var(--accent-foreground); font-weight: 600; box-shadow: inset 0 0 0 1px color-mix(in oklab,var(--accent-foreground) 65%,transparent); }
+  .pill { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 500; padding: 2px 10px; border-radius: 999px; background: var(--muted); border: 1px solid color-mix(in oklab,var(--t) 60%,var(--border)); color: color-mix(in oklab,var(--t) 55%,var(--foreground)); }
+  .pill::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--t); }
+  .sw { display: grid; grid-template-columns: repeat(6,1fr); gap: 8px; font-size: 11px; }
+  .sw div { border: 1px solid var(--border); border-radius: 8px; padding: 22px 6px 6px; color: var(--foreground); }
+  .link { color: var(--primary); font-weight: 500; text-decoration: none; font-size: 14px; }
+  .bar { height: 8px; border-radius: 99px; background: color-mix(in oklab,var(--muted-foreground) 15%,transparent); overflow: hidden; }
+  .bar i { display: block; height: 100%; width: 62%; background: var(--primary); }
+  :focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+</style>
+</head>
+<body>
+<section class="pane light">
+  <h2>Light</h2><p>Primary <b>#b02238</b>. Chữ trắng trên nền primary 6,71:1. Primary làm chữ trên thẻ 6,03:1.</p>
+  <div class="card hov"><div class="row"><b>Kỹ năng giao tiếp nơi làm việc</b><span class="pill" style="--t:var(--success)">Đã đăng ký</span></div>
+    <p style="margin:8px 0">Thẻ bấm được: rê chuột để thấy nhấc 2px, viền và bóng.</p>
+    <div class="bar"><i></i></div><div class="row" style="margin-top:12px"><button class="btn-primary">Tiếp tục học</button><button class="btn-outline">Đánh giá khóa học</button><a class="link" href="#">Xem chi tiết</a></div></div>
+  <div class="card"><div class="row"><div class="seg" role="group"><button aria-pressed="true">Tất cả 24</button><button aria-pressed="false">Lộ trình 6</button><button aria-pressed="false">Khóa học 18</button></div></div>
+    <div class="row" style="margin-top:12px"><span class="pill" style="--t:var(--success)">Đã đăng ký</span><span class="pill" style="--t:var(--warning)">Chờ duyệt</span><span class="pill" style="--t:var(--destructive)">Bị từ chối</span><span class="pill" style="--t:var(--info)">Đang học</span><span class="pill" style="--t:var(--muted-foreground)">Chưa đăng ký</span></div></div>
+  <div class="card"><div class="sw">
+    <div style="background:var(--background)">background</div><div style="background:var(--card)">card</div><div style="background:var(--primary);color:var(--primary-foreground)">primary</div>
+    <div style="background:var(--accent);color:var(--accent-foreground)">accent</div><div style="background:var(--muted);color:var(--muted-foreground)">muted</div><div style="background:var(--destructive);color:#fff">destructive</div></div></div>
+</section>
+<section class="pane dark">
+  <h2>Dark</h2><p>Primary <b>#ea5f73</b> với chữ tối <b>#220509</b> 5,84:1. Primary làm chữ trên thẻ 5,13:1.</p>
+  <div class="card hov"><div class="row"><b>Kỹ năng giao tiếp nơi làm việc</b><span class="pill" style="--t:var(--success)">Đã đăng ký</span></div>
+    <p style="margin:8px 0">Thẻ bấm được: rê chuột để thấy nhấc 2px, viền và bóng.</p>
+    <div class="bar"><i></i></div><div class="row" style="margin-top:12px"><button class="btn-primary">Tiếp tục học</button><button class="btn-outline">Đánh giá khóa học</button><a class="link" href="#">Xem chi tiết</a></div></div>
+  <div class="card"><div class="row"><div class="seg" role="group"><button aria-pressed="true">Tất cả 24</button><button aria-pressed="false">Lộ trình 6</button><button aria-pressed="false">Khóa học 18</button></div></div>
+    <div class="row" style="margin-top:12px"><span class="pill" style="--t:var(--success)">Đã đăng ký</span><span class="pill" style="--t:var(--warning)">Chờ duyệt</span><span class="pill" style="--t:var(--destructive)">Bị từ chối</span><span class="pill" style="--t:var(--info)">Đang học</span><span class="pill" style="--t:var(--muted-foreground)">Chưa đăng ký</span></div></div>
+  <div class="card"><div class="sw">
+    <div style="background:var(--background)">background</div><div style="background:var(--card)">card</div><div style="background:var(--primary);color:var(--primary-foreground)">primary</div>
+    <div style="background:var(--accent);color:var(--accent-foreground)">accent</div><div style="background:var(--muted);color:var(--muted-foreground)">muted</div><div style="background:var(--destructive);color:#2a0707">destructive</div></div></div>
+</section>
+</body>
+</html>

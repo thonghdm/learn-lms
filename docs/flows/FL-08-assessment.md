@@ -57,7 +57,15 @@ Trung tâm bài kiểm tra giữ dữ liệu của tab trong lúc tải lại b�
 
 [`useExamSession`](../../frontend/components/learner/assessment/useExamSession.ts) quản lý giờ máy chủ, lưu nháp khi dữ liệu thay đổi, khóa bắt đầu/nộp và hủy yêu cầu tải hoặc xem lại. [`ExamRoomDialogs`](../../frontend/components/learner/assessment/ExamRoomDialogs.tsx) dựng hộp thoại xác nhận và lớp chặn toàn màn hình. [`useAssessmentsCenter`](../../frontend/components/learner/assessments-center/useAssessmentsCenter.ts) giữ dữ liệu danh sách khi tải lại, chỉ tải danh sách của tab đang mở và lấy bộ đếm độc lập. [`HomeworkDetailSheet`](../../frontend/components/learner/assessments-center/HomeworkDetailSheet.tsx) hiển thị bài tập được chọn từ danh sách hoặc URL.
 
+## Phase 2.5 · Bố cục mobile và nhãn dùng chung
+
+Bố cục mobile từng ảnh hưởng cả desktop. Thử các bước dưới đây ở 767px. Tại 768px và 1280px, so sánh bố cục và thao tác với e6a2505. Trên cả hai phiên bản, kiểm tra [nhãn](../../DESIGN.md) đậm vừa, không bị cắt hoặc lẫn với mô tả. Từ 48rem giữ bố cục cũ.
+
+Trước đây hai tầng chọn đẩy danh sách xuống và nút Vào làm bài lặp ở mỗi hàng. Trên màn hình dưới lg chỉ hiển thị bộ chọn loại, tìm kiếm và trạng thái, danh sách trạng thái nằm trong Sheet. Hàng mở được dẫn tới /dashboard/assessments/[id], chưa tạo lượt thi.
+
 ## Checklist QA
+
+- [ ] Kiểm tra mặc định Chưa làm, hủy, đặt lại, áp dụng, xóa lọc rỗng và trang 1. Thử bằng bàn phím và xác nhận bài chưa mở hoặc quá hạn không có liên kết làm bài.
 
 - [ ] **B3** — Mở bài thi có đồng hồ và giữ nguyên đáp án lẫn trang qua nhiều nhịp. Trước đây mỗi nhịp ghi bản nháp vào localStorage. Giờ đồng hồ vẫn chạy nhưng bản nháp chỉ ghi khi dữ liệu thay đổi, với `updatedAt` tính theo giờ có bù lệch máy chủ tại thời điểm ghi. Theo dõi lượt ghi khi để yên và sau khi đổi đáp án.
 - [ ] **B5** — Gõ từ khóa khi mở một tab của trung tâm bài kiểm tra. Trước đây tab ẩn cũng tải theo từ khóa và tab mở từ URL được đặt qua timer. Giờ `useSearchParams` cung cấp đầu vào URL, truy vấn danh sách chỉ áp dụng cho tab đang mở và truy vấn bộ đếm độc lập. Sau lần tải ban đầu, dùng Network kiểm tra chỉ tab mở tải khi đổi từ khóa; mở URL có `assignmentId`, nộp bài và đóng ngăn để kiểm tra mở đúng bài và các bộ đếm cập nhật.
@@ -79,3 +87,9 @@ Trung tâm bài kiểm tra giữ dữ liệu của tab trong lúc tải lại b�
 - [x] **PASS** · B-004 · Jest admin-courses.e2e-spec.ts kiểm thiếu/sai/hết hạn phiên, cấp thêm lượt và không tạo attempt trùng.
 - [x] **PASS** · B-004 · Playwright mock start, khôi phục nháp cùng mã phiên sau reload và kết thúc đúng hạn server.
 - [x] **PASS** · assessment-exam-rules.verify.cjs · 5 ca, gồm đề không timed và quyền xem kết quả.
+
+## Giao diện Phase 3
+
+Trước đây khi chuyển sang v2, lớp cha khóa scale của nút và bộ chọn số câu bị tắt chuyển động. Rê chuột lên lựa chọn chưa chọn, nhấn rồi rời chuột. Kiểm tra bóng, nhấc 1px và nhấn 0,97 ở chế độ thường. Khi giảm chuyển động vẫn có phản hồi màu. Kiểm tra đáp án và số câu trước và sau khi chọn, không nhấc thẻ câu hỏi.
+
+Khi làm bài và xem lại, bộ chọn 1, 5 hoặc 10 câu mỗi trang và bộ lọc câu hỏi trong `ExamNavigator` dùng `SegmentedControl` hiển thị lựa chọn hiện tại và đưa người học về trang đầu khi đổi số câu. Danh sách số câu chỉ cuộn riêng từ `lg:` (`lg:max-h-64 lg:overflow-y-auto`, tránh scroll-trap trên mobile); thanh điều khiển mobile dùng `z-40` kèm safe-area và `aria-label` rõ cho nút trang trước/sau; các nút giữ `rounded-lg` chuẩn và badge có `dot` theo [FE Sync Checklist](../../DESIGN.md#19-fe-sync-checklist-bắt-buộc-chuẩn-đối-chiếu-từ-dashboard--courses). Đồng hồ cảnh báo bằng màu tĩnh. Kiểm tra chọn đáp án, đánh dấu, đổi 767 → 768 → 767px và hủy hộp thoại nộp bài. Đáp án, cờ và thời gian phải được giữ.

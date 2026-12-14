@@ -21,8 +21,8 @@ export function TrainingKpiCards({ data }: { data: OverviewSummary }) {
     alerts.failedLogins24h;
   const alertTone =
     alertCount > 0
-      ? "border-amber-500/25 bg-amber-500/10 text-amber-700 dark:text-amber-300"
-      : "border-emerald-500/25 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300";
+      ? "border-warning/30 bg-warning-soft text-warning"
+      : "border-success/30 bg-success-soft text-success";
   const completion = data.trainingKpis.completionRate;
 
   return (
@@ -30,9 +30,9 @@ export function TrainingKpiCards({ data }: { data: OverviewSummary }) {
       aria-label={d.training}
       className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4"
     >
-      <article className="surface min-w-0 space-y-4 p-5">
+      <article className="min-w-0 space-y-4 rounded-xl border bg-card p-5 text-card-foreground">
         <div className="flex items-center gap-3">
-          <span className="grid size-10 place-items-center rounded-xl bg-emerald-500/10 text-emerald-700 dark:text-emerald-300">
+          <span className="grid size-10 place-items-center rounded-xl bg-success-soft text-success">
             <GraduationCap aria-hidden="true" className="size-5" />
           </span>
           <h2 className="font-medium text-muted-foreground">
@@ -51,7 +51,7 @@ export function TrainingKpiCards({ data }: { data: OverviewSummary }) {
           role="progressbar"
         >
           <div
-            className="h-full rounded-full bg-emerald-500 transition-[width]"
+            className="h-full rounded-full bg-success transition-[width]"
             style={{ width: `${Math.min(100, Math.max(0, completion))}%` }}
           />
         </div>
@@ -63,9 +63,9 @@ export function TrainingKpiCards({ data }: { data: OverviewSummary }) {
         </p>
       </article>
 
-      <article className="surface min-w-0 space-y-4 p-5">
+      <article className="min-w-0 space-y-4 rounded-xl border bg-card p-5 text-card-foreground">
         <div className="flex items-center gap-3">
-          <span className="grid size-10 place-items-center rounded-xl bg-sky-500/10 text-sky-700 dark:text-sky-300">
+          <span className="grid size-10 place-items-center rounded-xl bg-info-soft text-info">
             <CheckCircle2 aria-hidden="true" className="size-5" />
           </span>
           <h2 className="font-medium text-muted-foreground">{d.passRate}</h2>
@@ -88,9 +88,9 @@ export function TrainingKpiCards({ data }: { data: OverviewSummary }) {
         </p>
       </article>
 
-      <article className="surface min-w-0 space-y-4 p-5">
+      <article className="min-w-0 space-y-4 rounded-xl border bg-card p-5 text-card-foreground">
         <div className="flex items-center gap-3">
-          <span className="grid size-10 place-items-center rounded-xl bg-indigo-500/10 text-indigo-700 dark:text-indigo-300">
+          <span className="grid size-10 place-items-center rounded-xl bg-accent text-accent-foreground">
             <Users aria-hidden="true" className="size-5" />
           </span>
           <h2 className="font-medium text-muted-foreground">{d.activeStaff}</h2>
@@ -98,12 +98,12 @@ export function TrainingKpiCards({ data }: { data: OverviewSummary }) {
         <p className="text-3xl font-semibold tabular-nums">
           {number(data.orgSnapshot.totals.activeUsers)}
         </p>
-        <span className="inline-flex rounded-full bg-indigo-500/10 px-2.5 py-1 text-sm font-medium text-indigo-700 dark:text-indigo-300">
+        <span className="inline-flex rounded-full bg-accent px-2.5 py-1 text-sm font-medium text-accent-foreground">
           {d.activeToday(data.trainingKpis.activeLearnersToday)}
         </span>
       </article>
 
-      <article className="surface min-w-0 space-y-3 p-5">
+      <article className="min-w-0 space-y-3 rounded-xl border bg-card p-5 text-card-foreground">
         <div className="flex items-center gap-3">
           <span
             className={`grid size-10 place-items-center rounded-xl border ${alertTone}`}

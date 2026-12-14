@@ -79,7 +79,7 @@ export function QuestionFormDialog({
       }}
     >
       {form ? (
-        <DialogContent className="admin-console-theme max-h-[90dvh] overflow-y-auto sm:max-w-2xl">
+        <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-2xl">
           <DialogHeader>
             <DialogTitle>{title}</DialogTitle>
             <DialogDescription>{description}</DialogDescription>
@@ -164,10 +164,10 @@ export function QuestionFormDialog({
                             })
                           }
                           className={cn(
-                            "flex items-center justify-between gap-2 rounded-xl border px-3.5 py-2.5 text-left transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                            "flex items-center justify-between gap-2 rounded-xl border px-3.5 py-2.5 text-left transition-colors focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-ring focus-visible:outline-offset-2",
                             selected
                               ? "border-primary bg-primary/5 ring-1 ring-primary/30"
-                              : "bg-card hover:border-foreground/20 hover:bg-muted/40",
+                              : "bg-card hover:border-foreground/20 hover:bg-surface-hover",
                           )}
                         >
                           <div className="min-w-0">
@@ -204,10 +204,10 @@ export function QuestionFormDialog({
                           aria-pressed={selected}
                           onClick={() => onChange({ ...form, trait: letter })}
                           className={cn(
-                            "flex items-center gap-2.5 rounded-xl border px-3.5 py-2.5 text-left transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                            "flex items-center gap-2.5 rounded-xl border px-3.5 py-2.5 text-left transition-colors focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-ring focus-visible:outline-offset-2",
                             selected
                               ? "border-primary bg-primary/5 ring-1 ring-primary/30"
-                              : "bg-card hover:border-foreground/20 hover:bg-muted/40",
+                              : "bg-card hover:border-foreground/20 hover:bg-surface-hover",
                           )}
                         >
                           <span

@@ -275,7 +275,7 @@ export function AdminRichTextEditor({
 
   const toolbarBtnClass = (active: boolean) =>
     cn(
-      "inline-flex size-7 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-40",
+      "inline-flex size-7 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-surface-hover hover:text-foreground focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-ring focus-visible:outline-offset-2 disabled:pointer-events-none disabled:opacity-40",
       active &&
         "bg-primary/15 text-primary hover:bg-primary/20 hover:text-primary",
     );
@@ -318,7 +318,7 @@ export function AdminRichTextEditor({
 
       <div
         className={cn(
-          "admin-rich-editor overflow-hidden rounded-xl border border-input bg-card shadow-xs transition-[border-color,box-shadow] focus-within:border-ring focus-within:ring-[3px] focus-within:ring-ring/25",
+          "admin-rich-editor overflow-hidden rounded-xl border border-input bg-card transition-[border-color,box-shadow] focus-within:border-ring focus-within:ring-[3px] focus-within:ring-ring/25",
           (error || overLimit) &&
             "border-destructive focus-within:border-destructive focus-within:ring-destructive/20",
           disabled && "opacity-60",

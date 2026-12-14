@@ -1,5 +1,6 @@
 "use client";
 
+import { SegmentedControl } from "@/components/ui/segmented-control";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useSession } from "next-auth/react";
@@ -138,14 +139,14 @@ export function NotificationsCenterView() {
       return {
         label: n.kindAnnouncement,
         Icon: Megaphone,
-        tone: "bg-accent text-primary",
+        tone: "bg-muted text-muted-foreground",
       };
     }
     if (normalized.includes("homework")) {
       return {
         label: n.kindHomework,
         Icon: FilePenLine,
-        tone: "bg-accent text-primary",
+        tone: "bg-muted text-muted-foreground",
       };
     }
     if (
@@ -156,7 +157,7 @@ export function NotificationsCenterView() {
       return {
         label: n.kindAssessment,
         Icon: ClipboardCheck,
-        tone: "bg-info-soft text-info",
+        tone: "bg-muted text-muted-foreground",
       };
     }
     if (
@@ -167,7 +168,7 @@ export function NotificationsCenterView() {
       return {
         label: n.kindAssignment,
         Icon: BookOpen,
-        tone: "bg-info-soft text-info",
+        tone: "bg-muted text-muted-foreground",
       };
     }
     if (
@@ -178,7 +179,7 @@ export function NotificationsCenterView() {
       return {
         label: n.kindReminder,
         Icon: Clock3,
-        tone: "bg-warning-soft text-warning",
+        tone: "bg-muted text-muted-foreground",
       };
     }
     return {
@@ -201,11 +202,10 @@ export function NotificationsCenterView() {
   return (
     <LearningCenterShell unreadNotifications={counts.totalUnread}>
       <main aria-busy={loading} id="main-content" className="flex-1">
-        <div className="container-page space-y-6 py-7 sm:py-8">
-          {/* Header */}
+        <div className="container-page space-y-4 py-4 sm:space-y-6 sm:py-8">
           <header className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
             <div className="space-y-1">
-              <h1 className="text-2xl font-bold tracking-tight text-foreground">
+              <h1 className="text-xl font-semibold tracking-tight text-foreground sm:text-3xl">
                 {n.title}
               </h1>
               <p className="text-sm text-muted-foreground">{n.description}</p>
@@ -225,80 +225,49 @@ export function NotificationsCenterView() {
             ) : null}
           </header>
 
-          {/* Filter Pills + Search (Mobile-first) */}
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <div
-              className="flex items-center gap-1.5"
-              role="group"
-              aria-label={n.title}
-            >
-              {[
-                { value: "ALL" as const, label: n.all, count: counts.all },
-                {
-                  value: "UNREAD" as const,
-                  label: n.unreadTab,
-                  count: counts.unread,
-                },
-              ].map((tab) => {
-                const active = filter === tab.value;
-                return (
-                  <button
-                    key={tab.value}
-                    type="button"
-                    onClick={() => {
-                      setFilter(tab.value);
-                      setPage(1);
-                    }}
-                    className={cn(
-                      "inline-flex items-center gap-2 rounded-lg border px-3 py-1.5 text-sm font-medium transition-all",
-                      active
-                        ? "border-primary bg-primary text-primary-foreground shadow-xs"
-                        : "border-border bg-card text-muted-foreground hover:bg-muted hover:text-foreground",
-                    )}
-                  >
-                    <span>{tab.label}</span>
-                    <span
-                      className={cn(
-                        "rounded-full px-1.5 py-0.5 text-[11px] font-semibold leading-none tabular-nums",
-                        active
-                          ? "bg-primary-foreground/20 text-primary-foreground"
-                          : "bg-muted text-muted-foreground",
-                      )}
-                    >
-                      {tab.count}
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
-
-            <div className="relative w-full sm:w-72">
+          <div className="flex flex-col gap-2.5 md:flex-row md:flex-wrap md:items-center">
+            <div className="relative min-w-0 flex-1 md:w-64 md:flex-none">
               <Search
                 aria-hidden="true"
                 className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
               />
               <Input
+                aria-label={n.searchPlaceholder}
                 value={query}
                 onChange={(e) => {
                   setQuery(e.target.value);
                   setPage(1);
                 }}
                 placeholder={n.searchPlaceholder}
-                className="h-9 bg-card pl-9"
+                className="h-9 bg-card pl-9 text-base md:text-sm [@media(pointer:coarse)]:min-h-11"
               />
             </div>
+            <SegmentedControl<Filter>
+              ariaLabel={n.title}
+              wrap
+              size="sm"
+              surface="card"
+              value={filter}
+              options={[
+                { value: "ALL", label: n.all, count: counts.all },
+                { value: "UNREAD", label: n.unreadTab, count: counts.unread },
+              ]}
+              onValueChange={(value) => {
+                setFilter(value);
+                setPage(1);
+              }}
+            />
           </div>
 
-          {/* Notification List */}
           <InlineLoading active={isRefreshing} />
           {sessionStatus !== "authenticated" || (loading && !data) ? (
             <SectionLoading variant="list" />
           ) : error ? (
             <ErrorState title={n.title} message={getLocalizedApiError(error, t)} onRetry={reload} />
           ) : loading && items.length === 0 ? null : items.length === 0 ? (
-            <Card className="rounded-2xl">
+            <Card className="rounded-xl">
               <CardContent className="flex flex-col items-center gap-3 py-16 text-center">
-                <span className="flex size-12 items-center justify-center rounded-2xl bg-accent text-primary">
+                <span className="flex size-12 items-center justify-center rounded-xl bg-muted text-muted-foreground">
                   <Bell aria-hidden="true" className="size-6" />
                 </span>
                 <p className="text-sm text-muted-foreground">{n.none}</p>
@@ -307,7 +276,7 @@ export function NotificationsCenterView() {
           ) : (
             <Card
               className={cn(
-                "overflow-hidden rounded-2xl transition-opacity",
+                "overflow-hidden rounded-xl transition-opacity",
                 loading && "opacity-60",
               )}
             >
@@ -319,20 +288,9 @@ export function NotificationsCenterView() {
                   return (
                     <div
                       key={item.id}
-                      role="button"
-                      tabIndex={0}
-                      onClick={() => handleOpenDetail(item)}
-                      onKeyDown={(e) => {
-                        if (e.key === "Enter" || e.key === " ") {
-                          e.preventDefault();
-                          handleOpenDetail(item);
-                        }
-                      }}
                       className={cn(
-                        "group relative flex cursor-pointer flex-col gap-3 px-4 py-4 text-left transition-colors sm:flex-row sm:items-start sm:justify-between sm:px-5",
-                        isUnread
-                          ? "border-l-[3px] border-l-primary bg-accent/35 hover:bg-accent/55"
-                          : "hover:bg-muted/40",
+                        "interactive-row relative flex flex-col gap-3 px-4 py-3.5 sm:flex-row sm:items-start sm:justify-between sm:px-5",
+                        isUnread ? "bg-secondary/45" : "bg-card",
                       )}
                     >
                       <div className="flex min-w-0 flex-1 items-start gap-3.5">
@@ -346,31 +304,37 @@ export function NotificationsCenterView() {
                         </span>
                         <div className="min-w-0 flex-1 space-y-1">
                           <div className="flex flex-wrap items-center gap-2">
-                            <h2 className="text-sm font-semibold text-foreground transition-colors group-hover:text-primary">
+                          <h2 className="text-sm font-semibold text-foreground">
+                            <button
+                              type="button"
+                              className="rounded-sm text-left after:absolute after:inset-0 focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:outline-solid focus-visible:after:outline-ring focus-visible:after:-outline-offset-2"
+                              onClick={() => handleOpenDetail(item)}
+                            >
                               {item.subject}
-                            </h2>
+                            </button>
+                          </h2>
                             {isUnread ? (
                               <Badge
-                                variant="default"
-                                className="h-5 px-2 text-[10px]"
+                              dot variant="info"
+                                className="h-5 px-2 text-[11px]"
                               >
                                 {n.unreadLabel}
                               </Badge>
                             ) : (
                               <Badge
                                 variant="outline"
-                                className="h-5 px-2 text-[10px] text-muted-foreground"
+                                className="h-5 px-2 text-[11px] text-muted-foreground"
                               >
                                 {n.readLabel}
                               </Badge>
                             )}
                             {item.pinned ? (
-                              <span className="inline-flex items-center gap-1 rounded-md bg-warning-soft px-2 py-0.5 text-[10px] font-semibold text-warning">
-                                <Pin aria-hidden="true" className="size-3" />
+                              <Badge variant="warning">
+                                <Pin aria-hidden="true" />
                                 {n.pinnedLabel}
-                              </span>
+                              </Badge>
                             ) : null}
-                            <span className="rounded-md bg-muted px-2 py-0.5 text-[10px] font-medium text-muted-foreground">
+                            <span className="text-[11px] font-medium text-muted-foreground">
                               {meta.label}
                             </span>
                           </div>
@@ -398,7 +362,7 @@ export function NotificationsCenterView() {
                         </div>
                       </div>
 
-                      <div className="flex shrink-0 items-center justify-end gap-2 pl-12 sm:pl-0">
+                      <div className="flex shrink-0 items-center justify-end flex-wrap gap-2">
                         {isUnread ? (
                           <ButtonLoading
                             type="button"
@@ -409,14 +373,14 @@ export function NotificationsCenterView() {
                               e.stopPropagation();
                               void handleMarkRead(item.id);
                             }}
-                            className="h-8 gap-1 text-xs"
+                            className="relative z-10 gap-1 text-xs"
                           >
                             <Check aria-hidden="true" className="size-3.5" />
                             <span>{n.markRead}</span>
                           </ButtonLoading>
                         ) : null}
                         {item.actionUrl ? (
-                          <span className="inline-flex items-center gap-1 rounded-lg border border-border bg-background px-2.5 py-1.5 text-xs font-medium text-foreground transition-colors group-hover:border-primary/40 group-hover:text-primary">
+                          <span className="inline-flex items-center gap-1 rounded-lg border border-border bg-background px-2.5 py-1.5 text-xs font-medium text-foreground transition-colors">
                             <span>{n.open}</span>
                             <ArrowUpRight
                               aria-hidden="true"
@@ -454,10 +418,10 @@ export function NotificationsCenterView() {
         open={Boolean(selected)}
         onOpenChange={(open) => !open && setSelected(null)}
       >
-        <DialogContent className="max-w-xl rounded-2xl">
+        <DialogContent closeLabel={n.closeDetail} className="overflow-hidden viewport-dialog p-0 sm:max-w-xl">
           {selected && selectedMeta ? (
             <>
-              <DialogHeader className="space-y-3 border-b pb-4 text-left">
+              <DialogHeader className="shrink-0 space-y-2 border-b p-4 pr-14 text-left">
                 <div className="flex flex-wrap items-center gap-2">
                   <span
                     className={cn(
@@ -478,14 +442,15 @@ export function NotificationsCenterView() {
                     {selected.readAt ? n.readLabel : n.unreadLabel}
                   </Badge>
                 </div>
-                <DialogTitle className="text-lg font-semibold leading-snug">
+                <DialogTitle className="line-clamp-2 text-lg font-semibold leading-snug">
                   {selected.subject}
                 </DialogTitle>
                 <DialogDescription className="sr-only">
                   {selected.subject}
                 </DialogDescription>
 
-                {/* Sender / Recipients / Published metadata grid */}
+              </DialogHeader>
+              <div className="min-h-0 space-y-4 overflow-y-auto px-4">
                 <div className="grid grid-cols-1 gap-2.5 rounded-xl border bg-muted/35 p-3 text-xs sm:grid-cols-3">
                   <div className="space-y-1">
                     <p className="inline-flex items-center gap-1 font-medium text-muted-foreground">
@@ -518,13 +483,12 @@ export function NotificationsCenterView() {
                     </p>
                   </div>
                 </div>
-              </DialogHeader>
 
               <div className="space-y-2">
-                <p className="text-xs font-semibold uppercase tracking-[0.08em] text-muted-foreground">
+                  <p className="text-xs font-semibold text-muted-foreground">
                   {n.contentLabel}
                 </p>
-                <div className="max-h-[52vh] overflow-y-auto pr-1">
+                  <div>
                   {selected.contentHtml ? (
                     <SafeRichText html={selected.contentHtml} />
                   ) : (
@@ -535,7 +499,8 @@ export function NotificationsCenterView() {
                 </div>
               </div>
 
-              <DialogFooter className="border-t pt-3">
+              </div>
+              <DialogFooter className="shrink-0 border-t p-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
                 <Button
                   type="button"
                   variant="outline"

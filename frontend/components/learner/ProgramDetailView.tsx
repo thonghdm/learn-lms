@@ -61,8 +61,8 @@ export function ProgramDetailView({ programId }: { programId: string }) {
   const body = sessionStatus === 'loading' || (loading && !program) ? (
     <main className='container-page flex-1 space-y-6 py-8'>
       <LoadingRegion label={d.common.loading}>
-        <Skeleton className='h-56 rounded-2xl' />
-        <Skeleton className='mt-6 h-80 rounded-2xl' />
+        <Skeleton className='h-56 rounded-xl' />
+        <Skeleton className='mt-6 h-80 rounded-xl' />
       </LoadingRegion>
     </main>
   ) : error || !program ? (
@@ -71,27 +71,27 @@ export function ProgramDetailView({ programId }: { programId: string }) {
     </main>
   ) : (
     <main aria-busy={isRefreshing} id='main-content' className='flex-1'>
-      <div className='container-page space-y-6 py-7 sm:py-8'>
+      <div className='container-page space-y-6 py-4 sm:py-8'>
         <InlineLoading active={isRefreshing} />
         {backgroundError ? (
           <ErrorState message={getLocalizedApiError(backgroundError, t)} onRetry={reload} />
         ) : null}
         <Link
           href={sessionStatus === 'authenticated' ? '/dashboard/courses' : '/courses'}
-          className='inline-flex items-center gap-1.5 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground'
+          className='inline-flex min-h-11 items-center gap-1.5 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground'
         >
           <ArrowLeft aria-hidden='true' className='size-4' />
           {sessionStatus === 'authenticated' ? d.nav.courses : c.title}
         </Link>
 
         {/* Program Hero */}
-        <Card className='overflow-hidden rounded-2xl'>
-          <div className='grid gap-6 p-5 sm:p-6 lg:grid-cols-[18rem_minmax(0,1fr)] lg:items-center'>
+        <Card className='overflow-hidden rounded-xl'>
+          <div className='grid gap-3 p-4 sm:gap-6 sm:p-6 lg:grid-cols-[18rem_minmax(0,1fr)] lg:items-center'>
             <CourseCover
               src={program.coverUrl}
               title={program.title}
               alt=''
-              className='aspect-[16/10] w-full rounded-xl'
+              className='aspect-[4/3] w-24 rounded-xl lg:aspect-[16/10] lg:w-full'
             />
             <div className='min-w-0 space-y-4'>
               <div className='flex flex-wrap items-center gap-2'>
@@ -118,20 +118,14 @@ export function ProgramDetailView({ programId }: { programId: string }) {
               </div>
 
               <div className='space-y-2'>
-                <h1 className='text-2xl font-bold tracking-tight text-foreground sm:text-3xl'>
+                <h1 title={program.title} className='line-clamp-3 text-xl font-semibold tracking-tight text-foreground sm:text-3xl'>
                   {program.title}
                 </h1>
-                {program.description ? (
-                  <SafeRichText
-                    html={program.description}
-                    className='text-sm text-muted-foreground'
-                  />
-                ) : null}
               </div>
 
               <div className='flex flex-wrap items-center gap-4 text-xs text-muted-foreground'>
                 <span className='inline-flex items-center gap-1.5 font-medium text-foreground'>
-                  <BookOpen aria-hidden='true' className='size-4 text-primary' />
+                  <BookOpen aria-hidden='true' className='size-4 text-muted-foreground' />
                   {c.coursesInProgram(program.courseCount)}
                 </span>
                 {sessionStatus === 'authenticated' && program.enrolledCourseCount > 0 ? (
@@ -201,6 +195,12 @@ export function ProgramDetailView({ programId }: { programId: string }) {
                   </ButtonLoading>
                 )}
               </div>
+                {program.description ? (
+                  <SafeRichText
+                    html={program.description}
+                    className='text-sm text-muted-foreground'
+                  />
+                ) : null}
             </div>
           </div>
         </Card>
@@ -218,7 +218,7 @@ export function ProgramDetailView({ programId }: { programId: string }) {
               </p>
             ) : null}
           </div>
-          <Card className='overflow-hidden rounded-2xl'>
+          <Card className='overflow-hidden rounded-xl'>
             <CardContent className='divide-y p-0'>
               {program.courses.map((course, idx) => {
                 const completed = course.status === 'COMPLETED';
@@ -232,19 +232,19 @@ export function ProgramDetailView({ programId }: { programId: string }) {
                   <div
                     key={course.courseId}
                     className={cn(
-                      'flex flex-col gap-3 px-4 py-4 transition-colors sm:flex-row sm:items-center',
-                      locked ? 'bg-muted/30 opacity-80' : 'hover:bg-muted/35',
+                      'grid grid-cols-[4rem_minmax(0,1fr)] items-center gap-3 p-3 sm:flex sm:p-4',
+                      locked && 'bg-muted/30',
                     )}
                   >
-                    <div className='flex items-center gap-3'>
+                    <div className='relative flex items-center gap-3'>
                       <span
                         className={cn(
-                          'flex size-7 shrink-0 items-center justify-center rounded-full text-xs font-bold tabular-nums',
+                          'absolute -top-2 -left-2 z-10 flex size-7 shrink-0 sm:static items-center justify-center rounded-full text-xs font-bold tabular-nums',
                           locked
                             ? 'bg-muted text-muted-foreground'
                             : completed
                               ? 'bg-success-soft text-success'
-                              : 'bg-accent text-primary',
+                              : 'bg-muted text-muted-foreground',
                         )}
                       >
                         {locked ? (
@@ -260,13 +260,13 @@ export function ProgramDetailView({ programId }: { programId: string }) {
                           src={course.imageUrl}
                           title={course.title}
                           alt=''
-                          className={cn('aspect-[16/10] w-20 rounded-lg', locked && 'grayscale')}
+                          className={cn('aspect-[4/3] w-16 sm:w-20 rounded-lg', locked && 'grayscale')}
                         />
                       </div>
                     </div>
                     <div className='min-w-0 flex-1 space-y-1.5'>
                       <div className='flex flex-wrap items-center gap-2'>
-                        <h3 className={cn('truncate text-sm font-semibold', locked ? 'text-muted-foreground' : 'text-foreground')}>
+                        <h3 title={course.title} className={cn('line-clamp-2 text-sm font-semibold', locked ? 'text-muted-foreground' : 'text-foreground')}>
                           {course.title}
                         </h3>
                         <Badge variant={course.isRequired ? 'secondary' : 'outline'}>
@@ -317,20 +317,20 @@ export function ProgramDetailView({ programId }: { programId: string }) {
                         </p>
                       )}
                     </div>
-                    <div className='flex shrink-0 items-center justify-end sm:w-36'>
+                    <div className='col-span-2 flex shrink-0 items-center justify-end'>
                       {locked ? (
                         <Button
                           type='button'
                           size='sm'
                           variant='outline'
                           disabled
-                          className='w-32 justify-center'
+                          className='h-auto min-h-9 whitespace-normal'
                         >
                           <Lock aria-hidden='true' className='size-3.5' />
                           <span>{c.lockedBadge}</span>
                         </Button>
                       ) : (
-                        <Button asChild size='sm' variant={completed ? 'outline' : 'secondary'} className='w-32 justify-center'>
+                        <Button asChild size='sm' variant={completed ? 'outline' : 'secondary'} className='h-auto min-h-9 whitespace-normal'>
                           <Link href={href}>
                             {completed ? (
                               <RotateCcw aria-hidden='true' className='size-3.5' />

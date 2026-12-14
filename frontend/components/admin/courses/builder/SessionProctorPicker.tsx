@@ -73,7 +73,7 @@ export function SessionProctorPicker({
                 open={query ? true : undefined}
                 className="group rounded-lg"
               >
-                <summary className="flex cursor-pointer list-none items-center gap-2 rounded-lg px-3 py-2 text-sm hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+                <summary className="flex cursor-pointer list-none items-center gap-2 rounded-lg px-3 py-2 text-sm hover:bg-surface-hover focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-ring focus-visible:outline-offset-2">
                   <ChevronRight
                     aria-hidden="true"
                     className="size-4 shrink-0 transition-transform group-open:rotate-90"
@@ -89,7 +89,7 @@ export function SessionProctorPicker({
                   {group.users.map((u) => (
                     <label
                       key={u.id}
-                      className={`flex cursor-pointer items-center gap-3 rounded-lg border p-3 text-sm ${value === u.id ? "border-primary/40 bg-primary/5" : "border-transparent hover:bg-muted/60"}`}
+                      className={`flex cursor-pointer items-center gap-3 rounded-lg border p-3 text-sm ${value === u.id ? "border-primary/40 bg-primary/5" : "border-transparent hover:bg-surface-hover"}`}
                     >
                       <input
                         type="radio"

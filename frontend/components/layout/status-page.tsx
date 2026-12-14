@@ -26,7 +26,7 @@ export function StatusPage({
         </div>
       </header>
       <main id="main-content" className="container-page flex flex-1 flex-col items-center justify-center py-20 text-center">
-        {code ? <p className="eyebrow mb-3 text-primary">{code}</p> : null}
+        {code ? <p className="mb-3 text-sm font-semibold text-primary">{code}</p> : null}
         <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">{title}</h1>
         <p className="mt-3 max-w-md text-base leading-7 text-muted-foreground">{description}</p>
         {children ? <div className="mt-8 flex flex-wrap items-center justify-center gap-3">{children}</div> : null}

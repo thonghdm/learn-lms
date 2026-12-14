@@ -205,7 +205,7 @@ export function HomeworkGraderPicker({
                     <button
                       type="button"
                       onClick={() => toggleGroup(group.key)}
-                      className="flex w-full items-center justify-between gap-2 bg-muted/30 px-3 py-2 text-left text-xs font-semibold transition-colors hover:bg-muted/55"
+                      className="flex w-full items-center justify-between gap-2 bg-muted/30 px-3 py-2 text-left text-xs font-semibold transition-colors hover:bg-surface-hover"
                     >
                       <span className="flex min-w-0 items-center gap-2">
                         {expanded ? (
@@ -253,7 +253,7 @@ export function HomeworkGraderPicker({
                               className={`flex w-full items-center gap-3 px-3.5 py-2 text-left transition-colors ${
                                 selected
                                   ? "bg-primary/8 hover:bg-primary/12"
-                                  : "hover:bg-muted/40"
+                                  : "hover:bg-surface-hover"
                               }`}
                             >
                               <span

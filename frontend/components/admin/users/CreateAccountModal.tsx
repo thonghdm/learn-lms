@@ -70,7 +70,7 @@ export function CreateAccountModal({
         onEscapeKeyDown={event => { if (busyLock.current) event.preventDefault(); }}
         onPointerDownOutside={event => { if (busyLock.current) event.preventDefault(); }}
         closeLabel={c.close}
-        className='admin-console-theme max-h-[90dvh] overflow-y-auto sm:max-w-3xl'
+        className='max-h-[90dvh] overflow-y-auto sm:max-w-3xl'
       >
         <DialogHeader>
           <DialogTitle>{d.createTitle}</DialogTitle>

@@ -107,26 +107,26 @@ export function ContactForm({ departments }: { departments: { name: string }[] }
 
       <div className='grid grid-cols-1 gap-5 md:grid-cols-2'>
         <div className='space-y-2'>
-          <Label htmlFor='firstName'>
+          <Label className="font-semibold text-foreground" htmlFor='firstName'>
             First name <span aria-hidden='true' className='text-destructive'>*</span>
           </Label>
           <Input {...fieldProps('firstName')} autoComplete='given-name' required />
           <FieldError id='firstName-error' message={errors.firstName} />
         </div>
         <div className='space-y-2'>
-          <Label htmlFor='lastName'>Last name</Label>
+          <Label className="font-semibold text-foreground" htmlFor='lastName'>Last name</Label>
           <Input {...fieldProps('lastName')} autoComplete='family-name' />
         </div>
       </div>
       <div className='space-y-2'>
-        <Label htmlFor='email'>
+        <Label className="font-semibold text-foreground" htmlFor='email'>
           Email address <span aria-hidden='true' className='text-destructive'>*</span>
         </Label>
         <Input {...fieldProps('email')} type='email' autoComplete='email' placeholder='you@example.com' required />
         <FieldError id='email-error' message={errors.email} />
       </div>
       <div className='space-y-2'>
-        <Label htmlFor='department'>
+        <Label className="font-semibold text-foreground" htmlFor='department'>
           Department <span className='font-normal text-muted-foreground'>(optional)</span>
         </Label>
         <SelectField
@@ -138,14 +138,14 @@ export function ContactForm({ departments }: { departments: { name: string }[] }
         />
       </div>
       <div className='space-y-2'>
-        <Label htmlFor='subject'>
+        <Label className="font-semibold text-foreground" htmlFor='subject'>
           Subject <span aria-hidden='true' className='text-destructive'>*</span>
         </Label>
         <Input {...fieldProps('subject')} placeholder='How can we help?' required />
         <FieldError id='subject-error' message={errors.subject} />
       </div>
       <div className='space-y-2'>
-        <Label htmlFor='message'>
+        <Label className="font-semibold text-foreground" htmlFor='message'>
           Message <span aria-hidden='true' className='text-destructive'>*</span>
         </Label>
         <Textarea

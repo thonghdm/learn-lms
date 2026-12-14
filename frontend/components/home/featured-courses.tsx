@@ -23,15 +23,15 @@ export function FeaturedCourses() {
   return (
     <section
       aria-labelledby="featured-heading"
-      className="border-b bg-card py-16 md:py-24"
+      className="border-b bg-card py-10 sm:py-16 md:py-24"
     >
       <div className="container-page">
-        <div className="mb-10 flex flex-col gap-5 md:flex-row md:items-end md:justify-between">
-          <div className="space-y-3">
-            <p className="eyebrow">{d.eyebrow}</p>
+        <div className="mb-8 flex flex-col gap-5 sm:mb-10 md:flex-row md:items-end md:justify-between">
+          <div className="space-y-2 sm:space-y-3">
+            <p className="text-sm font-medium text-muted-foreground">{d.eyebrow}</p>
             <h2
               id="featured-heading"
-              className="max-w-2xl text-3xl font-semibold tracking-tight text-foreground md:text-4xl"
+              className="max-w-2xl text-xl font-semibold tracking-tight text-foreground sm:text-3xl md:text-4xl"
             >
               {d.title}
             </h2>

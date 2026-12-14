@@ -1,10 +1,13 @@
 'use client';
 
+import { pillStyles } from "@/components/ui/pill-styles";
+import { useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { Award, Bell, BookOpen, ClipboardCheck, GraduationCap, LayoutDashboard } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { MainNav } from '@/components/layout/main-nav';
+import { MobileBottomNav } from '@/components/learner/MobileBottomNav';
 import { useLocale } from '@/lib/i18n/use-locale';
 import { useNotificationRealtime } from './NotificationRealtimeProvider';
 
@@ -23,6 +26,8 @@ export function LearningCenterShell({
   const { t } = useLocale();
   const { unreadCount: liveUnread } = useNotificationRealtime();
   const pathname = usePathname();
+  const [openPath, setOpenPath] = useState<string | null>(null);
+  const drawerOpen = openPath === pathname;
   const d = t.learningCenter;
   const effectiveUnread = Math.max(unreadNotifications, liveUnread);
 
@@ -37,9 +42,13 @@ export function LearningCenterShell({
 
   return (
     <div className='flex flex-1 flex-col bg-background'>
-      <MainNav />
+      <MainNav
+        mobileMenuOpen={drawerOpen}
+        onMobileMenuOpenChange={(open) => setOpenPath(open ? pathname : null)}
+        unreadCountOverride={effectiveUnread}
+      />
       <nav
-        className='sticky top-16 z-30 border-b bg-card/95 backdrop-blur-sm'
+        className='sticky top-16 z-30 hidden border-b bg-card/95 backdrop-blur-sm md:block'
         aria-label={d.nav.aria}
       >
         <div className='container-page no-scrollbar flex h-12 items-center gap-1 overflow-x-auto'>
@@ -51,10 +60,9 @@ export function LearningCenterShell({
                 href={href}
                 aria-current={active ? 'page' : undefined}
                 className={cn(
-                  'group relative inline-flex shrink-0 items-center gap-2 rounded-lg px-3.5 py-1.5 text-[13px] font-medium whitespace-nowrap transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
-                  active
-                    ? 'bg-accent text-accent-foreground shadow-2xs ring-1 ring-primary/15'
-                    : 'text-muted-foreground hover:bg-muted/80 hover:text-foreground',
+                  'group relative inline-flex shrink-0 items-center gap-2 rounded-lg px-3.5 py-1.5 text-[13px] font-semibold whitespace-nowrap',
+                  pillStyles(active),
+                  !active && 'text-foreground/85',
                 )}
               >
                 <Icon
@@ -66,7 +74,7 @@ export function LearningCenterShell({
                 />
                 <span>{label}</span>
                 {badge ? (
-                  <span className='inline-flex min-w-5 items-center justify-center rounded-full bg-destructive px-1.5 py-0.5 text-[10px] font-semibold leading-none text-destructive-foreground tabular-nums'>
+                  <span className='inline-flex min-w-5 items-center justify-center rounded-full bg-destructive px-1.5 py-0.5 text-[11px] font-semibold leading-none text-destructive-foreground tabular-nums'>
                     {badge > 99 ? '99+' : badge}
                   </span>
                 ) : null}
@@ -76,6 +84,10 @@ export function LearningCenterShell({
         </div>
       </nav>
       {children}
+      <MobileBottomNav
+        unreadCount={effectiveUnread}
+        onOpenMore={() => setOpenPath(pathname)}
+      />
     </div>
   );
 }

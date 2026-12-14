@@ -1,3 +1,5 @@
+import { MobileLayout } from "@/components/layout/mobile-layout";
+import { HelpView } from "./mobile-help-content";
 import { MainNav } from '@/components/layout/main-nav';
 import { Button } from '@/components/ui/button';
 import { HelpContent } from './help-content';
@@ -95,9 +97,10 @@ export default function HelpPage() {
   return (
     <div className="flex flex-1 flex-col bg-background">
       <MainNav />
-      <main id="main-content" className="container-page w-full flex-1 max-w-6xl py-12 md:py-16">
-        <header className="mb-12 text-center">
-          <h1 className="mb-4 text-3xl font-semibold tracking-tight text-foreground md:text-4xl">Help center</h1>
+      <MobileLayout mobile={<HelpView />}>
+      <main id="main-content" className="container-page w-full flex-1 max-w-6xl py-6 sm:py-12 md:py-16">
+        <header className="mb-8 text-center sm:mb-12">
+          <h1 className="mb-4 text-xl font-semibold tracking-tight text-foreground sm:text-3xl md:text-4xl">Help center</h1>
           <p className="mx-auto max-w-2xl text-base leading-7 text-muted-foreground md:text-lg">
             Find answers to common questions and get the support you need.
           </p>
@@ -109,8 +112,8 @@ export default function HelpPage() {
             { icon: HelpCircle, title: 'Browse the FAQ', text: 'Quick answers to the most common questions.', href: '#faq', cta: 'View FAQ' },
             { icon: MessageSquare, title: 'Community', text: 'Ask questions in your course discussions.', href: '/courses', cta: 'Go to courses' },
           ].map(({ icon: Icon, title, text, href, cta }) => (
-            <div key={title} className="surface flex flex-col items-start p-6">
-              <span className="mb-4 flex size-10 items-center justify-center rounded-lg bg-accent text-accent-foreground">
+            <div key={title} className="flex flex-col items-start rounded-xl border bg-card p-5 sm:p-6">
+              <span className="mb-4 flex size-10 items-center justify-center rounded-lg bg-muted text-muted-foreground">
                 <Icon aria-hidden="true" className="size-5" />
               </span>
               <h2 className="font-semibold text-foreground">{title}</h2>
@@ -123,14 +126,14 @@ export default function HelpPage() {
         </section>
 
         <section aria-labelledby="topics-heading" className="mb-14">
-          <h2 id="topics-heading" className="mb-6 text-2xl font-semibold tracking-tight text-foreground">
+          <h2 id="topics-heading" className="mb-6 text-lg font-semibold tracking-tight text-foreground sm:text-2xl">
             Help topics
           </h2>
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
             {helpCategories.map((category) => (
-              <div key={category.title} className="surface p-6">
+              <div key={category.title} className="rounded-xl border bg-card p-5 sm:p-6">
                 <div className="mb-4 flex items-start gap-3">
-                  <category.icon aria-hidden="true" className="mt-0.5 size-5 shrink-0 text-primary" />
+                  <category.icon aria-hidden="true" className="mt-0.5 size-5 shrink-0 text-muted-foreground" />
                   <div>
                     <h3 className="font-semibold text-foreground">{category.title}</h3>
                     <p className="text-sm text-muted-foreground">{category.description}</p>
@@ -151,7 +154,7 @@ export default function HelpPage() {
 
         <HelpContent faqs={faqs} />
 
-        <section className="surface mt-14 p-8 text-center">
+        <section className="mt-10 rounded-xl border bg-card p-6 text-center sm:mt-14 sm:p-8">
           <h2 className="mb-2 text-xl font-semibold text-foreground">Still need help?</h2>
           <p className="mb-6 text-muted-foreground">Our support team is here to help you succeed.</p>
           <Button asChild size="lg">
@@ -159,6 +162,7 @@ export default function HelpPage() {
           </Button>
         </section>
       </main>
+      </MobileLayout>
     </div>
   );
 }

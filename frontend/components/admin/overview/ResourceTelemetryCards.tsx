@@ -6,10 +6,10 @@ import { useLocale } from "@/lib/i18n/use-locale";
 import type { OverviewSummary } from "@/types/admin-overview-logs";
 
 const storageCategories = [
-  { key: "media", color: "bg-sky-500" },
-  { key: "videoTranscode", color: "bg-violet-500" },
-  { key: "homeworkSignature", color: "bg-amber-500" },
-  { key: "export", color: "bg-slate-400" },
+  { key: "media", color: "bg-info" },
+  { key: "videoTranscode", color: "bg-primary" },
+  { key: "homeworkSignature", color: "bg-warning" },
+  { key: "export", color: "bg-muted-foreground/60" },
 ] as const;
 
 export function ResourceTelemetryCards({ data }: { data: OverviewSummary }) {
@@ -165,7 +165,7 @@ function MiniSparkline({
   return (
     <svg
       aria-label={label}
-      className="h-10 w-24 shrink-0 text-sky-600 dark:text-sky-400"
+      className="h-10 w-24 shrink-0 text-info"
       role="img"
       viewBox="0 0 100 32"
     >

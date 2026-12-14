@@ -55,8 +55,8 @@ export function AssessmentTakerView({
         <main className="container-page flex-1 space-y-6 py-8">
           <LoadingRegion label={d.common.loading}>
             <Skeleton className="h-6 w-32" />
-            <Skeleton className="mt-3 h-40 rounded-2xl" />
-            <Skeleton className="mt-4 h-72 rounded-2xl" />
+            <Skeleton className="mt-3 h-40 rounded-xl" />
+            <Skeleton className="mt-4 h-72 rounded-xl" />
           </LoadingRegion>
         </main>
       </LearningCenterShell>

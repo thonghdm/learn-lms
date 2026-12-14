@@ -61,3 +61,9 @@ Khi mở bài học, yêu cầu đọc được hủy khi rời bài. Nếu thi�
 - [ ] **Thao tác lặp** — Hai tab cập nhật sát nhau.
 - [ ] **Dữ liệu cũ hoặc rỗng** — Lesson cũ hoặc danh sách rỗng.
 - [ ] **Ca đặc thù** — Ma trận bài tập/bài kiểm tra/điều kiện qua chương và duration DB.
+
+## Giao diện Phase 3
+
+Khi rê chuột lên bài khác có thể mở, hàng đổi nền rồi trở về nền cũ khi rời chuột. Nếu bài đầu có bài tập bắt buộc chưa nộp, rê chuột lên bài thứ hai không đổi nền. Nhấp vào bài khóa không đổi URL. Kiểm tra lại khóa sau khi đổi kích thước. Kiểm tra lại với chế độ giảm chuyển động.
+
+Cột nội dung văn bản dùng max-w-prose. Bài đang mở có nền nhấn và aria-current. Tab nội dung dùng `PillTabsList`/`PillTabsTrigger`, mục đánh giá/đính kèm dùng `.interactive-row` (không lồng `<Card>`), icon metadata dùng `text-muted-foreground`, và nút điều hướng giữ `rounded-lg` chuẩn của [FE Sync Checklist](../../DESIGN.md#19-fe-sync-checklist-bắt-buộc-chuẩn-đối-chiếu-từ-dashboard--courses). Kiểm tra cuộn bài qua 767 → 768 → 767px, giữ bài hiện tại, vị trí đọc và trạng thái khóa của các bài sau.

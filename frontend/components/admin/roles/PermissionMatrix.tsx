@@ -6,7 +6,6 @@ import {
   BookOpen,
   Info,
   Settings,
-  Sparkles,
   Users,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
@@ -35,53 +34,50 @@ const GROUP_STYLES: Record<
   { row: string; badge: string; icon: typeof Users }
 > = {
   organization: {
-    row: "border-s-2 border-s-indigo-500 bg-indigo-500/8 text-indigo-700 hover:bg-indigo-500/8 dark:text-indigo-300",
-    badge:
-      "border-indigo-500/25 bg-indigo-500/10 text-indigo-700 dark:text-indigo-300",
+    row: "border-s-2 border-s-info bg-info-soft/50 text-info hover:bg-info-soft/70",
+    badge: "border-info/30 bg-info-soft text-info",
     icon: Users,
   },
   training: {
-    row: "border-s-2 border-s-sky-500 bg-sky-500/8 text-sky-700 hover:bg-sky-500/8 dark:text-sky-300",
-    badge: "border-sky-500/25 bg-sky-500/10 text-sky-700 dark:text-sky-300",
+    row: "border-s-2 border-s-primary bg-accent/50 text-accent-foreground hover:bg-accent/70",
+    badge: "border-accent-foreground/30 bg-accent text-accent-foreground",
     icon: BookOpen,
   },
   assessment: {
-    row: "border-s-2 border-s-amber-500 bg-amber-500/8 text-amber-700 hover:bg-amber-500/8 dark:text-amber-300",
-    badge:
-      "border-amber-500/25 bg-amber-500/10 text-amber-700 dark:text-amber-300",
+    row: "border-s-2 border-s-warning bg-warning-soft/50 text-warning hover:bg-warning-soft/70",
+    badge: "border-warning/30 bg-warning-soft text-warning",
     icon: Award,
   },
   reporting: {
-    row: "border-s-2 border-s-emerald-500 bg-emerald-500/8 text-emerald-700 hover:bg-emerald-500/8 dark:text-emerald-300",
-    badge:
-      "border-emerald-500/25 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300",
+    row: "border-s-2 border-s-success bg-success-soft/50 text-success hover:bg-success-soft/70",
+    badge: "border-success/30 bg-success-soft text-success",
     icon: BarChart3,
   },
   system: {
-    row: "border-s-2 border-s-rose-500 bg-rose-500/8 text-rose-700 hover:bg-rose-500/8 dark:text-rose-300",
-    badge: "border-rose-500/25 bg-rose-500/10 text-rose-700 dark:text-rose-300",
+    row: "border-s-2 border-s-destructive bg-destructive-soft/50 text-destructive hover:bg-destructive-soft/70",
+    badge: "border-destructive/30 bg-destructive-soft text-destructive",
     icon: Settings,
   },
 };
 
 const PRESET_STYLES: Record<PermissionPreset, string> = {
   learner:
-    "border-border bg-card text-muted-foreground hover:bg-muted hover:text-foreground",
+    "border-border bg-card text-muted-foreground hover:bg-surface-hover hover:text-foreground",
   deputy:
-    "border-sky-500/30 bg-sky-500/10 text-sky-700 hover:bg-sky-500/15 dark:text-sky-300",
+    "border-info/30 bg-info-soft text-info hover:bg-info-soft/80",
   storeManager:
-    "border-amber-500/30 bg-amber-500/10 text-amber-700 hover:bg-amber-500/15 dark:text-amber-300",
+    "border-warning/30 bg-warning-soft text-warning hover:bg-warning-soft/80",
   regionalManager:
-    "border-indigo-500/30 bg-indigo-500/10 text-indigo-700 hover:bg-indigo-500/15 dark:text-indigo-300",
+    "border-accent-foreground/30 bg-accent text-accent-foreground hover:bg-accent/80",
 };
 
 const ACTION_DOTS: Record<RbacAction, string> = {
-  view: "bg-sky-500",
-  create: "bg-emerald-500",
-  update: "bg-amber-500",
-  review: "bg-violet-500",
-  publish: "bg-indigo-500",
-  delete: "bg-rose-500",
+  view: "bg-info",
+  create: "bg-success",
+  update: "bg-warning",
+  review: "bg-accent-foreground",
+  publish: "bg-primary",
+  delete: "bg-destructive",
 };
 import { cn } from "@/lib/utils";
 import {
@@ -130,11 +126,8 @@ export function PermissionMatrix({
         <p className="leading-relaxed">{d.scopeNotice}</p>
       </div>
       {!locked ? (
-        <div className="space-y-2.5 rounded-xl border border-primary/15 bg-gradient-to-r from-primary/[0.04] via-card to-indigo-500/[0.04] p-4">
-          <div className="flex items-center gap-2">
-            <Sparkles aria-hidden className="size-4 text-primary" />
-            <h3 className="text-sm font-semibold">{d.presetsTitle}</h3>
-          </div>
+        <div className="space-y-2.5 rounded-xl border bg-card p-4">
+          <h3 className="text-sm font-semibold">{d.presetsTitle}</h3>
           <p className="text-xs text-muted-foreground">{d.presetHint}</p>
           <div className="flex flex-wrap gap-2">
             {(Object.keys(PERMISSION_PRESETS) as PermissionPreset[]).map(

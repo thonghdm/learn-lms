@@ -5,6 +5,7 @@ import { isAxiosError } from "axios";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Button, ButtonLoading } from "@/components/ui/button";
+import { controlInteraction } from "@/components/ui/pill-styles";
 import {
   Dialog,
   DialogContent,
@@ -111,7 +112,7 @@ export function CertificateApprovalsPanel() {
               setStatus(status === value ? "ALL" : value);
               list.setPage(1);
             }}
-            className={`space-y-2 rounded-xl border p-4 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring ${statusBadgeClass(value)} ${status === value ? "ring-2 ring-current" : ""}`}
+            className={`space-y-2 rounded-xl border p-4 text-left ${controlInteraction} ${statusBadgeClass(value)} ${status === value ? "ring-2 ring-current" : "hover:shadow-control-hover motion-safe:hover:not-active:-translate-y-px"}`}
           >
             <span className="block text-sm font-medium">
               {a.statuses[value]}
@@ -289,7 +290,7 @@ export function CertificateApprovalsPanel() {
           onEscapeKeyDown={(event) => { if (lock.current) event.preventDefault(); }}
           onPointerDownOutside={(event) => { if (lock.current) event.preventDefault(); }}
           closeLabel={t.common.admin.close}
-          className="admin-console-theme sm:max-w-md"
+          className="sm:max-w-md"
         >
           <DialogHeader>
             <DialogTitle>

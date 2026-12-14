@@ -34,25 +34,25 @@ export function LikertRow({
     <fieldset
       className={cn(
         "min-w-0 border-b py-6 transition-colors last:border-0",
-        missing && "rounded-xl bg-destructive/5 px-3",
+        missing && "rounded-xl bg-destructive-soft",
       )}
     >
-      <legend className="mx-auto max-w-xl px-1 text-center text-base font-medium leading-relaxed text-foreground sm:text-lg">
+      <legend className="mx-auto max-w-xl px-1 text-center text-base font-semibold leading-relaxed text-foreground sm:text-lg">
         {statement}
       </legend>
 
-      <div className="mx-auto mt-5 max-w-lg">
-        <div className="grid grid-cols-7 items-center">
+      <div className="max-md:@container mx-auto mt-5 max-md:mt-4 max-w-lg">
+        <div className="grid grid-cols-7 items-center gap-2 max-md:@max-[356px]:grid-cols-1">
           {levels.map((level, index) => {
             const selected = value === level;
             const ringColor = level === 0 ? "#6B7280" : colors[index];
             return (
               <label
                 key={level}
-                className="group relative grid min-h-12 min-w-0 cursor-pointer place-items-center"
+                className="group relative grid min-h-12 min-w-0 cursor-pointer place-items-center max-md:flex max-md:min-h-11 max-md:gap-3 max-md:@min-[356px]:justify-center"
               >
                 <input
-                  className="peer sr-only"
+                  className="peer absolute inset-0 size-full cursor-pointer opacity-0"
                   type="radio"
                   name={id}
                   checked={selected}
@@ -62,10 +62,9 @@ export function LikertRow({
                 <span
                   aria-hidden="true"
                   className={cn(
-                    "flex scale-90 items-center justify-center rounded-full border-2 transition-all duration-150 sm:scale-100",
-                    "group-hover:scale-105 peer-focus-visible:outline-2 peer-focus-visible:outline-offset-3 peer-focus-visible:outline-ring",
-                    selected &&
-                      "scale-105 shadow-[0_0_0_4px_rgba(148,163,184,0.18)] sm:scale-110",
+                    "flex items-center justify-center rounded-full border-2 transition-colors",
+                    "peer-focus-visible:outline-solid peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-ring",
+                    selected && "ring-2 ring-foreground/30",
                   )}
                   style={{
                     width: sizes[index],
@@ -77,10 +76,11 @@ export function LikertRow({
                   {selected ? (
                     <Check
                       aria-hidden="true"
-                      className="size-3.5 stroke-[3] text-white"
+                      className="size-3.5 stroke-[3] text-cover-foreground"
                     />
                   ) : null}
                 </span>
+                <span className="hidden text-sm font-semibold max-md:@max-[356px]:inline">{t.personality.likert[index]}</span>
               </label>
             );
           })}
@@ -88,12 +88,12 @@ export function LikertRow({
 
         <div
           aria-hidden="true"
-          className="mt-2.5 flex items-center justify-between gap-3 text-xs font-medium"
+          className="mt-2.5 flex max-md:@max-[356px]:hidden items-center justify-between gap-3 text-xs font-medium"
         >
-          <span className="text-emerald-600 dark:text-emerald-400">
+          <span className="text-foreground">
             {t.personality.likert[0]}
           </span>
-          <span className="text-right text-violet-600 dark:text-violet-400">
+          <span className="text-right text-foreground">
             {t.personality.likert[6]}
           </span>
         </div>

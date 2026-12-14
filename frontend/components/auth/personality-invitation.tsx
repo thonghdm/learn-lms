@@ -84,18 +84,23 @@ export function PersonalityInvitation() {
     <Dialog open={Boolean(token && open)} onOpenChange={(next) => {
       if (!pending) setOpen(next);
     }}>
-      <DialogContent>
-        <DialogHeader>
+      <DialogContent
+        closeLabel={t.common.admin.close}
+        className="viewport-dialog overflow-hidden p-0"
+      >
+        <DialogHeader className="shrink-0 border-b p-4 pr-14 sm:p-6 sm:pr-14">
           <DialogTitle>{s.intro}</DialogTitle>
           <DialogDescription>{s.purpose}</DialogDescription>
         </DialogHeader>
-        <p className="text-sm text-muted-foreground">{s.privacy}</p>
-        {status === "error" && (
-          <p role="alert" className="text-destructive">
-            {s.error}
-          </p>
-        )}
-        <div className="flex flex-wrap gap-2">
+        <div className="min-h-0 space-y-3 overflow-y-auto px-4 py-4 sm:px-6">
+          <p className="text-sm text-muted-foreground">{s.privacy}</p>
+          {status === "error" && (
+            <p role="alert" className="text-sm text-destructive">
+              {s.error}
+            </p>
+          )}
+        </div>
+        <div className="flex shrink-0 flex-wrap gap-2 border-t p-4 pb-[max(1rem,env(safe-area-inset-bottom))] sm:px-6">
           {pending ? (
             <Button disabled>{s.start}</Button>
           ) : (

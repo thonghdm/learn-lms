@@ -43,14 +43,50 @@ Form hồ sơ lưu họ và tên của chủ JWT qua PUT /users/profile. Email c
 
 ## Trạng thái tải ở màn học viên
 
-Dashboard báo lỗi nếu không tải được danh sách lộ trình. Hồ sơ hủy tải khóa đã đăng ký khi rời trang, giữ chỗ cho cột khảo sát tính cách khi tải hồ sơ, và báo đang lưu trên nút lưu tài khoản hoặc đổi mật khẩu.
+Dashboard trên mobile không phụ thuộc vào yêu cầu lộ trình. Khi rời Tổng quan học tập, yêu cầu tải khóa đang chạy bị hủy. Hồ sơ giữ biểu mẫu chỉnh sửa khi chuyển mục và báo trạng thái lưu.
+
+## Đồng bộ Design System Phase 1
+
+`/dashboard` sử dụng thống nhất Brand v2 toàn cục (`:root`/`.dark` trong `globals.css` sau Phase 5; trước đó kích hoạt qua `LearnerThemeScope` `data-brand="v2"`) và các primitive dùng chung (`SegmentedControl`, `Badge dot`, `CourseCover`, `.interactive-card`, `.interactive-row`) theo [DESIGN.md](../../DESIGN.md).
+
+- **Điều kiện tái hiện trước khi sửa:** Dark mode `--destructive-soft` `#762020` với chữ `#ef4444` chỉ đạt 2,79:1 ở KPI quá hạn; huy hiệu đếm số bài tập bị gắn chấm tròn; hàng khóa học bắt buộc thiếu `.interactive-row`; thẻ việc hôm nay và bài tập/kiểm tra dùng `Sparkles`, gradient, eyebrow IN HOA giãn chữ và thanh viền một bên `border-l-[3px]`. Ở đợt rà soát Phase 1 tiếp theo: `Button` mất vòng focus bàn phím do `outline-none` trong Tailwind v4; dòng tiến độ bắt buộc/tự chọn của lộ trình trong `ProgramHistoryRow` bị cắt bằng `truncate` trên màn hình hẹp (360px); hai nhóm lọc `SegmentedControl` ở `CourseHistoryCard` dùng trùng `aria-label` (và `MandatoryCoursesCard` dùng trùng tiêu đề thẻ); các nút hành động và bộ lọc `sm` chỉ cao 32px trên desktop.
+- **Hành vi đúng sau khi sửa** Nhãn hạn dùng CalendarClock theo trạng thái. KPI tĩnh và hàng công việc có focus. Trên mobile, bộ lọc danh sách thuộc /dashboard/courses.
+
+- **Phase 1.5 Mobile-first UX (`/dashboard` và Shell):**
+  - *Điều kiện tái hiện trước khi sửa:* `MainNav` (`64px`) + `LearningCenterShell` (`48px`) chồng hai thanh sticky trên cùng (`112px`), góc phải header mobile nhồi 4 nút, menu mobile thiếu 6 mục Learning Center; trên `/dashboard` mobile, bài tập và bài kiểm tra bị đẩy xuống sau lịch sử khóa học, 4 vùng `max-h overflow-y-auto` tạo scroll-trap, ảnh bìa `w-16` đứng lẻ một dòng trên đầu thẻ, nút ở `PendingHomeworkCard` & `LearnerAssessmentsCard` ép `w-full`; thanh `SegmentedControl` loại bị kéo giãn thừa khoảng xám trên nền `muted` làm mất nền tròn số đếm chưa chọn, và nhóm lọc 4 trạng thái bị `overflow-x-auto` che mất mục cuối (`Chưa bắt đầu`).
+  - *Hành vi hiện tại* MainNav mobile 56px kèm menu chung. MobileBottomNav cao 60px (`data-mobile-bottom-nav`) cộng vùng an toàn; phần đệm đáy tương ứng nằm ở `Footer` khi thanh đáy hiển thị trên `< md` để không tạo khoảng nền trống phía trên `Footer`, còn nội dung trang giữ khoảng đệm `16px`. Khi bàn phím hoặc hộp thoại mở, thanh đáy ẩn.
+
+## Phase 2.5 · Bố cục mobile và nhãn dùng chung
+
+Bố cục mobile từng ảnh hưởng cả desktop. Thử các bước dưới đây ở 767px. Tại 768px và 1280px, so sánh bố cục và thao tác với e6a2505. Trên cả hai phiên bản, kiểm tra [nhãn](../../DESIGN.md) đậm vừa, không bị cắt hoặc lẫn với mô tả. Từ 48rem, Dashboard giữ bộ lọc lịch sử và lộ trình. Hồ sơ giữ ba tab. Kiểm tra nhãn KPI và trường hồ sơ ở độ đậm 600 bằng [Playwright](../../frontend/tests/mobile-layout.spec.ts).
+
+Trên mobile, trước đây Dashboard lặp bộ lọc của thư viện, còn Profile tải danh sách khi chỉ cần sửa tài khoản. Dashboard nay chỉ đọc /learner/dashboard, hiện tối đa ba khóa theo enrolledAt giảm dần. Xem tất cả tới /dashboard/courses. KPI và việc cần làm đứng trước các khóa trên mobile. Thư viện dùng hàng có tên, số bài, phần trăm và trạng thái. Học tiếp và chứng chỉ có đích riêng.
+
+## Bố cục 2 cột độc lập trên desktop và ưu tiên trên tablet
+
+- **Điều kiện tái hiện trước khi sửa:**
+  - Desktop/Tablet: `LearnerDashboardView` tách phần thân thành hai khối `grid` riêng (Two-Band Grid). Khi `PendingHomeworkCard` trả về `null` hoặc cột trái cao hơn nhiều, `SkillDistributionCard` bị đẩy xuống ngang mép trên của `CourseHistoryCard`, tạo khoảng trống lớn dưới `LearnerAssessmentsCard`. Đồng thời `.container-page` dùng `sm:py-8` tạo khoảng đệm đáy `32px` phía trên sticky footer.
+  - Mobile (`< 768px`): `LearningCenterShell` đặt `pb-[calc(3.75rem+env(safe-area-inset-bottom))]` nằm phía trên `<Footer />`, cộng với `py-4 sm:py-8` ở `mobile/LearnerDashboardView` tạo khoảng nền trống `76–92px` giữa thẻ cuối và `Footer`, đồng thời `mobile/LearnerDashboardView` còn sót class `grid`/`contents`/`order-*` và `mobile/LearnerAssessmentsCard` giữ wrapper `pt-0.5` rỗng trên `< sm` khi không có hạn nộp.
+- **Hành vi đúng sau khi sửa:**
+  - Desktop (`>= 1024px`) & Tablet (`768–1023px`): Gộp thành một CSS Grid duy nhất (`items-start`) với hai cột `flex flex-col` độc lập chiều cao trên desktop (tỷ lệ `2fr : minmax(20rem, 1fr)`, `gap-6` = `24px`), và 1 cột `contents` (`gap-4` = `16px`) trên tablet theo thứ tự ưu tiên `TodayFocus` → `MandatoryCoursesCard` → `PendingHomeworkCard` & `LearnerAssessmentsCard` → `CourseHistoryCard` → `SkillDistributionCard`. `PendingHomeworkCard` đặt cùng nhóm với `LearnerAssessmentsCard` nên khi trả về `null` không sinh khoảng trống. Sticky footer giữ nguyên với `pb-6` (`24px`).
+  - Mobile (`< 768px`): `mobile/LearnerDashboardView` dùng `flex flex-col gap-4` và `py-4` (`16px` đồng nhất trên toàn dải `320–767px`, không còn class `grid`/`contents`/`order-*`); khi `MandatoryCoursesCard`, `PendingHomeworkCard` hoặc `LearnerAssessmentsCard` vắng mặt thì không phát sinh khoảng trống; `mobile/LearnerAssessmentsCard` ẩn hẳn wrapper hạn nộp khi không có ngày trên `< sm`; phần đệm đáy nhường cho `MobileBottomNav` được chuyển từ `LearningCenterShell` sang `Footer` (`max-md:[body:has([data-mobile-bottom-nav])_&]:pb-[calc(4.75rem+env(safe-area-inset-bottom))]`), đưa `Footer` sát `16px` ngay dưới thẻ cuối và nổi rõ phía trên `MobileBottomNav`.
 
 ## Checklist QA
+
+- [ ] Với 0, 1, 3 và 6 khóa, kiểm tra số hàng lần lượt là 0, 1, 3 và 3. Thử cả khi chỉ có lộ trình. Mở Tài khoản → Chỉnh sửa hồ sơ, nhập tên, quay lại rồi mở lại và kiểm tra bản nháp. Thử đổi mật khẩu và tùy chọn thông báo. Mở Tổng quan học tập mới tải số bài, tác giả, mô tả và liên kết chi tiết. Khóa học của tôi dẫn thẳng tới thư viện.
+
+- [ ] Ở 320–430px, thử chạm tiêu đề khóa, phần tiến độ và mũi tên. Kiểm tra liên kết chứng chỉ độc lập và không có nút điều hướng lặp ở đáy hàng.
+
+- [ ] Kiểm tra focus bàn phím, giảm chuyển động, tên truy cập và trạng thái đang chọn trong bộ lọc thư viện. Xem nhãn dài trong cả ba ngôn ngữ.
+- [ ] Kiểm tra Dark mode ở KPI quá hạn và nhãn quá hạn (`destructive` trên `destructive-soft`) đạt tương phản ≥ 4,5:1, huy hiệu đếm bài tập không có chấm, và bìa trống đồng bộ với `/courses`.
+
+- [ ] So sánh /dashboard và /dashboard/courses ở chế độ sáng và tối. Cả hai dùng Brand v2 và có trạng thái chờ, lỗi, rỗng.
+- [ ] Kiểm tra nhãn ở thanh đáy 5 mục trên 360–430px và mở Thêm. Cuộn tới cuối danh sách dài, đảm bảo nội dung cuối không bị che.
 
 - [ ] **B8** — Để dashboard mở qua mốc cập nhật 60 giây. Trước đây nhịp đồng hồ cập nhật state ở gốc dashboard. Giờ `LiveGreetingClock` tự cập nhật và tạm dừng khi ẩn tab. Dùng React Profiler qua một nhịp để kiểm tra phần thẻ không render lại do đồng hồ, rồi ẩn tab để kiểm tra đồng hồ ngừng cập nhật định kỳ và hiện tab lại để kiểm tra thời gian được đồng bộ lại.
 - [ ] **B10** — Mở dashboard (`useLearnerDashboard`) trên mạng chậm rồi rời màn hình hoặc đổi trạng thái phiên. Trước đây lần đọc được khởi động qua timer 0 ms. Giờ vòng đời đọc khởi động trực tiếp và dọn yêu cầu đang chạy qua AbortSignal. Kiểm tra trong Network rằng yêu cầu đang chạy bị hủy và phản hồi trễ không cập nhật màn hình mới.
 
-- [ ] Cho yêu cầu lộ trình trả lỗi trong khi dashboard trả thành công, kiểm tra màn hình báo lỗi và có thể thử lại. Mở hồ sơ trên mạng chậm rồi rời trang. Kiểm tra khung chờ cột khảo sát và trạng thái nút khi gửi biểu mẫu.
+- [ ] Mở hồ sơ trên mạng chậm, thử lại khi đọc hồ sơ lỗi và kiểm tra khung chờ khi mở khảo sát. Lỗi thư viện không làm Dashboard ngừng hiển thị.
 
 Trong hồ sơ, người dùng có thể chủ động bắt đầu hoặc tiếp tục khảo sát tính cách, xem lịch sử và quản lý đồng ý đóng góp thống kê. Hồ sơ hiển thị MBTI tự khai riêng khi cài đặt hiện có cho phép. [FL-29](FL-29-personality-assessment.md)
 
@@ -61,8 +97,27 @@ Trong hồ sơ, người dùng có thể chủ động bắt đầu hoặc tiế
 - [ ] **Thao tác lặp** — Gửi lưu lặp khi tải.
 - [ ] **Dữ liệu cũ hoặc rỗng** — Enrollment cũ hoặc rỗng.
 - [ ] **Ca đặc thù** — Kiểm tra summary và ghi nhận giới hạn sửa hồ sơ.
+- [ ] **Bố cục dashboard desktop/tablet/mobile (`dashboard-layout.spec.ts`)** — Khi `pendingHomework` rỗng hoặc nhiều dữ liệu, khoảng cách giữa `LearnerAssessmentsCard` và `SkillDistributionCard` trên desktop (`>= 1024px`) đúng `24px` (không còn khoảng chết của Two-Band Grid); trên tablet (`768–1023px`) xếp 1 cột `16px` với bài tập/kiểm tra đứng trước lịch sử khóa học; trên mobile (`390×844` và `767×900`) xếp 1 cột `16px`, không có khoảng trống thừa phía trên `Footer` và `Footer` chừa khoảng dưới `>= 76px` cho `MobileBottomNav`; thanh điều hướng `LearningCenterShell` khớp hiệu ứng hover/nhấn `SegmentedControl` và `<Card>` tĩnh không còn `shadow-xs` mặc định ([FE Sync Checklist](../../DESIGN.md#19-fe-sync-checklist-bắt-buộc-chuẩn-đối-chiếu-từ-dashboard--courses)); padding đáy `24px` trên desktop/tablet, sticky footer giữ nguyên, kiểm tra cả Light và Dark mode.
 
 ### Ca hồi quy đã chạy trên worktree
 
 - [x] **PASS** · B-007/B-012 · Jest admin-courses.e2e-spec.ts kiểm chủ hồ sơ và completedLessonCount.
 - [x] **PASS** · B-007/B-012 · Playwright mock lưu và reload hồ sơ, hiển thị số liệu và retry khi API trả 503.
+
+## Hồi quy tương tác dùng chung
+
+Trên desktop, rê vào thẻ việc hôm nay từng làm thẻ nhấc lên nhưng bấm ngoài nút Mở không điều hướng. CardAction nay mở cùng đích trên toàn thẻ. Thử bấm góc thẻ và Enter trên link. Kiểm tra KpiCard đứng yên, DeadlineChip giữ đúng hạn và ActionLink ở tiêu đề mở đúng danh sách. Xem [checklist FE](../FE_CHECKLIST.md) và [tổng quan](../PROJECT_OVERVIEW.md).
+
+### Chân thẻ dạng lưới
+
+Mở /dashboard/courses ở dạng lưới. Kiểm tra Bắt đầu, Tiếp tục và Học lại giữ đúng đích. Nút chứng chỉ trên khóa đã hoàn thành vẫn là liên kết riêng. Trước đây chân thẻ thư viện và tổ chức có thêm icon đầu và thiếu gạch chân so với danh mục. Kiểm tra [CardFooterAction](../FE_CHECKLIST.md) canh phải, chỉ có mũi tên cuối, gạch chân khi hover và bỏ gạch chân khi rời chuột. Khi giảm chuyển động, mũi tên đứng yên.
+
+## Đồng nhất thanh công cụ web Learner List Centers
+
+- **Điều kiện tái hiện trước khi sửa:** Trên phiên bản web (`>= 768px`), các trang danh sách của học viên sắp xếp thanh công cụ không đồng nhất với `/courses` (`RegistrationCenterView.tsx`): `/dashboard/courses` đặt `SegmentedControl` loại trước ô tìm kiếm và đặt nút lưới/danh sách kẹp giữa hai bộ lọc; `/dashboard/certificates` đặt bộ lọc nguồn lên `<header>` bên cạnh nút CTA còn ô tìm kiếm rớt xuống một dòng riêng; `/dashboard/assessments` đặt tab chính lên `<header>` và đẩy ô tìm kiếm sang phải; `/dashboard/notifications` đặt bộ lọc trước ô tìm kiếm.
+- **Hành vi đúng sau khi sửa:** Cả 4 trang (`/dashboard/courses`, `/dashboard/certificates`, `/dashboard/assessments`, `/dashboard/notifications`) đều dùng nhịp `.container-page space-y-4 py-4 sm:space-y-6 sm:py-8`, `<header>` chỉ giữ tiêu đề, mô tả và CTA cấp trang (nếu có), còn thanh công cụ web xếp đồng nhất từ trái sang phải: `[Tìm kiếm (md:w-64)] → [SegmentedControl chính (surface="muted")] → [SegmentedControl phụ (surface="card")]` và cụm phải `[Lưới/Danh sách]` (khi có).
+- **Ca kiểm tra hồi quy:** Mở cả 4 trang ở `1280px` và `768px` (Light/Dark, `vi`/`zh-TW`/`en`), đối chiếu với `/courses`: ô tìm kiếm luôn đứng đầu bên trái, các `SegmentedControl` nối tiếp theo thứ tự chính (`muted`) → phụ (`card`), nút chế độ xem canh phải, không có `SegmentedControl` nằm trong `<header>`.
+
+### Hồi quy màu nút trong hàng
+
+Mở /dashboard/courses, chọn danh sách và rê chuột từ tên khóa chưa bắt đầu sang nút Bắt đầu. Khi chỉ trỏ vào hàng, nút dùng nền thẻ. Trước đây nút và hàng cùng dùng màu hover nên khó thấy ranh giới. Kiểm tra ở cả giao diện sáng và tối. Khi trỏ vào nút, nền nút phải khác nền hàng. Khi rời hàng, màu trở về ban đầu. Xem [checklist FE](../FE_CHECKLIST.md).

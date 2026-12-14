@@ -5,11 +5,12 @@ import {
   Download,
   FileSpreadsheet,
   Search,
-  Sparkles,
+  ClipboardCheck,
 } from "lucide-react";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Button, ButtonLoading } from "@/components/ui/button";
+import { pillStyles } from "@/components/ui/pill-styles";
 import { Input } from "@/components/ui/input";
 import {
   Select,
@@ -207,7 +208,7 @@ export function HomeworkSubmissionsPanel({
   return (
     <div className="space-y-4">
       {!course.homeworkEnabled ? (
-        <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-sm text-amber-800 dark:text-amber-200">
+        <div className="rounded-xl border border-warning/30 bg-warning-soft px-4 py-3 text-sm text-warning">
           {hw.submissions.disabledBanner}
         </div>
       ) : null}
@@ -222,7 +223,7 @@ export function HomeworkSubmissionsPanel({
           </div>
           {pendingCount > 0 ? (
             <Button type="button" size="sm" onClick={openQuickReview}>
-              <Sparkles aria-hidden="true" className="size-4" />
+              <ClipboardCheck aria-hidden="true" className="size-4" />
               {hw.submissions.quickReview(pendingCount)}
             </Button>
           ) : null}
@@ -244,7 +245,7 @@ export function HomeworkSubmissionsPanel({
             </div>
             <div className="h-1.5 overflow-hidden rounded-full bg-muted">
               <div
-                className="h-full rounded-full bg-emerald-500 transition-all"
+                className="h-full rounded-full bg-success transition-[width]"
                 style={{
                   width: `${Math.min(100, (approvedCount / totalCount) * 100)}%`,
                 }}
@@ -266,11 +267,7 @@ export function HomeworkSubmissionsPanel({
                   setStatusFilter(key);
                   list.setPage(1);
                 }}
-                className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium transition-colors ${
-                  active
-                    ? "border-primary bg-primary/10 text-primary"
-                    : "border-border bg-background text-muted-foreground hover:bg-muted/50 hover:text-foreground"
-                }`}
+                className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium ${pillStyles(active)}`}
               >
                 <span>
                   {key === "ALL" ? hw.statuses.ALL : hw.statuses[key]}

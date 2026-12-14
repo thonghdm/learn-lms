@@ -44,7 +44,7 @@ export function QuestionPreviewDialog({
       }}
     >
       {question ? (
-        <DialogContent className="admin-console-theme max-h-[90dvh] overflow-y-auto sm:max-w-xl">
+        <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-xl">
           <DialogHeader>
             <DialogTitle>{s.preview}</DialogTitle>
             <DialogDescription>{qb.previewDescription}</DialogDescription>

@@ -97,7 +97,7 @@ export function ProgramForm({
     <Dialog open onOpenChange={(open) => !open && !busy && onClose()}>
       <DialogContent
         closeLabel={t.common.admin.close}
-        className="admin-console-theme flex h-[90dvh] max-h-[90dvh] min-h-0 flex-col gap-0 overflow-hidden p-0 sm:max-w-4xl"
+        className="flex h-[90dvh] max-h-[90dvh] min-h-0 flex-col gap-0 overflow-hidden p-0 sm:max-w-4xl"
       >
         <DialogHeader className="shrink-0 border-b px-6 py-4 pr-14 text-left">
           <DialogTitle>{program ? p.editTitle : p.createTitle}</DialogTitle>

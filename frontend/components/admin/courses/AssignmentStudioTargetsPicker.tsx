@@ -11,6 +11,7 @@ import {
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { pillStyles } from "@/components/ui/pill-styles";
 import { Input } from "@/components/ui/input";
 import {
   Select,
@@ -293,11 +294,7 @@ export function AssignmentStudioTargetsPicker<
           type="button"
           onClick={() => updateTargetType("GROUP")}
           aria-pressed={value.targetType === "GROUP"}
-          className={`rounded-md px-4 py-1.5 text-sm font-medium transition-colors ${
-            value.targetType === "GROUP"
-              ? "bg-primary text-primary-foreground shadow-xs"
-              : "text-muted-foreground hover:text-foreground"
-          }`}
+          className={`rounded-md px-4 py-1.5 text-sm font-medium ${pillStyles(value.targetType === "GROUP")}`}
         >
           {a.group}
         </button>
@@ -305,11 +302,7 @@ export function AssignmentStudioTargetsPicker<
           type="button"
           onClick={() => updateTargetType("INDIVIDUAL")}
           aria-pressed={value.targetType === "INDIVIDUAL"}
-          className={`rounded-md px-4 py-1.5 text-sm font-medium transition-colors ${
-            value.targetType === "INDIVIDUAL"
-              ? "bg-primary text-primary-foreground shadow-xs"
-              : "text-muted-foreground hover:text-foreground"
-          }`}
+          className={`rounded-md px-4 py-1.5 text-sm font-medium ${pillStyles(value.targetType === "INDIVIDUAL")}`}
         >
           {a.individual}
         </button>
@@ -434,7 +427,7 @@ export function AssignmentStudioTargetsPicker<
                             ? "bg-primary/8"
                             : isInherited
                               ? "bg-primary/4"
-                              : "hover:bg-muted/40"
+                              : "hover:bg-surface-hover"
                         }`}
                         style={{
                           paddingInlineStart: `${0.75 + depth * 1.25}rem`,
@@ -559,7 +552,7 @@ export function AssignmentStudioTargetsPicker<
                         className={`flex h-11 min-w-0 items-center justify-between gap-2 rounded-lg border px-3 text-left transition-colors ${
                           isSelected
                             ? "border-primary bg-primary/10 text-primary"
-                            : "border-border bg-background hover:bg-muted/50"
+                            : "border-border bg-background hover:bg-surface-hover"
                         }`}
                       >
                         <span className="flex min-w-0 items-center gap-2">
@@ -740,7 +733,7 @@ export function AssignmentStudioTargetsPicker<
                       className={`flex min-h-11 w-full items-center gap-3 px-3 py-2 text-left transition-colors ${
                         isSelected
                           ? "bg-primary/8 hover:bg-primary/12"
-                          : "hover:bg-muted/40"
+                          : "hover:bg-surface-hover"
                       }`}
                     >
                       <span

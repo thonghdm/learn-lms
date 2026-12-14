@@ -2,7 +2,6 @@
 import { TableSkeleton } from "@/components/ui/loading";
 import { useState } from "react";
 import {
-  Table,
   TableHeader,
   TableHead,
   TableBody,
@@ -16,6 +15,7 @@ import { fetchTeamSatisfaction } from "@/lib/team-center";
 import type { TeamFilters, TeamQuery } from "@/types/team-center";
 import { useTeamResource } from "./use-team-resource";
 import {
+  TeamTable,
   TeamState,
   TeamReportFilters,
   TeamExport,
@@ -67,9 +67,9 @@ export function TeamSatisfactionTab({
           empty={!resource.isRefreshing && resource.data?.items.length === 0}
           retry={resource.reload}
         >
-          <Table>
+          <TeamTable>
             <TableHeader>
-              <TableRow>
+              <TableRow className="hover:bg-transparent">
                 {[
                   d.employee,
                   d.employeeCode,
@@ -85,7 +85,10 @@ export function TeamSatisfactionTab({
             </TableHeader>
             <TableBody>
               {resource.data?.items.map((item) => (
-                <TableRow key={item.id}>
+                <TableRow
+                  className="interactive-row hover:bg-surface-hover"
+                  key={item.id}
+                >
                   <TableCell>
                     {item.anonymous ? d.anonymous : item.username || d.unknown}
                   </TableCell>
@@ -110,7 +113,7 @@ export function TeamSatisfactionTab({
                 </TableRow>
               ))}
             </TableBody>
-          </Table>
+          </TeamTable>
         </TeamState>
       </TeamState>
       {resource.data ? (

@@ -136,7 +136,7 @@ export function ContentStep({
                   onClick={() =>
                     setExpandedId(isOpen ? null : chapter.clientId)
                   }
-                  className="group flex w-full items-center justify-between gap-3 px-4 py-3.5 text-left transition-colors hover:bg-muted/40"
+                  className="group flex w-full items-center justify-between gap-3 px-4 py-3.5 text-left transition-colors hover:bg-surface-hover"
                 >
                   <div className="flex min-w-0 items-center gap-2.5">
                     <ExpandChevron expanded={isOpen} />

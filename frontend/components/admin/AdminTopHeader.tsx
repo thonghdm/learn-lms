@@ -11,6 +11,7 @@ import {
   User as UserIcon,
   X,
 } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -69,7 +70,7 @@ export function AdminTopHeader({
 
           <Link
             href="/admin"
-            className="flex shrink-0 items-center gap-2 rounded-md text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="flex shrink-0 items-center gap-2 rounded-md text-foreground focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-ring focus-visible:outline-offset-2"
           >
             <SiteBrand compact />
           </Link>
@@ -142,20 +143,20 @@ export function AdminTopHeader({
               <DropdownMenuTrigger asChild>
                 <button
                   type="button"
-                  className="flex items-center gap-2 rounded-lg px-2 py-1 text-left transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  className="flex items-center gap-2 rounded-lg px-2 py-1 text-left transition-colors hover:bg-surface-hover focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-ring focus-visible:outline-offset-2"
                 >
                   <div className="hidden min-w-0 flex-col items-end sm:flex">
                     <div className="flex items-center gap-1.5">
                       <span className="max-w-32 truncate text-xs font-semibold text-foreground">
                         {user.username}
                       </span>
-                      <span className="inline-flex items-center gap-0.5 rounded-full bg-amber-600 px-1.5 py-0.5 text-[10px] font-medium leading-none text-white">
+                      <Badge variant="warning" className="gap-1 px-1.5 py-0 text-[11px]">
                         <Star
                           aria-hidden="true"
                           className="size-2.5 fill-current"
                         />
                         {dict.header.roleAdmin}
-                      </span>
+                      </Badge>
                     </div>
                     <span className="text-[11px] text-muted-foreground">
                       {dict.header.headquarters}

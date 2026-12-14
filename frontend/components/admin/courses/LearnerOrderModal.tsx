@@ -87,7 +87,7 @@ export function LearnerOrderModal({
         onEscapeKeyDown={(event) => { if (mutation.busy) event.preventDefault(); }}
         onPointerDownOutside={(event) => { if (mutation.busy) event.preventDefault(); }}
         closeLabel={t.common.admin.close}
-        className="admin-console-theme sm:max-w-2xl"
+        className="sm:max-w-2xl"
       >
         <DialogHeader>
           <DialogTitle>{t.courseBuilder.learnerOrder}</DialogTitle>

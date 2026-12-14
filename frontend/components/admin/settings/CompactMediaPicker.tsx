@@ -112,10 +112,10 @@ export function CompactMediaPicker({
             if (file) void upload(file);
           }}
           className={cn(
-            "group relative flex w-full items-center justify-center overflow-hidden rounded-xl border transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-60",
+            "group relative flex w-full items-center justify-center overflow-hidden rounded-xl border transition-colors focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-ring focus-visible:outline-offset-2 disabled:pointer-events-none disabled:opacity-60",
             logo ? "h-16" : "aspect-video",
             valid
-              ? "border-border bg-card shadow-xs hover:border-primary/50"
+              ? "border-border bg-card hover:border-primary/50"
               : "border-dashed border-border/80 bg-muted/25 hover:border-primary/50 hover:bg-primary/[0.03]",
             dragging && "border-primary bg-primary/10 ring-2 ring-primary/20",
             logo && styles.mediaBackdrop,
@@ -133,8 +133,8 @@ export function CompactMediaPicker({
                   logo ? "object-contain p-2" : "object-cover",
                 )}
               />
-              <span className="pointer-events-none absolute inset-0 flex items-center justify-center bg-foreground/0 text-xs font-medium text-background opacity-0 transition-all group-hover:bg-foreground/45 group-hover:opacity-100">
-                <span className="inline-flex items-center gap-1.5 rounded-full bg-foreground/80 px-2.5 py-1 shadow-xs">
+              <span className="pointer-events-none absolute inset-0 flex items-center justify-center bg-foreground/0 text-xs font-medium text-background opacity-0 transition-[opacity,background-color] group-hover:bg-foreground/45 group-hover:opacity-100">
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-foreground/80 px-2.5 py-1">
                   <Images aria-hidden className="size-3" />
                   {t.siteSettings.chooseImage}
                 </span>

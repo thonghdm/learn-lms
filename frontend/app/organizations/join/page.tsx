@@ -13,7 +13,7 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button, ButtonLoading } from "@/components/ui/button";
 import { LoadingRegion, Skeleton } from "@/components/ui/skeleton";
 import { LoadingOverlay, PageLoading } from "@/components/ui/loading";
-import { FormAlert } from "@/components/admin/admin-ui";
+import { FormAlert } from "@/components/ui/form-alert";
 import { organizationRequest, panel } from "@/lib/organizations";
 
 export default function JoinOrganization() {
@@ -60,7 +60,7 @@ function InvitationForm() {
         className="container-page flex flex-1 items-start justify-center py-12 sm:py-20"
       >
         <div className={`${panel} w-full max-w-lg`}>
-          <span className="flex size-10 items-center justify-center rounded-lg bg-accent text-accent-foreground">
+          <span className="flex size-10 items-center justify-center rounded-lg bg-muted text-muted-foreground">
             <Building2 aria-hidden="true" className="size-5" />
           </span>
           <div className="space-y-2">

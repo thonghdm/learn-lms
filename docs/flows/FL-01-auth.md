@@ -49,7 +49,15 @@ sequenceDiagram
 
 Production yêu cầu JWT_SECRET và NEXTAUTH_SECRET riêng, tối thiểu 32 byte. Nest kiểm JWT_SECRET trước khi chạy migration. NextAuth kiểm NEXTAUTH_SECRET tại auth. Khi đăng ký trùng đồng thời, request đến sau nhận 409 như nhánh trùng phát hiện trước khi ghi. Client Axios legacy giữ export và ID dạng string. [B-002](../BUGS.md#b-002), [B-010](../BUGS.md#b-010), [B-020](../BUGS.md#b-020).
 
+## Phase 2.5 · Bố cục mobile và nhãn dùng chung
+
+Bố cục mobile từng ảnh hưởng cả desktop. Thử các bước dưới đây ở 767px. Tại 768px và 1280px, so sánh bố cục và thao tác với e6a2505. Trên cả hai phiên bản, kiểm tra [nhãn](../../DESIGN.md) đậm vừa, không bị cắt hoặc lẫn với mô tả. Từ 48rem giữ bố cục cũ.
+
+Trang đăng nhập dùng nhận diện của MainNav. Form đăng nhập và đăng ký căn trên ở màn hình hẹp, nhãn đậm hơn trên cả web và mobile. Kiểm tra sáu nhãn đăng ký sau khi tải phông chữ ở 320, 390, 767, 768 và 1280px. Mỗi nhãn có độ đậm 600, phần ghi chú tùy chọn nhẹ hơn, trang không tràn ngang.
+
 ## Checklist QA
+
+- [ ] Ở 320px mở bàn phím, nhập sai và cuộn đến trường báo lỗi, nút gửi và liên kết chuyển form.
 
 - [ ] Dùng mạng chậm rồi gửi đăng nhập, đăng ký hoặc đăng xuất hai lần. Mỗi thao tác chỉ gửi một yêu cầu trong lúc nút bị khóa. Đăng nhập và đăng ký giữ trạng thái đang xử lý đến khi chuyển trang. Khi có lỗi, nút mở lại và dữ liệu đã nhập vẫn còn.
 

@@ -55,18 +55,11 @@ export default function AdminLayout({
     }
   }, [checkingAccess, probeStatus, router, user]);
 
-  useEffect(() => {
-    document.body.classList.add("admin-console-theme");
-    return () => {
-      document.body.classList.remove("admin-console-theme");
-    };
-  }, []);
-
   if (checkingAccess) {
     return (
       <LoadingRegion
         label={t.common.loadingAdmin}
-        className="admin-console-theme flex-1 bg-background"
+        className="flex-1 bg-background"
       >
         <div className="border-b bg-background">
           <div className="container-page flex h-16 items-center justify-between">
@@ -107,7 +100,7 @@ export default function AdminLayout({
   );
 
   return (
-    <div className="admin-console-theme w-full flex-1 bg-background text-foreground">
+    <div className="w-full flex-1 bg-background text-foreground">
       <AdminTopHeader
         navItems={navItems}
         mobileMenuOpen={mobileMenuOpen}

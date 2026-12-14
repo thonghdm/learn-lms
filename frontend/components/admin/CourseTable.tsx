@@ -182,7 +182,7 @@ export function CourseTable({
                 <TableRow
                   key={course.id}
                   className={cn(
-                    "group border-0 transition-colors hover:bg-muted/40",
+                    "group interactive-row border-0",
                     isRowBusy && "opacity-65",
                   )}
                 >
@@ -192,7 +192,7 @@ export function CourseTable({
                         type="button"
                         title={course.title}
                         onClick={() => onView(course)}
-                        className="shrink-0 rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                        className="shrink-0 rounded-md focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-ring focus-visible:outline-offset-2"
                         aria-label={`${dict.actions.viewDetails}: ${course.title}`}
                       >
                         <CourseThumbnail
@@ -207,7 +207,7 @@ export function CourseTable({
                           type="button"
                           title={course.title}
                           onClick={() => onView(course)}
-                          className="block w-full text-left text-sm font-medium whitespace-normal text-foreground transition-colors hover:text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                          className="block w-full text-left text-sm font-medium whitespace-normal text-foreground transition-colors hover:text-primary hover:underline focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-ring focus-visible:outline-offset-2"
                         >
                           <span className="line-clamp-2 wrap-anywhere">
                             {course.title}

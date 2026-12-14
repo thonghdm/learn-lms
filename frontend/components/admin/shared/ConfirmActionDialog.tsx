@@ -38,7 +38,6 @@ export function ConfirmActionDialog({
       cancelLabel={cancelLabel}
       destructive={destructive}
       onConfirm={onConfirm}
-      className="admin-console-theme"
     />
   );
 }

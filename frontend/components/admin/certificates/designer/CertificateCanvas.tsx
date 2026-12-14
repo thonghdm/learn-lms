@@ -195,7 +195,7 @@ export function CertificateCanvas({
           ) : null}
           {selected && !selected.hidden && !editing ? (
             <div
-              className="pointer-events-none z-20 ring-[1.5px] ring-sky-500"
+              className="pointer-events-none z-20 ring-[1.5px] ring-primary"
               style={elementPosition(selected)}
             >
               {!selected.locked ? (
@@ -206,7 +206,7 @@ export function CertificateCanvas({
                       type="button"
                       data-canvas-control
                       aria-label={d.resizeHandle}
-                      className="pointer-events-auto absolute size-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-sky-500 bg-white shadow-xs transition-transform hover:scale-125 focus-visible:ring-2 focus-visible:ring-sky-500"
+                      className="pointer-events-auto absolute size-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-primary bg-background transition-transform hover:scale-125 focus-visible:ring-2 focus-visible:ring-ring"
                       style={{
                         left: corner.includes("e") ? "100%" : 0,
                         top: corner.includes("s") ? "100%" : 0,
@@ -223,7 +223,7 @@ export function CertificateCanvas({
                     type="button"
                     data-canvas-control
                     aria-label={d.rotateHandle}
-                    className="pointer-events-auto absolute left-1/2 flex size-5 -translate-x-1/2 items-center justify-center rounded-full border border-sky-500 bg-white text-sky-600 shadow-xs transition-transform hover:scale-110"
+                    className="pointer-events-auto absolute left-1/2 flex size-5 -translate-x-1/2 items-center justify-center rounded-full border border-primary bg-background text-primary transition-transform hover:scale-110"
                     style={{ top: selected.y < 5 ? "0.25rem" : "-1.75rem" }}
                     onPointerDown={(event) => start(event, selected, "rotate")}
                   >

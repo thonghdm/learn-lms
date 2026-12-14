@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type { WorkspaceNavItem } from "@/hooks/useWorkspaceNav";
+import { pillStyles } from "@/components/ui/pill-styles";
 import { cn } from "@/lib/utils";
 
 export function WorkspaceTabs({
@@ -18,7 +19,7 @@ export function WorkspaceTabs({
   return (
     <nav
       aria-label={label}
-      className="hidden items-center gap-1 rounded-lg bg-muted/70 p-0.5 md:flex"
+      className="hidden items-center gap-1 rounded-xl border border-border bg-card p-1 md:flex"
     >
       {items.map(({ path, name }) => {
         const active = pathname === path || pathname.startsWith(`${path}/`);
@@ -28,10 +29,8 @@ export function WorkspaceTabs({
             href={path}
             aria-current={active ? "page" : undefined}
             className={cn(
-              "rounded-md px-3 py-1.5 text-xs font-medium transition-colors",
-              active
-                ? "bg-card text-foreground shadow-xs"
-                : "text-muted-foreground hover:text-foreground",
+              "rounded-lg px-3 py-1.5 text-xs font-medium",
+              pillStyles(active),
             )}
           >
             {name}

@@ -5,6 +5,7 @@ import { ChevronLeft, ChevronRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { SelectField } from "@/components/ui/select-field";
 import { useLocale } from "@/lib/i18n/use-locale";
+import { cn } from "@/lib/utils";
 
 export interface PaginationBarProps {
   page: number;
@@ -15,7 +16,6 @@ export interface PaginationBarProps {
   pageSize?: number;
   itemCount?: number;
   pageSizeOptions?: number[];
-  pageSizeContentClassName?: string;
   onPageSizeChange?: (pageSize: number) => void;
   compact?: boolean;
   disabled?: boolean;
@@ -30,7 +30,6 @@ export function PaginationBar({
   pageSize,
   itemCount,
   pageSizeOptions = [8, 12, 24],
-  pageSizeContentClassName,
   onPageSizeChange,
   compact = false,
   disabled = false,
@@ -56,7 +55,6 @@ export function PaginationBar({
     [c, pageSizeOptions],
   );
 
-  // Compact mode (used inside Dashboard cards)
   if (compact || (total === undefined && !onPageSizeChange)) {
     if (totalPages <= 1) return null;
     return (
@@ -67,10 +65,10 @@ export function PaginationBar({
         <Button
           type="button"
           variant="outline"
-          size="sm"
           onClick={() => onPageChange(page - 1)}
           disabled={disabled || page <= 1}
           aria-label={d.common.previous}
+          className="[@media(pointer:coarse)]:min-w-11"
         >
           <ChevronLeft aria-hidden="true" />
           <span className="hidden sm:inline">{d.common.previous}</span>
@@ -81,10 +79,10 @@ export function PaginationBar({
         <Button
           type="button"
           variant="outline"
-          size="sm"
           onClick={() => onPageChange(page + 1)}
           disabled={disabled || page >= totalPages}
           aria-label={d.common.next}
+          className="[@media(pointer:coarse)]:min-w-11"
         >
           <span className="hidden sm:inline">{d.common.next}</span>
           <ChevronRight aria-hidden="true" />
@@ -93,7 +91,6 @@ export function PaginationBar({
     );
   }
 
-  // Full bar mode (used on full catalog & list pages)
   const resolvedTotal = total ?? 0;
   if (resolvedTotal === 0 && totalPages <= 1) return null;
 
@@ -105,15 +102,19 @@ export function PaginationBar({
   );
 
   return (
-    <div className="flex flex-col gap-3 border-t pt-4 sm:flex-row sm:items-center sm:justify-between">
-      <div className="flex flex-wrap items-center gap-2.5 text-xs text-muted-foreground">
+    <div
+      className={cn(
+        "flex-col gap-3 border-t pt-4 sm:flex sm:flex-row sm:items-center sm:justify-between",
+        totalPages > 1 ? "flex" : "hidden",
+      )}
+    >
+      <div className="hidden flex-wrap items-center gap-2.5 text-xs text-muted-foreground sm:flex">
         {onPageSizeChange ? (
           <>
             <span>{c.perPage}</span>
             <SelectField
               size="sm"
-              className="w-28"
-              contentClassName={pageSizeContentClassName}
+              className="w-32"
               value={String(resolvedSize)}
               onValueChange={(value) => onPageSizeChange(Number(value))}
               options={sizeSelectOptions}
@@ -130,41 +131,68 @@ export function PaginationBar({
       </div>
 
       {totalPages > 1 ? (
-        <nav className="flex items-center gap-1" aria-label={ariaLabel}>
-          <Button
-            type="button"
-            variant="outline"
-            size="icon-sm"
-            disabled={disabled || page <= 1}
-            onClick={() => onPageChange(page - 1)}
-            aria-label={d.common.previous}
-          >
-            <ChevronLeft aria-hidden="true" className="size-4" />
-          </Button>
-          {pageNumbers.map((num) => (
+        <nav className="w-full sm:w-auto" aria-label={ariaLabel}>
+          <div className="flex items-center justify-between gap-3 sm:hidden">
             <Button
-              key={num}
-              disabled={disabled}
               type="button"
-              size="icon-sm"
-              variant={num === page ? "default" : "outline"}
-              onClick={() => onPageChange(num)}
-              aria-current={num === page ? "page" : undefined}
-              className="tabular-nums"
+              variant="outline"
+              size="icon"
+              disabled={disabled || page <= 1}
+              onClick={() => onPageChange(page - 1)}
+              aria-label={d.common.previous}
             >
-              {num}
+              <ChevronLeft aria-hidden="true" className="size-4" />
             </Button>
-          ))}
-          <Button
-            type="button"
-            variant="outline"
-            size="icon-sm"
-            disabled={disabled || page >= totalPages}
-            onClick={() => onPageChange(page + 1)}
-            aria-label={d.common.next}
-          >
-            <ChevronRight aria-hidden="true" className="size-4" />
-          </Button>
+            <span className="text-sm tabular-nums text-muted-foreground">
+              {d.common.page(page, totalPages)}
+            </span>
+            <Button
+              type="button"
+              variant="outline"
+              size="icon"
+              disabled={disabled || page >= totalPages}
+              onClick={() => onPageChange(page + 1)}
+              aria-label={d.common.next}
+            >
+              <ChevronRight aria-hidden="true" className="size-4" />
+            </Button>
+          </div>
+          <div className="hidden items-center gap-1 sm:flex">
+            <Button
+              type="button"
+              variant="outline"
+              size="icon"
+              disabled={disabled || page <= 1}
+              onClick={() => onPageChange(page - 1)}
+              aria-label={d.common.previous}
+            >
+              <ChevronLeft aria-hidden="true" className="size-4" />
+            </Button>
+            {pageNumbers.map((num) => (
+              <Button
+                key={num}
+                disabled={disabled}
+                type="button"
+                size="icon"
+                variant={num === page ? "default" : "outline"}
+                onClick={() => onPageChange(num)}
+                aria-current={num === page ? "page" : undefined}
+                className="tabular-nums"
+              >
+                {num}
+              </Button>
+            ))}
+            <Button
+              type="button"
+              variant="outline"
+              size="icon"
+              disabled={disabled || page >= totalPages}
+              onClick={() => onPageChange(page + 1)}
+              aria-label={d.common.next}
+            >
+              <ChevronRight aria-hidden="true" className="size-4" />
+            </Button>
+          </div>
         </nav>
       ) : null}
     </div>

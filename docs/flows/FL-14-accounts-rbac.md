@@ -63,3 +63,10 @@ Xuất người dùng và lưu biểu mẫu có khóa đồng bộ. Nhập CSV v
 
 - [x] **PASS** · B-014 · Playwright mock probe 503 và retry 200.
 - [x] **PASS** · B-022/B-026 · Jest admin-org-rbac.e2e-spec.ts và org-unit-transfers.e2e-spec.ts.
+
+
+## Giao diện Phase 4B
+
+Chuyển `/admin/users`, `/admin/users/[id]`, `/admin/roles` và `/admin/roles/[id]` sang Brand v2 (`data-brand="v2"`), bỏ `admin-console-theme`, dọn literal màu ở `PermissionMatrix`, `AccountStats`, `EnterpriseUserTable` và `TransferAdminCard`.
+
+- [ ] Kiểm tra Light/Dark, ma trận phân quyền RBAC và thao tác tài khoản trên trình duyệt (chưa kiểm chứng).

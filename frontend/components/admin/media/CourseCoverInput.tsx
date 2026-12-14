@@ -116,7 +116,7 @@ export function CourseCoverInput({
                 type="button"
                 disabled={busy}
                 onClick={() => setPickerOpen(true)}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-foreground/80 px-3 py-1.5 text-xs font-medium text-background shadow-sm backdrop-blur-sm transition-colors hover:bg-foreground/95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
+                className="inline-flex items-center gap-1.5 rounded-lg bg-foreground/80 px-3 py-1.5 text-xs font-medium text-background shadow-sm backdrop-blur-sm transition-colors hover:bg-foreground/95 focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-ring focus-visible:outline-offset-2 disabled:opacity-50"
               >
                 <ImagePlus aria-hidden="true" className="size-3.5" />
                 {m.changeCover}
@@ -130,7 +130,7 @@ export function CourseCoverInput({
                   setFailedSrc(null);
                   onValueChange("");
                 }}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-destructive/90 px-3 py-1.5 text-xs font-medium text-destructive-foreground shadow-sm backdrop-blur-sm transition-colors hover:bg-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
+                className="inline-flex items-center gap-1.5 rounded-lg bg-destructive/90 px-3 py-1.5 text-xs font-medium text-destructive-foreground shadow-sm backdrop-blur-sm transition-colors hover:bg-destructive focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-ring focus-visible:outline-offset-2 disabled:opacity-50"
               >
                 <Trash2 aria-hidden="true" className="size-3.5" />
                 {m.removeCover}
@@ -154,11 +154,11 @@ export function CourseCoverInput({
               "flex aspect-video w-full flex-col items-center justify-center gap-3 rounded-xl border-2 border-dashed px-6 py-8 text-center transition-colors",
               dragging
                 ? "border-primary bg-primary/5"
-                : "border-border/80 bg-muted/25 hover:border-primary/40 hover:bg-muted/40",
+                : "border-border/80 bg-muted/25 hover:border-primary/40 hover:bg-surface-hover",
               busy && "opacity-60",
             )}
           >
-            <div className="flex size-12 items-center justify-center rounded-full bg-card text-primary shadow-xs ring-1 ring-border/70">
+            <div className="flex size-12 items-center justify-center rounded-full bg-card text-muted-foreground ring-1 ring-border/70">
               <ImagePlus aria-hidden="true" className="size-5" />
             </div>
             <p className="max-w-sm text-sm font-medium text-foreground">

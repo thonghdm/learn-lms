@@ -71,8 +71,8 @@ export function CourseSurveyTab({ courseId }: { courseId: string }) {
             </div>
             {data.attachedTemplate ? (
               <Badge
-                variant="outline"
-                className="gap-1.5 border-indigo-500/35 bg-indigo-500/12 px-3 py-1 text-xs font-semibold text-indigo-700 dark:text-indigo-300"
+                variant="info"
+                className="gap-1.5 px-3 py-1 text-xs font-semibold"
               >
                 <ClipboardList aria-hidden="true" className="size-3.5" />
                 <span>
@@ -81,8 +81,8 @@ export function CourseSurveyTab({ courseId }: { courseId: string }) {
               </Badge>
             ) : (
               <Badge
-                variant="outline"
-                className="border-border bg-muted/60 px-3 py-1 text-xs font-medium text-muted-foreground"
+                variant="secondary"
+                className="px-3 py-1 text-xs font-medium"
               >
                 {s.notAttachedBadge}
               </Badge>
@@ -98,14 +98,8 @@ export function CourseSurveyTab({ courseId }: { courseId: string }) {
             />
           ) : (
             <>
-              {/* KPI Cards */}
               <div className="grid gap-4 sm:grid-cols-3">
-                <div
-                  className={cn(
-                    panelClass,
-                    "border-indigo-500/25 bg-gradient-to-br from-indigo-500/[0.08] via-card to-card",
-                  )}
-                >
+                <div className={panelClass}>
                   <p className="text-sm font-medium text-muted-foreground">
                     {s.totalResponses}
                   </p>
@@ -114,12 +108,7 @@ export function CourseSurveyTab({ courseId }: { courseId: string }) {
                   </p>
                 </div>
 
-                <div
-                  className={cn(
-                    panelClass,
-                    "border-violet-500/25 bg-gradient-to-br from-violet-500/[0.07] via-card to-card",
-                  )}
-                >
+                <div className={panelClass}>
                   <p className="text-sm font-medium text-muted-foreground">
                     {s.anonymousResponses}
                   </p>
@@ -128,12 +117,7 @@ export function CourseSurveyTab({ courseId }: { courseId: string }) {
                   </p>
                 </div>
 
-                <div
-                  className={cn(
-                    panelClass,
-                    "border-emerald-500/25 bg-gradient-to-br from-emerald-500/[0.07] via-card to-card",
-                  )}
-                >
+                <div className={panelClass}>
                   <p className="text-sm font-medium text-muted-foreground">
                     {s.attachedTemplateLabel}
                   </p>
@@ -169,8 +153,8 @@ export function CourseSurveyTab({ courseId }: { courseId: string }) {
                           <div className="flex items-center gap-2">
                             {stat.averageScore !== null ? (
                               <Badge
-                                variant="outline"
-                                className="border-amber-500/35 bg-amber-500/12 text-xs font-bold tabular-nums text-amber-700 dark:text-amber-300"
+                                variant="warning"
+                                className="text-xs font-bold tabular-nums"
                               >
                                 {s.averageScoreLabel(
                                   stat.averageScore.toFixed(1),
@@ -179,8 +163,8 @@ export function CourseSurveyTab({ courseId }: { courseId: string }) {
                               </Badge>
                             ) : null}
                             <Badge
-                              variant="outline"
-                              className="border-indigo-500/30 bg-indigo-500/10 text-xs font-semibold tabular-nums text-indigo-700 dark:text-indigo-300"
+                              variant="info"
+                              className="text-xs font-semibold tabular-nums"
                             >
                               {s.answeredCountLabel(stat.answerCount)}
                             </Badge>
@@ -207,7 +191,7 @@ export function CourseSurveyTab({ courseId }: { courseId: string }) {
                                     </span>
                                     <div className="h-2 flex-1 overflow-hidden rounded-full bg-muted">
                                       <div
-                                        className="h-full rounded-full bg-indigo-500 transition-all"
+                                        className="h-full rounded-full bg-primary transition-[width]"
                                         style={{ width: `${pct}%` }}
                                       />
                                     </div>
@@ -251,7 +235,7 @@ export function CourseSurveyTab({ courseId }: { courseId: string }) {
                       return (
                         <article
                           key={item.id}
-                          className="space-y-3 rounded-xl border bg-card p-4 shadow-xs sm:p-5"
+                          className="space-y-3 rounded-xl border bg-card p-4 sm:p-5"
                         >
                           <div className="flex flex-wrap items-start justify-between gap-3">
                             <div className="flex items-center gap-3">
@@ -259,8 +243,8 @@ export function CourseSurveyTab({ courseId }: { courseId: string }) {
                                 className={cn(
                                   "flex size-9 shrink-0 items-center justify-center rounded-full border",
                                   isAnon
-                                    ? "border-violet-500/30 bg-violet-500/12 text-violet-600 dark:text-violet-300"
-                                    : "border-sky-500/30 bg-sky-500/12 text-sky-600 dark:text-sky-300",
+                                    ? "border-border bg-muted text-muted-foreground"
+                                    : "border-info/30 bg-info-soft text-info",
                                 )}
                               >
                                 {isAnon ? (
@@ -280,13 +264,8 @@ export function CourseSurveyTab({ courseId }: { courseId: string }) {
                                       : formatPersonName(item.respondent)}
                                   </p>
                                   <Badge
-                                    variant="outline"
-                                    className={cn(
-                                      "gap-1 px-2 py-0 text-[10px] font-semibold",
-                                      isAnon
-                                        ? "border-violet-500/35 bg-violet-500/12 text-violet-700 dark:text-violet-300"
-                                        : "border-sky-500/35 bg-sky-500/12 text-sky-700 dark:text-sky-300",
-                                    )}
+                                    variant={isAnon ? "secondary" : "info"}
+                                    className="gap-1 px-2 py-0 text-[11px] font-semibold"
                                   >
                                     {isAnon ? (
                                       <EyeOff

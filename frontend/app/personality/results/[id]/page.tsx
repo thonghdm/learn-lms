@@ -5,7 +5,7 @@ import { getLocalizedApiError } from "@/lib/api-error";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useSession } from "next-auth/react";
-import { ArrowLeft, Calendar, Info, Sparkles } from "lucide-react";
+import { ArrowLeft, Calendar, Info, ChartNoAxesColumn } from "lucide-react";
 import { MainNav } from "@/components/layout/main-nav";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -16,7 +16,6 @@ import { useLocale } from "@/lib/i18n/use-locale";
 import type { PersonalityHistoryItem } from "@/lib/personality";
 import {
   AXIS_VISUALS,
-  getTemperamentTheme,
   type PersonalityAxisKey,
 } from "@/lib/personality-theme";
 import { cn } from "@/lib/utils";
@@ -52,13 +51,12 @@ export default function PersonalityResultPage() {
     Boolean(data) &&
     !isUndetermined &&
     Boolean(data?.personalityType.includes("X"));
-  const theme = getTemperamentTheme(data?.personalityType);
 
   return (
     <div className="flex flex-1 flex-col bg-background">
       <MainNav />
 
-      <main className="mx-auto w-full max-w-3xl flex-1 space-y-6 px-4 py-8 sm:px-6">
+      <main id="main-content" className="mx-auto w-full max-w-3xl flex-1 space-y-6 px-4 py-4 sm:px-6 sm:py-8">
         <div>
           <Button
             asChild
@@ -75,8 +73,8 @@ export default function PersonalityResultPage() {
 
         {result.loading || status === "loading" ? (
           <LoadingRegion label={s.loading} className="space-y-4">
-            <Skeleton className="h-52 w-full rounded-3xl" />
-            <Skeleton className="h-80 w-full rounded-3xl" />
+            <Skeleton className="h-52 w-full rounded-xl" />
+            <Skeleton className="h-80 w-full rounded-xl" />
           </LoadingRegion>
         ) : result.error ? (
           <ErrorState
@@ -86,44 +84,25 @@ export default function PersonalityResultPage() {
             onRetry={result.reload}
           />
         ) : status === "unauthenticated" ? (
-          <div className="rounded-3xl border bg-card p-6 text-center shadow-xs">
+          <div className="rounded-xl border bg-card p-6 text-center">
             <Button asChild>
               <Link href="/auth/signin">{t.learningUi.signingIn}</Link>
             </Button>
           </div>
         ) : data ? (
           <>
-            {/* Signature Portrait Hero Card */}
-            <section
-              className={cn(
-                "relative overflow-hidden rounded-3xl border p-6 shadow-lg sm:p-10",
-                theme.surface,
-              )}
-            >
-              <div
-                aria-hidden="true"
-                className={cn(
-                  "pointer-events-none absolute -top-24 -right-24 size-72 rounded-full blur-3xl",
-                  theme.glow,
-                )}
-              />
-
+            <section className="rounded-xl border bg-card p-4 sm:p-8">
               <div className="relative space-y-6">
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <Badge
-                    variant="outline"
-                    className={cn(
-                      "px-3 py-1 text-xs font-semibold",
-                      theme.badge,
-                    )}
+                    variant="secondary"
                   >
-                    <Sparkles aria-hidden="true" className="size-3.5" />
                     <span>{s.title}</span>
                   </Badge>
 
                   <Badge
                     variant="outline"
-                    className="gap-1.5 bg-background/70 px-3 py-1 text-xs tabular-nums text-muted-foreground backdrop-blur-xs"
+                    className="gap-1.5 px-3 py-1 text-xs tabular-nums font-semibold text-foreground/85 md:bg-background/70 md:backdrop-blur-xs max-md:max-w-full max-md:whitespace-normal max-md:px-2"
                   >
                     <Calendar aria-hidden="true" className="size-3.5" />
                     <span>
@@ -152,14 +131,14 @@ export default function PersonalityResultPage() {
                           <div
                             key={dimension}
                             className={cn(
-                              "flex size-14 flex-col items-center justify-center rounded-2xl border shadow-xs backdrop-blur-xs sm:size-16",
+                              "flex size-12 flex-col items-center justify-center rounded-xl border backdrop-blur-xs sm:size-16",
                               AXIS_VISUALS[dimension].tile,
                             )}
                           >
                             <span className="font-mono text-2xl font-bold leading-none sm:text-3xl">
                               {letter}
                             </span>
-                            <span className="mt-1 font-mono text-[10px] font-semibold opacity-75">
+                            <span className="mt-1 font-mono text-[11px] font-semibold opacity-75">
                               {dimension}
                             </span>
                           </div>
@@ -169,7 +148,7 @@ export default function PersonalityResultPage() {
 
                     {detail ? (
                       <div className="space-y-1.5">
-                        <h1 className="text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
+                        <h1 className="text-xl font-semibold tracking-tight text-foreground sm:text-3xl">
                           {detail[0]}
                         </h1>
                         <p className="max-w-2xl text-base leading-relaxed text-muted-foreground sm:text-lg">
@@ -181,10 +160,10 @@ export default function PersonalityResultPage() {
                 )}
 
                 {hasPartialX ? (
-                  <div className="flex items-start gap-2.5 rounded-2xl border border-dashed bg-background/65 px-4 py-3 text-xs leading-relaxed text-muted-foreground backdrop-blur-xs">
+                  <div className="flex items-start gap-2.5 rounded-xl border border-dashed bg-background/65 px-4 py-3 text-xs leading-relaxed text-muted-foreground backdrop-blur-xs">
                     <Info
                       aria-hidden="true"
-                      className="mt-0.5 size-4 shrink-0 text-primary"
+                      className="mt-0.5 size-4 shrink-0 text-muted-foreground"
                     />
                     <span>{ui.partialTypeNote}</span>
                   </div>
@@ -193,7 +172,7 @@ export default function PersonalityResultPage() {
             </section>
 
             {/* 4-Dimension Spectrum Card */}
-            <section className="space-y-5 rounded-3xl border bg-card p-5 shadow-sm sm:p-8">
+            <section className="space-y-5 rounded-xl border bg-card p-5 sm:p-8">
               <h2 className="text-base font-semibold text-foreground sm:text-lg">
                 {ui.axisSectionTitle}
               </h2>
@@ -271,7 +250,7 @@ export default function PersonalityResultPage() {
                       >
                         <span
                           className={cn(
-                            "absolute inset-y-0 rounded-full transition-all",
+                            "absolute inset-y-0 rounded-full transition-colors",
                             visual.bar,
                           )}
                           style={{
@@ -282,7 +261,7 @@ export default function PersonalityResultPage() {
                         <span className="absolute inset-y-0 left-1/2 w-0.5 -translate-x-1/2 bg-foreground/40" />
                         <span
                           className={cn(
-                            "absolute top-1/2 size-4 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-background transition-all",
+                            "absolute top-1/2 size-4 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-background transition-colors",
                             visual.dot,
                           )}
                           style={{ left: `${offset}%` }}
@@ -300,7 +279,7 @@ export default function PersonalityResultPage() {
 
             {/* Note & Growth Cards */}
             <div className="grid gap-4 sm:grid-cols-2">
-              <div className="space-y-2.5 rounded-2xl border bg-card p-5 shadow-xs sm:p-6">
+              <div className="space-y-2.5 rounded-xl border bg-card p-5 sm:p-6">
                 <div className="flex items-center gap-2 text-sm font-semibold text-foreground">
                   <Info
                     aria-hidden="true"
@@ -313,11 +292,11 @@ export default function PersonalityResultPage() {
                 </p>
               </div>
 
-              <div className="space-y-2.5 rounded-2xl border border-primary/25 bg-gradient-to-br from-primary/10 via-card to-card p-5 shadow-xs sm:p-6">
+              <div className="space-y-2.5 rounded-xl border bg-card p-5 sm:p-6">
                 <div className="flex items-center gap-2 text-sm font-semibold text-foreground">
-                  <Sparkles
+                  <ChartNoAxesColumn
                     aria-hidden="true"
-                    className="size-4 shrink-0 text-primary"
+                    className="size-4 shrink-0 text-muted-foreground"
                   />
                   <span>{ui.growthTitle}</span>
                 </div>

@@ -81,3 +81,19 @@ Checklist hồi quy:
 - [ ] lỗi xác nhận giữ hộp thoại mở và chuyển sang khóa học khác xóa lỗi quiz trước đó.
 
 Tổng quan: [PROJECT_OVERVIEW.md](../PROJECT_OVERVIEW.md#trạng-thái-tải-và-lỗi-dùng-chung-ở-frontend).
+
+## Giao diện Phase 3
+
+Trong mục đào tạo, thẻ khóa học từng chỉ đổi viền và nền. Kiểm tra bóng và độ nhấc 2px trước và sau khi chọn. Khi giảm chuyển động, giữ bóng và bỏ độ nhấc. Chạm thẻ ở 390px phải mở chi tiết mà không cần hover. Khi tải danh sách tổ chức gặp lỗi mạng, khôi phục kết nối rồi chọn thử lại. Danh sách phải xuất hiện và lỗi biến mất. Kiểm tra nút nhận lời mời có mã và nút in chứng chỉ đổi nền khi rê chuột.
+
+Trước đây thẻ mở tổ chức chỉ đổi viền và tab chưa chọn thiếu nền hover. Rê chuột vào thẻ, tab và hàng thành viên. Thẻ đổi viền và bóng, chỉ nhấc 2px khi cho phép chuyển động. Tab và hàng đổi nền tại chỗ. Khi rời chuột, trạng thái chọn vẫn còn.
+
+Danh sách, trang tham gia, không gian làm việc và chứng chỉ tổ chức dùng bảng màu v2, `PillTabsList`/`PillTabsTrigger`, `useLocale()` đầy đủ 3 ngôn ngữ (`vi`/`zh-TW`/`en`), chip hạn `CalendarClock`, KPI phẳng tách khỏi khung báo cáo và chỉ gắn `.interactive-card` cho thẻ bấm được ([FE Sync Checklist](../../DESIGN.md#19-fe-sync-checklist-bắt-buộc-chuẩn-đối-chiếu-từ-dashboard--courses)). Khi thu cửa sổ xuống 320px, nhãn ẩn của tab và bảng thành viên từng làm cả trang cuộn ngang. Giới hạn nhãn trong vùng cuộn tương ứng. Kiểm tra chuyển tab bằng bàn phím, cuộn riêng bảng thành viên và báo cáo, mở liên kết thiếu mã mời và in chứng chỉ.
+
+## Hồi quy tương tác dùng chung
+
+Từ danh sách tổ chức của người đã đăng nhập, kiểm tra InteractiveCard chứa một liên kết đến đúng workspace. Rê chuột để kiểm tra viền, bóng và mũi tên như danh mục. Dùng Tab và Enter để mở, bật giảm chuyển động để kiểm tra thẻ đứng yên. Xem [checklist FE](../FE_CHECKLIST.md) và [tổng quan](../PROJECT_OVERVIEW.md).
+
+### Chân thẻ dạng lưới
+
+Mở /organizations. Kiểm tra nhãn mở workspace. Cả thẻ vẫn là một liên kết, không lồng thêm liên kết. Trước đây chân thẻ thư viện và tổ chức có thêm icon đầu và thiếu gạch chân so với danh mục. Kiểm tra [CardFooterAction](../FE_CHECKLIST.md) canh phải, chỉ có mũi tên cuối, gạch chân khi hover và bỏ gạch chân khi rời chuột. Khi giảm chuyển động, mũi tên đứng yên.

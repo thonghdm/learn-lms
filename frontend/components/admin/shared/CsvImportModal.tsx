@@ -63,7 +63,7 @@ export function CsvImportModal({
         closeLabel={c.close}
         onEscapeKeyDown={event => { if (busy) event.preventDefault(); }}
         onPointerDownOutside={event => { if (busy) event.preventDefault(); }}
-        className='admin-console-theme max-h-[90dvh] overflow-hidden sm:max-w-2xl'
+        className='max-h-[90dvh] overflow-hidden sm:max-w-2xl'
       >
         <LoadingOverlay
           open={busy}
@@ -85,7 +85,7 @@ export function CsvImportModal({
           <DialogDescription>{c.importHint}</DialogDescription>
         </DialogHeader>
         <div className='min-h-0 flex-1 space-y-4 overflow-y-auto'>
-          <p className='rounded-lg border border-sky-100 bg-sky-50 p-3 text-sm text-sky-800'>
+          <p className='rounded-lg border border-info/30 bg-info-soft p-3 text-sm text-info'>
             {hint}
           </p>
           <div className='space-y-2'>

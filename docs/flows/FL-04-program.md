@@ -55,7 +55,15 @@ Khóa học của tôi giữ danh sách khi tìm kiếm, lọc và phân trang. 
 
 Danh sách chương trình giữ dữ liệu khi lọc, đổi trang hoặc tải lại và khóa phân trang trong lúc tải. Khi thao tác ghim hoặc nhân bản trên cùng một chương trình đang chạy, hàng tương ứng khóa thao tác trùng và hiển thị trạng thái đang xử lý. [Trạng thái tải và lỗi dùng chung ở frontend](../PROJECT_OVERVIEW.md#trạng-thái-tải-và-lỗi-dùng-chung-ở-frontend).
 
+## Phase 2.5 · Bố cục mobile và nhãn dùng chung
+
+Bố cục mobile từng ảnh hưởng cả desktop. Thử các bước dưới đây ở 767px. Tại 768px và 1280px, so sánh bố cục và thao tác với e6a2505. Trên cả hai phiên bản, kiểm tra [nhãn](../../DESIGN.md) đậm vừa, không bị cắt hoặc lẫn với mô tả. Từ 48rem giữ bố cục cũ.
+
+Ở /dashboard/courses, Khóa học đứng trước Lộ trình. Chọn loại bằng hai mục gạch chân, dùng Bộ lọc để đổi trạng thái và cách xem trên mobile. Trong /programs/[id], hàng mở được dẫn tới bài tiếp theo hoặc chi tiết khóa, hàng khóa giữ điều kiện mở.
+
 ## Checklist QA
+
+- [ ] Thử cả hai loại, đổi bộ lọc rồi hủy, kiểm tra danh sách và lưới. Với lộ trình nhiều giai đoạn, hàng khóa không có liên kết học.
 
 - [ ] **B10** — Mở `MyCoursesView` hoặc `ProgramDetailView` trên mạng chậm; với `MyCoursesView` đổi bộ lọc/từ khóa/trang hoặc rời màn hình, còn với `ProgramDetailView` đổi lộ trình, đổi trạng thái phiên hoặc rời màn hình. Trước đây lần đọc được khởi động qua timer 0 ms. Giờ vòng đời đọc khởi động trực tiếp và dọn yêu cầu đang chạy qua AbortSignal. Kiểm tra trong Network rằng yêu cầu cũ bị hủy và phản hồi trễ không cập nhật màn hình mới.
 
@@ -76,3 +84,7 @@ Danh sách chương trình giữ dữ liệu khi lọc, đổi trang hoặc tả
 - [x] **PASS** · B-011 · Jest admin-courses.e2e-spec.ts bốn POST cùng chương trình, một PENDING.
 
 - [x] **PASS** · B-005 · Jest admin-courses.e2e-spec.ts kiểm lộ trình trộn chính sách, giữ tiến độ và yêu cầu riêng. Playwright mock kiểm thông báo hạn chế và đăng ký khóa PUBLIC mới sau duyệt.
+
+### Chân thẻ dạng lưới
+
+Chọn lưới lộ trình trong /dashboard/courses và kiểm tra liên kết xem lộ trình. Trước đây chân thẻ thư viện và tổ chức có thêm icon đầu và thiếu gạch chân so với danh mục. Kiểm tra [CardFooterAction](../FE_CHECKLIST.md) canh phải, chỉ có mũi tên cuối, gạch chân khi hover và bỏ gạch chân khi rời chuột. Khi giảm chuyển động, mũi tên đứng yên.

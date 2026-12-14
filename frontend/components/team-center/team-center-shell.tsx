@@ -2,7 +2,8 @@
 
 import { useState, type ReactNode } from "react";
 import { useSearchParams } from "next/navigation";
-import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
+import { Tabs, TabsContent } from "@/components/ui/tabs";
+import { TeamTabsList } from "./team-shared";
 import { Badge } from "@/components/ui/badge";
 import { useLocale } from "@/lib/i18n/use-locale";
 import type { TeamScopeSummary } from "@/types/team-center";
@@ -39,7 +40,14 @@ export function TeamCenterShell({
     },
     {
       id: "certificates",
-      label: d.certificates,
+      label: (
+        <>
+          {d.certificates}
+          {pendingCount > 0 && (
+            <Badge variant="secondary">{pendingCount}</Badge>
+          )}
+        </>
+      ),
       content: certificates,
       allowed: scope.hasCertificatesAccess,
     },
@@ -48,6 +56,11 @@ export function TeamCenterShell({
     return <main className="container-page py-5 sm:py-6">{attendance}</main>;
   }
 
+  const value =
+    scope.hasAttendanceAccess &&
+    (params.has("attendanceCourse") || params.get("tab") === "attendance")
+      ? "attendance"
+      : (selectedTab ?? tabs[0]?.id ?? "");
   return (
     <main className="container-page space-y-6 py-8">
       <header className="space-y-2">
@@ -57,12 +70,7 @@ export function TeamCenterShell({
         </p>
       </header>
       <Tabs
-        value={
-          scope.hasAttendanceAccess &&
-          (params.has("attendanceCourse") || params.get("tab") === "attendance")
-            ? "attendance"
-            : (selectedTab ?? tabs[0]?.id ?? "")
-        }
+        value={value}
         onValueChange={(tab) => {
           setSelectedTab(tab);
           if (
@@ -78,19 +86,7 @@ export function TeamCenterShell({
         }}
         className="gap-6"
       >
-        <TabsList
-          className="h-auto w-full flex-wrap justify-start sm:w-fit"
-          aria-label={d.title}
-        >
-          {tabs.map((tab) => (
-            <TabsTrigger key={tab.id} value={tab.id} className="min-h-10">
-              {tab.label}
-              {tab.id === "certificates" && pendingCount > 0 ? (
-                <Badge variant="secondary">{pendingCount}</Badge>
-              ) : null}
-            </TabsTrigger>
-          ))}
-        </TabsList>
+        <TeamTabsList label={d.title} tabs={tabs} value={value} />
         {tabs.map((tab) => (
           <TabsContent key={tab.id} value={tab.id}>
             {tab.content}

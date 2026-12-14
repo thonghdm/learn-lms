@@ -110,7 +110,7 @@ export function TeamCertificateDialog({
         onPointerDownOutside={(event) => {
           if (busy) event.preventDefault();
         }}
-        className="max-h-[95dvh] overflow-y-auto sm:max-w-5xl"
+        className="viewport-dialog min-w-0 p-4 sm:p-6 sm:max-w-5xl"
       >
         <DialogHeader>
           <DialogTitle>{item.canReview ? d.review : d.preview}</DialogTitle>
@@ -120,7 +120,9 @@ export function TeamCertificateDialog({
           {resource.data && values ? (
             <div className="space-y-4">
               {resource.data.approvalStatus === "PENDING" ? (
-                <Badge variant="warning">{d.pending}</Badge>
+                <Badge dot variant="warning">
+                  {d.pending}
+                </Badge>
               ) : null}
               {!resource.data.template ? (
                 <p className="text-sm text-muted-foreground">{d.noTemplate}</p>

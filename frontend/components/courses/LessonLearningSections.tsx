@@ -17,7 +17,6 @@ import { useSafeMutation } from "@/hooks/useAsyncLifecycle";
 import type { CourseHomeworkResponse } from "@/types/course-homework";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
 import { ZoomableImage } from "@/components/ui/image-lightbox";
 import { CourseHomeworkPanel } from "@/components/courses/CourseHomeworkPanel";
 import {
@@ -57,12 +56,12 @@ export function PrimaryAssetViewer({
 
   if (asset.mimeType === "application/pdf") {
     return (
-      <div className="relative mb-6 overflow-hidden rounded-2xl border bg-card shadow-xs">
+      <div className="relative mb-6 overflow-hidden rounded-xl border bg-card">
         <div className="flex flex-wrap items-center justify-between gap-2 border-b bg-muted/30 px-4 py-2.5">
           <span className="flex min-w-0 items-center gap-2 text-xs font-medium text-foreground">
             <FileText
               aria-hidden="true"
-              className="size-4 shrink-0 text-primary"
+              className="size-4 shrink-0 text-muted-foreground"
             />
             <span className="truncate">{asset.originalName}</span>
             <span className="text-muted-foreground tabular-nums">
@@ -70,13 +69,13 @@ export function PrimaryAssetViewer({
             </span>
           </span>
           <div className="flex items-center gap-1.5">
-            <Button asChild size="sm" variant="outline" className="h-7 text-xs">
+            <Button asChild size="sm" variant="outline" className="text-xs">
               <a href={resolvedUrl} target="_blank" rel="noopener noreferrer">
                 <ExternalLink aria-hidden="true" className="size-3.5" />
                 {d.openFile}
               </a>
             </Button>
-            <Button asChild size="sm" variant="ghost" className="h-7 text-xs">
+            <Button asChild size="sm" variant="ghost" className="text-xs">
               <a href={resolvedUrl} download={asset.originalName}>
                 <Download aria-hidden="true" className="size-3.5" />
                 {d.downloadFile}
@@ -98,7 +97,7 @@ export function PrimaryAssetViewer({
 
   if (asset.mimeType.startsWith("image/")) {
     return (
-      <div className="relative mb-6 overflow-hidden rounded-2xl border bg-card p-3 shadow-xs">
+      <div className="relative mb-6 overflow-hidden rounded-xl border bg-card p-3">
         <ZoomableImage
           src={resolvedUrl}
           alt={asset.originalName || title}
@@ -111,9 +110,9 @@ export function PrimaryAssetViewer({
 
   if (asset.mimeType.startsWith("audio/")) {
     return (
-      <div className="mb-6 flex flex-col gap-3 rounded-2xl border bg-card p-5 shadow-xs">
+      <div className="mb-6 flex flex-col gap-3 rounded-xl border bg-card p-5">
         <div className="flex items-center gap-2.5 text-sm font-semibold text-foreground">
-          <span className="flex size-9 items-center justify-center rounded-xl bg-accent text-primary">
+          <span className="flex size-9 items-center justify-center rounded-xl bg-muted text-muted-foreground">
             <FileAudio aria-hidden="true" className="size-4" />
           </span>
           <span className="truncate">{asset.originalName}</span>
@@ -131,9 +130,9 @@ export function PrimaryAssetViewer({
   }
 
   return (
-    <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-2xl border bg-card p-4 shadow-xs">
+    <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-card p-4">
       <div className="flex min-w-0 items-center gap-3">
-        <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-accent text-primary">
+        <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-muted text-muted-foreground">
           <FileText aria-hidden="true" className="size-5" />
         </span>
         <div className="min-w-0">
@@ -165,9 +164,9 @@ export function LessonAttachmentsSection({
   if (!attachments.length) return null;
 
   return (
-    <section className="rounded-2xl border bg-card p-5 shadow-xs">
+    <section className="rounded-xl border bg-card p-5">
       <div className="mb-3 flex items-center gap-2">
-        <span className="flex size-7 items-center justify-center rounded-lg bg-accent text-primary">
+        <span className="flex size-7 items-center justify-center rounded-lg bg-muted text-muted-foreground">
           <Paperclip aria-hidden="true" className="size-4" />
         </span>
         <h2 className="text-base font-semibold text-foreground">
@@ -187,12 +186,12 @@ export function LessonAttachmentsSection({
           return (
             <div
               key={file.id}
-              className="flex items-center justify-between gap-3 rounded-xl border bg-muted/25 px-3.5 py-2.5"
+              className="interactive-row flex items-center justify-between gap-3 rounded-xl border bg-muted/25 px-3.5 py-2.5"
             >
               <div className="flex min-w-0 items-center gap-2.5">
                 <FileText
                   aria-hidden="true"
-                  className="size-4 shrink-0 text-primary"
+                  className="size-4 shrink-0 text-muted-foreground"
                 />
                 <div className="min-w-0">
                   <p className="truncate text-sm font-medium text-foreground">
@@ -207,7 +206,7 @@ export function LessonAttachmentsSection({
                 asChild
                 size="sm"
                 variant="outline"
-                className="h-8 shrink-0 text-xs"
+                className="shrink-0 text-xs"
               >
                 <a href={href} download={file.originalName}>
                   <Download aria-hidden="true" className="size-3.5" />
@@ -232,9 +231,9 @@ export function LessonGlossarySection({
   if (!items.length) return null;
 
   return (
-    <section className="rounded-2xl border bg-card p-5 shadow-xs">
+    <section className="rounded-xl border bg-card p-5">
       <div className="mb-3 flex items-center gap-2">
-        <span className="flex size-7 items-center justify-center rounded-lg bg-accent text-primary">
+        <span className="flex size-7 items-center justify-center rounded-lg bg-muted text-muted-foreground">
           <BookMarked aria-hidden="true" className="size-4" />
         </span>
         <h2 className="text-base font-semibold text-foreground">
@@ -278,9 +277,9 @@ export function ChapterAssessmentsSection({
   if (!links.length) return null;
 
   return (
-    <section className="rounded-2xl border bg-card p-5 shadow-xs">
+    <section className="rounded-xl border bg-card p-5">
       <div className="mb-3 flex items-center gap-2">
-        <span className="flex size-7 items-center justify-center rounded-lg bg-accent text-primary">
+        <span className="flex size-7 items-center justify-center rounded-lg bg-muted text-muted-foreground">
           <ClipboardCheck aria-hidden="true" className="size-4" />
         </span>
         <h2 className="text-base font-semibold text-foreground">
@@ -288,64 +287,62 @@ export function ChapterAssessmentsSection({
         </h2>
       </div>
 
-      <div className="space-y-2.5">
+      <div className="divide-y rounded-xl border bg-background/40">
         {links.map((link) => {
           const item = link.assessment;
           const isPassed = Boolean(passedAssessmentIds?.has(item.id));
           return (
-            <Card
+            <div
               key={link.id}
-              className={`rounded-xl border-l-[3px] shadow-none ${
-                isPassed ? "border-l-success" : "border-l-primary"
-              }`}
+              className="interactive-row flex flex-col gap-3 px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between"
             >
-              <CardContent className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
-                <div className="min-w-0 space-y-1">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <h3 className="truncate text-sm font-semibold text-foreground">
-                      {item.title}
-                    </h3>
-                    {link.requiredForCompletion ? (
-                      <Badge
-                        variant="info"
-                        className="h-5 px-2 text-[10px] font-semibold"
-                      >
-                        {d.condRequired}
-                      </Badge>
-                    ) : null}
-                    {isPassed ? (
-                      <Badge
-                        variant="success"
-                        className="h-5 px-2 text-[10px] font-semibold"
-                      >
-                        {d.assessmentPassedBadge}
-                      </Badge>
-                    ) : null}
-                  </div>
-                  <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-                    <span>{a.questionsCount(item._count.questions)}</span>
-                    {item.timeLimitMinutes ? (
-                      <span>· {a.timeLimit(item.timeLimitMinutes)}</span>
-                    ) : null}
-                    {item.graded ? (
-                      <span>· {a.passScore(item.passScore, item.totalPoints)}</span>
-                    ) : null}
-                  </div>
+              <div className="min-w-0 space-y-1">
+                <div className="flex flex-wrap items-center gap-2">
+                  <h3 className="truncate text-sm font-semibold text-foreground">
+                    {item.title}
+                  </h3>
+                  {link.requiredForCompletion ? (
+                    <Badge
+                      dot
+                      variant="info"
+                      className="h-5 px-2 text-[11px] font-semibold"
+                    >
+                      {d.condRequired}
+                    </Badge>
+                  ) : null}
+                  {isPassed ? (
+                    <Badge
+                      dot
+                      variant="success"
+                      className="h-5 px-2 text-[11px] font-semibold"
+                    >
+                      {d.assessmentPassedBadge}
+                    </Badge>
+                  ) : null}
                 </div>
+                <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+                  <span>{a.questionsCount(item._count.questions)}</span>
+                  {item.timeLimitMinutes ? (
+                    <span>· {a.timeLimit(item.timeLimitMinutes)}</span>
+                  ) : null}
+                  {item.graded ? (
+                    <span>· {a.passScore(item.passScore, item.totalPoints)}</span>
+                  ) : null}
+                </div>
+              </div>
 
-                <Button
-                  asChild
-                  size="sm"
-                  variant={isPassed ? "outline" : "default"}
-                  className="shrink-0 rounded-lg font-semibold"
-                >
-                  <Link href={`/dashboard/assessments/${item.id}`}>
-                    <span>{d.takeAssessment}</span>
-                    <ArrowUpRight aria-hidden="true" className="size-3.5" />
-                  </Link>
-                </Button>
-              </CardContent>
-            </Card>
+              <Button
+                asChild
+                size="sm"
+                variant={isPassed ? "outline" : "default"}
+                className="shrink-0 rounded-lg font-semibold"
+              >
+                <Link href={`/dashboard/assessments/${item.id}`}>
+                  <span>{d.takeAssessment}</span>
+                  <ArrowUpRight aria-hidden="true" className="size-3.5" />
+                </Link>
+              </Button>
+            </div>
           );
         })}
       </div>
@@ -381,9 +378,9 @@ export function ChapterHomeworkSection({
   }
 
   return (
-    <section className="space-y-3 rounded-2xl border bg-card p-5 shadow-xs">
+    <section className="space-y-3 rounded-xl border bg-card p-5">
       <div className="flex items-center gap-2">
-        <span className="flex size-7 items-center justify-center rounded-lg bg-accent text-primary">
+        <span className="flex size-7 items-center justify-center rounded-lg bg-muted text-muted-foreground">
           <FilePenLine aria-hidden="true" className="size-4" />
         </span>
         <h2 className="text-base font-semibold text-foreground">

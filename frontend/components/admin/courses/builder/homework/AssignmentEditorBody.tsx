@@ -54,12 +54,7 @@ export function AssignmentEditorBody(
           <div className="flex flex-wrap items-center gap-2">
             <h2 className="truncate text-base font-semibold">{headingTitle}</h2>
             <Badge
-              variant="outline"
-              className={
-                selectedLesson
-                  ? "border-indigo-500/30 bg-indigo-500/10 text-indigo-700 dark:text-indigo-300"
-                  : "border-sky-500/30 bg-sky-500/10 text-sky-700 dark:text-sky-300"
-              }
+              variant={selectedLesson ? "secondary" : "info"}
             >
               {selectedSession
                 ? o.sessionHeading(

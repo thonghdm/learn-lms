@@ -1,0 +1,313 @@
+"use client";
+
+import { ActionArrow, InteractiveCard } from "@/components/ui/interactive";
+import { useState } from "react";
+import Link from "next/link";
+import {
+  AlertTriangle,
+  BookOpen,
+  Briefcase,
+  Building2,
+  CheckCircle2,
+  Clock3,
+  Target,
+} from "lucide-react";
+import { resolveMultiLang } from "@/components/admin/shared/MultiLangInput";
+import { Badge } from "@/components/ui/badge";
+import { KpiCard } from "@/components/ui/kpi-card";
+import { DeadlineChip } from "@/components/ui/deadline-chip";
+import { CardContent } from "@/components/ui/card";
+import { ErrorState } from "@/components/ui/error-state";
+import { Progress } from "@/components/ui/progress";
+import { LoadingRegion, Skeleton } from "@/components/ui/skeleton";
+import { usePolling } from "@/hooks/usePolling";
+import { useLocale } from "@/lib/i18n/use-locale";
+import { cn } from "@/lib/utils";
+import { LearningCenterShell } from "../LearningCenterShell";
+import { MandatoryCoursesCard } from "./MandatoryCoursesCard";
+import { CourseHistoryCard } from "./CourseHistoryCard";
+import { SkillDistributionCard } from "./SkillDistributionCard";
+import { LearnerAssessmentsCard } from "./LearnerAssessmentsCard";
+import { PendingHomeworkCard } from "./PendingHomeworkCard";
+import { useLearnerDashboard } from "./useLearnerDashboard";
+
+function LiveGreetingClock() {
+  const { t, intlTag } = useLocale();
+  const [now, setNow] = useState<Date>(() => new Date());
+  usePolling(() => setNow(new Date()), 60_000, { refetchOnFocus: true });
+
+  const date = new Intl.DateTimeFormat(intlTag, { dateStyle: "full" }).format(
+    now,
+  );
+  const time = new Intl.DateTimeFormat(intlTag, { timeStyle: "short" }).format(
+    now,
+  );
+  return (
+    <>
+      <span aria-hidden="true">·</span>
+      <span suppressHydrationWarning>
+        {t.learningCenter.dateTime(date, time)}
+      </span>
+    </>
+  );
+}
+
+export function LearnerDashboardView() {
+  const { session, dashboard, loading, error, reload } = useLearnerDashboard();
+  const { t, locale, intlTag } = useLocale();
+  const d = t.learningCenter;
+  if (loading) {
+    return (
+      <LearningCenterShell unreadNotifications={0}>
+        <DashboardSkeleton />
+      </LearningCenterShell>
+    );
+  }
+
+  if (error || !dashboard) {
+    return (
+      <LearningCenterShell unreadNotifications={0}>
+        <main className="container-page flex-1 py-10">
+          <ErrorState
+            title={d.title}
+            message={d.common.loadError}
+            onRetry={reload}
+            retryLabel={d.common.retry}
+          />
+        </main>
+      </LearningCenterShell>
+    );
+  }
+
+  const learnerName =
+    [dashboard.learner.firstName, dashboard.learner.lastName]
+      .filter(Boolean)
+      .join(" ") ||
+    session?.user?.name ||
+    dashboard.learner.username;
+
+  const orgUnitName = dashboard.learner.orgUnitNameI18n
+    ? resolveMultiLang(dashboard.learner.orgUnitNameI18n, locale)
+    : null;
+  const roleNames = dashboard.learner.roleNamesI18n
+    .map((role) => resolveMultiLang(role, locale))
+    .filter(Boolean);
+
+  const focusType = dashboard.todayFocus.type;
+  const focusLabel =
+    focusType === "OVERDUE"
+      ? d.focus.overdue
+      : focusType === "DUE_SOON"
+        ? d.focus.dueSoon
+        : focusType === "RETURNED_HOMEWORK"
+          ? d.focus.returnedHomework
+          : focusType === "IN_PROGRESS"
+            ? d.focus.inProgress
+            : d.focus.allClear;
+
+  const focusBannerClass =
+    focusType === "OVERDUE"
+      ? "border-destructive/55 bg-card"
+      : focusType === "DUE_SOON" || focusType === "RETURNED_HOMEWORK"
+        ? "border-warning/55 bg-card"
+        : "border-border bg-card";
+
+  const focusDueTone =
+    focusType === "OVERDUE"
+      ? "overdue"
+      : focusType === "DUE_SOON" || focusType === "RETURNED_HOMEWORK"
+        ? "warning"
+        : "neutral";
+
+  return (
+    <LearningCenterShell unreadNotifications={dashboard.unreadNotifications}>
+      <main id="main-content" className="flex-1">
+        <div className="container-page space-y-4 py-4">
+          <header className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
+            <div className="space-y-1">
+              <div className="hidden flex-wrap items-center gap-2 text-xs font-medium sm:flex text-muted-foreground">
+                <span>{d.eyebrow}</span>
+                <LiveGreetingClock />
+              </div>
+              <h1 className="text-2xl font-semibold tracking-tight text-foreground sm:text-3xl">
+                <span className="sm:hidden">{d.nav.dashboard}</span>
+                <span className="hidden sm:inline">
+                  {d.greeting(learnerName)}
+                </span>
+              </h1>
+            </div>
+
+            {orgUnitName || roleNames.length > 0 ? (
+              <div className="hidden flex-wrap items-center gap-1.5 text-xs sm:flex sm:gap-2">
+                {orgUnitName ? (
+                  <span className="inline-flex items-center gap-1.5 rounded-lg border bg-card px-2 py-1 font-medium text-foreground sm:px-2.5 sm:py-1.5">
+                    <Building2
+                      aria-hidden="true"
+                      className="size-3.5 text-muted-foreground"
+                    />
+                    <span>{orgUnitName}</span>
+                  </span>
+                ) : null}
+                {roleNames.slice(0, 2).map((role) => (
+                  <span
+                    key={role}
+                    className="inline-flex items-center gap-1.5 rounded-lg border bg-card px-2 py-1 font-medium text-muted-foreground sm:px-2.5 sm:py-1.5"
+                  >
+                    <Briefcase
+                      aria-hidden="true"
+                      className="size-3.5 text-muted-foreground"
+                    />
+                    <span>{role}</span>
+                  </span>
+                ))}
+              </div>
+            ) : null}
+          </header>
+
+          <section
+            aria-label={d.title}
+            className="grid grid-cols-2 gap-px overflow-hidden rounded-xl bg-border sm:bg-transparent sm:grid-cols-4 sm:gap-3"
+          >
+            <KpiCard
+              compact
+              icon={Clock3}
+              label={d.kpis.studyHours}
+              value={dashboard.kpis.totalStudyHours.toLocaleString(intlTag)}
+              suffix={d.kpis.hoursUnit}
+            />
+            <KpiCard
+              compact
+              icon={Target}
+              label={d.kpis.mandatory}
+              value={`${dashboard.kpis.mandatoryCompleted}/${dashboard.kpis.mandatoryTotal}`}
+            />
+            <KpiCard
+              compact
+              icon={CheckCircle2}
+              label={d.kpis.completed}
+              value={dashboard.kpis.completedTotal}
+              hint={`${dashboard.kpis.enrolledTotal} ${d.kpis.enrolled.toLowerCase()}`}
+            />
+            <KpiCard
+              compact
+              icon={
+                dashboard.kpis.mandatoryOverdue > 0 ? AlertTriangle : BookOpen
+              }
+              tone={
+                dashboard.kpis.mandatoryOverdue > 0 ? "destructive" : "neutral"
+              }
+              label={d.kpis.overdue}
+              value={dashboard.kpis.mandatoryOverdue}
+            />
+          </section>
+
+          <div className="flex flex-col gap-4">
+            <InteractiveCard
+              className={cn(
+                "overflow-hidden",
+                focusBannerClass,
+              )}
+            >
+              <CardContent className="flex items-center gap-3 p-4 sm:justify-between sm:gap-4 sm:p-5">
+                <div className="min-w-0 flex-1 space-y-2">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="text-xs font-semibold text-foreground">
+                      {d.focus.label}
+                    </span>
+                    <Badge
+                      dot
+                      variant={
+                        focusType === "OVERDUE"
+                          ? "destructive"
+                          : focusType === "ALL_CLEAR"
+                            ? "success"
+                            : focusType === "IN_PROGRESS"
+                              ? "secondary"
+                              : "warning"
+                      }
+                    >
+                      {focusLabel}
+                    </Badge>
+                    {dashboard.todayFocus.dueAt ? (
+                      <DeadlineChip tone={focusDueTone}>
+                        {new Intl.DateTimeFormat(intlTag, {
+                          dateStyle: "medium",
+                        }).format(new Date(dashboard.todayFocus.dueAt))}
+                      </DeadlineChip>
+                    ) : null}
+                  </div>
+                  <p className="line-clamp-2 text-base font-semibold text-foreground sm:truncate sm:text-lg">
+                    {focusType === "ALL_CLEAR"
+                      ? d.focus.allClear
+                      : dashboard.todayFocus.title}
+                  </p>
+                  {dashboard.todayFocus.progress !== undefined ? (
+                    <div className="max-w-sm space-y-1">
+                      <div className="flex items-center justify-between text-xs">
+                        <span className="text-muted-foreground">
+                          {d.common.progressLabel(
+                            dashboard.todayFocus.progress,
+                          )}
+                        </span>
+                      </div>
+                      <Progress
+                        value={dashboard.todayFocus.progress}
+                        aria-label={d.common.progressLabel(
+                          dashboard.todayFocus.progress,
+                        )}
+                        className="h-1 [&>div]:bg-primary/75"
+                      />
+                    </div>
+                  ) : (
+                    <p className="hidden text-sm text-muted-foreground sm:block">
+                      {d.description}
+                    </p>
+                  )}
+                </div>
+                <Link
+                  href={dashboard.todayFocus.href}
+                  aria-label={`${d.focus.open}: ${dashboard.todayFocus.title || d.focus.allClear}`}
+                  className="flex shrink-0 items-center gap-2 text-sm font-semibold text-primary after:absolute after:inset-0 focus-visible:after:ring-2 focus-visible:after:ring-inset focus-visible:after:ring-ring"
+                >
+                  <span className="hidden sm:inline">{d.focus.open}</span>
+                  <ActionArrow className="text-muted-foreground" />
+                </Link>
+              </CardContent>
+            </InteractiveCard>
+
+            <MandatoryCoursesCard dashboard={dashboard} />
+            <PendingHomeworkCard dashboard={dashboard} />
+            {dashboard.assessments.length > 0 ? (
+              <LearnerAssessmentsCard dashboard={dashboard} compact />
+            ) : null}
+            <CourseHistoryCard dashboard={dashboard} />
+            <SkillDistributionCard dashboard={dashboard} />
+          </div>
+        </div>
+      </main>
+    </LearningCenterShell>
+  );
+}
+
+function DashboardSkeleton() {
+  const { t } = useLocale();
+  return (
+    <main className="container-page flex-1 space-y-4 py-4">
+      <LoadingRegion label={t.learningCenter.common.loading}>
+        <div className="space-y-2">
+          <Skeleton className="h-7 w-40" />
+        </div>
+        <div className="mt-4 flex flex-col gap-4">
+          <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4 sm:gap-3">
+            {Array.from({ length: 4 }).map((_, index) => (
+              <Skeleton key={index} className="h-16 rounded-xl" />
+            ))}
+          </div>
+          <Skeleton className="h-24 rounded-xl" />
+          <Skeleton className="h-48 rounded-xl" />
+          <Skeleton className="h-56 rounded-xl" />
+        </div>
+      </LoadingRegion>
+    </main>
+  );
+}

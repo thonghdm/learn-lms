@@ -53,7 +53,6 @@ export function SubmitConfirmDialog({
           <AlertDialogDescription>{ex.confirmSubmitDesc}</AlertDialogDescription>
         </AlertDialogHeader>
 
-        {/* Completion Stats Summary */}
         <div className="grid grid-cols-3 gap-2.5 text-center">
           <div className="rounded-xl border bg-accent/45 px-3 py-2.5">
             <p className="text-lg font-bold tabular-nums text-primary">
@@ -90,7 +89,7 @@ export function SubmitConfirmDialog({
           ) : null}
 
           {unansweredCount > 0 ? (
-            <div className="flex flex-col gap-2 rounded-xl border border-destructive/30 bg-destructive-soft/40 px-3.5 py-2.5 text-destructive">
+            <div className="flex flex-col gap-2 rounded-xl border border-warning/30 bg-warning-soft/40 px-3.5 py-2.5 text-warning">
               <div className="flex items-start gap-2">
                 <AlertTriangle
                   aria-hidden="true"
@@ -116,7 +115,7 @@ export function SubmitConfirmDialog({
                     onOpenChange(false);
                     onJumpToQuestionNumber(unansweredNumbers[0]);
                   }}
-                  className="h-7 border-destructive/40 bg-background text-xs text-destructive hover:bg-destructive-soft"
+                  className="border-warning/40 text-xs text-warning"
                 >
                   {ex.goToUnanswered}
                 </Button>
@@ -148,7 +147,7 @@ export function SubmitConfirmDialog({
                     onOpenChange(false);
                     onJumpToQuestionNumber(flaggedNumbers[0]);
                   }}
-                  className="h-7 border-warning/40 bg-background text-xs text-warning hover:bg-warning-soft"
+                  className="border-warning/40 text-xs text-warning"
                 >
                   {ex.goToFlagged}
                 </Button>
@@ -157,10 +156,10 @@ export function SubmitConfirmDialog({
           ) : null}
 
           {isFinalAttempt ? (
-            <div className="flex items-start gap-2 rounded-xl border border-destructive/30 bg-muted/40 px-3.5 py-2.5 text-foreground">
+            <div className="flex items-start gap-2 rounded-xl border border-warning/30 bg-muted/40 px-3.5 py-2.5 text-foreground">
               <AlertTriangle
                 aria-hidden="true"
-                className="mt-0.5 size-4 shrink-0 text-destructive"
+                className="mt-0.5 size-4 shrink-0 text-warning"
               />
               <span className="font-medium">{ex.confirmFinalAttemptWarning}</span>
             </div>

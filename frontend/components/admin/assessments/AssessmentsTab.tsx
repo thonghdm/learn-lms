@@ -62,14 +62,10 @@ function formatYmd(iso: string | null | undefined): string {
 }
 
 const PLACEMENT_STYLES: Record<AssessmentPlacement, string> = {
-  SESSION:
-    "border-sky-500/20 bg-sky-500/12 text-sky-700 dark:border-sky-400/25 dark:bg-sky-500/20 dark:text-sky-300",
-  CHAPTER:
-    "border-sky-500/20 bg-sky-500/12 text-sky-700 dark:border-sky-400/25 dark:bg-sky-500/20 dark:text-sky-300",
-  PRE_COURSE:
-    "border-purple-500/20 bg-purple-500/12 text-purple-700 dark:border-purple-400/25 dark:bg-purple-500/20 dark:text-purple-300",
-  POST_COURSE:
-    "border-emerald-500/20 bg-emerald-500/12 text-emerald-700 dark:border-emerald-400/25 dark:bg-emerald-500/20 dark:text-emerald-300",
+  SESSION: "border-info/30 bg-info-soft text-info",
+  CHAPTER: "border-info/30 bg-info-soft text-info",
+  PRE_COURSE: "border-accent-foreground/30 bg-accent text-accent-foreground",
+  POST_COURSE: "border-success/30 bg-success-soft text-success",
 };
 
 export function AssessmentsTab({
@@ -168,7 +164,7 @@ export function AssessmentsTab({
             <div className="overflow-x-auto rounded-xl border bg-card">
               <Table className="border-separate border-spacing-0">
                 <TableHeader>
-                  <TableRow className="bg-muted/35 hover:bg-muted/35">
+                  <TableRow className="bg-muted/35">
                     <TableHead className="min-w-64 pl-4">
                       {l.columns.title}
                     </TableHead>
@@ -229,7 +225,7 @@ export function AssessmentsTab({
                                     : setDrawerId(item.id)
                                 }
                                 title={item.title}
-                                className="min-w-0 truncate text-left text-sm font-medium text-foreground hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                                className="min-w-0 truncate text-left text-sm font-medium text-foreground hover:text-primary focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-ring focus-visible:outline-offset-2"
                               >
                                 {item.title}
                               </button>
@@ -238,7 +234,7 @@ export function AssessmentsTab({
                                 <button
                                   type="button"
                                   onClick={() => toggleExpand(item.id)}
-                                  className="inline-flex shrink-0 items-center whitespace-nowrap rounded-md border border-sky-500/20 bg-sky-500/12 px-2 py-0.5 text-[11px] font-medium text-sky-700 transition-colors hover:bg-sky-500/20 dark:border-sky-400/25 dark:bg-sky-500/20 dark:text-sky-300"
+                                  className="inline-flex shrink-0 items-center whitespace-nowrap rounded-md border border-info/30 bg-info-soft px-2 py-0.5 text-[11px] font-medium text-info transition-colors hover:bg-info-soft/80"
                                 >
                                   {l.linkedBadge(links.length)}
                                 </button>
@@ -276,7 +272,7 @@ export function AssessmentsTab({
                               item.availableFrom &&
                               new Date(item.availableFrom).getTime() >
                                 nowTs ? (
-                                <span className="inline-flex items-center rounded-md border border-indigo-500/25 bg-indigo-500/10 px-2 py-0.5 text-[11px] font-medium text-indigo-700 dark:text-indigo-300">
+                                <span className="inline-flex items-center rounded-md border border-info/30 bg-info-soft px-2 py-0.5 text-[11px] font-medium text-info">
                                   {t.courseBuilder.homeworkStudio.schedule.badge(
                                     new Intl.DateTimeFormat(intlTag, {
                                       dateStyle: "short",
@@ -290,7 +286,7 @@ export function AssessmentsTab({
 
                           <TableCell className="whitespace-nowrap">
                             {hasLinks ? (
-                              <span className="inline-flex items-center whitespace-nowrap rounded-md border border-amber-500/25 bg-amber-500/15 px-2.5 py-0.5 text-xs font-medium text-amber-700 dark:border-amber-400/25 dark:bg-amber-500/20 dark:text-amber-300">
+                              <span className="inline-flex items-center whitespace-nowrap rounded-md border border-warning/30 bg-warning-soft px-2.5 py-0.5 text-xs font-medium text-warning">
                                 {l.byCourseVisibility}
                               </span>
                             ) : item.visibility === "ASSIGNED_ONLY" ? (
@@ -298,7 +294,7 @@ export function AssessmentsTab({
                                 {t.assessments.visibilities.ASSIGNED_ONLY}
                               </span>
                             ) : (
-                              <span className="inline-flex items-center whitespace-nowrap rounded-md border border-sky-500/20 bg-sky-500/12 px-2.5 py-0.5 text-xs font-medium text-sky-700 dark:border-sky-400/25 dark:bg-sky-500/20 dark:text-sky-300">
+                              <span className="inline-flex items-center whitespace-nowrap rounded-md border border-info/30 bg-info-soft px-2.5 py-0.5 text-xs font-medium text-info">
                                 {t.assessments.visibilities.PUBLIC}
                               </span>
                             )}
@@ -369,7 +365,7 @@ export function AssessmentsTab({
                         </TableRow>
 
                         {hasLinks && isExpanded ? (
-                          <TableRow className="bg-muted/25 hover:bg-muted/25">
+                          <TableRow className="bg-muted/25">
                             <TableCell colSpan={8} className="py-2.5 pl-12 pr-4">
                               <ul className="space-y-1.5">
                                 {links.map((link) => (

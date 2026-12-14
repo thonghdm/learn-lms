@@ -1,8 +1,8 @@
 import { ButtonLoading } from "@/components/ui/loading";
 import { ChevronLeft, ChevronRight, Send } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { ExamPageSizeControl } from "./ExamPageSizeControl";
 import { Card, CardContent } from "@/components/ui/card";
-import { cn } from "@/lib/utils";
 import { ExamQuestionCard } from "@/components/learner/assessment/ExamQuestionCard";
 import type { ActiveExamSession } from "./useExamSession";
 
@@ -60,7 +60,7 @@ export function ExamQuestionPages({
                 setPaletteFilter("ALL");
                 setCurrentPage(1);
               }}
-              className="h-6 px-2 text-[11px] text-primary"
+              className="px-2 text-[11px] text-primary"
             >
               {ex.showAllQuestions}
             </Button>
@@ -71,31 +71,18 @@ export function ExamQuestionPages({
           <span className="hidden text-xs text-muted-foreground sm:inline">
             {ex.perPageLabel}:
           </span>
-          <div className="inline-flex items-center gap-1 rounded-lg border bg-muted/40 p-0.5">
-            {([1, 5, 10] as const).map((size) => (
-              <button
-                key={size}
-                type="button"
-                onClick={() => {
-                  setPageSize(size);
-                  setCurrentPage(1);
-                }}
-                className={cn(
-                  "rounded-md px-2.5 py-1 text-xs font-semibold tabular-nums transition-colors",
-                  pageSize === size
-                    ? "bg-card text-primary shadow-2xs"
-                    : "text-muted-foreground hover:text-foreground",
-                )}
-              >
-                {ex.perPageOption(size)}
-              </button>
-            ))}
-          </div>
+          <ExamPageSizeControl
+            value={pageSize}
+            onChange={(size) => {
+              setPageSize(size);
+              setCurrentPage(1);
+            }}
+          />
         </div>
       </div>
 
       {pageItems.length === 0 ? (
-        <Card className="rounded-2xl">
+        <Card className="rounded-xl shadow-none">
           <CardContent className="space-y-3 py-12 text-center">
             <p className="text-sm text-muted-foreground">
               {paletteFilter === "UNANSWERED"

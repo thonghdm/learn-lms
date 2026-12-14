@@ -80,7 +80,6 @@ export default function LessonsManagement() {
   return (
     <div>
       <AdminPageHeader
-        eyebrow={copy.eyebrow}
         title={copy.title}
         description={copy.description}
         action={createButton}

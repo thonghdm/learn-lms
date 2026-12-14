@@ -508,7 +508,6 @@ export function AiCourseWizard() {
       </Button>
 
       <AdminPageHeader
-        eyebrow={w.page.eyebrow}
         title={w.page.title}
         description={w.page.description}
       />

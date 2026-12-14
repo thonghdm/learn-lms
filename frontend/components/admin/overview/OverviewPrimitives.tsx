@@ -117,9 +117,9 @@ export function DataTable({
       const progress = Math.min(100, Math.max(0, v));
       const tone =
         progress === 100
-          ? "bg-emerald-500"
+          ? "bg-success"
           : progress > 0
-            ? "bg-sky-500"
+            ? "bg-info"
             : "bg-muted-foreground/40";
       return (
         <div className="min-w-24 space-y-1">
@@ -143,12 +143,8 @@ export function DataTable({
     if (typeof v === "boolean")
       return key === "passed" ? (
         <Badge
-          className={
-            v
-              ? "border-emerald-500/25 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
-              : "border-rose-500/25 bg-rose-500/10 text-rose-700 dark:text-rose-300"
-          }
-          variant="outline"
+          variant={v ? "success" : "destructive"}
+          dot
         >
           {v ? d.PASSED : d.FAILED}
         </Badge>

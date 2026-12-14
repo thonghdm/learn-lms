@@ -21,22 +21,22 @@ export default function PrivacyPage() {
   return (
     <div className="flex flex-1 flex-col bg-background">
       <MainNav />
-      <main id="main-content" className="container-page w-full flex-1 max-w-4xl py-12 md:py-16">
+      <main id="main-content" className="container-page w-full flex-1 max-w-4xl py-6 sm:py-12 md:py-16">
         {/* Header */}
-        <div className="text-center mb-8">
-          <h1 className="mb-4 text-3xl font-semibold tracking-tight text-foreground md:text-4xl">
+        <div className="mb-5 text-center sm:mb-8">
+          <h1 className="mb-4 text-xl font-semibold tracking-tight text-foreground sm:text-3xl md:text-4xl">
             Privacy Policy
           </h1>
-          <p className="text-muted-foreground">
+          <p className="text-muted-foreground max-md:text-sm max-md:font-semibold max-md:text-foreground/85">
             Last updated: July 8, 2025
           </p>
         </div>
 
         {/* Introduction */}
-        <Card className="mb-6">
+        <Card className="mb-4 sm:mb-6">
           <CardHeader>
             <h2 className="text-lg font-semibold leading-tight tracking-tight flex items-center gap-2">
-              <Shield aria-hidden="true" className="h-5 w-5 text-primary" />
+              <Shield aria-hidden="true" className="size-5 text-muted-foreground" />
               Introduction
             </h2>
           </CardHeader>
@@ -50,16 +50,16 @@ export default function PrivacyPage() {
         </Card>
 
         {/* Information We Collect */}
-        <Card className="mb-6">
+        <Card className="mb-4 sm:mb-6">
           <CardHeader>
             <h2 className="text-lg font-semibold leading-tight tracking-tight flex items-center gap-2">
-              <Database aria-hidden="true" className="h-5 w-5 text-primary" />
+              <Database aria-hidden="true" className="size-5 text-muted-foreground" />
               Information We Collect
             </h2>
           </CardHeader>
           <CardContent className="space-y-4">
             <div>
-              <h3 className="font-semibold mb-2">Personal Information</h3>
+              <h3 className="font-semibold mb-2 max-md:text-base max-md:text-foreground">Personal Information</h3>
               <p className="text-muted-foreground text-sm leading-relaxed mb-2">
                 We collect personal information that you voluntarily provide to us, including:
               </p>
@@ -72,7 +72,7 @@ export default function PrivacyPage() {
               </ul>
             </div>
             <div>
-              <h3 className="font-semibold mb-2">Usage Information</h3>
+              <h3 className="font-semibold mb-2 max-md:text-base max-md:text-foreground">Usage Information</h3>
               <p className="text-muted-foreground text-sm leading-relaxed mb-2">
                 We automatically collect information about how you use our Service:
               </p>
@@ -85,7 +85,7 @@ export default function PrivacyPage() {
               </ul>
             </div>
             <div>
-              <h3 className="font-semibold mb-2">Cookies and Tracking</h3>
+              <h3 className="font-semibold mb-2 max-md:text-base max-md:text-foreground">Cookies and Tracking</h3>
               <p className="text-muted-foreground text-sm leading-relaxed">
                 We use cookies and similar tracking technologies to enhance your experience, 
                 analyze usage patterns, and provide personalized content. You can control 
@@ -96,16 +96,16 @@ export default function PrivacyPage() {
         </Card>
 
         {/* How We Use Information */}
-        <Card className="mb-6">
+        <Card className="mb-4 sm:mb-6">
           <CardHeader>
             <h2 className="text-lg font-semibold leading-tight tracking-tight flex items-center gap-2">
-              <Eye aria-hidden="true" className="h-5 w-5 text-primary" />
+              <Eye aria-hidden="true" className="size-5 text-muted-foreground" />
               How We Use Your Information
             </h2>
           </CardHeader>
           <CardContent className="space-y-4">
             <div>
-              <h3 className="font-semibold mb-2">Service Provision</h3>
+              <h3 className="font-semibold mb-2 max-md:text-base max-md:text-foreground">Service Provision</h3>
               <ul className="text-muted-foreground text-sm space-y-1 ml-4">
                 <li>• Create and manage your account</li>
                 <li>• Provide access to courses and learning materials</li>
@@ -115,7 +115,7 @@ export default function PrivacyPage() {
               </ul>
             </div>
             <div>
-              <h3 className="font-semibold mb-2">Communication</h3>
+              <h3 className="font-semibold mb-2 max-md:text-base max-md:text-foreground">Communication</h3>
               <ul className="text-muted-foreground text-sm space-y-1 ml-4">
                 <li>• Send important service updates and notifications</li>
                 <li>• Respond to your inquiries and support requests</li>
@@ -124,7 +124,7 @@ export default function PrivacyPage() {
               </ul>
             </div>
             <div>
-              <h3 className="font-semibold mb-2">Improvement and Analytics</h3>
+              <h3 className="font-semibold mb-2 max-md:text-base max-md:text-foreground">Improvement and Analytics</h3>
               <ul className="text-muted-foreground text-sm space-y-1 ml-4">
                 <li>• Analyze usage patterns to improve our Service</li>
                 <li>• Personalize your learning experience</li>
@@ -136,23 +136,23 @@ export default function PrivacyPage() {
         </Card>
 
         {/* Information Sharing */}
-        <Card className="mb-6">
+        <Card className="mb-4 sm:mb-6">
           <CardHeader>
             <h2 className="text-lg font-semibold leading-tight tracking-tight flex items-center gap-2">
-              <Share2 className="h-5 w-5 text-primary" />
+              <Share2 aria-hidden="true" className="size-5 text-muted-foreground" />
               Information Sharing and Disclosure
             </h2>
           </CardHeader>
           <CardContent className="space-y-4">
             <div>
-              <h3 className="font-semibold mb-2">We Do Not Sell Your Data</h3>
+              <h3 className="font-semibold mb-2 max-md:text-base max-md:text-foreground">We Do Not Sell Your Data</h3>
               <p className="text-muted-foreground text-sm leading-relaxed">
                 We do not sell, trade, or otherwise transfer your personal information to third 
                 parties for their marketing purposes.
               </p>
             </div>
             <div>
-              <h3 className="font-semibold mb-2">Limited Sharing</h3>
+              <h3 className="font-semibold mb-2 max-md:text-base max-md:text-foreground">Limited Sharing</h3>
               <p className="text-muted-foreground text-sm leading-relaxed mb-2">
                 We may share your information in the following circumstances:
               </p>
@@ -164,7 +164,7 @@ export default function PrivacyPage() {
               </ul>
             </div>
             <div>
-              <h3 className="font-semibold mb-2">Course Instructors</h3>
+              <h3 className="font-semibold mb-2 max-md:text-base max-md:text-foreground">Course Instructors</h3>
               <p className="text-muted-foreground text-sm leading-relaxed">
                 Course instructors may see aggregate data about student progress and engagement 
                 but do not have access to your personal information unless you choose to share it.
@@ -174,16 +174,16 @@ export default function PrivacyPage() {
         </Card>
 
         {/* Data Security */}
-        <Card className="mb-6">
+        <Card className="mb-4 sm:mb-6">
           <CardHeader>
             <h2 className="text-lg font-semibold leading-tight tracking-tight flex items-center gap-2">
-              <Lock aria-hidden="true" className="h-5 w-5 text-primary" />
+              <Lock aria-hidden="true" className="size-5 text-muted-foreground" />
               Data Security
             </h2>
           </CardHeader>
           <CardContent className="space-y-4">
             <div>
-              <h3 className="font-semibold mb-2">Security Measures</h3>
+              <h3 className="font-semibold mb-2 max-md:text-base max-md:text-foreground">Security Measures</h3>
               <p className="text-muted-foreground text-sm leading-relaxed mb-2">
                 We implement appropriate technical and organizational measures to protect your data:
               </p>
@@ -196,7 +196,7 @@ export default function PrivacyPage() {
               </ul>
             </div>
             <div>
-              <h3 className="font-semibold mb-2">Data Retention</h3>
+              <h3 className="font-semibold mb-2 max-md:text-base max-md:text-foreground">Data Retention</h3>
               <p className="text-muted-foreground text-sm leading-relaxed">
                 We retain your personal information only as long as necessary to provide our 
                 services and fulfill the purposes outlined in this policy, or as required by law.
@@ -206,16 +206,16 @@ export default function PrivacyPage() {
         </Card>
 
         {/* Your Rights */}
-        <Card className="mb-6">
+        <Card className="mb-4 sm:mb-6">
           <CardHeader>
             <h2 className="text-lg font-semibold leading-tight tracking-tight flex items-center gap-2">
-              <Settings aria-hidden="true" className="h-5 w-5 text-primary" />
+              <Settings aria-hidden="true" className="size-5 text-muted-foreground" />
               Your Rights and Choices
             </h2>
           </CardHeader>
           <CardContent className="space-y-4">
             <div>
-              <h3 className="font-semibold mb-2">Access and Control</h3>
+              <h3 className="font-semibold mb-2 max-md:text-base max-md:text-foreground">Access and Control</h3>
               <p className="text-muted-foreground text-sm leading-relaxed mb-2">
                 You have the right to:
               </p>
@@ -228,14 +228,14 @@ export default function PrivacyPage() {
               </ul>
             </div>
             <div>
-              <h3 className="font-semibold mb-2">Cookie Controls</h3>
+              <h3 className="font-semibold mb-2 max-md:text-base max-md:text-foreground">Cookie Controls</h3>
               <p className="text-muted-foreground text-sm leading-relaxed">
                 You can control cookies through your browser settings. Note that disabling certain 
                 cookies may affect the functionality of our Service.
               </p>
             </div>
             <div>
-              <h3 className="font-semibold mb-2">Data Portability</h3>
+              <h3 className="font-semibold mb-2 max-md:text-base max-md:text-foreground">Data Portability</h3>
               <p className="text-muted-foreground text-sm leading-relaxed">
                 You can request a copy of your data in a structured, commonly used format. 
                 Contact us to exercise this right.
@@ -245,30 +245,30 @@ export default function PrivacyPage() {
         </Card>
 
         {/* Cookies */}
-        <Card className="mb-6">
+        <Card className="mb-4 sm:mb-6">
           <CardHeader>
             <h2 className="text-lg font-semibold leading-tight tracking-tight flex items-center gap-2">
-              <Cookie aria-hidden="true" className="h-5 w-5 text-primary" />
+              <Cookie aria-hidden="true" className="size-5 text-muted-foreground" />
               Cookies and Tracking Technologies
             </h2>
           </CardHeader>
           <CardContent className="space-y-4">
             <div>
-              <h3 className="font-semibold mb-2">Essential Cookies</h3>
+              <h3 className="font-semibold mb-2 max-md:text-base max-md:text-foreground">Essential Cookies</h3>
               <p className="text-muted-foreground text-sm leading-relaxed">
                 These cookies are necessary for the Service to function and cannot be switched off. 
                 They are usually set in response to actions you take, such as logging in or filling forms.
               </p>
             </div>
             <div>
-              <h3 className="font-semibold mb-2">Performance Cookies</h3>
+              <h3 className="font-semibold mb-2 max-md:text-base max-md:text-foreground">Performance Cookies</h3>
               <p className="text-muted-foreground text-sm leading-relaxed">
                 These cookies help us understand how you interact with our Service by collecting 
                 anonymous information about page visits and user behavior.
               </p>
             </div>
             <div>
-              <h3 className="font-semibold mb-2">Functionality Cookies</h3>
+              <h3 className="font-semibold mb-2 max-md:text-base max-md:text-foreground">Functionality Cookies</h3>
               <p className="text-muted-foreground text-sm leading-relaxed">
                 These cookies enable enhanced functionality and personalization, such as remembering 
                 your preferences and providing customized content.
@@ -278,7 +278,7 @@ export default function PrivacyPage() {
         </Card>
 
         {/* International Users */}
-        <Card className="mb-6">
+        <Card className="mb-4 sm:mb-6">
           <CardHeader>
             <h2 className="text-lg font-semibold leading-tight tracking-tight">International Users</h2>
           </CardHeader>
@@ -295,7 +295,7 @@ export default function PrivacyPage() {
         </Card>
 
         {/* Children's Privacy */}
-        <Card className="mb-6">
+        <Card className="mb-4 sm:mb-6">
           <CardHeader>
             <h2 className="text-lg font-semibold leading-tight tracking-tight">Children&apos;s Privacy</h2>
           </CardHeader>
@@ -309,7 +309,7 @@ export default function PrivacyPage() {
         </Card>
 
         {/* Changes to Privacy Policy */}
-        <Card className="mb-6">
+        <Card className="mb-4 sm:mb-6">
           <CardHeader>
             <h2 className="text-lg font-semibold leading-tight tracking-tight">Changes to This Privacy Policy</h2>
           </CardHeader>
@@ -326,7 +326,7 @@ export default function PrivacyPage() {
         <Card>
           <CardHeader>
             <h2 className="text-lg font-semibold leading-tight tracking-tight flex items-center gap-2">
-              <Mail aria-hidden="true" className="h-5 w-5 text-primary" />
+              <Mail aria-hidden="true" className="size-5 text-muted-foreground" />
               Contact Us
             </h2>
           </CardHeader>

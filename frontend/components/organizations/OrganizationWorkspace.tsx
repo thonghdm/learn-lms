@@ -5,11 +5,12 @@ import { ArrowLeft, LogIn } from "lucide-react";
 import { MainNav } from "@/components/layout/main-nav";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { PillTabsList, PillTabsTrigger } from "@/components/ui/pill-tabs";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ErrorState } from "@/components/ui/error-state";
 import { SelectField } from "@/components/ui/select-field";
 import { LoadingRegion, Skeleton } from "@/components/ui/skeleton";
-import { FormAlert } from "@/components/admin/admin-ui";
+import { FormAlert } from "@/components/ui/form-alert";
 import { PeoplePanel } from "@/components/organizations/people-panel";
 import { SettingsPanel } from "@/components/organizations/settings-panel";
 import type { useSession } from "next-auth/react";
@@ -169,45 +170,37 @@ export function OrganizationWorkspace({
           )}
         </header>
 
-        <div
-          role="tablist"
-          aria-label={copy.sections}
-          className="-mx-4 flex gap-1 overflow-x-auto border-b px-4 pb-px sm:mx-0 sm:px-0"
-        >
+        <PillTabsList aria-label={copy.sections}>
           {tabs.map((item) => {
             const selected = activeTab === item.id;
             return (
-              <button
+              <PillTabsTrigger
                 key={item.id}
                 ref={(el) => {
                   tabRefs.current[item.id] = el;
                 }}
-                type="button"
-                role="tab"
                 id={`tab-${item.id}`}
-                aria-selected={selected}
+                active={selected}
                 aria-controls={`panel-${item.id}`}
                 tabIndex={selected ? 0 : -1}
                 onClick={() => selectTab(item.id)}
                 onKeyDown={onTabKeyDown}
-                className={`-mb-px inline-flex shrink-0 items-center gap-2 whitespace-nowrap border-b-2 px-3 py-2.5 text-sm font-medium transition-colors ${
-                  selected
-                    ? "border-primary text-foreground"
-                    : "border-transparent text-muted-foreground hover:border-border hover:text-foreground"
-                }`}
               >
-                <item.icon aria-hidden="true" className="size-4" />
+                <item.icon
+                  aria-hidden="true"
+                  className={`size-4 ${selected ? "text-primary" : ""}`}
+                />
                 {item.label}
                 {item.id === "inbox" && unread > 0 && (
-                  <Badge className="h-5 min-w-5 justify-center rounded-full px-1.5">
+                  <Badge variant="destructive" className="h-5 min-w-5 justify-center rounded-full px-1.5">
                     {unread}
                     <span className="sr-only">{copy.unreadSuffix}</span>
                   </Badge>
                 )}
-              </button>
+              </PillTabsTrigger>
             );
           })}
-        </div>
+        </PillTabsList>
 
         <div
           role="tabpanel"

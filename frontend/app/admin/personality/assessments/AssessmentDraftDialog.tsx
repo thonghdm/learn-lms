@@ -91,7 +91,7 @@ export function AssessmentDraftDialog({
         <DialogContent
           onEscapeKeyDown={(event) => { if (saving) event.preventDefault(); }}
           onPointerDownOutside={(event) => { if (saving) event.preventDefault(); }}
-          className="admin-console-theme max-h-[90dvh] overflow-y-auto sm:max-w-3xl">
+          className="max-h-[90dvh] overflow-y-auto sm:max-w-3xl">
           <DialogHeader>
             <DialogTitle>
               {draft.id ? ui.editTitle : ui.createTitle}
@@ -173,12 +173,8 @@ export function AssessmentDraftDialog({
                 </legend>
                 <div className="flex items-center gap-2">
                   <Badge
-                    variant={selectedCount === 28 ? "default" : "secondary"}
-                    className={cn(
-                      "font-mono text-xs tabular-nums",
-                      selectedCount === 28 &&
-                        "bg-emerald-600 text-white hover:bg-emerald-600",
-                    )}
+                    variant={selectedCount === 28 ? "success" : "secondary"}
+                    className="font-mono text-xs tabular-nums"
                   >
                     {ui.selectedQuestions}: {selectedCount}/28
                   </Badge>
@@ -278,7 +274,7 @@ export function AssessmentDraftDialog({
                           "flex cursor-pointer items-start gap-3 rounded-lg border bg-card p-2.5 text-sm transition-colors",
                           checked
                             ? "border-primary/50 bg-primary/5"
-                            : "hover:bg-muted/40",
+                            : "hover:bg-surface-hover",
                           disabled && "cursor-not-allowed opacity-60",
                         )}
                       >

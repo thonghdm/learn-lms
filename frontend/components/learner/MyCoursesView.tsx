@@ -1,10 +1,13 @@
 'use client';
 
+import { CardFooterAction, InteractiveCard } from '@/components/ui/interactive';
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useSession } from 'next-auth/react';
-import { ArrowRight, Award, BookOpen, Layers, LayoutGrid, List, Play, RotateCcw, Search } from 'lucide-react';
+import { ArrowRight, Award, BookOpen, Layers, LayoutGrid, List, Play, RotateCcw, Search, SlidersHorizontal, X } from 'lucide-react';
+import { SegmentedControl } from '@/components/ui/segmented-control';
+import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetFooter, SheetTrigger } from '@/components/ui/sheet';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
@@ -30,7 +33,7 @@ import { LearningCenterShell } from './LearningCenterShell';
 
 type Kind = 'program' | 'course';
 type Filter = 'ALL' | LearnerDashboardStatus;
-type ViewMode = 'grid' | 'list';
+type ViewMode = 'auto' | 'grid' | 'list';
 
 export function MyCoursesView() {
   const router = useRouter();
@@ -43,7 +46,10 @@ export function MyCoursesView() {
   const [filter, setFilter] = useState<Filter>('ALL');
   const [query, setQuery] = useState('');
   const debouncedQuery = useDebouncedValue(query.trim(), 220);
-  const [viewMode, setViewMode] = useState<ViewMode>('grid');
+  const [viewMode, setViewMode] = useState<ViewMode>('auto');
+  const [open, setOpen] = useState(false);
+  const [draftFilter, setDraftFilter] = useState<Filter>('ALL');
+  const [draftMode, setDraftMode] = useState<ViewMode>('auto');
   const [pageSize, setPageSize] = useState(12);
   const [page, setPage] = useState(1);
 
@@ -82,135 +88,122 @@ export function MyCoursesView() {
     { value: 'NOT_STARTED', label: d.courseHistory.notStarted, count: counts.NOT_STARTED },
   ];
 
+  const modes = [
+    { value: 'list', label: d.courseHistory.viewList, icon: <List />, iconOnly: true },
+    { value: 'grid', label: d.courseHistory.viewGrid, icon: <LayoutGrid />, iconOnly: true },
+  ] as const;
+  const filterCount = Number(filter !== 'ALL') + Number(viewMode !== 'auto');
+
+  function apply(nextFilter: Filter, mode: ViewMode) {
+    setFilter(nextFilter);
+    setViewMode(mode);
+    setPage(1);
+    setOpen(false);
+  }
+
   return (
     <LearningCenterShell unreadNotifications={0}>
       <main aria-busy={loading} id='main-content' className='flex-1'>
-        <div className='container-page space-y-5 py-7 sm:py-8'>
+        <div className='container-page space-y-4 py-4 sm:space-y-6 sm:py-8'>
           <header className='space-y-1'>
-            <h1 className='text-2xl font-bold tracking-tight text-foreground'>{d.nav.courses}</h1>
+            <h1 className='text-xl font-semibold tracking-tight text-foreground sm:text-3xl'>{d.nav.courses}</h1>
             <p className='text-sm text-muted-foreground'>{d.courseHistory.description}</p>
           </header>
 
-          {/* Row 1: Status Filter Pills */}
-          <div className='flex flex-wrap items-center gap-1.5' role='group' aria-label={d.nav.courses}>
-            {tabs.map((tab) => {
-              const active = filter === tab.value;
-              return (
-                <button
-                  key={tab.value}
-                  type='button'
-                  onClick={() => {
-                    setFilter(tab.value);
-                    setPage(1);
-                  }}
-                  className={cn(
-                    'inline-flex items-center gap-2 rounded-lg border px-3 py-1.5 text-sm font-medium transition-all',
-                    active
-                      ? 'border-primary bg-primary text-primary-foreground shadow-xs'
-                      : 'border-border bg-card text-muted-foreground hover:bg-muted hover:text-foreground',
-                  )}
-                >
-                  <span>{tab.label}</span>
-                  <span
-                    className={cn(
-                      'rounded-full px-1.5 py-0.5 text-[11px] font-semibold leading-none tabular-nums',
-                      active ? 'bg-primary-foreground/20 text-primary-foreground' : 'bg-muted text-muted-foreground',
-                    )}
-                  >
-                    {tab.count}
-                  </span>
-                </button>
-              );
-            })}
+          <div className='flex flex-col gap-2.5 sm:gap-3 xl:flex-row xl:items-center xl:justify-between'>
+            <div className='flex flex-col gap-2.5 md:flex-row md:flex-wrap md:items-center'>
+              <div className='flex items-center gap-2'>
+                <div className='relative min-w-0 flex-1 md:w-64 md:flex-none'>
+                  <Search aria-hidden='true' className='pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground' />
+                  <Input
+                    value={query}
+                    onChange={(e) => {
+                      setQuery(e.target.value);
+                      setPage(1);
+                    }}
+                    aria-label={d.courseHistory.searchPlaceholder}
+                    placeholder={d.courseHistory.searchPlaceholder}
+                    className='h-9 bg-card pl-9 text-base md:text-sm [@media(pointer:coarse)]:min-h-11'
+                  />
+                </div>
+                <Sheet open={open} onOpenChange={(next) => {
+                  setDraftFilter(filter);
+                  setDraftMode(viewMode);
+                  setOpen(next);
+                }}>
+                  <SheetTrigger asChild>
+                    <Button variant='outline' className='shrink-0 bg-card md:hidden'>
+                      <SlidersHorizontal />{c.filtersButton}
+                      {filterCount > 0 && <Badge variant='secondary'>{filterCount}</Badge>}
+                    </Button>
+                  </SheetTrigger>
+                  <SheetContent side='bottom' closeLabel={t.common.admin.close}>
+                    <SheetHeader><SheetTitle>{c.filtersButton}</SheetTitle></SheetHeader>
+                    <div className='min-h-0 space-y-3 overflow-y-auto p-4'>
+                      <SegmentedControl wrap size='sm' ariaLabel={d.nav.courses} options={tabs} value={draftFilter} onValueChange={setDraftFilter} />
+                      <p className='text-sm font-semibold text-foreground'>{c.viewMode}</p>
+                      <SegmentedControl ariaLabel={c.viewMode} options={modes} value={draftMode === 'auto' ? 'list' : draftMode} onValueChange={setDraftMode} />
+                    </div>
+                    <SheetFooter className='shrink-0 px-4'>
+                      <Button variant='outline' onClick={() => apply('ALL', 'auto')}>{c.resetFilters}</Button>
+                      <Button onClick={() => apply(draftFilter, draftMode)}>{c.applyFilters(tabs.find(tab => tab.value === draftFilter)?.count ?? 0)}</Button>
+                    </SheetFooter>
+                  </SheetContent>
+                </Sheet>
+              </div>
+              <SegmentedControl<Kind>
+                ariaLabel={c.filterByType}
+                wrap
+                size='sm'
+                surface='muted'
+                value={kind}
+                options={[
+                  { value: 'program', label: c.programsTab, count: counts.programsTotal },
+                  { value: 'course', label: c.coursesTab, count: counts.coursesTotal },
+                ]}
+                onValueChange={(value) => {
+                  setKind(value);
+                  apply('ALL', viewMode);
+                }}
+              />
+              <SegmentedControl
+                wrap
+                size='sm'
+                surface='card'
+                className='hidden md:inline-flex'
+                ariaLabel={d.nav.courses}
+                options={tabs}
+                value={filter}
+                onValueChange={(value) => apply(value, viewMode)}
+              />
+            </div>
+            <div className='hidden items-center justify-end gap-2 md:flex'>
+              <SegmentedControl
+                ariaLabel={c.viewMode}
+                size='sm'
+                surface='card'
+                options={modes}
+                value={viewMode === 'auto' ? 'grid' : viewMode}
+                onValueChange={setViewMode}
+              />
+            </div>
+            {filterCount > 0 && (
+              <div className='flex flex-wrap gap-2 md:hidden'>
+                {filter !== 'ALL' && <Button variant='outline' onClick={() => apply('ALL', viewMode)}>{tabs.find(tab => tab.value === filter)?.label}<X /></Button>}
+                {viewMode !== 'auto' && <Button variant='outline' onClick={() => setViewMode('auto')}>{modes.find(mode => mode.value === viewMode)?.label}<X /></Button>}
+              </div>
+            )}
           </div>
 
-          {/* Row 2: Kind Switcher (Lộ trình / Khóa học) + Search + View Switcher */}
-          <div className='flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between'>
-            <div className='inline-flex w-fit items-center gap-1 rounded-lg border bg-card p-1'>
-              <button
-                type='button'
-                onClick={() => {
-                  setKind('program');
-                  setFilter('ALL');
-                  setPage(1);
-                }}
-                className={cn(
-                  'inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-semibold transition-colors',
-                  kind === 'program'
-                    ? 'bg-accent text-accent-foreground'
-                    : 'text-muted-foreground hover:text-foreground',
-                )}
-              >
-                <Layers aria-hidden='true' className='size-3.5' />
-                <span>{c.programsTab}</span>
-                <span className='tabular-nums opacity-75'>({counts.programsTotal})</span>
-              </button>
-              <button
-                type='button'
-                onClick={() => {
-                  setKind('course');
-                  setFilter('ALL');
-                  setPage(1);
-                }}
-                className={cn(
-                  'inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-semibold transition-colors',
-                  kind === 'course'
-                    ? 'bg-accent text-accent-foreground'
-                    : 'text-muted-foreground hover:text-foreground',
-                )}
-              >
-                <BookOpen aria-hidden='true' className='size-3.5' />
-                <span>{c.coursesTab}</span>
-                <span className='tabular-nums opacity-75'>({counts.coursesTotal})</span>
-              </button>
-            </div>
-
-            <div className='flex items-center gap-2'>
-              <div className='relative w-full sm:w-64'>
-                <Search aria-hidden='true' className='pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground' />
-                <Input
-                  value={query}
-                  onChange={(e) => {
-                    setQuery(e.target.value);
-                    setPage(1);
-                  }}
-                  placeholder={d.courseHistory.searchPlaceholder}
-                  className='h-9 bg-card pl-9'
-                />
-              </div>
-              <div className='flex shrink-0 rounded-lg border bg-card p-0.5'>
-                <Button
-                  type='button'
-                  size='icon-sm'
-                  variant={viewMode === 'list' ? 'secondary' : 'ghost'}
-                  onClick={() => setViewMode('list')}
-                  aria-label={d.courseHistory.viewList}
-                >
-                  <List aria-hidden='true' className='size-4' />
-                </Button>
-                <Button
-                  type='button'
-                  size='icon-sm'
-                  variant={viewMode === 'grid' ? 'secondary' : 'ghost'}
-                  onClick={() => setViewMode('grid')}
-                  aria-label={d.courseHistory.viewGrid}
-                >
-                  <LayoutGrid aria-hidden='true' className='size-4' />
-                </Button>
-              </div>
-            </div>
-          </div>
-
-          {/* Content Grid / List (BE Paginated) */}
           <InlineLoading active={isRefreshing} />
           {sessionStatus !== 'authenticated' || (loading && !data) ? (
             <CardSkeleton count={8} columns={4} />
           ) : error ? (
             <ErrorState title={d.nav.courses} message={getLocalizedApiError(error, t, { fallback: d.common.loadError })} onRetry={reload} retryLabel={d.common.retry} />
           ) : loading && items.length === 0 ? null : items.length === 0 ? (
-            <Card className='rounded-2xl'>
+            <Card className='rounded-xl'>
               <CardContent className='flex flex-col items-center gap-3 py-16 text-center'>
-                <span className='flex size-12 items-center justify-center rounded-2xl bg-accent text-primary'>
+                <span className='flex size-12 items-center justify-center rounded-xl bg-muted text-muted-foreground'>
                   {kind === 'program' ? (
                     <Layers aria-hidden='true' className='size-6' />
                   ) : (
@@ -218,10 +211,13 @@ export function MyCoursesView() {
                   )}
                 </span>
                 <p className='text-sm text-muted-foreground'>{d.courseHistory.empty}</p>
+                {(query || filter !== 'ALL') && <Button variant='outline' onClick={() => { setQuery(''); apply('ALL', 'auto'); }}>{c.resetFilters}</Button>}
               </CardContent>
             </Card>
-          ) : viewMode === 'grid' ? (
-            <div className={cn('grid gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 transition-opacity', loading && 'opacity-60')}>
+          ) : (
+            <>
+            {viewMode !== 'list' && (
+            <div className={cn('gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 transition-opacity', viewMode === 'auto' ? 'hidden md:grid' : 'grid', loading && 'opacity-60')}>
               {items.map((item) =>
                 item.kind === 'program' ? (
                   <ProgramGridCard key={item.programId} program={item} />
@@ -230,8 +226,9 @@ export function MyCoursesView() {
                 ),
               )}
             </div>
-          ) : (
-            <Card className={cn('overflow-hidden rounded-2xl transition-opacity', loading && 'opacity-60')}>
+            )}
+            {viewMode !== 'grid' && (
+            <Card className={cn('overflow-hidden rounded-xl transition-opacity', viewMode === 'auto' && 'md:hidden', loading && 'opacity-60')}>
               <div className='divide-y'>
                 {items.map((item) =>
                   item.kind === 'program' ? (
@@ -242,6 +239,8 @@ export function MyCoursesView() {
                 )}
               </div>
             </Card>
+            )}
+            </>
           )}
 
           <PaginationBar
@@ -275,28 +274,28 @@ function ProgramGridCard({ program }: { program: LearnerMyProgramItem }) {
     <div className='group relative pr-2.5 pb-2.5'>
       <div
         aria-hidden='true'
-        className='pointer-events-none absolute top-2.5 right-0 bottom-0 left-2.5 rounded-2xl border border-border/70 bg-muted/70 transition-transform duration-200 group-hover:translate-x-0.5 group-hover:translate-y-0.5'
+        className='pointer-events-none absolute top-2.5 right-0 bottom-0 left-2.5 rounded-xl border border-border/70 bg-muted/70'
       />
       <div
         aria-hidden='true'
-        className='pointer-events-none absolute top-1.25 right-1.25 bottom-1.25 left-1.25 rounded-2xl border border-border/90 bg-card/85 shadow-2xs transition-transform duration-200 group-hover:translate-x-0.5 group-hover:translate-y-0.5'
+        className='pointer-events-none absolute top-1.25 right-1.25 bottom-1.25 left-1.25 rounded-xl border border-border/90 bg-card/85'
       />
-      <article className='relative z-10 flex h-full flex-col overflow-hidden rounded-2xl border border-primary/25 bg-card shadow-xs transition-all duration-200 group-hover:-translate-y-0.5 group-hover:border-primary/45 group-hover:shadow-md'>
-        <Link href={href} className='relative block overflow-hidden bg-muted'>
+      <InteractiveCard className='z-10 flex h-full flex-col overflow-hidden'>
+        <Link href={href} className='relative block focus-visible:-outline-offset-2 overflow-hidden bg-muted'>
           <CourseCover
             src={program.imageUrl}
             title={program.title}
             alt=''
-            className='aspect-[16/10] w-full transition-transform duration-300 group-hover:scale-[1.03]'
+            className='aspect-[16/10] w-full'
           />
-          <div className='pointer-events-none absolute inset-x-0 bottom-0 h-12 bg-gradient-to-t from-black/45 to-transparent' />
+          <div className='pointer-events-none absolute inset-x-0 bottom-0 h-12 bg-gradient-to-t from-cover-overlay/45 to-transparent' />
           <div className='absolute top-2.5 left-2.5 flex items-center gap-1.5'>
-            <span className='inline-flex items-center gap-1 rounded-full bg-primary/95 px-2.5 py-0.5 text-[11px] font-semibold text-primary-foreground shadow-xs backdrop-blur-md'>
+            <span className='inline-flex items-center gap-1 rounded-full bg-primary/95 px-2.5 py-0.5 text-[11px] font-semibold text-primary-foreground backdrop-blur-md'>
               <Layers aria-hidden='true' className='size-3' />
               {c.programBadge}
             </span>
             {program.staged ? (
-              <span className='rounded-full bg-black/60 px-2 py-0.5 text-[10px] font-medium text-white backdrop-blur-sm'>
+              <span className='rounded-full bg-cover-overlay/60 px-2 py-0.5 text-[11px] font-medium text-cover-foreground backdrop-blur-sm'>
                 {c.stagedBadge}
               </span>
             ) : null}
@@ -304,8 +303,8 @@ function ProgramGridCard({ program }: { program: LearnerMyProgramItem }) {
         </Link>
         <div className='flex flex-1 flex-col justify-between gap-4 p-4'>
           <div className='space-y-2'>
-            <Link href={href} className='block'>
-              <h2 className='line-clamp-2 min-h-[2.5rem] text-[15px] font-semibold leading-snug text-foreground transition-colors group-hover:text-primary'>
+            <Link href={href} className='block min-h-11'>
+              <h2 className='line-clamp-2 min-h-[2.5rem] text-[15px] font-semibold leading-snug text-foreground transition-colors'>
                 {program.title}
               </h2>
             </Link>
@@ -326,14 +325,9 @@ function ProgramGridCard({ program }: { program: LearnerMyProgramItem }) {
               <Progress value={program.progress} aria-label={`${program.title} ${d.common.progressLabel(program.progress)}`} className='h-1.5' />
             </div>
           </div>
-          <div className='flex items-center justify-between border-t pt-3'>
-            <Link href={href} className='inline-flex items-center gap-1.5 text-xs font-semibold text-primary hover:text-primary/80'>
-              <span>{c.viewProgram}</span>
-              <ArrowRight aria-hidden='true' className='size-3.5 transition-transform group-hover:translate-x-0.5' />
-            </Link>
-          </div>
+          <CardFooterAction href={href} label={c.viewProgram} />
         </div>
-      </article>
+      </InteractiveCard>
     </div>
   );
 }
@@ -344,15 +338,15 @@ function ProgramListRow({ program }: { program: LearnerMyProgramItem }) {
   const c = d.catalog;
   const href = `/programs/${program.programId}`;
   return (
-    <Link href={href} className='group flex flex-col gap-3 px-4 py-3.5 transition-colors hover:bg-muted/40 sm:flex-row sm:items-center'>
-      <CourseCover src={program.imageUrl} title={program.title} alt='' className='aspect-[16/10] w-20 shrink-0 rounded-lg' />
+    <Link href={href} className='group interactive-row grid grid-cols-[5rem_minmax(0,1fr)] items-center gap-3 p-3 focus-visible:-outline-offset-2 sm:flex sm:p-4'>
+      <CourseCover src={program.imageUrl} title={program.title} alt='' className='aspect-[4/3] w-20 shrink-0 rounded-lg' />
       <div className='min-w-0 flex-1 space-y-1.5'>
         <div className='flex flex-wrap items-center gap-2'>
-          <h2 className='truncate text-sm font-semibold text-foreground group-hover:text-primary'>{program.title}</h2>
+          <h2 className='truncate text-sm font-semibold text-foreground' title={program.title}>{program.title}</h2>
           <Badge variant='secondary'>{c.programBadge}</Badge>
         </div>
-        <div className='flex items-center gap-3'>
-          <Progress value={program.progress} aria-label={`${program.title} ${d.common.progressLabel(program.progress)}`} className='h-1.5 max-w-xs flex-1' />
+        <div className='flex flex-wrap items-center gap-2'>
+          <Progress value={program.progress} aria-label={`${program.title} ${d.common.progressLabel(program.progress)}`} className='h-1.5 min-w-16 max-w-xs flex-1' />
           <span className='text-xs font-medium tabular-nums text-muted-foreground'>
             {program.completion.targetTotal > 0
               ? c.programProgress(program.completion.targetCompleted, program.completion.targetTotal)
@@ -360,7 +354,7 @@ function ProgramListRow({ program }: { program: LearnerMyProgramItem }) {
           </span>
         </div>
       </div>
-      <ArrowRight aria-hidden='true' className='size-4 shrink-0 text-muted-foreground group-hover:text-primary' />
+      <ArrowRight aria-hidden='true' className='hidden size-4 shrink-0 text-muted-foreground sm:block' />
     </Link>
   );
 }
@@ -381,31 +375,20 @@ function CourseGridCard({ course }: { course: LearnerMyCourseItem }) {
       : d.common.statusNotStarted;
 
   return (
-    <article className='group flex flex-col overflow-hidden rounded-2xl border bg-card shadow-xs transition-all duration-200 hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-md'>
-      <Link href={href} className='relative block overflow-hidden bg-muted'>
+    <InteractiveCard className='flex flex-col overflow-hidden'>
+      <Link href={href} className='relative block focus-visible:-outline-offset-2 overflow-hidden bg-muted'>
         <CourseCover
           src={course.imageUrl}
           title={course.title}
           alt=''
-          className='aspect-[16/10] w-full transition-transform duration-300 group-hover:scale-[1.03]'
+          className='aspect-[16/10] w-full'
         />
-        <div className='pointer-events-none absolute inset-x-0 bottom-0 h-12 bg-gradient-to-t from-black/45 to-transparent' />
+        <div className='pointer-events-none absolute inset-x-0 bottom-0 h-12 bg-gradient-to-t from-cover-overlay/45 to-transparent' />
         <div className='absolute top-2.5 left-2.5 flex items-center gap-1.5'>
-          <span
-            className={cn(
-              'inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-semibold backdrop-blur-md shadow-xs',
-              completed
-                ? 'bg-success/90 text-success-foreground'
-                : inProgress
-                  ? 'bg-primary/90 text-primary-foreground'
-                  : 'bg-card/90 text-foreground ring-1 ring-border/60',
-            )}
-          >
-            {statusLabel}
-          </span>
+          <Badge dot variant={completed ? 'success' : inProgress ? 'info' : 'outline'}>{statusLabel}</Badge>
         </div>
         {course.code ? (
-          <span className='absolute bottom-2 left-2.5 rounded-md bg-black/55 px-2 py-0.5 font-mono text-[10px] font-medium text-white backdrop-blur-sm'>
+          <span className='absolute bottom-2 left-2.5 rounded-md bg-cover-overlay/55 px-2 py-0.5 font-mono text-[11px] font-medium text-cover-foreground backdrop-blur-sm'>
             {course.code}
           </span>
         ) : null}
@@ -413,8 +396,8 @@ function CourseGridCard({ course }: { course: LearnerMyCourseItem }) {
 
       <div className='flex flex-1 flex-col justify-between gap-4 p-4'>
         <div className='space-y-2.5'>
-          <Link href={href} className='block'>
-            <h2 className='line-clamp-2 min-h-[2.5rem] text-[15px] font-semibold leading-snug text-foreground transition-colors group-hover:text-primary'>
+          <Link href={href} className='block min-h-11'>
+            <h2 className='line-clamp-2 min-h-[2.5rem] text-[15px] font-semibold leading-snug text-foreground transition-colors'>
               {course.title}
             </h2>
           </Link>
@@ -427,17 +410,10 @@ function CourseGridCard({ course }: { course: LearnerMyCourseItem }) {
           </div>
         </div>
 
-        <div className='flex items-center justify-between gap-2 border-t pt-3'>
-          <Link
-            href={href}
-            className='inline-flex items-center gap-1.5 text-xs font-semibold text-primary transition-colors hover:text-primary/80'
-          >
-            {completed ? <RotateCcw aria-hidden='true' className='size-3.5' /> : <Play aria-hidden='true' className='size-3.5' />}
-            <span>
-              {completed ? d.courseHistory.review : course.progress > 0 ? d.courseHistory.continue : d.courseHistory.start}
-            </span>
-            <ArrowRight aria-hidden='true' className='size-3.5 transition-transform group-hover:translate-x-0.5' />
-          </Link>
+        <CardFooterAction
+          href={href}
+          label={completed ? d.courseHistory.review : course.progress > 0 ? d.courseHistory.continue : d.courseHistory.start}
+        >
           {completed ? (
             <Button asChild size='sm' variant='ghost' className='h-7 gap-1 px-2 text-xs text-success hover:bg-success-soft hover:text-success'>
               <Link href={`/courses/${course.courseId}/certificate`}>
@@ -446,9 +422,9 @@ function CourseGridCard({ course }: { course: LearnerMyCourseItem }) {
               </Link>
             </Button>
           ) : null}
-        </div>
+        </CardFooterAction>
       </div>
-    </article>
+    </InteractiveCard>
   );
 }
 
@@ -467,21 +443,21 @@ function CourseListRow({ course }: { course: LearnerMyCourseItem }) {
       : d.common.statusNotStarted;
 
   return (
-    <div className='flex flex-col gap-3 px-4 py-3.5 transition-colors hover:bg-muted/40 sm:flex-row sm:items-center'>
-      <CourseCover src={course.imageUrl} title={course.title} alt='' className='aspect-[4/3] w-16 shrink-0 rounded-lg' />
+    <div className='interactive-row grid grid-cols-[5rem_minmax(0,1fr)] items-center gap-3 p-3 focus-visible:-outline-offset-2 sm:flex sm:p-4'>
+      <CourseCover src={course.imageUrl} title={course.title} alt='' className='aspect-[4/3] w-20 shrink-0 rounded-lg' />
       <div className='min-w-0 flex-1 space-y-1.5'>
         <div className='flex flex-wrap items-center gap-2'>
-          <h2 className='truncate text-sm font-semibold text-foreground'>{course.title}</h2>
+          <h2 className='truncate text-sm font-semibold text-foreground' title={course.title}>{course.title}</h2>
           <Badge variant={completed ? 'success' : 'outline'}>{statusLabel}</Badge>
         </div>
-        <div className='flex items-center gap-3'>
-          <Progress value={course.progress} aria-label={`${course.title} ${d.common.progressLabel(course.progress)}`} className='h-1.5 max-w-xs flex-1' />
+        <div className='flex flex-wrap items-center gap-2'>
+          <Progress value={course.progress} aria-label={`${course.title} ${d.common.progressLabel(course.progress)}`} className='h-1.5 min-w-16 max-w-xs flex-1' />
           <span className='text-xs font-medium tabular-nums text-muted-foreground'>
             {course.progress}% · {d.courseHistory.lessons(course.completedLessonCount, course.lessonCount)}
           </span>
         </div>
       </div>
-      <div className='flex shrink-0 items-center justify-end gap-1.5 sm:w-36'>
+      <div className='col-span-2 flex shrink-0 items-center justify-end gap-2'>
         {completed ? (
           <Button asChild size='icon-sm' variant='outline' title={d.courseHistory.certificate}>
             <Link href={`/courses/${course.courseId}/certificate`} aria-label={`${d.courseHistory.certificate}: ${course.title}`}>
@@ -489,7 +465,7 @@ function CourseListRow({ course }: { course: LearnerMyCourseItem }) {
             </Link>
           </Button>
         ) : null}
-        <Button asChild size='sm' variant={completed ? 'outline' : 'secondary'} className='w-24 justify-center'>
+        <Button asChild size='sm' variant={completed ? 'outline' : 'secondary'} className='justify-center'>
           <Link href={href}>
             {completed ? <RotateCcw aria-hidden='true' className='size-3.5' /> : <Play aria-hidden='true' className='size-3.5' />}
             {completed ? d.courseHistory.review : course.progress > 0 ? d.courseHistory.continue : d.courseHistory.start}

@@ -5,6 +5,7 @@ import { Toaster } from "@/components/ui/sonner";
 import { AuthProvider } from "@/components/auth/auth-provider";
 import { ThemeProvider } from "@/components/theme/theme-provider";
 import { Footer } from "@/components/layout/footer";
+import { VisualViewportSync } from "@/components/layout/VisualViewportSync";
 import { SkipLink } from "@/components/layout/skip-link";
 import { DEFAULT_LOCALE } from "@/lib/i18n/types";
 import { DEFAULT_SITE_SETTINGS } from "@/lib/site-settings";
@@ -13,13 +14,14 @@ import { NotificationRealtimeProvider } from "@/components/learner/NotificationR
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
-  subsets: ["latin"],
+  subsets: ["latin", "vietnamese"],
   display: "swap",
 });
 
 const geistMono = Geist_Mono({
   variable: "--font-geist-mono",
   subsets: ["latin"],
+  preload: false,
   display: "swap",
 });
 
@@ -34,9 +36,10 @@ export const metadata: Metadata = {
 
 export const viewport: Viewport = {
   themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#f8f8f5" },
-    { media: "(prefers-color-scheme: dark)", color: "#0f1211" },
+    { media: "(prefers-color-scheme: light)", color: "#e8ebf0" },
+    { media: "(prefers-color-scheme: dark)", color: "#111317" },
   ],
+  viewportFit: "cover",
 };
 
 export default function RootLayout({
@@ -54,6 +57,7 @@ export default function RootLayout({
           <AuthProvider>
             <SiteSettingsProvider>
               <NotificationRealtimeProvider>
+                <VisualViewportSync />
                 <div className="flex flex-1 flex-col">{children}</div>
                 <Footer />
                 <Toaster richColors closeButton position="top-right" />

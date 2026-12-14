@@ -149,8 +149,8 @@ export default function PersonalitySettingsPage() {
         </div>
         {dirty ? (
           <Badge
-            variant="outline"
-            className="border-amber-200 bg-amber-50 text-amber-800 dark:border-amber-800/60 dark:bg-amber-950/50 dark:text-amber-300"
+            variant="warning"
+            dot
           >
             {ui.unsavedChanges}
           </Badge>
@@ -170,10 +170,9 @@ export default function PersonalitySettingsPage() {
         <form className="space-y-5" onSubmit={handleSubmit}>
           {saveError ? <FormAlert message={saveError} /> : null}
 
-          {/* Card 1: Module & Invitation Switches */}
-          <div className="space-y-4 rounded-xl border bg-card p-5 shadow-xs">
+          <div className="space-y-4 rounded-xl border bg-card p-5">
             <div className="flex items-start gap-3">
-              <div className="flex size-9 shrink-0 items-center justify-center rounded-lg border bg-muted/40 text-primary">
+              <div className="flex size-9 shrink-0 items-center justify-center rounded-lg border bg-muted/40 text-muted-foreground">
                 <Sliders aria-hidden="true" className="size-4" />
               </div>
               <div className="space-y-0.5">
@@ -202,10 +201,9 @@ export default function PersonalitySettingsPage() {
             </div>
           </div>
 
-          {/* Card 2: Default Version & Target Units */}
-          <div className="space-y-4 rounded-xl border bg-card p-5 shadow-xs">
+          <div className="space-y-4 rounded-xl border bg-card p-5">
             <div className="flex items-start gap-3">
-              <div className="flex size-9 shrink-0 items-center justify-center rounded-lg border bg-muted/40 text-primary">
+              <div className="flex size-9 shrink-0 items-center justify-center rounded-lg border bg-muted/40 text-muted-foreground">
                 <Layers aria-hidden="true" className="size-4" />
               </div>
               <div className="space-y-0.5">
@@ -289,10 +287,9 @@ export default function PersonalitySettingsPage() {
             </div>
           </div>
 
-          {/* Card 3: Cadence & Retention */}
-          <div className="space-y-4 rounded-xl border bg-card p-5 shadow-xs">
+          <div className="space-y-4 rounded-xl border bg-card p-5">
             <div className="flex items-start gap-3">
-              <div className="flex size-9 shrink-0 items-center justify-center rounded-lg border bg-muted/40 text-primary">
+              <div className="flex size-9 shrink-0 items-center justify-center rounded-lg border bg-muted/40 text-muted-foreground">
                 <Clock aria-hidden="true" className="size-4" />
               </div>
               <div className="space-y-0.5">

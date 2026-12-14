@@ -9,14 +9,11 @@ import {
   ArrowLeft,
   Award,
   BookOpen,
-  CheckCircle2,
   ClipboardList,
   Clock,
   ListVideo,
   Lock,
-  MonitorSmartphone,
   PlayCircle,
-  Sparkles,
   Star,
   User,
   Users,
@@ -24,9 +21,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
-import { ButtonLoading } from "@/components/ui/loading";
-import { ErrorState } from "@/components/ui/error-state";
-import { getLocalizedApiError } from "@/lib/api-error";
+import { StickyBottomBar } from "@/components/ui/sticky-bottom-bar";
 import { EmptyState } from "@/components/ui/empty-state";
 import { SafeRichText } from "@/components/ui/safe-rich-text";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -39,6 +34,7 @@ import {
 } from "@/lib/api";
 import { useLocale } from "@/lib/i18n/use-locale";
 import { CourseCover } from "@/components/courses/course-cover";
+import { CourseEnrollmentActions } from "@/components/courses/CourseEnrollmentActions";
 import { CourseHomeworkPanel } from "@/components/courses/CourseHomeworkPanel";
 import { CourseReviewDialog } from "@/components/courses/CourseReviewDialog";
 import { CourseSurveyDialog } from "@/components/courses/CourseSurveyDialog";
@@ -208,13 +204,15 @@ export default function CourseDetailContent({ course }: { course: Course }) {
       ? configuredMinutes
       : lessons.length * MINUTES_PER_LESSON;
 
+  const showSecondaryActions =
+    isEnrolled && Boolean(reviewState?.eligible || surveyState?.eligible);
+
   return (
-    <div className="container-page py-7 md:py-10">
+    <div className="container-page pt-3 pb-28 sm:pt-6 md:pt-10 lg:pb-10">
       <Button
         variant="ghost"
-        size="sm"
         asChild
-        className="-ml-2 mb-5 text-muted-foreground hover:text-foreground"
+        className="-ml-2 mb-3 text-muted-foreground hover:text-foreground sm:mb-5"
       >
         <Link href={session ? "/dashboard/courses" : "/courses"}>
           <ArrowLeft aria-hidden="true" className="size-4" />
@@ -222,10 +220,9 @@ export default function CourseDetailContent({ course }: { course: Course }) {
         </Link>
       </Button>
 
-      <div className="grid gap-7 lg:grid-cols-[minmax(0,2fr)_minmax(19rem,1fr)] lg:gap-10">
-        {/* Left column: Hero + Tabs */}
-        <div className="min-w-0 space-y-6">
-          <div className="overflow-hidden rounded-2xl border bg-card shadow-xs">
+      <div className="grid gap-4 sm:gap-7 lg:grid-cols-[minmax(0,2fr)_minmax(19rem,1fr)] lg:gap-10">
+        <div className="min-w-0 space-y-4 sm:space-y-6">
+          <div className="overflow-hidden rounded-xl border bg-card">
             <div className="relative">
               <CourseCover
                 src={course.imageUrl}
@@ -234,41 +231,39 @@ export default function CourseDetailContent({ course }: { course: Course }) {
               />
               {isEnrolled ? (
                 <div className="absolute top-3.5 left-3.5">
-                  <span className="inline-flex items-center gap-1.5 rounded-full bg-success px-3 py-1 text-xs font-semibold text-white shadow-sm">
-                    <CheckCircle2 aria-hidden="true" className="size-3.5" />
+                  <Badge variant="success" dot className="bg-card px-3 py-1 text-xs font-semibold">
                     {cd.enrolledBadge}
-                  </span>
+                  </Badge>
                 </div>
               ) : null}
             </div>
 
-            <div className="space-y-4 p-5 sm:p-6">
-              <h1 className="text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
+            <div className="space-y-3 p-4 sm:space-y-4 sm:p-6">
+              <h1 className="text-2xl font-semibold tracking-tight text-foreground sm:text-3xl">
                 {course.title}
               </h1>
 
-              {/* Metadata chips */}
-              <div className="flex flex-wrap items-center gap-2 text-xs">
+              <div className="grid grid-cols-2 gap-2 text-xs sm:flex sm:flex-wrap sm:items-center">
                 <span className="inline-flex items-center gap-1.5 rounded-lg border bg-muted/40 px-2.5 py-1.5 font-medium text-foreground">
-                  <User aria-hidden="true" className="size-3.5 text-primary" />
-                  <span className="text-muted-foreground">
-                    {cd.byInstructor}:
+                  <User aria-hidden="true" className="size-3.5 shrink-0 text-muted-foreground" />
+                  <span className="min-w-0 [overflow-wrap:anywhere]">
+                    <span className="text-muted-foreground">{cd.byInstructor}: </span>
+                    {course.author.username}
                   </span>
-                  <span>{course.author.username}</span>
                 </span>
                 <span className="inline-flex items-center gap-1.5 rounded-lg border bg-muted/40 px-2.5 py-1.5 font-medium text-foreground">
-                  <Users aria-hidden="true" className="size-3.5 text-primary" />
+                  <Users aria-hidden="true" className="size-3.5 text-muted-foreground" />
                   <span>{cd.learnersCount(course._count.enrollments)}</span>
                 </span>
                 <span className="inline-flex items-center gap-1.5 rounded-lg border bg-muted/40 px-2.5 py-1.5 font-medium text-foreground">
                   <BookOpen
                     aria-hidden="true"
-                    className="size-3.5 text-primary"
+                    className="size-3.5 text-muted-foreground"
                   />
                   <span>{cd.lessonsCount(lessons.length)}</span>
                 </span>
                 <span className="inline-flex items-center gap-1.5 rounded-lg border bg-muted/40 px-2.5 py-1.5 font-medium text-foreground">
-                  <Clock aria-hidden="true" className="size-3.5 text-primary" />
+                  <Clock aria-hidden="true" className="size-3.5 text-muted-foreground" />
                   <span>{cd.estimatedMinutes(totalMinutes)}</span>
                 </span>
               </div>
@@ -276,16 +271,16 @@ export default function CourseDetailContent({ course }: { course: Course }) {
           </div>
 
           <Tabs defaultValue="overview" className="w-full">
-            <TabsList className="h-11 w-full rounded-xl border bg-card p-1 sm:w-fit">
+            <TabsList className="min-h-11 h-auto w-full items-stretch rounded-xl border border-border p-1 sm:w-fit">
               <TabsTrigger
                 value="overview"
-                className="rounded-lg px-5 text-sm font-medium"
+                className="min-w-0 rounded-lg px-2 text-sm font-medium sm:px-5"
               >
                 {cd.tabOverview}
               </TabsTrigger>
               <TabsTrigger
                 value="curriculum"
-                className="gap-2 rounded-lg px-5 text-sm font-medium"
+                className="min-w-0 gap-1.5 rounded-lg px-2 text-sm font-medium sm:gap-2 sm:px-5"
               >
                 <span>{cd.tabCurriculum}</span>
                 <Badge
@@ -298,7 +293,7 @@ export default function CourseDetailContent({ course }: { course: Course }) {
             </TabsList>
 
             <TabsContent value="overview" className="mt-5 space-y-5">
-              <section className="rounded-2xl border bg-card p-5 shadow-xs sm:p-6">
+              <section className="rounded-xl border bg-card p-5 sm:p-6">
                 <h2 className="text-base font-semibold tracking-tight text-foreground">
                   {cd.aboutTitle}
                 </h2>
@@ -308,35 +303,10 @@ export default function CourseDetailContent({ course }: { course: Course }) {
                   className="mt-3 text-sm leading-relaxed text-muted-foreground"
                 />
               </section>
-
-              <section className="rounded-2xl border bg-card p-5 shadow-xs sm:p-6">
-                <div className="flex items-center gap-2">
-                  <span className="flex size-7 items-center justify-center rounded-lg bg-accent text-primary">
-                    <Sparkles aria-hidden="true" className="size-4" />
-                  </span>
-                  <h2 className="text-base font-semibold tracking-tight text-foreground">
-                    {cd.whatYouLearnTitle}
-                  </h2>
-                </div>
-                <ul className="mt-4 grid gap-3 text-sm text-foreground/85 sm:grid-cols-2">
-                  {cd.whatYouLearnItems.map((item) => (
-                    <li
-                      key={item}
-                      className="flex items-start gap-2.5 rounded-xl border border-border/60 bg-muted/25 px-3.5 py-2.5"
-                    >
-                      <CheckCircle2
-                        aria-hidden="true"
-                        className="mt-0.5 size-4 shrink-0 text-success"
-                      />
-                      <span className="leading-snug">{item}</span>
-                    </li>
-                  ))}
-                </ul>
-              </section>
             </TabsContent>
 
             <TabsContent value="curriculum" className="mt-5">
-              <div className="overflow-hidden rounded-2xl border bg-card shadow-xs">
+              <div className="overflow-hidden rounded-xl border bg-card">
                 <div className="flex flex-wrap items-center justify-between gap-2 border-b bg-muted/25 px-5 py-4">
                   <h2 className="text-base font-semibold text-foreground">
                     {cd.courseContentTitle}
@@ -353,7 +323,7 @@ export default function CourseDetailContent({ course }: { course: Course }) {
                         isEnrolled && lesson.locked === true;
                       const body = (
                         <>
-                          <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-accent text-xs font-bold tabular-nums text-primary">
+                          <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-muted text-xs font-semibold tabular-nums text-muted-foreground">
                             {index + 1}
                           </span>
                           <span className="min-w-0 flex-1">
@@ -364,13 +334,13 @@ export default function CourseDetailContent({ course }: { course: Course }) {
                               {chapterLocked ? (
                                 <Badge
                                   variant="outline"
-                                  className="h-5 shrink-0 px-1.5 text-[10px]"
+                                  className="h-5 shrink-0 px-1.5 text-[11px]"
                                 >
                                   {cd.chapterLockedBadge}
                                 </Badge>
                               ) : null}
                             </span>
-                            <span className="mt-0.5 flex items-center gap-1.5 text-xs text-muted-foreground">
+                            <span className="mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs text-muted-foreground">
                               {lesson.hasVideo || lesson.videoUrl ? (
                                 <span className="inline-flex items-center gap-1 rounded bg-muted px-1.5 py-0.5 text-[11px] font-medium">
                                   <PlayCircle
@@ -389,7 +359,7 @@ export default function CourseDetailContent({ course }: { course: Course }) {
                                 )}
                               </span>
                               {chapterLocked ? (
-                                <span className="hidden truncate sm:inline">
+                                <span>
                                   · {cd.chapterLockedNotice}
                                 </span>
                               ) : null}
@@ -409,7 +379,7 @@ export default function CourseDetailContent({ course }: { course: Course }) {
                                 </span>
                               </>
                             ) : (
-                              <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-accent/80 text-primary transition-colors group-hover:bg-primary group-hover:text-primary-foreground">
+                              <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-accent/80 text-accent-foreground transition-colors group-hover:bg-primary group-hover:text-primary-foreground">
                                 <PlayCircle
                                   aria-hidden="true"
                                   className="size-4"
@@ -432,7 +402,7 @@ export default function CourseDetailContent({ course }: { course: Course }) {
                           {isEnrolled ? (
                             <Link
                               href={`/courses/${course.id}/lessons/${lesson.id}`}
-                              className="group flex items-center gap-3.5 px-5 py-3.5 transition-colors hover:bg-muted/40 focus-visible:-outline-offset-2"
+                              className="interactive-row group flex items-center gap-3.5 px-5 py-3.5 focus-visible:-outline-offset-2"
                             >
                               {body}
                             </Link>
@@ -460,34 +430,37 @@ export default function CourseDetailContent({ course }: { course: Course }) {
           </Tabs>
         </div>
 
-        {/* Right Sticky Action Card */}
         <aside
           aria-labelledby="enroll-heading"
           className="lg:sticky lg:top-24 lg:self-start"
         >
-          <div className="overflow-hidden rounded-2xl border bg-card shadow-sm">
-            <div className="border-b bg-gradient-to-br from-accent/70 via-card to-card px-6 py-5">
+          <div className="interactive-card overflow-hidden rounded-xl border bg-card">
+            <div className="border-b bg-card px-5 py-4 sm:px-6 sm:py-5">
               {isEnrolled ? (
-                <Badge variant="success" className="mb-2.5 gap-1">
-                  <CheckCircle2 aria-hidden="true" className="size-3" />
+                <Badge variant="success" dot className="mb-2.5">
                   {cd.enrolledBadge}
                 </Badge>
               ) : null}
               <h2
                 id="enroll-heading"
-                className="text-lg font-bold tracking-tight text-foreground"
+                className="text-lg font-semibold tracking-tight text-foreground"
               >
-                {isEnrolled ? cd.enrolledTitle : cd.joinTitle}
+                <span className="lg:hidden">
+                  {isEnrolled ? cd.enrolledTitle : cd.summaryCardTitle}
+                </span>
+                <span className="hidden lg:inline">
+                  {isEnrolled ? cd.enrolledTitle : cd.joinTitle}
+                </span>
               </h2>
-              <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
+              <p className="mt-1 hidden text-xs leading-relaxed text-muted-foreground lg:block">
                 {isEnrolled ? cd.enrolledSubtitle : cd.joinSubtitle}
               </p>
             </div>
 
-            <div className="p-6">
+            <div className="p-5 sm:p-6">
               <ul className="space-y-3 text-sm text-foreground">
                 <li className="flex items-center gap-3">
-                  <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-accent text-primary">
+                  <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground">
                     <BookOpen aria-hidden="true" className="size-4" />
                   </span>
                   <span className="font-medium">
@@ -496,163 +469,117 @@ export default function CourseDetailContent({ course }: { course: Course }) {
                 </li>
                 {course.certificationEnabled !== false ? (
                   <li className="flex items-center gap-3">
-                    <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-accent text-primary">
+                    <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground">
                       <Award aria-hidden="true" className="size-4" />
                     </span>
                     <span>{cd.benefitCertificate}</span>
                   </li>
                 ) : null}
-                <li className="flex items-center gap-3">
-                  <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-accent text-primary">
-                    <Clock aria-hidden="true" className="size-4" />
-                  </span>
-                  <span>{cd.benefitLifetime}</span>
-                </li>
-                <li className="flex items-center gap-3">
-                  <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-accent text-primary">
-                    <MonitorSmartphone aria-hidden="true" className="size-4" />
-                  </span>
-                  <span>{cd.benefitDevices}</span>
-                </li>
               </ul>
 
-              <div className="mt-6 border-t pt-5">
-                {checkingEnrollment ? (
-                  <Skeleton className="h-11 w-full rounded-xl" />
-                ) : Boolean(currentCheck?.error) ? (
-                  <ErrorState
-                    message={getLocalizedApiError(currentCheck?.error, t)}
+              <div
+                className={
+                  showSecondaryActions
+                    ? "mt-6 space-y-2.5 border-t pt-5"
+                    : "mt-6 hidden space-y-2.5 border-t pt-5 lg:block"
+                }
+              >
+                <div className="hidden lg:block">
+                  <CourseEnrollmentActions
+                    variant="card"
+                    courseId={course.id}
+                    checking={checkingEnrollment}
+                    error={currentCheck?.error ?? null}
                     onRetry={() => {
                       setEnrollmentRevision((value) => value + 1);
                     }}
+                    isEnrolled={isEnrolled}
+                    continueLessonId={continueLesson?.id}
+                    enrollmentMode={course.enrollmentMode}
+                    requestStatus={requestStatus}
+                    isAuthenticated={Boolean(session)}
+                    isEnrolling={isEnrolling}
+                    onEnroll={handleEnroll}
                   />
-                ) : isEnrolled ? (
-                  <div className="space-y-2.5">
-                    {continueLesson ? (
-                      <Button
-                        size="lg"
-                        className="h-11 w-full rounded-xl font-semibold shadow-xs"
-                        asChild
-                      >
-                        <Link
-                          href={`/courses/${course.id}/lessons/${continueLesson.id}`}
-                        >
-                          <PlayCircle aria-hidden="true" className="size-4" />
-                          {cd.continueLearning}
-                        </Link>
-                      </Button>
-                    ) : (
-                      <p className="text-center text-sm text-muted-foreground">
-                        {cd.lessonsSoonHint}
-                      </p>
-                    )}
-                    {reviewState?.eligible ? (
-                      <Button
-                        type="button"
-                        size="lg"
-                        variant="outline"
-                        className="h-11 w-full justify-between rounded-xl border-amber-500/40 bg-amber-500/10 font-semibold text-amber-700 hover:bg-amber-500/15 dark:text-amber-300"
-                        onClick={() => setReviewDialogOpen(true)}
-                      >
-                        <span className="inline-flex items-center gap-2">
-                          <Star
-                            aria-hidden="true"
-                            className="size-4 text-amber-500"
-                            fill={reviewState.review ? "currentColor" : "none"}
-                          />
-                          <span>
-                            {reviewState.review
-                              ? t.courseReview.editReviewBtn
-                              : t.courseReview.rateCourseBtn}
-                          </span>
-                        </span>
-                        {reviewState.review ? (
-                          <Badge
-                            variant="outline"
-                            className="border-amber-500/40 bg-amber-500/15 text-[11px] font-bold text-amber-700 dark:text-amber-200"
-                          >
-                            {t.courseReview.ratedBadge(
-                              reviewState.review.rating,
-                            )}
-                          </Badge>
-                        ) : null}
-                      </Button>
-                    ) : null}
-                    {surveyState?.eligible ? (
-                      <Button
-                        type="button"
-                        size="lg"
-                        variant="outline"
-                        className="h-11 w-full justify-between rounded-xl border-indigo-500/40 bg-indigo-500/10 font-semibold text-indigo-700 hover:bg-indigo-500/15 dark:text-indigo-300"
-                        onClick={() => setSurveyDialogOpen(true)}
-                      >
-                        <span className="inline-flex items-center gap-2">
-                          <ClipboardList aria-hidden="true" className="size-4" />
-                          <span>
-                            {surveyState.response
-                              ? t.courseSurvey.editSurveyBtn
-                              : t.courseSurvey.takeSurveyBtn}
-                          </span>
-                        </span>
-                        <Badge
-                          variant="outline"
-                          className={
-                            surveyState.response
-                              ? "border-emerald-500/40 bg-emerald-500/15 text-[11px] font-semibold text-emerald-700 dark:text-emerald-300"
-                              : "border-indigo-500/40 bg-indigo-500/15 text-[11px] font-semibold text-indigo-700 dark:text-indigo-200"
-                          }
-                        >
-                          {surveyState.response
-                            ? t.courseSurvey.submittedBadge
-                            : t.courseSurvey.pendingBadge}
-                        </Badge>
-                      </Button>
-                    ) : null}
-                  </div>
-                ) : course.enrollmentMode === "ASSIGNED_ONLY" ? (
-                  <div className="space-y-2 text-center">
-                    <Button
-                      size="lg"
-                      variant="outline"
-                      className="h-11 w-full rounded-xl"
-                      disabled
-                    >
-                      <Lock aria-hidden="true" className="size-4" />
-                      {c.assignedOnlyBadge}
-                    </Button>
-                    <p className="text-xs text-muted-foreground">
-                      {c.assignedOnlyNotice}
-                    </p>
-                  </div>
-                ) : requestStatus === "PENDING" ? (
+                </div>
+                {reviewState?.eligible ? (
                   <Button
+                    type="button"
                     size="lg"
                     variant="outline"
-                    className="h-11 w-full rounded-xl"
-                    disabled
+                    className="h-11 w-full justify-between rounded-xl font-semibold"
+                    onClick={() => setReviewDialogOpen(true)}
                   >
-                    {c.pendingApprovalBadge}
+                    <span className="inline-flex items-center gap-2">
+                      <Star
+                        aria-hidden="true"
+                        className="size-4 text-warning"
+                        fill={reviewState.review ? "currentColor" : "none"}
+                      />
+                      <span>
+                        {reviewState.review
+                          ? t.courseReview.editReviewBtn
+                          : t.courseReview.rateCourseBtn}
+                      </span>
+                    </span>
+                    {reviewState.review ? (
+                      <Badge variant="secondary" className="text-[11px] font-semibold">
+                        {t.courseReview.ratedBadge(reviewState.review.rating)}
+                      </Badge>
+                    ) : null}
                   </Button>
-                ) : (
-                  <ButtonLoading
+                ) : null}
+                {surveyState?.eligible ? (
+                  <Button
+                    type="button"
                     size="lg"
-                    className="h-11 w-full rounded-xl font-semibold shadow-xs"
-                    onClick={handleEnroll}
-                    loading={isEnrolling}
-                    loadingText={c.enrolling}
+                    variant="outline"
+                    className="h-11 w-full justify-between rounded-xl font-semibold"
+                    onClick={() => setSurveyDialogOpen(true)}
                   >
-                    {!session
-                        ? c.signInToEnroll
-                        : course.enrollmentMode === "APPROVAL_REQUIRED"
-                          ? c.requestEnroll
-                          : cd.enrollNow}
-                  </ButtonLoading>
-                )}
+                    <span className="inline-flex items-center gap-2">
+                      <ClipboardList aria-hidden="true" className="size-4 text-muted-foreground" />
+                      <span>
+                        {surveyState.response
+                          ? t.courseSurvey.editSurveyBtn
+                          : t.courseSurvey.takeSurveyBtn}
+                      </span>
+                    </span>
+                    <Badge
+                      variant={surveyState.response ? "success" : "secondary"}
+                      dot={Boolean(surveyState.response)}
+                      className="text-[11px] font-semibold"
+                    >
+                      {surveyState.response
+                        ? t.courseSurvey.submittedBadge
+                        : t.courseSurvey.pendingBadge}
+                    </Badge>
+                  </Button>
+                ) : null}
               </div>
             </div>
           </div>
         </aside>
       </div>
+
+      <StickyBottomBar hidden={reviewDialogOpen || surveyDialogOpen}>
+        <CourseEnrollmentActions
+          variant="sticky"
+          courseId={course.id}
+          checking={checkingEnrollment}
+          error={currentCheck?.error ?? null}
+          onRetry={() => {
+            setEnrollmentRevision((value) => value + 1);
+          }}
+          isEnrolled={isEnrolled}
+          continueLessonId={continueLesson?.id}
+          enrollmentMode={course.enrollmentMode}
+          requestStatus={requestStatus}
+          isAuthenticated={Boolean(session)}
+          isEnrolling={isEnrolling}
+          onEnroll={handleEnroll}
+        />
+      </StickyBottomBar>
 
       {isEnrolled && session ? (
         <>

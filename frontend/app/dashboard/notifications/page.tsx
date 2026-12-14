@@ -1,5 +1,11 @@
+import { MobileLayout } from "@/components/layout/mobile-layout";
+import { NotificationsCenterView as MobileView } from "@/components/learner/mobile/NotificationsCenterView";
 import { NotificationsCenterView } from '@/components/learner/NotificationsCenterView';
 
 export default function NotificationsCenterPage() {
-  return <NotificationsCenterView />;
+  return (
+    <MobileLayout mobile={<MobileView />}>
+      <NotificationsCenterView />
+    </MobileLayout>
+  );
 }

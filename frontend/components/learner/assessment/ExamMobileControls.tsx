@@ -53,12 +53,13 @@ export function ExamMobileControls({
   | "answeredCount"
 >) {
   return (
-    <div className="fixed inset-x-0 bottom-0 z-30 border-t bg-card/95 px-4 py-2.5 backdrop-blur lg:hidden">
+    <div className="fixed inset-x-0 bottom-0 z-40 border-t bg-card/95 px-4 pt-2.5 pb-[max(0.625rem,env(safe-area-inset-bottom))] backdrop-blur lg:hidden">
       <div className="mx-auto flex max-w-6xl items-center justify-between gap-2">
         <Button
           type="button"
           variant="outline"
           size="sm"
+          aria-label={ex.prevPage}
           disabled={safePage <= 1}
           onClick={() => {
             setCurrentPage((p) => Math.max(1, p - 1));
@@ -76,7 +77,7 @@ export function ExamMobileControls({
               size="sm"
               className="flex-1 gap-2 font-semibold tabular-nums"
             >
-              <LayoutGrid aria-hidden="true" className="size-4 text-primary" />
+              <LayoutGrid aria-hidden="true" className="size-4 text-muted-foreground" />
               {ex.openPaletteMobile(
                 answeredCount,
                 detail.questions.length,
@@ -125,6 +126,7 @@ export function ExamMobileControls({
           type="button"
           variant="outline"
           size="sm"
+          aria-label={ex.nextPage}
           disabled={safePage >= totalPages}
           onClick={() => {
             setCurrentPage((p) => Math.min(totalPages, p + 1));

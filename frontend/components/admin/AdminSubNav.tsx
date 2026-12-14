@@ -8,6 +8,7 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sh
 import { ADMIN_NAV_ITEMS } from '@/lib/admin-nav';
 import { useLocale } from '@/lib/i18n/use-locale';
 import type { WorkspaceNavItem } from '@/hooks/useWorkspaceNav';
+import { pillStyles } from '@/components/ui/pill-styles';
 import { cn } from '@/lib/utils';
 
 function isNavItemActive(pathname: string, href: string): boolean {
@@ -59,7 +60,7 @@ export function AdminSubNav({
               type='button'
               onClick={() => scrollByAmount(-240)}
               aria-label={dict.header.scrollLeft}
-              className='absolute left-2 z-10 flex size-7 items-center justify-center rounded-full border bg-card/95 text-muted-foreground shadow-xs transition-colors hover:bg-muted hover:text-foreground'
+              className='absolute left-2 z-10 flex size-7 items-center justify-center rounded-full border bg-card/95 text-muted-foreground transition-colors hover:bg-surface-hover hover:text-foreground'
             >
               <ChevronLeft aria-hidden='true' className='size-4' />
             </button>
@@ -79,10 +80,8 @@ export function AdminSubNav({
                   href={item.href}
                   aria-current={active ? 'page' : undefined}
                   className={cn(
-                    'shrink-0 whitespace-nowrap rounded-lg px-3 py-1.5 text-[13px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
-                    active
-                      ? 'bg-accent font-medium text-accent-foreground'
-                      : 'text-muted-foreground hover:bg-muted/70 hover:text-foreground',
+                    'shrink-0 whitespace-nowrap rounded-lg px-3 py-1.5 text-[13px]',
+                    pillStyles(active),
                   )}
                 >
                   {dict.nav[item.key]}
@@ -96,7 +95,7 @@ export function AdminSubNav({
               type='button'
               onClick={() => scrollByAmount(240)}
               aria-label={dict.header.scrollRight}
-              className='absolute right-2 z-10 flex size-7 items-center justify-center rounded-full border bg-card/95 text-muted-foreground shadow-xs transition-colors hover:bg-muted hover:text-foreground'
+              className='absolute right-2 z-10 flex size-7 items-center justify-center rounded-full border bg-card/95 text-muted-foreground transition-colors hover:bg-surface-hover hover:text-foreground'
             >
               <ChevronRight aria-hidden='true' className='size-4' />
             </button>
@@ -120,9 +119,7 @@ export function AdminSubNav({
                   aria-current={path === '/admin' ? 'page' : undefined}
                   className={cn(
                     'rounded-md px-2.5 py-1 text-xs font-medium',
-                    path === '/admin'
-                      ? 'bg-accent text-accent-foreground'
-                      : 'border text-muted-foreground hover:bg-muted hover:text-foreground',
+                    pillStyles(path === '/admin'),
                   )}
                 >
                   {name}
@@ -140,15 +137,13 @@ export function AdminSubNav({
                     onClick={onCloseMobileMenu}
                     aria-current={active ? 'page' : undefined}
                     className={cn(
-                      'flex items-center justify-between rounded-lg px-3 py-2 text-sm transition-colors',
-                      active
-                        ? 'bg-accent font-medium text-accent-foreground'
-                        : 'text-muted-foreground hover:bg-muted hover:text-foreground',
+                      'flex items-center justify-between rounded-lg px-3 py-2 text-sm',
+                      pillStyles(active),
                     )}
                   >
                     <span>{dict.nav[item.key]}</span>
                     {!item.implemented ? (
-                      <span className='rounded bg-muted px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground'>
+                      <span className='rounded bg-muted px-1.5 py-0.5 text-[11px] font-medium text-muted-foreground'>
                         P{item.phase}
                       </span>
                     ) : null}

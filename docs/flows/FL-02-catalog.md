@@ -47,29 +47,39 @@ Từ danh mục công khai hoặc trang đăng ký đã đăng nhập, nhập t�
 
 ## Thử bảng màu danh mục
 
-Khách và học viên đã đăng nhập xem nội dung `/courses` theo theme hiện tại. Light dùng đỏ trên nền xám lạnh sáng. Dark dùng hồng xám trên nền xám lạnh tối. Bộ lọc đang chọn, menu sắp xếp, menu số mục mỗi trang, đường dẫn và viền focus dùng màu của danh mục. Nhãn đăng ký dùng chung nền trung tính. Chữ, chấm và viền lấy màu từ trạng thái tương ứng: xanh khi đã đăng ký, vàng khi chờ duyệt, đỏ khi bị từ chối và xám khi chưa đăng ký.
+Khách và học viên đã đăng nhập xem `/courses` và `/courses/[id]` đồng nhất theo Brand v2 toàn cục (`:root`/`.dark` trong `globals.css` sau Phase 5; trước đó kích hoạt qua `LearnerThemeScope` `data-brand="v2"`), bao gồm thanh điều hướng, footer, menu ngôn ngữ, menu sắp xếp, phân trang và hộp thoại đánh giá/khảo sát qua portal.
+
+- **Sửa lỗi đã xử lý trong Design System Phase 1:**
+  - *Điều kiện tái hiện trước khi sửa:* `/courses` chỉ gắn theme lên `<main>` khiến thanh điều hướng/footer lệch màu xanh dương cũ; `--primary` `#d42f3d` và `--destructive` Light `#dc2626` trên `--destructive-soft` chưa đạt tương phản 4,5:1; nút có vòng focus kép và vùng chạm bộ lọc chỉ 28px; chi tiết khóa hiển thị hai khối khẳng định cố định ("Bạn sẽ học được gì", "Truy cập trọn đời") không có dữ liệu thật và hộp thoại đánh giá/khảo sát dùng literal màu Tailwind. Ở đợt rà soát Phase 1 tiếp theo: `Button` mất vòng focus bàn phím do `outline-none` trong Tailwind v4 giữ `--tw-outline-style: none`, liên kết ảnh bìa và hàng danh sách `/courses` bị `overflow-hidden` cắt vòng focus, ba nhóm lọc `SegmentedControl` dùng trùng hoặc sai ngữ nghĩa `aria-label`, các nút phân trang và nút `SegmentedControl size="sm"` chỉ cao 32px, và `TabsList` cơ sở có `border` làm ảnh hưởng tab gạch chân ở Admin.
+  - *Hành vi đúng sau khi sửa:* Token tập trung trong [globals.css](../../frontend/app/globals.css) (`#b02238` Light / `#ea5f73` Dark, `--destructive` `#c62828` Light / `#f0605d` Dark); `Button`, `SegmentedControl` và `TabsTrigger` dùng `focus-visible:outline-solid` (liên kết trong khung `overflow-hidden` ở `RegistrationCenterView.tsx` dùng `focus-visible:-outline-offset-2`); các bộ lọc dùng `SegmentedControl` với `aria-label` phân biệt (`filterByType`, `filterByEnrollment`, `viewMode`), `ring-accent-foreground/65`, chiều cao khung ngoài `h-9` (36px) với `size="sm"` khớp ô tìm kiếm/sắp xếp/nút và ≥ 44px trên cảm ứng; nút phân trang `PaginationBar` dùng kích thước chuẩn ≥ 36px; `TabsList` cơ sở giữ không viền để tương thích Admin còn chi tiết khóa gắn `border border-border` trực tiếp; `Badge dot` hiển thị trạng thái trên nền trung tính; thẻ danh mục chỉ giữ nhấc 2px, đổi viền/bóng và dịch mũi tên 2px; chi tiết khóa bỏ khẳng định cố định không có dữ liệu thật.
+- **Sửa lỗi căn chỉnh chiều cao thanh công cụ `/courses`:**
+  - *Điều kiện tái hiện trước khi sửa:* `SegmentedControl` đặt `min-h-9` (36px) cho từng nút bên trong khung `p-1 border` khiến tổng chiều cao ngoài lên tới 46px, đồng thời bộ lọc loại ở `RegistrationCenterView.tsx` dùng cỡ mặc định nên cụm lọc bị to và cao lệch hẳn so với ô tìm kiếm (`h-9`), ô sắp xếp (`size="sm"` `h-9`) và các nút khác trên web.
+  - *Hành vi đúng sau khi sửa:* `SegmentedControl` dùng chiều cao khung ngoài `h-9` (36px) cho `size="sm"` và `h-10` (40px) cho `size="default"` với `p-[3px]` (nút bên trong `h-full` cao 28px/32px trên desktop, `min-h-11` / 44px trên cảm ứng), và bộ lọc loại (`typeTabs`) trong `RegistrationCenterView.tsx` truyền `size="sm"` để đồng nhất toàn bộ thanh công cụ danh mục ở mức 36px.
+- **Phase 1.5 Mobile-first UX (`/courses` và `/courses/[id]`):**
+  - *Điều kiện tái hiện trước khi sửa:* Thanh lọc `/courses` phình 4 tầng trên mobile và thẻ `aspect-[16/10]` chiếm quá nhiều màn hình đầu; `PaginationBar` full-mode 7 nút (`44px` trên cảm ứng) tràn ngang ở `360px`; `TabsList` khóa `h-11` bị tràn bởi `TabsTrigger` `44px`; `chapterLockedNotice` ẩn trên `< sm`; hộp thoại đánh giá/khảo sát dùng `max-h-[90vh]`, nút đóng `32px`, footer cuộn theo nội dung dài, thang `1–10` `flex-wrap` ra `7+3`; CTA ghi danh/tiếp tục học nằm cuối trang sau danh sách bài học trên `< lg`.
+  - *Hành vi đúng sau khi sửa:* `viewportFit: "cover"` trong `layout.tsx`; `PaginationBar` tự thu gọn thành compact (`<` — trang X/Y — `>`) dưới `sm` và giữ full bar ở `>= sm`; `/courses` mặc định `viewMode="auto"` (danh sách ngang gọn ảnh `w-24` `< md`, lưới `>= md`, ưu tiên lựa chọn thủ công), gom lọc phụ + sắp xếp + chế độ xem vào `CatalogFilterSheet` (`Sheet side="bottom"` `bg-popover`, nút đóng `44px` cảm ứng) kèm chip xóa nhanh; `/courses/[id]` dùng `TabsList min-h-11 h-auto items-stretch`, hiển thị `chapterLockedNotice` trên mobile, `CourseReviewDialog` & `CourseSurveyDialog` `max-h-[90dvh]` tách header/footer cố định + thang `1–10` `grid-cols-5 sm:flex` + nút đóng `44px`, và `StickyBottomBar` dùng chung `CourseEnrollmentActions` (ẩn nút trùng ở `<aside>` trên `< lg`, tự ẩn khi mở Dialog hoặc bàn phím ảo ở composer bài tập, hiển thị rõ badge `REJECTED`).
 
 ### Chỉnh bảng màu
 
-Sửa [registration-center-theme.module.css](../../frontend/components/learner/registration-center-theme.module.css). Khối `.theme` là Light, khối `:global(.dark) .theme` là Dark. Trang danh mục, menu sắp xếp và menu phân trang đều nhận cùng class theme.
+Sửa khối `:root` và `.dark` trong [globals.css](../../frontend/app/globals.css) theo quy chuẩn của [DESIGN.md](../../DESIGN.md). Kiểm tra lại tương phản bằng `node frontend/scripts/verify-design-tokens.mjs`.
 
 | Muốn đổi | Biến màu |
 | --- | --- |
 | Nền trang, thẻ và chữ chính | `--background`, `--card`, `--foreground` |
-| Nút chính và chữ trên nút | `--primary`, `--primary-foreground` |
+| Nút chính và chữ trên nút | `--primary`, `--primary-foreground`, `--primary-hover` |
 | Nền nhấn nhẹ và chữ trên nền nhấn | `--accent`, `--accent-foreground` |
-| Nút phụ và nội dung ít nổi bật | `--secondary`, `--secondary-foreground`, `--muted`, `--muted-foreground` |
+| Nút phụ và nội dung ít nổi bật | `--secondary`, `--secondary-foreground`, `--muted`, `--muted-foreground`, `--surface-hover` |
 | Trạng thái thành công, cảnh báo, lỗi và thông tin | `--success`, `--warning`, `--destructive`, `--info` và các cặp `-soft`, `-foreground` tương ứng |
-| Lớp phủ và chữ trên ảnh bìa | `--catalog-cover-overlay`, `--catalog-cover-foreground` |
-| Nền và biểu tượng bìa trống | `--catalog-cover-placeholder`, `--catalog-cover-icon` |
-| Nền và biểu tượng nút bố cục đang chọn | `--catalog-selected-layout`, `--catalog-selected-layout-foreground` |
+| Lớp phủ, nền và biểu tượng bìa trống | `--cover-overlay`, `--cover-foreground`, `--cover-placeholder`, `--cover-icon` |
 | Viền ô nhập và focus bàn phím | `--input`, `--ring` |
 
-Màu hover được tính từ các biến trên. Khi chỉnh thời gian hay cách hover, dùng [registration-center.module.css](../../frontend/components/learner/registration-center.module.css). Xem lại cả Light và Dark, gồm menu sắp xếp, phân trang và focus.
-
-Khi dùng bảng màu này ở trang tiếp theo, các component chung tiếp tục đọc các biến theo vai trò, chẳng hạn `bg-warning-soft text-warning` cho trạng thái chờ duyệt. Cặp `--warning` và `--warning-foreground` dùng cho nhãn có nền cảnh báo đậm.
+Hành vi hover và focus nằm trực tiếp trong `Button`, `Badge`, `Tabs`, `SegmentedControl`, `CourseCover` và hai lớp `.interactive-card`, `.interactive-row` trong [globals.css](../../frontend/app/globals.css). Xem lại cả Light và Dark, gồm menu sắp xếp, phân trang, hộp thoại đánh giá/khảo sát và focus bàn phím.
 
 ## Checklist QA
+
+- [ ] Ở 320–430 px, mở danh mục có khóa thiếu ảnh và tiêu đề dài. Kiểm tra bìa danh sách gọn, các bộ lọc loại chia đều và sheet vẫn mở được. Mở chi tiết khóa, kiểm tra khối thông tin hai cột, tab và thanh hành động dưới màn hình.
+
+- [ ] Trên chi tiết khóa, thử tab chưa chọn, nút ghi danh hoặc tiếp tục học, hàng bài có liên kết và menu ngôn ngữ. Kiểm tra trạng thái hover, focus bằng Tab và thẻ hành động khi bật hoặc tắt giảm chuyển động.
 
 - [ ] Mở khóa và lộ trình có hoặc thiếu ảnh bìa ở Light và Dark. Kiểm tra bìa trống, biểu tượng đang chọn khi chuyển giữa danh sách và lưới, viền và bóng khi rê qua thẻ, và thẻ chỉ dịch lên 2 px khi cho phép chuyển động.
 
@@ -79,7 +89,9 @@ Khi dùng bảng màu này ở trang tiếp theo, các component chung tiếp t�
 
 - [ ] Trên `/courses`, rê chuột qua bộ lọc, nút đổi bố cục, phân trang và liên kết. Kiểm tra con trỏ, màu hover, phản hồi khi nhấn, viền và bóng thẻ lưới, nền hàng danh sách và viền focus bằng Tab. Bật giảm chuyển động để kiểm tra nút và hình thẻ không phóng hoặc thu nhỏ.
 
-- [ ] Mở `/courses` ở light và dark mode, thử dạng lưới và danh sách. Kiểm tra bộ lọc đang chọn, menu sắp xếp, phân trang, hover thẻ và viền focus khi dùng Tab. Mở chi tiết một khóa để xác nhận bảng màu thử chỉ áp dụng trong danh mục.
+- [ ] Mở `/courses` ở light và dark mode, thử dạng lưới và danh sách. Kiểm tra bộ lọc đang chọn (`SegmentedControl` dùng `size="sm"` với khung ngoài 36px khớp chiều cao ô tìm kiếm và ô sắp xếp `h-9`, viền trong đạt tương phản và `aria-label` riêng cho từng nhóm), chiều cao tối thiểu 36px ở nút phân trang, thanh điều hướng, footer, menu sắp xếp, phân trang, hover thẻ (nhấc 2px, đổi viền/bóng, dịch mũi tên; không phóng ảnh/đổi màu tiêu đề) và vòng focus `outline-solid` một lớp khi dùng Tab (kể cả ảnh bìa thẻ lưới và hàng danh sách có `overflow-hidden`).
+- [ ] Mở `/courses/[id]` ở Light và Dark: kiểm tra hộp thoại đánh giá và khảo sát đúng bảng màu (không literal màu), không còn khối khẳng định cố định không có dữ liệu, và hàng bài học bị khóa không phản hồi hover.
+- [ ] **Phase 1.5 Mobile UX (`360×800`, `390×844`, `430×932` `pointer: coarse`, `vi`/`zh-TW`/`en`, Light/Dark):** Trên `/courses`, kiểm tra màn hình đầu `390×844` thấy ít nhất 2 mục danh sách ngang, không tràn ngang ở `PaginationBar`, mở `CatalogFilterSheet` đổi lọc phụ → hiện badge đếm + chip xóa nhanh + Đặt lại; trên `/courses/[id]`, kiểm tra `TabsList` không tràn, đọc được `chapterLockedNotice` trên mobile, `StickyBottomBar` khớp trạng thái `CourseEnrollmentActions` (gồm `REJECTED`), ẩn khi mở `CourseReviewDialog`/`CourseSurveyDialog` hoặc bàn phím ảo, nút đóng `Dialog`/`Sheet` đạt `>= 44×44px` và thang `1–10` xếp `5+5` không tràn ở `360px`.
 
 - [ ] **B10** — Mở `RegistrationCenterView` trên mạng chậm rồi đổi đầu vào truy vấn hoặc rời màn hình. Trước đây lần đọc được khởi động qua timer 0 ms. Giờ vòng đời đọc khởi động trực tiếp và dọn yêu cầu đang chạy qua AbortSignal. Kiểm tra trong Network rằng yêu cầu cũ bị hủy và phản hồi trễ không cập nhật màn hình mới.
 
@@ -102,3 +114,15 @@ Khi dùng bảng màu này ở trang tiếp theo, các component chung tiếp t�
 - [x] **PASS** · B-008 · Playwright mock upstream 404/500/timeout.
 - [x] **PASS** · B-013 · Jest admin-courses.e2e-spec.ts kiểm lọc, counts và trang cuối. Benchmark HTTP 5.000 khóa xác nhận chỉ tải chi tiết 5 mục với pageSize=5.
 - [x] **PASS** · B-019 · Playwright đối chiếu title hai khóa.
+
+## Phase 2.5 · Nhãn bộ lọc
+
+Trong bảng lọc, nhãn tình trạng đăng ký, sắp xếp và chế độ xem trước đây dùng màu chữ phụ. Các nhãn này dùng chữ đậm vừa và màu nội dung chính. Các nút chọn trong `CatalogFilterSheet` dùng cùng chuyển động nhấn (`active:scale-[0.97]`) và bóng hover (`hover:shadow-control-hover`) của [FE Sync Checklist](../../DESIGN.md#19-fe-sync-checklist-bắt-buộc-chuẩn-đối-chiếu-từ-dashboard--courses). Kiểm tra ở 390px và 767px, thử đổi rồi hủy bộ lọc. Tại 768px và 1280px, thanh lọc cũ vẫn hoạt động và giữ thứ tự. [Tổng quan](../PROJECT_OVERVIEW.md)
+
+## Hồi quy tương tác dùng chung
+
+Ở chế độ lưới, trước đây bìa, tiêu đề và CTA tạo ba điểm Tab cùng đích. Mỗi thẻ nay dùng một ActionLink phủ cả InteractiveCard. Kiểm tra Tab một lần, bấm bìa và vùng trống đến đúng khóa hoặc lộ trình. Đổi sang danh sách và kiểm tra InteractiveRow chỉ đổi nền. Xem [checklist FE](../FE_CHECKLIST.md) và [tổng quan](../PROJECT_OVERVIEW.md).
+
+### Chân thẻ dạng lưới
+
+Kiểm tra nhãn Xem khóa học nằm bên phải trạng thái ghi danh. Trước đây chân thẻ thư viện và tổ chức có thêm icon đầu và thiếu gạch chân so với danh mục. Kiểm tra [CardFooterAction](../FE_CHECKLIST.md) canh phải, chỉ có mũi tên cuối, gạch chân khi hover và bỏ gạch chân khi rời chuột. Khi giảm chuyển động, mũi tên đứng yên.

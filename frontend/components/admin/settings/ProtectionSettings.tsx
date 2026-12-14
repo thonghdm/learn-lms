@@ -40,6 +40,7 @@ export function ProtectionSettings({
     >
       <div className="space-y-4">
         <SettingRow
+          control="toggle"
           label={s.watermarkEnabledLabel}
           description={s.watermarkContentHint}
           htmlFor="settings-watermark-enabled"

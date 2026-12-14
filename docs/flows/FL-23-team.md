@@ -37,7 +37,13 @@ flowchart TD
 
 **Dữ liệu biên** Manager nhiều gốc, ancestor vs sibling, không quản đơn vị, dữ liệu sau transfer.
 
+## Giao diện Phase 4A
+
+Trên `/team-center`, hai cấp tab dùng phím mũi tên. Các chỉ số nằm trong thẻ riêng. Bảng báo cáo, cây đơn vị và danh sách chứng chỉ cuộn ngang trong khung. Khi rê chuột, hàng đổi nền tại chỗ.
+
 ## Checklist QA
+
+- [ ] Dùng phím mũi tên đổi tab, mở và thu gọn đơn vị. Kiểm tra số liệu, cột và thứ tự trên màn hình hẹp và rộng.
 
 - [ ] **B9** — Mở tab điểm danh trong Trung tâm nhóm rồi ẩn tab trình duyệt hoặc gây lỗi khi poll. Trước đây poll vẫn chạy ở tab ẩn và có thể thay danh sách bằng trạng thái chờ/lỗi. Giờ chu kỳ 30 giây tạm dừng khi ẩn, tiếp tục khi tab hiển thị lại và lỗi nền giữ danh sách. Theo dõi Network qua một chu kỳ và mô phỏng lỗi sau khi có dữ liệu.
 

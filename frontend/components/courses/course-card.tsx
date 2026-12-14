@@ -28,17 +28,17 @@ export function CourseCard({
 }) {
   const Heading = headingLevel;
   return (
-    <article className="group surface relative flex h-full flex-col overflow-hidden transition-[border-color,box-shadow] hover:border-primary/40 hover:shadow-md focus-within:border-primary/40">
+    <article className="group interactive-card relative flex h-full flex-col overflow-hidden rounded-xl border bg-card">
       <CourseCover src={course.imageUrl} title={course.title} className="aspect-video" />
-      <div className="flex flex-1 flex-col gap-3 p-5">
+      <div className="flex flex-1 flex-col gap-3 p-4 sm:p-5">
         <div className="flex items-center gap-2 text-xs font-medium text-muted-foreground">
           <BookOpen aria-hidden="true" className="size-3.5" />
-          {plural(course._count.lessons, 'lesson')}
+          <span className="tabular-nums">{plural(course._count.lessons, 'lesson')}</span>
         </div>
-        <Heading className="text-lg font-semibold leading-snug text-foreground">
+        <Heading className="text-base font-semibold leading-snug text-foreground sm:text-lg">
           <Link
             href={`/courses/${course.id}`}
-            className="rounded-sm outline-none after:absolute after:inset-0 after:rounded-xl after:content-[''] focus-visible:after:outline-2 focus-visible:after:outline-offset-2 focus-visible:after:outline-ring group-hover:text-primary"
+            className="rounded-sm after:absolute after:inset-0 after:rounded-xl after:content-[''] focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:outline-solid focus-visible:after:outline-ring focus-visible:after:-outline-offset-2"
           >
             {course.title}
           </Link>
@@ -51,14 +51,14 @@ export function CourseCard({
             <User aria-hidden="true" className="size-3.5 shrink-0" />
             <span className="truncate">{course.author.username}</span>
           </span>
-          <span className="inline-flex shrink-0 items-center gap-1.5">
+          <span className="inline-flex shrink-0 items-center gap-1.5 tabular-nums">
             <Users aria-hidden="true" className="size-3.5" />
             {course._count.enrollments} enrolled
           </span>
         </div>
         <span aria-hidden="true" className="inline-flex items-center gap-1.5 text-sm font-medium text-primary">
           View course
-          <ArrowRight className="size-4 transition-transform group-hover:translate-x-0.5" />
+          <ArrowRight className="size-4 transition-transform duration-150 ease-[cubic-bezier(0.16,1,0.3,1)] motion-safe:group-hover:translate-x-0.5" />
         </span>
       </div>
     </article>
@@ -67,7 +67,7 @@ export function CourseCard({
 
 export function CourseCardSkeleton() {
   return (
-    <div className="surface overflow-hidden">
+    <div className="overflow-hidden rounded-xl border bg-card">
       <Skeleton className="aspect-video w-full rounded-none" />
       <div className="space-y-3 p-5">
         <Skeleton className="h-3 w-20" />

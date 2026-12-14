@@ -29,7 +29,7 @@ export function LessonAssessmentBanner({
       {unmetPreCourseAssessments.length === 0 &&
       !isBlockedByPreviousChapter &&
       !chapterQuizMet ? (
-        <div className="flex flex-col gap-3 rounded-2xl border border-warning/40 bg-warning-soft/40 px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex flex-col gap-3 rounded-xl border border-warning/40 bg-warning-soft/40 px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-start gap-2.5 text-sm">
             <Lock
               aria-hidden="true"
@@ -55,7 +55,7 @@ export function LessonAssessmentBanner({
                   key={link.id}
                   asChild
                   size="sm"
-                  className="h-8 rounded-lg text-xs font-semibold"
+                  className="rounded-lg text-xs font-semibold"
                 >
                   <Link href={`/dashboard/assessments/${link.assessmentId}`}>
                     {d.takeAssessment}

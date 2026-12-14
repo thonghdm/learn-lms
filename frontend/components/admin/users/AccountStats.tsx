@@ -14,10 +14,10 @@ export function AccountStats({ quota, mbti }: Pick<UsersResponse, 'quota' | 'mbt
   const full = quota.used >= quota.limit;
   return (
     <div className='grid gap-4 md:grid-cols-2'>
-      <Card className={full ? 'border-rose-200 bg-rose-50' : ''}>
+      <Card className={full ? 'border-destructive/30 bg-destructive-soft' : ''}>
         <CardContent className='space-y-3 p-5'>
           <h2 className='text-sm font-medium text-muted-foreground'>{d.quota}</h2>
-          <p className={`text-3xl font-semibold tabular-nums ${full ? 'text-rose-700' : ''}`}>
+          <p className={`text-3xl font-semibold tabular-nums ${full ? 'text-destructive' : ''}`}>
             {format(quota.used)}{' '}
             <span className='text-lg font-normal text-muted-foreground'>
               / {format(quota.limit)}
@@ -32,7 +32,7 @@ export function AccountStats({ quota, mbti }: Pick<UsersResponse, 'quota' | 'mbt
             </span>
           </div>
           <p
-            className={`text-xs ${full ? 'text-rose-700' : 'text-muted-foreground'}`}
+            className={`text-xs ${full ? 'text-destructive' : 'text-muted-foreground'}`}
             role={full ? 'alert' : undefined}
           >
             {full ? d.quotaFull : d.quotaHint}
@@ -52,8 +52,8 @@ export function AccountStats({ quota, mbti }: Pick<UsersResponse, 'quota' | 'mbt
             aria-label={`${d.extrovert}: ${format(mbti.extrovertCount)}, ${d.introvert}: ${format(mbti.introvertCount)}`}
             className='flex h-3 overflow-hidden rounded-full bg-muted'
           >
-            <div className='bg-sky-500' style={{ width: `${ratio}%` }} />
-            <div className='bg-indigo-400' style={{ width: `${total ? 100 - ratio : 0}%` }} />
+            <div className='bg-info' style={{ width: `${ratio}%` }} />
+            <div className='bg-primary/60' style={{ width: `${total ? 100 - ratio : 0}%` }} />
           </div>
           <div className='flex flex-wrap justify-between gap-2 text-xs text-muted-foreground'>
             <span>

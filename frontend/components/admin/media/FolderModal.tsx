@@ -63,7 +63,7 @@ export function FolderModal({
     <Dialog open onOpenChange={open => !open && !busyLock.current && onClose()}>
       <DialogContent
         onEscapeKeyDown={event => { if (busyLock.current) event.preventDefault(); }}
-        onPointerDownOutside={event => { if (busyLock.current) event.preventDefault(); }} closeLabel={c.close} className='admin-console-theme'>
+        onPointerDownOutside={event => { if (busyLock.current) event.preventDefault(); }} closeLabel={c.close}>
         <DialogHeader>
           <DialogTitle>{folder ? d.renameFolder : d.newFolder}</DialogTitle>
           <DialogDescription>{d.folderHint}</DialogDescription>

@@ -43,7 +43,15 @@ sequenceDiagram
 
 Tại trung tâm chứng chỉ đã đăng nhập, tìm kiếm có độ trễ và lọc giữ danh sách trong lúc cập nhật. Hộp tải chứng chỉ khóa đóng khi gửi. Thanh tiến độ hiển thị phần trăm nếu có số liệu. Mỗi nút xem hoặc xóa có trạng thái chờ riêng.
 
+## Phase 2.5 · Bố cục mobile và nhãn dùng chung
+
+Bố cục mobile từng ảnh hưởng cả desktop. Thử các bước dưới đây ở 767px. Tại 768px và 1280px, so sánh bố cục và thao tác với e6a2505. Trên cả hai phiên bản, kiểm tra [nhãn](../../DESIGN.md) đậm vừa, không bị cắt hoặc lẫn với mô tả. Từ 48rem giữ bố cục cũ.
+
+Chọn chứng chỉ ngoài trong /dashboard/certificates bằng bộ chọn nguồn. Nhãn trong biểu mẫu nhập chứng chỉ được nhấn đậm.
+
 ## Checklist QA
+
+- [ ] Thử lọc ngoài, mở rồi đóng biểu mẫu, kiểm tra nhãn ngày và tệp. Đối chiếu chờ duyệt, từ chối, lý do và tải tệp.
 
 - [ ] **B4** — Đổi trang hoặc bộ lọc ở trung tâm chứng chỉ rồi mở PDF chứng chỉ ngoài. Trước đây dashboard tải lại theo danh sách và URL PDF không được thu hồi. Giờ dashboard có tài nguyên riêng, được tải lại sau khi thêm hoặc xóa chứng chỉ ngoài. Kiểm tra hai nhóm yêu cầu trong Network và xác nhận `openBlobInNewTab` thu hồi URL mặc định sau 60 giây.
 - [ ] **B10** — Mở `CertificatesCenterView` trên mạng chậm rồi đổi đầu vào truy vấn hoặc rời màn hình. Trước đây lần đọc được khởi động qua timer 0 ms. Giờ vòng đời đọc khởi động trực tiếp và dọn yêu cầu đang chạy qua AbortSignal. Kiểm tra trong Network rằng yêu cầu cũ bị hủy và phản hồi trễ không cập nhật màn hình mới.

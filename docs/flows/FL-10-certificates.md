@@ -54,7 +54,15 @@ Trang chứng chỉ khóa hủy yêu cầu đọc khi rời trang và giữ khun
 
 Danh sách duyệt giữ hàng khi đổi trang. Khu cấu hình và xem trước hiển thị skeleton theo dạng biểu mẫu, thẻ hoặc chi tiết. [Trạng thái tải và lỗi dùng chung ở frontend](../PROJECT_OVERVIEW.md#trạng-thái-tải-và-lỗi-dùng-chung-ở-frontend).
 
+## Phase 2.5 · Bố cục mobile và nhãn dùng chung
+
+Bố cục mobile từng ảnh hưởng cả desktop. Thử các bước dưới đây ở 767px. Tại 768px và 1280px, so sánh bố cục và thao tác với e6a2505. Trên cả hai phiên bản, kiểm tra [nhãn](../../DESIGN.md) đậm vừa, không bị cắt hoặc lẫn với mô tả. Từ 48rem giữ bố cục cũ.
+
+Trang /dashboard/certificates dùng bộ chọn nguồn gạch chân, cho phép xóa lọc khi không khớp. Mục khóa đang học thu gọn mặc định, mở ra để tiếp tục học.
+
 ## Checklist QA
+
+- [ ] Lọc theo nguồn, nhập chuỗi không khớp và xóa lọc. Mở khóa đang học, xem chứng chỉ đã cấp, xác nhận không thay đổi điều kiện cấp.
 
 - [ ] **B10** — Mở trang chứng chỉ (`certificate.tsx`) trên mạng chậm rồi chuyển sang khóa khác hoặc rời màn hình. Trước đây lần đọc được khởi động qua timer 0 ms. Giờ vòng đời đọc khởi động trực tiếp và dọn yêu cầu đang chạy qua AbortSignal. Kiểm tra trong Network rằng yêu cầu cũ bị hủy và phản hồi trễ không cập nhật màn hình mới.
 
@@ -73,3 +81,7 @@ Danh sách duyệt giữ hàng khi đổi trang. Khu cấu hình và xem trướ
 ### Ca hồi quy đã chạy trên worktree
 
 - [x] **PASS** · B-024 · Jest homework.e2e-spec.ts và course-gates-completion.verify.cjs, giữ ca hoàn thành khóa khi certificationEnabled=false.
+
+## Giao diện Phase 3
+
+Thanh thao tác chứng chỉ dùng token theo giao diện. Rê chuột vào nút tải PNG và nút in của tổ chức. Cả hai đổi nền tại chỗ rồi trở về màu ban đầu khi rời chuột, kể cả khi giảm chuyển động. Bảng màu bản vẽ chứng chỉ khóa học được giữ nguyên. Khi tải chứng chỉ tổ chức ở chiều rộng 320px, khung chờ trước đây có thể rộng 440px. Kiểm tra khung chờ vừa màn hình, tải PNG khóa học và in chứng chỉ tổ chức ở cả hai chế độ sáng tối.
