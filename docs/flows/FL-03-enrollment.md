@@ -67,3 +67,18 @@ Từ chi tiết khóa khi đã đăng nhập, trạng thái đăng ký phải t�
 - [x] **PASS** · B-011 · Jest admin-courses.e2e-spec.ts bốn POST cùng khóa, một PENDING.
 
 - [x] **PASS** · B-005 · Jest admin-courses.e2e-spec.ts kiểm yêu cầu khóa từ chương trình, đăng ký trực tiếp đồng thời và từ chối duyệt yêu cầu cũ của khóa chỉ giao.
+
+## Kiểm toán FL-03 ngày 14/12/2026
+
+[Xem bằng chứng và quyết định còn mở](../FL-03-AUDIT-AND-IMPLEMENTATION-PLAN.md).
+
+- Trước sửa, thiếu membership vẫn có thể ghi danh qua chương trình và khóa ẩn sau khi gửi vẫn được duyệt. Khi ghi danh hoặc duyệt, hệ thống kiểm tra tài khoản và membership học thuật hiện hành. Khóa phải thuộc default-academic, PUBLISHED và isPublic. Khóa chỉ phân công có thể hiện công khai nhưng không cho tự ghi danh.
+- Trước sửa, hồ sơ liệt kê cả CANCELLED và cho ghi tiến độ. Nay chỉ ACTIVE được tính trong hồ sơ và ghi tiến độ. DELETE của chính chủ trên ACTIVE vẫn xóa hàng theo hợp đồng cũ. Hủy lần hai trả 404. Chưa có thao tác rút PENDING. Đăng ký lại khi còn hàng CANCELLED vẫn trả 409. Giao diện đọc lại trạng thái sau lỗi thay vì suy ra quyền từ 409.
+- Người duyệt cần course_assignment:update. Sau khi lấy khóa giao dịch hệ thống đọc lại quyền. Phạm vi OrgUnit riêng cho reviewer chưa có quyết định. Không coi quyền quản lý đơn vị là quyền duyệt.
+
+### Hồi quy bổ sung
+
+- [x] Bốn cặp duyệt và từ chối đồng thời chỉ một bên thắng. Lỗi cấp quyền sau ghi trạng thái khôi phục PENDING.
+- [x] PENDING, REJECTED và sau hủy không tự mở bài học. VideoProgress còn sau hủy. Thay đổi quyền reviewer trong cùng phiên có hiệu lực.
+- [x] Đăng ký PUBLIC đồng thời chỉ một 201. Hồ sơ bỏ CANCELLED và không lộ organizationId.
+- [ ] Đổi tài khoản giữa lúc gửi, ngắt mạng sau commit và thử lại trên desktop cùng mobile. Kiểm tra ghi chú khi lỗi tạm thời.

@@ -1,3 +1,5 @@
+import { ConflictException } from '@nestjs/common';
+import { EnrollmentTargetsService } from '../src/admin/assignments/enrollment-targets.service';
 import { INestApplication, ValidationPipe } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { signSessionToken } from './test-auth-token';
@@ -84,6 +86,79 @@ describe('admin course management (e2e)', () => {
       .expect(403);
   });
 
+  it('keeps one FL-03 public enrollment on concurrent submissions', async () => {
+    const { id: courseId } = await db.course.create({
+      data: { title: 'FL-03 public', authorId: instructorId, description: '', price: 0, status: 'PUBLISHED', isPublic: true },
+    });
+    const register = () => request(app.getHttpServer()).post('/enrollments')
+      .set('Authorization', `Bearer ${studentToken}`).send({ courseId });
+    const results = await Promise.all([register(), register(), register()]);
+    expect(results.map(r => r.status).sort()).toEqual([201, 409, 409]);
+    const created = results.find(r => r.status === 201)!.body;
+    expect(created.course).toEqual({ id: courseId, title: 'FL-03 public' });
+    await db.enrollment.update({ where: { id: created.id }, data: { progress: 75 } });
+    await register().expect(409);
+    expect(await db.enrollment.findMany({ where: { courseId } })).toMatchObject([{ id: created.id, progress: 75 }]);
+  });
+
+  it('serializes FL-03 reviews, checks the actor and revalidates course state', async () => {
+    const client = request(app.getHttpServer());
+    const learner = `Bearer ${studentToken}`;
+    const admin = `Bearer ${adminToken}`;
+    for (const pair of [['approve', 'approve'], ['reject', 'reject'], ['approve', 'reject'], ['reject', 'approve']]) {
+      const { id: courseId } = await db.course.create({
+        data: { title: 'FL-03', authorId: instructorId, description: '', price: 0, status: 'PUBLISHED', isPublic: true, enrollmentMode: 'APPROVAL_REQUIRED' },
+      });
+      const lesson = await db.lesson.create({
+        data: { courseId, title: 'FL-03 lesson', description: '', content: 'Restricted', order: 1 },
+      });
+      const readLesson = () => client.get(`/lessons/${lesson.id}`).set('Authorization', learner);
+      const status = () => client.get(`/enrollments/${courseId}/status`).set('Authorization', learner).expect(200);
+      await client.post('/enrollments').set('Authorization', learner).send({ courseId, userId: adminId }).expect(201);
+      expect((await status()).body).toMatchObject({ isEnrolled: false, requestStatus: 'PENDING' });
+      await readLesson().expect(403);
+      const { id } = await db.enrollmentRequest.findFirstOrThrow({ where: { courseId, userId: studentId } });
+      const review = (action: string, token = admin) =>
+        client.post(`/admin/enrollment-requests/${id}/${action}`).set('Authorization', token).send({ reviewNote: action });
+      await review('reject', learner).expect(403);
+      for (const state of ['DRAFT', 'ARCHIVED'] as const) {
+        await db.course.update({ where: { id: courseId }, data: { status: state, isPublic: false } });
+        await review('approve').expect(404);
+      }
+      await db.course.update({ where: { id: courseId }, data: { status: 'PUBLISHED', isPublic: false } });
+      await review('approve').expect(404);
+      await db.course.update({ where: { id: courseId }, data: { isPublic: true } });
+      const failure = jest.spyOn(EnrollmentTargetsService.prototype, 'enroll')
+        .mockRejectedValueOnce(new ConflictException('Simulated grant failure'));
+      try {
+        await review('approve').expect(409);
+        expect(failure).toHaveBeenCalledTimes(1);
+        expect((await status()).body).toMatchObject({ isEnrolled: false, requestStatus: 'PENDING' });
+      } finally {
+        failure.mockRestore();
+      }
+      const results = await Promise.all(pair.map(action => review(action)));
+      expect(results.map(r => r.status).sort()).toEqual([201, 409]);
+      const winner = pair[results.findIndex(r => r.status === 201)];
+      const approved = winner === 'approve';
+      expect(await db.enrollmentRequest.findUnique({ where: { id } })).toMatchObject({
+        status: approved ? 'APPROVED' : 'REJECTED', reviewedById: adminId, reviewNote: winner,
+      });
+      expect((await status()).body.isEnrolled).toBe(approved);
+      await client.delete(`/enrollments/${courseId}`).set('Authorization', admin).expect(404);
+      await readLesson().expect(approved ? 200 : 403);
+      if (approved) {
+        await client.put('/progress/video').set('Authorization', learner)
+          .send({ courseId, lessonId: lesson.id, watchTime: 1 }).expect(200);
+        await client.delete(`/enrollments/${courseId}`).set('Authorization', learner).expect(200);
+        expect((await status()).body.isEnrolled).toBe(false);
+        await readLesson().expect(403);
+        expect(await db.videoProgress.count({ where: { courseId, userId: studentId } })).toBe(1);
+      }
+      await client.delete(`/enrollments/${courseId}`).set('Authorization', learner).expect(404);
+    }
+  });
+
   it('applies each course policy to program registration and approval while keeping authorized assignment separate', async () => {
     const client = request(app.getHttpServer());
     const learner = `Bearer ${studentToken}`;
@@ -138,6 +213,9 @@ describe('admin course management (e2e)', () => {
         .expect(201);
       const existing = await db.enrollment.create({ data: { userId: studentId, courseId: publicCourse.id, progress: 75 } });
       await approve(programRequest.id, learner).expect(403);
+      await db.role.update({ where: { id: reviewRole.id }, data: { permissions: {} } });
+      await approve(programRequest.id, reviewToken).expect(403);
+      await db.role.update({ where: { id: reviewRole.id }, data: { permissions: { course_assignment: { update: true } } } });
       await approve(programRequest.id, reviewToken).expect(201);
       const [publicEnrollment] = await enrollments();
       expect(publicEnrollment).toMatchObject({
@@ -157,6 +235,8 @@ describe('admin course management (e2e)', () => {
         programEnroll(openProgram.id).expect(201),
         client.post('/enrollments').set('Authorization', learner).send({ courseId: approvalCourse.id }).expect(201),
       ]);
+      await client.post(`/learner/programs/${openProgram.id}/enroll`).set('Authorization', freshToken).expect(403);
+      await db.membership.create({ data: { organizationId: 'default-academic', userId: freshLearner.id, role: 'learner' } });
       const freshResponse = await client.post(`/learner/programs/${openProgram.id}/enroll`).set('Authorization', freshToken).expect(201);
       expect(freshResponse.body).toMatchObject({ totalCourses: 3, enrolledCourseCount: 1 });
       expect((await enrollments(freshLearner.id)).map(({ courseId }) => courseId)).toEqual([publicCourse.id]);

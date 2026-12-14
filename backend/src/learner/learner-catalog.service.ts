@@ -1,3 +1,4 @@
+import { requireAcademicLearner } from '../enrollments/course-registration-policy';
 import {
   ForbiddenException,
   Injectable,
@@ -68,6 +69,7 @@ export class LearnerCatalogService {
               where: {
                 course: {
                   organizationId: ACADEMIC_ORGANIZATION_ID,
+                  isPublic: true,
                   status: CourseStatus.PUBLISHED,
                 },
               },
@@ -157,7 +159,7 @@ export class LearnerCatalogService {
             description: program.description,
             imageUrl: program.coverUrl,
             enrollmentMode: program.enrollmentMode,
-            requestStatus: enrolled
+            requestStatus: enrolled && enrolledCount === courseIds.length
               ? null
               : (requestByProgram.get(program.id) ?? null),
             staged: program.staged,
@@ -225,6 +227,7 @@ export class LearnerCatalogService {
           where: {
             course: {
               organizationId: ACADEMIC_ORGANIZATION_ID,
+              isPublic: true,
               status: CourseStatus.PUBLISHED,
             },
           },
@@ -395,7 +398,7 @@ export class LearnerCatalogService {
     const latestRequest = userId
       ? await this.db.enrollmentRequest.findFirst({
           where: { userId, programId: program.id },
-          orderBy: { createdAt: 'desc' },
+          orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
           select: { status: true },
         })
       : null;
@@ -429,6 +432,7 @@ export class LearnerCatalogService {
 
   async enrollInProgram(userId: string, programId: string) {
     return this.db.$transaction(async (db) => {
+      await requireAcademicLearner(db, userId);
       await lockEnrollmentRequestTarget(db, userId, { programId });
       const program = await loadPublishedProgramForRegistration(db, programId);
       if (program.enrollmentMode === CourseEnrollmentMode.ASSIGNED_ONLY) {
@@ -472,6 +476,7 @@ export class LearnerCatalogService {
           status: 'ACTIVE',
           course: {
             organizationId: ACADEMIC_ORGANIZATION_ID,
+            isPublic: true,
             status: CourseStatus.PUBLISHED,
           },
         },
@@ -510,6 +515,7 @@ export class LearnerCatalogService {
             where: {
               course: {
                 organizationId: ACADEMIC_ORGANIZATION_ID,
+                isPublic: true,
                 status: CourseStatus.PUBLISHED,
               },
             },

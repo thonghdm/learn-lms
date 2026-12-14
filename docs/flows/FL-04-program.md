@@ -88,3 +88,10 @@ Bố cục mobile từng ảnh hưởng cả desktop. Thử các bước dưới
 ### Chân thẻ dạng lưới
 
 Chọn lưới lộ trình trong /dashboard/courses và kiểm tra liên kết xem lộ trình. Trước đây chân thẻ thư viện và tổ chức có thêm icon đầu và thiếu gạch chân so với danh mục. Kiểm tra [CardFooterAction](../FE_CHECKLIST.md) canh phải, chỉ có mũi tên cuối, gạch chân khi hover và bỏ gạch chân khi rời chuột. Khi giảm chuyển động, mũi tên đứng yên.
+
+## Hồi quy đăng ký chương trình
+
+Trước sửa, người thiếu membership học thuật có thể gửi đăng ký qua chương trình. Nay kiểm lại tài khoản và membership đang hoạt động khi đăng ký và duyệt. Loại khóa ẩn khỏi danh mục, chi tiết và nhóm khóa ghi danh. Khi mới học một phần, API danh mục vẫn giữ trạng thái yêu cầu của chương trình. Xem [kiểm toán FL-03](../FL-03-AUDIT-AND-IMPLEMENTATION-PLAN.md).
+
+- [x] Thiếu membership trả 403. Cấp membership và kiểm B-005, B-011.
+- [ ] Thử mất phản hồi khi đăng ký trên cả hai giao diện. Kiểm tra chỉ tải lại dữ liệu, không gửi lại POST tự động. Đối chiếu chương trình không có khóa đủ điều kiện sau khi chốt chính sách.

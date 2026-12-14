@@ -395,7 +395,7 @@ describe('FL-02 Course Catalog & Course Details (PostgreSQL)', () => {
     expect('contentHash' in guestLessons.body[0]).toBe(false);
   });
 
-  it('treats CANCELLED enrollment as unenrolled in GET /enrollments/check/:courseId', async () => {
+  it('treats CANCELLED enrollment as unenrolled in GET /enrollments/:courseId/status', async () => {
     const activeRes = await http()
       .get(`/enrollments/${publicCourseId}/status`)
       .set('Authorization', `Bearer ${studentToken}`)
@@ -407,6 +407,20 @@ describe('FL-02 Course Catalog & Course Details (PostgreSQL)', () => {
       .set('Authorization', `Bearer ${studentToken}`)
       .expect(200);
     expect(cancelledRes.body.isEnrolled).toBe(false);
+  });
+
+  it('excludes CANCELLED from profile and protects retained progress', async () => {
+    const auth = `Bearer ${studentToken}`;
+    const courseId = cancelledCourseId;
+    const profile = await http().get('/enrollments/my-courses').set('Authorization', auth).expect(200);
+    expect(profile.body.map((row: { courseId: string }) => row.courseId)).toEqual([publicCourseId]);
+    expect(profile.body[0].course).not.toHaveProperty('organizationId');
+    await http().put('/enrollments/progress').set('Authorization', auth).send({ courseId, progress: 99 }).expect(404);
+    await http().put(`/progress/course/${courseId}`).set('Authorization', auth).send({ progress: 99 }).expect(404);
+    await http().get(`/progress/video/${courseId}`).set('Authorization', auth).expect(404);
+    await http().delete(`/enrollments/${courseId}`).set('Authorization', auth).expect(404);
+    await http().put(`/progress/course/${publicCourseId}`).set('Authorization', auth).send({ progress: 101 }).expect(200)
+      .expect(({ body }) => expect(body.progress).toBe(0));
   });
 
   it('supports normalized Unicode/whitespace search, combined filters, counts, pagination, and validation', async () => {

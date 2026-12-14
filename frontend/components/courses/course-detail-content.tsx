@@ -75,6 +75,28 @@ interface Course {
 const MINUTES_PER_LESSON = 15;
 
 export default function CourseDetailContent({ course }: { course: Course }) {
+  const auth = useSession();
+  return (
+    <CourseDetailSession
+      key={JSON.stringify([
+        course.id,
+        auth.data?.user?.id,
+        auth.data?.accessTokenExpires,
+      ])}
+      course={course}
+      auth={auth}
+    />
+  );
+}
+
+function CourseDetailSession({
+  course,
+  auth,
+}: {
+  course: Course;
+  auth: ReturnType<typeof useSession>;
+}) {
+  const { data: session, status } = auth;
   const { t } = useLocale();
   const c = t.learningCenter.catalog;
   const cd = t.courseDetail;
@@ -89,6 +111,13 @@ export default function CourseDetailContent({ course }: { course: Course }) {
   } | null>(null);
   const [enrollmentRevision, setEnrollmentRevision] = useState(0);
   const enrollmentLock = useRef(false);
+  const active = useRef(false);
+  useEffect(() => {
+    active.current = true;
+    return () => {
+      active.current = false;
+    };
+  }, []);
   const [lessonsOverride, setLessonsOverride] = useState<{
     courseId: string;
     lessons: Lesson[];
@@ -99,7 +128,6 @@ export default function CourseDetailContent({ course }: { course: Course }) {
   const [surveyState, setSurveyState] =
     useState<LearnerCourseSurveyState | null>(null);
   const [surveyDialogOpen, setSurveyDialogOpen] = useState(false);
-  const { data: session, status } = useSession();
   const router = useRouter();
 
   const accessToken = session?.accessToken;
@@ -141,7 +169,10 @@ export default function CourseDetailContent({ course }: { course: Course }) {
           void fetchCourseById(course.id, accessToken, signal)
             .then((fresh) => {
               if (!signal.aborted && Array.isArray(fresh?.lessons)) {
-                setLessonsOverride({ courseId: course.id, lessons: fresh.lessons });
+                setLessonsOverride({
+                  courseId: course.id,
+                  lessons: fresh.lessons,
+                });
               }
             })
             .catch(() => {});
@@ -168,42 +199,41 @@ export default function CourseDetailContent({ course }: { course: Course }) {
 
   const handleEnroll = async () => {
     if (!session || !accessToken) {
-      router.push(buildAuthHref("/auth/signin", `/courses/${encodeURIComponent(course.id)}`));
+      router.push(
+        buildAuthHref(
+          "/auth/signin",
+          `/courses/${encodeURIComponent(course.id)}`,
+        ),
+      );
       return;
     }
 
-    if (enrollmentLock.current) return;
+    if (!currentCheck || currentCheck.error || enrollmentLock.current) return;
     enrollmentLock.current = true;
     try {
       setIsEnrolling(true);
       const result = await enrollInCourse(course.id, accessToken);
+      if (!active.current) return;
       if (result?.pendingApproval) {
         toast.success(c.requestSent);
         setRequestStatus("PENDING");
       } else {
         toast.success(cd.enrollSuccess);
-        setIsEnrolled(true);
-        const fresh = await fetchCourseById(
-          course.id,
-          accessToken,
-        ).catch(() => null);
-        if (Array.isArray(fresh?.lessons)) {
-          setLessonsOverride({ courseId: course.id, lessons: fresh.lessons });
-        }
+        setEnrollmentRevision((value) => value + 1);
       }
     } catch (error) {
-      console.error("Error enrolling in course:", error);
+      if (!active.current) return;
+      setEnrollmentRevision((value) => value + 1);
       const statusCode =
         error && typeof error === "object" && "response" in error
           ? (error as { response?: { status: number } }).response?.status
           : undefined;
-      if (statusCode === 409) {
-        toast.info(cd.alreadyEnrolled);
-        setIsEnrolled(true);
-      } else if (statusCode === 403) {
+      if (statusCode === 403) {
         toast.error(c.assignedOnlyNotice);
       } else {
-        toast.error(getLocalizedApiError(error, t, { fallback: cd.enrollError }));
+        toast.error(
+          getLocalizedApiError(error, t, { fallback: cd.enrollError }),
+        );
       }
     } finally {
       enrollmentLock.current = false;

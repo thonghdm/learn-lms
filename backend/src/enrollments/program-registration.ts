@@ -26,7 +26,7 @@ export async function loadPublishedProgramForRegistration(
     FROM "LearningProgramCourse" link
     JOIN "Course" c ON c."id" = link."courseId"
     WHERE link."programId" = ${programId}
-      AND c."organizationId" = 'default-academic' AND c."status" = 'PUBLISHED'
+      AND c."organizationId" = 'default-academic' AND c."status" = 'PUBLISHED' AND c."isPublic"
     ORDER BY c."id"
     FOR SHARE OF c
   `;

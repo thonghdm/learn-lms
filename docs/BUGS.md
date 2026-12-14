@@ -245,3 +245,7 @@ Xem chi tiết toàn bộ 24 phát hiện và kết quả kiểm chứng trong [
 - **Migration E2E (`backend/test/migration.e2e-spec.ts`):** Đã đồng bộ 9 bảng `Personality*` từ migration `20261210120000_personality_assessment` và bảng `AuthSession` từ `20261225100000_auth_sessions` vào `EXPECTED_TABLES` để suite kiểm tra drift bảng đạt PASS đầy đủ.
 - **AUTH-03 / BFF / Production Docker (`fix/fl-01-authentication-lifecycle`):** Node `24.24.0` (khớp `.nvmrc` `24`), pnpm `10.28.2`. Backend unit 13 suite / 47 ca PASS; Jest E2E PostgreSQL cổng `55439` 12 suite / 55 ca PASS; frontend lint (0 lỗi, 3 cảnh báo sẵn có), `tsc --noEmit`, `next build` PASS; `docker-compose.prod.yml` + Playwright đa thiết bị thực tế PASS (CSRF 403, `X-Internal-API-Key` 403/200, outbound egress 200 từ `backend`, cô lập `postgres`, logout từng phiên và thu hồi toàn bộ phiên khi đổi mật khẩu).
 
+
+### Kiểm lại FL-03 ngày 14/12/2026
+
+B-005 và B-011 đã qua kiểm thử PostgreSQL riêng. [Báo cáo FL-03](FL-03-AUDIT-AND-IMPLEMENTATION-PLAN.md) ghi E01–E03 mức High về membership, khóa ẩn, phạm vi và tiến độ sau hủy. E04–E05 mức Medium về trạng thái giao diện, quyền tại thời điểm duyệt và yêu cầu khi học một phần. Đã sửa trong nhánh FL-03. E10–E12 cần chốt phạm vi OrgUnit, giữ lịch sử khi hủy và chương trình rỗng.

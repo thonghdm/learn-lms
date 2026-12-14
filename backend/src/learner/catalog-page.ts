@@ -49,21 +49,20 @@ export async function selectCatalogPage(
     Array<{ keys: CatalogKey[]; counts: CatalogCounts; total: number }>
   >`
     WITH published_courses AS (
-      SELECT c."id", c."title", c."description", c."code", c."isPublic",
+      SELECT c."id", c."title", c."description", c."code",
         c."enrollmentMode", c."learnerDisplayOrder", c."createdAt",
         ${lessonCountExpr} AS lesson_count,
         ${enrollmentCountExpr} AS enrollment_count,
         EXISTS (SELECT 1 FROM "Enrollment" e
           WHERE e."courseId" = c."id" AND e."userId" = ${userId}::text AND e."status" = 'ACTIVE') AS enrolled
       FROM "Course" c
-      WHERE c."organizationId" = 'default-academic' AND c."status" = 'PUBLISHED'
+      WHERE c."organizationId" = 'default-academic' AND c."status" = 'PUBLISHED' AND c."isPublic"
     ),
     entries AS (
       SELECT id, 'course' AS kind, title, description, code, enrolled,
         "enrollmentMode" AS mode, false AS pinned, lesson_count, enrollment_count,
         "learnerDisplayOrder" AS display_order, "createdAt" AS added_at
       FROM published_courses
-      WHERE "isPublic"
       UNION ALL
       SELECT p."id", 'program', p."title", p."description", p."code",
         coalesce(metrics.enrolled, false), p."enrollmentMode", p."pinned",

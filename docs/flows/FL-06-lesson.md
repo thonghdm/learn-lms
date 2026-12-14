@@ -67,3 +67,10 @@ Khi mở bài học, yêu cầu đọc được hủy khi rời bài. Nếu thi�
 Khi rê chuột lên bài khác có thể mở, hàng đổi nền rồi trở về nền cũ khi rời chuột. Nếu bài đầu có bài tập bắt buộc chưa nộp, rê chuột lên bài thứ hai không đổi nền. Nhấp vào bài khóa không đổi URL. Kiểm tra lại khóa sau khi đổi kích thước. Kiểm tra lại với chế độ giảm chuyển động.
 
 Cột nội dung văn bản dùng max-w-prose. Bài đang mở có nền nhấn và aria-current. Tab nội dung dùng `PillTabsList`/`PillTabsTrigger`, mục đánh giá/đính kèm dùng `.interactive-row` (không lồng `<Card>`), icon metadata dùng `text-muted-foreground`, và nút điều hướng giữ `rounded-lg` chuẩn của [FE Sync Checklist](../../DESIGN.md#19-fe-sync-checklist-bắt-buộc-chuẩn-đối-chiếu-từ-dashboard--courses). Kiểm tra cuộn bài qua 767 → 768 → 767px, giữ bài hiện tại, vị trí đọc và trạng thái khóa của các bài sau.
+
+## Hồi quy sau hủy ghi danh
+
+Trước sửa, tra cứu tiến độ theo user và khóa có thể khớp hàng CANCELLED. Các đường tiến độ học viên nay yêu cầu ACTIVE trong default-academic. Khi ghi video, điều kiện này được kiểm tra lại ở bước cập nhật enrollment trong giao dịch. Xem [FL-03](FL-03-enrollment.md).
+
+- [x] GET tiến độ video của khóa CANCELLED và hai đường PUT tiến độ tổng trả 404. Hủy sau ghi video giữ VideoProgress và chặn đọc bài.
+- [ ] Cho hủy diễn ra giữa lúc lưu video, kiểm tra giao dịch không lưu dở dang.
