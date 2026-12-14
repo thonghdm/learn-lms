@@ -123,6 +123,41 @@ describe('admin course management (e2e)', () => {
     }
   });
 
+  it('FL-04 requires program evidence for a shared pending course and preserves ACTIVE visibility', async () => {
+    const client = request(app.getHttpServer());
+    const auth = `Bearer ${studentToken}`;
+    const { id: courseId } = await db.course.create({
+      data: { title: 'Shared pending', authorId: instructorId, description: '', price: 0,
+        status: 'PUBLISHED', isPublic: true, enrollmentMode: 'APPROVAL_REQUIRED' },
+    });
+    const programs = await Promise.all(['A', 'B'].map(suffix => db.learningProgram.create({
+      data: { title: `Evidence04 ${suffix}`, status: 'PUBLISHED', enrollmentMode: 'APPROVAL_REQUIRED',
+        courses: { create: { courseId } } },
+    })));
+    const ids = programs.map(({ id }) => id);
+    const library = () => client.get('/learner/my-courses?kind=program&q=evidence04').set('Authorization', auth).expect(200);
+    const count = async () => (await client.get('/learner/my-courses').set('Authorization', auth).expect(200)).body.counts.programsTotal;
+    try {
+      const baseline = await count();
+      await client.post('/enrollments').set('Authorization', auth).send({ courseId }).expect(201);
+      await db.enrollmentRequest.create({ data: { userId: adminId, programId: ids[1] } });
+      expect((await library()).body.items).toEqual([]);
+      expect(await count()).toBe(baseline);
+      await db.enrollmentRequest.create({ data: { userId: studentId, programId: ids[0], status: 'APPROVED' } });
+      expect((await library()).body.items).toMatchObject([{ programId: ids[0], waiting: 'APPROVAL' }]);
+      expect(await count()).toBe(baseline + 1);
+      await db.enrollment.create({ data: { userId: studentId, courseId } });
+      const active = await library();
+      expect(active.body.items.map((item: { programId: string }) => item.programId).sort()).toEqual([...ids].sort());
+      expect(await count()).toBe(baseline + 2);
+    } finally {
+      await db.enrollmentRequest.deleteMany({ where: { OR: [{ courseId }, { programId: { in: ids } }] } });
+      await db.enrollment.deleteMany({ where: { courseId } });
+      await db.learningProgram.deleteMany({ where: { id: { in: ids } } });
+      await db.course.delete({ where: { id: courseId } });
+    }
+  });
+
   it('FL-04 lists only matching pending programs and requires one elective when no target is configured', async () => {
     const client = request(app.getHttpServer());
     const auth = `Bearer ${studentToken}`;

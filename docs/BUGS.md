@@ -257,3 +257,5 @@ Xem [phát hiện và kiểm thử](FL-04-AUDIT-AND-IMPLEMENTATION-PLAN.md) và 
 - P04-01, P04-02 · High. Liên kết cũ sang tổ chức riêng có thể lộ qua quản trị. Đổi người dùng có thể giữ danh sách của phiên trước. Đã giới hạn chương trình quản trị và tách dữ liệu theo phiên.
 - P04-03 đến P04-06 · Medium. Chi tiết từng trả ID bài cho khách, dùng lịch sử đã hủy, hoàn thành lộ trình toàn tự chọn ở 0%, bỏ sót trạng thái chờ và hiển thị sai hành động. Đã đồng bộ tiến độ, điều kiện chờ và nhãn.
 - P04-07 đến P04-09 · Low. Đã giới hạn truy vấn lộ trình, ổn định thứ tự, đồng bộ bộ lọc và khóa thao tác cùng hàng. Đối chiếu B-005, B-010 và B-011 trong báo cáo.
+
+- [P04-05](flows/FL-04-program.md) · Medium. Một khóa dùng chung đang chờ duyệt từng kéo theo mọi lộ trình chứa khóa đó. Đã sửa điều kiện chung của danh sách và tổng số, giữ nguyên hiển thị dựa trên ACTIVE.

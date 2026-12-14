@@ -493,10 +493,13 @@ export class LearnerCatalogService {
         } } } },
         { enrollmentRequests: { some: pending } },
         { assignmentRules: { some: audience } },
-        { courses: { some: { course: pendingCourse } } },
         {
           enrollmentRequests: { some: { userId, status: 'APPROVED' } },
-          courses: { some: { course: { ...visible, enrollmentMode: 'ASSIGNED_ONLY' } } },
+          courses: {
+            some: {
+              course: { OR: [pendingCourse, { ...visible, enrollmentMode: 'ASSIGNED_ONLY' }] },
+            },
+          },
         },
       ],
     };

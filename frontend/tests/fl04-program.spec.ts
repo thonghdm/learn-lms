@@ -106,3 +106,55 @@ test("FL-04 admin locks the program row until pin settles", async ({ page }) => 
   }
   await expect(duplicate).toBeEnabled();
 });
+
+test("P04-02 isolates My Courses during an account switch with a late response", async ({ page }) => {
+  let account = "alice";
+  const deferred = () => {
+    let resolve!: () => void;
+    const promise = new Promise<void>(done => { resolve = done; });
+    return { promise, resolve };
+  };
+  const late = deferred();
+  const current = deferred();
+  const sent = deferred();
+  await page.route("**/api/auth/session", route => route.fulfill({
+    json: { user: { id: account, name: account, role: "student" }, expires: "2099-01-01T00:00:00Z" },
+  }));
+  await page.route("**/api/bff/**", route => route.fulfill({ json: {} }));
+  await page.route("**/learner/my-courses*", async route => {
+    const owner = account;
+    const delayed = owner === "alice" && new URL(route.request().url()).searchParams.get("q") === "slow";
+    if (delayed) await late.promise;
+    if (owner === "bob") await current.promise;
+    await route.fulfill({ json: {
+      kind: "course",
+      items: [{ ...course, courseId: owner, title: delayed ? "Late Alice" : "Private " + owner }],
+      counts: { ALL: 1, IN_PROGRESS: 1, COMPLETED: 0, NOT_STARTED: 0, coursesTotal: 1, programsTotal: 0 },
+      pagination: { page: 1, totalPages: 1, pageSize: 12, total: 1 },
+    } });
+    if (delayed) sent.resolve();
+  });
+  await page.goto(origin + "/dashboard/courses");
+  const main = page.locator("#main-content");
+  await expect(main.getByText("Private alice").filter({ visible: true })).toBeVisible();
+  const outstanding = page.waitForRequest(request => request.url().includes("my-courses") &&
+    new URL(request.url()).searchParams.get("q") === "slow");
+  await main.getByRole("textbox").fill("slow");
+  const previous = await outstanding;
+  await expect(main.getByText("Private alice").filter({ visible: true })).toBeVisible();
+  const switched = page.waitForRequest("**/learner/my-courses*");
+  account = "bob";
+  await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+  await switched;
+  const stale = main.locator('a[href*="/courses/alice/"]');
+  await expect(stale).toHaveCount(0);
+  current.resolve();
+  const bob = main.getByText("Private bob").filter({ visible: true });
+  await expect(bob).toBeVisible();
+  late.resolve();
+  await sent.promise;
+  expect(previous.failure()).not.toBeNull();
+  await expect(stale).toHaveCount(0);
+  await expect(main.getByText(/Private alice|Late Alice/)).toHaveCount(0);
+  await expect(bob).toBeVisible();
+});
