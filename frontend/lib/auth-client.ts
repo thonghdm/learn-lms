@@ -57,18 +57,36 @@ export function clearClientAuthState(broadcast = true): void {
   }
 }
 
-export function performSignOut(options?: {
+export async function performSignOut(options?: {
   callbackUrl?: string;
   broadcast?: boolean;
+  revokeRemote?: boolean;
 }): Promise<void> {
   if (activeSignOutPromise) {
     return activeSignOutPromise;
   }
-  clearClientAuthState(options?.broadcast ?? true);
-  activeSignOutPromise = signOut({
-    callbackUrl: options?.callbackUrl ?? "/auth/signin",
-    redirect: true,
-  })
+  const tokenToRevoke = syncedToken;
+  activeSignOutPromise = (async () => {
+    if (
+      options?.revokeRemote !== false &&
+      typeof window !== "undefined" &&
+      tokenToRevoke
+    ) {
+      await fetch("/api/bff/auth/logout", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: {
+          Authorization: `Bearer ${tokenToRevoke}`,
+        },
+        signal: AbortSignal.timeout(5_000),
+      }).catch(() => undefined);
+    }
+    clearClientAuthState(options?.broadcast ?? true);
+    await signOut({
+      callbackUrl: options?.callbackUrl ?? "/auth/signin",
+      redirect: true,
+    });
+  })()
     .then(() => undefined)
     .finally(() => {
       activeSignOutPromise = null;
@@ -95,5 +113,6 @@ export function handleUnauthorizedResponse(): Promise<void> | undefined {
     ) ?? undefined;
   return performSignOut({
     callbackUrl: buildAuthHref("/auth/signin", validCallback),
+    revokeRemote: false,
   });
 }

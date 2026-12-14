@@ -4,6 +4,7 @@ import { JwtService } from '@nestjs/jwt';
 import { PrismaService } from '../prisma/prisma.service';
 import { AuditService } from '../audit/audit.service';
 import * as bcrypt from 'bcrypt';
+import { AUTH_SESSION_TTL_MS } from './constants';
 
 export function assertPasswordByteLimit(password: string): void {
   if (Buffer.byteLength(password, 'utf8') > 72) {
@@ -57,11 +58,20 @@ export class AuthService {
   }
 
   async login(user: any, ipAddress?: string | null) {
+    const session = await this.prisma.authSession.create({
+      data: {
+        userId: user.id,
+        expiresAt: new Date(Date.now() + AUTH_SESSION_TTL_MS),
+      },
+      select: { id: true },
+    });
+
     const payload = {
       username: user.username,
       sub: user.id,
       email: user.email,
       role: user.role,
+      jti: session.id,
     };
 
     const accessToken = this.jwtService.sign(payload);
@@ -90,6 +100,41 @@ export class AuthService {
         lastName: user.lastName,
       },
     };
+  }
+
+  async logout(
+    user: {
+      id: string;
+      email?: string | null;
+      username?: string | null;
+      sessionId?: string;
+    },
+    ipAddress?: string | null,
+  ) {
+    if (user.sessionId) {
+      await this.prisma.authSession.updateMany({
+        where: {
+          id: user.sessionId,
+          userId: user.id,
+          revokedAt: null,
+        },
+        data: { revokedAt: new Date() },
+      });
+    }
+    void this.auditService.record({
+      actorId: user.id,
+      actorEmail: user.email ?? user.username ?? null,
+      action: 'AUTH.LOGOUT',
+      resourceType: 'AuthSession',
+      resourceId: user.sessionId ?? null,
+      resourceName: user.username ?? null,
+      source: AuditSource.HTTP,
+      httpMethod: 'POST',
+      path: '/auth/logout',
+      ipAddress: ipAddress ?? null,
+      status: AuditStatus.SUCCESS,
+    });
+    return { success: true };
   }
 
   private async recordPersonalityFirstLogin(userId: string) {

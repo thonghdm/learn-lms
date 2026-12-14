@@ -100,11 +100,21 @@ export class UsersService {
       throw new BadRequestException({ code: 'PASSWORD_UNCHANGED' });
     }
     const password = await bcrypt.hash(dto.newPassword, 10);
-    const result = await this.prisma.user.updateMany({
-      where: { id, active: true, password: user.password },
-      data: { password },
+    const updatedCount = await this.prisma.$transaction(async (tx) => {
+      const result = await tx.user.updateMany({
+        where: { id, active: true, password: user.password },
+        data: { password },
+      });
+      if (!result.count) {
+        return 0;
+      }
+      await tx.authSession.updateMany({
+        where: { userId: id, revokedAt: null },
+        data: { revokedAt: new Date() },
+      });
+      return result.count;
     });
-    if (!result.count) {
+    if (!updatedCount) {
       recordAudit(AuditStatus.FAILED, 'Conflict');
       throw new ConflictException();
     }
@@ -140,17 +150,28 @@ export class UsersService {
   }
 
   async update(id: string, updateUserDto: UpdateUserDto) {
-    return this.prisma.user.update({
-      where: { id },
-      data: updateUserDto,
-      select: {
-        id: true,
-        username: true,
-        email: true,
-        firstName: true,
-        lastName: true,
-        role: true,
-      },
+    const shouldRevokeSessions =
+      updateUserDto.password !== undefined || updateUserDto.active === false;
+    return this.prisma.$transaction(async (tx) => {
+      const updated = await tx.user.update({
+        where: { id },
+        data: updateUserDto,
+        select: {
+          id: true,
+          username: true,
+          email: true,
+          firstName: true,
+          lastName: true,
+          role: true,
+        },
+      });
+      if (shouldRevokeSessions) {
+        await tx.authSession.updateMany({
+          where: { userId: id, revokedAt: null },
+          data: { revokedAt: new Date() },
+        });
+      }
+      return updated;
     });
   }
 

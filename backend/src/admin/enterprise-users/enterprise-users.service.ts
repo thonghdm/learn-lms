@@ -283,6 +283,12 @@ export class EnterpriseUsersService {
         },
         include: profileInclude,
       });
+      if (password !== undefined || dto.active === false) {
+        await db.authSession.updateMany({
+          where: { userId: id, revokedAt: null },
+          data: { revokedAt: new Date() },
+        });
+      }
       return safeProfile(result);
     });
   }

@@ -6,6 +6,7 @@ import {
   UseGuards,
   Get,
   Body,
+  HttpCode,
 } from '@nestjs/common';
 import { AuthService } from './auth/auth.service';
 import { AuthRateLimit, AuthRateLimitGuard } from './auth/auth-rate-limit.guard';
@@ -33,6 +34,13 @@ export class AppController {
   @Post('auth/register')
   async register(@Request() req, @Body() registerDto: RegisterDto) {
     return this.authService.register(registerDto, extractClientIp(req));
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Post('auth/logout')
+  @HttpCode(200)
+  async logout(@Request() req) {
+    return this.authService.logout(req.user, extractClientIp(req));
   }
 
   @UseGuards(JwtAuthGuard)

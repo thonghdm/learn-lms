@@ -37,7 +37,11 @@ function SessionLifecycleSync() {
     const onStorage = (event: StorageEvent) => {
       if (event.key !== AUTH_LOGOUT_STORAGE_KEY || !event.newValue) return;
       if (status === "authenticated") {
-        void performSignOut({ callbackUrl: "/auth/signin", broadcast: false });
+        void performSignOut({
+          callbackUrl: "/auth/signin",
+          broadcast: false,
+          revokeRemote: false,
+        });
       }
     };
     window.addEventListener("storage", onStorage);

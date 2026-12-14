@@ -5,6 +5,8 @@ const INSECURE_PRODUCTION_SECRETS = new Set([
   'replace-with-your-own-random-secret',
 ]);
 
+export const AUTH_SESSION_TTL_MS = 24 * 60 * 60 * 1000;
+
 export const jwtConstants = {
   get secret() {
     const secret = process.env.JWT_SECRET?.trim();

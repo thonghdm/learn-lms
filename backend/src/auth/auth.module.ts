@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { AuthService } from './auth.service';
 import { AuthRateLimitGuard } from './auth-rate-limit.guard';
+import { AuthSessionCleanupService } from './auth-session-cleanup.service';
 import { LocalStrategy } from './local.strategy';
 import { JwtStrategy } from './jwt.strategy';
 import { UsersModule } from '../users/users.module';
@@ -21,7 +22,13 @@ import { PrismaModule } from '../prisma/prisma.module';
       }),
     }),
   ],
-  providers: [AuthService, AuthRateLimitGuard, LocalStrategy, JwtStrategy],
-  exports: [AuthService, AuthRateLimitGuard],
+  providers: [
+    AuthService,
+    AuthRateLimitGuard,
+    AuthSessionCleanupService,
+    LocalStrategy,
+    JwtStrategy,
+  ],
+  exports: [AuthService, AuthRateLimitGuard, AuthSessionCleanupService],
 })
 export class AuthModule {}

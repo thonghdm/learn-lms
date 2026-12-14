@@ -83,12 +83,13 @@ export const authOptions: AuthOptions = {
           string,
           string | string[] | undefined
         >;
-        const rawForwarded = reqHeaders["x-forwarded-for"];
+        const trustProxy = process.env.TRUST_PROXY === "true";
+        const rawForwarded = trustProxy ? reqHeaders["x-forwarded-for"] : undefined;
         const forwardedIp = Array.isArray(rawForwarded)
           ? rawForwarded[0]
           : typeof rawForwarded === "string"
             ? rawForwarded.split(",")[0]?.trim()
-            : typeof reqHeaders["x-real-ip"] === "string"
+            : trustProxy && typeof reqHeaders["x-real-ip"] === "string"
               ? reqHeaders["x-real-ip"].trim()
               : undefined;
 

@@ -35,6 +35,9 @@ const FORWARDED_RESPONSE_HEADERS = [
 ];
 
 function resolveClientIpHeader(request: NextRequest): string | null {
+  if (process.env.TRUST_PROXY !== "true") {
+    return null;
+  }
   const realIp = request.headers.get("x-real-ip")?.trim();
   if (realIp) return realIp;
   const forwarded = request.headers.get("x-forwarded-for");
@@ -94,7 +97,13 @@ async function proxyToBackend(
     headers.set("x-forwarded-for", clientIp);
   }
 
-  if (!headers.has("authorization") && path[0] !== "auth") {
+  if (
+    !headers.has("authorization") &&
+    !(
+      path[0] === "auth" &&
+      (path[1] === "login" || path[1] === "register")
+    )
+  ) {
     const token = await getToken({
       req: request,
       secret: getNextAuthSecret(),

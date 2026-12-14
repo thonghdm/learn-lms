@@ -97,6 +97,10 @@ export function isSameOriginMutation(
   if (method === "GET" || method === "HEAD" || method === "OPTIONS") {
     return true;
   }
+  const fetchSite = request.headers.get("sec-fetch-site");
+  if (fetchSite && fetchSite !== "same-origin") {
+    return false;
+  }
   const origin = request.headers.get("origin");
   if (origin) {
     return origin === expectedOrigin;
@@ -109,9 +113,5 @@ export function isSameOriginMutation(
       return false;
     }
   }
-  const fetchSite = request.headers.get("sec-fetch-site");
-  if (fetchSite === "cross-site") {
-    return false;
-  }
-  return true;
+  return fetchSite === "same-origin";
 }
