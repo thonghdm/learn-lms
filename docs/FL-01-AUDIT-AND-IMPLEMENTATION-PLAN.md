@@ -11,10 +11,10 @@
 
 | Category | Count | IDs |
 | --- | --- | --- |
-| CONFIRMED (Technical fixes implemented in this branch) | 20 | `AUTH-01`, `AUTH-02`, `AUTH-04`, `AUTH-05`, `AUTH-06`, `AUTH-07`, `AUTH-08`, `AUTH-10`, `AUTH-11`, `AUTH-12`, `AUTH-13`, `AUTH-14`, `AUTH-15`, `AUTH-16`, `AUTH-17`, `AUTH-20`, `AUTH-21`, `AUTH-22`, `AUTH-23`, `AUTH-24` |
-| ALREADY FIXED (Revalidated / minor hardening) | 1 (+3 B-series) | `AUTH-18` (hardened), `B-002`, `B-010`, `B-020` |
-| NEEDS BUSINESS DECISION (Documented, preserved as-is) | 3 | `AUTH-03`, `AUTH-09`, `AUTH-19` |
-| **Total Findings** | **24 (+3 B-series)** | `AUTH-01`–`AUTH-24`, `B-002`, `B-010`, `B-020` |
+| CONFIRMED & IMPLEMENTED | 22 | `AUTH-01`, `AUTH-02`, `AUTH-03`, `AUTH-04`, `AUTH-05`, `AUTH-06`, `AUTH-07`, `AUTH-08`, `AUTH-10`, `AUTH-11`, `AUTH-12`, `AUTH-13`, `AUTH-14`, `AUTH-15`, `AUTH-16`, `AUTH-17`, `AUTH-20`, `AUTH-21`, `AUTH-22`, `AUTH-23`, `AUTH-24`, `AUTH-25` |
+| ALREADY FIXED / APPROVED AS-IS | 2 (+3 B-series) | `AUTH-09` (Approved — keep `HQ`), `AUTH-18` (hardened), `B-002`, `B-010`, `B-020` |
+| DEFERRED | 1 | `AUTH-19` (Deferred to separate feature) |
+| **Total Findings** | **25 (+3 B-series)** | `AUTH-01`–`AUTH-25`, `B-002`, `B-010`, `B-020` |
 
 ---
 
@@ -46,47 +46,29 @@
 - **Required regression tests:** Playwright test with expired `accessTokenExpires` / `error: "TokenExpired"` verifying automatic sign-out and redirect to `/auth/signin`.
 - **Business approval required:** No.
 
-### AUTH-03 — Per-Session Revocation (Proposal Submitted for Schema Approval)
-- **Verification status:** NEEDS BUSINESS DECISION (Schema Approval Required)
+### AUTH-03 — Per-Session Revocation (`APPROVED & IMPLEMENTED`)
+- **Verification status:** APPROVED & IMPLEMENTED
 - **Severity:** High
-- **Source file and line:** `backend/src/auth/jwt.strategy.ts:17-33`, `backend/src/users/users.service.ts:60-81`, `backend/src/auth/auth.service.ts:23-44`
-- **Root cause:** JWTs are stateless and verified only against signature, `exp`, and `user.active`. A single `User.tokenVersion` counter is insufficient because incrementing it on normal logout would unexpectedly log out all other active devices/browsers.
-- **Actual behavior:** Account deactivation (`user.active = false`) revokes all tokens immediately, while normal logout, password change (`PUT /users/profile/password`), and admin password reset do not revoke previously issued JWTs on the backend.
-- **Expected behavior (Approved Design):**
-  - **Normal logout (`POST /auth/logout`):** Revoke ONLY the current session (`jti` / `sessionId`), leaving other devices signed in.
-  - **Password change (`PUT /users/profile/password`), administrative password reset, and account deactivation:** Revoke ALL active sessions for that user immediately.
-- **Proposed Prisma Schema (Pending Approval — No Migration Applied Yet):**
-  ```prisma
-  model AuthSession {
-    id        String    @id @default(uuid())
-    userId    String
-    user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
-    expiresAt DateTime
-    revokedAt DateTime?
-    createdAt DateTime  @default(now())
+- **Source file and line:** `backend/prisma/schema.prisma`, `backend/prisma/migrations/20261225100000_auth_sessions/migration.sql`, `backend/src/auth/auth.service.ts`, `backend/src/auth/jwt.strategy.ts`, `backend/src/auth/auth-session-cleanup.service.ts`, `backend/src/users/users.service.ts`, `backend/src/admin/enterprise-users/enterprise-users.service.ts`, `backend/src/admin/enterprise-users/leave-date.service.ts`, `frontend/lib/auth-client.ts`, `frontend/app/profile/profile-account.tsx`
+- **Implemented behavior:**
+  - `AuthSession` Prisma model & migration (`20261225100000_auth_sessions`) deployed and verified.
+  - `AuthService.login` creates an `AuthSession` row and embeds `jti: session.id` in the JWT.
+  - `JwtStrategy.validate` rejects legacy JWTs missing `jti`, revoked sessions (`revokedAt IS NOT NULL`), expired sessions (`expiresAt <= NOW()`), and inactive users.
+  - `POST /auth/logout` revokes ONLY the current `jti` idempotently (`updateMany` where `revokedAt: null`) and records `AUTH.LOGOUT` audit log.
+  - Password change (`UsersService.changePassword`), admin password reset & deactivation (`EnterpriseUsersService.update`, `UsersService.update`), and scheduled departure suspension (`LeaveDateService.suspendDeparted`) revoke all active sessions for the user inside a database transaction.
+  - `AuthSessionCleanupService` prunes expired and >7d-old revoked sessions hourly.
+- **Verification:** Covered in `auth.service.spec.ts`, `migration.e2e-spec.ts`, `auth-fl01.e2e-spec.ts`, and real multi-device Docker Compose + Playwright E2E.
 
-    @@index([userId, revokedAt])
-    @@index([expiresAt])
-  }
-  ```
-  1. `AuthService.login` creates an `AuthSession` row and embeds `jti: session.id` in the signed JWT.
-  2. `JwtStrategy.validate` verifies the `AuthSession` exists, `revokedAt IS NULL`, `expiresAt > NOW()`, and `user.active === true`.
-  3. `POST /auth/logout` sets `revokedAt = NOW()` on `jti` only; `UsersService.changePassword`, `EnterpriseUsersService.update` (when `password` or `active: false` is set), and `EnterpriseUsersService.remove` set `revokedAt = NOW()` on all active `AuthSession` rows for `userId`.
-  4. Periodic cleanup prunes expired `AuthSession` rows.
-- **Business approval required:** Yes (new `AuthSession` Prisma model & migration).
-
-### AUTH-09 — Public Registration Auto-Assigns `HQ` OrgUnit (Preserved Pending Policy)
-- **Verification status:** NEEDS BUSINESS DECISION (Preserved as-is)
+### AUTH-09 — Public Registration Auto-Assigns `HQ` OrgUnit (`APPROVED — Keep HQ`)
+- **Verification status:** APPROVED (Preserved as-is)
 - **Severity:** Medium
-- **Source file and line:** `backend/src/auth/auth.service.ts:80-99`
-- **Actual behavior:** Preserved current `HQ` assignment on self-registration until business policy is confirmed.
-- **Business approval required:** Yes (business rule).
+- **Source file and line:** `backend/src/auth/auth.service.ts`
+- **Actual behavior:** Existing `HQ` assignment on self-registration is approved and preserved.
 
-### AUTH-19 — Account Recovery (Deferred to Separate Feature)
-- **Verification status:** NEEDS BUSINESS DECISION (Deferred)
+### AUTH-19 — Account Recovery (`DEFERRED`)
+- **Verification status:** DEFERRED (Separate Future Feature)
 - **Severity:** Medium
-- **Actual behavior:** Email verification and self-service password reset are deferred to a separate feature; admin-assisted reset and authenticated password change remain active.
-- **Business approval required:** Yes (future product feature).
+- **Actual behavior:** Email verification and self-service password reset remain deferred to a separate feature; admin-assisted reset and authenticated password change remain active.
 
 ### AUTH-25 — Next.js BFF & Internal API Key Protection (`X-Internal-API-Key`)
 - **Verification status:** CONFIRMED & IMPLEMENTED

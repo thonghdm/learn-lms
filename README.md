@@ -136,9 +136,11 @@ Copy-Item backend/.env.example backend/.env
 Nếu đã có `backend/.env`, giữ cấu hình hiện tại. Copy `frontend/.env.example` sang `frontend/.env.local` và đặt các giá trị riêng:
 
 ```dotenv
-NEXT_PUBLIC_API_URL=http://localhost:3001
+BACKEND_INTERNAL_URL=http://localhost:3001
+INTERNAL_API_KEY=
 NEXTAUTH_URL=http://localhost:3000
 NEXTAUTH_SECRET=replace-with-your-own-random-secret
+TRUST_PROXY=false
 NEXT_PUBLIC_SUPPORT_EMAIL=
 ```
 
@@ -371,8 +373,8 @@ Biến `$env:` chỉ áp dụng trong terminal tương ứng. Đóng terminal pr
 
 1. Cài dependencies và build hai ứng dụng bằng Node 24 phù hợp kiến trúc CPU máy chủ.
 2. Thiết lập `JWT_SECRET`, `NEXTAUTH_SECRET` và `INTERNAL_API_KEY` riêng biệt (tối thiểu 256-bit / 32 byte ngẫu nhiên trong production, không đưa vào `NEXT_PUBLIC_*`), URL nội bộ `BACKEND_INTERNAL_URL` cho Next.js BFF và `TRUST_PROXY=true` phía sau reverse proxy HTTPS.
-3. Thiết lập và sao lưu định kỳ cơ sở dữ liệu PostgreSQL (cấu hình qua biến `DATABASE_URL` trong `backend/.env`). Trong Docker production (`docker-compose.prod.yml`), giữ `backend` và `postgres` trong mạng nội bộ (`internal: true`) và chỉ công bố cổng `frontend` (`3000`).
-4. Trong `backend`, chạy `pnpm exec prisma generate` và `pnpm run db:migrate`. Giữ Prisma CLI nếu dùng startup hook để migrate.
+3. Thiết lập và sao lưu định kỳ cơ sở dữ liệu PostgreSQL (cấu hình qua biến `DATABASE_URL` trong `backend/.env`). Trong Docker production (`docker-compose.prod.yml`), giữ `postgres` chỉ nằm trong mạng nội bộ `backend_net` (`internal: true`), gắn `backend` vào cả `backend_net` và `egress_net` (không mở cổng ra host, vẫn cho phép gọi outbound tới SMTP, OpenRouter AI và Backblaze B2), và chỉ công bố cổng `frontend` (`3000` qua `public_net`).
+4. Trong `backend`, chạy `pnpm exec prisma generate` và `pnpm run db:migrate` (hoặc bật `AUTO_MIGRATE=true` như trong `docker-compose.prod.yml`). Giữ Prisma CLI nếu dùng startup hook để migrate.
 5. Chạy `pnpm start:prod` trong backend và `pnpm start` trong frontend, phía sau reverse proxy HTTPS.
 6. Chỉ bật worker trên một instance; kiểm tra SMTP bằng hộp thư thử nghiệm trước khi gửi email thật.
 7. Kiểm chứng các luồng học, quiz, chứng chỉ và gia hạn, bao gồm các điểm tích hợp bên dưới.
