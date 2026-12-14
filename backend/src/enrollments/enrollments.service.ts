@@ -244,8 +244,8 @@ export class EnrollmentsService {
     });
   }
 
-  updateProgress(userId: string, courseId: string, progress: number) {
-    return updateActiveProgress(this.prisma, userId, courseId, progress);
+  updateProgress(userId: string, courseId: string) {
+    return updateActiveProgress(this.prisma, userId, courseId);
   }
 
   async certificate(userId: string, courseId: string) {

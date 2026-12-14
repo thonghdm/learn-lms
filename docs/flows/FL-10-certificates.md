@@ -85,3 +85,7 @@ Trang /dashboard/certificates dùng bộ chọn nguồn gạch chân, cho phép 
 ## Giao diện Phase 3
 
 Thanh thao tác chứng chỉ dùng token theo giao diện. Rê chuột vào nút tải PNG và nút in của tổ chức. Cả hai đổi nền tại chỗ rồi trở về màu ban đầu khi rời chuột, kể cả khi giảm chuyển động. Bảng màu bản vẽ chứng chỉ khóa học được giữ nguyên. Khi tải chứng chỉ tổ chức ở chiều rộng 320px, khung chờ trước đây có thể rộng 440px. Kiểm tra khung chờ vừa màn hình, tải PNG khóa học và in chứng chỉ tổ chức ở cả hai chế độ sáng tối.
+
+## Hồi quy liên quan [FL-06](FL-06-lesson.md)
+
+Khi nhiều điều kiện cuối được ghi đồng thời, đối soát phải khóa hàng ghi danh trước khi đọc lại. Kiểm tra không cấp trùng, không cấp cho khóa chưa xuất bản, không tự thu hồi và không điều hướng từ trình phát khi chưa APPROVED.

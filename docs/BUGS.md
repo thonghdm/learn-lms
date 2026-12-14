@@ -259,3 +259,11 @@ Xem [phát hiện và kiểm thử](FL-04-AUDIT-AND-IMPLEMENTATION-PLAN.md) và 
 - P04-07 đến P04-09 · Low. Đã giới hạn truy vấn lộ trình, ổn định thứ tự, đồng bộ bộ lọc và khóa thao tác cùng hàng. Đối chiếu B-005, B-010 và B-011 trong báo cáo.
 
 - [P04-05](flows/FL-04-program.md) · Medium. Một khóa dùng chung đang chờ duyệt từng kéo theo mọi lộ trình chứa khóa đó. Đã sửa điều kiện chung của danh sách và tổng số, giữ nguyên hiển thị dựa trên ACTIVE.
+
+## Hồi quy FL-06
+
+Xem [bằng chứng và giới hạn](FL-06-AUDIT-AND-IMPLEMENTATION-PLAN.md) và [QA bài học](flows/FL-06-lesson.md).
+
+- P06-01/02 · Cao · Đã sửa. Tải asset theo ID hoặc đọc đề ở chương khóa từng bỏ qua điều kiện mở bài. Kiểm tra quyền trước khi phục vụ tệp, ký URL và trả nội dung.
+- P06-03/04 · Cao · Đã sửa. Ghi đồng thời có thể giảm thời gian, đảo completed hoặc xét chứng chỉ trên dữ liệu chưa đồng bộ. Khóa theo enrollment và kiểm tra kết quả cuối trong PostgreSQL.
+- P06-05/06/07 · Trung bình · Đã sửa. Trình phát từng có thể chuyển tới chứng chỉ chưa được duyệt, chờ mãi khi YouTube lỗi hoặc mất thời gian chưa lưu. Ngữ cảnh AI từng gồm khóa đã hủy.

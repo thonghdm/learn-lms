@@ -140,6 +140,7 @@ export function LessonCurriculumSidebar({
           {course.lessons.map((lesson, index) => {
             const isCurrent = lesson.id === currentLesson.id;
             const isLockedByPrevQuiz =
+              lesson.locked ||
               unmetPreCourseAssessments.length > 0 ||
               (firstBlockingChapterIndex >= 0 &&
                 index > firstBlockingChapterIndex);

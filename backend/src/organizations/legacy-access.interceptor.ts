@@ -159,23 +159,6 @@ export class LegacyAccessInterceptor implements NestInterceptor {
           }
         }
       }
-      if (
-        writing &&
-        /^\/(?:enrollments\/progress|progress\/course\/)/.test(path) &&
-        courseId &&
-        user
-      ) {
-        const total = await this.db.lesson.count({ where: { courseId } });
-        const complete = await this.db.videoProgress.count({
-          where: {
-            userId: user.id,
-            courseId,
-            completed: true,
-            lesson: { courseId },
-          },
-        });
-        req.body.progress = total ? (complete / total) * 100 : 0;
-      }
     }
     if (
       homeworkRoute ||

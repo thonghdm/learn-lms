@@ -58,7 +58,7 @@ export function LessonNavigation({
       aria-label={d.courseProgress}
       className="flex flex-wrap items-center justify-between gap-3 pt-1"
     >
-      {prevLesson ? (
+      {prevLesson && !prevLesson.locked ? (
         <Button
           variant="outline"
           asChild
@@ -78,6 +78,7 @@ export function LessonNavigation({
       {nextLesson ? (
         <ButtonLoading
           type="button"
+          disabled={nextChapterLocked}
           variant={
             nextChapterLocked
               ? "outline"

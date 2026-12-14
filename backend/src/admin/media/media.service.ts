@@ -1,3 +1,4 @@
+import { getCourseLessonLockChecker } from '../../progress/course-gate.util';
 import {
   ConflictException,
   Injectable,
@@ -5,7 +6,7 @@ import {
 } from '@nestjs/common';
 import { MediaAsset, MediaCategory } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
-import { Db, RbacService } from '../../rbac/rbac.service';
+import { Db, hasPermission, RbacService } from '../../rbac/rbac.service';
 import {
   MediaQueryDto,
   TransferAssetsDto,
@@ -39,18 +40,90 @@ export class MediaService {
   async inUse(asset: MediaAsset, db: Db = this.db) {
     if (asset.ownerCourseId !== null) return true;
     const url = assetUrl(asset.id);
-    const [courses, lessons, programs] = await Promise.all([
-      db.course.count({ where: { imageUrl: { endsWith: url } } }),
-      db.lesson.count({
+    const lessons = await db.lesson.count({
+      where: this.lessonReferences(asset.id),
+    });
+    return lessons > 0 || this.hasOtherReference(url, db, false);
+  }
+
+  private lessonReferences(id: string) {
+    return {
+      OR: [
+        { videoUrl: { contains: assetUrl(id) } },
+        { content: { contains: assetUrl(id) } },
+        { primaryMediaId: id },
+        { attachmentMediaIds: { array_contains: [id] } },
+      ],
+    };
+  }
+
+  async forViewer(id: string, userId?: string) {
+    const asset = await this.get(id);
+    const lessons = await this.db.lesson.findMany({
+      where: this.lessonReferences(id),
+      select: {
+        courseId: true,
+        order: true,
+        course: { select: { organizationId: true } },
+      },
+    });
+    if (
+      !lessons.length ||
+      (await this.hasOtherReference(assetUrl(id), this.db, true))
+    )
+      return asset;
+    const academic = lessons.filter(
+      (l) => l.course.organizationId === 'default-academic',
+    );
+    if (userId && academic.length) {
+      if (hasPermission(await this.rbac.user(userId), 'media', 'view'))
+        return asset;
+      const enrollments = await this.db.enrollment.findMany({
         where: {
-          OR: [
-            { videoUrl: { endsWith: url } },
-            { primaryMediaId: asset.id },
-            { attachmentMediaIds: { array_contains: [asset.id] } },
-          ],
+          userId,
+          status: 'ACTIVE',
+          courseId: { in: academic.map((l) => l.courseId) },
+          course: { organizationId: 'default-academic', status: 'PUBLISHED' },
+          user: {
+            active: true,
+            memberships: {
+              some: { organizationId: 'default-academic', active: true },
+            },
+          },
+        },
+        select: { courseId: true },
+      });
+      for (const { courseId } of enrollments) {
+        const locked = await getCourseLessonLockChecker(
+          this.db,
+          userId,
+          courseId,
+        );
+        if (academic.some((l) => l.courseId === courseId && !locked(l.order)))
+          return asset;
+      }
+    }
+    throw new NotFoundException('Media asset not found');
+  }
+
+  private async hasOtherReference(url: string, db: Db, publicOnly: boolean) {
+    const [courses, programs] = await Promise.all([
+      db.course.count({
+        where: {
+          ...(publicOnly && {
+            organizationId: 'default-academic',
+            isPublic: true,
+            status: 'PUBLISHED',
+          }),
+          imageUrl: { endsWith: url },
         },
       }),
-      db.learningProgram.count({ where: { coverUrl: { endsWith: url } } }),
+      db.learningProgram.count({
+        where: {
+          ...(publicOnly && { status: 'PUBLISHED' }),
+          coverUrl: { endsWith: url },
+        },
+      }),
     ]);
     const [settings, templates] = await Promise.all([
       db.siteSettings.count({
@@ -63,17 +136,13 @@ export class MediaService {
           ].map((field) => ({ [field]: { endsWith: url } })),
         },
       }),
-      db.certificateTemplate.count({
-        where: { backgroundUrl: { endsWith: url } },
-      }),
+      publicOnly
+        ? 0
+        : db.certificateTemplate.count({
+            where: { backgroundUrl: { endsWith: url } },
+          }),
     ]);
-    return (
-      courses > 0 ||
-      lessons > 0 ||
-      programs > 0 ||
-      settings > 0 ||
-      templates > 0
-    );
+    return courses > 0 || programs > 0 || settings > 0 || templates > 0;
   }
   private async usedAssetIds(assets: MediaAsset[]) {
     if (!assets.length) return new Set<string>();

@@ -93,3 +93,7 @@ Trước đây hai tầng chọn đẩy danh sách xuống và nút Vào làm b�
 Trước đây khi chuyển sang v2, lớp cha khóa scale của nút và bộ chọn số câu bị tắt chuyển động. Rê chuột lên lựa chọn chưa chọn, nhấn rồi rời chuột. Kiểm tra bóng, nhấc 1px và nhấn 0,97 ở chế độ thường. Khi giảm chuyển động vẫn có phản hồi màu. Kiểm tra đáp án và số câu trước và sau khi chọn, không nhấc thẻ câu hỏi.
 
 Khi làm bài và xem lại, bộ chọn 1, 5 hoặc 10 câu mỗi trang và bộ lọc câu hỏi trong `ExamNavigator` dùng `SegmentedControl` hiển thị lựa chọn hiện tại và đưa người học về trang đầu khi đổi số câu. Danh sách số câu chỉ cuộn riêng từ `lg:` (`lg:max-h-64 lg:overflow-y-auto`, tránh scroll-trap trên mobile); thanh điều khiển mobile dùng `z-40` kèm safe-area và `aria-label` rõ cho nút trang trước/sau; các nút giữ `rounded-lg` chuẩn và badge có `dot` theo [FE Sync Checklist](../../DESIGN.md#19-fe-sync-checklist-bắt-buộc-chuẩn-đối-chiếu-từ-dashboard--courses). Đồng hồ cảnh báo bằng màu tĩnh. Kiểm tra chọn đáp án, đánh dấu, đổi 767 → 768 → 767px và hủy hộp thoại nộp bài. Đáp án, cờ và thời gian phải được giữ.
+
+## Hồi quy liên quan [FL-06](FL-06-lesson.md)
+
+Khi đạt bài thi đồng thời với hoàn thành bài học, hai giao dịch có thể cùng bỏ sót điều kiện vừa đạt. Đối soát theo thứ tự ID ghi danh, kiểm tra một chứng chỉ duy nhất và giữ quyền thi từ khóa độc lập.

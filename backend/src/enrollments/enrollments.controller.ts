@@ -1,6 +1,6 @@
 import { Controller, Post, Body, Get, Put, Delete, UseGuards, Request, Param } from '@nestjs/common';
 import { EnrollmentsService } from './enrollments.service';
-import { EnrollCourseDto, UpdateProgressDto } from './enrollment.dto';
+import { EnrollCourseDto } from './enrollment.dto';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 
 @Controller('enrollments')
@@ -22,13 +22,12 @@ export class EnrollmentsController {
   @UseGuards(JwtAuthGuard)
   @Put('progress')
   updateProgress(
-    @Body() progressData: UpdateProgressDto,
+    @Body() progressData: EnrollCourseDto,
     @Request() req,
   ) {
     return this.enrollmentsService.updateProgress(
       req.user.id,
       progressData.courseId,
-      progressData.progress,
     );
   }
 

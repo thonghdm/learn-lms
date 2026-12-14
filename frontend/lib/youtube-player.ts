@@ -11,6 +11,7 @@ interface PlayerOptions {
   height: string;
   playerVars: { origin: string; playsinline: number; fs: number };
   events: {
+    onError: () => void;
     onReady: (event: { target: YoutubePlayer }) => void;
     onStateChange: (event: { data: number }) => void;
   };

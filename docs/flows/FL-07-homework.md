@@ -92,3 +92,7 @@ Từ /dashboard/assessments chọn Bài tập. Trên mobile, chạm tên trạng
 ## Giao diện Phase 3
 
 Trong trang bài học, nhãn điều kiện dùng chữ đậm vừa, giữ nguyên cách viết của bản dịch. Kiểm tra bài bắt buộc đã nộp và bị trả lại. Đối chiếu trạng thái khóa chương sau với kết quả API.
+
+## Hồi quy liên quan [FL-06](FL-06-lesson.md)
+
+Trước sửa, GET danh sách và tải tệp theo ID có thể trả đề khi chưa mở chương. Kiểm tra khóa PUBLISHED, điều kiện chương và lịch trước khi trả đề hoặc tệp. Hồi quy bằng bài bắt buộc chưa nộp ở chương trước, sau đó SUBMITTED rồi RETURNED. Giữ lịch sử bài đã nộp.

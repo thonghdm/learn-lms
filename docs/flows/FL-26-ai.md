@@ -75,3 +75,7 @@ Tab coach của workspace dùng [`OrganizationCoachTab`](../../frontend/componen
 ## Giao diện Phase 3
 
 Trong tab trợ lý của tổ chức, giữ biểu tượng Sparkles và hiển thị nhãn gợi ý theo cách viết của bản dịch. Kiểm tra trạng thái chọn tab và độ rõ của nhãn ở giao diện sáng, tối. Quyền dùng AI không đổi.
+
+## Hồi quy liên quan [FL-06](FL-06-lesson.md)
+
+Trước sửa, ngữ cảnh học thuật có thể gồm khóa đã hủy. Thử khóa CANCELLED kèm một khóa gần đây hợp lệ. Chỉ chấp nhận đúng khóa yêu cầu, PUBLISHED, ghi danh ACTIVE và membership hoạt động. Không thay đổi snapshot đào tạo tổ chức.

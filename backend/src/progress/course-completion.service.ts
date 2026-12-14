@@ -189,6 +189,7 @@ export class CourseCompletionService {
     tx: Prisma.TransactionClient,
     enrollmentId: string,
   ): Promise<void> {
+    await tx.$queryRaw`SELECT "id" FROM "Enrollment" WHERE "id" = ${enrollmentId} FOR UPDATE`;
     const enrollment = await tx.enrollment.findUnique({
       where: { id: enrollmentId },
       include: {
@@ -198,6 +199,7 @@ export class CourseCompletionService {
             title: true,
             organizationId: true,
             homeworkEnabled: true,
+            status: true,
             certificationEnabled: true,
             organization: { select: { modules: true } },
           },
@@ -230,6 +232,7 @@ export class CourseCompletionService {
 
     const modules: unknown = JSON.parse(enrollment.course.organization.modules);
     if (
+      enrollment.course.status !== 'PUBLISHED' ||
       !enrollment.course.certificationEnabled ||
       !Array.isArray(modules) ||
       !modules.includes('certifications')
@@ -251,6 +254,7 @@ export class CourseCompletionService {
           where: {
             userId: enrollment.user.id,
             courseId: enrollment.course.id,
+            lesson: { courseId: enrollment.course.id },
             completed: true,
           },
         }),

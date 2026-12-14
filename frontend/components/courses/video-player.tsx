@@ -1,5 +1,6 @@
 "use client";
 
+import { useSession } from "next-auth/react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -22,6 +23,17 @@ interface VideoPlayerProps {
 }
 
 export default function VideoPlayer({ courseId, lessonId }: VideoPlayerProps) {
+  const { data } = useSession();
+  return (
+    <LessonSession
+      key={JSON.stringify([data?.user?.id, courseId, lessonId])}
+      courseId={courseId}
+      lessonId={lessonId}
+    />
+  );
+}
+
+function LessonSession({ courseId, lessonId }: VideoPlayerProps) {
   const player = useCourseLessonPlayer(courseId, lessonId);
   const { d } = player;
   if (player.status === "loading") {

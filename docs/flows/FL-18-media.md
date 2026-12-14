@@ -62,3 +62,7 @@ Danh sách giữ dữ liệu khi tải lại. Tải ảnh hiển thị tiến đ
 ### Ca hồi quy đã chạy trên worktree
 
 - [x] **PASS** · B-022 · Jest admin-tags-media.e2e-spec.ts kiểm category ATTENDANCE_SIGNATURE.
+
+## Hồi quy liên quan [FL-06](FL-06-lesson.md)
+
+Trước sửa, biết ID tệp có thể tải trực tiếp. Với tệp gắn bài qua videoUrl, nội dung, primaryMediaId hoặc attachmentMediaIds, kiểm tra quyền xem media quản trị hoặc quyền học ít nhất một bài tham chiếu trước khi gửi tệp hay ký URL. Thử khách, bài khóa, mất membership và bìa công khai. Bìa khóa công khai đã xuất bản, bìa chương trình đã xuất bản và hình cấu hình website vẫn công khai. URL đã ký có hiệu lực đến lúc hết hạn.

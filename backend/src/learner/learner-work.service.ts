@@ -868,6 +868,7 @@ export class LearnerWorkService {
                 courseId: { in: linkedCourseIds },
                 status: 'ACTIVE',
               },
+              orderBy: { id: 'asc' },
               select: { id: true },
             });
             for (const enrollment of enrollments) {

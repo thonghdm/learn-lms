@@ -1,6 +1,8 @@
 import {
   activeEnrollment,
   updateActiveProgress,
+  lockLearningEnrollment,
+  refreshLessonProgress,
 } from '../enrollments/active-enrollment';
 import {
   BadRequestException,
@@ -15,6 +17,7 @@ import { assertCoursePrerequisitesMet } from './course-gate.util';
 
 /** Tolerance for client timer drift when accumulating study time. */
 const STUDY_TIME_SLACK_SECONDS = 5;
+const INITIAL_STUDY_SECONDS = 20;
 
 @Injectable()
 export default class ProgressService {
@@ -38,8 +41,8 @@ export default class ProgressService {
     };
   }
 
-  updateProgress(userId: string, courseId: string, progress: number) {
-    return updateActiveProgress(this.prisma, userId, courseId, progress);
+  updateProgress(userId: string, courseId: string) {
+    return updateActiveProgress(this.prisma, userId, courseId);
   }
 
   async getCoursesProgress(userId: string) {
@@ -73,6 +76,15 @@ export default class ProgressService {
   async updateVideoProgress(userId: string, dto: UpdateVideoProgressDto) {
     return this.prisma.$transaction(async (tx) => {
       const lesson = await tx.lesson.findUnique({
+        select: {
+          courseId: true,
+          order: true,
+          videoUrl: true,
+          primaryMediaId: true,
+          minReadMinutes: true,
+          videoCompletionPercent: true,
+          videoDurationSeconds: true,
+        },
         where: { id: dto.lessonId },
       });
 
@@ -80,13 +92,7 @@ export default class ProgressService {
         throw new NotFoundException('Lesson not found');
       }
 
-      const enrollment = await tx.enrollment.findFirst({
-        where: activeEnrollment(userId, dto.courseId),
-      });
-
-      if (!enrollment) {
-        throw new NotFoundException('User is not enrolled in this course');
-      }
+      const enrollment = await lockLearningEnrollment(tx, userId, dto.courseId);
 
       // Enforce prerequisite required assessments & homework (PRE_COURSE and earlier chapters)
       await assertCoursePrerequisitesMet(
@@ -111,9 +117,16 @@ export default class ProgressService {
       const elapsedSeconds = existing
         ? Math.max(0, Math.floor((now - existing.updatedAt.getTime()) / 1000))
         : 0;
-      const ceiling = existing
-        ? previousSeconds + elapsedSeconds + STUDY_TIME_SLACK_SECONDS
-        : STUDY_TIME_SLACK_SECONDS * 4;
+      const age = existing
+        ? Math.max(0, Math.floor((now - existing.createdAt.getTime()) / 1000))
+        : 0;
+      const ceiling = Math.min(
+        Math.max(
+          INITIAL_STUDY_SECONDS,
+          previousSeconds + elapsedSeconds + STUDY_TIME_SLACK_SECONDS,
+        ),
+        INITIAL_STUDY_SECONDS + age,
+      );
       const nextWatchTime =
         dto.watchTime === undefined
           ? previousSeconds
@@ -122,7 +135,10 @@ export default class ProgressService {
               Math.min(Math.floor(dto.watchTime), ceiling),
             );
 
-      if (dto.completed === true && !existing?.completed) {
+      const completing = dto.completed === true && !existing?.completed;
+      if (existing && !completing && nextWatchTime === previousSeconds)
+        return existing;
+      if (completing) {
         await this.assertLessonConditions(tx, lesson, dto, nextWatchTime);
         await this.assertRequiredChapterAssessments(
           tx,
@@ -147,7 +163,7 @@ export default class ProgressService {
         },
         update: {
           ...(dto.watchTime !== undefined && { watchTime: nextWatchTime }),
-          ...(dto.completed !== undefined && { completed: dto.completed }),
+          ...(completing && { completed: true }),
         },
         create: {
           userId,
@@ -158,25 +174,16 @@ export default class ProgressService {
         },
       });
 
-      const totalLessons = await tx.lesson.count({
-        where: { courseId: dto.courseId },
-      });
-      const completedLessons = await tx.videoProgress.count({
-        where: {
+      if (completing) {
+        const updated = await refreshLessonProgress(
+          tx,
           userId,
-          courseId: dto.courseId,
-          completed: true,
-        },
-      });
-      const progress =
-        totalLessons > 0 ? (completedLessons / totalLessons) * 100 : 0;
-
-      const updated = await tx.enrollment.updateMany({
-        where: { id: enrollment.id, ...activeEnrollment(userId, dto.courseId) },
-        data: { progress },
-      });
-      if (!updated.count) throw new NotFoundException('Enrollment not found');
-      await this.completion.reconcileEnrollment(tx, enrollment.id);
+          dto.courseId,
+          enrollment.id,
+        );
+        if (updated.progress === 100)
+          await this.completion.reconcileEnrollment(tx, enrollment.id);
+      }
       return videoProgress;
     });
   }
@@ -338,6 +345,10 @@ export default class ProgressService {
   async getCourseVideosProgress(userId: string, courseId: string) {
     const enrollment = await this.prisma.enrollment.findFirst({
       where: activeEnrollment(userId, courseId),
+      select: {
+        progress: true,
+        course: { select: { organization: { select: { modules: true } } } },
+      },
     });
 
     if (!enrollment) {
@@ -387,8 +398,9 @@ export default class ProgressService {
       ...new Set(passedAttempts.map((a) => a.assessmentId)),
     ];
 
+    const byLesson = new Map(videoProgress.map((row) => [row.lessonId, row]));
     const lessonsWithProgress = lessons.map((lesson) => {
-      const progress = videoProgress.find((p) => p.lessonId === lesson.id) || {
+      const progress = byLesson.get(lesson.id) || {
         completed: false,
         watchTime: 0,
       };
@@ -401,6 +413,21 @@ export default class ProgressService {
     });
 
     return {
+      hasCertificate:
+        JSON.parse(enrollment.course.organization.modules).includes(
+          'certifications',
+        ) &&
+        Boolean(
+          await this.prisma.certificate.findFirst({
+            where: {
+              userId,
+              courseId,
+              organizationId: 'default-academic',
+              approvalStatus: 'APPROVED',
+            },
+            select: { id: true },
+          }),
+        ),
       overallProgress: enrollment.progress,
       lessons: lessonsWithProgress,
       passedAssessmentIds,

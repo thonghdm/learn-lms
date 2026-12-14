@@ -45,7 +45,7 @@ export class LessonsService {
       where: {
         ...(courseId ? { courseId } : {}),
         ...(isAdmin
-          ? {}
+          ? { course: { organizationId: 'default-academic' } }
           : {
               course: visibleLearningCourse(viewer?.id),
             }),
@@ -130,9 +130,8 @@ export class LessonsService {
     const isAdmin = viewer?.role === 'admin';
     if (
       !lesson ||
-      (!isAdmin &&
-        (lesson.course.organizationId !== 'default-academic' ||
-          lesson.course.status !== CourseStatus.PUBLISHED))
+      lesson.course.organizationId !== 'default-academic' ||
+      (!isAdmin && lesson.course.status !== CourseStatus.PUBLISHED)
     ) {
       throw new NotFoundException('Lesson not found');
     }

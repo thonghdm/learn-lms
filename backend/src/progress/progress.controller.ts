@@ -1,4 +1,3 @@
-import { UpdateProgressDto } from './dto/update-progress.dto';
 import {
   Controller,
   Get,
@@ -31,16 +30,8 @@ export default class ProgressController {
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()
   @Put('course/:courseId')
-  updateProgress(
-    @Param('courseId') courseId: string,
-    @Body() progressData: UpdateProgressDto,
-    @Request() req,
-  ) {
-    return this.progressService.updateProgress(
-      req.user.id,
-      courseId,
-      progressData.progress,
-    );
+  updateProgress(@Param('courseId') courseId: string, @Request() req) {
+    return this.progressService.updateProgress(req.user.id, courseId);
   }
 
   @UseGuards(JwtAuthGuard)

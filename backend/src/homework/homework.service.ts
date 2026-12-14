@@ -43,6 +43,7 @@ import { safeFilename } from '../admin/media/media-file-policy';
 import { CourseCompletionService } from '../progress/course-completion.service';
 import {
   assertCoursePrerequisitesMet,
+  getCourseLessonLockChecker,
   assertPreCourseAssessmentsMet,
 } from '../progress/course-gate.util';
 
@@ -58,6 +59,19 @@ type StoredHomeworkZipFile = HomeworkZipFile & {
 function dateValue(value: string | null | undefined) {
   if (value === undefined) return undefined;
   return value === null ? null : new Date(value);
+}
+
+function hideAssignmentContent(
+  assignment: { lesson: { order: number } | null; availableFrom: Date | null },
+  submitted: boolean,
+  locked: (order: number) => boolean,
+) {
+  return (
+    locked(assignment.lesson?.order ?? -Infinity) ||
+    (!submitted &&
+      assignment.availableFrom !== null &&
+      assignment.availableFrom.getTime() > Date.now())
+  );
 }
 
 function sameDate(left: Date | null, right: Date | null) {
@@ -150,7 +164,11 @@ export class HomeworkService {
 
   private async learnerCourse(courseId: string, userId: string) {
     const course = await this.db.course.findFirst({
-      where: { id: courseId, organizationId: ACADEMIC_ORGANIZATION_ID },
+      where: {
+        id: courseId,
+        organizationId: ACADEMIC_ORGANIZATION_ID,
+        status: 'PUBLISHED',
+      },
     });
     if (!course) throw new NotFoundException('Course not found');
     const [membership, enrollment] = await Promise.all([
@@ -327,19 +345,20 @@ export class HomeworkService {
         },
       },
     });
-    const now = Date.now();
+    const locked = await getCourseLessonLockChecker(this.db, userId, courseId);
     return {
       homeworkEnabled: course.homeworkEnabled,
       items: assignments.map(({ submissions, ...assignment }) => {
         const submission = submissions[0] ?? null;
-        const lockedBySchedule =
-          !submission &&
-          assignment.availableFrom !== null &&
-          assignment.availableFrom.getTime() > now;
+        const hidden = hideAssignmentContent(
+          assignment,
+          Boolean(submission),
+          locked,
+        );
         return {
           ...assignment,
-          prompt: lockedBySchedule ? '' : assignment.prompt,
-          attachments: lockedBySchedule ? [] : assignment.attachments,
+          prompt: hidden ? '' : assignment.prompt,
+          attachments: hidden ? [] : assignment.attachments,
           submission,
         };
       }),
@@ -722,10 +741,22 @@ export class HomeworkService {
         originalName: true,
         mimeType: true,
         assignmentId: true,
+        assignment: {
+          select: {
+            availableFrom: true,
+            lesson: { select: { order: true } },
+            submissions: { where: { userId }, select: { id: true }, take: 1 },
+          },
+        },
       },
     });
     if (
       !attachment ||
+      hideAssignmentContent(
+        attachment.assignment,
+        Boolean(attachment.assignment.submissions.length),
+        await getCourseLessonLockChecker(this.db, userId, courseId),
+      ) ||
       (await this.isAttachmentPurgePending(attachmentId))
     )
       throw new NotFoundException('Homework file not found');
@@ -976,6 +1007,7 @@ export class HomeworkService {
   private async reconcileCourseEnrollments(db: Db, courseId: string) {
     const enrollments = await db.enrollment.findMany({
       where: { courseId, status: 'ACTIVE' },
+      orderBy: { id: 'asc' },
       select: { id: true },
     });
     for (const enrollment of enrollments)

@@ -15,11 +15,7 @@ import {
 import type { LearningUiMessages } from "@/lib/i18n/types";
 
 export type StudioTab =
-  | "content"
-  | "attachments"
-  | "glossary"
-  | "work"
-  | "conditions";
+  "content" | "attachments" | "glossary" | "work" | "conditions";
 
 function parseGlossary(raw: unknown): LessonGlossaryItem[] {
   if (!Array.isArray(raw)) return [];
@@ -164,7 +160,9 @@ export function getLessonPlayerRules({
       item.submission?.currentStatus === "RETURNED",
   );
   const nextChapterLocked =
-    firstBlockingChapterIndex >= 0 && currentIndex >= firstBlockingChapterIndex;
+    Boolean(nextLesson?.locked) ||
+    (firstBlockingChapterIndex >= 0 &&
+      currentIndex >= firstBlockingChapterIndex);
 
   const percentRequired = currentLesson.videoCompletionPercent ?? 100;
   const minutesRequired = currentLesson.minReadMinutes ?? 0;
@@ -227,6 +225,7 @@ export function getLessonPlayerRules({
     passedAssessmentIds.has(link.assessmentId),
   );
   const canComplete =
+    !currentLesson.locked &&
     !currentLesson.completed &&
     unmetPreCourseAssessments.length === 0 &&
     !isBlockedByPreviousChapter &&
