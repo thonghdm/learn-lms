@@ -97,9 +97,27 @@ Trong hồ sơ, người dùng có thể chủ động bắt đầu hoặc tiế
 - [ ] **Thao tác lặp** — Gửi lưu lặp khi tải.
 - [ ] **Dữ liệu cũ hoặc rỗng** — Enrollment cũ hoặc rỗng.
 - [ ] **Ca đặc thù** — Kiểm tra summary và ghi nhận giới hạn sửa hồ sơ.
-- [ ] **Bố cục dashboard desktop/tablet/mobile (`dashboard-layout.spec.ts`)** — Khi `pendingHomework` rỗng hoặc nhiều dữ liệu, khoảng cách giữa `LearnerAssessmentsCard` và `SkillDistributionCard` trên desktop (`>= 1024px`) đúng `24px` (không còn khoảng chết của Two-Band Grid); trên tablet (`768–1023px`) xếp 1 cột `16px` với bài tập/kiểm tra đứng trước lịch sử khóa học; trên mobile (`390×844` và `767×900`) xếp 1 cột `16px`, không có khoảng trống thừa phía trên `Footer` và `Footer` chừa khoảng dưới `>= 76px` cho `MobileBottomNav`; padding đáy `24px` trên desktop/tablet, sticky footer giữ nguyên, kiểm tra cả Light và Dark mode.
+- [ ] **Bố cục dashboard desktop/tablet/mobile (`dashboard-layout.spec.ts`)** — Khi `pendingHomework` rỗng hoặc nhiều dữ liệu, khoảng cách giữa `LearnerAssessmentsCard` và `SkillDistributionCard` trên desktop (`>= 1024px`) đúng `24px` (không còn khoảng chết của Two-Band Grid); trên tablet (`768–1023px`) xếp 1 cột `16px` với bài tập/kiểm tra đứng trước lịch sử khóa học; trên mobile (`390×844` và `767×900`) xếp 1 cột `16px`, không có khoảng trống thừa phía trên `Footer` và `Footer` chừa khoảng dưới `>= 76px` cho `MobileBottomNav`; thanh điều hướng `LearningCenterShell` khớp hiệu ứng hover/nhấn `SegmentedControl` và `<Card>` tĩnh không còn `shadow-xs` mặc định ([FE Sync Checklist](../../DESIGN.md#19-fe-sync-checklist-bắt-buộc-chuẩn-đối-chiếu-từ-dashboard--courses)); padding đáy `24px` trên desktop/tablet, sticky footer giữ nguyên, kiểm tra cả Light và Dark mode.
 
 ### Ca hồi quy đã chạy trên worktree
 
 - [x] **PASS** · B-007/B-012 · Jest admin-courses.e2e-spec.ts kiểm chủ hồ sơ và completedLessonCount.
 - [x] **PASS** · B-007/B-012 · Playwright mock lưu và reload hồ sơ, hiển thị số liệu và retry khi API trả 503.
+
+## Hồi quy tương tác dùng chung
+
+Trên desktop, rê vào thẻ việc hôm nay từng làm thẻ nhấc lên nhưng bấm ngoài nút Mở không điều hướng. CardAction nay mở cùng đích trên toàn thẻ. Thử bấm góc thẻ và Enter trên link. Kiểm tra KpiCard đứng yên, DeadlineChip giữ đúng hạn và ActionLink ở tiêu đề mở đúng danh sách. Xem [checklist FE](../FE_CHECKLIST.md) và [tổng quan](../PROJECT_OVERVIEW.md).
+
+### Chân thẻ dạng lưới
+
+Mở /dashboard/courses ở dạng lưới. Kiểm tra Bắt đầu, Tiếp tục và Học lại giữ đúng đích. Nút chứng chỉ trên khóa đã hoàn thành vẫn là liên kết riêng. Trước đây chân thẻ thư viện và tổ chức có thêm icon đầu và thiếu gạch chân so với danh mục. Kiểm tra [CardFooterAction](../FE_CHECKLIST.md) canh phải, chỉ có mũi tên cuối, gạch chân khi hover và bỏ gạch chân khi rời chuột. Khi giảm chuyển động, mũi tên đứng yên.
+
+## Đồng nhất thanh công cụ web Learner List Centers
+
+- **Điều kiện tái hiện trước khi sửa:** Trên phiên bản web (`>= 768px`), các trang danh sách của học viên sắp xếp thanh công cụ không đồng nhất với `/courses` (`RegistrationCenterView.tsx`): `/dashboard/courses` đặt `SegmentedControl` loại trước ô tìm kiếm và đặt nút lưới/danh sách kẹp giữa hai bộ lọc; `/dashboard/certificates` đặt bộ lọc nguồn lên `<header>` bên cạnh nút CTA còn ô tìm kiếm rớt xuống một dòng riêng; `/dashboard/assessments` đặt tab chính lên `<header>` và đẩy ô tìm kiếm sang phải; `/dashboard/notifications` đặt bộ lọc trước ô tìm kiếm.
+- **Hành vi đúng sau khi sửa:** Cả 4 trang (`/dashboard/courses`, `/dashboard/certificates`, `/dashboard/assessments`, `/dashboard/notifications`) đều dùng nhịp `.container-page space-y-4 py-4 sm:space-y-6 sm:py-8`, `<header>` chỉ giữ tiêu đề, mô tả và CTA cấp trang (nếu có), còn thanh công cụ web xếp đồng nhất từ trái sang phải: `[Tìm kiếm (md:w-64)] → [SegmentedControl chính (surface="muted")] → [SegmentedControl phụ (surface="card")]` và cụm phải `[Lưới/Danh sách]` (khi có).
+- **Ca kiểm tra hồi quy:** Mở cả 4 trang ở `1280px` và `768px` (Light/Dark, `vi`/`zh-TW`/`en`), đối chiếu với `/courses`: ô tìm kiếm luôn đứng đầu bên trái, các `SegmentedControl` nối tiếp theo thứ tự chính (`muted`) → phụ (`card`), nút chế độ xem canh phải, không có `SegmentedControl` nằm trong `<header>`.
+
+### Hồi quy màu nút trong hàng
+
+Mở /dashboard/courses, chọn danh sách và rê chuột từ tên khóa chưa bắt đầu sang nút Bắt đầu. Khi chỉ trỏ vào hàng, nút dùng nền thẻ. Trước đây nút và hàng cùng dùng màu hover nên khó thấy ranh giới. Kiểm tra ở cả giao diện sáng và tối. Khi trỏ vào nút, nền nút phải khác nền hàng. Khi rời hàng, màu trở về ban đầu. Xem [checklist FE](../FE_CHECKLIST.md).

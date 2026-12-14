@@ -1,5 +1,6 @@
 'use client';
 
+import { pillStyles } from "@/components/ui/pill-styles";
 import { useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
@@ -59,10 +60,9 @@ export function LearningCenterShell({
                 href={href}
                 aria-current={active ? 'page' : undefined}
                 className={cn(
-                  'group relative inline-flex shrink-0 items-center gap-2 rounded-lg px-3.5 py-1.5 text-[13px] font-semibold whitespace-nowrap transition-all duration-150 focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-ring focus-visible:-outline-offset-2',
-                  active
-                    ? 'bg-accent text-accent-foreground shadow-2xs ring-1 ring-inset ring-accent-foreground/65'
-                    : 'text-foreground/85 hover:bg-surface-hover hover:text-foreground',
+                  'group relative inline-flex shrink-0 items-center gap-2 rounded-lg px-3.5 py-1.5 text-[13px] font-semibold whitespace-nowrap',
+                  pillStyles(active),
+                  !active && 'text-foreground/85',
                 )}
               >
                 <Icon

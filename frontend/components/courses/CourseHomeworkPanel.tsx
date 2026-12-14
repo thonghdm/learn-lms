@@ -104,7 +104,7 @@ export function CourseHomeworkPanel({
             <div>
               <h2
                 id="course-homework-heading"
-                className="text-xl font-bold tracking-tight text-foreground sm:text-2xl"
+                className="text-xl font-semibold tracking-tight text-foreground sm:text-2xl"
               >
                 {copy.title}
               </h2>

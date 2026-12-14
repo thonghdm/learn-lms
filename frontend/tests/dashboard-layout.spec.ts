@@ -352,7 +352,7 @@ function getDashboardLocators(page: Page) {
     main,
     container: main.locator(".container-page"),
     todayFocus: main
-      .locator("div.rounded-xl.border.bg-card")
+      .locator(".interactive-card")
       .filter({ has: page.getByText("Today’s focus", { exact: true }) })
       .first(),
     mandatory: page.locator("#mandatory-courses"),
@@ -661,3 +661,196 @@ test("mobile dark mode at 390px preserves 16px gaps and footer clearance", async
   await assertNoHorizontalOverflow(page);
   await maybeCapture(page, "mobile-390-empty-dark.png");
 });
+
+async function mockInbox(page: Page) {
+  const id = "b1111111-1111-4111-8111-111111111111";
+  let reads = 0;
+  await page.route("**/learner/notifications?*", (route) => route.fulfill({
+    json: {
+      items: [{
+        id, kind: "GENERAL", subject: "Team meeting", message: "Weekly update",
+        readAt: reads ? "2026-12-10T04:01:00Z" : null, createdAt: "2026-12-09T04:01:00Z",
+      }],
+      pagination: { page: 1, totalPages: 1, pageSize: 12, total: 1 },
+      counts: { all: 1, unread: reads ? 0 : 1, totalUnread: reads ? 0 : 1 },
+    },
+  }));
+  await page.route("**/learner/notifications/" + id + "/read", (route) => {
+    reads++;
+    return route.fulfill({ json: {} });
+  });
+  return () => reads;
+}
+
+test.describe("mobile inbox", () => {
+  test.use({ hasTouch: true, isMobile: true, viewport: { width: 360, height: 800 } });
+
+  for (const theme of ["light", "dark"] as const) {
+    test("touch feedback and mark read " + theme, async ({ page }) => {
+      await setupDashboardMocks(page, "high", theme);
+      const reads = await mockInbox(page);
+      await page.goto(origin + "/dashboard/notifications");
+      const row = page.locator("main article.interactive-row").first();
+      const trigger = row.locator('[aria-haspopup="menu"]');
+      const item = page.getByRole("menuitem");
+      const background = (target: Locator) => target.evaluate((node) => getComputedStyle(node).backgroundColor);
+      await expect(trigger).toBeVisible();
+      const idle = await background(trigger);
+      await trigger.tap();
+      await expect(item).toBeVisible();
+      await expect(trigger).not.toHaveCSS("background-color", idle);
+      await expect(trigger).not.toHaveCSS("background-color", await background(row));
+      await expect(item).toHaveCSS("min-height", "44px");
+      await assertNoHorizontalOverflow(page);
+      await page.keyboard.press("Escape");
+      await expect(trigger).toHaveCSS("background-color", idle);
+      expect(reads()).toBe(0);
+      await trigger.tap();
+      await item.tap();
+      await expect(trigger).toHaveCount(0);
+      expect(reads()).toBe(1);
+      await expect(row).toBeVisible();
+    });
+  }
+});
+
+async function checkRowButton(row: Locator, action: Locator) {
+  const background = (target: Locator) => target.evaluate(async (element) => {
+    await Promise.allSettled(element.getAnimations().map((animation) => animation.finished));
+    return getComputedStyle(element).backgroundColor;
+  });
+  const mouse = row.page().mouse;
+  await mouse.move(1, 1);
+  const initial = await background(action);
+  await row.hover({ position: { x: 24, y: 24 } });
+  const rowColor = await background(row);
+  const idle = await background(action);
+  await action.hover();
+  const hovered = await background(action);
+  expect(hovered).not.toBe(rowColor);
+  expect(hovered).not.toBe(idle);
+  await mouse.move(1, 1);
+  await expect(action).toHaveCSS("background-color", initial);
+}
+
+for (const theme of ["light", "dark"] as const) {
+  test("dashboard and catalog interactions " + theme, async ({ page }) => {
+    await setupDashboardMocks(page, "high", theme);
+    await page.route("**/learner/catalog*", (route) => route.fulfill({
+      json: {
+        items: [{
+          id: "c1111111-1111-4111-8111-111111111111",
+          kind: "course", title: "Data Analysis Essentials", description: "",
+          tags: [], lessonCount: 8, enrollmentCount: 20, enrolled: false,
+        }],
+        counts: { all: 1, course: 1, program: 0, enrolled: 0, available: 1 },
+        pagination: { page: 1, totalPages: 1, pageSize: 12, total: 1 },
+      },
+    }));
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.route("**/organizations", (route) =>
+      route.request().resourceType() === "document"
+        ? route.continue()
+        : route.fulfill({
+            json: [{
+              id: "b1111111-1111-4111-8111-111111111111", name: "Academic Learning",
+              role: "member", mode: "academic", timezone: "Asia/Saigon", modules: [],
+            }],
+          }),
+    );
+    await page.route("**/learner/my-courses*", (route) => route.fulfill({
+      json: {
+        kind: "course",
+        items: [{
+          kind: "course", courseId: "c1111111-1111-4111-8111-111111111111",
+          title: "Python for Everyday Automation", code: "PYT-101", status: "NOT_STARTED",
+          progress: 0, completedLessonCount: 0, lessonCount: 4, imageUrl: null,
+        }],
+        pagination: { page: 1, totalPages: 1, pageSize: 12, total: 1 },
+        counts: { ALL: 1, NOT_STARTED: 1, COMPLETED: 0, IN_PROGRESS: 0, coursesTotal: 1, programsTotal: 0 },
+      },
+    }));
+    await mockInbox(page);
+    await page.goto(origin + "/dashboard/notifications");
+    const notice = page.locator("main .interactive-row").first();
+    await checkRowButton(notice, notice.locator('[data-slot="button"]'));
+    for (const path of ["/dashboard", "/dashboard/courses", "/organizations", "/courses"]) {
+      await page.goto(origin + path);
+      const card = page.locator("main .interactive-card").first();
+      await expect(card).toBeVisible();
+      if (path !== "/dashboard") {
+        const footer = card.locator('[data-slot="card-footer-action"]');
+        await expect(footer).toHaveCSS("border-top-width", "1px");
+        await expect(footer).toHaveCSS("padding-top", "12px");
+        const action = footer.locator(":scope > :last-child");
+        await expect(action).toHaveCSS("font-size", "12px");
+        await expect(action).toHaveCSS("font-weight", "600");
+        await expect(action).toHaveCSS("gap", "4px");
+        await expect(action.locator("svg")).toHaveCount(1);
+        await expect(action.locator("svg.lucide-arrow-right")).toHaveCSS("width", "14px");
+        await expect(action).toHaveCSS("text-underline-offset", "4px");
+        await page.mouse.move(1, 1);
+        await expect(action).toHaveCSS("text-decoration-line", "none");
+        await action.hover();
+        await expect(action).toHaveCSS("text-decoration-line", "underline");
+        await expect.poll(() => action.evaluate((node) =>
+          Math.abs(node.getBoundingClientRect().right - node.parentElement!.getBoundingClientRect().right),
+        )).toBeLessThan(1);
+        await page.mouse.move(1, 1);
+        await expect(action).toHaveCSS("text-decoration-line", "none");
+        await expect(card).toHaveCSS("translate", "none");
+        await expect(card.locator("a a")).toHaveCount(0);
+      }
+      const arrow = card.locator("svg.lucide-arrow-right").first();
+      const shadow = await card.evaluate((node) => getComputedStyle(node).boxShadow);
+      await card.hover();
+      await expect(card).toHaveCSS("translate", "0px -2px");
+      await expect(card).not.toHaveCSS("box-shadow", shadow);
+      await expect(arrow).toHaveCSS("translate", "2px");
+      await page.mouse.move(1, 1);
+      await expect(card).toHaveCSS("box-shadow", shadow);
+      await expect(card).toHaveCSS("translate", "none");
+      await page.emulateMedia({ reducedMotion: "reduce" });
+      await card.hover();
+      await expect(card).not.toHaveCSS("box-shadow", shadow);
+      await expect(card).toHaveCSS("translate", "none");
+      await expect(arrow).toHaveCSS("translate", "none");
+      await page.emulateMedia({ reducedMotion: "no-preference" });
+      if (path === "/dashboard/courses") {
+        await page.locator("main button[aria-pressed]:has(svg.lucide-list)").click();
+        const course = page.locator("main .interactive-row").first();
+        await checkRowButton(course, course.locator('a[data-slot="button"]'));
+      }
+      if (path === "/courses") {
+        await expect(card.locator("a")).toHaveCount(1);
+        await expect.poll(() => card.evaluate((node) => {
+          const box = node.getBoundingClientRect();
+          return document.elementFromPoint(box.x + 20, box.y + 20)?.closest("a") === node.querySelector("a");
+        })).toBe(true);
+      }
+      if (path === "/dashboard") {
+        const target = await card.locator("a").getAttribute("href");
+        await card.click({ position: { x: 20, y: 20 } });
+        await expect(page).toHaveURL(new URL(target!, origin).href);
+      }
+    }
+    const pill = page.locator('main button[aria-pressed="false"]').first();
+    await pill.hover();
+    await expect(pill).toHaveCSS("translate", "0px -1px");
+    await page.mouse.down();
+    await expect(pill).toHaveCSS("scale", "0.97");
+    await page.mouse.move(1, 1);
+    await page.mouse.up();
+    await pill.focus();
+    await page.keyboard.press("Shift+Tab");
+    await page.keyboard.press("Tab");
+    await expect(pill).toHaveCSS("outline-width", "2px");
+    await page.setViewportSize({ width: 767, height: 900 });
+    const row = page.locator("main .interactive-row").first();
+    await expect(row).toBeVisible();
+    const background = await row.evaluate((node) => getComputedStyle(node).backgroundColor);
+    await row.hover();
+    await expect(row).not.toHaveCSS("background-color", background);
+    await expect(row).toHaveCSS("translate", "none");
+  });
+}

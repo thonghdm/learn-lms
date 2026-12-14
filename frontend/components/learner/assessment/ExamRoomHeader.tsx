@@ -53,7 +53,7 @@ export function ExamRoomHeader({
 
           <div className="min-w-0">
             <div className="flex items-center gap-2">
-              <h1 className="truncate text-sm font-bold text-foreground sm:text-base">
+              <h1 className="truncate text-sm font-semibold text-foreground sm:text-base">
                 {detail.title}
               </h1>
               <Badge
@@ -80,9 +80,9 @@ export function ExamRoomHeader({
               role="timer"
               aria-live="polite"
               className={cn(
-                "inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-bold tabular-nums sm:text-sm",
+                "inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-bold tabular-nums sm:text-sm",
                 isCriticalTime
-                  ? "animate-pulse border-destructive/50 bg-destructive-soft text-destructive"
+                  ? "border-destructive/50 bg-destructive-soft text-destructive"
                   : isWarningTime
                     ? "border-warning/50 bg-warning-soft text-warning"
                     : "border-primary/25 bg-accent text-primary",
@@ -92,7 +92,7 @@ export function ExamRoomHeader({
               <span>{formatClock(remainingSeconds)}</span>
             </div>
           ) : (
-            <div className="inline-flex items-center gap-1.5 rounded-xl border bg-muted/50 px-3 py-1.5 text-xs font-semibold tabular-nums text-muted-foreground">
+            <div className="inline-flex items-center gap-1.5 rounded-lg border bg-muted/50 px-3 py-1.5 text-xs font-semibold tabular-nums text-muted-foreground">
               <Clock3 aria-hidden="true" className="size-3.5" />
               <span>
                 {ex.elapsedTime}: {formatClock(liveElapsedSeconds)}
@@ -106,7 +106,7 @@ export function ExamRoomHeader({
             loading={submitting}
             loadingText={a.submittingTest}
             onClick={() => setSubmitDialogOpen(true)}
-            className="rounded-xl font-semibold"
+            className="rounded-lg font-semibold"
           >
             <Send aria-hidden="true" className="size-3.5" />
             <span className="hidden sm:inline">{ex.reviewAndSubmit}</span>

@@ -63,10 +63,11 @@ export function HomeworkItem(props: Parameters<typeof useHomeworkItem>[0]) {
               <h3 className="text-base font-semibold tracking-tight text-foreground">
                 {assignment.title}
               </h3>
-              <Badge variant={statusDisplay.variant}>
+              <Badge dot variant={statusDisplay.variant}>
                 {statusDisplay.label}
               </Badge>
               <Badge
+                dot={assignment.requiredForCompletion}
                 variant={assignment.requiredForCompletion ? "info" : "outline"}
                 className="font-medium"
               >

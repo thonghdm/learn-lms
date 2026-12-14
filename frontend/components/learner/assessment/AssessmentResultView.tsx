@@ -17,6 +17,7 @@ import {
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { ExamPageSizeControl } from "./ExamPageSizeControl";
 import { Card, CardContent } from "@/components/ui/card";
 import {
   Sheet,
@@ -157,16 +158,17 @@ export function AssessmentResultView({
 
   return (
     <div className="container-page max-w-6xl space-y-6 py-7 sm:py-8">
-      {/* Top Breadcrumb */}
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <button
+        <Button
           type="button"
+          variant="ghost"
+          size="sm"
           onClick={onBackToOverview}
-          className="inline-flex items-center gap-1.5 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground"
+          className="-ml-2 gap-1.5 text-muted-foreground"
         >
           <ArrowLeft aria-hidden="true" className="size-4" />
           {ex.backToOverview}
-        </button>
+        </Button>
 
         <div className="flex flex-wrap items-center gap-2">
           {detail.linkedCourse ? (
@@ -183,15 +185,14 @@ export function AssessmentResultView({
         </div>
       </div>
 
-      {/* Hero Score Card */}
       <Card
         className={cn(
-          "rounded-2xl border-2",
+          "rounded-xl border-2 shadow-none",
           !result.graded
             ? "border-primary/35 bg-accent/25"
             : result.passed
               ? "border-success/45 bg-success-soft/25"
-              : "border-destructive/45 bg-destructive-soft/25",
+              : "border-warning/45 bg-warning-soft/25",
         )}
       >
         <CardContent className="space-y-5 p-5 sm:p-7">
@@ -205,18 +206,19 @@ export function AssessmentResultView({
               ) : (
                 <XCircle
                   aria-hidden="true"
-                  className="mt-0.5 size-8 shrink-0 text-destructive"
+                  className="mt-0.5 size-8 shrink-0 text-warning"
                 />
               )}
               <div className="space-y-1.5">
                 <div className="flex flex-wrap items-center gap-2">
                   <Badge
+                    dot
                     variant={
                       !result.graded
                         ? "info"
                         : result.passed
                           ? "success"
-                          : "destructive"
+                          : "warning"
                     }
                   >
                     {!result.graded
@@ -232,7 +234,7 @@ export function AssessmentResultView({
                   ) : null}
                 </div>
 
-                <h1 className="text-xl font-bold tracking-tight text-foreground sm:text-2xl">
+                <h1 className="text-xl font-semibold tracking-tight text-foreground sm:text-2xl">
                   {!result.graded
                     ? ex.resultUngradedTitle
                     : result.passed
@@ -244,7 +246,6 @@ export function AssessmentResultView({
               </div>
             </div>
 
-            {/* Primary Score Display */}
             <div className="rounded-xl border bg-card px-5 py-3 text-left sm:text-right">
               <p className="text-2xl font-extrabold tabular-nums text-foreground sm:text-3xl">
                 {result.percent}%
@@ -255,14 +256,13 @@ export function AssessmentResultView({
             </div>
           </div>
 
-          {/* Visual Score Bar with Pass Threshold Marker */}
           {result.graded ? (
             <div className="space-y-2">
               <div className="relative h-3 w-full overflow-visible rounded-full bg-muted">
                 <div
                   className={cn(
-                    "h-full rounded-full transition-all duration-300",
-                    result.passed ? "bg-success" : "bg-destructive",
+                    "h-full rounded-full",
+                    result.passed ? "bg-success" : "bg-warning",
                   )}
                   style={{ width: `${scorePct}%` }}
                 />
@@ -286,15 +286,14 @@ export function AssessmentResultView({
             </div>
           ) : null}
 
-          {/* Stat Pills + Actions */}
           <div className="flex flex-wrap items-center justify-between gap-4 border-t border-border/60 pt-4">
             <div className="flex flex-wrap items-center gap-2 text-xs">
               {result.revealAnswers ? (
                 <>
-                  <Badge variant="success">
+                  <Badge dot variant="success">
                     {ex.statCorrect}: {stats.correct}
                   </Badge>
-                  <Badge variant="destructive">
+                  <Badge dot variant="warning">
                     {ex.statIncorrect}: {stats.incorrect}
                   </Badge>
                   <Badge variant="outline">
@@ -339,9 +338,8 @@ export function AssessmentResultView({
         </CardContent>
       </Card>
 
-      {/* Answer Reveal Policy Notice when hidden */}
       {!result.revealAnswers ? (
-        <div className="flex items-start gap-3 rounded-2xl border border-warning/35 bg-warning-soft/45 px-4 py-3.5 text-xs leading-relaxed text-foreground sm:text-sm">
+        <div className="flex items-start gap-3 rounded-xl border border-warning/35 bg-warning-soft/45 px-4 py-3.5 text-xs leading-relaxed text-foreground sm:text-sm">
           <EyeOff
             aria-hidden="true"
             className="mt-0.5 size-4 shrink-0 text-warning"
@@ -355,14 +353,12 @@ export function AssessmentResultView({
         </div>
       ) : null}
 
-      {/* Review Questions + Navigator */}
       {detail.questions.length > 0 ? (
         <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_310px]">
           <div className="space-y-4">
-            {/* Toolbar: Title + Page Size */}
             <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-card px-4 py-3">
               <div className="space-y-0.5">
-                <h2 className="text-sm font-bold text-foreground">
+                <h2 className="text-sm font-semibold text-foreground">
                   {result.revealAnswers
                     ? ex.reviewQuestionsTitle
                     : ex.submissionOnlyHeading}
@@ -373,26 +369,13 @@ export function AssessmentResultView({
               </div>
 
               <div className="flex flex-wrap items-center gap-2">
-                <div className="inline-flex items-center gap-1 rounded-lg border bg-muted/40 p-0.5">
-                  {([1, 5, 10] as const).map((size) => (
-                    <button
-                      key={size}
-                      type="button"
-                      onClick={() => {
-                        setPageSize(size);
-                        setPage(1);
-                      }}
-                      className={cn(
-                        "rounded-md px-2.5 py-1 text-xs font-semibold tabular-nums transition-colors",
-                        pageSize === size
-                          ? "bg-card text-primary shadow-2xs"
-                          : "text-muted-foreground hover:text-foreground",
-                      )}
-                    >
-                      {ex.perPageOption(size)}
-                    </button>
-                  ))}
-                </div>
+                <ExamPageSizeControl
+                  value={pageSize}
+                  onChange={(size) => {
+                    setPageSize(size);
+                    setPage(1);
+                  }}
+                />
 
                 <Sheet open={mobilePaletteOpen} onOpenChange={setMobilePaletteOpen}>
                   <SheetTrigger asChild>
@@ -432,7 +415,7 @@ export function AssessmentResultView({
             </div>
 
             {pageItems.length === 0 ? (
-              <Card className="rounded-2xl">
+              <Card className="rounded-xl shadow-none">
                 <CardContent className="space-y-3 py-10 text-center">
                   <p className="text-sm text-muted-foreground">
                     {ex.noMatchingReviewQuestions}
@@ -470,7 +453,6 @@ export function AssessmentResultView({
               </div>
             )}
 
-            {/* Pagination Controls */}
             {totalPages > 1 ? (
               <div className="flex items-center justify-between gap-2 rounded-xl border bg-card px-4 py-3">
                 <Button
@@ -500,7 +482,6 @@ export function AssessmentResultView({
             ) : null}
           </div>
 
-          {/* Desktop Sidebar Navigator */}
           <aside className="hidden lg:sticky lg:top-20 lg:block">
             <ExamNavigator
               mode="review"
@@ -519,7 +500,6 @@ export function AssessmentResultView({
         </div>
       ) : null}
 
-      {/* Attempt History */}
       <AttemptHistoryList
         attempts={detail.attempts}
         activeAttemptId={result.attemptId}

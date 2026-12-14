@@ -25,8 +25,8 @@ Số liệu đo từ mã nguồn ngày 2026-12-12.
 | Thành phần | Tệp | Ghi chú |
 | --- | --- | --- |
 | Token toàn app | [globals.css](../../../frontend/app/globals.css) | `:root`/`.dark` bảng xanh dương `#1976d2`. `@theme inline` nối Tailwind. `.admin-console-theme` sao chép gần đủ 30 biến |
-| Bảng đỏ thử nghiệm | [registration-center-theme.module.css](../../../frontend/components/learner/registration-center-theme.module.css) | 216 dòng. Token, ghi đè Badge/Button/tab, focus, hover, chuyển động, tất cả qua `:global(body):has(.routeTheme)` |
-| Quy tắc tương tác danh mục | [registration-center.module.css](../../../frontend/components/learner/registration-center.module.css) | 130 dòng. Lặp lại gần như toàn bộ phần trên theo cơ chế `.catalog` |
+| Bảng đỏ thử nghiệm | `registration-center-theme.module.css` (đã xóa) | 216 dòng. Token, ghi đè Badge/Button/tab, focus, hover, chuyển động, tất cả qua `:global(body):has(.routeTheme)` |
+| Quy tắc tương tác danh mục | `registration-center.module.css` (đã xóa) | 130 dòng. Lặp lại gần như toàn bộ phần trên theo cơ chế `.catalog` |
 | Kích hoạt theo route | [LearnerThemeScope.tsx](../../../frontend/components/layout/LearnerThemeScope.tsx) | Allowlist: `/dashboard`, `/courses/[id]`. **Không có `/courses`** |
 | Primitive | `frontend/components/ui/` (35 tệp) | `button.tsx`, `badge.tsx`, `tabs.tsx`, `progress.tsx`, `card.tsx` dùng token nhưng có hành vi riêng bị ghi đè từ module |
 | Bìa khóa học | [course-cover.tsx](../../../frontend/components/courses/course-cover.tsx) | `fallbackClassName` do từng trang truyền |
@@ -452,7 +452,7 @@ Tổng cộng hệ thống có 53 route `page.tsx` dưới `frontend/app/`. Sau 
 
 ### Phạm vi và kiểm tra hồi quy cho Phase 3–5
 
-[Phase 2.5](phase-2-5/README.md) đã chốt. Các phase dưới đây là kế hoạch. Mỗi đợt ghi rõ route, thành phần dùng chung, thay đổi được phép trên từng kích thước và hành vi cần giữ trước khi sửa.
+[Phase 2.5](phase-2-5/README.md) đã chốt. Phase 3 đã hoàn thành triển khai và kiểm thử tự động trên Chromium. Thiết bị thực chưa kiểm chứng. Phase 4–5 vẫn là kế hoạch. Mỗi đợt ghi rõ route, thành phần dùng chung, thay đổi được phép trên từng kích thước và hành vi cần giữ trước khi sửa.
 
 | Phạm vi | Dưới 48rem | Từ 48rem |
 | --- | --- | --- |
@@ -464,13 +464,50 @@ Tổng cộng hệ thống có 53 route `page.tsx` dưới `frontend/app/`. Sau 
 2. Ưu tiên một nguồn trạng thái và một cây nội dung. Dùng max-md cho thay đổi chỉ trên mobile. Nếu cần hai giao diện, dùng chung dữ liệu, kiểm tra khi đổi chiều rộng để tránh gọi API hai lần, mất bản nháp, mất focus hay gửi lặp. Không đặt lại kiểu mặc định của primitive chỉ để sửa một màn hình.
 3. Chạy `pnpm --dir frontend exec playwright test tests/mobile-layout.spec.ts` với frontend đang chạy và thêm ca kiểm tra cho route vừa sửa. Đo độ đậm nhãn, kiểm tra tràn ngang, bàn phím, trạng thái chọn, hủy, lỗi và thử lại. Ghi kết quả theo từng kích thước. Nếu giao diện ngoài phạm vi thay đổi, sửa tại thành phần gây ra trước khi mở rộng sang route khác.
 
+<a id="interaction-qa"></a>
+
+#### Kiểm tra tương tác trước khi đóng từng phase
+
+1. Trước khi sửa, liệt kê thẻ, hàng, liên kết, nút, tab, bộ lọc và điều khiển đặc thù có thể thao tác trên từng route. Ghi hiệu ứng hiện có và đối chiếu [DESIGN.md §7–9](../../../DESIGN.md). Ghi rõ ngoại lệ được duyệt. Không tắt hiệu ứng của cả cây con.
+2. Dùng chuột thật hoặc Playwright hover ở giao diện sáng và tối. Đo nền, màu chữ, viền, bóng, translate và scale khi nghỉ, rê vào, nhấn và rời đi sau khi chuyển trạng thái xong. Kiểm tra focus-visible bằng Tab và kích hoạt bằng bàn phím. Trạng thái đã chọn vẫn nhận ra được. Hàng bị khóa, nút vô hiệu và thẻ tĩnh không phản hồi như thao tác khả dụng.
+3. Chạy cả no-preference lẫn reduce. Ở reduce giữ phản hồi màu và viền, bỏ dịch chuyển và co giãn. Kiểm tra cảm ứng không phụ thuộc hover. Ghi kết quả riêng với kiểm tra kích thước. Khi thiếu bằng chứng, ghi chưa kiểm chứng và giữ mở mục tương ứng.
+4. Với API và web trỏ đến schema PostgreSQL thử riêng đã chạy seed-demo, đặt LMS_TEST_WEB_URL và LMS_DEMO_PASSWORD cho hai tài khoản mẫu student và admin. Để chạy ca khóa bài, bật homeworkEnabled trên demo-course-web, thêm bài tập PUBLISHED bắt buộc chưa nộp ở demo-course-web-l1 và đặt LMS_TEST_LOCKED_LESSON=/courses/demo-course-web/lessons/demo-course-web-l1. Chạy `pnpm --dir frontend exec playwright test tests/phase3-hover.spec.ts`. Kiểm tra đúng cổng trước khi chạy. Ca bị bỏ qua không tính là đạt. Bổ sung test riêng cho thao tác của từng phase.
+
+<a id="static-audit-gate"></a>
+
+#### Cổng kiểm tra tĩnh bắt buộc trước khi đóng Phase
+
+Trước khi chuyển sang bước nghiệm thu trình duyệt hoặc đóng Phase 4–5, chạy quét tĩnh toàn bộ tệp `.ts`/`.tsx` thuộc phạm vi phase và xác nhận **0 vi phạm** ở 10 mục sau:
+
+1. **0 literal màu Tailwind** (`(bg|text|border|ring|from|via|to|fill|stroke|shadow)-(slate|gray|zinc|neutral|stone|red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose)...`) và **0 mã hex** ngoài ngoại lệ in ấn/canvas (`certificate.tsx`, `CertificateInspector.tsx`, `signature-canvas.tsx`, `layout.tsx`).
+2. **0 thanh viền một bên** (`border-l-[234]`, `border-l-[3px]`, `border-l-4`). Tin chưa đọc dùng chấm `primary` + nền `bg-accent/25` + viền đầy đủ.
+3. **0 `rounded-2xl`** trên thẻ, khung, skeleton; **0 `shadow-xs`** trên thẻ tĩnh có viền (bỏ `.surface` khỏi thẻ tĩnh; chỉ `.interactive-card` có bóng khi hover).
+4. **0 `text-[10px]`** (cỡ nhỏ nhất là `text-[11px]`).
+5. **0 trộn `focus-visible:outline-none` với `focus-visible:ring-*`**; dùng `focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-ring focus-visible:outline-offset-2` (`-outline-offset-2` trong vùng `overflow-x-auto`).
+6. **0 `hover:bg-muted/`**, **0 ghi đè màu/hover ngoài `Button`** (`hover:bg-primary/15`, `hover:bg-success/20`, `hover:bg-warning/20`), **0 `transition-all`**, **0 `bg-gradient-to-`**.
+7. **0 `font-bold` trên thẻ tiêu đề (`h1`–`h4`)** (dùng `font-semibold`; `font-bold` chỉ dành cho con số KPI lớn).
+8. **0 `text-primary` trên icon metadata tĩnh** hoặc ô icon trang trí lặp lại (dùng `text-muted-foreground` / `bg-muted text-muted-foreground`).
+9. **0 `max-h-*` + `overflow-y-auto` thiếu tiền tố `lg:`** cho danh sách trên mobile (tránh scroll-trap `< lg`).
+10. **Đồng bộ mẫu chung:** `Badge` trạng thái có `dot` khi không kèm icon; huy hiệu số chưa đọc dùng `variant="destructive"`; `FormAlert` import từ `@/components/ui/form-alert` (không import từ `admin-ui`); tab gạch chân active dùng `border-primary text-foreground`, inactive dùng `hover:bg-surface-hover`; bộ lọc nhóm dùng `SegmentedControl` hoặc `bg-accent text-accent-foreground ring-1 ring-inset ring-accent-foreground/65`.
+
+<a id="reference-benchmark"></a>
+
+#### Đối chiếu trực diện với `/courses` & `/dashboard` (bắt buộc cho Phase 4–5)
+
+Mọi màn hình mới nâng cấp phải khớp ngôn ngữ xúc giác và bố cục của `/courses` và `/dashboard`, tuân thủ đầy đủ [FE Sync Checklist (`DESIGN.md §19`)](../../../DESIGN.md#19-fe-sync-checklist-bắt-buộc-chuẩn-đối-chiếu-từ-dashboard--courses), không chỉ qua kiểm tra tĩnh:
+
+1. **Tab dạng pill & thanh lọc:** Dùng `SegmentedControl` hoặc `PillTabsList` / `PillTabsTrigger` (`frontend/components/ui/pill-tabs.tsx`) đồng bộ (`bg-accent font-semibold text-accent-foreground ring-1 ring-inset ring-accent-foreground/65` khi chọn; `hover:bg-surface-hover hover:text-foreground hover:shadow-control-hover motion-safe:hover:not-active:-translate-y-px` và `motion-safe:active:scale-[0.97]` khi chưa chọn). Không tự chế tab/filter phẳng mất bóng `--shadow-control-hover` và nhấc `-1px`.
+2. **Thẻ `<Card>` tĩnh:** Mọi `<Card>` đứng yên (không phải `.interactive-card`) phải truyền `shadow-none` để triệt tiêu `shadow-xs` mặc định của primitive.
+3. **Thẻ có hành động & dải KPI:** Thẻ khóa học, chứng chỉ, tổ chức có hành động dùng `.interactive-card` (nhấc `-2px` + `--shadow-card-hover`). Dải KPI dùng hàng thẻ phẳng độc lập (`rounded-xl border bg-card p-4`), không lồng hộp có viền trong khung `.panel` có viền.
+4. **Điều khiển nhỏ (pill nút, nút chọn đáp án, ô số câu):** Kèm `hover:shadow-control-hover` và `motion-safe:active:scale-[0.97]`/`[0.99]` với easing `cubic-bezier(0.16, 1, 0.3, 1)` (trừ thẻ đọc/câu hỏi lớn giữ đứng yên theo chế độ Read/Exam).
+
 ### Phase 3 — Không gian Đọc bài học, Phòng thi, Chứng chỉ & Tổ chức (7 route)
 
 **Phạm vi route:** `/courses/[id]/lessons/[lessonId]`, `/courses/[id]/certificate`, `/dashboard/assessments/[id]`, `/organizations`, `/organizations/[id]`, `/organizations/[id]/certificates/[certificateId]`, `/organizations/join`.
 
 **Nguyên tắc chế độ Read & Focus (`DESIGN.md §9`):** tuyệt đối **không** dùng `.interactive-card` nhấc `-2px` hay hiệu ứng trang trí gây xao nhãng khi đọc bài và làm bài thi; giữ cột đọc `max-w-prose`; màu đỏ chỉ dành cho cảnh báo hết giờ hoặc vi phạm.
 
-**Điều kiện bắt đầu:** Phase 2 và 2.5 đã chốt. Chưa triển khai Phase 3.
+**Điều kiện bắt đầu:** Phase 2 và 2.5 đã chốt. Đã triển khai Phase 3 ngày 14/12/2026. Kết quả QA bên dưới.
 
 **Các task chi tiết:**
 - **T3.1 — Trình phát bài học (`components/courses/player/*` & `Lesson*`):**
@@ -478,7 +515,7 @@ Tổng cộng hệ thống có 53 route `page.tsx` dưới `frontend/app/`. Sau 
   - Thay 40 literal sang token semantic; bỏ thanh viền một bên và eyebrow IN HOA; áp `data-brand="v2"`.
 - **T3.2 — Phòng thi (`AssessmentTakerView.tsx` & `components/learner/assessment/*`):**
   - Tệp: `AssessmentLobby.tsx`, `AssessmentResultView.tsx`, `ExamRoomHeader.tsx`, `ExamQuestionCard.tsx`, `ExamQuestionPages.tsx`, `ExamNavigator.tsx`, `ExamDesktopNavigator.tsx`, `ExamMobileControls.tsx`, `ExamRoomDialogs.tsx`, `SubmitConfirmDialog.tsx`.
-  - Áp `data-brand="v2"` với bề mặt tĩnh hoàn toàn (không motion không cần thiết), giữ nút đánh dấu/câu hỏi bằng `Badge` & `SegmentedControl` rõ trạng thái khi làm bài và trong chế độ giảm chuyển động.
+  - Áp `data-brand="v2"` với thẻ câu hỏi đứng yên. Giữ hover, focus và nhấn của từng điều khiển. Dùng `Badge` cho trạng thái và `SegmentedControl` để chọn số câu mỗi trang. Kiểm tra cả khi giảm chuyển động.
 - **T3.3 — Chứng chỉ & Chứng chỉ Tổ chức:**
   - Tệp: `app/courses/[id]/certificate/page.tsx`, `app/organizations/[id]/certificates/[certificateId]/page.tsx`, `components/courses/certificate.tsx`, `lib/certificate-layout.ts`.
   - Khung điều hướng/nút tải/in dùng token v2; **giữ nguyên** 17 mã hex in ấn trên bản vẽ chứng chỉ (`certificate.tsx`, `certificate-layout.ts`).
@@ -487,8 +524,22 @@ Tổng cộng hệ thống có 53 route `page.tsx` dưới `frontend/app/`. Sau 
   - Áp `data-brand="v2"`, chuẩn hóa tab, báo cáo, bảng thành viên; giữ `Sparkles` ở `OrganizationCoachTab.tsx` vì là tính năng Trợ lý AI thực sự.
 - **T3.5 — Nghiệm thu & Tài liệu Phase 3:** cập nhật `DESIGN.md §2`, `PROJECT_OVERVIEW.md`, `FL-06`, `FL-07`, `FL-08`, `FL-10`, `FL-22`, `FL-26`.
 
+**Kiểm tra ngày 14/12/2026.** Chrome với API NestJS, dữ liệu seed-demo và PostgreSQL riêng cổng 55439. Dùng tài khoản student, trang tham gia mở không kèm mã mời. Kiểm tra cả vi, en, zh-TW ở sáng và tối. Mỗi chiều rộng kiểm tra 7 route × 6 tổ hợp, lặp lại 767px sau 768px.
+
+| Chiều rộng (px) | 320 | 360 | 390 | 767 | 768 | 1024 | 1280 |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Đúng theme v2 và trang không tràn ngang | 42/42 | 42/42 | 42/42 | 84/84 | 42/42 | 42/42 | 42/42 |
+
+Đã thử đổi 767 → 768 → 767px khi đọc bài và khi thi, giữ vị trí cuộn, đáp án, cờ và đồng hồ đếm lên và đếm ngược. Tải PNG ở hai theme, xuất PDF chứng chỉ tổ chức ở sáu tổ hợp. Đã thử nhận lời mời hợp lệ bằng tài khoản mới, xác nhận tài khoản này không xem được chứng chỉ của học viên khác và kiểm tra 8 tab của quản trị viên tổ chức ở 320 và 1280px. Đã kiểm tra thêm bài khóa và lỗi mạng trong đợt kiểm tra tương tác bên dưới. Ma trận đo kích thước và theme, không kết luận mọi nội dung đều được dịch.
+
+**Kiểm tra lại ngày 14/12/2026.** [17 ca tương tác](../../../frontend/tests/phase3-hover.spec.ts) và 6 ca mobile-layout đạt. Trên Chromium 1440×960, kiểm tra hover ở cả 7 route với giao diện tiếng Anh, sáng/tối và chế độ chuyển động thường/giảm. Đã kiểm tra bóng thẻ đào tạo trước và sau khi chọn, các nút chứng chỉ và lời mời, Tab/Enter, đáp án khi xem lại, hàng thành viên, bài khóa và thử lại sau lỗi mạng giả lập. Mô phỏng chạm ở 390×844 mở được chi tiết đào tạo. Chưa kiểm chứng trên thiết bị cảm ứng thực tế.
+
+**Chốt triển khai Phase 3 ngày 14/12/2026.** Sau khi đồng bộ CTA, hover của nút trong hàng và menu cảm ứng, chạy `pnpm exec playwright test dashboard-layout mobile-layout --reporter=line` trong `frontend/` đạt 25/25 trên Chromium với dữ liệu giả lập. Xem [checklist FE](../../FE_CHECKLIST.md). Kết quả 17 ca với PostgreSQL ở trên thuộc đợt trước, chưa chạy lại trên bản chốt. Kiểm tra trên điện thoại thật còn mở.
+
 **Acceptance Criteria & Checklist Phase 3:**
-- [ ] Áp dụng [kiểm tra hai kích thước](#responsive-qa). Chuyển từ 767 sang 768px rồi quay lại khi đang học và làm bài. Giữ vị trí đọc, câu trả lời, đồng hồ và trạng thái khóa. Kiểm tra liên kết chứng chỉ theo quyền, không thay điều kiện hoàn thành.
+- [x] [Kiểm tra tương tác](#interaction-qa). Kiểm tra thẻ đào tạo, nút tải, in và nhận lời mời, hàng bài học, đáp án, số câu, bộ chọn số câu, thẻ tổ chức, tab và hàng thành viên.
+- [x] Áp dụng [kiểm tra hai kích thước](#responsive-qa). Chuyển từ 767 sang 768px rồi quay lại khi đang học và làm bài. Giữ vị trí đọc, câu trả lời, đồng hồ và trạng thái khóa. Kiểm tra liên kết chứng chỉ theo quyền, không thay điều kiện hoàn thành.
+- [x] Đạt [cổng kiểm tra tĩnh](#static-audit-gate) sau đợt rà soát đồng bộ Phase 3 (0 `rounded-2xl`, 0 `shadow-xs` trên thẻ tĩnh, 0 `text-[10px]`, 0 `border-l-4`, 0 `focus-visible:outline-none`, 0 `hover:bg-muted/`, bỏ scroll-trap mobile ở sidebar bài học).
 - 0 literal màu ở `components/courses/player/*` và `assessment/*`; 0 `border-l-[3px]` và eyebrow IN HOA ở trình phát/bài tập.
 - Kiểm chế độ đọc dài và phòng thi không nhấp nháy/không chuyển động thừa; kiểm in/xem chứng chỉ Light/Dark.
 - **Rollback:** gỡ route Phase 3 khỏi allowlist `LearnerThemeScope` hoặc `git revert` từng task.
@@ -522,6 +573,8 @@ Tổng cộng hệ thống có 53 route `page.tsx` dưới `frontend/app/`. Sau 
   - Chạy kiểm chứng toàn bộ 28 route Light/Dark, 3 ngôn ngữ, bảng nhiều cột không vỡ layout; cập nhật `DESIGN.md §2`, `PROJECT_OVERVIEW.md` và các file `FL-09`..`FL-25`.
 
 **Acceptance Criteria & Checklist Phase 4:**
+- [ ] Đạt [cổng kiểm tra tĩnh](#static-audit-gate), [đối chiếu trực diện với `/courses` & `/dashboard`](#reference-benchmark) và [FE Sync Checklist (`DESIGN.md §19`)](../../../DESIGN.md#19-fe-sync-checklist-bắt-buộc-chuẩn-đối-chiếu-từ-dashboard--courses) trên toàn bộ tệp thuộc phạm vi phase.
+- [ ] [Kiểm tra tương tác](#interaction-qa). Kiểm tra từng nhóm route Team Center và Admin. Hàng có thao tác đổi nền tại chỗ. Thử nút biểu tượng, tab, bộ lọc, menu hàng và thao tác hàng loạt khi được phép và khi bị vô hiệu.
 - [ ] Áp dụng [kiểm tra hai kích thước](#responsive-qa) cho từng nhóm route. Giữ cột, thứ tự, phân trang, bộ lọc, thao tác hàng và quyền theo vai trò trên desktop. Thử hủy bộ lọc mobile, mở bàn phím, đổi chiều khi đang nhập hoặc ký. Đối chiếu số liệu với cùng tài khoản và phạm vi đơn vị.
 - 0 class `admin-console-theme` còn lại; 0 literal màu Tailwind ngoài danh sách ngoại lệ có chủ đích.
 - Toàn bộ bảng quản trị, drawer, modal, bulk action bar và toast hiển thị đúng Light/Dark với tương phản đạt chuẩn.
@@ -549,6 +602,8 @@ Tổng cộng hệ thống có 53 route `page.tsx` dưới `frontend/app/`. Sau 
   - Cập nhật `DESIGN.md §2` (100% route hoàn tất) và `docs/PROJECT_OVERVIEW.md`.
 
 **Acceptance Criteria & Checklist Phase 5:**
+- [ ] Đạt [cổng kiểm tra tĩnh](#static-audit-gate), [đối chiếu trực diện với `/courses` & `/dashboard`](#reference-benchmark) và [FE Sync Checklist (`DESIGN.md §19`)](../../../DESIGN.md#19-fe-sync-checklist-bắt-buộc-chuẩn-đối-chiếu-từ-dashboard--courses) trên toàn bộ tệp thuộc phạm vi phase.
+- [ ] [Kiểm tra tương tác](#interaction-qa). So sánh trước và sau khi chuyển token toàn cục trên cả Learner, Tổ chức, Team Center và Admin. Chạy lại các test tương tác Phase 3 và 4 trước khi gỡ phạm vi theme cũ.
 - [ ] Chạy lại [ma trận hồi quy](#responsive-qa) trước và sau khi bỏ allowlist. So sánh màu và độ đậm nhãn trong trang, Dialog, Sheet và menu portal ở cả hai theme. Chỉ gỡ lớp chuyển tiếp khi không còn thay đổi ngoài phạm vi ở các phase trước.
 - Không còn tầng tương thích hay allowlist route nào; `:root` và `.dark` là nguồn token duy nhất toàn web.
 - **Rollback:** `git revert` 2 commit `T5.1`/`T5.2` khôi phục ngay cơ chế allowlist nếu phát hiện màn hình sót chưa kiểm.

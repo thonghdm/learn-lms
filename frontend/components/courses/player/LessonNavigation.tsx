@@ -10,7 +10,6 @@ import {
   Lock,
   Star,
 } from "lucide-react";
-import { cn } from "@/lib/utils";
 import type { CourseLessonPlayer } from "@/hooks/useCourseLessonPlayer";
 
 export function LessonNavigation({
@@ -62,9 +61,8 @@ export function LessonNavigation({
       {prevLesson ? (
         <Button
           variant="outline"
-          size="sm"
           asChild
-          className="h-10 rounded-xl px-4"
+          className="rounded-lg"
         >
           <Link href={`/courses/${courseId}/lessons/${prevLesson.id}`}>
             <ChevronLeft aria-hidden="true" className="size-4" />
@@ -87,11 +85,10 @@ export function LessonNavigation({
                 ? "default"
                 : "outline"
           }
-          size="sm"
           loading={isMarkingComplete}
           preserveWidth
           onClick={() => void handleProceedNext()}
-          className="h-10 rounded-xl px-4 font-semibold"
+          className="rounded-lg font-semibold"
           title={nextChapterLocked ? d.assessmentRequiredLocked : undefined}
         >
           {nextChapterLocked ? (
@@ -107,12 +104,11 @@ export function LessonNavigation({
       ) : !currentLesson.completed ? (
         <ButtonLoading
           type="button"
-          size="sm"
           disabled={!canComplete}
           loading={isMarkingComplete}
           preserveWidth
           onClick={() => void handleProceedNext()}
-          className="h-10 rounded-xl px-4 font-semibold"
+          className="rounded-lg font-semibold"
           title={!canComplete ? incompleteReason : undefined}
         >
           {canComplete ? (
@@ -128,19 +124,13 @@ export function LessonNavigation({
           {reviewState?.eligible ? (
             <Button
               type="button"
-              size="sm"
               variant="outline"
               onClick={() => setReviewDialogOpen(true)}
-              className={cn(
-                "h-10 rounded-xl px-4 font-semibold",
-                reviewState.review
-                  ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-700 hover:bg-emerald-500/15 dark:text-emerald-300"
-                  : "border-amber-500/45 bg-amber-500/12 text-amber-700 hover:bg-amber-500/20 dark:text-amber-300",
-              )}
+              className="rounded-lg font-semibold"
             >
               <Star
                 aria-hidden="true"
-                className="size-4 text-amber-500"
+                className="size-4 text-warning"
                 fill={reviewState.review ? "currentColor" : "none"}
               />
               <span>
@@ -153,10 +143,9 @@ export function LessonNavigation({
           {surveyState?.eligible ? (
             <Button
               type="button"
-              size="sm"
               variant="outline"
               onClick={() => setSurveyDialogOpen(true)}
-              className="h-10 rounded-xl border-indigo-500/40 bg-indigo-500/10 px-4 font-semibold text-indigo-700 hover:bg-indigo-500/15 dark:text-indigo-300"
+              className="rounded-lg font-semibold"
             >
               <ClipboardList aria-hidden="true" className="size-4" />
               <span>
@@ -168,9 +157,8 @@ export function LessonNavigation({
           ) : null}
           {certificateReady ? (
             <Button
-              size="sm"
               asChild
-              className="h-10 rounded-xl px-4 font-semibold"
+              className="rounded-lg font-semibold"
             >
               <Link href={`/courses/${courseId}/certificate`}>
                 <Award aria-hidden="true" className="size-4" />

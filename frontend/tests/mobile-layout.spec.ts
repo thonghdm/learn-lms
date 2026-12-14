@@ -89,3 +89,14 @@ test("switches the dashboard at the same breakpoint as mobile navigation", async
   await expect(filters).toBeVisible();
   await expect(page.getByText("Recent enrollments", { exact: true })).toHaveCount(0);
 });
+
+test("Phase 3 keeps the organization invitation usable across the mobile breakpoint", async ({ page }) => {
+  await page.goto(origin + "/organizations/join");
+  const main = page.getByRole("main");
+  await expect(page.locator('[data-brand="v2"]')).toHaveCount(1);
+  await expect(main.getByRole("heading").first()).toBeVisible();
+  for (const width of [320, 360, 390, 767, 768, 767, 1024, 1280]) {
+    await page.setViewportSize({ width, height: 850 });
+    await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+  }
+});

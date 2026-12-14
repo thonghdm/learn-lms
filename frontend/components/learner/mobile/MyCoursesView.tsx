@@ -1,10 +1,11 @@
 'use client';
 
+import { CardFooterAction, InteractiveCard } from '@/components/ui/interactive';
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useSession } from 'next-auth/react';
-import { ArrowRight, Award, BookOpen, Layers, LayoutGrid, List, Play, RotateCcw, Search, SlidersHorizontal, X } from 'lucide-react';
+import { ArrowRight, Award, BookOpen, Layers, LayoutGrid, List, Search, SlidersHorizontal, X } from 'lucide-react';
 import { SegmentedControl } from '@/components/ui/segmented-control';
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetFooter, SheetTrigger } from '@/components/ui/sheet';
 import { Badge } from '@/components/ui/badge';
@@ -265,7 +266,7 @@ function ProgramGridCard({ program }: { program: LearnerMyProgramItem }) {
         aria-hidden='true'
         className='pointer-events-none absolute top-1.25 right-1.25 bottom-1.25 left-1.25 rounded-xl border border-border/90 bg-card/85'
       />
-      <article className='interactive-card relative z-10 flex h-full flex-col overflow-hidden rounded-xl border bg-card'>
+      <InteractiveCard className='z-10 flex h-full flex-col overflow-hidden'>
         <Link href={href} className='relative block focus-visible:-outline-offset-2 overflow-hidden bg-muted'>
           <CourseCover
             src={program.imageUrl}
@@ -310,14 +311,9 @@ function ProgramGridCard({ program }: { program: LearnerMyProgramItem }) {
               <Progress value={program.progress} aria-label={`${program.title} ${d.common.progressLabel(program.progress)}`} className='h-1 [&>div]:bg-primary/75' />
             </div>
           </div>
-          <div className='flex items-center justify-between border-t pt-3'>
-            <Link href={href} className='inline-flex min-h-11 items-center gap-1.5 text-xs font-semibold text-primary hover:text-primary/80'>
-              <span>{c.viewProgram}</span>
-              <ArrowRight aria-hidden='true' className='size-3.5 transition-transform motion-safe:group-hover:translate-x-0.5' />
-            </Link>
-          </div>
+          <CardFooterAction href={href} label={c.viewProgram} />
         </div>
-      </article>
+      </InteractiveCard>
     </div>
   );
 }
@@ -365,7 +361,7 @@ function CourseGridCard({ course }: { course: LearnerMyCourseItem }) {
       : d.common.statusNotStarted;
 
   return (
-    <article className='interactive-card group flex flex-col overflow-hidden rounded-xl border bg-card'>
+    <InteractiveCard className='flex flex-col overflow-hidden'>
       <Link href={href} className='relative block focus-visible:-outline-offset-2 overflow-hidden bg-muted'>
         <CourseCover
           src={course.imageUrl}
@@ -400,17 +396,10 @@ function CourseGridCard({ course }: { course: LearnerMyCourseItem }) {
           </div>
         </div>
 
-        <div className='flex items-center justify-between gap-2 border-t pt-3'>
-          <Link
-            href={href}
-            className='inline-flex min-h-11 items-center gap-1.5 text-xs font-semibold text-primary transition-colors hover:text-primary/80'
-          >
-            {completed ? <RotateCcw aria-hidden='true' className='size-3.5' /> : <Play aria-hidden='true' className='size-3.5' />}
-            <span>
-              {completed ? d.courseHistory.review : course.progress > 0 ? d.courseHistory.continue : d.courseHistory.start}
-            </span>
-            <ArrowRight aria-hidden='true' className='size-3.5 transition-transform motion-safe:group-hover:translate-x-0.5' />
-          </Link>
+        <CardFooterAction
+          href={href}
+          label={completed ? d.courseHistory.review : course.progress > 0 ? d.courseHistory.continue : d.courseHistory.start}
+        >
           {completed ? (
             <Button asChild size='sm' variant='ghost' className='h-7 gap-1 px-2 text-xs text-success hover:bg-success-soft hover:text-success'>
               <Link href={`/courses/${course.courseId}/certificate`}>
@@ -419,8 +408,8 @@ function CourseGridCard({ course }: { course: LearnerMyCourseItem }) {
               </Link>
             </Button>
           ) : null}
-        </div>
+        </CardFooterAction>
       </div>
-    </article>
+    </InteractiveCard>
   );
 }

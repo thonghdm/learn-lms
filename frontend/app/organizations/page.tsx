@@ -1,12 +1,13 @@
 'use client';
 
+import { CardFooterAction, InteractiveCard } from "@/components/ui/interactive";
 import { useLocale } from '@/lib/i18n/use-locale';
 import { getLocalizedApiError } from '@/lib/api-error';
 import { useAsyncResource } from '@/hooks/useAsyncResource';
 import { useSafeMutation } from '@/hooks/useAsyncLifecycle';
 import { useSession } from 'next-auth/react';
 import Link from 'next/link';
-import { ArrowRight, Building2, LogIn } from 'lucide-react';
+import { Building2, LogIn } from 'lucide-react';
 import { toast } from 'sonner';
 import { MainNav } from '@/components/layout/main-nav';
 import { Badge } from '@/components/ui/badge';
@@ -52,7 +53,7 @@ export default function OrganizationsPage() {
       <main id='main-content' className='container-page flex-1 space-y-8 py-10 sm:py-12'>
         <header className='page-header'>
           <div className='space-y-2'>
-            <p className='eyebrow'>{d.spaces}</p>
+            <p className='text-xs font-semibold text-muted-foreground'>{d.spaces}</p>
             <h1 className='page-title'>{d.title}</h1>
             <p className='page-description'>
               {d.intro}
@@ -108,35 +109,31 @@ export default function OrganizationsPage() {
                 <ul className='grid gap-4 md:grid-cols-2 lg:grid-cols-3'>
                 {organizations.map((org) => (
                   <li key={org.id}>
-                    <Link
-                      href={`/organizations/${org.id}`}
-                      className={`${panel} group flex h-full flex-col transition-colors hover:border-primary/50`}
-                    >
-                      <div className='flex items-center justify-between gap-3'>
-                        <span className='flex size-9 items-center justify-center rounded-lg bg-accent text-accent-foreground'>
-                          <Building2 aria-hidden='true' className='size-4' />
-                        </span>
-                        <Badge variant='secondary' className='capitalize'>
-                          {org.mode === 'academic' ? d.academic : d.professional}
-                        </Badge>
-                      </div>
-                      <div className='space-y-1'>
-                        <h2 className='text-lg font-semibold'>{org.name}</h2>
-                        <p className='text-sm capitalize text-muted-foreground'>
-                          {org.role} · {org.timezone}
+                    <InteractiveCard asChild>
+                      <Link
+                        href={`/organizations/${org.id}`}
+                        className={`${panel} flex h-full flex-col`}
+                      >
+                        <div className='flex items-center justify-between gap-3'>
+                          <span className='flex size-9 items-center justify-center rounded-lg bg-muted text-muted-foreground'>
+                            <Building2 aria-hidden='true' className='size-4' />
+                          </span>
+                          <Badge variant='secondary' className='capitalize'>
+                            {org.mode === 'academic' ? d.academic : d.professional}
+                          </Badge>
+                        </div>
+                        <div className='space-y-1'>
+                          <h2 className='text-lg font-semibold'>{org.name}</h2>
+                          <p className='text-sm capitalize text-muted-foreground'>
+                            {org.role} · {org.timezone}
+                          </p>
+                        </div>
+                        <p className='flex-1 text-sm text-muted-foreground'>
+                          {d.courses}{org.modules.length ? ` · ${org.modules.map((m) => moduleLabels[m] ?? m).join(' · ')}` : ''}
                         </p>
-                      </div>
-                      <p className='text-sm text-muted-foreground'>
-                        {d.courses}{org.modules.length ? ` · ${org.modules.map((m) => moduleLabels[m] ?? m).join(' · ')}` : ''}
-                      </p>
-                      <span className='mt-auto flex items-center gap-1.5 pt-2 text-sm font-medium text-primary'>
-                        {d.workspace}
-                        <ArrowRight
-                          aria-hidden='true'
-                          className='size-4 transition-transform group-hover:translate-x-0.5'
-                        />
-                      </span>
-                    </Link>
+                        <CardFooterAction label={d.workspace} />
+                      </Link>
+                    </InteractiveCard>
                   </li>
                 ))}
               </ul>

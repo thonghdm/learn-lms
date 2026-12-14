@@ -46,6 +46,9 @@
   --color-primary: var(--primary);
   --color-primary-hover: var(--primary-hover);
   --color-surface-hover: var(--surface-hover);
+  --color-row-action: var(--row-action);
+  --color-button-hover: var(--row-button-hover, var(--surface-hover));
+  --color-button-secondary: var(--row-button-secondary, var(--secondary));
   --color-cover-placeholder: var(--cover-placeholder);
   --color-cover-icon: var(--cover-icon);
   --color-cover-overlay: var(--cover-overlay);
@@ -199,6 +202,7 @@ body.admin-console-theme {
 }
 
 body:has([data-brand="v2"]) {
+  --row-action: color-mix(in oklab, var(--card) 82%, var(--foreground));
   --background: #e8ebf0;
   --foreground: #1b2230;
   --card: #f1f3f6;
@@ -441,6 +445,11 @@ body:has([data-brand="v2"]) {
 
     .interactive-row:hover {
       background-color: var(--surface-hover);
+    }
+
+    [data-brand="v2"] .interactive-row:hover {
+      --row-button-secondary: var(--card);
+      --row-button-hover: var(--row-action);
     }
   }
 

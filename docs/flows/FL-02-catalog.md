@@ -117,4 +117,12 @@ Hành vi hover và focus nằm trực tiếp trong `Button`, `Badge`, `Tabs`, `S
 
 ## Phase 2.5 · Nhãn bộ lọc
 
-Trong bảng lọc, nhãn tình trạng đăng ký, sắp xếp và chế độ xem trước đây dùng màu chữ phụ. Các nhãn này dùng chữ đậm vừa và màu nội dung chính. Kiểm tra ở 390px và 767px, thử đổi rồi hủy bộ lọc. Tại 768px và 1280px, thanh lọc cũ vẫn hoạt động và giữ thứ tự. [Tổng quan](../PROJECT_OVERVIEW.md)
+Trong bảng lọc, nhãn tình trạng đăng ký, sắp xếp và chế độ xem trước đây dùng màu chữ phụ. Các nhãn này dùng chữ đậm vừa và màu nội dung chính. Các nút chọn trong `CatalogFilterSheet` dùng cùng chuyển động nhấn (`active:scale-[0.97]`) và bóng hover (`hover:shadow-control-hover`) của [FE Sync Checklist](../../DESIGN.md#19-fe-sync-checklist-bắt-buộc-chuẩn-đối-chiếu-từ-dashboard--courses). Kiểm tra ở 390px và 767px, thử đổi rồi hủy bộ lọc. Tại 768px và 1280px, thanh lọc cũ vẫn hoạt động và giữ thứ tự. [Tổng quan](../PROJECT_OVERVIEW.md)
+
+## Hồi quy tương tác dùng chung
+
+Ở chế độ lưới, trước đây bìa, tiêu đề và CTA tạo ba điểm Tab cùng đích. Mỗi thẻ nay dùng một ActionLink phủ cả InteractiveCard. Kiểm tra Tab một lần, bấm bìa và vùng trống đến đúng khóa hoặc lộ trình. Đổi sang danh sách và kiểm tra InteractiveRow chỉ đổi nền. Xem [checklist FE](../FE_CHECKLIST.md) và [tổng quan](../PROJECT_OVERVIEW.md).
+
+### Chân thẻ dạng lưới
+
+Kiểm tra nhãn Xem khóa học nằm bên phải trạng thái ghi danh. Trước đây chân thẻ thư viện và tổ chức có thêm icon đầu và thiếu gạch chân so với danh mục. Kiểm tra [CardFooterAction](../FE_CHECKLIST.md) canh phải, chỉ có mũi tên cuối, gạch chân khi hover và bỏ gạch chân khi rời chuột. Khi giảm chuyển động, mũi tên đứng yên.

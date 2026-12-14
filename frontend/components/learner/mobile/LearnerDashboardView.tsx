@@ -1,22 +1,22 @@
 "use client";
 
+import { ActionArrow, InteractiveCard } from "@/components/ui/interactive";
 import { useState } from "react";
 import Link from "next/link";
 import {
   AlertTriangle,
-  ArrowRight,
   BookOpen,
   Briefcase,
   Building2,
-  CalendarClock,
   CheckCircle2,
   Clock3,
   Target,
-  type LucideIcon,
 } from "lucide-react";
 import { resolveMultiLang } from "@/components/admin/shared/MultiLangInput";
 import { Badge } from "@/components/ui/badge";
-import { Card, CardContent } from "@/components/ui/card";
+import { KpiCard } from "@/components/ui/kpi-card";
+import { DeadlineChip } from "@/components/ui/deadline-chip";
+import { CardContent } from "@/components/ui/card";
 import { ErrorState } from "@/components/ui/error-state";
 import { Progress } from "@/components/ui/progress";
 import { LoadingRegion, Skeleton } from "@/components/ui/skeleton";
@@ -112,12 +112,12 @@ export function LearnerDashboardView() {
         ? "border-warning/55 bg-card"
         : "border-border bg-card";
 
-  const focusDueToneClass =
+  const focusDueTone =
     focusType === "OVERDUE"
-      ? "bg-destructive-soft text-destructive"
+      ? "overdue"
       : focusType === "DUE_SOON" || focusType === "RETURNED_HOMEWORK"
-        ? "bg-warning-soft text-warning"
-        : "bg-muted text-muted-foreground";
+        ? "warning"
+        : "neutral";
 
   return (
     <LearningCenterShell unreadNotifications={dashboard.unreadNotifications}>
@@ -168,27 +168,28 @@ export function LearnerDashboardView() {
             aria-label={d.title}
             className="grid grid-cols-2 gap-px overflow-hidden rounded-xl bg-border sm:bg-transparent sm:grid-cols-4 sm:gap-3"
           >
-            <Kpi
+            <KpiCard
+              compact
               icon={Clock3}
-              tone="primary"
               label={d.kpis.studyHours}
               value={dashboard.kpis.totalStudyHours.toLocaleString(intlTag)}
               suffix={d.kpis.hoursUnit}
             />
-            <Kpi
+            <KpiCard
+              compact
               icon={Target}
-              tone="info"
               label={d.kpis.mandatory}
               value={`${dashboard.kpis.mandatoryCompleted}/${dashboard.kpis.mandatoryTotal}`}
             />
-            <Kpi
+            <KpiCard
+              compact
               icon={CheckCircle2}
-              tone="success"
               label={d.kpis.completed}
               value={dashboard.kpis.completedTotal}
               hint={`${dashboard.kpis.enrolledTotal} ${d.kpis.enrolled.toLowerCase()}`}
             />
-            <Kpi
+            <KpiCard
+              compact
               icon={
                 dashboard.kpis.mandatoryOverdue > 0 ? AlertTriangle : BookOpen
               }
@@ -201,9 +202,9 @@ export function LearnerDashboardView() {
           </section>
 
           <div className="flex flex-col gap-4">
-            <Card
+            <InteractiveCard
               className={cn(
-                "interactive-card relative overflow-hidden rounded-xl border shadow-none",
+                "overflow-hidden",
                 focusBannerClass,
               )}
             >
@@ -228,20 +229,11 @@ export function LearnerDashboardView() {
                       {focusLabel}
                     </Badge>
                     {dashboard.todayFocus.dueAt ? (
-                      <span
-                        className={cn(
-                          "inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[11px] font-medium",
-                          focusDueToneClass,
-                        )}
-                      >
-                        <CalendarClock
-                          aria-hidden="true"
-                          className="size-3.5 shrink-0"
-                        />
+                      <DeadlineChip tone={focusDueTone}>
                         {new Intl.DateTimeFormat(intlTag, {
                           dateStyle: "medium",
                         }).format(new Date(dashboard.todayFocus.dueAt))}
-                      </span>
+                      </DeadlineChip>
                     ) : null}
                   </div>
                   <p className="line-clamp-2 text-base font-semibold text-foreground sm:truncate sm:text-lg">
@@ -278,13 +270,10 @@ export function LearnerDashboardView() {
                   className="flex shrink-0 items-center gap-2 text-sm font-semibold text-primary after:absolute after:inset-0 focus-visible:after:ring-2 focus-visible:after:ring-inset focus-visible:after:ring-ring"
                 >
                   <span className="hidden sm:inline">{d.focus.open}</span>
-                  <ArrowRight
-                    aria-hidden
-                    className="size-4 text-muted-foreground"
-                  />
+                  <ActionArrow className="text-muted-foreground" />
                 </Link>
               </CardContent>
-            </Card>
+            </InteractiveCard>
 
             <MandatoryCoursesCard dashboard={dashboard} />
             <PendingHomeworkCard dashboard={dashboard} />
@@ -297,65 +286,6 @@ export function LearnerDashboardView() {
         </div>
       </main>
     </LearningCenterShell>
-  );
-}
-
-const KPI_TONES = {
-  primary: "bg-muted text-muted-foreground",
-  info: "bg-muted text-muted-foreground",
-  success: "bg-muted text-muted-foreground",
-  destructive: "bg-destructive-soft text-destructive",
-  neutral: "bg-muted text-muted-foreground",
-} as const;
-
-function Kpi({
-  icon: Icon,
-  tone,
-  label,
-  value,
-  suffix,
-  hint,
-}: {
-  icon: LucideIcon;
-  tone: keyof typeof KPI_TONES;
-  label: string;
-  value: string | number;
-  suffix?: string;
-  hint?: string;
-}) {
-  return (
-    <Card className="rounded-xl shadow-none max-sm:rounded-none max-sm:border-0">
-      <CardContent className="flex min-h-16 flex-col justify-between gap-1 p-2.5 sm:min-h-[6.75rem] sm:gap-2 sm:p-4">
-        <div className="flex items-center justify-between gap-2">
-          <p className="text-[13px] font-semibold text-foreground sm:text-sm">
-            {label}
-          </p>
-          <span
-            className={cn(
-              "hidden sm:flex size-6 shrink-0 items-center justify-center rounded-lg sm:size-7",
-              KPI_TONES[tone],
-            )}
-          >
-            <Icon aria-hidden="true" className="size-3.5" />
-          </span>
-        </div>
-        <div>
-          <p className="text-xl font-bold tracking-tight text-foreground tabular-nums sm:text-2xl">
-            {value}
-            {suffix ? (
-              <span className="ml-1 text-xs font-medium text-muted-foreground">
-                {suffix}
-              </span>
-            ) : null}
-          </p>
-          {hint ? (
-            <p className="sr-only sm:not-sr-only sm:mt-0.5 sm:text-xs text-muted-foreground">
-              {hint}
-            </p>
-          ) : null}
-        </div>
-      </CardContent>
-    </Card>
   );
 }
 

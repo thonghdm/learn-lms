@@ -1,5 +1,6 @@
 "use client";
 
+import { controlInteraction, pillStyles } from "@/components/ui/pill-styles";
 import type { ReactNode } from "react";
 import { cn } from "@/lib/utils";
 
@@ -78,7 +79,8 @@ export function SegmentedControl<T extends string>({
             title={option.iconOnly ? option.label : undefined}
             onClick={() => onValueChange(option.value)}
             className={cn(
-              "relative inline-flex shrink-0 items-center justify-center gap-1.5 rounded-md font-medium whitespace-nowrap transition-[color,background-color,box-shadow,translate,scale] duration-150 ease-[cubic-bezier(0.16,1,0.3,1)] focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-ring focus-visible:-outline-offset-2 disabled:cursor-not-allowed disabled:opacity-50 motion-safe:active:scale-[0.97] [&_svg]:pointer-events-none [&_svg]:shrink-0",
+              "relative inline-flex shrink-0 items-center justify-center gap-1.5 rounded-md font-medium whitespace-nowrap [&_svg]:pointer-events-none [&_svg]:shrink-0",
+              line ? controlInteraction : pillStyles(active),
               heightClass,
               size === "sm"
                 ? option.iconOnly
@@ -90,13 +92,9 @@ export function SegmentedControl<T extends string>({
               line
                 ? "min-h-11 min-w-0 flex-1 whitespace-normal rounded-none border-b-2 px-1 text-[13px] font-semibold sm:px-4 sm:text-sm md:flex-auto"
                 : null,
-              line
-                ? active
-                  ? "border-primary text-foreground"
-                  : "border-transparent text-muted-foreground hover:text-foreground"
-                : active
-                  ? "bg-accent font-semibold text-accent-foreground ring-1 ring-inset ring-accent-foreground/65"
-                  : "text-muted-foreground after:absolute after:inset-x-0 after:top-0 after:-bottom-px after:content-[''] hover:bg-surface-hover hover:text-foreground hover:shadow-control-hover motion-safe:hover:not-active:-translate-y-px",
+              line && (active
+                ? "border-primary text-foreground"
+                : "border-transparent text-muted-foreground enabled:hover:text-foreground"),
             )}
           >
             {option.icon ?? null}

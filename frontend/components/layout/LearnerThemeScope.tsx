@@ -6,6 +6,7 @@ import { usePathname } from 'next/navigation';
 const learnerRoutes = new Set([
   '/',
   '/courses',
+  '/organizations',
   '/dashboard',
   '/dashboard/courses',
   '/dashboard/assessments',
@@ -26,6 +27,9 @@ export function LearnerThemeScope({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const useLearnerTheme =
     learnerRoutes.has(pathname) ||
+    /^\/courses\/[^/]+\/(certificate|lessons\/[^/]+)$/.test(pathname) ||
+    /^\/dashboard\/assessments\/[^/]+$/.test(pathname) ||
+    /^\/organizations\/[^/]+(\/certificates\/[^/]+)?$/.test(pathname) ||
     /^\/(courses|programs|personality\/results)\/[^/]+$/.test(pathname);
 
   useEffect(() => {

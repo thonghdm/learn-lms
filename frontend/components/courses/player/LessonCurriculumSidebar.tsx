@@ -68,12 +68,12 @@ export function LessonCurriculumSidebar({
       aria-labelledby="lesson-list-heading"
       className="space-y-4 lg:sticky lg:top-24 lg:self-start"
     >
-      <div className="overflow-hidden rounded-2xl border bg-card shadow-xs">
+      <div className="overflow-hidden rounded-xl border bg-card">
         <div className="space-y-3 border-b bg-muted/20 p-4">
           <div className="flex items-center justify-between gap-2">
             <h2
               id="lesson-list-heading"
-              className="text-sm font-bold text-foreground"
+              className="text-sm font-semibold text-foreground"
             >
               {d.courseProgress}
             </h2>
@@ -95,11 +95,11 @@ export function LessonCurriculumSidebar({
                 <button
                   type="button"
                   onClick={() => setReviewDialogOpen(true)}
-                  className="inline-flex items-center gap-1 rounded-full bg-amber-500/12 px-2 py-0.5 font-semibold text-amber-700 hover:bg-amber-500/20 dark:text-amber-300"
+                  className="inline-flex items-center gap-1 rounded-full bg-muted px-2 py-0.5 font-semibold text-foreground transition-[color,background-color,border-color,box-shadow,translate,scale] duration-150 ease-[cubic-bezier(0.16,1,0.3,1)] hover:bg-surface-hover hover:shadow-control-hover motion-safe:hover:not-active:-translate-y-px motion-safe:active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-ring focus-visible:outline-offset-2"
                 >
                   <Star
                     aria-hidden="true"
-                    className="size-3"
+                    className="size-3 text-warning"
                     fill={reviewState.review ? "currentColor" : "none"}
                   />
                   <span>
@@ -113,7 +113,7 @@ export function LessonCurriculumSidebar({
                 <button
                   type="button"
                   onClick={() => setSurveyDialogOpen(true)}
-                  className="inline-flex items-center gap-1 rounded-full bg-indigo-500/12 px-2 py-0.5 font-semibold text-indigo-700 hover:bg-indigo-500/20 dark:text-indigo-300"
+                  className="inline-flex items-center gap-1 rounded-full bg-muted px-2 py-0.5 font-semibold text-foreground transition-[color,background-color,border-color,box-shadow,translate,scale] duration-150 ease-[cubic-bezier(0.16,1,0.3,1)] hover:bg-surface-hover hover:shadow-control-hover motion-safe:hover:not-active:-translate-y-px motion-safe:active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-ring focus-visible:outline-offset-2"
                 >
                   <ClipboardList aria-hidden="true" className="size-3" />
                   <span>
@@ -136,7 +136,7 @@ export function LessonCurriculumSidebar({
           </div>
         </div>
 
-        <ol className="max-h-[calc(100vh-19rem)] divide-y divide-border/50 overflow-y-auto p-1.5">
+        <ol className="divide-y divide-border/50 p-1.5 lg:max-h-[calc(100vh-19rem)] lg:overflow-y-auto">
           {course.lessons.map((lesson, index) => {
             const isCurrent = lesson.id === currentLesson.id;
             const isLockedByPrevQuiz =
@@ -198,13 +198,13 @@ export function LessonCurriculumSidebar({
                       </span>
                     ) : null}
                     {quizCount > 0 ? (
-                      <span className="inline-flex items-center gap-0.5 font-medium text-primary">
+                      <span className="inline-flex items-center gap-0.5 font-medium text-muted-foreground">
                         <ClipboardCheck aria-hidden="true" className="size-3" />
                         {quizCount}
                       </span>
                     ) : null}
                     {hwCount > 0 ? (
-                      <span className="inline-flex items-center gap-0.5 font-medium text-warning">
+                      <span className="inline-flex items-center gap-0.5 font-medium text-muted-foreground">
                         <FilePenLine aria-hidden="true" className="size-3" />
                         {hwCount}
                       </span>
@@ -229,10 +229,10 @@ export function LessonCurriculumSidebar({
                     onClick={() => void handleNavigateToLesson(lesson.id)}
                     aria-current={isCurrent ? "page" : undefined}
                     className={cn(
-                      "flex w-full items-start gap-3 rounded-xl px-3 py-3 text-left transition-colors",
+                      "flex w-full items-start gap-3 rounded-xl px-3 py-3 text-left transition-colors duration-150 ease-[cubic-bezier(0.16,1,0.3,1)] focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-ring focus-visible:-outline-offset-2",
                       isCurrent
-                        ? "border-l-[3px] border-l-primary bg-accent/70 text-foreground"
-                        : "hover:bg-muted/60",
+                        ? "bg-accent text-accent-foreground ring-1 ring-inset ring-primary/40"
+                        : "interactive-row",
                     )}
                   >
                     {itemInner}
@@ -245,11 +245,11 @@ export function LessonCurriculumSidebar({
       </div>
 
       {courseLevelAssessments.length > 0 ? (
-        <div className="overflow-hidden rounded-2xl border bg-card p-4 shadow-xs">
-          <h3 className="mb-2.5 flex items-center gap-2 text-xs font-bold uppercase tracking-wide text-muted-foreground">
+        <div className="overflow-hidden rounded-xl border bg-card p-4">
+          <h3 className="mb-2.5 flex items-center gap-2 text-xs font-semibold text-muted-foreground">
             <ClipboardCheck
               aria-hidden="true"
-              className="size-3.5 text-primary"
+              className="size-3.5 text-muted-foreground"
             />
             {d.courseAssessmentsTitle}
           </h3>
@@ -258,10 +258,10 @@ export function LessonCurriculumSidebar({
               <Link
                 key={link.id}
                 href={`/dashboard/assessments/${link.assessmentId}`}
-                className="flex items-center justify-between gap-2 rounded-xl border bg-muted/20 px-3 py-2.5 text-xs transition-colors hover:border-primary/40 hover:bg-accent/40"
+                className="interactive-row flex items-center justify-between gap-2 rounded-xl border bg-card px-3 py-2.5 text-xs"
               >
                 <div className="min-w-0">
-                  <p className="text-[10px] font-semibold uppercase tracking-wide text-primary">
+                  <p className="text-[11px] font-semibold text-primary">
                     {link.placement === "PRE_COURSE"
                       ? d.preCourseQuiz
                       : d.postCourseQuiz}
@@ -278,7 +278,7 @@ export function LessonCurriculumSidebar({
                 ) : (
                   <ArrowUpRight
                     aria-hidden="true"
-                    className="size-4 shrink-0 text-primary"
+                    className="size-4 shrink-0 text-muted-foreground"
                   />
                 )}
               </Link>

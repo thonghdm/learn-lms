@@ -13,6 +13,7 @@ import {
   ExternalLink,
   FileText,
   Play,
+  Search,
   Trash2,
   Upload,
 } from 'lucide-react';
@@ -194,9 +195,8 @@ export function CertificatesCenterView() {
   return (
     <LearningCenterShell unreadNotifications={dashboard?.unreadNotifications ?? 0}>
       <main aria-busy={loading} id='main-content' className='flex-1'>
-        <div className='container-page space-y-4 py-4 sm:py-8'>
-          {/* Header + Source Filter Tabs + Import External CTA */}
-          <header className='flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between'>
+        <div className='container-page space-y-4 py-4 sm:space-y-6 sm:py-8'>
+          <header className='flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between'>
             <div className='space-y-1'>
               <h1 className='text-xl font-semibold tracking-tight text-foreground sm:text-3xl'>{cert.title}</h1>
               <p className='text-sm text-muted-foreground'>
@@ -204,40 +204,47 @@ export function CertificatesCenterView() {
               </p>
             </div>
 
-            <div className='flex flex-col gap-2.5 sm:flex-row sm:flex-wrap sm:items-center'>
-              <SegmentedControl<SourceFilter>
-                ariaLabel={cert.title} wrap size='sm' options={filterTabs} value={source}
-                onValueChange={(value) => {
-                  setSource(value);
-                  setPage(1);
-                }}
-              />
-
-              <Button
-                type='button'
-                onClick={() => {
-                  resetModal();
-                  setModalOpen(true);
-                }}
-                className='w-full shrink-0 sm:w-auto'
-              >
-                <Upload aria-hidden='true' className='size-4' />
-                {cert.importButton}
-              </Button>
-            </div>
+            <Button
+              type='button'
+              onClick={() => {
+                resetModal();
+                setModalOpen(true);
+              }}
+              className='w-full shrink-0 sm:w-auto'
+            >
+              <Upload aria-hidden='true' className='size-4' />
+              {cert.importButton}
+            </Button>
           </header>
 
-          {/* Certificates Grid */}
-          <Input
-            aria-label={cert.searchPlaceholder}
-            placeholder={cert.searchPlaceholder}
-            value={query}
-            onChange={(event) => {
-              setQuery(event.target.value);
-              setPage(1);
-            }}
-            className='w-full sm:max-w-xs'
-          />
+          <div className='flex flex-col gap-2.5 md:flex-row md:flex-wrap md:items-center'>
+            <div className='relative min-w-0 flex-1 md:w-64 md:flex-none'>
+              <Search aria-hidden='true' className='pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground' />
+              <Input
+                aria-label={cert.searchPlaceholder}
+                placeholder={cert.searchPlaceholder}
+                value={query}
+                onChange={(event) => {
+                  setQuery(event.target.value);
+                  setPage(1);
+                }}
+                className='h-9 bg-card pl-9 text-base md:text-sm [@media(pointer:coarse)]:min-h-11'
+              />
+            </div>
+
+            <SegmentedControl<SourceFilter>
+              ariaLabel={cert.title}
+              wrap
+              size='sm'
+              surface='card'
+              options={filterTabs}
+              value={source}
+              onValueChange={(value) => {
+                setSource(value);
+                setPage(1);
+              }}
+            />
+          </div>
           <InlineLoading active={isRefreshing} />
           {sessionStatus !== 'authenticated' || (loading && !data) ? (
             <CardSkeleton count={8} columns={4} />

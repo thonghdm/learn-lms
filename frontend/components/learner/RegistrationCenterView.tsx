@@ -1,10 +1,10 @@
 'use client';
 
+import { ActionArrow, CardFooterAction, InteractiveCard, InteractiveRow } from "@/components/ui/interactive";
 import { useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useSession } from 'next-auth/react';
 import {
-  ArrowRight,
   BookOpen,
   Layers,
   LayoutGrid,
@@ -180,13 +180,13 @@ export function RegistrationCenterView() {
           : null;
 
         const cardInner = (
-          <article
+          <InteractiveCard
             className={cn(
-              'interactive-card relative z-10 flex h-full flex-col overflow-hidden rounded-xl border bg-card',
+              'z-10 flex h-full flex-col overflow-hidden',
               isProgram && 'border-primary/25',
             )}
           >
-            <Link href={href} className='relative block overflow-hidden bg-muted focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-ring focus-visible:-outline-offset-2'>
+            <div className='relative overflow-hidden bg-muted'>
               <CourseCover
                 src={item.imageUrl}
                 title={item.title}
@@ -222,15 +222,13 @@ export function RegistrationCenterView() {
                   {item.code}
                 </span>
               ) : null}
-            </Link>
+            </div>
 
             <div className='flex flex-1 flex-col justify-between gap-3.5 p-4'>
               <div className='space-y-2'>
-                <Link href={href} className='block rounded-sm'>
-                  <h2 className='line-clamp-2 min-h-[2.5rem] text-[15px] font-semibold leading-snug text-foreground'>
-                    {item.title}
-                  </h2>
-                </Link>
+                <h2 title={item.title} className='line-clamp-2 min-h-[2.5rem] text-[15px] font-semibold leading-snug text-foreground'>
+                  {item.title}
+                </h2>
                 {plainDescription ? (
                   <p className='line-clamp-2 min-h-[2.25rem] text-xs leading-relaxed text-muted-foreground'>
                     {plainDescription}
@@ -257,7 +255,16 @@ export function RegistrationCenterView() {
                 </div>
               </div>
 
-              <div className='flex items-center justify-between gap-2 border-t pt-3'>
+              <CardFooterAction
+                href={href}
+                stretched
+                label={
+                  <>
+                    {isProgram ? c.viewProgram : item.enrolled ? c.continueLearning : c.viewCourse}
+                    <span className="sr-only"> {item.title}</span>
+                  </>
+                }
+              >
                 <EnrollmentPill
                   enrolled={item.enrolled}
                   requestStatus={item.requestStatus}
@@ -266,22 +273,9 @@ export function RegistrationCenterView() {
                   pendingLabel={c.pendingApprovalBadge}
                   rejectedLabel={c.rejectedBadge}
                 />
-                <Link
-                  href={href}
-                  className='inline-flex items-center gap-1 rounded-sm text-xs font-semibold text-primary underline-offset-4 hover:underline'
-                >
-                  <span>
-                    {isProgram
-                      ? c.viewProgram
-                      : item.enrolled
-                        ? c.continueLearning
-                        : c.viewCourse}
-                  </span>
-                  <ArrowRight aria-hidden='true' className='size-3.5 motion-safe:transition-transform motion-safe:duration-150 motion-safe:ease-[cubic-bezier(0.16,1,0.3,1)] motion-safe:group-hover:translate-x-0.5' />
-                </Link>
-              </div>
+              </CardFooterAction>
             </div>
-          </article>
+          </InteractiveCard>
         );
 
         if (isProgram) {
@@ -326,72 +320,70 @@ export function RegistrationCenterView() {
               : c.viewCourse;
 
           return (
-            <Link
-              key={`${item.kind}:${item.id}`}
-              href={href}
-              className='interactive-row group flex flex-col gap-2.5 px-3.5 py-3 focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-ring focus-visible:-outline-offset-2 sm:flex-row sm:items-center sm:gap-3 sm:px-4 sm:py-3.5'
-            >
-              <div className='flex min-w-0 flex-1 items-start gap-3 sm:items-center'>
-                <CourseCover
-                  src={item.imageUrl}
-                  title={item.title}
-                  alt=''
-                  kind={item.kind}
-                  className='aspect-[4/3] w-20 shrink-0 rounded-lg sm:aspect-[16/10]'
-                  fallbackClassName='min-h-0 [&_svg]:size-6'
-                />
-                <div className='min-w-0 flex-1 space-y-1'>
-                  <div className='flex flex-wrap items-center gap-1.5'>
-                    <h2 className='line-clamp-2 text-sm font-semibold leading-snug text-foreground sm:line-clamp-1'>
-                      {item.title}
-                    </h2>
-                    {isProgram ? (
-                      <span className='inline-flex items-center gap-1 rounded-md bg-accent px-2 py-0.5 text-[11px] font-semibold text-accent-foreground'>
-                        <Layers aria-hidden='true' className='size-3' />
-                        {c.programBadge}
-                      </span>
-                    ) : firstTag ? (
-                      <span className='rounded-md bg-muted px-2 py-0.5 text-[11px] font-medium text-muted-foreground'>
-                        {firstTag}
-                      </span>
+            <InteractiveRow asChild key={`${item.kind}:${item.id}`}>
+              <Link href={href}>
+                <div className='flex min-w-0 flex-1 items-start gap-3 sm:items-center'>
+                  <CourseCover
+                    src={item.imageUrl}
+                    title={item.title}
+                    alt=''
+                    kind={item.kind}
+                    className='aspect-[4/3] w-20 shrink-0 rounded-lg sm:aspect-[16/10]'
+                    fallbackClassName='min-h-0 [&_svg]:size-6'
+                  />
+                  <div className='min-w-0 flex-1 space-y-1'>
+                    <div className='flex flex-wrap items-center gap-1.5'>
+                      <h2 className='line-clamp-2 text-sm font-semibold leading-snug text-foreground sm:line-clamp-1'>
+                        {item.title}
+                      </h2>
+                      {isProgram ? (
+                        <span className='inline-flex items-center gap-1 rounded-md bg-accent px-2 py-0.5 text-[11px] font-semibold text-accent-foreground'>
+                          <Layers aria-hidden='true' className='size-3' />
+                          {c.programBadge}
+                        </span>
+                      ) : firstTag ? (
+                        <span className='rounded-md bg-muted px-2 py-0.5 text-[11px] font-medium text-muted-foreground'>
+                          {firstTag}
+                        </span>
+                      ) : null}
+                      {item.enrollmentMode === 'APPROVAL_REQUIRED' && !item.enrolled ? (
+                        <span className='rounded-md bg-warning-soft px-2 py-0.5 text-[11px] font-medium text-warning'>
+                          {c.approvalRequiredBadge}
+                        </span>
+                      ) : null}
+                      {item.code ? (
+                        <span className='font-mono text-[11px] text-muted-foreground'>{item.code}</span>
+                      ) : null}
+                    </div>
+                    {plainDescription ? (
+                      <p className='hidden line-clamp-1 text-xs text-muted-foreground sm:block'>{plainDescription}</p>
                     ) : null}
-                    {item.enrollmentMode === 'APPROVAL_REQUIRED' && !item.enrolled ? (
-                      <span className='rounded-md bg-warning-soft px-2 py-0.5 text-[11px] font-medium text-warning'>
-                        {c.approvalRequiredBadge}
+                    <div className='flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-[11px] text-muted-foreground'>
+                      <span>
+                        {isProgram ? c.coursesInProgram(item.courseCount) : c.lessonsCount(item.lessonCount)}
                       </span>
-                    ) : null}
-                    {item.code ? (
-                      <span className='font-mono text-[11px] text-muted-foreground'>{item.code}</span>
-                    ) : null}
-                  </div>
-                  {plainDescription ? (
-                    <p className='hidden line-clamp-1 text-xs text-muted-foreground sm:block'>{plainDescription}</p>
-                  ) : null}
-                  <div className='flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-[11px] text-muted-foreground'>
-                    <span>
-                      {isProgram ? c.coursesInProgram(item.courseCount) : c.lessonsCount(item.lessonCount)}
-                    </span>
-                    <span aria-hidden='true'>·</span>
-                    <span>{c.enrolledCount(item.enrollmentCount)}</span>
+                      <span aria-hidden='true'>·</span>
+                      <span>{c.enrolledCount(item.enrollmentCount)}</span>
+                    </div>
                   </div>
                 </div>
-              </div>
-              <div className='flex shrink-0 items-center justify-between gap-3 pt-0.5 sm:justify-end sm:pt-0'>
-                <EnrollmentPill
-                  enrolled={item.enrolled}
-                  requestStatus={item.requestStatus}
-                  enrolledLabel={c.enrolledBadge}
-                  notEnrolledLabel={c.notEnrolledBadge}
-                  pendingLabel={c.pendingApprovalBadge}
-                  rejectedLabel={c.rejectedBadge}
-                />
-                <span className='inline-flex items-center gap-1 text-xs font-semibold text-primary sm:hidden'>
-                  <span>{actionText}</span>
-                  <ArrowRight aria-hidden='true' className='size-3.5' />
-                </span>
-                <ArrowRight aria-hidden='true' className='hidden size-4 text-muted-foreground group-hover:text-primary motion-safe:transition-transform motion-safe:duration-150 motion-safe:ease-[cubic-bezier(0.16,1,0.3,1)] motion-safe:group-hover:translate-x-0.5 sm:block' />
-              </div>
-            </Link>
+                <div className='flex shrink-0 items-center justify-between gap-3 pt-0.5 sm:justify-end sm:pt-0'>
+                  <EnrollmentPill
+                    enrolled={item.enrolled}
+                    requestStatus={item.requestStatus}
+                    enrolledLabel={c.enrolledBadge}
+                    notEnrolledLabel={c.notEnrolledBadge}
+                    pendingLabel={c.pendingApprovalBadge}
+                    rejectedLabel={c.rejectedBadge}
+                  />
+                  <span className='inline-flex items-center gap-1 text-xs font-semibold text-primary sm:hidden'>
+                    <span>{actionText}</span>
+                    <ActionArrow className="size-3.5" />
+                  </span>
+                  <ActionArrow className="hidden text-muted-foreground group-hover/action:text-primary sm:block" />
+                </div>
+              </Link>
+            </InteractiveRow>
           );
         })}
       </CardContent>

@@ -27,13 +27,13 @@ export default function VideoPlayer({ courseId, lessonId }: VideoPlayerProps) {
   if (player.status === "loading") {
     return (
       <LoadingRegion label={d.loadingLesson} className="space-y-6">
-        <Skeleton className="h-16 w-full rounded-2xl" />
+        <Skeleton className="h-16 w-full rounded-xl" />
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_21rem]">
           <div className="space-y-4">
-            <Skeleton className="aspect-video w-full rounded-2xl" />
-            <Skeleton className="h-48 w-full rounded-2xl" />
+            <Skeleton className="aspect-video w-full rounded-xl" />
+            <Skeleton className="h-48 w-full rounded-xl" />
           </div>
-          <Skeleton className="h-[28rem] w-full rounded-2xl" />
+          <Skeleton className="h-[28rem] w-full rounded-xl" />
         </div>
       </LoadingRegion>
     );

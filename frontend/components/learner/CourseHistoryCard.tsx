@@ -1,9 +1,9 @@
 "use client";
 
+import { ActionLink, InteractiveRow } from "@/components/ui/interactive";
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import {
-  ArrowRight,
   ArrowUpRight,
   Award,
   BookOpen,
@@ -142,13 +142,9 @@ export function CourseHistoryCard({
                 {d.courseHistory.description}
               </p>
             </div>
-            <Link
-              href="/dashboard/courses"
-              className="inline-flex shrink-0 items-center gap-1 text-xs font-semibold text-primary hover:underline"
-            >
+            <ActionLink href="/dashboard/courses">
               {d.courseHistory.goToPage}
-              <ArrowRight aria-hidden="true" className="size-3.5" />
-            </Link>
+            </ActionLink>
           </div>
 
           <div className="flex flex-col gap-2.5 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
@@ -240,7 +236,7 @@ function CourseHistoryRow({
         : { label: d.common.statusNotStarted, variant: "secondary" as const };
 
   return (
-    <article className="interactive-row flex flex-col gap-2.5 px-3.5 py-3 sm:flex-row sm:items-center sm:gap-3 sm:px-4 sm:py-3.5">
+    <InteractiveRow>
       <div className="flex min-w-0 flex-1 items-start gap-3 sm:items-center">
         <CourseCover
           src={course.imageUrl}
@@ -325,7 +321,7 @@ function CourseHistoryRow({
           </Button>
         </div>
       </div>
-    </article>
+    </InteractiveRow>
   );
 }
 
@@ -368,7 +364,7 @@ function ProgramHistoryRow({ program }: { program: LearnerMyProgramItem }) {
   }
 
   return (
-    <article className="interactive-row flex flex-col gap-2.5 px-3.5 py-3 sm:flex-row sm:items-center sm:gap-3 sm:px-4 sm:py-3.5">
+    <InteractiveRow>
       <div className="flex min-w-0 flex-1 items-start gap-3 sm:items-center">
         <div className="relative shrink-0 pt-1 pr-1">
           <div
@@ -448,6 +444,6 @@ function ProgramHistoryRow({ program }: { program: LearnerMyProgramItem }) {
           </Link>
         </Button>
       </div>
-    </article>
+    </InteractiveRow>
   );
 }

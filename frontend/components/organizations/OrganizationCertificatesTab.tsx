@@ -13,7 +13,7 @@ export function OrganizationCertificatesTab({
   org,
   selectTab,
 }: Pick<ReadyOrganizationWorkspace, "id" | "data" | "org" | "selectTab">) {
-  const { t } = useLocale();
+  const { t, intlTag } = useLocale();
   const copy = t.organizationWorkspaceDetail;
   return data.certificates.length === 0 ? (
     <EmptyState
@@ -36,17 +36,17 @@ export function OrganizationCertificatesTab({
           <li key={certificate.id}>
             <article className={`${panel} flex h-full flex-col`}>
               <div className="flex items-start justify-between gap-3">
-                <span className="flex size-10 items-center justify-center rounded-lg bg-accent text-accent-foreground">
+                <span className="flex size-10 items-center justify-center rounded-lg bg-muted text-muted-foreground">
                   <Award aria-hidden="true" className="size-5" />
                 </span>
                 {certificate.legacy ? (
-                  <Badge variant="secondary">{copy.legacy}</Badge>
+                  <Badge dot variant="secondary">{copy.legacy}</Badge>
                 ) : !certificate.expiresAt ? (
-                  <Badge variant="success">{copy.noExpiry}</Badge>
+                  <Badge dot variant="success">{copy.noExpiry}</Badge>
                 ) : expired ? (
-                  <Badge variant="destructive">{copy.expired}</Badge>
+                  <Badge dot variant="destructive">{copy.expired}</Badge>
                 ) : (
-                  <Badge variant="success">{copy.valid}</Badge>
+                  <Badge dot variant="success">{copy.valid}</Badge>
                 )}
               </div>
               <div className="space-y-1">
@@ -64,7 +64,7 @@ export function OrganizationCertificatesTab({
                     {certificate.legacy
                       ? copy.legacyIssued
                       : copy.issuedDate(
-                          displayDate(certificate.issuedAt, org.timezone),
+                          displayDate(certificate.issuedAt, org.timezone, intlTag),
                         )}
                   </dd>
                 </div>
@@ -76,10 +76,10 @@ export function OrganizationCertificatesTab({
                       : certificate.expiresAt
                         ? expired
                           ? copy.expiredDate(
-                              displayDate(certificate.expiresAt, org.timezone),
+                              displayDate(certificate.expiresAt, org.timezone, intlTag),
                             )
                           : copy.validUntilDate(
-                              displayDate(certificate.expiresAt, org.timezone),
+                              displayDate(certificate.expiresAt, org.timezone, intlTag),
                             )
                         : copy.noExpiry}
                   </dd>

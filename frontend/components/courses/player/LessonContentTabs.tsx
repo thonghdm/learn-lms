@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { EmptyState } from "@/components/ui/empty-state";
+import { PillTabsList, PillTabsTrigger } from "@/components/ui/pill-tabs";
 import { SafeRichText } from "@/components/ui/safe-rich-text";
 import {
   ArrowUpRight,
@@ -124,13 +125,13 @@ export function LessonContentTabs({
   return (
     <>
       {unmetPreCourseAssessments.length > 0 ? (
-        <section className="space-y-4 rounded-2xl border border-warning/35 bg-card p-6 shadow-xs">
+        <section className="space-y-4 rounded-xl border border-warning/35 bg-card p-6">
           <div className="flex items-start gap-3">
             <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-warning-soft text-warning">
               <Lock aria-hidden="true" className="size-5" />
             </span>
             <div className="space-y-1">
-              <h2 className="text-lg font-bold text-foreground">
+              <h2 className="text-lg font-semibold text-foreground">
                 {d.preCourseLockedTitle}
               </h2>
               <p className="text-sm text-muted-foreground">
@@ -142,10 +143,10 @@ export function LessonContentTabs({
             {unmetPreCourseAssessments.map((link) => (
               <div
                 key={link.id}
-                className="flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-muted/20 p-4"
+                className="interactive-row flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-muted/20 p-4"
               >
                 <div className="min-w-0 space-y-0.5">
-                  <Badge variant="info" className="mb-1 h-5 px-2 text-[10px]">
+                  <Badge dot variant="info" className="mb-1 h-5 px-2 text-[11px]">
                     {d.condRequired}
                   </Badge>
                   <p className="font-semibold text-foreground">
@@ -163,13 +164,13 @@ export function LessonContentTabs({
           </div>
         </section>
       ) : isBlockedByPreviousChapter && blockingLesson ? (
-        <section className="space-y-4 rounded-2xl border border-warning/35 bg-card p-6 shadow-xs">
+        <section className="space-y-4 rounded-xl border border-warning/35 bg-card p-6">
           <div className="flex items-start gap-3">
             <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-warning-soft text-warning">
               <Lock aria-hidden="true" className="size-5" />
             </span>
             <div className="space-y-1.5">
-              <h2 className="text-lg font-bold text-foreground">
+              <h2 className="text-lg font-semibold text-foreground">
                 {d.chapterLockedTitle}
               </h2>
               {blockingReturnedHomework.length > 0 ? (
@@ -244,7 +245,7 @@ export function LessonContentTabs({
           {currentChapterReturnedHomework.length > 0 ? (
             <div
               role="alert"
-              className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-warning/40 bg-warning-soft/35 px-4 py-3.5"
+              className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-warning/40 bg-warning-soft/35 px-4 py-3.5"
             >
               <div className="flex min-w-0 items-start gap-2.5">
                 <Lock
@@ -296,37 +297,28 @@ export function LessonContentTabs({
             />
           ) : null}
 
-          <div className="overflow-hidden rounded-2xl border bg-card shadow-xs">
-            <div
-              role="tablist"
-              aria-label={currentLesson.title}
-              className="no-scrollbar flex items-center gap-1 overflow-x-auto border-b bg-muted/25 px-3 pt-2.5"
-            >
+          <div className="overflow-hidden rounded-xl border bg-card">
+            <PillTabsList surface="muted" aria-label={currentLesson.title}>
               {tabs.map((tab) => {
                 const Icon = tab.icon;
                 const active = effectiveTab === tab.id;
                 return (
-                  <button
+                  <PillTabsTrigger
                     key={tab.id}
-                    type="button"
-                    role="tab"
-                    aria-selected={active}
+                    active={active}
                     onClick={() => setActiveTab(tab.id)}
-                    className={cn(
-                      "inline-flex shrink-0 items-center gap-1.5 border-b-2 px-3.5 pb-2.5 pt-1 text-sm font-medium whitespace-nowrap transition-colors",
-                      active
-                        ? "border-primary font-semibold text-primary"
-                        : "border-transparent text-muted-foreground hover:text-foreground",
-                    )}
                   >
-                    <Icon aria-hidden="true" className="size-4" />
+                    <Icon
+                      aria-hidden="true"
+                      className={cn("size-4", active && "text-primary")}
+                    />
                     <span>{tab.label}</span>
                     {typeof tab.count === "number" ? (
                       <span
                         className={cn(
-                          "rounded-full px-1.5 py-0.5 text-[10px] font-semibold leading-none tabular-nums",
+                          "rounded-full px-1.5 py-0.5 text-[11px] font-semibold leading-none tabular-nums",
                           active
-                            ? "bg-primary/15 text-primary"
+                            ? "bg-accent-foreground/15 text-accent-foreground"
                             : tab.highlight
                               ? "bg-warning-soft text-warning"
                               : "bg-muted text-muted-foreground",
@@ -335,10 +327,10 @@ export function LessonContentTabs({
                         {tab.count}
                       </span>
                     ) : null}
-                  </button>
+                  </PillTabsTrigger>
                 );
               })}
-            </div>
+            </PillTabsList>
 
             <div className="p-5 sm:p-6">
               {effectiveTab === "content" ? (
@@ -355,7 +347,7 @@ export function LessonContentTabs({
                     <>
                       <SafeRichText
                         html={currentLesson.content}
-                        className="prose-sm sm:prose-base max-w-none leading-7 text-foreground/90"
+                        className="prose-sm sm:prose-base max-w-prose leading-7 text-foreground/90"
                       />
                       <div
                         ref={contentEndRef}
@@ -381,7 +373,7 @@ export function LessonContentTabs({
                       <div className="flex items-center gap-2.5 text-sm font-medium text-foreground">
                         <FilePenLine
                           aria-hidden="true"
-                          className="size-4 text-primary"
+                          className="size-4 text-muted-foreground"
                         />
                         <span>
                           {d.tabWork} ({workCount})
@@ -392,7 +384,7 @@ export function LessonContentTabs({
                         size="sm"
                         variant="default"
                         onClick={() => setActiveTab("work")}
-                        className="h-8 rounded-lg text-xs font-semibold"
+                        className="rounded-lg text-xs font-semibold"
                       >
                         <span>{t.learningCenter.focus.open}</span>
                         <ChevronRight aria-hidden="true" className="size-3.5" />

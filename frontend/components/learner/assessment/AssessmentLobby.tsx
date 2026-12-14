@@ -47,11 +47,11 @@ export function AttemptHistoryList({
   if (attempts.length === 0) return null;
 
   return (
-    <Card className="rounded-2xl">
+    <Card className="rounded-xl shadow-none">
       <CardContent className="space-y-3 p-5">
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2 text-sm font-semibold text-foreground">
-            <History aria-hidden="true" className="size-4 text-primary" />
+            <History aria-hidden="true" className="size-4 text-muted-foreground" />
             <h2>{a.previousAttempts}</h2>
           </div>
           <Badge variant="secondary" className="tabular-nums">
@@ -69,7 +69,7 @@ export function AttemptHistoryList({
               <div
                 key={attempt.id}
                 className={cn(
-                  "flex flex-wrap items-center justify-between gap-3 px-4 py-3 text-xs transition-colors",
+                  "interactive-row flex flex-wrap items-center justify-between gap-3 px-4 py-3 text-xs",
                   isActive && "bg-accent/45",
                 )}
               >
@@ -77,14 +77,14 @@ export function AttemptHistoryList({
                   <span className="font-bold tabular-nums text-muted-foreground">
                     #{attemptNum}
                   </span>
-                  <Badge variant={attempt.passed ? "success" : "destructive"}>
+                  <Badge dot variant={attempt.passed ? "success" : "warning"}>
                     {attempt.passed ? a.passed : a.failed}
                   </Badge>
                   <span className="font-semibold tabular-nums text-foreground">
                     {ex.scorePoints(attempt.score, attempt.maxScore)} ({attempt.percent}%)
                   </span>
                   {attempt.revealAnswers !== undefined ? (
-                    <Badge variant="outline" className="text-[10px]">
+                    <Badge variant="outline" className="text-[11px]">
                       {attempt.revealAnswers
                         ? ex.answersRevealedBadge
                         : ex.answersHiddenBadge}
@@ -107,7 +107,7 @@ export function AttemptHistoryList({
                     preserveWidth
                     disabled={Boolean(loadingAttemptId)}
                     onClick={() => onReviewAttempt(attempt.id)}
-                    className="h-7 gap-1.5 rounded-lg px-2.5 text-xs"
+                    className="gap-1.5 rounded-lg px-2.5 text-xs"
                   >
                     <Eye aria-hidden="true" className="size-3.5" />
                     {ex.reviewAttempt}
@@ -226,7 +226,6 @@ export function AssessmentLobby({
 
   return (
     <div className="container-page max-w-4xl space-y-6 py-7 sm:py-8">
-      {/* Top Navigation */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <Link
           href="/dashboard/assessments"
@@ -239,25 +238,23 @@ export function AssessmentLobby({
         {detail.linkedCourse ? (
           <Link
             href={`/courses/${detail.linkedCourse.courseId}`}
-            className="inline-flex items-center gap-1.5 rounded-lg border bg-card px-3 py-1.5 text-xs font-medium text-foreground transition-colors hover:bg-muted"
+            className="inline-flex items-center gap-1.5 rounded-lg border bg-card px-3 py-1.5 text-xs font-medium text-foreground transition-[color,background-color,border-color,box-shadow,translate,scale] duration-150 ease-[cubic-bezier(0.16,1,0.3,1)] hover:bg-surface-hover hover:shadow-control-hover motion-safe:hover:not-active:-translate-y-px motion-safe:active:scale-[0.97]"
           >
-            <BookOpen aria-hidden="true" className="size-3.5 text-primary" />
+            <BookOpen aria-hidden="true" className="size-3.5 text-muted-foreground" />
             <span>{detail.linkedCourse.courseTitle}</span>
           </Link>
         ) : null}
       </div>
 
-      {/* Main Briefing Card */}
-      <Card className="overflow-hidden rounded-2xl">
+      <Card className="overflow-hidden rounded-xl shadow-none">
         <CardContent className="space-y-6 p-5 sm:p-7">
-          {/* Title & Badges */}
           <div className="space-y-2.5">
             <div className="flex flex-wrap items-center gap-2">
-              <span className="flex size-9 items-center justify-center rounded-xl bg-accent text-primary">
+              <span className="flex size-9 items-center justify-center rounded-xl bg-muted text-muted-foreground">
                 <ClipboardCheck aria-hidden="true" className="size-5" />
               </span>
               {placementLabel ? (
-                <Badge variant="info">{placementLabel}</Badge>
+                <Badge dot variant="info">{placementLabel}</Badge>
               ) : null}
               {detail.linkedCourse?.requiredForCompletion ? (
                 <Badge variant="outline">{ex.requiredForCourse}</Badge>
@@ -270,7 +267,7 @@ export function AssessmentLobby({
               ) : null}
             </div>
 
-            <h1 className="text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
+            <h1 className="text-2xl font-semibold tracking-tight text-foreground sm:text-3xl">
               {detail.title}
             </h1>
 
@@ -281,7 +278,6 @@ export function AssessmentLobby({
             ) : null}
           </div>
 
-          {/* 4 Specification Tiles */}
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
             <div className="rounded-xl border bg-muted/25 p-3.5">
               <p className="text-xs font-medium text-muted-foreground">
@@ -330,17 +326,16 @@ export function AssessmentLobby({
             </div>
           </div>
 
-          {/* Rules Checklist derived directly from Assessment config */}
           <div className="space-y-2.5 rounded-xl border bg-muted/20 p-4 sm:p-5">
             <div className="flex items-center gap-2 text-sm font-semibold text-foreground">
-              <ShieldCheck aria-hidden="true" className="size-4 text-primary" />
+              <ShieldCheck aria-hidden="true" className="size-4 text-muted-foreground" />
               <h2>{ex.rulesHeading}</h2>
             </div>
             <ul className="space-y-2 text-xs leading-relaxed text-muted-foreground sm:text-sm">
               <li className="flex items-start gap-2.5">
                 <Clock3
                   aria-hidden="true"
-                  className="mt-0.5 size-4 shrink-0 text-primary"
+                  className="mt-0.5 size-4 shrink-0 text-muted-foreground"
                 />
                 <span>
                   {detail.timeLimitMinutes
@@ -351,7 +346,7 @@ export function AssessmentLobby({
               <li className="flex items-start gap-2.5">
                 <Award
                   aria-hidden="true"
-                  className="mt-0.5 size-4 shrink-0 text-primary"
+                  className="mt-0.5 size-4 shrink-0 text-muted-foreground"
                 />
                 <span>
                   {detail.graded
@@ -362,14 +357,14 @@ export function AssessmentLobby({
               <li className="flex items-start gap-2.5">
                 <Eye
                   aria-hidden="true"
-                  className="mt-0.5 size-4 shrink-0 text-primary"
+                  className="mt-0.5 size-4 shrink-0 text-muted-foreground"
                 />
                 <span>{revealRuleText}</span>
               </li>
               <li className="flex items-start gap-2.5">
                 <RotateCcw
                   aria-hidden="true"
-                  className="mt-0.5 size-4 shrink-0 text-primary"
+                  className="mt-0.5 size-4 shrink-0 text-muted-foreground"
                 />
                 <span>
                   {detail.allowRetake
@@ -396,7 +391,6 @@ export function AssessmentLobby({
             </ul>
           </div>
 
-          {/* Resume Draft Banner OR Start CTA OR Locked State */}
           {lockedMessage ? (
             <div className="flex flex-col items-center gap-2.5 rounded-xl border bg-muted/35 px-5 py-7 text-center">
               <span className="flex size-11 items-center justify-center rounded-full bg-muted text-muted-foreground">
@@ -424,13 +418,13 @@ export function AssessmentLobby({
               className={cn(
                 "space-y-3 rounded-xl border p-4 sm:p-5",
                 isDraftExpired
-                  ? "border-destructive/40 bg-destructive-soft/30"
+                  ? "border-warning/40 bg-warning-soft/30"
                   : "border-primary/35 bg-accent/45",
               )}
             >
               <div className="flex flex-wrap items-start justify-between gap-2">
                 <div className="space-y-1">
-                  <h3 className="text-sm font-bold text-foreground">
+                  <h3 className="text-sm font-semibold text-foreground">
                     {isDraftExpired
                       ? ex.resumeExpiredTitle
                       : ex.resumeBannerTitle}
@@ -445,7 +439,7 @@ export function AssessmentLobby({
                   </p>
                 </div>
                 {!isDraftExpired && draftRemainingSec !== null ? (
-                  <Badge variant="info" className="tabular-nums">
+                  <Badge dot variant="info" className="tabular-nums">
                     {a.timeRemaining}: {formatClock(draftRemainingSec)}
                   </Badge>
                 ) : null}
@@ -458,7 +452,7 @@ export function AssessmentLobby({
                     loading={submittingExpiredDraft}
                     preserveWidth
                     onClick={onSubmitExpiredDraft}
-                    className="rounded-xl"
+                    className="rounded-lg"
                   >
                     {ex.submitExpiredDraft}
                   </ButtonLoading>
@@ -466,7 +460,7 @@ export function AssessmentLobby({
                   <Button
                     type="button"
                     onClick={onResumeDraft}
-                    className="rounded-xl"
+                    className="rounded-lg"
                   >
                     <Play aria-hidden="true" className="size-4" />
                     {ex.resumeExam}
@@ -477,7 +471,7 @@ export function AssessmentLobby({
                   variant="outline"
                   disabled={submittingExpiredDraft}
                   onClick={onDiscardDraft}
-                  className="rounded-xl"
+                  className="rounded-lg"
                 >
                   <Trash2 aria-hidden="true" className="size-4" />
                   {ex.discardDraft}
@@ -493,7 +487,7 @@ export function AssessmentLobby({
                 type="button"
                 size="lg"
                 loading={starting} preserveWidth onClick={onStartExam}
-                className="w-full rounded-xl font-semibold sm:w-auto sm:px-7"
+                className="w-full rounded-lg font-semibold sm:w-auto sm:px-7"
               >
                 <Play aria-hidden="true" className="size-4" />
                 {ex.startExam}
@@ -503,7 +497,6 @@ export function AssessmentLobby({
         </CardContent>
       </Card>
 
-      {/* Previous Attempts History */}
       <AttemptHistoryList
         attempts={detail.attempts}
         loadingAttemptId={loadingAttemptId}

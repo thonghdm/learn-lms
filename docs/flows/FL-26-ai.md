@@ -71,3 +71,7 @@ Tab coach của workspace dùng [`OrganizationCoachTab`](../../frontend/componen
 
 - [x] **PASS** · B-009 · Jest admin-courses.e2e-spec.ts mock OpenRouter timeout, trả 504.
 - [x] **PASS** · B-021 · Jest admin-phase3.e2e-spec.ts kiểm hash đổi, thống kê và alias.
+
+## Giao diện Phase 3
+
+Trong tab trợ lý của tổ chức, giữ biểu tượng Sparkles và hiển thị nhãn gợi ý theo cách viết của bản dịch. Kiểm tra trạng thái chọn tab và độ rõ của nhãn ở giao diện sáng, tối. Quyền dùng AI không đổi.

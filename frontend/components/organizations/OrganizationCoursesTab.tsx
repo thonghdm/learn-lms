@@ -1,4 +1,6 @@
-import { BookOpen, ClipboardList, Plus } from "lucide-react";
+import { BookOpen, CalendarClock, ClipboardList, Plus } from "lucide-react";
+import { useLocale } from "@/lib/i18n/use-locale";
+import { cn } from "@/lib/utils";
 import { stripHtmlToText } from "@/lib/html-text";
 import { Badge } from "@/components/ui/badge";
 import { Button, ButtonLoading } from "@/components/ui/button";
@@ -47,6 +49,7 @@ export function OrganizationCoursesTab({
   | "has"
   | "assignableTeams"
 >) {
+  const { intlTag } = useLocale();
   const copy = t.organizationWorkspaceDetail;
   return (
     <div className="space-y-6">
@@ -116,10 +119,10 @@ export function OrganizationCoursesTab({
                         {copy.lessonCount(course.lessons.length)}
                       </Badge>
                       {course.quiz && has("assessments") && (
-                        <Badge variant="info">{copy.quiz}</Badge>
+                        <Badge dot variant="info">{copy.quiz}</Badge>
                       )}
                       {course.certificationEnabled && has("certifications") && (
-                        <Badge variant="success">
+                        <Badge dot variant="success">
                           {course.validityMonths
                             ? copy.validityMonths(course.validityMonths)
                             : copy.completionCertificate}
@@ -287,7 +290,10 @@ export function OrganizationCoursesTab({
                   const cycle = assignment.cycles[0];
                   return (
                     <li
-                      className="flex flex-wrap items-center justify-between gap-3 py-3 first:pt-0 last:pb-0"
+                      className={cn(
+                        "flex flex-wrap items-center justify-between gap-3 rounded-lg px-2 py-3 first:pt-2 last:pb-2",
+                        !assignment.cancelledAt && "interactive-row",
+                      )}
                       key={assignment.id}
                     >
                       <div className="space-y-1">
@@ -299,17 +305,30 @@ export function OrganizationCoursesTab({
                         </p>
                         <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
                           {assignment.cancelledAt ? (
-                            <Badge variant="secondary">{copy.cancelled}</Badge>
+                            <Badge dot variant="secondary">{copy.cancelled}</Badge>
                           ) : cycle?.completedAt ? (
-                            <Badge variant="success">
+                            <Badge dot variant="success">
                               {copy.completedRenewing}
                             </Badge>
                           ) : (
-                            <Badge variant="info">{copy.active}</Badge>
+                            <Badge dot variant="info">{copy.active}</Badge>
                           )}
-                          <span>
-                            {copy.due}{" "}
-                            {displayDate(cycle?.dueAt || null, org.timezone)}
+                          <span
+                            className={cn(
+                              "inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[11px] font-medium",
+                              !assignment.cancelledAt &&
+                                !cycle?.completedAt &&
+                                cycle?.dueAt &&
+                                new Date(cycle.dueAt) < new Date()
+                                ? "bg-destructive-soft text-destructive"
+                                : "bg-muted text-muted-foreground",
+                            )}
+                          >
+                            <CalendarClock aria-hidden="true" className="size-3.5 shrink-0" />
+                            <span>
+                              {copy.due}{" "}
+                              {displayDate(cycle?.dueAt || null, org.timezone, intlTag)}
+                            </span>
                           </span>
                         </div>
                       </div>

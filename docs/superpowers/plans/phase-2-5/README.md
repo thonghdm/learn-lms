@@ -1,6 +1,6 @@
 # Phase 2.5 · Tinh chỉnh trải nghiệm học viên
 
-**Đã chốt Phase 2.5 · 12/12/2026 · mốc e6a2505.** Nhãn trường, nhóm lọc, KPI và điều hướng dùng chữ đậm vừa trên cả web và mobile. Bố cục mới chỉ áp dụng dưới 48rem. Từ 48rem giữ bố cục và thao tác cũ. Phase 3 chưa mở. [Design System](../../../../DESIGN.md) · [Phạm vi Phase 2](../2026-12-12-design-system-foundation.md) · [Luồng nghiệp vụ](../../../PROJECT_OVERVIEW.md).
+**Đã chốt Phase 2.5 · 12/12/2026 · mốc e6a2505.** Nhãn trường, nhóm lọc, KPI và điều hướng dùng chữ đậm vừa trên cả web và mobile. Bố cục mới chỉ áp dụng dưới 48rem. Từ 48rem giữ bố cục và thao tác cũ. Từ Phase 3, kiểm tra lại [hover, focus và nhấn](../2026-12-12-design-system-foundation.md#interaction-qa) khi đổi token hoặc thành phần dùng chung. [Design System](../../../../DESIGN.md) · [Phạm vi Phase 2](../2026-12-12-design-system-foundation.md) · [Luồng nghiệp vụ](../../../PROJECT_OVERVIEW.md).
 
 ## Kết quả bàn giao
 

@@ -35,7 +35,7 @@ export function AssessmentsCenterView() {
   return (
     <LearningCenterShell unreadNotifications={0}>
       <main aria-busy={loading} id="main-content" className="flex-1">
-        <div className="container-page space-y-4 py-4 sm:py-8">
+        <div className="container-page space-y-4 py-4 sm:space-y-6 sm:py-8">
           <AssessmentsCenterToolbar {...center} />
           <InlineLoading active={isRefreshing} />
           {sessionStatus !== "authenticated" ||

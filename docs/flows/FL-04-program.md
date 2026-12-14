@@ -84,3 +84,7 @@ Bố cục mobile từng ảnh hưởng cả desktop. Thử các bước dưới
 - [x] **PASS** · B-011 · Jest admin-courses.e2e-spec.ts bốn POST cùng chương trình, một PENDING.
 
 - [x] **PASS** · B-005 · Jest admin-courses.e2e-spec.ts kiểm lộ trình trộn chính sách, giữ tiến độ và yêu cầu riêng. Playwright mock kiểm thông báo hạn chế và đăng ký khóa PUBLIC mới sau duyệt.
+
+### Chân thẻ dạng lưới
+
+Chọn lưới lộ trình trong /dashboard/courses và kiểm tra liên kết xem lộ trình. Trước đây chân thẻ thư viện và tổ chức có thêm icon đầu và thiếu gạch chân so với danh mục. Kiểm tra [CardFooterAction](../FE_CHECKLIST.md) canh phải, chỉ có mũi tên cuối, gạch chân khi hover và bỏ gạch chân khi rời chuột. Khi giảm chuyển động, mũi tên đứng yên.

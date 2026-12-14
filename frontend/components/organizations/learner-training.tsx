@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { BookOpen, CheckCircle2, Circle, ExternalLink } from "lucide-react";
+import { BookOpen, CalendarClock, CheckCircle2, Circle, ExternalLink } from "lucide-react";
 import { Badge, type BadgeProps } from "@/components/ui/badge";
 import { Button, ButtonLoading } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -14,16 +14,20 @@ import { FormAlert } from "@/components/ui/form-alert";
 import { check, Cycle, displayDate, panel } from "@/lib/organizations";
 import { cn } from "@/lib/utils";
 
-function cycleStatus(cycle: Cycle): {
+function cycleStatus(
+  cycle: Cycle,
+  tp: ReturnType<typeof useLocale>["t"]["organizationWorkspaceDetail"]["trainingPanel"],
+): {
   label: string;
   variant: BadgeProps["variant"];
 } {
   if (cycle.assignment.cancelledAt)
-    return { label: "Cancelled", variant: "secondary" };
-  if (cycle.completedAt) return { label: "Completed", variant: "success" };
+    return { label: tp.statusCancelled, variant: "secondary" };
+  if (cycle.completedAt)
+    return { label: tp.statusCompleted, variant: "success" };
   if (cycle.dueAt && new Date(cycle.dueAt) < new Date())
-    return { label: "Overdue", variant: "destructive" };
-  return { label: "In progress", variant: "info" };
+    return { label: tp.statusOverdue, variant: "destructive" };
+  return { label: tp.statusInProgress, variant: "info" };
 }
 
 export function LearnerTraining({
@@ -40,7 +44,9 @@ export function LearnerTraining({
   const [selected, setSelected] = useState("");
   const [now] = useState(() => Date.now());
   const [answers, setAnswers] = useState<Record<string, number[]>>({});
-  const { t } = useLocale();
+  const { t, intlTag } = useLocale();
+  const copy = t.organizationWorkspaceDetail;
+  const tp = copy.trainingPanel;
   const [error, setError] = useState("");
   const detailRef = useRef<HTMLElement>(null);
 
@@ -63,12 +69,12 @@ export function LearnerTraining({
 
   const stats: [string, number][] = [
     [
-      "Active courses",
+      tp.statActiveCourses,
       cycles.filter((c) => !c.completedAt && !c.assignment.cancelledAt).length,
     ],
-    ["Completed cycles", cycles.filter((c) => c.completedAt).length],
+    [tp.statCompletedCycles, cycles.filter((c) => c.completedAt).length],
     [
-      "Due this week",
+      tp.statDueThisWeek,
       cycles.filter(
         (c) =>
           !c.completedAt &&
@@ -77,7 +83,7 @@ export function LearnerTraining({
           new Date(c.dueAt).getTime() <= now + 7 * 86400000,
       ).length,
     ],
-    ["Certificates earned", cycles.filter((c) => c.certificate).length],
+    [tp.statCertificatesEarned, cycles.filter((c) => c.certificate).length],
   ];
 
   if (!cycles.length) {
@@ -86,11 +92,11 @@ export function LearnerTraining({
         <FormAlert message={error || null} />
         <EmptyState
           icon={BookOpen}
-          title="Nothing assigned yet"
-          description="Enroll in a course from the catalog, or wait for your manager to assign training."
+          title={tp.emptyTitle}
+          description={tp.emptyDescription}
           action={
             browseCourses ? (
-              <Button onClick={browseCourses}>Browse the course catalog</Button>
+              <Button onClick={browseCourses}>{tp.browseCatalog}</Button>
             ) : undefined
           }
         />
@@ -102,21 +108,20 @@ export function LearnerTraining({
     <div className="space-y-6">
       <FormAlert message={error || null} />
 
-      <section aria-labelledby="training-summary" className={panel}>
+      <section aria-labelledby="training-summary" className="space-y-4">
         <div className="space-y-1">
           <h2 id="training-summary" className="text-lg font-semibold">
-            Build skills. Stay ready.
+            {tp.summaryHeading}
           </h2>
           <p className="text-sm text-muted-foreground">
-            Your assigned learning, renewal deadlines, and achievements in one
-            place.
+            {tp.summaryDescription}
           </p>
         </div>
         <dl className="grid grid-cols-2 gap-3 md:grid-cols-4">
           {stats.map(([label, count]) => (
-            <div key={label} className="rounded-lg border bg-muted/40 p-4">
-              <dt className="text-sm text-muted-foreground">{label}</dt>
-              <dd className="mt-1 text-2xl font-semibold tabular-nums">
+            <div key={label} className="rounded-xl border bg-card p-4">
+              <dt className="text-xs font-semibold text-foreground">{label}</dt>
+              <dd className="mt-1 text-2xl font-bold tabular-nums text-foreground">
                 {count}
               </dd>
             </div>
@@ -126,16 +131,22 @@ export function LearnerTraining({
 
       <section aria-labelledby="training-list" className="space-y-3">
         <h2 id="training-list" className="text-lg font-semibold">
-          Your courses
+          {tp.yourCourses}
         </h2>
         <ul className="grid gap-4 md:grid-cols-2">
           {cycles.map((cycle) => {
-            const status = cycleStatus(cycle);
+            const status = cycleStatus(cycle, tp);
             const lessonTotal = cycle.snapshot.lessons.length;
             const pct = lessonTotal
               ? Math.round((cycle.completedLessons.length / lessonTotal) * 100)
               : 0;
             const isSelected = selected === cycle.id;
+            const isOverdue = Boolean(
+              !cycle.completedAt &&
+                !cycle.assignment.cancelledAt &&
+                cycle.dueAt &&
+                new Date(cycle.dueAt).getTime() < now,
+            );
             return (
               <li key={cycle.id}>
                 <button
@@ -147,10 +158,8 @@ export function LearnerTraining({
                   }}
                   className={cn(
                     panel,
-                    "block h-full w-full text-left transition-colors",
-                    isSelected
-                      ? "border-primary ring-1 ring-primary"
-                      : "hover:border-primary/50",
+                    "interactive-card block h-full w-full text-left focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-ring",
+                    isSelected && "border-primary bg-accent/40",
                   )}
                 >
                   <div className="flex items-start justify-between gap-3">
@@ -158,27 +167,35 @@ export function LearnerTraining({
                       {cycle.snapshot.title}
                     </span>
                     <Badge variant="outline" className="shrink-0">
-                      Cycle {cycle.sequence}
+                      {copy.cycleLabel(cycle.sequence)}
                     </Badge>
                   </div>
                   <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
-                    <Badge variant={status.variant}>{status.label}</Badge>
+                    <Badge dot variant={status.variant}>{status.label}</Badge>
                     <span>
                       {cycle.mode === "quiz"
-                        ? "Quiz-only renewal"
-                        : `${cycle.completedLessons.length}/${lessonTotal} lessons`}
+                        ? tp.quizOnlyRenewal
+                        : tp.lessonsProgress(cycle.completedLessons.length, lessonTotal)}
                     </span>
                   </div>
                   {cycle.mode !== "quiz" && lessonTotal > 0 && (
                     <Progress
                       value={pct}
-                      aria-label={`${cycle.snapshot.title} progress`}
+                      aria-label={tp.courseProgressAria(cycle.snapshot.title)}
                       className="h-1.5"
                     />
                   )}
-                  <p className="text-sm text-muted-foreground">
-                    Due {displayDate(cycle.dueAt, timezone)}
-                  </p>
+                  <span
+                    className={cn(
+                      "inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[11px] font-medium",
+                      isOverdue
+                        ? "bg-destructive-soft text-destructive"
+                        : "bg-muted text-muted-foreground",
+                    )}
+                  >
+                    <CalendarClock aria-hidden="true" className="size-3.5 shrink-0" />
+                    <span>{tp.dueLabel(displayDate(cycle.dueAt, timezone, intlTag))}</span>
+                  </span>
                 </button>
               </li>
             );
@@ -210,7 +227,7 @@ export function LearnerTraining({
 
           {current.assignment.cancelledAt ? (
             <p className="text-muted-foreground">
-              This training assignment has been cancelled.
+              {tp.assignmentCancelled}
             </p>
           ) : current.completedAt ? (
             <p
@@ -218,10 +235,8 @@ export function LearnerTraining({
               className="flex items-center gap-2 font-medium text-success"
             >
               <CheckCircle2 aria-hidden="true" className="size-5" />
-              Completed {displayDate(current.completedAt, timezone)}.{" "}
-              {current.certificate
-                ? "Your certificate is available in Certifications."
-                : ""}
+              {tp.completedOn(displayDate(current.completedAt, timezone, intlTag))}{" "}
+              {current.certificate ? tp.certificateInTab : ""}
             </p>
           ) : (
             <>
@@ -235,7 +250,7 @@ export function LearnerTraining({
                           className="group rounded-lg border"
                           open={i === 0}
                         >
-                          <summary className="flex cursor-pointer items-center gap-3 rounded-lg p-4 font-medium hover:bg-muted/50">
+                          <summary className="interactive-row flex cursor-pointer items-center gap-3 rounded-lg p-4 font-medium focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-ring focus-visible:-outline-offset-2">
                             {done ? (
                               <CheckCircle2
                                 aria-hidden="true"
@@ -251,7 +266,7 @@ export function LearnerTraining({
                               {i + 1}. {lesson.title}
                             </span>
                             {done && (
-                              <span className="sr-only">(completed)</span>
+                              <span className="sr-only">{tp.completedSr}</span>
                             )}
                           </summary>
                           <div className="space-y-4 border-t p-4">
@@ -267,13 +282,13 @@ export function LearnerTraining({
                                 target="_blank"
                                 rel="noopener noreferrer"
                               >
-                                Watch lesson video
+                                {tp.watchLessonVideo}
                                 <ExternalLink
                                   aria-hidden="true"
                                   className="size-3.5"
                                 />
                                 <span className="sr-only">
-                                  (opens in a new tab)
+                                  {tp.opensInNewTab}
                                 </span>
                               </a>
                             )}
@@ -302,8 +317,8 @@ export function LearnerTraining({
                                   <CheckCircle2 aria-hidden="true" />
                                 ) : null}
                                 {done
-                                  ? "Lesson completed"
-                                  : "Mark lesson complete"}
+                                  ? tp.lessonCompleted
+                                  : tp.markLessonComplete}
                               </ButtonLoading>
                             </div>
                           </div>
@@ -327,13 +342,16 @@ export function LearnerTraining({
                 >
                   <div className="space-y-1">
                     <h3 id="quiz-heading" className="text-lg font-semibold">
-                      Knowledge check
+                      {tp.knowledgeCheck}
                     </h3>
                     <p className="text-sm text-muted-foreground">
-                      Pass at {current.snapshot.quiz.passPercent}%.{" "}
+                      {tp.passPercent(current.snapshot.quiz.passPercent)}{" "}
                       {current.snapshot.quiz.maxAttempts
-                        ? `${current.attempts.length}/${current.snapshot.quiz.maxAttempts} attempts used.`
-                        : "Unlimited attempts."}
+                        ? tp.attemptsUsed(
+                            current.attempts.length,
+                            current.snapshot.quiz.maxAttempts,
+                          )
+                        : tp.unlimitedAttempts}
                     </p>
                   </div>
                   {current.snapshot.quiz.questions.map((question, i) => (
@@ -348,7 +366,7 @@ export function LearnerTraining({
                       {question.options.map((option, j) => (
                         <label
                           key={j}
-                          className="flex cursor-pointer items-center gap-3 rounded-md border p-3 text-sm transition-colors hover:bg-muted/50 has-[:checked]:border-primary has-[:checked]:bg-accent"
+                          className="flex cursor-pointer items-center gap-3 rounded-md border p-3 text-sm transition-[color,background-color,border-color,box-shadow,scale] duration-150 ease-[cubic-bezier(0.16,1,0.3,1)] hover:bg-surface-hover hover:shadow-control-hover motion-safe:active:scale-[0.99] has-[:checked]:border-primary has-[:checked]:bg-accent"
                         >
                           <input
                             className={check}
@@ -376,7 +394,7 @@ export function LearnerTraining({
                         id="quiz-locked"
                         className="text-sm text-muted-foreground"
                       >
-                        Complete all lessons before submitting.
+                        {tp.completeLessonsFirst}
                       </p>
                     )}
                   <FormAlert
@@ -413,7 +431,7 @@ export function LearnerTraining({
                           current.snapshot.quiz.maxAttempts)
                     }
                   >
-                    Submit quiz
+                    {tp.submitQuiz}
                   </ButtonLoading>
                 </form>
               )}
@@ -422,7 +440,7 @@ export function LearnerTraining({
 
           {current.attempts.length > 0 && (
             <div className="space-y-2 border-t pt-4">
-              <h3 className="font-medium">Attempt history</h3>
+              <h3 className="font-semibold">{tp.attemptHistory}</h3>
               <ul className="space-y-1.5">
                 {current.attempts.map((attempt, i) => (
                   <li
@@ -430,13 +448,13 @@ export function LearnerTraining({
                     className="flex items-center gap-2 text-sm"
                   >
                     <span className="text-muted-foreground">
-                      Attempt {current.attempts.length - i}:
+                      {tp.attemptNumber(current.attempts.length - i)}
                     </span>
                     <span className="tabular-nums">
                       {Math.round(attempt.score)}%
                     </span>
-                    <Badge variant={attempt.passed ? "success" : "warning"}>
-                      {attempt.passed ? "Passed" : "Not passed — try again"}
+                    <Badge dot variant={attempt.passed ? "success" : "warning"}>
+                      {attempt.passed ? tp.quizPassed : tp.quizNotPassed}
                     </Badge>
                   </li>
                 ))}

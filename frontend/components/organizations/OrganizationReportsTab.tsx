@@ -1,7 +1,8 @@
 import { getLocalizedApiError } from "@/lib/api-error";
 import { InlineLoading } from "@/components/ui/loading";
 import { cn } from "@/lib/utils";
-import { BarChart3, Download } from "lucide-react";
+import { BarChart3, CalendarClock, Download } from "lucide-react";
+import { useLocale } from "@/lib/i18n/use-locale";
 import { Badge, type BadgeProps } from "@/components/ui/badge";
 import { Button, ButtonLoading } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -43,9 +44,26 @@ export function OrganizationReportsTab({
   | "showError"
   | "org"
 >) {
+  const { intlTag } = useLocale();
   const copy = t.organizationWorkspaceDetail;
+  const summaryLabels: Record<string, string> = copy.reportSummaryLabels;
   return (
-    <section className={panel} aria-labelledby="report-heading">
+    <div className="space-y-6">
+      {report ? (
+        <dl className="grid grid-cols-2 gap-3 md:grid-cols-4">
+          {Object.entries(report.summary).map(([key, value]) => (
+            <div key={key} className="rounded-xl border bg-card p-4">
+              <dt className="text-xs font-semibold text-foreground">
+                {summaryLabels[key] ?? key}
+              </dt>
+              <dd className="mt-1 text-2xl font-bold tabular-nums text-foreground">
+                {value}
+              </dd>
+            </div>
+          ))}
+        </dl>
+      ) : null}
+      <section className={panel} aria-labelledby="report-heading">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <h2 id="report-heading" className="text-lg font-semibold">
           {copy.employeeProgress}
@@ -131,18 +149,6 @@ export function OrganizationReportsTab({
       >
         {report ? (
           <>
-            <dl className="grid grid-cols-2 gap-3 md:grid-cols-4">
-              {Object.entries(report.summary).map(([key, value]) => (
-                <div key={key} className="rounded-lg border bg-muted/40 p-4">
-                  <dt className="text-sm capitalize text-muted-foreground">
-                    {key}
-                  </dt>
-                  <dd className="mt-1 text-2xl font-semibold tabular-nums">
-                    {value}
-                  </dd>
-                </div>
-              ))}
-            </dl>
             {report.rows.length === 0 ? (
               <EmptyState
                 size="sm"
@@ -162,7 +168,7 @@ export function OrganizationReportsTab({
                 }
               />
             ) : (
-              <div className="-mx-5 overflow-x-auto sm:-mx-6">
+              <div className="relative -mx-5 overflow-x-auto sm:-mx-6">
                 <table className="w-full text-left text-sm">
                   <caption className="sr-only">
                     {copy.reportCaption(report.rows.length)}
@@ -181,7 +187,7 @@ export function OrganizationReportsTab({
                         <th
                           key={label}
                           scope="col"
-                          className="whitespace-nowrap px-4 py-2.5 font-medium first:pl-5 sm:first:pl-6"
+                          className="whitespace-nowrap px-4 py-2.5 font-semibold first:pl-5 sm:first:pl-6"
                         >
                           {label}
                         </th>
@@ -213,6 +219,7 @@ export function OrganizationReportsTab({
                         </td>
                         <td className="px-4 py-3">
                           <Badge
+                            dot
                             variant={
                               reportStatusVariant[row.status] ?? "secondary"
                             }
@@ -224,11 +231,21 @@ export function OrganizationReportsTab({
                         <td className="px-4 py-3">
                           <p>{row.certification}</p>
                           <p className="text-muted-foreground">
-                            {displayDate(row.expiresAt, org.timezone)}
+                            {displayDate(row.expiresAt, org.timezone, intlTag)}
                           </p>
                         </td>
                         <td className="whitespace-nowrap px-4 py-3">
-                          {displayDate(row.dueAt, org.timezone)}
+                          <span
+                            className={cn(
+                              "inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[11px] font-medium",
+                              row.status === "overdue"
+                                ? "bg-destructive-soft text-destructive"
+                                : "bg-muted text-muted-foreground",
+                            )}
+                          >
+                            <CalendarClock aria-hidden="true" className="size-3.5 shrink-0" />
+                            <span>{displayDate(row.dueAt, org.timezone, intlTag)}</span>
+                          </span>
                         </td>
                       </tr>
                     ))}
@@ -251,5 +268,6 @@ export function OrganizationReportsTab({
         ) : null}
       </div>
     </section>
+    </div>
   );
 }

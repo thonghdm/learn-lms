@@ -93,7 +93,7 @@ export function InboxRow({
             <Button
               variant="ghost"
               size="icon"
-              className="size-11 text-muted-foreground"
+              className="size-11 text-muted-foreground enabled:active:bg-row-action data-[state=open]:bg-row-action data-[state=open]:text-foreground"
               disabled={busy}
               aria-label={`${n.markRead}: ${item.subject}`}
             >
@@ -102,7 +102,7 @@ export function InboxRow({
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end">
             <DropdownMenuItem
-              className="min-h-11"
+              className="min-h-11 active:bg-row-action active:text-foreground data-[highlighted]:bg-row-action data-[highlighted]:text-foreground"
               onSelect={() => onRead(item.id)}
             >
               <Check aria-hidden />

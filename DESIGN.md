@@ -2,7 +2,7 @@
 
 > **Trạng thái tài liệu:** Bản đặc tả chính thức (đã duyệt định hướng D-1 đến D-12). Mục [§2](#2-trạng-thái-áp-dụng) theo dõi tiến độ từng phase. Kế hoạch triển khai: [2026-12-12-design-system-foundation.md](docs/superpowers/plans/2026-12-12-design-system-foundation.md). Hồ sơ sản phẩm: [PRODUCT.md](PRODUCT.md).
 >
-> **Dành cho AI Coding Agent:** đọc §1–§2 và §14 trước. Khi sửa giao diện, đối chiếu §4 (màu), §8 (primitive) và §13 (chống AI slop). Không tự đặt mã màu, bóng, bo góc hay thời lượng chuyển động ngoài các giá trị trong tài liệu này.
+> **Dành cho AI Coding Agent:** đọc §1–§2, §14 và §19 trước. Sao chép [checklist theo trang](docs/FE_CHECKLIST.md) vào biên bản QA. Khi sửa giao diện, đối chiếu §4 (màu), §8 (primitive) và §13 (chống AI slop). Không tự đặt mã màu, bóng, bo góc hay thời lượng chuyển động ngoài các giá trị trong tài liệu này.
 
 ## 1. Định hướng
 
@@ -44,7 +44,7 @@
 
 Cập nhật bảng này mỗi khi một phase hoàn tất.
 
-**Cập nhật 12/12/2026.** Phase 2 đã có đủ 16 route trong [LearnerThemeScope](frontend/components/layout/LearnerThemeScope.tsx) theo [phạm vi §10](docs/superpowers/plans/2026-12-12-design-system-foundation.md). Đã triển khai [Phase 2.5](docs/superpowers/plans/phase-2-5/README.md). Phase 3 chưa mở. Không mở rộng phạm vi token.
+**Cập nhật 14/12/2026.** Phase 2 đã có đủ 16 route trong [LearnerThemeScope](frontend/components/layout/LearnerThemeScope.tsx) theo [phạm vi §10](docs/superpowers/plans/2026-12-12-design-system-foundation.md). Đã triển khai [Phase 2.5](docs/superpowers/plans/phase-2-5/README.md). Phase 3 đã áp dụng v2 cho bài học, chứng chỉ khóa học, phòng thi, danh sách tổ chức, trang tham gia, workspace và chứng chỉ tổ chức; đồng thời đồng bộ nền tảng (`Card` bỏ `shadow-xs` mặc định, thêm primitive `PillTabs`, đồng bộ `LearningCenterShell`/`CatalogFilterSheet`) và khóa [FE Sync Checklist bắt buộc (§19)](#19-fe-sync-checklist-bắt-buộc-chuẩn-đối-chiếu-từ-dashboard--courses) cho toàn bộ Phase 3–5. Cột đọc dùng max-w-prose. Trạng thái chọn, đánh dấu và cảnh báo giờ thi không phụ thuộc chuyển động. Giữ màu bản vẽ chứng chỉ khóa học. Admin và Team Center nằm ngoài phạm vi.
 
 ### 2.1 Phase 2.5 — Nhãn chung, bố cục riêng theo màn hình
 
@@ -150,7 +150,7 @@ Lý do: `primary` và `destructive` cùng họ đỏ. Dùng `primary` tiết ch�
 | Bo góc thẻ, hộp thoại, menu | `rounded-xl` (14px). Không dùng `rounded-2xl` (18px) cho thẻ mới. Các thẻ học viên đang dùng 2xl chuyển sang xl khi được chạm tới |
 | Bo góc nhãn trạng thái và số đếm | `rounded-full` |
 | Viền | 1px `--border`. Không lồng quá hai lớp viền |
-| Độ cao | Khai báo một lần: viền hoặc bóng, không để viền nằm dưới bóng rộng. Thẻ nghỉ chỉ có viền. Hover thẻ bấm được: đổi tông viền và một bóng gọn có offset (`--shadow-card-hover`). Menu và hộp thoại: `shadow-md`/`shadow-lg` |
+| Độ cao | Khai báo một lần: viền hoặc bóng, không để viền nằm dưới bóng rộng. `Card` mặc định không còn `shadow-xs`, thẻ nghỉ chỉ có viền 1px. Hover thẻ bấm được: đổi tông viền và một bóng gọn có offset (`--shadow-card-hover`). Menu và hộp thoại: `shadow-md`/`shadow-lg` |
 | Nền gradient | Không dùng trên thẻ dữ liệu. Chỉ dùng lớp phủ cho chữ trên ảnh bìa |
 
 ## 6. Typography
@@ -185,6 +185,7 @@ Lý do: `primary` và `destructive` cùng họ đỏ. Dùng `primary` tiết ch�
 - Easing mặc định `cubic-bezier(0.16, 1, 0.3, 1)` (expo-out). Chỉ chuyển các thuộc tính cần thiết (`color`, `background-color`, `border-color`, `box-shadow`, `translate`, `scale`). Không dùng `transition: all`.
 - Mọi dịch chuyển, phóng to, co nhỏ nằm trong `motion-safe`. Khi `prefers-reduced-motion: reduce` giữ phản hồi bằng màu và viền.
 - Hover chỉ có trên thiết bị có con trỏ (`@media (hover: hover)`, Tailwind v4 đã bọc sẵn tiền tố `hover:`).
+- Khi đổi token hoặc bố cục, đối chiếu từng thao tác trước và sau bằng chuột và bàn phím ở cả hai theme. Kiểm tra trạng thái nghỉ → hover → nhấn → rời chuột, rồi thử focus bằng Tab, trạng thái chọn và vô hiệu hóa. Chạy cả no-preference và reduce. Ảnh tĩnh và đo tràn ngang không chứng minh được hover.
 - Không animation vòng lặp trang trí. Ngoại lệ: thanh tiến độ `indeterminate`, spinner, skeleton.
 
 ## 8. Primitive
@@ -237,12 +238,12 @@ Một primitive (khung ngoài cao `h-9` / `36px` cho `size="sm"` và `h-10` / `4
 
 ### 8.4 Tabs
 
-Giữ `@radix-ui/react-tabs`. `TabsList` cơ sở giữ `h-9 p-[3px]` không viền để không va chạm với `tabListClass` gạch chân của Admin; các thanh tab dạng hộp (như chi tiết khóa học) tự truyền `border border-border`. Tab đang chọn: nền `--card`, chữ `--foreground`, đổ bóng nhẹ trong thanh `bg-muted`. Tab chưa chọn: hover `--surface-hover` (không dịch trục Y để tab gạch chân giữ đúng đường cơ sở). Chỉ dùng cho nội dung cùng trang. Điều hướng giữa trang dùng thanh liên kết ([LearningCenterShell](frontend/components/learner/LearningCenterShell.tsx)).
+Giữ `@radix-ui/react-tabs`. `TabsList` cơ sở giữ `h-9 p-[3px]` không viền để không va chạm với `tabListClass` gạch chân của Admin; các thanh tab dạng hộp (như chi tiết khóa học) tự truyền `border border-border`. Tab đang chọn: nền `--card`, chữ `--foreground`, đổ bóng nhẹ trong thanh `bg-muted`. Tab chưa chọn: hover `--surface-hover` (không dịch trục Y để tab gạch chân giữ đúng đường cơ sở). Với thanh điều hướng chính và tab pill trong không gian Learner / Tổ chức (như `LearningCenterShell`, `OrganizationWorkspace`, `LessonContentTabs`), dùng primitive `PillTabsList` / `PillTabsTrigger` (`frontend/components/ui/pill-tabs.tsx`) dùng chung ngôn ngữ pill của `SegmentedControl` (`bg-accent text-accent-foreground ring-1 ring-inset ring-accent-foreground/65` khi chọn; `hover:bg-surface-hover hover:shadow-control-hover motion-safe:hover:not-active:-translate-y-px` khi chưa chọn). Chỉ dùng cho nội dung cùng trang. Điều hướng giữa trang dùng thanh liên kết ([LearningCenterShell](frontend/components/learner/LearningCenterShell.tsx)).
 
 ### 8.5 Thẻ, hàng và hai lớp tiện ích tương tác
 
-- `.interactive-card`: gắn lên thẻ **bấm được**. Hover: nhấc `-2px`, viền `color-mix(var(--ring) 60%, var(--border))`, một bóng gọn `--shadow-card-hover`. Khi bên trong có liên kết nhận focus bàn phím, viền chuyển `--ring`.
-- `.interactive-row`: gắn lên hàng có liên kết hoặc hành động. Hover: `--surface-hover`. Không nhấc.
+- `.interactive-card`: gắn lên thẻ **bấm được**. Hover: nhấc `-2px`, viền `color-mix(var(--ring) 60%, var(--border))`, một bóng gọn `--shadow-card-hover`. Thẻ mở tổ chức và thẻ đào tạo trong tổ chức cùng dùng quy tắc này, kể cả khi đã chọn khóa. Khi bên trong có liên kết nhận focus bàn phím, viền chuyển `--ring`.
+- `.interactive-row`: gắn lên hàng có liên kết hoặc hành động. Hover: `--surface-hover`. Không nhấc. Trong hàng v2 đang hover, `secondary` dùng nền `--card`. Khi trỏ trực tiếp vào nút `secondary`, `outline` hoặc `ghost`, dùng `--row-button-hover` để phân biệt với nền hàng.
 - Thẻ tĩnh (KPI, thẻ thông tin) không gắn lớp nào và không phản hồi hover.
 - Thẻ có trang trí xếp chồng (lộ trình) dùng `.group` ở bao ngoài. Lớp `.interactive-card` phản hồi khi bao ngoài `.group:hover`.
 
@@ -267,7 +268,7 @@ Giữ `@radix-ui/react-tabs`. `TabsList` cơ sở giữ `h-9 p-[3px]` không vi�
 | Bố cục | Lưới thẻ, dải bento | Một cột | Tab, bảng, cây đơn vị | Thanh phụ, bảng, ngăn kéo, hộp thoại |
 
 - **Admin:** tạm giữ bảng xanh dương `.admin-console-theme` đến trước Phase 4 để tránh xáo trộn khi chưa dọn literal màu; ở Phase 4 chuyển sang dùng chung nhận diện thương hiệu v2 với mật độ cao và bảng dữ liệu gọn (D-7).
-- **Trang đọc và thi:** không bê hiệu ứng nhấc thẻ của danh mục sang. Không thông báo màu đỏ ngoài cảnh báo thời gian và vi phạm.
+- **Trang đọc và thi:** giữ nguyên vị trí khối nội dung và thẻ câu hỏi. Hàng bài học mở được đổi nền. Đáp án và số câu đổi nền hoặc viền khi rê chuột, giữ dấu hiệu đã chọn, đánh dấu và đúng/sai. Giữ hover, focus-visible và nhấn của Button và SegmentedControl theo §8. Không đặt scale, translate hoặc transition cho mọi nút từ phần tử cha. Không thông báo màu đỏ ngoài cảnh báo thời gian và vi phạm.
 
 ## 10. Bộ lọc, thanh công cụ và điều hướng
 
@@ -327,9 +328,10 @@ Câu hỏi kiểm trước khi hoàn thành một màn hình:
 2. Dùng token và primitive có sẵn. Nếu thiếu, thêm token ở `globals.css` hoặc mở rộng primitive, ghi lý do trong PR.
 3. Không thêm CSS Module chứa selector `body:has(...)`, `[data-slot=...]` để ghi đè primitive.
 4. Không thêm chuỗi UI trong `.tsx`. Không thêm chú thích mã (quy tắc [AGENTS.md](AGENTS.md)).
-5. Kiểm tra trên trình duyệt ở Light và Dark, desktop và mobile, `vi`, `zh-TW`, `en`, hover, nhấn, focus bàn phím, giảm chuyển động. Ghi route đã kiểm.
-6. Chạy lint, `tsc --noEmit`, build theo AGENTS.md. Báo đúng lệnh, kết quả và phần chưa kiểm chứng.
-7. Cập nhật `docs/PROJECT_OVERVIEW.md` và file FL liên quan, sau đó cập nhật §2 của tài liệu này.
+5. Chạy [cổng kiểm tra tĩnh](docs/superpowers/plans/2026-12-12-design-system-foundation.md#static-audit-gate), [đối chiếu trực diện với `/courses` & `/dashboard`](docs/superpowers/plans/2026-12-12-design-system-foundation.md#reference-benchmark), và rà soát toàn bộ [FE Sync Checklist (§19)](#19-fe-sync-checklist-bắt-buộc-chuẩn-đối-chiếu-từ-dashboard--courses) trên toàn bộ tệp thuộc phạm vi phase.
+6. Kiểm tra trên trình duyệt ở Light và Dark, desktop và mobile, `vi`, `zh-TW`, `en`, hover, nhấn, focus bàn phím, giảm chuyển động. Ghi route đã kiểm.
+7. Chạy lint, `tsc --noEmit`, build theo AGENTS.md. Báo đúng lệnh, kết quả và phần chưa kiểm chứng.
+8. Cập nhật `docs/PROJECT_OVERVIEW.md` và file FL liên quan, sau đó cập nhật §2 của tài liệu này.
 
 ## 15. Kiểm thử và chấp nhận
 
@@ -382,3 +384,55 @@ Câu hỏi kiểm trước khi hoàn thành một màn hình:
 8. **Pagination:** `PaginationBar` tự thu gọn thành compact (`<` — trang hiện tại — `>`) ở `< sm` để tuyệt đối không tràn ở `360px`, giữ full bar từ `sm:` trở lên.
 9. **Scroll Behavior:** Không đặt `max-h` + `overflow-y-auto` cố định cho danh sách thẻ trên `< lg` (chỉ áp `lg:max-h-[...] lg:overflow-y-auto` để tránh scroll-trap khi vuốt dọc trên mobile).
 10. **Typography & Spacing:** Ô nhập `<input>` / `<textarea>` trên mobile giữ `text-base md:text-sm` (`16px`) tránh iOS/Safari tự zoom; cỡ chữ tối thiểu `text-[11px]`; tiêu đề trang mobile `text-xl sm:text-3xl` vừa mắt để nội dung trọng tâm lộ sớm trong màn hình đầu.
+
+## 19. FE Sync Checklist bắt buộc (Chuẩn đối chiếu từ `/dashboard` & `/courses`)
+
+Dùng [bảng chọn component và checklist theo trang](docs/FE_CHECKLIST.md) để ghi kết quả cho từng route. Hai trang mẫu là [Dashboard](frontend/components/learner/LearnerDashboardView.tsx) và [Danh mục](frontend/components/learner/RegistrationCenterView.tsx).
+
+Mọi màn hình mới hoặc nâng cấp (Phase 3–5) phải đạt đủ 7 nhóm sau trước khi đóng phase:
+
+### A. Hover, Nhấn & Chuyển động
+- **Thẻ bấm được (clickable card):** dùng `InteractiveCard` và `ActionArrow`. Hover đổi viền, hiện bóng `--shadow-card-hover`, nhấc 2px và dịch mũi tên 2px khi cho phép chuyển động. Không phóng ảnh bìa, không đổi màu tiêu đề.
+- **Thẻ tĩnh / thẻ chỉ có nút bấm bên trong:** cấm gắn `.interactive-card`, không có hiệu ứng hover thẻ.
+- **Hàng danh sách / hàng bảng có liên kết hoặc thao tác:** dùng `InteractiveRow` cho hàng nội dung hoặc `.interactive-row` trực tiếp trên `tr` → hover đổi nền `--surface-hover`, không nhấc. Hàng bị khóa (`locked`), đã hủy (`cancelled`) hoặc chỉ đọc không gắn `.interactive-row`.
+- **Nút bấm (`Button`):** dùng `Button` cho thao tác và `CardAction` cho liên kết chính phủ thẻ (`default` → `--primary-hover`, `outline`/`secondary`/`ghost` → `--surface-hover` hoặc `--row-button-hover` trong hàng v2, nhấn `motion-safe:active:scale-[0.97]`, `disabled` có `cursor-not-allowed` + tắt hover). Không tự viết `hover:bg-*` đè lên `Button`, không ghi đè `rounded-xl` hoặc ép `h-7` ngoài bảng mật độ cao Admin.
+- **Bộ lọc / Chuyển chế độ / Tab dạng pill:** ưu tiên `SegmentedControl` hoặc `PillTabsList`/`PillTabsTrigger`. Đủ 4 trạng thái: chọn (`bg-accent font-semibold text-accent-foreground ring-1 ring-inset ring-accent-foreground/65`), hover chưa chọn (`hover:bg-surface-hover hover:text-foreground hover:shadow-control-hover motion-safe:hover:not-active:-translate-y-px` + đệm `::after`), nhấn (`motion-safe:active:scale-[0.97]`), focus 2px `--ring`.
+- **Điều khiển nhỏ đặc thù (ô số câu, nút chọn đáp án, pill nhanh):** có `hover:bg-surface-hover hover:shadow-control-hover` + `motion-safe:active:scale-[0.97]` (hoặc `[0.99]` cho hàng đáp án rộng).
+- **Quy tắc motion cứng:** chỉ chuyển đúng thuộc tính cần thiết (0 `transition-all`), easing `cubic-bezier(0.16, 1, 0.3, 1)`, mọi `translate`/`scale` bọc `motion-safe:`. Chế độ Read/Exam giữ khối đọc và thẻ câu hỏi lớn đứng yên.
+
+### B. Màu sắc 90 / 8 / 2 & Hạn `CalendarClock`
+- 0 literal màu Tailwind và 0 mã hex ngoài ngoại lệ in chứng chỉ / canvas chữ ký.
+- `primary` tối đa 2% diện tích: 1 CTA chính mỗi vùng, `Progress`, link văn bản, vòng focus, huy hiệu "Lộ trình" trên bìa, số `%` mục đang xem. Cấm `text-primary` hoặc `bg-accent` cho icon metadata tĩnh (dùng `text-muted-foreground` / `bg-muted text-muted-foreground`).
+- **Hạn & Nghĩa vụ:** dùng `DeadlineChip` + `CalendarClock` (`size-3.5`) + đúng 3 tone: quá hạn (`bg-destructive-soft text-destructive`), sắp hạn / bài bị trả (`bg-warning-soft text-warning`), còn hạn / không hạn (`bg-muted text-muted-foreground`).
+- **Ảnh bìa (`CourseCover`):** dùng mặc định `bg-cover-placeholder text-cover-icon`; lớp phủ chữ trên ảnh dùng `bg-cover-overlay/* text-cover-foreground`.
+
+### C. Hình khối, Viền & Độ cao
+- Bo góc: `rounded-xl` cho thẻ/khung/hộp thoại/skeleton (0 `rounded-2xl`); `rounded-md`/`rounded-lg` cho nút/input/tab/ảnh thu nhỏ; `rounded-full` cho badge/số đếm/chip lọc.
+- Một lớp độ cao: thẻ nghỉ chỉ có `1px border` (0 `shadow-xs` trên thẻ tĩnh); chỉ `.interactive-card:hover` hiện `--shadow-card-hover`; menu/dialog/sheet dùng `shadow-md`/`shadow-lg`.
+- Cấm trang trí AI slop: 0 `border-l-*`, 0 `bg-gradient-to-*` trên thẻ dữ liệu, 0 `Sparkles` ngoài tính năng AI thật, 0 thẻ lồng thẻ (KPI đặt ngoài làm hàng thẻ phẳng, danh sách dùng `divide-y`).
+
+### D. Typography, Con số & Đa ngôn ngữ (`vi` / `zh-TW` / `en`)
+- Tiêu đề trang `text-xl sm:text-3xl font-semibold tracking-tight`; tiêu đề thẻ/mục `text-base`/`text-lg font-semibold` (0 `font-bold` trên `h1`–`h4`).
+- Nhãn trường, nhóm, KPI, điều hướng dùng `font-semibold text-foreground`; mô tả/gợi ý dùng `text-muted-foreground`.
+- Con số KPI lớn `text-xl sm:text-2xl font-bold tabular-nums`; mọi số liệu, phần trăm, đếm trang, đồng hồ dùng `tabular-nums`.
+- Cỡ chữ tối thiểu `text-[11px]` (0 `text-[10px]`). Không eyebrow IN HOA giãn chữ.
+- Tiêu đề dài dùng `line-clamp-2`/`truncate` + `title={...}`, không khóa chiều rộng cứng nút/tab.
+- 0 chuỗi UI hardcode trong `.tsx` (100% `useLocale()`, đủ `vi`/`zh-TW`/`en`); 0 comment/docstring trong mã nguồn.
+
+### E. Primitive & Công thức thành phần
+- `Badge`: 2 họ tách biệt — đếm/phân loại (`secondary`/`outline`, không `dot`); trạng thái (`success`/`warning`/`destructive`/`info`, có `dot` khi không kèm icon); số chưa đọc (`destructive`). Tối đa 2 badge mỗi hàng.
+- KPI Strip: hàng `KpiCard` phẳng độc lập (`grid-cols-2 gap-2.5 sm:grid-cols-4 sm:gap-3`), icon `bg-muted text-muted-foreground` (chỉ quá hạn > 0 dùng `bg-destructive-soft text-destructive`).
+- Thanh công cụ danh sách (chuẩn `/courses`): desktop `[Tìm kiếm] + [SegmentedControl chính] + [SegmentedControl phụ] | [SelectField] + [Lưới/Danh sách]`; mobile `< md` gom lọc phụ/sắp xếp/kiểu xem vào `Sheet side="bottom"` (`max-h-[85dvh]`, safe-area footer).
+- Phân trang dùng `PaginationBar`.
+
+### F. Bố cục, Responsive & Mobile UX (`320px` → `1440px`)
+- Khung trang `<main id="main-content" className="flex-1 bg-background">` + `.container-page`, nhịp `space-y-4 py-4 sm:space-y-6 sm:py-8`.
+- Lưới 2 cột desktop dùng 1 CSS Grid `items-start lg:grid-cols-[minmax(0,2fr)_minmax(20rem,1fr)] lg:gap-6`.
+- Cấm scroll-trap mobile: mọi `max-h-* overflow-y-auto` cho danh sách phải có tiền tố `lg:`.
+- Vùng chạm: tối thiểu `36px` desktop, `44×44px` trên `@media (pointer: coarse)` (`min-h-11`), `gap-2`. Input giữ `text-base md:text-sm`. Thanh đáy dùng `z-40` + `env(safe-area-inset-bottom)`.
+
+### G. Trạng thái dữ liệu, A11y & Kiểm chứng
+- Đủ 5 trạng thái: Skeleton (`LoadingRegion`), làm mới giữ dữ liệu cũ (`InlineLoading`), lỗi (`ErrorState` + thử lại), rỗng (`EmptyState` + CTA), rỗng do bộ lọc (nút xóa lọc).
+- Focus 1 lớp: `focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-ring focus-visible:outline-offset-2` (`-outline-offset-2` trong vùng `overflow-hidden`/`overflow-x-auto`). 0 `focus-visible:outline-none`.
+- Portal (`Dialog`, `Sheet`, `DropdownMenu`, `Select`, `Toast`) tự nhận token từ `body:has([data-brand="v2"])`.
+- Kiểm chứng cả tĩnh (0 vi phạm) và tương tác thật trên trình duyệt (nghỉ → hover → nhấn → rời → Tab focus → disabled/locked; Light/Dark; `vi`/`zh-TW`/`en`; `320/360/767/768/1024/1280/1440px`; `reduced-motion: no-preference` & `reduce`).

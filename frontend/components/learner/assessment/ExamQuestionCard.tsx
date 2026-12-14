@@ -72,19 +72,18 @@ export function ExamQuestionCard({
     <Card
       id={`exam-q-${question.id}`}
       className={cn(
-        "scroll-mt-24 rounded-2xl border transition-colors",
+        "scroll-mt-24 rounded-xl border shadow-none transition-colors",
         !isReview && flagged && "border-warning/50 bg-warning-soft/10",
         showCorrectBadge &&
           (reviewResult?.correct
             ? "border-success/40"
-            : "border-destructive/40"),
+            : "border-warning/40"),
       )}
     >
       <CardContent className="space-y-4 p-5 sm:p-6">
-        {/* Card Header: Question index, type, points, flag/status */}
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/60 pb-3">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="inline-flex items-center rounded-lg bg-accent px-2.5 py-1 text-xs font-bold text-primary tabular-nums">
+            <span className="inline-flex items-center rounded-lg bg-accent px-2.5 py-1 text-xs font-semibold text-primary tabular-nums">
               {ex.questionOf(questionNumber, totalQuestions)}
             </span>
             <Badge variant="outline" className="font-medium">
@@ -107,10 +106,10 @@ export function ExamQuestionCard({
                 disabled={disabled}
                 onClick={onToggleFlag}
                 className={cn(
-                  "h-8 gap-1.5 rounded-lg text-xs font-semibold transition-colors",
+                  "gap-1.5 rounded-lg text-xs font-semibold",
                   flagged
-                    ? "border-warning/60 bg-warning-soft text-warning hover:bg-warning-soft/80 hover:text-warning"
-                    : "text-muted-foreground hover:text-foreground",
+                    ? "border-warning/60 bg-warning-soft text-warning"
+                    : "text-muted-foreground",
                 )}
               >
                 <Flag
@@ -122,7 +121,7 @@ export function ExamQuestionCard({
             ) : null}
 
             {showCorrectBadge ? (
-              <Badge variant={reviewResult?.correct ? "success" : "destructive"}>
+              <Badge variant={reviewResult?.correct ? "success" : "warning"}>
                 {reviewResult?.correct ? (
                   <CheckCircle2 aria-hidden="true" className="mr-1 size-3.5" />
                 ) : (
@@ -138,9 +137,8 @@ export function ExamQuestionCard({
           </div>
         </div>
 
-        {/* Question Prompt */}
         <div className="space-y-1.5">
-          <h2 className="max-w-[72ch] whitespace-pre-line text-base font-semibold leading-relaxed text-foreground">
+          <h2 className="max-w-prose whitespace-pre-line text-base font-semibold leading-relaxed text-foreground">
             {question.prompt}
           </h2>
           {!isReview ? (
@@ -150,7 +148,6 @@ export function ExamQuestionCard({
           ) : null}
         </div>
 
-        {/* Answer Options */}
         <div
           className={cn(
             isBoolean ? "grid grid-cols-1 gap-2.5 sm:grid-cols-2" : "space-y-2.5",
@@ -186,15 +183,15 @@ export function ExamQuestionCard({
                 disabled={isReview || disabled}
                 onClick={() => onSelectOption?.(optIdx)}
                 className={cn(
-                  "group flex min-h-12 w-full items-center gap-3 rounded-xl border px-3.5 py-3 text-left text-sm transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                  "group flex min-h-12 w-full items-center gap-3 rounded-xl border px-3.5 py-3 text-left text-sm transition-[color,background-color,border-color,box-shadow,scale] duration-150 ease-[cubic-bezier(0.16,1,0.3,1)] enabled:hover:shadow-control-hover motion-safe:enabled:active:scale-[0.99] focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-ring focus-visible:outline-offset-2",
                   !isReview &&
                     (isSelected
-                      ? "border-primary bg-accent/70 font-medium text-foreground ring-1 ring-primary/35"
-                      : "border-border bg-card text-foreground hover:border-primary/45 hover:bg-muted/40"),
+                      ? "border-primary bg-accent/70 font-medium text-foreground ring-1 ring-primary/35 enabled:hover:bg-accent"
+                      : "border-border bg-card text-foreground enabled:hover:border-primary/60 enabled:hover:bg-surface-hover"),
                   isRevealedCorrect &&
                     "border-success bg-success-soft/45 font-medium text-foreground",
                   isWrongSelected &&
-                    "border-destructive bg-destructive-soft/45 text-foreground",
+                    "border-warning bg-warning-soft/45 text-foreground",
                   isNeutralReviewSelected &&
                     "border-primary/60 bg-accent/50 font-medium text-foreground",
                   isReview &&
@@ -204,7 +201,6 @@ export function ExamQuestionCard({
                     "border-border/75 bg-card/60 text-muted-foreground",
                 )}
               >
-                {/* Radio/Checkbox Marker + Letter */}
                 <span
                   className={cn(
                     "flex size-6 shrink-0 items-center justify-center border text-xs font-bold transition-colors tabular-nums",
@@ -212,11 +208,11 @@ export function ExamQuestionCard({
                     !isReview &&
                       (isSelected
                         ? "border-primary bg-primary text-primary-foreground"
-                        : "border-muted-foreground/35 bg-background text-muted-foreground group-hover:border-primary/60 group-hover:text-foreground"),
+                        : "border-muted-foreground/35 bg-background text-muted-foreground group-enabled:group-hover:border-primary/60 group-enabled:group-hover:text-foreground"),
                     isRevealedCorrect &&
                       "border-success bg-success text-success-foreground",
                     isWrongSelected &&
-                      "border-destructive bg-destructive text-destructive-foreground",
+                      "border-warning bg-warning text-warning-foreground",
                     isNeutralReviewSelected &&
                       "border-primary bg-primary text-primary-foreground",
                     isReview &&
@@ -240,25 +236,25 @@ export function ExamQuestionCard({
                   <span>{optionText}</span>
                 </span>
 
-                {/* Review Badges */}
                 {isReview && (isSelected || isRevealedCorrect) ? (
                   <span className="flex shrink-0 flex-wrap items-center gap-1">
                     {isSelected ? (
                       <Badge
+                        dot
                         variant={
                           isWrongSelected
-                            ? "destructive"
+                            ? "warning"
                             : isRevealedCorrect
                               ? "success"
                               : "secondary"
                         }
-                        className="text-[10px]"
+                        className="text-[11px]"
                       >
                         {ex.yourChoiceBadge}
                       </Badge>
                     ) : null}
                     {isRevealedCorrect && !isSelected ? (
-                      <Badge variant="success" className="text-[10px]">
+                      <Badge dot variant="success" className="text-[11px]">
                         {ex.correctChoiceBadge}
                       </Badge>
                     ) : null}
@@ -269,7 +265,6 @@ export function ExamQuestionCard({
           })}
         </div>
 
-        {/* Taking Footer: Clear selection */}
         {!isReview && hasSelection && onClearSelection ? (
           <div className="flex justify-end pt-1">
             <Button
@@ -278,7 +273,7 @@ export function ExamQuestionCard({
               size="sm"
               disabled={disabled}
               onClick={onClearSelection}
-              className="h-7 gap-1.5 text-xs text-muted-foreground hover:text-foreground"
+              className="gap-1.5 text-xs text-muted-foreground"
             >
               <Eraser aria-hidden="true" className="size-3.5" />
               {ex.clearSelection}
@@ -286,7 +281,6 @@ export function ExamQuestionCard({
           </div>
         ) : null}
 
-        {/* Review Explanation (only when revealAnswers is true) */}
         {isReview && revealAnswers && reviewResult?.explanation ? (
           <div className="flex items-start gap-2.5 rounded-xl border border-info/25 bg-info-soft/45 px-4 py-3 text-xs leading-relaxed text-foreground">
             <Lightbulb

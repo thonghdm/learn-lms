@@ -1,9 +1,9 @@
 "use client";
 
+import { ActionLink } from "@/components/ui/interactive";
 import { useState } from "react";
 import Link from "next/link";
 import {
-  ArrowRight,
   ChevronRight,
   BookOpen,
   CalendarClock,
@@ -63,14 +63,10 @@ export function LearnerAssessmentsCard({
               </Badge>
             ) : null}
           </CardTitle>
-          <Link
-            href="/dashboard/assessments"
-            className="inline-flex min-h-11 shrink-0 items-center gap-1 text-xs font-semibold text-primary hover:underline"
-          >
+          <ActionLink className="min-h-11" href="/dashboard/assessments">
             <span className="sm:hidden">{d.programs.viewAll}</span>
             <span className="hidden sm:inline">{d.assessments.goToPage}</span>
-            <ArrowRight aria-hidden="true" className="size-3.5" />
-          </Link>
+          </ActionLink>
         </div>
         {!compact ? (
           <p className="text-sm leading-6 text-muted-foreground">

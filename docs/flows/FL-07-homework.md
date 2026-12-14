@@ -88,3 +88,7 @@ Từ /dashboard/assessments chọn Bài tập. Trên mobile, chạm tên trạng
 ### Ca hồi quy đã chạy trên worktree
 
 - [x] **PASS** · B-023/B-024 · Jest homework.e2e-spec.ts kiểm legacy toggle, lịch sử và chứng chỉ sau khi bỏ gate.
+
+## Giao diện Phase 3
+
+Trong trang bài học, nhãn điều kiện dùng chữ đậm vừa, giữ nguyên cách viết của bản dịch. Kiểm tra bài bắt buộc đã nộp và bị trả lại. Đối chiếu trạng thái khóa chương sau với kết quả API.

@@ -202,9 +202,8 @@ export function NotificationsCenterView() {
   return (
     <LearningCenterShell unreadNotifications={counts.totalUnread}>
       <main aria-busy={loading} id="main-content" className="flex-1">
-        <div className="container-page space-y-6 py-4 sm:py-8">
-          {/* Header */}
-          <header className="flex flex-col gap-3 md:flex-row md:items-end sm:justify-between">
+        <div className="container-page space-y-4 py-4 sm:space-y-6 sm:py-8">
+          <header className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
             <div className="space-y-1">
               <h1 className="text-xl font-semibold tracking-tight text-foreground sm:text-3xl">
                 {n.title}
@@ -226,9 +225,29 @@ export function NotificationsCenterView() {
             ) : null}
           </header>
 
-          <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-col gap-2.5 md:flex-row md:flex-wrap md:items-center">
+            <div className="relative min-w-0 flex-1 md:w-64 md:flex-none">
+              <Search
+                aria-hidden="true"
+                className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
+              />
+              <Input
+                aria-label={n.searchPlaceholder}
+                value={query}
+                onChange={(e) => {
+                  setQuery(e.target.value);
+                  setPage(1);
+                }}
+                placeholder={n.searchPlaceholder}
+                className="h-9 bg-card pl-9 text-base md:text-sm [@media(pointer:coarse)]:min-h-11"
+              />
+            </div>
             <SegmentedControl<Filter>
-              ariaLabel={n.title} wrap size="sm" value={filter}
+              ariaLabel={n.title}
+              wrap
+              size="sm"
+              surface="card"
+              value={filter}
               options={[
                 { value: "ALL", label: n.all, count: counts.all },
                 { value: "UNREAD", label: n.unreadTab, count: counts.unread },
@@ -238,24 +257,8 @@ export function NotificationsCenterView() {
                 setPage(1);
               }}
             />
-            <div className="relative w-full sm:w-72">
-              <Search
-                aria-hidden="true"
-                className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
-              />
-              <Input
-                value={query}
-                onChange={(e) => {
-                  setQuery(e.target.value);
-                  setPage(1);
-                }}
-                placeholder={n.searchPlaceholder}
-                className="h-9 bg-card pl-9"
-              />
-            </div>
           </div>
 
-          {/* Notification List */}
           <InlineLoading active={isRefreshing} />
           {sessionStatus !== "authenticated" || (loading && !data) ? (
             <SectionLoading variant="list" />

@@ -1,5 +1,6 @@
 "use client";
 
+import { cn } from "@/lib/utils";
 import { useState } from "react";
 import { AlertCircle, CheckCircle2, Mail, RotateCcw } from "lucide-react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -44,6 +45,28 @@ export function SettingsPanel({
   const [enabled, setEnabled] = useState(organization.modules);
   const [mode, setMode] = useState(organization.mode);
   const { t } = useLocale();
+  const sp = t.organizationWorkspaceDetail.settingsPanel;
+  const moduleLabels: Record<string, string> = {
+    teams: sp.modTeams,
+    assessments: sp.modAssessments,
+    certifications: sp.modCertifications,
+    reminders: sp.modReminders,
+    reports: sp.modReports,
+  };
+  const localizedModes = learningModes.map((item) => ({
+    value: item.value,
+    label: item.value === "professional" ? sp.modeProfessional : sp.modeAcademic,
+    description:
+      item.value === "professional" ? sp.modeProfessionalDesc : sp.modeAcademicDesc,
+  }));
+  const deliveryLabels: Record<string, string> = {
+    sent: sp.deliverySent,
+    pending: sp.deliveryPending,
+    sending: sp.deliverySending,
+    failed: sp.deliveryFailed,
+    cancelled: sp.deliveryCancelled,
+    disabled: sp.deliveryDisabled,
+  };
   const saving = useSafeMutation(async (data: FormData) =>
     act(
       "",
@@ -75,11 +98,11 @@ export function SettingsPanel({
         }}
       >
         <h2 id="settings-heading" className="text-lg font-semibold">
-          Workspace settings
+          {sp.workspaceSettings}
         </h2>
         <div className="grid gap-4 sm:grid-cols-2">
           <label className={fieldLabel}>
-            Name
+            {sp.orgName}
             <input
               disabled={saving.pending}
               className={control}
@@ -89,7 +112,7 @@ export function SettingsPanel({
             />
           </label>
           <label className={fieldLabel}>
-            Timezone
+            {sp.timezone}
             <input
               disabled={saving.pending}
               className={control}
@@ -101,7 +124,7 @@ export function SettingsPanel({
         </div>
         <SelectField
           disabled={saving.pending}
-          label="Learning mode"
+          label={sp.learningMode}
           className="sm:max-w-xs"
           value={mode}
           aria-describedby="mode-hint"
@@ -111,23 +134,21 @@ export function SettingsPanel({
               next === "professional" ? [...modules] : ["certifications"],
             );
           }}
-          options={learningModes}
+          options={localizedModes}
         />
         <p id="mode-hint" className="-mt-2 text-sm text-muted-foreground">
-          Changing the mode resets modules to that mode&apos;s defaults.
+          {sp.modeHint}
         </p>
         <fieldset className="space-y-3" aria-describedby="modules-hint">
-          <legend className="font-semibold">Modules</legend>
+          <legend className="font-semibold">{sp.modulesHeading}</legend>
           <p id="modules-hint" className="text-sm text-muted-foreground">
-            Courses and the AI coach are always available. Reports require Teams
-            &amp; training. Complete or cancel dependent training before
-            disabling a module.
+            {sp.modulesHint}
           </p>
           <div className="grid gap-2 sm:grid-cols-2">
             {modules.map((module) => (
               <label
                 key={module}
-                className="flex cursor-pointer items-center gap-3 rounded-lg border p-3 text-sm transition-colors hover:bg-muted/50 has-[:checked]:border-primary/60 has-[:checked]:bg-accent/60"
+                className="flex cursor-pointer items-center gap-3 rounded-lg border p-3 text-sm transition-[color,background-color,border-color,box-shadow,scale] duration-150 ease-[cubic-bezier(0.16,1,0.3,1)] hover:bg-surface-hover hover:shadow-control-hover motion-safe:active:scale-[0.99] has-[:checked]:border-primary/60 has-[:checked]:bg-accent/60"
               >
                 <input
                   disabled={saving.pending}
@@ -142,7 +163,7 @@ export function SettingsPanel({
                     )
                   }
                 />
-                {moduleNames[module]}
+                {moduleLabels[module] ?? moduleNames[module]}
               </label>
             ))}
           </div>
@@ -151,29 +172,26 @@ export function SettingsPanel({
           loading={saving.pending}
           loadingText={t.common.loading.saving}
         >
-          Save settings
+          {sp.saveSettings}
         </ButtonLoading>
       </form>
 
       <section className={panel} aria-labelledby="email-heading">
         <h2 id="email-heading" className="text-lg font-semibold">
-          Email delivery
+          {sp.emailDelivery}
         </h2>
         {organization.email?.configured ? (
           <Alert variant="success">
             <CheckCircle2 aria-hidden="true" />
             <AlertDescription>
-              Email delivery is enabled. Failed messages are retried
-              automatically.
+              {sp.emailEnabledDesc}
             </AlertDescription>
           </Alert>
         ) : (
           <Alert variant="warning">
             <AlertCircle aria-hidden="true" />
             <AlertDescription>
-              Email delivery isn&apos;t configured. In-app reminders and
-              shareable invitation links still work. Configure SMTP on the
-              server to enable email.
+              {sp.emailNotConfiguredDesc}
             </AlertDescription>
           </Alert>
         )}
@@ -182,35 +200,41 @@ export function SettingsPanel({
           <EmptyState
             size="sm"
             icon={Mail}
-            title="No email messages yet"
-            description="Invitations and reminders sent by email will be listed here with their delivery status."
+            title={sp.noEmailsYet}
+            description={sp.noEmailsDesc}
           />
         ) : (
           <div className="-mx-5 overflow-x-auto sm:-mx-6">
             <table className="w-full text-left text-sm">
-              <caption className="sr-only">Email delivery log</caption>
+              <caption className="sr-only">{sp.emailLogCaption}</caption>
               <thead className="border-y bg-muted/40 text-muted-foreground">
                 <tr>
                   <th
                     scope="col"
-                    className="px-4 py-2.5 pl-5 font-medium sm:pl-6"
+                    className="px-4 py-2.5 pl-5 font-semibold sm:pl-6"
                   >
-                    Recipient / message
+                    {sp.colRecipient}
                   </th>
-                  <th scope="col" className="px-4 py-2.5 font-medium">
-                    Status
+                  <th scope="col" className="px-4 py-2.5 font-semibold">
+                    {t.organizationWorkspaceDetail.status}
                   </th>
                   <th
                     scope="col"
-                    className="px-4 py-2.5 pr-5 text-right font-medium sm:pr-6"
+                    className="px-4 py-2.5 pr-5 text-right font-semibold sm:pr-6"
                   >
-                    Attempts
+                    {sp.colAttempts}
                   </th>
                 </tr>
               </thead>
               <tbody className="divide-y">
                 {deliveries.map((delivery) => (
-                  <tr key={delivery.id} className="align-top">
+                  <tr
+                    key={delivery.id}
+                    className={cn(
+                      "align-top",
+                      delivery.emailStatus === "failed" && "interactive-row",
+                    )}
+                  >
                     <td className="px-4 py-3 pl-5 sm:pl-6">
                       <p className="font-medium">{delivery.recipient}</p>
                       <p className="text-muted-foreground">
@@ -225,12 +249,13 @@ export function SettingsPanel({
                     <td className="px-4 py-3">
                       <div className="flex flex-wrap items-center gap-2">
                         <Badge
+                          dot
                           variant={
                             deliveryVariant[delivery.emailStatus] ?? "secondary"
                           }
                           className="capitalize"
                         >
-                          {delivery.emailStatus}
+                          {deliveryLabels[delivery.emailStatus] ?? delivery.emailStatus}
                         </Badge>
                         {delivery.emailStatus === "failed" && (
                           <ButtonLoading

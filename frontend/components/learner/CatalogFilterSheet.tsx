@@ -93,10 +93,10 @@ export function CatalogFilterSheet<
                       aria-pressed={active}
                       onClick={() => onEnrollmentChange(option.value)}
                       className={cn(
-                        "inline-flex min-h-11 items-center justify-center rounded-lg border px-3.5 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-ring focus-visible:outline-offset-2",
+                        "inline-flex min-h-11 items-center justify-center rounded-lg border px-3.5 text-sm font-medium transition-[color,background-color,border-color,box-shadow,scale] duration-150 ease-[cubic-bezier(0.16,1,0.3,1)] motion-safe:active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-ring focus-visible:outline-offset-2",
                         active
                           ? "border-accent-foreground/65 bg-accent font-semibold text-accent-foreground"
-                          : "border-border bg-card text-muted-foreground hover:bg-surface-hover hover:text-foreground",
+                          : "border-border bg-card text-muted-foreground hover:bg-surface-hover hover:text-foreground hover:shadow-control-hover",
                       )}
                     >
                       {option.label}
@@ -141,10 +141,10 @@ export function CatalogFilterSheet<
                     aria-pressed={active}
                     onClick={() => onViewModeChange(value)}
                     className={cn(
-                      "inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border px-3 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-ring focus-visible:outline-offset-2",
+                      "inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border px-3 text-sm font-medium transition-[color,background-color,border-color,box-shadow,scale] duration-150 ease-[cubic-bezier(0.16,1,0.3,1)] motion-safe:active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-ring focus-visible:outline-offset-2",
                       active
                         ? "border-accent-foreground/65 bg-accent font-semibold text-accent-foreground"
-                        : "border-border bg-card text-muted-foreground hover:bg-surface-hover hover:text-foreground",
+                        : "border-border bg-card text-muted-foreground hover:bg-surface-hover hover:text-foreground hover:shadow-control-hover",
                     )}
                   >
                     <Icon aria-hidden="true" className="size-4 shrink-0" />

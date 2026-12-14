@@ -1,5 +1,6 @@
 'use client';
 
+import { CardFooterAction, InteractiveCard } from '@/components/ui/interactive';
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -103,73 +104,89 @@ export function MyCoursesView() {
   return (
     <LearningCenterShell unreadNotifications={0}>
       <main aria-busy={loading} id='main-content' className='flex-1'>
-        <div className='container-page space-y-5 py-4 sm:py-8'>
+        <div className='container-page space-y-4 py-4 sm:space-y-6 sm:py-8'>
           <header className='space-y-1'>
             <h1 className='text-xl font-semibold tracking-tight text-foreground sm:text-3xl'>{d.nav.courses}</h1>
             <p className='text-sm text-muted-foreground'>{d.courseHistory.description}</p>
           </header>
 
-          <div className='flex flex-wrap items-center justify-between gap-2'>
-            <SegmentedControl<Kind>
-              ariaLabel={c.filterByType}
-              wrap size='sm'
-              value={kind}
-              options={[
-                { value: 'program', label: c.programsTab, count: counts.programsTotal },
-                { value: 'course', label: c.coursesTab, count: counts.coursesTotal },
-              ]}
-              onValueChange={(value) => {
-                setKind(value);
-                apply('ALL', viewMode);
-              }}
-            />
-            <div className='flex w-full items-center gap-2 md:w-auto'>
-              <div className='relative w-full sm:w-64'>
-                <Search aria-hidden='true' className='pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground' />
-                <Input
-                  value={query}
-                  onChange={(e) => {
-                    setQuery(e.target.value);
-                    setPage(1);
-                  }}
-                  aria-label={d.courseHistory.searchPlaceholder}
-                  placeholder={d.courseHistory.searchPlaceholder}
-                  className='h-9 bg-card pl-9'
-                />
+          <div className='flex flex-col gap-2.5 sm:gap-3 xl:flex-row xl:items-center xl:justify-between'>
+            <div className='flex flex-col gap-2.5 md:flex-row md:flex-wrap md:items-center'>
+              <div className='flex items-center gap-2'>
+                <div className='relative min-w-0 flex-1 md:w-64 md:flex-none'>
+                  <Search aria-hidden='true' className='pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground' />
+                  <Input
+                    value={query}
+                    onChange={(e) => {
+                      setQuery(e.target.value);
+                      setPage(1);
+                    }}
+                    aria-label={d.courseHistory.searchPlaceholder}
+                    placeholder={d.courseHistory.searchPlaceholder}
+                    className='h-9 bg-card pl-9 text-base md:text-sm [@media(pointer:coarse)]:min-h-11'
+                  />
+                </div>
+                <Sheet open={open} onOpenChange={(next) => {
+                  setDraftFilter(filter);
+                  setDraftMode(viewMode);
+                  setOpen(next);
+                }}>
+                  <SheetTrigger asChild>
+                    <Button variant='outline' className='shrink-0 bg-card md:hidden'>
+                      <SlidersHorizontal />{c.filtersButton}
+                      {filterCount > 0 && <Badge variant='secondary'>{filterCount}</Badge>}
+                    </Button>
+                  </SheetTrigger>
+                  <SheetContent side='bottom' closeLabel={t.common.admin.close}>
+                    <SheetHeader><SheetTitle>{c.filtersButton}</SheetTitle></SheetHeader>
+                    <div className='min-h-0 space-y-3 overflow-y-auto p-4'>
+                      <SegmentedControl wrap size='sm' ariaLabel={d.nav.courses} options={tabs} value={draftFilter} onValueChange={setDraftFilter} />
+                      <p className='text-sm font-semibold text-foreground'>{c.viewMode}</p>
+                      <SegmentedControl ariaLabel={c.viewMode} options={modes} value={draftMode === 'auto' ? 'list' : draftMode} onValueChange={setDraftMode} />
+                    </div>
+                    <SheetFooter className='shrink-0 px-4'>
+                      <Button variant='outline' onClick={() => apply('ALL', 'auto')}>{c.resetFilters}</Button>
+                      <Button onClick={() => apply(draftFilter, draftMode)}>{c.applyFilters(tabs.find(tab => tab.value === draftFilter)?.count ?? 0)}</Button>
+                    </SheetFooter>
+                  </SheetContent>
+                </Sheet>
               </div>
+              <SegmentedControl<Kind>
+                ariaLabel={c.filterByType}
+                wrap
+                size='sm'
+                surface='muted'
+                value={kind}
+                options={[
+                  { value: 'program', label: c.programsTab, count: counts.programsTotal },
+                  { value: 'course', label: c.coursesTab, count: counts.coursesTotal },
+                ]}
+                onValueChange={(value) => {
+                  setKind(value);
+                  apply('ALL', viewMode);
+                }}
+              />
               <SegmentedControl
+                wrap
+                size='sm'
+                surface='card'
                 className='hidden md:inline-flex'
-                ariaLabel={c.viewMode} size='sm' options={modes}
+                ariaLabel={d.nav.courses}
+                options={tabs}
+                value={filter}
+                onValueChange={(value) => apply(value, viewMode)}
+              />
+            </div>
+            <div className='hidden items-center justify-end gap-2 md:flex'>
+              <SegmentedControl
+                ariaLabel={c.viewMode}
+                size='sm'
+                surface='card'
+                options={modes}
                 value={viewMode === 'auto' ? 'grid' : viewMode}
                 onValueChange={setViewMode}
               />
-              <Sheet open={open} onOpenChange={(next) => {
-                setDraftFilter(filter);
-                setDraftMode(viewMode);
-                setOpen(next);
-              }}>
-                <SheetTrigger asChild>
-                  <Button variant='outline' className='md:hidden'>
-                    <SlidersHorizontal />{c.filtersButton}
-                    {filterCount > 0 && <Badge variant='secondary'>{filterCount}</Badge>}
-                  </Button>
-                </SheetTrigger>
-                <SheetContent side='bottom' closeLabel={t.common.admin.close}>
-                  <SheetHeader><SheetTitle>{c.filtersButton}</SheetTitle></SheetHeader>
-                  <div className='min-h-0 space-y-3 overflow-y-auto p-4'>
-                    <SegmentedControl wrap size='sm' ariaLabel={d.nav.courses} options={tabs} value={draftFilter} onValueChange={setDraftFilter} />
-                    <p className='text-sm font-semibold text-foreground'>{c.viewMode}</p>
-                    <SegmentedControl ariaLabel={c.viewMode} options={modes} value={draftMode === 'auto' ? 'list' : draftMode} onValueChange={setDraftMode} />
-                  </div>
-                  <SheetFooter className='shrink-0 px-4'>
-                    <Button variant='outline' onClick={() => apply('ALL', 'auto')}>{c.resetFilters}</Button>
-                    <Button onClick={() => apply(draftFilter, draftMode)}>{c.applyFilters(tabs.find(tab => tab.value === draftFilter)?.count ?? 0)}</Button>
-                  </SheetFooter>
-                </SheetContent>
-              </Sheet>
             </div>
-            <SegmentedControl wrap size='sm' className='hidden md:inline-flex' ariaLabel={d.nav.courses}
-              options={tabs} value={filter} onValueChange={(value) => apply(value, viewMode)} />
             {filterCount > 0 && (
               <div className='flex flex-wrap gap-2 md:hidden'>
                 {filter !== 'ALL' && <Button variant='outline' onClick={() => apply('ALL', viewMode)}>{tabs.find(tab => tab.value === filter)?.label}<X /></Button>}
@@ -263,7 +280,7 @@ function ProgramGridCard({ program }: { program: LearnerMyProgramItem }) {
         aria-hidden='true'
         className='pointer-events-none absolute top-1.25 right-1.25 bottom-1.25 left-1.25 rounded-xl border border-border/90 bg-card/85'
       />
-      <article className='interactive-card relative z-10 flex h-full flex-col overflow-hidden rounded-xl border bg-card'>
+      <InteractiveCard className='z-10 flex h-full flex-col overflow-hidden'>
         <Link href={href} className='relative block focus-visible:-outline-offset-2 overflow-hidden bg-muted'>
           <CourseCover
             src={program.imageUrl}
@@ -308,14 +325,9 @@ function ProgramGridCard({ program }: { program: LearnerMyProgramItem }) {
               <Progress value={program.progress} aria-label={`${program.title} ${d.common.progressLabel(program.progress)}`} className='h-1.5' />
             </div>
           </div>
-          <div className='flex items-center justify-between border-t pt-3'>
-            <Link href={href} className='inline-flex min-h-11 items-center gap-1.5 text-xs font-semibold text-primary hover:text-primary/80'>
-              <span>{c.viewProgram}</span>
-              <ArrowRight aria-hidden='true' className='size-3.5 transition-transform motion-safe:group-hover:translate-x-0.5' />
-            </Link>
-          </div>
+          <CardFooterAction href={href} label={c.viewProgram} />
         </div>
-      </article>
+      </InteractiveCard>
     </div>
   );
 }
@@ -363,7 +375,7 @@ function CourseGridCard({ course }: { course: LearnerMyCourseItem }) {
       : d.common.statusNotStarted;
 
   return (
-    <article className='interactive-card group flex flex-col overflow-hidden rounded-xl border bg-card'>
+    <InteractiveCard className='flex flex-col overflow-hidden'>
       <Link href={href} className='relative block focus-visible:-outline-offset-2 overflow-hidden bg-muted'>
         <CourseCover
           src={course.imageUrl}
@@ -398,17 +410,10 @@ function CourseGridCard({ course }: { course: LearnerMyCourseItem }) {
           </div>
         </div>
 
-        <div className='flex items-center justify-between gap-2 border-t pt-3'>
-          <Link
-            href={href}
-            className='inline-flex min-h-11 items-center gap-1.5 text-xs font-semibold text-primary transition-colors hover:text-primary/80'
-          >
-            {completed ? <RotateCcw aria-hidden='true' className='size-3.5' /> : <Play aria-hidden='true' className='size-3.5' />}
-            <span>
-              {completed ? d.courseHistory.review : course.progress > 0 ? d.courseHistory.continue : d.courseHistory.start}
-            </span>
-            <ArrowRight aria-hidden='true' className='size-3.5 transition-transform motion-safe:group-hover:translate-x-0.5' />
-          </Link>
+        <CardFooterAction
+          href={href}
+          label={completed ? d.courseHistory.review : course.progress > 0 ? d.courseHistory.continue : d.courseHistory.start}
+        >
           {completed ? (
             <Button asChild size='sm' variant='ghost' className='h-7 gap-1 px-2 text-xs text-success hover:bg-success-soft hover:text-success'>
               <Link href={`/courses/${course.courseId}/certificate`}>
@@ -417,9 +422,9 @@ function CourseGridCard({ course }: { course: LearnerMyCourseItem }) {
               </Link>
             </Button>
           ) : null}
-        </div>
+        </CardFooterAction>
       </div>
-    </article>
+    </InteractiveCard>
   );
 }
 

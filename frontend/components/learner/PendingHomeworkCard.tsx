@@ -1,8 +1,8 @@
 "use client";
 
+import { ActionLink } from "@/components/ui/interactive";
 import Link from "next/link";
 import {
-  ArrowRight,
   ArrowUpRight,
   BookOpen,
   CalendarClock,
@@ -43,13 +43,9 @@ export function PendingHomeworkCard({
               {dashboard.pendingHomework.length}
             </Badge>
           </CardTitle>
-          <Link
-            href="/dashboard/assessments?tab=homework"
-            className="inline-flex shrink-0 items-center gap-1 text-xs font-semibold text-primary hover:underline"
-          >
+          <ActionLink href="/dashboard/assessments?tab=homework">
             {d.assessments.goToPage}
-            <ArrowRight aria-hidden="true" className="size-3.5" />
-          </Link>
+          </ActionLink>
         </div>
       </CardHeader>
 

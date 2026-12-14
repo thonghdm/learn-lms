@@ -81,3 +81,7 @@ Trang /dashboard/certificates dùng bộ chọn nguồn gạch chân, cho phép 
 ### Ca hồi quy đã chạy trên worktree
 
 - [x] **PASS** · B-024 · Jest homework.e2e-spec.ts và course-gates-completion.verify.cjs, giữ ca hoàn thành khóa khi certificationEnabled=false.
+
+## Giao diện Phase 3
+
+Thanh thao tác chứng chỉ dùng token theo giao diện. Rê chuột vào nút tải PNG và nút in của tổ chức. Cả hai đổi nền tại chỗ rồi trở về màu ban đầu khi rời chuột, kể cả khi giảm chuyển động. Bảng màu bản vẽ chứng chỉ khóa học được giữ nguyên. Khi tải chứng chỉ tổ chức ở chiều rộng 320px, khung chờ trước đây có thể rộng 440px. Kiểm tra khung chờ vừa màn hình, tải PNG khóa học và in chứng chỉ tổ chức ở cả hai chế độ sáng tối.
