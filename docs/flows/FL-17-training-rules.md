@@ -64,3 +64,7 @@ Bảng phân công và yêu cầu ghi danh giữ dữ liệu trong lúc tải l�
 - [x] **PASS** · B-025/B-028 · Jest admin-phase3.e2e-spec.ts kiểm GROUP, enrollment và giữ progress khi giao lại.
 
 - [x] **PASS** · B-005 · Jest admin-courses.e2e-spec.ts kiểm tài khoản chỉ có quyền duyệt bị từ chối phân công, còn tài khoản có quyền phân công cấp được khóa qua gói.
+
+### Đối chiếu đăng ký và duyệt
+
+Quy tắc AUTO_ENROLL đang áp dụng trực tiếp hoặc qua chương trình chặn tự hủy dù không có hạn. Kiểm tra giao theo cá nhân, vai trò và đơn vị cha. Xem [FL-03](FL-03-enrollment.md).

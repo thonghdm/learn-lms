@@ -121,3 +121,23 @@ Mở /dashboard/courses ở dạng lưới. Kiểm tra Bắt đầu, Tiếp tụ
 ### Hồi quy màu nút trong hàng
 
 Mở /dashboard/courses, chọn danh sách và rê chuột từ tên khóa chưa bắt đầu sang nút Bắt đầu. Khi chỉ trỏ vào hàng, nút dùng nền thẻ. Trước đây nút và hàng cùng dùng màu hover nên khó thấy ranh giới. Kiểm tra ở cả giao diện sáng và tối. Khi trỏ vào nút, nền nút phải khác nền hàng. Khi rời hàng, màu trở về ban đầu. Xem [checklist FE](../FE_CHECKLIST.md).
+
+### Đối chiếu đăng ký và duyệt
+
+Hồ sơ loại CANCELLED và giữ khóa nội bộ đã xuất bản còn ACTIVE. Kiểm tra nghĩa vụ AUTO_ENROLL theo các đơn vị tổ tiên giống luồng hủy. Xem [FL-03](FL-03-enrollment.md).
+
+## Đợt kiểm toán và khắc phục FL-05 (14/12/2026)
+
+Xem chi tiết tại [Báo cáo kiểm toán FL-05](../FL-05-AUDIT-AND-IMPLEMENTATION-PLAN.md).
+
+- **Điều kiện tái hiện trước khi sửa:**
+  - Đổi tài khoản trên `/dashboard` hoặc `/profile` vẫn giữ dữ liệu tài khoản cũ hoặc tùy chọn thông báo trong `localStorage` của tài khoản trước; `ProfilePersonality` không reset state theo `profile.id`.
+  - `GET /learner/dashboard` chưa áp dụng `visibleLearningCourse(userId)` cho khóa nội bộ, đọc toàn bộ rule `AUTO_ENROLL` / `AssessmentAssignment` trước khi lọc audience, trả `nextLessonId` cho khóa bắt buộc chưa ghi danh, liệt kê bài tập `RETURNED` đã quá `resubmitDueAt`, chưa cộng `AssessmentAttemptGrant`/`AssessmentTimer` hết hạn, và chưa trả `hasCertificate` thật.
+  - `GET /enrollments/my-courses` và `TodayFocus` từng dựa vào `progress >= 100` / `0 < progress < 100` thay vì `computeCourseProgress` (khóa 100% bài học nhưng chưa xong bài tập/kiểm tra bắt buộc bị tính nhầm là hoàn thành).
+  - `PUT /users/profile` cho phép tên toàn khoảng trắng; desktop `/profile` tự động gọi `/enrollments/my-courses` ngay khi mở tab Tài khoản.
+- **Hành vi đúng sau khi sửa:**
+  - `useLearnerDashboard`, `useNotificationRealtime` (`lets-learn:notification-prefs:${userId}`), `/profile` (`[userId]`, `key={profile.id}`, hủy `PUT /users/profile` khi đổi user) cô lập dữ liệu và hủy request cũ khi đổi tài khoản hoặc đăng xuất, đồng thời giữ state khi làm mới token cùng tài khoản.
+  - `GET /learner/dashboard` và `GET /enrollments/my-courses` dùng chung `visibleLearningCourse(userId)` và `computeCourseProgress`; `/profile` kiểm tra `completed === true` (không fallback `progress >= 100`); `courseHistory` chỉ hiện nút chứng chỉ khi `hasCertificate === true`; `useLearnerDashboard` tách `programsResource` với `preserveDataOnError: true`, ẩn đếm `0` gây hiểu nhầm và hiển thị lỗi/thử lại cục bộ ở tab Lộ trình khi `/learner/my-courses` thất bại.
+  - **Trạng thái FL-05:** **COMPLETED — READY FOR MERGE** (sau `fix/fl-04-programs-my-courses` `75421d3`).
+  - `PUT /users/profile` và form hồ sơ chặn tên toàn khoảng trắng (400 / giữ bản nháp); desktop `/profile` chỉ tải `/enrollments/my-courses` khi mở tab Tổng quan hoặc Khóa học.
+- **Ca kiểm tra hồi quy:** `backend/test/dashboard-profile-fl05.e2e-spec.ts` (5/5 ca PostgreSQL riêng), `admin-courses.e2e-spec.ts` (2/2 ca B-007/B-012), và `frontend/tests/fl05-dashboard-profile.spec.ts` (7/7 ca Playwright mock) + `dashboard-layout.spec.ts` (19/19 ca).

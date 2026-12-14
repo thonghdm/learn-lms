@@ -117,7 +117,7 @@ export function computeProgramProgress(
 
   const electiveTotal = electiveCourses.length;
   const electiveRequired = Math.min(
-    Math.max(0, Math.floor(electiveCreditsRequired || 0)),
+    Math.max(requiredTotal === 0 ? 1 : 0, Math.floor(electiveCreditsRequired || 0)),
     electiveTotal,
   );
   const electiveCompleted = electiveCourses.filter((c) => c.completed).length;
@@ -126,13 +126,9 @@ export function computeProgramProgress(
   const targetTotal = requiredTotal + electiveRequired;
   const targetCompleted = requiredCompleted + electiveCounted;
 
-  const allCompletedCount = courses.filter((c) => c.completed).length;
-  const progress =
-    targetTotal > 0
-      ? Math.round((targetCompleted / targetTotal) * 100)
-      : courses.length > 0
-        ? Math.round((allCompletedCount / courses.length) * 100)
-        : 0;
+  const progress = targetTotal > 0
+    ? Math.round((targetCompleted / targetTotal) * 100)
+    : 0;
 
   const completed =
     courses.length > 0 &&

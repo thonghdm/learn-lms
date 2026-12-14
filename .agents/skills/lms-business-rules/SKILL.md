@@ -3,6 +3,11 @@ name: lms-business-rules
 description: Dùng khi sửa hoặc rà soát đăng ký và phân công chương trình, logic khóa chương, hoàn thành khóa, cấp chứng chỉ, bài tập, bài kiểm tra, cấp thêm lượt thi, báo cáo Trung tâm nhóm hoặc điểm danh. Chứa các quyết định nghiệp vụ đã chốt; code làm khác là bug.
 ---
 # Quyết định đã chốt
+- FL-04 tính tiến độ lộ trình bằng số khóa bắt buộc đã xong cộng số khóa tự chọn đã xong trong hạn mức. Nếu chỉ có khóa tự chọn và chỉ tiêu 0, cần hoàn thành ít nhất một khóa. Lộ trình rỗng luôn 0% và chưa hoàn thành.
+- My Courses chỉ liệt kê lộ trình PUBLISHED. Khi chưa có khóa ACTIVE hiển thị được, cần yêu cầu PENDING của chính học viên cho lộ trình, phân công lộ trình áp dụng cho học viên, hoặc yêu cầu lộ trình đã APPROVED của học viên kèm khóa hiển thị được đang chờ duyệt riêng hoặc chỉ phân công. PENDING cấp khóa đơn lẻ không chứng minh tham gia lộ trình. Chỉ enrollment ACTIVE được tính vào tiến độ. Khách xem được chi tiết lộ trình PUBLISHED kể cả ASSIGNED_ONLY, vẫn ẩn khóa nội bộ. Giao gói AUTO_ENROLL có thể ghi danh trước khóa DRAFT, chỉ cho học khi PUBLISHED.
+- FL-03 dùng cờ Role.isSystemAdmin cho phạm vi toàn cục. Người duyệt theo đơn vị cần quyền course_assignment tương ứng và cây OrgUnit đang quản lý. Lọc cùng phạm vi khi liệt kê, đếm, duyệt và từ chối. Không suy quyền từ tên vai trò.
+- Chỉ hủy mềm ACTIVE sang CANCELLED khi khóa chưa hoàn thành và không có phân công AUTO_ENROLL bắt buộc áp dụng. Giữ tiến độ, lượt thi, chứng chỉ và các quyền độc lập. Đăng ký lại dùng chính sách hiện hành và tái kích hoạt cùng hàng. Chưa hỗ trợ rút PENDING.
+- Khóa nội bộ PUBLISHED cho phép học khi có ACTIVE và membership học thuật hợp lệ, kể cả khi không còn liên kết phân công. Không mở tự đăng ký khóa ẩn. Từ chối đăng ký và duyệt chương trình không có khóa hợp lệ, không coi 0/0 là đã ghi danh hay hoàn thành.
 - Tự đăng ký chương trình và duyệt yêu cầu chương trình áp chính sách từng khóa đã xuất bản. `PUBLIC` cấp quyền tự đăng ký, `APPROVAL_REQUIRED` cần duyệt yêu cầu riêng cấp khóa, `ASSIGNED_ONLY` cần được phân công. Phân công chủ động theo gói cần quyền `course_assignment:create` trên phạm vi khóa thành viên. Giữ enrollment và tiến độ hiện có.
 - Qua chương: bài tập bắt buộc phải ở SUBMITTED hoặc APPROVED; RETURNED, FAILED
   hoặc chưa nộp thì bị chặn.

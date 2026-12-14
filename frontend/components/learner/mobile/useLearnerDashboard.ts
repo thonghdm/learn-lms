@@ -9,10 +9,12 @@ import { useAsyncResource } from "@/hooks/useAsyncResource";
 export function useLearnerDashboard() {
   const router = useRouter();
   const { data: session, status: sessionStatus } = useSession();
+  const userId = session?.user?.id ?? null;
+  const accessToken = session?.accessToken ?? null;
   const { data, loading, error, reload } = useAsyncResource(
     fetchLearnerDashboard,
-    [],
-    { enabled: sessionStatus === "authenticated" },
+    [userId],
+    { enabled: sessionStatus === "authenticated" && Boolean(accessToken) },
   );
 
   useEffect(() => {

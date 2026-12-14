@@ -1,3 +1,6 @@
+import { assignmentAudience, mandatoryCourseIds } from '../enrollments/mandatory-course';
+import { visibleLearningCourse } from '../enrollments/active-enrollment';
+import { requireAcademicLearner } from '../enrollments/course-registration-policy';
 import {
   ForbiddenException,
   Injectable,
@@ -68,6 +71,7 @@ export class LearnerCatalogService {
               where: {
                 course: {
                   organizationId: ACADEMIC_ORGANIZATION_ID,
+                  isPublic: true,
                   status: CourseStatus.PUBLISHED,
                 },
               },
@@ -77,7 +81,7 @@ export class LearnerCatalogService {
                 isRequired: true,
                 course: {
                   select: {
-                    _count: { select: { lessons: true, enrollments: true } },
+                    _count: { select: { lessons: true, enrollments: { where: { status: 'ACTIVE' } } } },
                   },
                 },
               },
@@ -99,7 +103,7 @@ export class LearnerCatalogService {
             imageUrl: true,
             enrollmentMode: true,
             author: { select: { id: true, username: true } },
-            _count: { select: { lessons: true, enrollments: true } },
+            _count: { select: { lessons: true, enrollments: { where: { status: 'ACTIVE' } } } },
             courseTags: {
               select: { tag: { select: { id: true, nameI18n: true } } },
             },
@@ -157,7 +161,7 @@ export class LearnerCatalogService {
             description: program.description,
             imageUrl: program.coverUrl,
             enrollmentMode: program.enrollmentMode,
-            requestStatus: enrolled
+            requestStatus: enrolled && enrolledCount === courseIds.length
               ? null
               : (requestByProgram.get(program.id) ?? null),
             staged: program.staged,
@@ -223,12 +227,9 @@ export class LearnerCatalogService {
         electiveCreditsRequired: true,
         courses: {
           where: {
-            course: {
-              organizationId: ACADEMIC_ORGANIZATION_ID,
-              status: CourseStatus.PUBLISHED,
-            },
+            course: visibleLearningCourse(userId),
           },
-          orderBy: { order: 'asc' },
+          orderBy: [{ order: 'asc' }, { courseId: 'asc' }],
           select: {
             order: true,
             isRequired: true,
@@ -244,7 +245,6 @@ export class LearnerCatalogService {
                   orderBy: { order: 'asc' },
                   select: { id: true },
                 },
-                _count: { select: { lessons: true, enrollments: true } },
               },
             },
           },
@@ -256,19 +256,28 @@ export class LearnerCatalogService {
       throw new NotFoundException('Learning program not found');
     }
 
-    const courseIds = program.courses.map((item) => item.course.id);
+    const visibleIds = program.courses.map((item) => item.course.id);
+    const enrollments = userId && visibleIds.length
+      ? await this.db.enrollment.findMany({
+          where: { userId, status: 'ACTIVE', courseId: { in: visibleIds } },
+          select: { courseId: true, progress: true },
+        })
+      : [];
+    const pending = userId && visibleIds.length
+      ? await this.db.enrollmentRequest.findMany({
+          where: { userId, courseId: { in: visibleIds }, status: 'PENDING' },
+          select: { courseId: true },
+        })
+      : [];
+    const pendingIds = new Set(pending.map(({ courseId }) => courseId));
+    const courseIds = enrollments.map(({ courseId }) => courseId);
     const [
-      enrollments,
       videoProgress,
       requiredHomework,
       requiredAssessmentLinks,
     ] =
       userId && courseIds.length > 0
         ? await Promise.all([
-            this.db.enrollment.findMany({
-              where: { userId, status: 'ACTIVE', courseId: { in: courseIds } },
-              select: { courseId: true, progress: true },
-            }),
             this.db.videoProgress.findMany({
               where: { userId, courseId: { in: courseIds }, completed: true },
               select: { courseId: true, lessonId: true },
@@ -297,7 +306,7 @@ export class LearnerCatalogService {
               select: { courseId: true, assessmentId: true },
             }),
           ])
-        : [[], [], [], []];
+        : [[], [], []];
 
     const requiredAssessmentIds = [
       ...new Set(requiredAssessmentLinks.map((l) => l.assessmentId)),
@@ -374,6 +383,7 @@ export class LearnerCatalogService {
         order: item.order,
         isRequired: item.isRequired,
         enrolled: Boolean(enrollment),
+        pendingApproval: !enrollment && course.enrollmentMode === 'APPROVAL_REQUIRED' && pendingIds.has(course.id),
         locked,
         lockedByCourseTitle,
         progress: stats.progress,
@@ -381,7 +391,7 @@ export class LearnerCatalogService {
         status: stats.status,
         lessonCount: stats.lessonCount,
         completedLessonCount: stats.completedLessonCount,
-        nextLessonId: stats.nextLessonId,
+        nextLessonId: enrollment && !locked ? stats.nextLessonId : null,
       };
     });
 
@@ -395,7 +405,7 @@ export class LearnerCatalogService {
     const latestRequest = userId
       ? await this.db.enrollmentRequest.findFirst({
           where: { userId, programId: program.id },
-          orderBy: { createdAt: 'desc' },
+          orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
           select: { status: true },
         })
       : null;
@@ -429,6 +439,7 @@ export class LearnerCatalogService {
 
   async enrollInProgram(userId: string, programId: string) {
     return this.db.$transaction(async (db) => {
+      await requireAcademicLearner(db, userId);
       await lockEnrollmentRequestTarget(db, userId, { programId });
       const program = await loadPublishedProgramForRegistration(db, programId);
       if (program.enrollmentMode === CourseEnrollmentMode.ASSIGNED_ONLY) {
@@ -465,15 +476,39 @@ export class LearnerCatalogService {
         : 'ALL';
     const q = (query.q ?? '').trim().toLowerCase();
 
-    const [enrollments, programs] = await Promise.all([
+    const audience = await assignmentAudience(this.db, userId);
+    const pending = { userId, status: EnrollmentRequestStatus.PENDING };
+    const visible = visibleLearningCourse(userId);
+    const pendingCourse = {
+      ...visible,
+      enrollmentMode: CourseEnrollmentMode.APPROVAL_REQUIRED,
+      enrollmentRequests: { some: pending },
+    };
+    const programWhere: Prisma.LearningProgramWhereInput = {
+      status: CourseStatus.PUBLISHED,
+      OR: [
+        { courses: { some: { course: {
+          ...visible,
+          enrollments: { some: { userId, status: 'ACTIVE' } },
+        } } } },
+        { enrollmentRequests: { some: pending } },
+        { assignmentRules: { some: audience } },
+        {
+          enrollmentRequests: { some: { userId, status: 'APPROVED' } },
+          courses: {
+            some: {
+              course: { OR: [pendingCourse, { ...visible, enrollmentMode: 'ASSIGNED_ONLY' }] },
+            },
+          },
+        },
+      ],
+    };
+    const [enrollments, programs, programCount] = await Promise.all([
       this.db.enrollment.findMany({
         where: {
           userId,
           status: 'ACTIVE',
-          course: {
-            organizationId: ACADEMIC_ORGANIZATION_ID,
-            status: CourseStatus.PUBLISHED,
-          },
+          course: visibleLearningCourse(userId),
         },
         orderBy: courseDisplayOrder.map((order) => ({ course: order })),
         select: {
@@ -491,12 +526,13 @@ export class LearnerCatalogService {
           },
         },
       }),
-      this.db.learningProgram.findMany({
-        where: { status: CourseStatus.PUBLISHED },
+      kind === 'course' ? [] : this.db.learningProgram.findMany({
+        where: programWhere,
         orderBy: [
           { pinned: 'desc' },
           { learnerOrder: 'asc' },
           { updatedAt: 'desc' },
+          { id: 'asc' },
         ],
         select: {
           id: true,
@@ -506,18 +542,26 @@ export class LearnerCatalogService {
           coverUrl: true,
           staged: true,
           electiveCreditsRequired: true,
+          enrollmentRequests: { where: pending, select: { id: true }, take: 1 },
+          assignmentRules: { where: { ...audience, policy: 'SELF_ENROLL' }, select: { id: true }, take: 1 },
+          enrollmentMode: true,
           courses: {
             where: {
-              course: {
-                organizationId: ACADEMIC_ORGANIZATION_ID,
-                status: CourseStatus.PUBLISHED,
-              },
+              course: visibleLearningCourse(userId),
             },
             orderBy: { order: 'asc' },
-            select: { courseId: true, isRequired: true },
+            select: {
+              courseId: true,
+              isRequired: true,
+              course: { select: {
+                enrollmentMode: true,
+                enrollmentRequests: { where: pending, select: { id: true }, take: 1 },
+              } },
+            },
           },
         },
       }),
+      kind === 'course' ? this.db.learningProgram.count({ where: programWhere }) : null,
     ]);
 
     const enrolledCourseIds = enrollments.map((e) => e.courseId);
@@ -625,7 +669,13 @@ export class LearnerCatalogService {
         const hasAnyEnrollment = program.courses.some((c) =>
           courseStatusMap.has(c.courseId),
         );
-        if (!hasAnyEnrollment) return null;
+        const fullyEnrolled = hasAnyEnrollment && program.courses.every(({ courseId }) => courseStatusMap.has(courseId));
+        const selfRegistration = program.assignmentRules.length > 0 && program.enrollmentMode !== 'ASSIGNED_ONLY';
+        const pendingApproval = (!fullyEnrolled && program.enrollmentRequests.length > 0) ||
+          program.courses.some(({ courseId, course }) =>
+            !courseStatusMap.has(courseId) && course.enrollmentMode === 'APPROVAL_REQUIRED' &&
+            course.enrollmentRequests.length > 0,
+          );
         const entries = program.courses.map((c) => {
           const enrolled = courseStatusMap.get(c.courseId);
           return {
@@ -644,6 +694,7 @@ export class LearnerCatalogService {
         return {
           kind: 'program' as const,
           programId: program.id,
+          waiting: pendingApproval ? 'APPROVAL' as const : !hasAnyEnrollment && !selfRegistration ? 'ASSIGNMENT' as const : null,
           code: program.code,
           title: program.title,
           description: program.description,
@@ -656,8 +707,7 @@ export class LearnerCatalogService {
           status: completion.status,
           completion,
         };
-      })
-      .filter((item): item is NonNullable<typeof item> => item !== null);
+      });
 
     const activePool = kind === 'program' ? programItems : courseItems;
     const searched = activePool.filter((item) => {
@@ -674,7 +724,7 @@ export class LearnerCatalogService {
       COMPLETED: searched.filter((i) => i.status === 'COMPLETED').length,
       NOT_STARTED: searched.filter((i) => i.status === 'NOT_STARTED').length,
       coursesTotal: courseItems.length,
-      programsTotal: programItems.length,
+      programsTotal: programCount ?? programItems.length,
     };
 
     const filtered =
@@ -682,8 +732,32 @@ export class LearnerCatalogService {
         ? searched
         : searched.filter((item) => item.status === statusFilter);
 
-    const { items, pagination } = paginateArray(filtered, query, {
+    const { items: page, pagination } = paginateArray(filtered, query, {
       defaultPageSize: 12,
+    });
+    const courseIds = page.flatMap((item) => item.kind === 'course' ? [item.courseId] : []);
+    const [mandatory, certificates, organization] = await Promise.all([
+      mandatoryCourseIds(this.db, userId, courseIds, audience),
+      courseIds.length ? this.db.certificate.findMany({
+        where: {
+          organizationId: ACADEMIC_ORGANIZATION_ID,
+          userId,
+          courseId: { in: courseIds },
+          approvalStatus: 'APPROVED',
+        },
+        select: { courseId: true },
+      }) : [],
+      courseIds.length ? this.db.organization.findUnique({
+        where: { id: ACADEMIC_ORGANIZATION_ID },
+        select: { modules: true },
+      }) : null,
+    ]);
+    const certified = new Set(certificates.map(({ courseId }) => courseId));
+    const enabled = Boolean(organization && JSON.parse(organization.modules).includes('certifications'));
+    const items = page.map((item) => item.kind === 'program' ? item : {
+      ...item,
+      mandatory: mandatory.has(item.courseId),
+      hasCertificate: enabled && certified.has(item.courseId),
     });
 
     return {

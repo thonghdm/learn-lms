@@ -5,6 +5,7 @@ import {
   Param,
   Post,
   Query,
+  Req,
   UseGuards,
 } from '@nestjs/common';
 import { JwtAuthGuard } from '../../auth/jwt-auth.guard';
@@ -22,8 +23,8 @@ export class AdminOverviewController {
     private readonly reports: ReportDataService,
   ) {}
   @Get('summary')
-  summary(@Query() q: OverviewQueryDto) {
-    return this.service.summary(q.days, q.refresh === 'true');
+  summary(@Req() req, @Query() q: OverviewQueryDto) {
+    return this.service.summary(req.user.id, q.days, q.refresh === 'true');
   }
   @Get('reports/progress') progress(@Query() q: ReportQueryDto) {
     return this.reports.report('progress', q);

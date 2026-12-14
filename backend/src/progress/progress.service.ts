@@ -1,4 +1,8 @@
 import {
+  activeEnrollment,
+  updateActiveProgress,
+} from '../enrollments/active-enrollment';
+import {
   BadRequestException,
   Injectable,
   NotFoundException,
@@ -19,12 +23,9 @@ export default class ProgressService {
     private readonly completion: CourseCompletionService,
   ) {}
 
-  async getUserProgress(userId: number, courseId: string) {
+  async getUserProgress(userId: string, courseId: string) {
     const enrollment = await this.prisma.enrollment.findFirst({
-      where: {
-        userId: userId.toString(),
-        courseId: courseId.toString(),
-      },
+      where: activeEnrollment(userId, courseId),
     });
 
     if (!enrollment) {
@@ -37,29 +38,19 @@ export default class ProgressService {
     };
   }
 
-  async updateProgress(userId: number, courseId: string, progress: number) {
-    const enrollment = await this.prisma.enrollment.findFirst({
-      where: {
-        userId: userId.toString(),
-        courseId: courseId,
-      },
-    });
-
-    if (!enrollment) {
-      throw new NotFoundException('Enrollment not found');
-    }
-
-    return this.prisma.enrollment.update({
-      where: { id: enrollment.id },
-      data: { progress },
-    });
+  updateProgress(userId: string, courseId: string, progress: number) {
+    return updateActiveProgress(this.prisma, userId, courseId, progress);
   }
 
-  async getCoursesProgress(userId: number) {
+  async getCoursesProgress(userId: string) {
     const enrollments = await this.prisma.enrollment.findMany({
       where: {
-        userId: userId.toString(),
-        course: { organizationId: 'default-academic', isPublic: true },
+        userId,
+        status: 'ACTIVE',
+        course: {
+          organizationId: 'default-academic',
+          status: 'PUBLISHED',
+        },
       },
       include: {
         course: {
@@ -79,7 +70,7 @@ export default class ProgressService {
     }));
   }
 
-  async updateVideoProgress(userId: number, dto: UpdateVideoProgressDto) {
+  async updateVideoProgress(userId: string, dto: UpdateVideoProgressDto) {
     return this.prisma.$transaction(async (tx) => {
       const lesson = await tx.lesson.findUnique({
         where: { id: dto.lessonId },
@@ -90,10 +81,7 @@ export default class ProgressService {
       }
 
       const enrollment = await tx.enrollment.findFirst({
-        where: {
-          userId: userId.toString(),
-          courseId: dto.courseId,
-        },
+        where: activeEnrollment(userId, dto.courseId),
       });
 
       if (!enrollment) {
@@ -103,7 +91,7 @@ export default class ProgressService {
       // Enforce prerequisite required assessments & homework (PRE_COURSE and earlier chapters)
       await assertCoursePrerequisitesMet(
         tx,
-        userId.toString(),
+        userId,
         dto.courseId,
         lesson.order,
       );
@@ -111,7 +99,7 @@ export default class ProgressService {
       const existing = await tx.videoProgress.findUnique({
         where: {
           userId_lessonId: {
-            userId: userId.toString(),
+            userId,
             lessonId: dto.lessonId,
           },
         },
@@ -138,13 +126,13 @@ export default class ProgressService {
         await this.assertLessonConditions(tx, lesson, dto, nextWatchTime);
         await this.assertRequiredChapterAssessments(
           tx,
-          userId.toString(),
+          userId,
           dto.courseId,
           dto.lessonId,
         );
         await this.assertRequiredChapterHomework(
           tx,
-          userId.toString(),
+          userId,
           dto.courseId,
           dto.lessonId,
         );
@@ -153,7 +141,7 @@ export default class ProgressService {
       const videoProgress = await tx.videoProgress.upsert({
         where: {
           userId_lessonId: {
-            userId: userId.toString(),
+            userId,
             lessonId: dto.lessonId,
           },
         },
@@ -162,7 +150,7 @@ export default class ProgressService {
           ...(dto.completed !== undefined && { completed: dto.completed }),
         },
         create: {
-          userId: userId.toString(),
+          userId,
           lessonId: dto.lessonId,
           courseId: dto.courseId,
           watchTime: nextWatchTime,
@@ -175,7 +163,7 @@ export default class ProgressService {
       });
       const completedLessons = await tx.videoProgress.count({
         where: {
-          userId: userId.toString(),
+          userId,
           courseId: dto.courseId,
           completed: true,
         },
@@ -183,10 +171,11 @@ export default class ProgressService {
       const progress =
         totalLessons > 0 ? (completedLessons / totalLessons) * 100 : 0;
 
-      await tx.enrollment.update({
-        where: { id: enrollment.id },
+      const updated = await tx.enrollment.updateMany({
+        where: { id: enrollment.id, ...activeEnrollment(userId, dto.courseId) },
         data: { progress },
       });
+      if (!updated.count) throw new NotFoundException('Enrollment not found');
       await this.completion.reconcileEnrollment(tx, enrollment.id);
       return videoProgress;
     });
@@ -331,23 +320,24 @@ export default class ProgressService {
     }
   }
 
-  async getVideoProgress(userId: number, lessonId: string) {
+  async getVideoProgress(userId: string, lessonId: string) {
     return this.prisma.videoProgress.findUnique({
       where: {
+        course: {
+          organizationId: 'default-academic',
+          enrollments: { some: { userId, status: 'ACTIVE' } },
+        },
         userId_lessonId: {
-          userId: userId.toString(),
+          userId,
           lessonId,
         },
       },
     });
   }
 
-  async getCourseVideosProgress(userId: number, courseId: string) {
+  async getCourseVideosProgress(userId: string, courseId: string) {
     const enrollment = await this.prisma.enrollment.findFirst({
-      where: {
-        userId: userId.toString(),
-        courseId,
-      },
+      where: activeEnrollment(userId, courseId),
     });
 
     if (!enrollment) {
@@ -370,7 +360,7 @@ export default class ProgressService {
       }),
       this.prisma.videoProgress.findMany({
         where: {
-          userId: userId.toString(),
+          userId,
           courseId,
         },
       }),
@@ -386,7 +376,7 @@ export default class ProgressService {
     const passedAttempts = linkedAssessmentIds.length
       ? await this.prisma.assessmentAttempt.findMany({
           where: {
-            userId: userId.toString(),
+            userId,
             assessmentId: { in: linkedAssessmentIds },
             passed: true,
           },

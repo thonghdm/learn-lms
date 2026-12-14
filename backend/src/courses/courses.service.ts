@@ -1,4 +1,4 @@
-import { BadRequestException, Injectable } from '@nestjs/common';
+import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { CourseStatus } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { createLegacyDefaultHomeworkAssignment } from '../homework/homework-default';
@@ -49,7 +49,18 @@ export class CoursesService {
         isPublic: true,
         status: CourseStatus.PUBLISHED,
       },
-      include: {
+      select: {
+        id: true,
+        code: true,
+        title: true,
+        description: true,
+        imageUrl: true,
+        price: true,
+        enrollmentMode: true,
+        deliveryMode: true,
+        certificationEnabled: true,
+        status: true,
+        isPublic: true,
         author: {
           select: {
             id: true,
@@ -57,7 +68,7 @@ export class CoursesService {
           },
         },
         _count: {
-          select: { lessons: true, enrollments: true },
+          select: { lessons: true, enrollments: { where: { status: 'ACTIVE' } } },
         },
         courseTags: {
           select: {
@@ -135,7 +146,7 @@ export class CoursesService {
           },
         },
         _count: {
-          select: { enrollments: true },
+          select: { enrollments: { where: { status: 'ACTIVE' } } },
         },
         courseTags: {
           select: {
@@ -149,17 +160,17 @@ export class CoursesService {
         },
       },
     });
-    if (!course) return null;
-
     const isAdmin = viewer?.role === 'admin';
     if (
-      !isAdmin &&
-      (course.organizationId !== 'default-academic' ||
+      !course ||
+      course.organizationId !== 'default-academic' ||
+      (!isAdmin &&
         course.status !== CourseStatus.PUBLISHED)
     ) {
-      return null;
+      throw new NotFoundException('Course not found');
     }
 
+    let hasLearningAccess = isAdmin;
     let isLocked: (lessonOrder: number) => boolean = () => true;
     if (isAdmin) {
       isLocked = () => false;
@@ -169,6 +180,7 @@ export class CoursesService {
         select: { status: true },
       });
       if (enrollment?.status === 'ACTIVE') {
+        hasLearningAccess = true;
         isLocked = await getCourseLessonLockChecker(
           this.prisma,
           viewer.id,
@@ -176,6 +188,8 @@ export class CoursesService {
         );
       }
     }
+
+    if (!course.isPublic && !hasLearningAccess) throw new NotFoundException('Course not found');
 
     const mediaIds = Array.from(
       new Set(
@@ -219,20 +233,56 @@ export class CoursesService {
       ]),
     );
 
+    const mappedAssessmentLinks = hasLearningAccess
+      ? course.assessmentLinks.map((link) => {
+          const { questions, timeLimitEnabled, timeLimitMinutes, ...restAssessment } =
+            link.assessment;
+          return {
+            ...link,
+            assessment: {
+              ...restAssessment,
+              timeLimitMinutes: timeLimitEnabled ? timeLimitMinutes : null,
+              totalPoints: questions.reduce((sum, q) => sum + q.points, 0),
+            },
+          };
+        })
+      : [];
+
     return {
-      ...course,
-      assessmentLinks: course.assessmentLinks.map((link) => {
-        const { questions, timeLimitEnabled, timeLimitMinutes, ...restAssessment } =
-          link.assessment;
-        return {
-          ...link,
-          assessment: {
-            ...restAssessment,
-            timeLimitMinutes: timeLimitEnabled ? timeLimitMinutes : null,
-            totalPoints: questions.reduce((sum, q) => sum + q.points, 0),
-          },
-        };
-      }),
+      id: course.id,
+      code: course.code,
+      title: course.title,
+      description: course.description,
+      price: course.price,
+      imageUrl: course.imageUrl,
+      status: course.status,
+      isPublic: course.isPublic,
+      organizationId: course.organizationId,
+      authorId: course.authorId,
+      deliveryMode: course.deliveryMode,
+      enrollmentMode: course.enrollmentMode,
+      primaryLanguage: course.primaryLanguage,
+      certificationEnabled: course.certificationEnabled,
+      homeworkEnabled: course.homeworkEnabled,
+      homeworkRequiredForCompletion: course.homeworkRequiredForCompletion,
+      ...(hasLearningAccess
+        ? {
+            homeworkPrompt: course.homeworkPrompt,
+            homeworkDueAt: course.homeworkDueAt,
+          }
+        : {}),
+      trainingHours: course.trainingHours,
+      validityMonths: course.validityMonths,
+      renewalMode: course.renewalMode,
+      learnerDisplayOrder: course.learnerDisplayOrder,
+      publishedAt: course.publishedAt,
+      createdAt: course.createdAt,
+      updatedAt: course.updatedAt,
+      author: course.author,
+      _count: course._count,
+      courseTags: course.courseTags,
+      assessmentLinks: mappedAssessmentLinks,
+      homeworkAssignments: hasLearningAccess ? course.homeworkAssignments : [],
       lessons: course.lessons.map((lesson) => {
         const locked = isLocked(lesson.order);
         const primaryAsset = lesson.primaryMediaId
@@ -245,7 +295,11 @@ export class CoursesService {
 
         if (locked) {
           return {
-            ...lesson,
+            id: lesson.id,
+            courseId: lesson.courseId,
+            title: lesson.title,
+            order: lesson.order,
+            minReadMinutes: lesson.minReadMinutes,
             content: null,
             videoUrl: null,
             primaryMediaId: null,

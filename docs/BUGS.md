@@ -74,13 +74,13 @@ Ca API kiểm ARCHIVED, isPublic=false và không còn trong GET /courses.
 
 Settings trước đây không gửi form. PUT /users/profile lấy ID từ JWT, cập nhật firstName/lastName. Email hiển thị chỉ đọc. NextAuth lấy tên từ backend khi làm mới phiên. `backend/src/users/users.controller.ts:17`, `frontend/app/profile/page.tsx:132`, `backend/test/admin-courses.e2e-spec.ts:113`.
 
-API kiểm ghi/truy xuất tên, bỏ qua email/role/id gửi kèm và trả 401 khi thiếu JWT. PASS Playwright với API/session mock, lưu và tải lại trang hiện tên mới.
+API kiểm ghi/truy xuất tên, bỏ qua email/role/id gửi kèm và trả 401 khi thiếu JWT. PASS Playwright với API/session mock, lưu và tải lại trang hiện tên mới. Đợt kiểm toán FL-05 bổ sung chặn tên toàn khoảng trắng (`400`) và kiểm tra cô lập hồ sơ khi đổi tài khoản ([FL-05](FL-05-AUDIT-AND-IMPLEMENTATION-PLAN.md)).
 
 ### B-008
 
 Route khóa từng quy mọi lỗi sang notFound. Dữ liệu vắng hoặc HTTP 404 đi đúng trang not-found, lỗi hạ tầng được giữ để boundary xử lý. `frontend/app/courses/[id]/page.tsx:12`, `frontend/app/error.tsx:10`.
 
-PASS Playwright với upstream 404, 500 và timeout. Chỉ 404 hiển thị trang khóa vắng, hai lỗi còn lại hiện nút thử lại.
+PASS Playwright với upstream 404, 500 và timeout. Chỉ 404 hiển thị trang khóa vắng, hai lỗi còn lại hiện nút thử lại. Đã kiểm tra lại ở đợt FL-02 với Next.js + NestJS + PostgreSQL thật cho khóa `DRAFT`/`ARCHIVED`.
 
 ### B-009
 
@@ -104,13 +104,13 @@ Ca API gửi bốn yêu cầu đồng thời trên từng target và kiểm mộ
 
 Hồ sơ dùng completedLessonCount trong projections enrollment, lọc theo người gọi. Lỗi tải enrollment đi qua trạng thái lỗi có retry, toàn bộ số liệu không bị quy về 0. `backend/src/enrollments/enrollments.service.ts:125`, `frontend/app/profile/page.tsx:178`, `backend/test/admin-courses.e2e-spec.ts:157`.
 
-Ca API đối chiếu hai học viên cùng bài. PASS Playwright với API 503 hiện lỗi/thử lại và không hiển thị thống kê rỗng.
+Ca API đối chiếu hai học viên cùng bài. PASS Playwright với API 503 hiện lỗi/thử lại và không hiển thị thống kê rỗng. Đợt kiểm toán FL-05 bổ sung tính trạng thái hoàn thành qua `computeCourseProgress` trên `/enrollments/my-courses` và lazy-load theo tab trên desktop `/profile` ([FL-05](FL-05-AUDIT-AND-IMPLEMENTATION-PLAN.md)).
 
 ### B-013
 
 PostgreSQL lọc scope, tìm kiếm, đếm và chọn trang. API tải card đã chọn trong cùng snapshot. Thứ tự chữ dùng collation của DB, ID làm thứ tự phụ cố định. `backend/src/learner/catalog-page.ts:8`, `backend/src/learner/learner-catalog.service.ts:41`, `backend/test/admin-courses.e2e-spec.ts:157`.
 
-Ca API kiểm từ khóa qua HTML, khóa ASSIGNED_ONLY, counts, lọc enrolled và clamp trang. PASS benchmark HTTP trên 5.000 khóa: trả 5 mục và chỉ đọc chi tiết 5 ID. Một request đã làm nóng mất 50,7 ms, heap Node tăng khoảng 1.013 KiB và Prisma ghi 8 truy vấn.
+Ca API kiểm từ khóa qua HTML, khóa ASSIGNED_ONLY, counts, lọc enrolled và clamp trang. PASS benchmark HTTP trên 5.000 khóa: trả 5 mục và chỉ đọc chi tiết 5 ID. Một request đã làm nóng mất 50,7 ms, heap Node tăng khoảng 1.013 KiB và Prisma ghi 8 truy vấn. Ở đợt kiểm toán FL-02 (`CAT-09`), đã bỏ subquery đếm bài học/lượt ghi danh khi không sort theo `lessons`/`popular`, giảm thời gian xuống 23,78–28,67 ms trên 5.000 khóa (`pageSize=5`).
 
 ### B-014
 
@@ -146,13 +146,13 @@ PASS Playwright đọc HTML lang và mở form ở vi và zh-TW từ giao diện
 
 Metadata mặc định dùng tên hệ thống. Provider cập nhật phần tên thương hiệu của title khi khớp template và giữ phần tên khóa. `frontend/app/layout.tsx:28`, `frontend/lib/site-settings-context.tsx:75`.
 
-PASS Playwright với hai khóa và thương hiệu thay đổi. Cả hai title mang tên từng khóa.
+PASS Playwright với hai khóa và thương hiệu thay đổi. Cả hai title mang tên từng khóa. Đợt kiểm toán FL-02 đã sửa đồng bộ `<title>` streaming trong `SiteSettingsProvider` (theo dõi thêm `document.body` và `usePathname()`) để `document.title` luôn giữ tên khóa kèm tên thương hiệu động từ `site-settings/public`.
 
 ### B-020
 
 git grep không thấy import runtime của module. Giữ đường dẫn và export cho consumer chưa biết, đổi kiểu ID khóa, enrollment và tài khoản thành string theo Prisma. `frontend/lib/api-client.ts:3`, `frontend/lib/api-client.ts:129`.
 
-PASS đối chiếu `git grep -n api-client -- frontend` và TypeScript frontend.
+PASS đối chiếu `git grep -n api-client -- frontend` và TypeScript frontend (module đã được gỡ bỏ và không còn tham chiếu).
 
 ### B-021
 
@@ -245,3 +245,17 @@ Xem chi tiết toàn bộ 24 phát hiện và kết quả kiểm chứng trong [
 - **Migration E2E (`backend/test/migration.e2e-spec.ts`):** Đã đồng bộ 9 bảng `Personality*` từ migration `20261210120000_personality_assessment` và bảng `AuthSession` từ `20261225100000_auth_sessions` vào `EXPECTED_TABLES` để suite kiểm tra drift bảng đạt PASS đầy đủ.
 - **AUTH-03 / BFF / Production Docker (`fix/fl-01-authentication-lifecycle`):** Node `24.24.0` (khớp `.nvmrc` `24`), pnpm `10.28.2`. Backend unit 13 suite / 47 ca PASS; Jest E2E PostgreSQL cổng `55439` 12 suite / 55 ca PASS; frontend lint (0 lỗi, 3 cảnh báo sẵn có), `tsc --noEmit`, `next build` PASS; `docker-compose.prod.yml` + Playwright đa thiết bị thực tế PASS (CSRF 403, `X-Internal-API-Key` 403/200, outbound egress 200 từ `backend`, cô lập `postgres`, logout từng phiên và thu hồi toàn bộ phiên khi đổi mật khẩu).
 
+
+### Kiểm lại FL-03 ngày 14/12/2026
+
+B-005 và B-011 đã qua kiểm thử PostgreSQL riêng. [Báo cáo FL-03](FL-03-AUDIT-AND-IMPLEMENTATION-PLAN.md) ghi E01–E05 đã sửa ở 17fb662. E10–E12 đã được phê duyệt và triển khai. Trước sửa người ngoài phạm vi có thể duyệt, hủy làm mất enrollment và chương trình rỗng trả thành công. Đã kiểm chứng phạm vi, hủy mềm, tái kích hoạt, từ chối 0/0 và E02 cho phép học nội bộ theo ACTIVE.
+
+## Kiểm toán FL-04 ngày 14/12/2026
+
+Xem [phát hiện và kiểm thử](FL-04-AUDIT-AND-IMPLEMENTATION-PLAN.md) và [luồng tái hiện](flows/FL-04-program.md).
+
+- P04-01, P04-02 · High. Liên kết cũ sang tổ chức riêng có thể lộ qua quản trị. Đổi người dùng có thể giữ danh sách của phiên trước. Đã giới hạn chương trình quản trị và tách dữ liệu theo phiên.
+- P04-03 đến P04-06 · Medium. Chi tiết từng trả ID bài cho khách, dùng lịch sử đã hủy, hoàn thành lộ trình toàn tự chọn ở 0%, bỏ sót trạng thái chờ và hiển thị sai hành động. Đã đồng bộ tiến độ, điều kiện chờ và nhãn.
+- P04-07 đến P04-09 · Low. Đã giới hạn truy vấn lộ trình, ổn định thứ tự, đồng bộ bộ lọc và khóa thao tác cùng hàng. Đối chiếu B-005, B-010 và B-011 trong báo cáo.
+
+- [P04-05](flows/FL-04-program.md) · Medium. Một khóa dùng chung đang chờ duyệt từng kéo theo mọi lộ trình chứa khóa đó. Đã sửa điều kiện chung của danh sách và tổng số, giữ nguyên hiển thị dựa trên ACTIVE.

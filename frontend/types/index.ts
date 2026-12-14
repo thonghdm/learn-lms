@@ -10,7 +10,7 @@ export interface User {
 }
 
 export interface Instructor {
-  id: number;
+  id: string;
   username: string;
   email: string;
 }
@@ -67,13 +67,13 @@ export interface Course {
   title: string;
   description: string;
   price?: number;
-  authorId?: number;
+  authorId?: string;
   isPublished?: boolean;
   certificationEnabled?: boolean;
   deliveryMode?: string;
   homeworkEnabled?: boolean;
   author: {
-    id: number;
+    id: string;
     username: string;
   };
   lessons: Lesson[];

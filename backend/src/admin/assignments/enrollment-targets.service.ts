@@ -262,7 +262,7 @@ export class EnrollmentTargetsService {
     db: Db,
     users: { id: string }[],
     courses: string[],
-    options?: { dueAt?: Date | null; assignmentRuleId?: string | null; preserveEnrollmentStatus?: boolean },
+    options?: { dueAt?: Date | null; assignmentRuleId?: string | null },
   ) {
     if (!users.length || !courses.length) return 0;
     const userIds = users.map((u) => u.id);
@@ -321,7 +321,7 @@ export class EnrollmentTargetsService {
           await db.enrollment.update({
             where: { id: existing.id },
             data: {
-              status: options?.preserveEnrollmentStatus ? undefined : 'ACTIVE',
+              status: 'ACTIVE',
               dueAt: resolvedDueAt,
               assignmentRuleId: resolvedRuleId,
             },

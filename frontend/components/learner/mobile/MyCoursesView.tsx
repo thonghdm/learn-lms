@@ -4,23 +4,24 @@ import { CardFooterAction, InteractiveCard } from '@/components/ui/interactive';
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
+import { ProgramWaitingBadge } from '@/components/learner/ProgramWaitingBadge';
 import { useSession } from 'next-auth/react';
 import { ArrowRight, Award, BookOpen, Layers, LayoutGrid, List, Search, SlidersHorizontal, X } from 'lucide-react';
 import { SegmentedControl } from '@/components/ui/segmented-control';
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetFooter, SheetTrigger } from '@/components/ui/sheet';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent } from '@/components/ui/card';
+import { Card } from '@/components/ui/card';
 import { ErrorState } from '@/components/ui/error-state';
 import { Input } from '@/components/ui/input';
 import { PaginationBar } from '@/components/ui/pagination-bar';
 import { Progress } from '@/components/ui/progress';
 import { CardSkeleton, InlineLoading } from '@/components/ui/loading';
-import { useAsyncResource } from '@/hooks/useAsyncResource';
+import { useMyCourses } from '@/components/learner/useMyCourses';
 import { useDebouncedValue } from '@/hooks/useDebouncedValue';
 import { getLocalizedApiError } from '@/lib/api-error';
 import { CourseCover } from '@/components/courses/course-cover';
-import { fetchLearnerMyCourses } from '@/lib/api';
+import { EmptyState } from '@/components/ui/empty-state';
 import { stripHtmlToText } from '@/lib/html-text';
 import { useLocale } from '@/lib/i18n/use-locale';
 import { cn } from '@/lib/utils';
@@ -37,8 +38,12 @@ type Filter = 'ALL' | LearnerDashboardStatus;
 type ViewMode = 'auto' | 'grid' | 'list';
 
 export function MyCoursesView() {
+  const { data, status } = useSession();
+  return <MyCoursesSession key={JSON.stringify([status, data?.user?.id])} sessionStatus={status} />;
+}
+
+function MyCoursesSession({ sessionStatus }: { sessionStatus: ReturnType<typeof useSession>['status'] }) {
   const router = useRouter();
-  const { status: sessionStatus } = useSession();
   const { t } = useLocale();
   const d = t.learningCenter;
   const c = d.catalog;
@@ -59,18 +64,11 @@ export function MyCoursesView() {
     if (sessionStatus === 'unauthenticated') router.replace('/auth/signin');
   }, [router, sessionStatus]);
 
-  const { data, error, loading, isRefreshing, reload } = useAsyncResource(
-    (signal) => fetchLearnerMyCourses({
-      kind,
-      status: filter,
-      q: debouncedQuery || undefined,
-      page,
-      pageSize,
-    }, signal),
-    [kind, filter, debouncedQuery, page, pageSize],
-    { enabled: sessionStatus === 'authenticated', keepPreviousData: true },
+  const { data, counts: totals, error, loading, isRefreshing, backgroundError, reload } = useMyCourses(
+    { kind, status: filter, q: debouncedQuery || undefined, page, pageSize },
+    sessionStatus === 'authenticated',
   );
-
+  const filtered = Boolean(query.trim()) || filter !== 'ALL';
   const items = data?.items ?? [];
   const pagination = data?.pagination ?? { page: 1, pageSize, total: 0, totalPages: 1 };
   const counts = data?.counts ?? {
@@ -78,8 +76,8 @@ export function MyCoursesView() {
     IN_PROGRESS: 0,
     COMPLETED: 0,
     NOT_STARTED: 0,
-    coursesTotal: 0,
-    programsTotal: 0,
+    coursesTotal: totals?.coursesTotal ?? 0,
+    programsTotal: totals?.programsTotal ?? 0,
   };
 
   const tabs: { value: Filter; label: string; count: number }[] = [
@@ -181,25 +179,22 @@ export function MyCoursesView() {
             )}
           </div>
 
-          <InlineLoading active={isRefreshing} />
+          <InlineLoading active={isRefreshing && Boolean(data)} />
+          {Boolean(backgroundError) && data && <ErrorState message={getLocalizedApiError(backgroundError, t)} onRetry={reload} retryLabel={d.common.retry} />}
           {sessionStatus !== 'authenticated' || (loading && !data) ? (
             <CardSkeleton count={8} columns={4} />
           ) : error ? (
             <ErrorState title={d.nav.courses} message={getLocalizedApiError(error, t, { fallback: d.common.loadError })} onRetry={reload} retryLabel={d.common.retry} />
           ) : loading && items.length === 0 ? null : items.length === 0 ? (
-            <Card className='rounded-xl'>
-              <CardContent className='flex flex-col items-center gap-3 py-8 text-center'>
-                <span className='flex size-12 items-center justify-center rounded-xl bg-muted text-muted-foreground'>
-                  {kind === 'program' ? (
-                    <Layers aria-hidden='true' className='size-6' />
-                  ) : (
-                    <BookOpen aria-hidden='true' className='size-6' />
-                  )}
-                </span>
-                <p className='text-sm text-muted-foreground'>{query || filter !== 'ALL' ? d.courseHistory.noMatches : d.courseHistory.empty}</p>
-                {(query || filter !== 'ALL') && <Button variant='outline' onClick={() => { setQuery(''); apply('ALL', 'auto'); }}>{c.resetFilters}</Button>}
-              </CardContent>
-            </Card>
+            <EmptyState
+              icon={kind === 'program' ? Layers : BookOpen}
+              title={filtered ? d.courseHistory.noMatches : kind === 'program' ? d.courseHistory.emptyPrograms : d.courseHistory.emptyCourses}
+              action={filtered ? (
+                <Button variant='outline' onClick={() => { setQuery(''); apply('ALL', 'auto'); }}>{c.resetFilters}</Button>
+              ) : (
+                <Button asChild><Link href='/courses'>{c.title}</Link></Button>
+              )}
+            />
           ) : (
             <>
             {viewMode !== 'list' && (
@@ -294,6 +289,7 @@ function ProgramGridCard({ program }: { program: LearnerMyProgramItem }) {
                 {program.title}
               </h2>
             </Link>
+            <ProgramWaitingBadge waiting={program.waiting} />
             {plainDesc ? (
               <p className='line-clamp-2 min-h-[2.25rem] text-xs text-muted-foreground'>{plainDesc}</p>
             ) : (
@@ -330,6 +326,7 @@ function ProgramListRow({ program }: { program: LearnerMyProgramItem }) {
         <div className='flex flex-wrap items-center gap-2'>
           <h2 className='truncate text-sm font-semibold text-foreground' title={program.title}>{program.title}</h2>
           <Badge variant='secondary'>{c.programBadge}</Badge>
+          <ProgramWaitingBadge waiting={program.waiting} />
         </div>
         <div className='flex flex-wrap items-center gap-2'>
           <Progress value={program.progress} aria-label={`${program.title} ${d.common.progressLabel(program.progress)}`} className='h-1.5 min-w-16 max-w-xs flex-1' />
@@ -370,7 +367,8 @@ function CourseGridCard({ course }: { course: LearnerMyCourseItem }) {
           className='aspect-[16/10] w-full'
         />
         <div className='pointer-events-none absolute inset-x-0 bottom-0 h-12 bg-gradient-to-t from-cover-overlay/45 to-transparent' />
-        <div className='absolute top-2.5 left-2.5 flex items-center gap-1.5'>
+        <div className='absolute inset-x-2.5 top-2.5 flex flex-wrap items-center gap-1.5'>
+          {course.mandatory && <Badge variant='secondary'>{d.courseHistory.mandatoryBadge}</Badge>}
           <Badge dot variant={completed ? 'success' : inProgress ? 'info' : 'outline'}>{statusLabel}</Badge>
         </div>
         {course.code ? (
@@ -400,7 +398,7 @@ function CourseGridCard({ course }: { course: LearnerMyCourseItem }) {
           href={href}
           label={completed ? d.courseHistory.review : course.progress > 0 ? d.courseHistory.continue : d.courseHistory.start}
         >
-          {completed ? (
+          {completed && course.hasCertificate ? (
             <Button asChild size='sm' variant='ghost' className='h-7 gap-1 px-2 text-xs text-success hover:bg-success-soft hover:text-success'>
               <Link href={`/courses/${course.courseId}/certificate`}>
                 <Award aria-hidden='true' className='size-3.5' />

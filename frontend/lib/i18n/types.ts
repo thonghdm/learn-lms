@@ -3416,6 +3416,10 @@ export interface LearningCenterMessages {
     completedCourses: (completed: number, total: number) => string;
   };
   courseHistory: {
+    mandatoryBadge: string;
+    waitingAssignment: string;
+    emptyCourses: string;
+    emptyPrograms: string;
     noMatches: string;
     searchTasks: string;
     newEnrollments: string;
@@ -3724,6 +3728,8 @@ export interface LearningCenterMessages {
     unlockAfter: (courseTitle: string) => string;
     approvalRequiredBadge: string;
     assignedOnlyBadge: string;
+    partialEnrollment: (active: number, total: number) => string;
+    noVisibleCourses: string;
     pendingApprovalBadge: string;
     rejectedBadge: string;
     requestEnroll: string;

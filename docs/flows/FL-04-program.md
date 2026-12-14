@@ -88,3 +88,35 @@ Bố cục mobile từng ảnh hưởng cả desktop. Thử các bước dưới
 ### Chân thẻ dạng lưới
 
 Chọn lưới lộ trình trong /dashboard/courses và kiểm tra liên kết xem lộ trình. Trước đây chân thẻ thư viện và tổ chức có thêm icon đầu và thiếu gạch chân so với danh mục. Kiểm tra [CardFooterAction](../FE_CHECKLIST.md) canh phải, chỉ có mũi tên cuối, gạch chân khi hover và bỏ gạch chân khi rời chuột. Khi giảm chuyển động, mũi tên đứng yên.
+
+## Hồi quy đăng ký chương trình
+
+Đăng ký và duyệt yêu cầu kiểm tài khoản và membership học thuật. Loại khóa ẩn khỏi tự đăng ký, giữ quyền xem chi tiết khóa nội bộ đã được cấp ACTIVE. Nếu không có khóa công khai hợp lệ, cả hai thao tác trả 409, không cấp ENROLLED hay hoàn thành 0/0. Khi mới học một phần, API danh mục vẫn giữ trạng thái yêu cầu chương trình. Xem [FL-03](FL-03-enrollment.md).
+
+- [x] Thiếu membership trả 403. Cấp membership và kiểm B-005, B-011.
+- [x] Chương trình rỗng trả 409, yêu cầu cũ vẫn PENDING. Học lại PUBLIC dùng cùng hàng, khóa cần duyệt vẫn phải chờ.
+- [ ] Thử mất phản hồi trên cả hai giao diện và kiểm tra không có POST lặp.
+
+## Kết quả kiểm toán FL-04
+
+[Báo cáo và bằng chứng](../FL-04-AUDIT-AND-IMPLEMENTATION-PLAN.md) · [Danh mục](FL-02-catalog.md) · [Ghi danh](FL-03-enrollment.md) · [Bài học](FL-06-lesson.md)
+
+1. Khách mở /programs/[id] của lộ trình PUBLISHED, kể cả loại chỉ phân công. Chỉ trả khóa công khai của default-academic hoặc khóa nội bộ đã cấp ACTIVE cho thành viên học thuật hợp lệ. Hàng khóa và hàng chưa ghi danh không trả nextLessonId. Khóa đã xong từ nơi khác vẫn được tính. Chỉ khóa bắt buộc chưa xong chặn hàng sau khi staged bật.
+2. Học viên mở /dashboard/courses. Khóa học đứng trước Lộ trình. Tab khóa chỉ dùng ACTIVE. Tab lộ trình giữ các chương trình đã xuất bản có khóa ACTIVE hiển thị được. Khi chưa có khóa ACTIVE hiển thị được, cần yêu cầu PENDING của chính học viên cho lộ trình, phân công lộ trình áp dụng cho học viên, hoặc yêu cầu lộ trình đã APPROVED của học viên kèm khóa hiển thị được đang chờ duyệt riêng hoặc chỉ phân công. PENDING cấp khóa đơn lẻ không chứng minh tham gia lộ trình. Trạng thái chờ thuộc nhóm chưa bắt đầu khi chưa có hoạt động. Không suy quyền học từ nhãn. SELF_ENROLL có thể chủ động đăng ký theo chính sách. AUTO_ENROLL mới tạo nghĩa vụ bắt buộc.
+3. Tính trên thành viên hiện hiển thị. Mục tiêu gồm toàn bộ khóa bắt buộc và hạn mức tự chọn tối đa bằng số khóa tự chọn. Nếu toàn tự chọn và cấu hình 0, mục tiêu là một. Tử số gồm khóa bắt buộc xong cộng số tự chọn xong giới hạn theo hạn mức. Làm tròn phần trăm, rỗng trả 0 và chưa hoàn thành. Trước sửa, toàn tự chọn có thể hoàn thành ngay ở 0%. Hủy mềm giữ lịch sử, chỉ tính lại tiến độ khi ACTIVE.
+4. Sửa thứ tự, thêm, bỏ hoặc lưu trữ làm thay đổi thành viên hoặc thứ tự ở lần đọc mới. Giữ ghi danh và chứng chỉ. Quản trị không thể đọc hay nhân bản lộ trình chứa liên kết workspace riêng. Bản sao hợp lệ ở DRAFT và không có lịch sử học.
+5. Khi mất phản hồi ghi, tải lại bằng GET, không gửi lại tự động. Lỗi truy vấn khác bộ lọc hiện nút thử lại. Chuyển tài khoản xóa ngay dữ liệu cũ. Thẻ chứng chỉ chỉ hiện trong My Courses khi hoàn thành, có chứng chỉ được duyệt và bật module.
+
+### Hồi quy bổ sung
+
+- [ ] Gửi đăng ký từ hai lộ trình chung khóa, kiểm tra cùng ID, hạn và tiến độ. Hủy mềm rồi đăng ký lại.
+- [ ] Đổi tài khoản khi yêu cầu cũ còn chạy, thử mất mạng lúc lọc và sau khi ghi. Kiểm tra thứ tự tab, bộ lọc, hành động thẻ và tràn ngang ở 390, 767, 768 và 1280px.
+- [ ] Kiểm tra chỉ tiêu 0 với danh sách rỗng và toàn tự chọn. Đối chiếu trạng thái chờ đúng người, quyền học độc lập khi hàng bị khóa và tiến độ sau khi gỡ khóa bắt buộc.
+- [ ] Kiểm tra quản trị với liên kết tổ chức riêng, nhân bản, ghim và thay đổi thứ tự. Đối chiếu kết quả tự động trong báo cáo.
+
+### Rà soát cuối P04-05 và P04-02
+
+- [x] Hai lộ trình dùng chung khóa cần duyệt. Trước sửa, gửi yêu cầu cho khóa làm xuất hiện cả hai. Sau sửa, danh sách và tổng không đổi, kể cả khi người khác yêu cầu lộ trình thứ hai. Duyệt lộ trình thứ nhất cho đúng người thì chỉ lộ trình này hiện chờ. Khi khóa ACTIVE, cả hai xuất hiện như trước.
+- [x] Chuyển từ A sang B trong cùng trang khi truy vấn tìm kiếm của A chưa trả về. Playwright xác nhận liên kết A biến mất trước khi B tải xong, yêu cầu A bị hủy và phản hồi muộn không thay thế B.
+
+Yêu cầu cấp khóa chỉ lưu đích khóa. Nếu đăng ký lộ trình mở chỉ sinh yêu cầu cấp khóa, không có phân công hay yêu cầu cấp lộ trình, hệ thống không xác định được lộ trình nguồn. Học viên vẫn xem được trạng thái khóa trên trang chi tiết. Không tạo bản ghi suy đoán hay migration.

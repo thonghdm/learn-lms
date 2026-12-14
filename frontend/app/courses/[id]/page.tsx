@@ -1,6 +1,8 @@
 import { Metadata } from "next";
 import { cache } from "react";
 import { notFound } from "next/navigation";
+import { getServerSession } from "next-auth";
+import { authOptions } from "@/lib/auth";
 import {
   getBackendInternalUrl,
   getInternalApiKey,
@@ -11,14 +13,22 @@ import CourseDetailContent from "@/components/courses/course-detail-content";
 import { MainNav } from "@/components/layout/main-nav";
 import { LearnerOfflineSessions } from "@/components/learner/LearnerOfflineSessions";
 
+export const dynamic = "force-dynamic";
+
 const loadCourse = cache(async (id: string) => {
+  const session = await getServerSession(authOptions);
+  const headers: Record<string, string> = {
+    [INTERNAL_API_KEY_HEADER]: getInternalApiKey(),
+  };
+  if (session?.accessToken && !session.error) {
+    headers.Authorization = `Bearer ${session.accessToken}`;
+  }
+
   const response = await fetch(
     `${getBackendInternalUrl()}/courses/${encodeURIComponent(id)}`,
     {
       cache: "no-store",
-      headers: {
-        [INTERNAL_API_KEY_HEADER]: getInternalApiKey(),
-      },
+      headers,
       signal: AbortSignal.timeout(15_000),
     },
   );
@@ -26,7 +36,9 @@ const loadCourse = cache(async (id: string) => {
   if (!response.ok) {
     throw new Error(`Course fetch failed (${response.status})`);
   }
-  const course = await response.json();
+  const text = await response.text();
+  if (!text) notFound();
+  const course = JSON.parse(text);
   if (!course) notFound();
   return course;
 });
@@ -38,7 +50,6 @@ export async function generateMetadata({
 }): Promise<Metadata> {
   const { id } = await params;
 
-  // The page renders the route boundary if the request fails.
   const course = await loadCourse(id).catch(() => null);
   if (!course) return {};
   return { title: course.title, description: stripHtmlToText(course.description) };

@@ -31,6 +31,31 @@ export interface TeamScopeSummary {
   totalEmployees: number;
 }
 
+export async function managedOrgUnitIds(
+  db: Prisma.TransactionClient,
+  userId: string,
+): Promise<string[]> {
+  const rows = await db.$queryRaw<{ id: string }[]>(Prisma.sql`
+      WITH RECURSIVE tree AS (
+        SELECT u.id, ARRAY[u.id] AS path, 1 AS depth
+        FROM "OrgUnit" u
+        JOIN "User" m ON m.id = u."managerUserId" AND m.active
+        JOIN "Membership" a ON a."userId" = m.id
+          AND a."organizationId" = ${ACADEMIC_ORGANIZATION_ID} AND a.active
+        WHERE u."managerUserId" = ${userId} AND u.active
+        UNION
+        SELECT o.id, tree.path || o.id, tree.depth + 1
+        FROM "OrgUnit" o
+        INNER JOIN tree ON o."parentId" = tree.id
+        WHERE o."active" = TRUE
+          AND tree.depth < 20
+          AND NOT (o.id = ANY(tree.path))
+      )
+      SELECT DISTINCT id FROM tree
+    `);
+  return rows.map((row) => row.id);
+}
+
 @Injectable()
 export class TeamScopeService {
   constructor(private readonly db: PrismaService) {}
@@ -53,26 +78,8 @@ export class TeamScopeService {
     });
   }
 
-  async getManagedOrgUnitIds(userId: string): Promise<string[]> {
-    const rows = await this.db.$queryRaw<{ id: string }[]>(Prisma.sql`
-      WITH RECURSIVE tree AS (
-        SELECT u.id, ARRAY[u.id] AS path, 1 AS depth
-        FROM "OrgUnit" u
-        JOIN "User" m ON m.id = u."managerUserId" AND m.active
-        JOIN "Membership" a ON a."userId" = m.id
-          AND a."organizationId" = ${ACADEMIC_ORGANIZATION_ID} AND a.active
-        WHERE u."managerUserId" = ${userId} AND u.active
-        UNION
-        SELECT o.id, tree.path || o.id, tree.depth + 1
-        FROM "OrgUnit" o
-        INNER JOIN tree ON o."parentId" = tree.id
-        WHERE o."active" = TRUE
-          AND tree.depth < 20
-          AND NOT (o.id = ANY(tree.path))
-      )
-      SELECT DISTINCT id FROM tree
-    `);
-    return rows.map((row) => row.id);
+  getManagedOrgUnitIds(userId: string) {
+    return managedOrgUnitIds(this.db, userId);
   }
 
   async getScopeSummary(userId: string): Promise<TeamScopeSummary> {

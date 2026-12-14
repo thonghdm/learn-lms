@@ -136,6 +136,11 @@ async function proxyToBackend(
         responseHeaders.set(name, value);
       }
     }
+    responseHeaders.set("vary", "Cookie, Authorization");
+    if (!responseHeaders.has("cache-control")) {
+      responseHeaders.set("cache-control", "private, no-store");
+      responseHeaders.delete("etag");
+    }
 
     return new Response(upstream.body, {
       status: upstream.status,

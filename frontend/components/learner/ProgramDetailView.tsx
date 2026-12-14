@@ -1,11 +1,9 @@
 'use client';
 
-import { useState } from 'react';
 import { ButtonLoading, InlineLoading } from '@/components/ui/loading';
-import { useAsyncResource } from '@/hooks/useAsyncResource';
-import { useSafeMutation } from '@/hooks/useAsyncLifecycle';
 import { getLocalizedApiError } from '@/lib/api-error';
 import Link from 'next/link';
+import { useProgramRegistration } from '@/components/learner/useProgramRegistration';
 import { useSession } from 'next-auth/react';
 import { toast } from 'sonner';
 import {
@@ -28,35 +26,49 @@ import { LoadingRegion, Skeleton } from '@/components/ui/skeleton';
 import { CourseCover } from '@/components/courses/course-cover';
 import { MainNav } from '@/components/layout/main-nav';
 import { LearningCenterShell } from '@/components/learner/LearningCenterShell';
-import { enrollInLearnerProgram, fetchLearnerProgramDetail } from '@/lib/api';
 import { stripHtmlToText } from '@/lib/html-text';
 import { useLocale } from '@/lib/i18n/use-locale';
 import { cn } from '@/lib/utils';
 
 export function ProgramDetailView({ programId }: { programId: string }) {
-  const { status: sessionStatus } = useSession();
+  const { data, status } = useSession();
+  return (
+    <ProgramSession
+      key={JSON.stringify([
+        programId,
+        data?.user?.id,
+        data?.accessTokenExpires,
+      ])}
+      programId={programId}
+      sessionStatus={status}
+    />
+  );
+}
+
+function ProgramSession({
+  programId,
+  sessionStatus,
+}: {
+  programId: string;
+  sessionStatus: ReturnType<typeof useSession>["status"];
+}) {
   const { t } = useLocale();
   const d = t.learningCenter;
   const c = d.catalog;
 
-  const { data: program, loading, isRefreshing, backgroundError, reload, error } = useAsyncResource(
-    (signal) => fetchLearnerProgramDetail(programId, signal),
-    [programId, sessionStatus],
-    { enabled: sessionStatus !== 'loading', preserveDataOnError: true },
-  );
-  const [notice, setNotice] = useState<'ENROLLED' | 'PENDING' | null>(null);
-  const needsCourseApprovalOrAssignment = program?.courses.some((course) =>
-    !course.enrolled && (course.enrollmentMode === 'APPROVAL_REQUIRED' || course.enrollmentMode === 'ASSIGNED_ONLY'),
-  );
-  const canApplyCourseRegistration = program?.courses.some((course) =>
-    !course.enrolled && course.enrollmentMode !== 'ASSIGNED_ONLY',
-  );
-
-  const { pending: enrolling, run: enroll } = useSafeMutation(async () => {
-    const result = await enrollInLearnerProgram(programId);
-    setNotice(result.status);
-    reload();
-  });
+  const {
+    program,
+    loading,
+    isRefreshing,
+    backgroundError,
+    reload,
+    error,
+    notice,
+    needsCourseApprovalOrAssignment,
+    canApplyCourseRegistration,
+    enrolling,
+    enroll,
+  } = useProgramRegistration(programId, sessionStatus);
 
   const body = sessionStatus === 'loading' || (loading && !program) ? (
     <main className='container-page flex-1 space-y-6 py-8'>
@@ -165,7 +177,7 @@ export function ProgramDetailView({ programId }: { programId: string }) {
               ) : null}
 
               <div className='flex flex-wrap items-center gap-3 pt-1'>
-                {sessionStatus !== 'authenticated' ? (
+                {!program.courseCount ? null : sessionStatus !== 'authenticated' ? (
                   program.enrollmentMode === 'ASSIGNED_ONLY' ? (
                     <p className='inline-flex items-center gap-1.5 text-sm text-muted-foreground'>
                       <Lock aria-hidden='true' className='size-4' />
@@ -176,7 +188,7 @@ export function ProgramDetailView({ programId }: { programId: string }) {
                       <Link href='/auth/signin'>{c.signInToEnroll}</Link>
                     </Button>
                   )
-                ) : program.enrolled || (program.requestStatus === 'APPROVED' && !canApplyCourseRegistration) ? null : program.enrollmentMode === 'ASSIGNED_ONLY' ? (
+                ) : program.enrolled || ((program.requestStatus === 'APPROVED' || program.enrollmentMode === 'PUBLIC') && !canApplyCourseRegistration) ? null : program.enrollmentMode === 'ASSIGNED_ONLY' ? (
                   <p className='inline-flex items-center gap-1.5 text-sm text-muted-foreground'>
                     <Lock aria-hidden='true' className='size-4' />
                     {c.assignedOnlyNotice}
@@ -186,7 +198,7 @@ export function ProgramDetailView({ programId }: { programId: string }) {
                     {c.pendingApprovalBadge}
                   </Button>
                 ) : (
-                  <ButtonLoading type='button' disabled={isRefreshing} loading={enrolling} loadingText={c.enrolling}
+                  <ButtonLoading type='button' disabled={!program.courseCount || isRefreshing || Boolean(backgroundError)} loading={enrolling} loadingText={c.enrolling}
                     onClick={() => void enroll().catch((error) => toast.error(getLocalizedApiError(error, t, { fallback: t.courseDetail.enrollError })))}>
                     {program.enrollmentMode === 'APPROVAL_REQUIRED' && program.requestStatus !== 'APPROVED'
                         ? c.requestEnroll
@@ -220,6 +232,7 @@ export function ProgramDetailView({ programId }: { programId: string }) {
           </div>
           <Card className='overflow-hidden rounded-xl'>
             <CardContent className='divide-y p-0'>
+              {!program.courseCount && <p className='p-4 text-sm text-muted-foreground'>{c.noVisibleCourses}</p>}
               {program.courses.map((course, idx) => {
                 const completed = course.status === 'COMPLETED';
                 const locked = course.locked;
@@ -273,7 +286,7 @@ export function ProgramDetailView({ programId }: { programId: string }) {
                           {course.isRequired ? c.requiredCourse : c.electiveCourse}
                         </Badge>
                         {!course.enrolled && course.enrollmentMode === 'APPROVAL_REQUIRED' ? (
-                          <Badge variant='warning'>{c.approvalRequiredBadge}</Badge>
+                          <Badge variant='warning'>{course.pendingApproval ? c.pendingApprovalBadge : c.approvalRequiredBadge}</Badge>
                         ) : !course.enrolled && course.enrollmentMode === 'ASSIGNED_ONLY' ? (
                           <Badge variant='outline'>{c.assignedOnlyBadge}</Badge>
                         ) : null}

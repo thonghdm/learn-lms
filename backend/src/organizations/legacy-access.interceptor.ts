@@ -1,3 +1,4 @@
+import { visibleLearningCourse } from '../enrollments/active-enrollment';
 import {
   CallHandler,
   ExecutionContext,
@@ -67,14 +68,21 @@ export class LegacyAccessInterceptor implements NestInterceptor {
         courseId = courseParamMatch[1];
       let course: any;
       if (courseId) {
+        const learningAccess =
+          !writing ||
+          /^\/progress\//.test(path) ||
+          path === '/enrollments/progress' ||
+          (req.method === 'DELETE' && /^\/enrollments\/[^/]+$/.test(path));
         course = await this.db.course.findFirst({
           where: isAdminLearningRoute
             ? { id: String(courseId), organizationId: 'default-academic' }
-            : {
-                id: String(courseId),
-                organizationId: 'default-academic',
-                isPublic: true,
-              },
+            : learningAccess
+              ? { id: String(courseId), ...visibleLearningCourse(user?.id) }
+              : {
+                  id: String(courseId),
+                  organizationId: 'default-academic',
+                  isPublic: true,
+                },
         });
         if (!course) throw new NotFoundException('Course not found');
       }

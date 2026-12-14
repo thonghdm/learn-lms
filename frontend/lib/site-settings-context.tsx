@@ -8,6 +8,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
+import { usePathname } from "next/navigation";
 import { useLocale } from "./i18n/use-locale";
 import { DEFAULT_SITE_SETTINGS } from "./site-settings";
 import type { PublicSiteSettings } from "@/types/admin-settings";
@@ -25,6 +26,7 @@ const SettingsContext = createContext<SettingsValue>({
 
 export function SiteSettingsProvider({ children }: { children: ReactNode }) {
   const { locale } = useLocale();
+  const pathname = usePathname();
   useEffect(() => { document.documentElement.lang = locale; }, [locale]);
   const [settings, setSettings] = useState(DEFAULT_SITE_SETTINGS);
   const [loaded, setLoaded] = useState(false);
@@ -69,10 +71,11 @@ export function SiteSettingsProvider({ children }: { children: ReactNode }) {
   }, [refreshSiteSettings]);
   useEffect(() => {
     const defaultName = DEFAULT_SITE_SETTINGS.siteName;
+    const brandName = settings.siteName.trim() || defaultName;
     const addBrand = (title: string) => {
-      if (title === defaultName) return settings.siteName;
+      if (title === defaultName) return brandName;
       const suffix = ` · ${defaultName}`;
-      return title.endsWith(suffix) ? `${title.slice(0, -suffix.length)} · ${settings.siteName}` : title;
+      return title.endsWith(suffix) ? `${title.slice(0, -suffix.length)} · ${brandName}` : title;
     };
     let original = document.title;
     let lastWritten: string | undefined;
@@ -91,11 +94,28 @@ export function SiteSettingsProvider({ children }: { children: ReactNode }) {
       subtree: true,
       characterData: true,
     });
+    const bodyObserver = new MutationObserver((mutations) => {
+      for (const mutation of mutations) {
+        for (const node of mutation.addedNodes) {
+          if (
+            node instanceof Element &&
+            (node.tagName === "TITLE" || node.querySelector("title"))
+          ) {
+            synchronize();
+            return;
+          }
+        }
+      }
+    });
+    if (document.body) {
+      bodyObserver.observe(document.body, { childList: true, subtree: true });
+    }
     return () => {
       observer.disconnect();
+      bodyObserver.disconnect();
       if (lastWritten === document.title) document.title = original;
     };
-  }, [settings.siteName]);
+  }, [settings.siteName, pathname]);
   return (
     <SettingsContext.Provider value={{ settings, loaded, refreshSiteSettings }}>
       {children}

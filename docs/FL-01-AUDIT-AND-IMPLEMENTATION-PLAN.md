@@ -1,5 +1,7 @@
 # FL-01 — Audit Report and Implementation Plan (Registration, Login and Logout)
 
+FL-1 implementation is accepted and approved for merge.
+
 - **Flow:** FL-01 — Registration, Login and Logout
 - **Baseline Commit:** `1c91e5e` (`origin/main`)
 - **Branch:** `fix/fl-01-authentication-lifecycle`
@@ -9,18 +11,19 @@
 
 ## Executive Summary
 
-| Category | Count | IDs |
-| --- | --- | --- |
-| CONFIRMED & IMPLEMENTED | 22 | `AUTH-01`, `AUTH-02`, `AUTH-03`, `AUTH-04`, `AUTH-05`, `AUTH-06`, `AUTH-07`, `AUTH-08`, `AUTH-10`, `AUTH-11`, `AUTH-12`, `AUTH-13`, `AUTH-14`, `AUTH-15`, `AUTH-16`, `AUTH-17`, `AUTH-20`, `AUTH-21`, `AUTH-22`, `AUTH-23`, `AUTH-24`, `AUTH-25` |
-| ALREADY FIXED / APPROVED AS-IS | 2 (+3 B-series) | `AUTH-09` (Approved — keep `HQ`), `AUTH-18` (hardened), `B-002`, `B-010`, `B-020` |
-| DEFERRED | 1 | `AUTH-19` (Deferred to separate feature) |
-| **Total Findings** | **25 (+3 B-series)** | `AUTH-01`–`AUTH-25`, `B-002`, `B-010`, `B-020` |
+| Category                       | Count                | IDs                                                                                                                                                                                                                                              |
+| ------------------------------ | -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| CONFIRMED & IMPLEMENTED        | 22                   | `AUTH-01`, `AUTH-02`, `AUTH-03`, `AUTH-04`, `AUTH-05`, `AUTH-06`, `AUTH-07`, `AUTH-08`, `AUTH-10`, `AUTH-11`, `AUTH-12`, `AUTH-13`, `AUTH-14`, `AUTH-15`, `AUTH-16`, `AUTH-17`, `AUTH-20`, `AUTH-21`, `AUTH-22`, `AUTH-23`, `AUTH-24`, `AUTH-25` |
+| ALREADY FIXED / APPROVED AS-IS | 2 (+3 B-series)      | `AUTH-09` (Approved — keep `HQ`), `AUTH-18` (hardened), `B-002`, `B-010`, `B-020`                                                                                                                                                                |
+| DEFERRED                       | 1                    | `AUTH-19` (Deferred to separate feature)                                                                                                                                                                                                         |
+| **Total Findings**             | **25 (+3 B-series)** | `AUTH-01`–`AUTH-25`, `B-002`, `B-010`, `B-020`                                                                                                                                                                                                   |
 
 ---
 
 ## Findings
 
 ### AUTH-01 — Legacy Token Storage in `localStorage` and Axios Defaults
+
 - **Verification status:** CONFIRMED
 - **Severity:** High
 - **Source file and line:** `frontend/lib/api.ts:90`, `frontend/lib/api.ts:106-128`, `frontend/lib/api.ts:191-725`
@@ -34,6 +37,7 @@
 - **Business approval required:** No.
 
 ### AUTH-02 — Backend JWT Expiration (1d) vs NextAuth Session Expiration (30d)
+
 - **Verification status:** CONFIRMED
 - **Severity:** Critical
 - **Source file and line:** `backend/src/auth/constants.ts:13`, `frontend/lib/auth.ts:117-120`
@@ -47,6 +51,7 @@
 - **Business approval required:** No.
 
 ### AUTH-03 — Per-Session Revocation (`APPROVED & IMPLEMENTED`)
+
 - **Verification status:** APPROVED & IMPLEMENTED
 - **Severity:** High
 - **Source file and line:** `backend/prisma/schema.prisma`, `backend/prisma/migrations/20261225100000_auth_sessions/migration.sql`, `backend/src/auth/auth.service.ts`, `backend/src/auth/jwt.strategy.ts`, `backend/src/auth/auth-session-cleanup.service.ts`, `backend/src/users/users.service.ts`, `backend/src/admin/enterprise-users/enterprise-users.service.ts`, `backend/src/admin/enterprise-users/leave-date.service.ts`, `frontend/lib/auth-client.ts`, `frontend/app/profile/profile-account.tsx`
@@ -60,17 +65,20 @@
 - **Verification:** Covered in `auth.service.spec.ts`, `migration.e2e-spec.ts`, `auth-fl01.e2e-spec.ts`, and real multi-device Docker Compose + Playwright E2E.
 
 ### AUTH-09 — Public Registration Auto-Assigns `HQ` OrgUnit (`APPROVED — Keep HQ`)
+
 - **Verification status:** APPROVED (Preserved as-is)
 - **Severity:** Medium
 - **Source file and line:** `backend/src/auth/auth.service.ts`
 - **Actual behavior:** Existing `HQ` assignment on self-registration is approved and preserved.
 
 ### AUTH-19 — Account Recovery (`DEFERRED`)
+
 - **Verification status:** DEFERRED (Separate Future Feature)
 - **Severity:** Medium
 - **Actual behavior:** Email verification and self-service password reset remain deferred to a separate feature; admin-assisted reset and authenticated password change remain active.
 
 ### AUTH-25 — Next.js BFF & Internal API Key Protection (`X-Internal-API-Key`)
+
 - **Verification status:** CONFIRMED & IMPLEMENTED
 - **Severity:** High
 - **Source file and line:** `backend/src/auth/internal-api-key.guard.ts`, `backend/src/app.module.ts`, `backend/src/main.ts`, `frontend/lib/bff.ts`, `frontend/app/api/bff/[...path]/route.ts`, `docker-compose.prod.yml`
@@ -79,6 +87,7 @@
 - **Business approval required:** No.
 
 ### AUTH-04 — Fragmented Logout Across Admin, Learner, and Workspace UIs
+
 - **Verification status:** CONFIRMED
 - **Severity:** High
 - **Source file and line:** `frontend/hooks/useAuth.ts:36-40`, `frontend/components/admin/AdminTopHeader.tsx:182-188`, `frontend/components/layout/main-nav.tsx:85-95`, `frontend/components/admin/users/TransferAdminCard.tsx:29`, `frontend/lib/api.ts:89-93`
@@ -92,6 +101,7 @@
 - **Business approval required:** No.
 
 ### AUTH-05 — Password Policy Inconsistency & Bcrypt 72-Byte UTF-8 Limit
+
 - **Verification status:** CONFIRMED
 - **Severity:** High
 - **Source file and line:** `backend/src/auth/register.dto.ts:5`, `backend/src/users/dto/change-password.dto.ts:10-11`, `backend/src/users/dto/create-user.dto.ts:15-16`, `backend/src/users/dto/update-user.dto.ts:41-42`, `backend/src/users/users.service.ts:61-63`, `frontend/components/auth/sign-up-form.tsx:26`
@@ -105,6 +115,7 @@
 - **Business approval required:** No.
 
 ### AUTH-06 — Missing Rate Limiting on Login/Registration & Untrusted IP Header Extraction
+
 - **Verification status:** CONFIRMED
 - **Severity:** High
 - **Source file and line:** `backend/src/app.controller.ts:22-31`, `backend/src/audit/audit.service.ts:25-38`
@@ -118,6 +129,7 @@
 - **Business approval required:** No.
 
 ### AUTH-07 — Callback URL Preservation & Open Redirect Prevention
+
 - **Verification status:** CONFIRMED
 - **Severity:** Medium
 - **Source file and line:** `frontend/components/auth/sign-in-form.tsx:60`, `frontend/components/auth/sign-up-form.tsx:47-51,69`, `frontend/lib/api.ts:92`
@@ -131,6 +143,7 @@
 - **Business approval required:** No.
 
 ### AUTH-08 — Error Differentiation on Sign-In & Rate-Limit Error Localization
+
 - **Verification status:** CONFIRMED
 - **Severity:** High
 - **Source file and line:** `frontend/components/auth/sign-in-form.tsx:35-42`, `frontend/lib/auth.ts:58-75`, `frontend/lib/api-error.ts:44-59`
@@ -144,6 +157,7 @@
 - **Business approval required:** No.
 
 ### AUTH-09 — Public Registration Auto-Assigns `HQ` OrgUnit
+
 - **Verification status:** NEEDS BUSINESS DECISION
 - **Severity:** Medium
 - **Source file and line:** `backend/src/auth/auth.service.ts:80-99`
@@ -157,6 +171,7 @@
 - **Business approval required:** Yes (business rule).
 
 ### AUTH-10 — Validation & Account Identity Alignment
+
 - **Verification status:** CONFIRMED
 - **Severity:** Medium
 - **Source file and line:** `backend/src/auth/register.dto.ts:3-7`, `backend/src/auth/auth.service.ts:67-99`, `frontend/components/auth/sign-up-form.tsx:23-29`
@@ -170,6 +185,7 @@
 - **Business approval required:** No.
 
 ### AUTH-11 — Loading Lifecycle & Lost-Response Recovery
+
 - **Verification status:** CONFIRMED
 - **Severity:** Medium
 - **Source file and line:** `frontend/components/auth/sign-in-form.tsx:33-44`, `frontend/components/auth/sign-up-form.tsx:43-58`
@@ -183,6 +199,7 @@
 - **Business approval required:** No.
 
 ### AUTH-12 — FL-29 Personality Invitation Recorded Before Frontend Displays It
+
 - **Verification status:** CONFIRMED
 - **Severity:** High
 - **Source file and line:** `backend/src/personality/personality-preferences.service.ts:67-82`, `frontend/components/auth/personality-invitation.tsx:42-55`
@@ -196,6 +213,7 @@
 - **Business approval required:** No.
 
 ### AUTH-13 — User Identity Mapping (`username` vs `name` vs `role`)
+
 - **Verification status:** CONFIRMED
 - **Severity:** Medium
 - **Source file and line:** `frontend/lib/auth.ts:48-54,82-110`, `frontend/hooks/useAuth.ts:19-25`, `frontend/types/next-auth.d.ts`
@@ -209,6 +227,7 @@
 - **Business approval required:** No.
 
 ### AUTH-14 — Permission & Account State Changes During Active Sessions
+
 - **Verification status:** CONFIRMED
 - **Severity:** Medium
 - **Source file and line:** `backend/src/auth/jwt.strategy.ts:17-33`, `frontend/lib/auth.ts:89-99`
@@ -222,6 +241,7 @@
 - **Business approval required:** No.
 
 ### AUTH-15 — Authenticated User Visiting `/auth/signup`
+
 - **Verification status:** CONFIRMED
 - **Severity:** Medium
 - **Source file and line:** `frontend/app/auth/signup/page.tsx:1-13`
@@ -235,6 +255,7 @@
 - **Business approval required:** No.
 
 ### AUTH-16 — Duplicate `getSession()` Calls on Every Axios Request
+
 - **Verification status:** CONFIRMED
 - **Severity:** High
 - **Source file and line:** `frontend/lib/api.ts:42-50`
@@ -248,6 +269,7 @@
 - **Business approval required:** No.
 
 ### AUTH-17 — Authentication Audit Logs
+
 - **Verification status:** CONFIRMED
 - **Severity:** Medium
 - **Source file and line:** `backend/src/audit/audit.interceptor.ts:87-89`, `backend/src/auth/auth.service.ts`, `backend/src/users/users.service.ts`
@@ -261,6 +283,7 @@
 - **Business approval required:** No.
 
 ### AUTH-18 — Production Secrets Validation (Revalidation of B-002)
+
 - **Verification status:** ALREADY FIXED (Hardened)
 - **Severity:** Low (hardening)
 - **Source file and line:** `backend/src/auth/constants.ts:1-14`, `frontend/lib/auth.ts:11-23`
@@ -274,6 +297,7 @@
 - **Business approval required:** No.
 
 ### AUTH-19 — Account Recovery (Email Verification, Forgot Password, Password Reset)
+
 - **Verification status:** NEEDS BUSINESS DECISION
 - **Severity:** Medium
 - **Source file and line:** `backend/src/app.controller.ts`, `frontend/components/auth/sign-in-form.tsx`
@@ -287,6 +311,7 @@
 - **Business approval required:** Yes (new product feature & schema change).
 
 ### AUTH-20 — Centralized 401 & 403 Handling Across All API Clients
+
 - **Verification status:** CONFIRMED
 - **Severity:** High
 - **Source file and line:** `frontend/lib/api.ts:83-93`, `frontend/lib/organizations.ts:168-184`, `frontend/components/learner/NotificationRealtimeProvider.tsx:240`
@@ -300,6 +325,7 @@
 - **Business approval required:** No.
 
 ### AUTH-21 — Dead NextAuth v5 Shim (`frontend/auth.ts`)
+
 - **Verification status:** CONFIRMED
 - **Severity:** Low
 - **Source file and line:** `frontend/auth.ts:1-4`
@@ -311,6 +337,7 @@
 - **Business approval required:** No.
 
 ### AUTH-22 — Dead Unvalidated `AuthController` (`backend/src/auth/auth.controller.ts`)
+
 - **Verification status:** CONFIRMED
 - **Severity:** Low
 - **Source file and line:** `backend/src/auth/auth.controller.ts:1-37`
@@ -322,6 +349,7 @@
 - **Business approval required:** No.
 
 ### AUTH-23 — `AuthService.validateUser` Leaves Bcrypt Password Hash on `req.user`
+
 - **Verification status:** CONFIRMED
 - **Severity:** Medium
 - **Source file and line:** `backend/src/auth/auth.service.ts:16-19`
@@ -334,6 +362,7 @@
 - **Business approval required:** No.
 
 ### AUTH-24 — Missing `/auth/error` Route Configured in NextAuth
+
 - **Verification status:** CONFIRMED
 - **Severity:** Low
 - **Source file and line:** `frontend/lib/auth.ts:115`

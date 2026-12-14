@@ -1,4 +1,6 @@
 "use client";
+import { isAxiosError } from "axios";
+import { useSession } from "next-auth/react";
 import { useState } from "react";
 import { Button, ButtonLoading } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -35,6 +37,15 @@ import type {
 } from "@/types/admin-course-builder";
 import { TextAreaField } from "./builder/BuilderUI";
 export function EnrollmentRequestsTab() {
+  const { data } = useSession();
+  return (
+    <RequestList
+      key={JSON.stringify([data?.user?.id, data?.accessTokenExpires])}
+    />
+  );
+}
+
+function RequestList() {
   const { t, intlTag } = useLocale();
   const r = t.enrollmentRequests;
   const list = useListPage();
@@ -193,8 +204,12 @@ export function EnrollmentRequestsTab() {
         onOpenChange={(open) => !open && !busy && setReview(null)}
       >
         <DialogContent
-          onEscapeKeyDown={(event) => { if (busy) event.preventDefault(); }}
-          onPointerDownOutside={(event) => { if (busy) event.preventDefault(); }}
+          onEscapeKeyDown={(event) => {
+            if (busy) event.preventDefault();
+          }}
+          onPointerDownOutside={(event) => {
+            if (busy) event.preventDefault();
+          }}
           closeLabel={t.common.admin.close}
         >
           <DialogHeader>
@@ -207,20 +222,25 @@ export function EnrollmentRequestsTab() {
             className="space-y-4"
             onSubmit={async (e) => {
               e.preventDefault();
-              if (
-                review &&
-                (await run(() =>
-                  api.post(
+              if (!review || busy) return;
+              let stale = false;
+              const saved = await run(() =>
+                api
+                  .post(
                     `/admin/enrollment-requests/${review.request.id}/${review.action}`,
                     { reviewNote: note },
-                  ),
-                ))
-              ) {
-                setReview(null);
-                if (resource.data?.items.length === 1 && list.page > 1)
-                  list.setPage(list.page - 1);
-                else resource.reload();
-              }
+                  )
+                  .catch((error: unknown) => {
+                    stale =
+                      isAxiosError(error) &&
+                      [404, 409].includes(error.response?.status ?? 0);
+                    throw error;
+                  }),
+              );
+              if (saved || stale) setReview(null);
+              if (saved && resource.data?.items.length === 1 && list.page > 1)
+                list.setPage(list.page - 1);
+              else resource.reload();
             }}
           >
             <p className="text-sm font-medium">

@@ -44,7 +44,12 @@ type SortKey = 'display_order' | 'popular' | 'lessons' | 'alphabetical';
 type ViewMode = 'auto' | 'grid' | 'list';
 
 export function RegistrationCenterView() {
-  const { status: sessionStatus } = useSession();
+  const { data: session, status: sessionStatus } = useSession();
+  const sessionUserId = session?.user?.id ?? null;
+  return <RegistrationSession key={JSON.stringify([sessionStatus, sessionUserId])} sessionStatus={sessionStatus} />;
+}
+
+function RegistrationSession({ sessionStatus }: { sessionStatus: ReturnType<typeof useSession>['status'] }) {
   const { t, locale } = useLocale();
   const d = t.learningCenter;
   const c = d.catalog;
@@ -266,10 +271,12 @@ export function RegistrationCenterView() {
                 }
               >
                 <EnrollmentPill
-                  enrolled={item.enrolled}
+                  enrolled={item.enrolled && (!isProgram || item.enrolledCourseCount === item.courseCount)}
                   requestStatus={item.requestStatus}
                   enrolledLabel={c.enrolledBadge}
-                  notEnrolledLabel={c.notEnrolledBadge}
+                  notEnrolledLabel={isProgram && item.enrolledCourseCount > 0
+                    ? c.partialEnrollment(item.enrolledCourseCount, item.courseCount)
+                    : c.notEnrolledBadge}
                   pendingLabel={c.pendingApprovalBadge}
                   rejectedLabel={c.rejectedBadge}
                 />
@@ -369,10 +376,12 @@ export function RegistrationCenterView() {
                 </div>
                 <div className='flex shrink-0 items-center justify-between gap-3 pt-0.5 sm:justify-end sm:pt-0'>
                   <EnrollmentPill
-                    enrolled={item.enrolled}
+                    enrolled={item.enrolled && (!isProgram || item.enrolledCourseCount === item.courseCount)}
                     requestStatus={item.requestStatus}
                     enrolledLabel={c.enrolledBadge}
-                    notEnrolledLabel={c.notEnrolledBadge}
+                    notEnrolledLabel={isProgram && item.enrolledCourseCount > 0
+                    ? c.partialEnrollment(item.enrolledCourseCount, item.courseCount)
+                    : c.notEnrolledBadge}
                     pendingLabel={c.pendingApprovalBadge}
                     rejectedLabel={c.rejectedBadge}
                   />
@@ -413,6 +422,8 @@ export function RegistrationCenterView() {
                     setQuery(e.target.value);
                     setPage(1);
                   }}
+                  maxLength={120}
+                  aria-label={c.searchPlaceholder}
                   placeholder={c.searchPlaceholder}
                   className='h-9 bg-card pl-9 text-base md:text-sm [@media(pointer:coarse)]:min-h-11'
                 />
