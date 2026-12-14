@@ -45,6 +45,7 @@ export class EnrollmentsService {
         where: {
           userId: userId.toString(),
           courseId: courseId,
+          status: 'ACTIVE',
         },
       }),
       this.prisma.enrollmentRequest.findFirst({
@@ -52,7 +53,7 @@ export class EnrollmentsService {
           userId: userId.toString(),
           courseId: courseId,
         },
-        orderBy: { createdAt: 'desc' },
+        orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
         select: { status: true },
       }),
     ]);

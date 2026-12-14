@@ -37,6 +37,9 @@ export class LessonsService {
     viewer?: { id?: string; role?: string } | null,
   ) {
     const isAdmin = viewer?.role === 'admin';
+    if (!courseId && !isAdmin) {
+      return [];
+    }
     const lessons = await this.prisma.lesson.findMany({
       where: {
         ...(courseId ? { courseId } : {}),
@@ -92,7 +95,11 @@ export class LessonsService {
       const hasVideo = Boolean(lesson.videoUrl?.trim());
       if (locked) {
         return {
-          ...lesson,
+          id: lesson.id,
+          courseId: lesson.courseId,
+          title: lesson.title,
+          order: lesson.order,
+          minReadMinutes: lesson.minReadMinutes,
           content: null,
           videoUrl: null,
           primaryMediaId: null,

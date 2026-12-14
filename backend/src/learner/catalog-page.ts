@@ -3,35 +3,56 @@ import { buildPaginationMeta, parsePagination } from '../common/pagination';
 import type { CatalogQuery } from './learner-catalog.service';
 
 type CatalogKey = { id: string; kind: 'course' | 'program' };
-type CatalogCounts = Record<'all' | 'program' | 'course' | 'enrolled' | 'available', number>;
+type CatalogCounts = Record<
+  'all' | 'program' | 'course' | 'enrolled' | 'available',
+  number
+>;
 
 export async function selectCatalogPage(
   db: Prisma.TransactionClient,
   userId: string | null,
   query: CatalogQuery,
 ) {
-  const type = query.type === 'program' || query.type === 'course' ? query.type : 'all';
-  const enrollment = userId && (query.enrollment === 'enrolled' || query.enrollment === 'available')
-    ? query.enrollment : 'all';
-  const search = query.q?.trim().toLowerCase() ?? '';
+  const type =
+    query.type === 'program' || query.type === 'course' ? query.type : 'all';
+  const enrollment =
+    userId &&
+    (query.enrollment === 'enrolled' || query.enrollment === 'available')
+      ? query.enrollment
+      : 'all';
+  const search = (query.q ?? '')
+    .normalize('NFC')
+    .trim()
+    .replace(/\s+/g, ' ')
+    .slice(0, 120)
+    .toLowerCase();
   const { page, pageSize } = parsePagination(query);
+  const needLessonCount = query.sort === 'lessons';
+  const needEnrollmentCount = query.sort === 'popular';
+  const lessonCountExpr = needLessonCount
+    ? Prisma.sql`(SELECT count(*) FROM "Lesson" l WHERE l."courseId" = c."id")`
+    : Prisma.sql`0::bigint`;
+  const enrollmentCountExpr = needEnrollmentCount
+    ? Prisma.sql`(SELECT count(*) FROM "Enrollment" e WHERE e."courseId" = c."id")`
+    : Prisma.sql`0::bigint`;
   const kindOrder = type === 'all' ? Prisma.sql`kind DESC,` : Prisma.empty;
-  const sortOrder = query.sort === 'alphabetical'
-    ? Prisma.sql`lower(title), title,`
-    : query.sort === 'lessons'
-      ? Prisma.sql`lesson_count DESC, lower(title), title,`
-      : query.sort === 'popular'
-        ? Prisma.sql`${kindOrder} enrollment_count DESC, lower(title), title,`
-        : kindOrder;
+  const sortOrder =
+    query.sort === 'alphabetical'
+      ? Prisma.sql`lower(title), title,`
+      : query.sort === 'lessons'
+        ? Prisma.sql`lesson_count DESC, lower(title), title,`
+        : query.sort === 'popular'
+          ? Prisma.sql`${kindOrder} enrollment_count DESC, lower(title), title,`
+          : kindOrder;
 
-  // Aggregate card metrics and policy visibility in PostgreSQL. Fetch full
-  // card projections only after the page keys are known.
-  const [result] = await db.$queryRaw<Array<{ keys: CatalogKey[]; counts: CatalogCounts; total: number }>>`
+  const [result] = await db.$queryRaw<
+    Array<{ keys: CatalogKey[]; counts: CatalogCounts; total: number }>
+  >`
     WITH published_courses AS (
       SELECT c."id", c."title", c."description", c."code", c."isPublic",
         c."enrollmentMode", c."learnerDisplayOrder", c."createdAt",
-        (SELECT count(*) FROM "Lesson" l WHERE l."courseId" = c."id") AS lesson_count,
-        (SELECT count(*) FROM "Enrollment" e WHERE e."courseId" = c."id") AS enrollment_count,
+        ${lessonCountExpr} AS lesson_count,
+        ${enrollmentCountExpr} AS enrollment_count,
         EXISTS (SELECT 1 FROM "Enrollment" e
           WHERE e."courseId" = c."id" AND e."userId" = ${userId}::text AND e."status" = 'ACTIVE') AS enrolled
       FROM "Course" c
@@ -98,5 +119,8 @@ export async function selectCatalogPage(
       ) page_items), '[]'::jsonb) AS keys
     FROM tally
   `;
-  return { ...result, pagination: buildPaginationMeta(result.total, page, pageSize) };
+  return {
+    ...result,
+    pagination: buildPaginationMeta(result.total, page, pageSize),
+  };
 }
