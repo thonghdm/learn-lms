@@ -1,6 +1,7 @@
 const assert = require('node:assert/strict');
 const { randomUUID } = require('node:crypto');
 const { JwtService } = require('@nestjs/jwt');
+const { signSessionToken } = require('./test-auth-token.cjs');
 
 async function verifyOrgUnitTransfers(app, db, secret, transfers) {
   const base = await app.getUrl();
@@ -36,10 +37,11 @@ async function verifyOrgUnitTransfers(app, db, secret, transfers) {
     orgUnitId: null,
   });
   const request = async (method, path, body, as = admin.id) => {
+    const bearer = as ? await signSessionToken(db, jwt, { sub: as }) : null;
     const response = await fetch(`${base}/admin/org-units${path}`, {
       method,
       headers: {
-        ...(as ? { Authorization: `Bearer ${jwt.sign({ sub: as })}` } : {}),
+        ...(bearer ? { Authorization: `Bearer ${bearer}` } : {}),
         ...(body === undefined ? {} : { 'Content-Type': 'application/json' }),
       },
       ...(body === undefined ? {} : { body: JSON.stringify(body) }),

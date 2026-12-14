@@ -4,8 +4,10 @@ import {
   ForbiddenException,
   Injectable,
 } from '@nestjs/common';
+import { AuditSource, AuditStatus } from '@prisma/client';
 import * as bcrypt from 'bcrypt';
 import { PrismaService } from '../prisma/prisma.service';
+import { AuditService } from '../audit/audit.service';
 import { erasePersonalityAccount } from '../personality/personality-erasure';
 import { ChangePasswordDto } from './dto/change-password.dto';
 import { UpdateProfileDto } from './dto/update-profile.dto';
@@ -28,7 +30,10 @@ const profileFields = {
 
 @Injectable()
 export class UsersService {
-  constructor(private prisma: PrismaService) {}
+  constructor(
+    private prisma: PrismaService,
+    private auditService: AuditService,
+  ) {}
 
   getProfile(id: string) {
     return this.prisma.user.findUniqueOrThrow({
@@ -57,26 +62,63 @@ export class UsersService {
     });
   }
 
-  async changePassword(id: string, dto: ChangePasswordDto) {
-    if (Buffer.byteLength(dto.newPassword, 'utf8') > 72) {
-      throw new BadRequestException({ code: 'PASSWORD_TOO_LONG' });
-    }
+  async changePassword(
+    id: string,
+    dto: ChangePasswordDto,
+    ipAddress?: string | null,
+  ) {
     const user = await this.prisma.user.findUniqueOrThrow({
       where: { id },
-      select: { password: true },
+      select: { password: true, email: true, username: true },
     });
+    const recordAudit = (status: AuditStatus, errorMessage?: string) => {
+      void this.auditService.record({
+        actorId: id,
+        actorEmail: user.email ?? user.username ?? null,
+        action: 'AUTH.PASSWORD_CHANGE',
+        resourceType: 'User',
+        resourceId: id,
+        resourceName: user.username,
+        source: AuditSource.HTTP,
+        httpMethod: 'PUT',
+        path: '/users/profile/password',
+        ipAddress: ipAddress ?? null,
+        status,
+        errorMessage,
+      });
+    };
+    if (Buffer.byteLength(dto.newPassword, 'utf8') > 72) {
+      recordAudit(AuditStatus.FAILED, 'PASSWORD_TOO_LONG');
+      throw new BadRequestException({ code: 'PASSWORD_TOO_LONG' });
+    }
     if (!(await bcrypt.compare(dto.currentPassword, user.password))) {
+      recordAudit(AuditStatus.FAILED, 'INCORRECT_CURRENT_PASSWORD');
       throw new BadRequestException({ code: 'INCORRECT_CURRENT_PASSWORD' });
     }
     if (await bcrypt.compare(dto.newPassword, user.password)) {
+      recordAudit(AuditStatus.FAILED, 'PASSWORD_UNCHANGED');
       throw new BadRequestException({ code: 'PASSWORD_UNCHANGED' });
     }
     const password = await bcrypt.hash(dto.newPassword, 10);
-    const result = await this.prisma.user.updateMany({
-      where: { id, active: true, password: user.password },
-      data: { password },
+    const updatedCount = await this.prisma.$transaction(async (tx) => {
+      const result = await tx.user.updateMany({
+        where: { id, active: true, password: user.password },
+        data: { password },
+      });
+      if (!result.count) {
+        return 0;
+      }
+      await tx.authSession.updateMany({
+        where: { userId: id, revokedAt: null },
+        data: { revokedAt: new Date() },
+      });
+      return result.count;
     });
-    if (!result.count) throw new ConflictException();
+    if (!updatedCount) {
+      recordAudit(AuditStatus.FAILED, 'Conflict');
+      throw new ConflictException();
+    }
+    recordAudit(AuditStatus.SUCCESS);
     return { success: true };
   }
 
@@ -108,17 +150,28 @@ export class UsersService {
   }
 
   async update(id: string, updateUserDto: UpdateUserDto) {
-    return this.prisma.user.update({
-      where: { id },
-      data: updateUserDto,
-      select: {
-        id: true,
-        username: true,
-        email: true,
-        firstName: true,
-        lastName: true,
-        role: true,
-      },
+    const shouldRevokeSessions =
+      updateUserDto.password !== undefined || updateUserDto.active === false;
+    return this.prisma.$transaction(async (tx) => {
+      const updated = await tx.user.update({
+        where: { id },
+        data: updateUserDto,
+        select: {
+          id: true,
+          username: true,
+          email: true,
+          firstName: true,
+          lastName: true,
+          role: true,
+        },
+      });
+      if (shouldRevokeSessions) {
+        await tx.authSession.updateMany({
+          where: { userId: id, revokedAt: null },
+          data: { revokedAt: new Date() },
+        });
+      }
+      return updated;
     });
   }
 

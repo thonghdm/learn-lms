@@ -41,10 +41,7 @@ export function SiteSettingsProvider({ children }: { children: ReactNode }) {
       }
       if (!pending.current) {
         const revision = ++sequence.current;
-        const origin = (
-          process.env.NEXT_PUBLIC_API_URL || "http://localhost:3001"
-        ).replace(/\/$/, "");
-        const promise = fetch(`${origin}/site-settings/public`, {
+        const promise = fetch("/api/bff/site-settings/public", {
           cache: "no-store",
         }).then(async (response) => {
           if (!response.ok) throw new Error("Public settings unavailable");

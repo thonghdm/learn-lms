@@ -2,7 +2,7 @@ import { uploadProgress } from "./upload-progress";
 import { downloadBlob } from "./blob-utils";
 import axios from "axios";
 import { classifyApiError } from "./api-error";
-import { getSession, signOut } from "next-auth/react";
+import { handleUnauthorizedResponse, resolveAccessToken } from "./auth-client";
 import type {
   LearnerAssessmentDetail,
   LearnerAssessmentSubmitResult,
@@ -24,10 +24,14 @@ import type {
   UpsertCourseSurveyPayload,
 } from "@/types/course-review";
 
-let signingOutOn401 = false;
-
-// Use a fixed API URL for debugging - change back to process.env.NEXT_PUBLIC_API_URL later
-const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:3001";
+const API_URL =
+  typeof window === "undefined"
+    ? (
+        process.env.BACKEND_INTERNAL_URL ||
+        process.env.NEXT_PUBLIC_API_URL ||
+        "http://localhost:3001"
+      ).replace(/\/$/, "")
+    : "/api/bff";
 
 const api = axios.create({
   baseURL: API_URL,
@@ -41,10 +45,11 @@ const api = axios.create({
 // Add request interceptor to handle request configuration and authentication
 api.interceptors.request.use(
   async (config) => {
-    // Get the session and add the token to the Authorization header
-    const session = await getSession();
-    if (session?.accessToken) {
-      config.headers.Authorization = `Bearer ${session.accessToken}`;
+    if (!config.headers.Authorization) {
+      const token = await resolveAccessToken();
+      if (token) {
+        config.headers.Authorization = `Bearer ${token}`;
+      }
     }
 
     return config;
@@ -78,18 +83,8 @@ api.interceptors.response.use(
         }`,
       );
 
-      // Handle 401 Unauthorized errors: clear the stale NextAuth session before
-      // navigating to /auth/signin so SignInPage does not bounce back to /dashboard.
-      if (
-        error.response.status === 401 &&
-        typeof window !== "undefined" &&
-        !signingOutOn401 &&
-        !window.location.pathname.startsWith("/auth/signin")
-      ) {
-        signingOutOn401 = true;
-        localStorage.removeItem("authToken");
-        delete api.defaults.headers.common["Authorization"];
-        void signOut({ callbackUrl: "/auth/signin" });
+      if (error.response.status === 401) {
+        void handleUnauthorizedResponse();
       }
     } else if (error.request) {
       // The request was made but no response was received
@@ -102,29 +97,20 @@ api.interceptors.response.use(
   },
 );
 
-// Function to set the auth token in the headers
-export const setAuthToken = (token: string | null) => {
-  if (token) {
-    api.defaults.headers.common["Authorization"] = `Bearer ${token}`;
-    // Store token in localStorage for persistence across page refreshes
-    if (typeof window !== "undefined") {
-      localStorage.setItem("authToken", token);
-    }
-  } else {
-    delete api.defaults.headers.common["Authorization"];
-    // Remove token from localStorage when logging out
-    if (typeof window !== "undefined") {
+export const setAuthToken = (token: string | null = null) => {
+  void token;
+  delete api.defaults.headers.common["Authorization"];
+  if (typeof window !== "undefined") {
+    try {
       localStorage.removeItem("authToken");
+    } catch {
+      return;
     }
   }
 };
 
-// Initialize token from localStorage on app startup
 if (typeof window !== "undefined") {
-  const token = localStorage.getItem("authToken");
-  if (token) {
-    setAuthToken(token);
-  }
+  setAuthToken(null);
 }
 
 const retryRequest = async <T>(
@@ -188,7 +174,6 @@ export const fetchCourseById = async (
   signal?: AbortSignal,
 ) => {
   try {
-    if (token) setAuthToken(token);
     const response = await api.get(`/courses/${id}`, {
       signal,
       ...(token ? { headers: { Authorization: `Bearer ${token}` } } : {}),
@@ -211,9 +196,11 @@ export const fetchLessons = async (courseId: string, signal?: AbortSignal) => {
 };
 
 export const fetchEnrollments = async (token: string, signal?: AbortSignal) => {
-  setAuthToken(token);
   try {
-    const response = await api.get("/enrollments/my-courses", { signal });
+    const response = await api.get("/enrollments/my-courses", {
+      signal,
+      headers: { Authorization: `Bearer ${token}` },
+    });
     return response.data;
   } catch (error) {
     console.error("Error fetching enrollments:", error);
@@ -406,9 +393,12 @@ export const fetchLearnerHomework = async (
 };
 
 export const enrollInCourse = async (courseId: string, token: string) => {
-  setAuthToken(token);
   try {
-    const response = await api.post("/enrollments", { courseId });
+    const response = await api.post(
+      "/enrollments",
+      { courseId },
+      { headers: { Authorization: `Bearer ${token}` } },
+    );
     return response.data;
   } catch (error) {
     console.error(`Error enrolling in course ${courseId}:`, error);
@@ -421,12 +411,12 @@ export const updateProgress = async (
   progress: number,
   token: string,
 ) => {
-  setAuthToken(token);
   try {
-    const response = await api.put("/enrollments/progress", {
-      courseId,
-      progress,
-    });
+    const response = await api.put(
+      "/enrollments/progress",
+      { courseId, progress },
+      { headers: { Authorization: `Bearer ${token}` } },
+    );
     return response.data;
   } catch (error) {
     console.error(`Error updating progress for course ${courseId}:`, error);
@@ -435,9 +425,10 @@ export const updateProgress = async (
 };
 
 export const unenrollFromCourse = async (courseId: string, token: string) => {
-  setAuthToken(token);
   try {
-    const response = await api.delete(`/enrollments/${courseId}`);
+    const response = await api.delete(`/enrollments/${courseId}`, {
+      headers: { Authorization: `Bearer ${token}` },
+    });
     return response.data;
   } catch (error) {
     console.error(`Error unenrolling from course ${courseId}:`, error);
@@ -461,10 +452,10 @@ export const checkEnrollmentStatus = async (
   token: string,
   signal?: AbortSignal,
 ) => {
-  setAuthToken(token);
   try {
     const response = await api.get(`/enrollments/${courseId}/status`, {
       signal,
+      headers: { Authorization: `Bearer ${token}` },
     });
     return response.data;
   } catch (error) {
@@ -481,10 +472,10 @@ export const getVideoProgress = async (
   token: string,
   signal?: AbortSignal,
 ) => {
-  setAuthToken(token);
   try {
     const response = await api.get(`/progress/video/lesson/${lessonId}`, {
       signal,
+      headers: { Authorization: `Bearer ${token}` },
     });
     return response.data;
   } catch (error) {
@@ -501,9 +492,11 @@ export const getCourseVideosProgress = async (
   token: string,
   signal?: AbortSignal,
 ) => {
-  setAuthToken(token);
   try {
-    const response = await api.get(`/progress/video/${courseId}`, { signal });
+    const response = await api.get(`/progress/video/${courseId}`, {
+      signal,
+      headers: { Authorization: `Bearer ${token}` },
+    });
     return response.data;
   } catch (error) {
     console.error(
@@ -524,9 +517,10 @@ export const updateVideoProgress = async (
   },
   token: string,
 ) => {
-  setAuthToken(token);
   try {
-    const response = await api.put("/progress/video", data);
+    const response = await api.put("/progress/video", data, {
+      headers: { Authorization: `Bearer ${token}` },
+    });
     return response.data;
   } catch (error) {
     console.error(`Error updating video progress:`, error);
@@ -543,9 +537,10 @@ export const requestStudyCoach = async (
   },
   token: string,
 ) => {
-  setAuthToken(token);
   try {
-    const response = await api.post("/ai/study-coach", data);
+    const response = await api.post("/ai/study-coach", data, {
+      headers: { Authorization: `Bearer ${token}` },
+    });
     return response.data;
   } catch (error) {
     console.error("Error requesting AI study coach:", error);
@@ -572,8 +567,10 @@ export const fetchCourseHomework = async (
   token: string,
   signal?: AbortSignal,
 ) => {
-  setAuthToken(token);
-  const response = await api.get(`/courses/${courseId}/homework`, { signal });
+  const response = await api.get(`/courses/${courseId}/homework`, {
+    signal,
+    headers: { Authorization: `Bearer ${token}` },
+  });
   return response.data;
 };
 
@@ -585,7 +582,6 @@ export const submitCourseHomework = async (
   token: string,
   onUploadProgress?: (percent: number) => void,
 ) => {
-  setAuthToken(token);
   const form = new FormData();
   form.append("file", file);
   if (learnerNote.trim()) form.append("learnerNote", learnerNote.trim());
@@ -593,7 +589,10 @@ export const submitCourseHomework = async (
     `/courses/${courseId}/homework/assignments/${assignmentId}/submissions`,
     form,
     {
-      headers: { "Content-Type": undefined },
+      headers: {
+        "Content-Type": undefined,
+        Authorization: `Bearer ${token}`,
+      },
       onUploadProgress: uploadProgress(onUploadProgress),
     },
   );
@@ -605,7 +604,6 @@ export const fetchCourseHomeworkBlob = async (
   token?: string,
   signal?: AbortSignal,
 ) => {
-  if (token) setAuthToken(token);
   const response = await api.get<Blob>(path, {
     signal,
     responseType: "blob",
@@ -676,7 +674,6 @@ export const fetchLearnerCourseReview = async (
   token?: string,
   signal?: AbortSignal,
 ): Promise<LearnerCourseReviewState> => {
-  if (token) setAuthToken(token);
   const response = await api.get<LearnerCourseReviewState>(
     `/learner/courses/${encodeURIComponent(courseId)}/review`,
     {
@@ -692,7 +689,6 @@ export const submitLearnerCourseReview = async (
   data: UpsertCourseReviewPayload,
   token?: string,
 ): Promise<CourseReviewRecord> => {
-  if (token) setAuthToken(token);
   const response = await api.put<CourseReviewRecord>(
     `/learner/courses/${encodeURIComponent(courseId)}/review`,
     data,
@@ -706,7 +702,6 @@ export const fetchLearnerCourseSurvey = async (
   token?: string,
   signal?: AbortSignal,
 ): Promise<LearnerCourseSurveyState> => {
-  if (token) setAuthToken(token);
   const response = await api.get<LearnerCourseSurveyState>(
     `/learner/courses/${encodeURIComponent(courseId)}/survey`,
     {
@@ -722,7 +717,6 @@ export const submitLearnerCourseSurvey = async (
   data: UpsertCourseSurveyPayload,
   token?: string,
 ): Promise<CourseSurveyResponseRecord> => {
-  if (token) setAuthToken(token);
   const response = await api.put<CourseSurveyResponseRecord>(
     `/learner/courses/${encodeURIComponent(courseId)}/survey`,
     data,

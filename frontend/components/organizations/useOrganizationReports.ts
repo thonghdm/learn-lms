@@ -50,8 +50,7 @@ export function useOrganizationReports({
     exportRequest.current = controller;
     try {
       const response = await fetch(
-        (process.env.NEXT_PUBLIC_API_URL || "http://localhost:3001") +
-          "/organizations/" +
+        "/api/bff/organizations/" +
           id +
           "/reports.csv?" +
           query,

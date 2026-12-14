@@ -1,7 +1,8 @@
 'use client';
 import { useState } from 'react';
-import { signOut, useSession } from 'next-auth/react';
+import { useSession } from 'next-auth/react';
 import { toast } from 'sonner';
+import { performSignOut } from '@/lib/auth-client';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { ConfirmActionDialog } from '@/components/admin/shared/ConfirmActionDialog';
@@ -26,7 +27,7 @@ export function TransferAdminCard({ target }: { target: EnterpriseUser }) {
   const { pending, run: transfer } = useSafeMutation(async () => {
     await api.post(`/admin/users/${target.id}/transfer-admin`);
     toast.success(d.transferred);
-    await signOut({ callbackUrl: '/auth/signin' });
+    await performSignOut({ callbackUrl: '/auth/signin' });
   }, { keepPendingOnSuccess: true });
   const admin = actor.data?.role === 'admin' || actor.data?.roles.some(role => role.isSystemAdmin);
   if (!admin || !target.active || target.id === session?.user.id) return null;

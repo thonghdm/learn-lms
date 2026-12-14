@@ -24,6 +24,9 @@ export async function exportTeamReportCsv(token: string, report: TeamReportName,
 
 // Short-lived, bounded cache for navigation mounts; never used to authorize a page/action.
 let navScope: { userId: string; expires: number; request: Promise<TeamScopeSummary> } | undefined;
+export function clearTeamNavScopeCache() {
+  navScope = undefined;
+}
 export function fetchTeamNavScope(userId: string, token: string, signal?: AbortSignal) {
   if (signal) return fetchTeamScope(token, signal);
   if (navScope?.userId === userId && navScope.expires > Date.now()) return navScope.request;

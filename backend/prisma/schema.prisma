@@ -53,6 +53,7 @@ model User {
   courseSurveyResponses CourseSurveyResponse[]
   personalityAttempts PersonalityAttempt[]
   personalityPreference PersonalityPreference?
+  authSessions AuthSession[]
 
   @@index([orgUnitId])
 }
@@ -1325,4 +1326,16 @@ model OfflineAttendance {
   @@unique([sessionId, userId])
   @@index([sessionId, status])
   @@index([userId, status])
+}
+
+model AuthSession {
+  id        String    @id @default(uuid())
+  userId    String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  expiresAt DateTime
+  revokedAt DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([userId, revokedAt])
+  @@index([expiresAt])
 }

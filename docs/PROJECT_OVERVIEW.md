@@ -22,16 +22,16 @@ Mốc này kiểm kê route, hợp đồng tĩnh, dữ liệu, tác vụ nền v
 
 ```mermaid
 flowchart LR
-  B["Trình duyệt"] --> W["Next.js App Router"]
+  B["Trình duyệt"] --> W["Next.js App Router / BFF"]
   W --> N["NextAuth Credentials"]
-  N --> A["NestJS REST"]
-  B --> A
+  W -->|X-Internal-API-Key| A["NestJS REST"]
+  N -->|X-Internal-API-Key| A
   A --> P["Prisma"]
   P --> D[("PostgreSQL")]
   A --> M["Media local hoặc B2 S3"]
   A --> O["OpenRouter"]
   A --> E["SMTP"]
-  A -->|SSE| B
+  A -->|SSE qua BFF| B
   J["Worker trong tiến trình Nest"] --> P
   B --> Y["YouTube IFrame API"]
 ```
@@ -95,7 +95,7 @@ Các thành phần dùng chung có nhãn vi, zh-TW và en. Màn hình quản tr�
 
 Helper đọc dữ liệu có thể nhận `AbortSignal`. Hook tài nguyên bỏ qua phản hồi cũ và có tùy chọn giữ dữ liệu trong lúc tải lại hoặc khi tải lại thất bại. Danh mục không retry phản hồi 4xx hay request đã hủy. Lỗi đăng ký trở về ngay khi yêu cầu đăng ký kết thúc, và NextAuth đặt timeout gọi login là 15 giây.
 
-- Điều hướng và biểu mẫu xác thực báo trạng thái tải theo phiên. Biểu mẫu khóa nút trong khi gửi và giữ dữ liệu khi có lỗi. Route chi tiết khóa học có khung chờ theo bố cục thực tế. [FL-01](flows/FL-01-auth.md) · [FL-02](flows/FL-02-catalog.md)
+- Điều hướng và biểu mẫu xác thực báo trạng thái tải theo phiên, đồng bộ hạn JWT 1 ngày, quản lý phiên `AuthSession` theo từng thiết bị (`POST /auth/logout` hủy phiên hiện tại; đổi mật khẩu, admin reset mật khẩu và khóa tài khoản hủy toàn bộ phiên; dọn phiên hết hạn qua `AuthSessionCleanupService`), tập trung xử lý 401/đăng xuất đa tab, giới hạn tần suất, audit log xác thực và lớp bảo vệ Next.js BFF + `X-Internal-API-Key` (`InternalApiKeyGuard`). Biểu mẫu khóa nút trong khi gửi, giữ dữ liệu khi có lỗi và bảo toàn `callbackUrl`. [FL-01](flows/FL-01-auth.md) · [Báo cáo kiểm toán FL-01](FL-01-AUDIT-AND-IMPLEMENTATION-PLAN.md) · [FL-02](flows/FL-02-catalog.md)
 - Bài học dùng chung một phản hồi bài tập. Danh sách bài kiểm tra chỉ tải nội dung của tab đang mở, bản nháp bỏ qua nhịp đồng hồ và danh sách chứng chỉ tải độc lập với dashboard. [FL-06](flows/FL-06-lesson.md) · [FL-07](flows/FL-07-homework.md) · [FL-08](flows/FL-08-assessment.md) · [FL-11](flows/FL-11-external-certs.md)
 - SSE dùng token ổn định và dừng kết nối lại khi nhận 401 hoặc 403. Đồng hồ lời chào cập nhật riêng, menu quản trị theo đường dẫn và báo cáo tổ chức chỉ tải lại khi đầu vào của báo cáo thay đổi. [FL-05](flows/FL-05-dashboard-profile.md) · [FL-13](flows/FL-13-notifications.md) · [FL-14](flows/FL-14-accounts-rbac.md) · [FL-22](flows/FL-22-org-training.md)
 - `usePolling` nhận chu kỳ dạng số hoặc `null`. Với `null`, hook chỉ nghe sự kiện focus và hiển thị tab khi bật `refetchOnFocus`, như báo cáo Personality với khoảng chờ 15 giây. Điểm danh và buổi học trực tiếp tạm dừng tải định kỳ khi tab ẩn. [FL-23](flows/FL-23-team.md) · [FL-24](flows/FL-24-offline-sessions.md) · [FL-25](flows/FL-25-attendance.md) · [FL-29](flows/FL-29-personality-assessment.md)
@@ -482,7 +482,7 @@ Footer trong layout gốc chỉ hiện dòng bản quyền căn giữa trên m�
 
 | Flow                                           | Tên                                                  | Màn hình                                                                                 | Entry point có bằng chứng                                                                  |
 | ---------------------------------------------- | ---------------------------------------------------- | ---------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
-| [FL-01](flows/FL-01-auth.md)                   | Đăng ký, đăng nhập và đăng xuất                      | [S-08](#s-08), [S-07](#s-07)                                                             | `frontend/components/auth/sign-up-form.tsx:37`                                             |
+| [FL-01](flows/FL-01-auth.md)                   | Đăng ký, đăng nhập và đăng xuất                      | [S-08](#s-08), [S-07](#s-07)                                                             | `frontend/components/auth/sign-up-form.tsx`, `backend/src/auth/auth.service.ts`            |
 | [FL-02](flows/FL-02-catalog.md)                | Danh mục và chi tiết khóa                            | [S-01](#s-01), [S-09](#s-09), [S-10](#s-10)                                              | `frontend/components/learner/RegistrationCenterView.tsx:40`                                |
 | [FL-03](flows/FL-03-enrollment.md)             | Đăng ký học và duyệt yêu cầu                         | [S-10](#s-10), [S-28](#s-28)                                                             | `frontend/components/courses/course-detail-content.tsx:78`                                 |
 | [FL-04](flows/FL-04-program.md)                | Lộ trình và Khóa học của tôi                         | [S-13](#s-13), [S-15](#s-15)                                                             | `frontend/components/learner/ProgramDetailView.tsx:33`                                     |
@@ -1527,3 +1527,5 @@ Tám ca thất bại gồm 3 kịch bản homework, 1 migration, 1 media, 1 RBAC
 - 2026-12-14 · Đồng nhất thanh công cụ web Learner List Centers · Chuẩn hóa thứ tự thanh công cụ web (`>= 768px`) trên `/dashboard/courses`, `/dashboard/certificates`, `/dashboard/assessments` và `/dashboard/notifications` theo mẫu `/courses` ([DESIGN.md §19.E](../DESIGN.md#e-primitive--công-thức-thành-phần)): `<header>` chỉ giữ tiêu đề, mô tả và CTA hành động cấp trang; hàng công cụ xếp `[Tìm kiếm] → [SegmentedControl chính (surface="muted")] → [SegmentedControl phụ (surface="card")]` bên trái và `[Lưới/Danh sách]` bên phải khi có; giữ nguyên giao diện mobile. [FL-05](flows/FL-05-dashboard-profile.md#đồng-nhất-thanh-công-cụ-web-learner-list-centers) · [FL-10](flows/FL-10-certificates.md) · [FL-13](flows/FL-13-notifications.md).
 
 - 2026-12-14 · Design System Phase 5 (Global Token Cutover) · Nâng toàn bộ token Brand v2 lên `:root`/`.dark` trong `frontend/app/globals.css`, xóa `.admin-console-theme`, `.eyebrow`, `LearnerThemeScope.tsx` và toàn bộ `data-brand="v2"` (tách `VisualViewportSync.tsx` giữ `--visible-height`/`--visible-top`), cập nhật `viewport.themeColor` (`#e8ebf0`/`#111317`) và `verify-design-tokens.mjs`. Kiểm chứng tĩnh, tương phản WCAG (48/48), `lint`, `tsc --noEmit`, `build`, `verify-team-center-ui.mjs`, `verify-team-attendance-ui.mjs`, Playwright `dashboard-layout` + `mobile-layout` (28/28) và quét Chromium 27 route (gồm 23 route Admin và 404) PASS với API mock; thiết bị thật và API/DB PostgreSQL thật chưa kiểm chứng. [DESIGN.md](../DESIGN.md#2-trạng-thái-áp-dụng) · [FL-02](flows/FL-02-catalog.md) · [FL-05](flows/FL-05-dashboard-profile.md) · [FL-16](flows/FL-16-course-admin.md) · [FL-20](flows/FL-20-admin-reports.md) · [FL-23](flows/FL-23-team.md).
+
+- 2026-12-14 · FL-01 Authentication Lifecycle & BFF Final Delivery · Hoàn tất `AUTH-03` (`AuthSession` + `jti`, `POST /auth/logout` hủy phiên hiện tại, đổi mật khẩu/admin reset/khóa tài khoản hủy toàn bộ phiên, từ chối legacy JWT thiếu `jti`, `AuthSessionCleanupService` dọn phiên hết hạn), giữ nguyên gán `OrgUnit` `HQ` khi tự đăng ký (`AUTH-09`), hoãn khôi phục tài khoản (`AUTH-19`), siết CSRF cùng origin trong Next.js BFF (`isSameOriginMutation`), giới hạn `x-forwarded-for`/`x-real-ip` theo `TRUST_PROXY=true`, và cấu hình Docker production (`backend/Dockerfile`, `frontend/Dockerfile`, `docker-compose.prod.yml` tách `backend_net` internal cho PostgreSQL và `egress_net` cho SMTP/OpenRouter/B2). Kiểm chứng với Node `24.24.0` (khớp `.nvmrc` `24`) và pnpm `10.28.2`: backend build + `tsc --noEmit` + unit 13/13 suite (47/47 ca), Jest E2E PostgreSQL cổng `55439` 12/12 suite (55/55 ca), frontend lint (0 lỗi, 3 cảnh báo sẵn có) + `tsc --noEmit` + `next build`, và kiểm thử Docker Compose production thật + Playwright đa thiết bị PASS. [FL-01](flows/FL-01-auth.md) · [Báo cáo kiểm toán FL-01](FL-01-AUDIT-AND-IMPLEMENTATION-PLAN.md) · [BUGS.md](BUGS.md).

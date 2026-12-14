@@ -13,6 +13,7 @@ const EXPECTED_TABLES = [
   'AssessmentQuestion',
   'AssessmentTimer',
   'AuditLog',
+  'AuthSession',
   'Certificate',
   'CertificateTemplate',
   'Course',
@@ -43,6 +44,15 @@ const EXPECTED_TABLES = [
   'OrgUnit',
   'OrgUnitTransfer',
   'Organization',
+  'PersonalityAnswer',
+  'PersonalityAssessment',
+  'PersonalityAttempt',
+  'PersonalityItem',
+  'PersonalityPreference',
+  'PersonalityQuestion',
+  'PersonalityResult',
+  'PersonalitySettings',
+  'PersonalityVersion',
   'Question',
   'QuestionTag',
   'QuizAttempt',
@@ -61,6 +71,40 @@ const EXPECTED_TABLES = [
 ];
 
 describe('postgresql migrations', () => {
+  it('adds AuthSession table to a populated schema without changing existing users', async () => {
+    const testDb = createIsolatedPostgresTestDb('auth_session_upgrade');
+    try {
+      const db = testDb.db;
+      await db.$executeRaw`DROP TABLE "AuthSession"`;
+      const user = await db.user.create({
+        data: {
+          username: 'existing-session-user',
+          email: 'existing-session-user@example.test',
+          password: 'fixture',
+        },
+      });
+      const sql = require('node:fs').readFileSync(
+        require('node:path').resolve(
+          __dirname,
+          '../prisma/migrations/20261225100000_auth_sessions/migration.sql',
+        ),
+        'utf8',
+      );
+      for (const statement of sql
+        .split(';')
+        .map((value: string) => value.trim())
+        .filter(Boolean)) {
+        await db.$executeRawUnsafe(statement);
+      }
+      expect(await db.user.findUnique({ where: { id: user.id } })).toEqual(
+        user,
+      );
+      expect(await db.authSession.count()).toBe(0);
+    } finally {
+      await testDb.cleanup();
+    }
+  }, 30000);
+
   it('adds assessment timers to a populated schema without changing attempt history', async () => {
     const testDb = createIsolatedPostgresTestDb('assessment_timer_upgrade');
     try {

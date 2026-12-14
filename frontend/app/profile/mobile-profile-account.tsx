@@ -3,6 +3,7 @@ import { useRef, useState } from "react";
 import { isAxiosError } from "axios";
 import { Fingerprint, ChevronRight, KeyRound, Save } from "lucide-react";
 import { toast } from "sonner";
+import { performSignOut } from "@/lib/auth-client";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -199,6 +200,10 @@ export function ProfileSecurity() {
               });
               setOpen(false);
               toast.success(s.passwordChanged);
+              void performSignOut({
+                callbackUrl: "/auth/signin",
+                revokeRemote: false,
+              });
             } catch (cause) {
               const code = isAxiosError(cause)
                 ? cause.response?.data?.code

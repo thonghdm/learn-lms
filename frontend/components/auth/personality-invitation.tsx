@@ -24,10 +24,8 @@ export function PersonalityInvitation() {
   const [open, setOpen] = useState(false);
   const [action, setAction] = useState<"later" | "decline" | null>(null);
   const checked = useRef<string | null>(null);
-  const token = session?.accessToken;
-  const url =
-    (process.env.NEXT_PUBLIC_API_URL || "http://localhost:3001") +
-    "/personality/invitation";
+  const token = session?.error ? undefined : session?.accessToken;
+  const url = "/api/bff/personality/invitation";
 
   useEffect(() => {
     if (
@@ -51,7 +49,15 @@ export function PersonalityInvitation() {
             : null,
         )
         .then((data) => {
-          if (!controller.signal.aborted && data?.invite) setOpen(true);
+          if (!controller.signal.aborted && data?.invite) {
+            setOpen(true);
+            void fetch(url + "/shown", {
+              method: "POST",
+              headers: { Authorization: "Bearer " + token },
+              cache: "no-store",
+              signal: AbortSignal.timeout(4000),
+            }).catch(() => undefined);
+          }
         })
         .catch(() => undefined)
         .finally(() => {

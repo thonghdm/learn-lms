@@ -1,35 +1,94 @@
-import { ConflictException, Injectable } from '@nestjs/common';
-import { Prisma } from '@prisma/client';
+import { BadRequestException, ConflictException, Injectable } from '@nestjs/common';
+import { AuditSource, AuditStatus, Prisma } from '@prisma/client';
 import { JwtService } from '@nestjs/jwt';
 import { PrismaService } from '../prisma/prisma.service';
+import { AuditService } from '../audit/audit.service';
 import * as bcrypt from 'bcrypt';
+import { AUTH_SESSION_TTL_MS } from './constants';
+
+export function assertPasswordByteLimit(password: string): void {
+  if (Buffer.byteLength(password, 'utf8') > 72) {
+    throw new BadRequestException({
+      code: 'PASSWORD_TOO_LONG',
+      message: 'Password must not exceed 72 bytes',
+    });
+  }
+}
 
 @Injectable()
 export class AuthService {
-  constructor(private prisma: PrismaService, private jwtService: JwtService) {}
+  constructor(
+    private prisma: PrismaService,
+    private jwtService: JwtService,
+    private auditService: AuditService,
+  ) {}
 
-  async validateUser(username: string, password: string): Promise<any> {
-    const user = await this.prisma.user.findUnique({
-      where: { username },
-    });
+  async validateUser(
+    username: string,
+    password: string,
+    ipAddress?: string | null,
+  ): Promise<any> {
+    const normalizedUsername = username.trim();
+    const user = normalizedUsername
+      ? await this.prisma.user.findUnique({
+          where: { username: normalizedUsername },
+        })
+      : null;
 
     if (user?.active && (await bcrypt.compare(password, user.password))) {
-      const { ...result } = user;
+      const { password: _password, ...result } = user;
       return result;
     }
+
+    void this.auditService.record({
+      actorId: user?.id ?? null,
+      actorEmail: user?.email ?? (normalizedUsername || null),
+      action: 'AUTH.LOGIN',
+      resourceType: 'User',
+      resourceId: user?.id ?? null,
+      resourceName: normalizedUsername || null,
+      source: AuditSource.ANONYMOUS,
+      httpMethod: 'POST',
+      path: '/auth/login',
+      ipAddress: ipAddress ?? null,
+      status: AuditStatus.FAILED,
+      errorMessage: user && !user.active ? 'Account unavailable' : 'Invalid credentials',
+    });
     return null;
   }
 
-  async login(user: any) {
+  async login(user: any, ipAddress?: string | null) {
+    const session = await this.prisma.authSession.create({
+      data: {
+        userId: user.id,
+        expiresAt: new Date(Date.now() + AUTH_SESSION_TTL_MS),
+      },
+      select: { id: true },
+    });
+
     const payload = {
       username: user.username,
       sub: user.id,
       email: user.email,
       role: user.role,
+      jti: session.id,
     };
 
     const accessToken = this.jwtService.sign(payload);
     void this.recordPersonalityFirstLogin(user.id).catch(() => undefined);
+    void this.auditService.record({
+      actorId: user.id,
+      actorEmail: user.email ?? user.username ?? null,
+      action: 'AUTH.LOGIN',
+      resourceType: 'User',
+      resourceId: user.id,
+      resourceName: user.username,
+      source: AuditSource.HTTP,
+      httpMethod: 'POST',
+      path: '/auth/login',
+      ipAddress: ipAddress ?? null,
+      status: AuditStatus.SUCCESS,
+    });
     return {
       access_token: accessToken,
       user: {
@@ -41,6 +100,41 @@ export class AuthService {
         lastName: user.lastName,
       },
     };
+  }
+
+  async logout(
+    user: {
+      id: string;
+      email?: string | null;
+      username?: string | null;
+      sessionId?: string;
+    },
+    ipAddress?: string | null,
+  ) {
+    if (user.sessionId) {
+      await this.prisma.authSession.updateMany({
+        where: {
+          id: user.sessionId,
+          userId: user.id,
+          revokedAt: null,
+        },
+        data: { revokedAt: new Date() },
+      });
+    }
+    void this.auditService.record({
+      actorId: user.id,
+      actorEmail: user.email ?? user.username ?? null,
+      action: 'AUTH.LOGOUT',
+      resourceType: 'AuthSession',
+      resourceId: user.sessionId ?? null,
+      resourceName: user.username ?? null,
+      source: AuditSource.HTTP,
+      httpMethod: 'POST',
+      path: '/auth/logout',
+      ipAddress: ipAddress ?? null,
+      status: AuditStatus.SUCCESS,
+    });
+    return { success: true };
   }
 
   private async recordPersonalityFirstLogin(userId: string) {
@@ -56,25 +150,45 @@ export class AuthService {
     `;
   }
 
-  async register(userData: {
-    username: string;
-    email: string;
-    password: string;
-    firstName?: string;
-    lastName?: string;
-  }) {
-    // Check if user already exists
+  async register(
+    userData: {
+      username: string;
+      email: string;
+      password: string;
+      firstName?: string;
+      lastName?: string;
+    },
+    ipAddress?: string | null,
+  ) {
+    const username = userData.username.trim();
+    const email = userData.email.trim().toLowerCase();
+    const firstName = userData.firstName?.trim() || undefined;
+    const lastName = userData.lastName?.trim() || undefined;
+
+    assertPasswordByteLimit(userData.password);
+
     const existingUser = await this.prisma.user.findFirst({
       where: {
-        OR: [{ email: userData.email.toLowerCase() }, { username: userData.username }],
+        OR: [{ email }, { username }],
       },
     });
 
     if (existingUser) {
+      void this.auditService.record({
+        actorEmail: email,
+        action: 'AUTH.REGISTER',
+        resourceType: 'User',
+        resourceName: username,
+        source: AuditSource.ANONYMOUS,
+        httpMethod: 'POST',
+        path: '/auth/register',
+        ipAddress: ipAddress ?? null,
+        status: AuditStatus.FAILED,
+        errorMessage: 'Username or email already exists',
+      });
       throw new ConflictException('Username or email already exists');
     }
 
-    // Hash password
     const hashedPassword = await bcrypt.hash(userData.password, 10);
 
     const [defaultRole, hq] = await Promise.all([
@@ -85,11 +199,11 @@ export class AuthService {
     try {
       const newUser = await this.prisma.user.create({
         data: {
-          username: userData.username,
-          email: userData.email.toLowerCase(),
+          username,
+          email,
           password: hashedPassword,
-          firstName: userData.firstName,
-          lastName: userData.lastName,
+          firstName,
+          lastName,
           orgUnitId: hq?.id,
           ...(defaultRole
             ? { userRoles: { create: { roleId: defaultRole.id } } }
@@ -98,11 +212,38 @@ export class AuthService {
         },
       });
 
+      void this.auditService.record({
+        actorId: newUser.id,
+        actorEmail: newUser.email,
+        action: 'AUTH.REGISTER',
+        resourceType: 'User',
+        resourceId: newUser.id,
+        resourceName: newUser.username,
+        source: AuditSource.HTTP,
+        httpMethod: 'POST',
+        path: '/auth/register',
+        ipAddress: ipAddress ?? null,
+        status: AuditStatus.SUCCESS,
+      });
+
       const { password, ...result } = newUser;
       return result;
     } catch (error) {
-      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002')
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
+        void this.auditService.record({
+          actorEmail: email,
+          action: 'AUTH.REGISTER',
+          resourceType: 'User',
+          resourceName: username,
+          source: AuditSource.ANONYMOUS,
+          httpMethod: 'POST',
+          path: '/auth/register',
+          ipAddress: ipAddress ?? null,
+          status: AuditStatus.FAILED,
+          errorMessage: 'Username or email already exists',
+        });
         throw new ConflictException('Username or email already exists');
+      }
       throw error;
     }
   }

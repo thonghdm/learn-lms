@@ -1,22 +1,34 @@
 import { Metadata } from "next";
-import { isAxiosError } from "axios";
 import { cache } from "react";
 import { notFound } from "next/navigation";
-import { fetchCourseById } from "@/lib/api";
+import {
+  getBackendInternalUrl,
+  getInternalApiKey,
+  INTERNAL_API_KEY_HEADER,
+} from "@/lib/bff";
 import { stripHtmlToText } from "@/lib/html-text";
 import CourseDetailContent from "@/components/courses/course-detail-content";
 import { MainNav } from "@/components/layout/main-nav";
 import { LearnerOfflineSessions } from "@/components/learner/LearnerOfflineSessions";
 
 const loadCourse = cache(async (id: string) => {
-  try {
-    const course = await fetchCourseById(id);
-    if (!course) notFound();
-    return course;
-  } catch (error) {
-    if (isAxiosError(error) && error.response?.status === 404) notFound();
-    throw error;
+  const response = await fetch(
+    `${getBackendInternalUrl()}/courses/${encodeURIComponent(id)}`,
+    {
+      cache: "no-store",
+      headers: {
+        [INTERNAL_API_KEY_HEADER]: getInternalApiKey(),
+      },
+      signal: AbortSignal.timeout(15_000),
+    },
+  );
+  if (response.status === 404) notFound();
+  if (!response.ok) {
+    throw new Error(`Course fetch failed (${response.status})`);
   }
+  const course = await response.json();
+  if (!course) notFound();
+  return course;
 });
 
 export async function generateMetadata({

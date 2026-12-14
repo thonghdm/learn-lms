@@ -2525,6 +2525,7 @@ export const en: Messages = {
       timeoutError: "Request timed out. Please try again.",
       networkError:
         "Unable to reach the server. Check your connection and try again.",
+      rateLimited: "Too many requests. Please wait a moment and try again.",
       ambiguousOutcome:
         "The outcome could not be confirmed due to a timeout or connection issue. Check the current status before trying again.",
       errorTitle: "Something went wrong",
@@ -4219,6 +4220,14 @@ export const en: Messages = {
     credentialsInvalid:
       "The username and password did not match. Please check and try again.",
     connectionFailed: "Could not reach the server. Please try again.",
+    rateLimited: "Too many attempts. Please wait a moment and try again.",
+    serverError: "The authentication service is temporarily unavailable. Please try again.",
+    timeoutError: "Sign-in timed out. Please check your connection and try again.",
+    usernameTooLong: "Username must be at most 80 characters.",
+    passwordTooLong: "Password must not exceed 72 UTF-8 bytes.",
+    emailTooLong: "Email must be at most 254 characters.",
+    nameTooLong: "Name must be at most 100 characters.",
+    sessionExpired: "Your session has expired. Please sign in again.",
     signedIn: "Signed in successfully.",
     signingIn: "Signing in…",
     checkingSession: "Checking your session",

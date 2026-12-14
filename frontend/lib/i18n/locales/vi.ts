@@ -2523,6 +2523,7 @@ export const vi: Messages = {
       timeoutError: "Yêu cầu quá thời gian chờ. Vui lòng thử lại.",
       networkError:
         "Không thể kết nối đến máy chủ. Vui lòng kiểm tra mạng và thử lại.",
+      rateLimited: "Bạn thao tác quá nhanh. Vui lòng đợi một lát rồi thử lại.",
       ambiguousOutcome:
         "Không xác định được kết quả xử lý do mất kết nối hoặc quá thời gian chờ. Hãy kiểm tra trạng thái hiện tại trước khi gửi lại.",
       errorTitle: "Không thể tải dữ liệu",
@@ -4216,6 +4217,14 @@ export const vi: Messages = {
     credentialsInvalid:
       "Tên đăng nhập hoặc mật khẩu chưa đúng. Vui lòng kiểm tra lại.",
     connectionFailed: "Không thể kết nối máy chủ. Vui lòng thử lại.",
+    rateLimited: "Bạn đã thử quá nhiều lần. Vui lòng đợi một lát rồi thử lại.",
+    serverError: "Dịch vụ xác thực đang tạm thời gián đoạn. Vui lòng thử lại sau.",
+    timeoutError: "Yêu cầu đăng nhập quá thời gian chờ. Vui lòng kiểm tra kết nối và thử lại.",
+    usernameTooLong: "Tên đăng nhập không được vượt quá 80 ký tự.",
+    passwordTooLong: "Mật khẩu không được vượt quá 72 byte UTF-8.",
+    emailTooLong: "Email không được vượt quá 254 ký tự.",
+    nameTooLong: "Họ tên không được vượt quá 100 ký tự.",
+    sessionExpired: "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.",
     signedIn: "Đăng nhập thành công.",
     signingIn: "Đang đăng nhập…",
     checkingSession: "Đang kiểm tra phiên đăng nhập",

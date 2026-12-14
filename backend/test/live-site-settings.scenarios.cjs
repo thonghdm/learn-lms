@@ -1,6 +1,7 @@
 const assert = require('node:assert/strict');
 const bcrypt = require('bcrypt');
 const { JwtService } = require('@nestjs/jwt');
+const { signSessionToken } = require('./test-auth-token.cjs');
 async function verifyLiveSiteSettings(app, db, secret) {
   const base = await app.getUrl(),
     jwt = new JwtService({ secret });
@@ -28,12 +29,13 @@ async function verifyLiveSiteSettings(app, db, secret) {
     password: await bcrypt.hash('original-test-password', 4),
   });
   const api = async (method, path, body, expected = 200, actor = admin.id) => {
+    const bearer = actor
+      ? await signSessionToken(db, jwt, { sub: actor })
+      : null;
     const response = await fetch(base + path, {
       method,
       headers: {
-        ...(actor
-          ? { Authorization: `Bearer ${jwt.sign({ sub: actor })}` }
-          : {}),
+        ...(bearer ? { Authorization: `Bearer ${bearer}` } : {}),
         ...(body === undefined ? {} : { 'Content-Type': 'application/json' }),
       },
       ...(body === undefined ? {} : { body: JSON.stringify(body) }),

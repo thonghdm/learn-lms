@@ -3,8 +3,8 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
-import { signOut } from "next-auth/react";
 import { useTheme } from "next-themes";
+import { performSignOut } from "@/lib/auth-client";
 import {
   Award,
   Bell,
@@ -82,7 +82,7 @@ export function MainNav({
       ? Math.max(unreadCountOverride, unreadCount)
       : unreadCount;
 
-  const signOutMutation = useSafeMutation(() => signOut(), {
+  const signOutMutation = useSafeMutation(() => performSignOut(), {
     keepPendingOnSuccess: true,
   });
 

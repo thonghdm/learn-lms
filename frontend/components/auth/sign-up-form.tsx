@@ -1,5 +1,6 @@
 "use client";
 
+import { useSyncExternalStore } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
@@ -9,28 +10,62 @@ import { AlertCircle } from "lucide-react";
 import { toast } from "sonner";
 import { useSafeMutation } from "@/hooks/useAsyncLifecycle";
 import { getLocalizedApiError } from "@/lib/api-error";
+import { buildAuthHref, safeCallbackUrl } from "@/lib/callback-url";
 import { useLocale } from "@/lib/i18n/use-locale";
 import { ButtonLoading } from "@/components/ui/button";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { AuthCard, AuthField } from "@/components/auth/auth-field";
 import { registerUser } from "@/lib/api";
 
+const utf8ByteLength = (value: string) => new TextEncoder().encode(value).length;
+
+const emptySubscribe = () => () => undefined;
+
 export function SignUpForm() {
   const router = useRouter();
   const { t } = useLocale();
   const d = t.signUpForm;
   const auth = t.learningUi;
-  const formSchema = z.object({
-    username: z.string().min(3, { message: auth.usernameInvalid }),
-    email: z.string().email({ message: d.emailInvalid }),
-    password: z.string().min(6, { message: auth.passwordInvalid }),
-    confirmPassword: z.string().min(6, { message: auth.passwordInvalid }),
-    firstName: z.string().optional(),
-    lastName: z.string().optional(),
-  }).refine((data) => data.password === data.confirmPassword, {
-    message: d.passwordMismatch,
-    path: ["confirmPassword"],
-  });
+  const callbackUrl = useSyncExternalStore(
+    emptySubscribe,
+    () => safeCallbackUrl(window.location.search, window.location.origin),
+    () => null,
+  );
+
+  const formSchema = z
+    .object({
+      username: z
+        .string()
+        .trim()
+        .min(3, { message: auth.usernameInvalid })
+        .max(80, { message: auth.usernameTooLong }),
+      email: z
+        .string()
+        .trim()
+        .email({ message: d.emailInvalid })
+        .max(254, { message: auth.emailTooLong }),
+      password: z
+        .string()
+        .min(6, { message: auth.passwordInvalid })
+        .refine((val) => utf8ByteLength(val) <= 72, {
+          message: auth.passwordTooLong,
+        }),
+      confirmPassword: z.string().min(6, { message: auth.passwordInvalid }),
+      firstName: z
+        .string()
+        .trim()
+        .max(100, { message: auth.nameTooLong })
+        .optional(),
+      lastName: z
+        .string()
+        .trim()
+        .max(100, { message: auth.nameTooLong })
+        .optional(),
+    })
+    .refine((data) => data.password === data.confirmPassword, {
+      message: d.passwordMismatch,
+      path: ["confirmPassword"],
+    });
 
   const {
     register,
@@ -41,21 +76,36 @@ export function SignUpForm() {
   });
 
   const { run, pending, error, status } = useSafeMutation(
-    async ({ username, email, password, firstName, lastName }: z.infer<typeof formSchema>) => {
-      await registerUser({ username, email, password, firstName, lastName });
+    async ({
+      username,
+      email,
+      password,
+      firstName,
+      lastName,
+    }: z.infer<typeof formSchema>) => {
+      await registerUser({
+        username: username.trim(),
+        email: email.trim(),
+        password,
+        firstName: firstName?.trim() || undefined,
+        lastName: lastName?.trim() || undefined,
+      });
       toast.success(d.success);
-      const destination = new URLSearchParams(window.location.search).get("callbackUrl");
-      router.push(
-        destination?.startsWith("/") && !destination.startsWith("//")
-          ? `/auth/signin?callbackUrl=${encodeURIComponent(destination)}`
-          : "/auth/signin",
+      const safeTarget = safeCallbackUrl(
+        window.location.search,
+        window.location.origin,
       );
+      router.push(buildAuthHref("/auth/signin", safeTarget));
     },
     { keepPendingOnSuccess: true },
   );
-  const formError = status === "error"
-    ? getLocalizedApiError(error, t, { fallback: d.error })
-    : null;
+  const formError =
+    status === "error"
+      ? getLocalizedApiError(error, t, {
+          fallback: d.error,
+          isCriticalNonIdempotent: true,
+        })
+      : null;
 
   return (
     <AuthCard
@@ -66,7 +116,7 @@ export function SignUpForm() {
       footer={
         <>
           {d.haveAccount}{" "}
-          <Link href="/auth/signin" className="link">
+          <Link href={buildAuthHref("/auth/signin", callbackUrl)} className="link">
             {auth.signIn}
           </Link>
         </>
@@ -79,7 +129,12 @@ export function SignUpForm() {
           <AlertDescription>{formError}</AlertDescription>
         </Alert>
       ) : null}
-      <form onSubmit={handleSubmit((data) => run(data).catch(() => undefined))} className="space-y-4" noValidate aria-busy={pending}>
+      <form
+        onSubmit={handleSubmit((data) => run(data).catch(() => undefined))}
+        className="space-y-4"
+        noValidate
+        aria-busy={pending}
+      >
         <div className="grid gap-4 sm:grid-cols-2">
           <AuthField
             id="firstName"
@@ -137,7 +192,13 @@ export function SignUpForm() {
           error={errors.confirmPassword?.message}
           {...register("confirmPassword")}
         />
-        <ButtonLoading type="submit" size="lg" className="w-full" loading={pending} loadingText={d.creating}>
+        <ButtonLoading
+          type="submit"
+          size="lg"
+          className="w-full"
+          loading={pending}
+          loadingText={d.creating}
+        >
           {auth.createAccount}
         </ButtonLoading>
       </form>

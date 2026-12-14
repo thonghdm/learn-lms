@@ -51,6 +51,10 @@ export class LeaveDateService implements OnModuleInit, OnModuleDestroy {
             where: { id: user.id },
             data: { active: false },
           });
+          await db.authSession.updateMany({
+            where: { userId: user.id, revokedAt: null },
+            data: { revokedAt: new Date() },
+          });
           if (admin) admins--;
         }
       });

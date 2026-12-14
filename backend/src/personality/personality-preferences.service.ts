@@ -72,14 +72,6 @@ export class PersonalityPreferencesService {
         (firstInvitation || deferredInvitation) &&
         (await this.inTarget(tx, user.orgUnitId, settings.targetOrgUnitIds)),
       );
-      if (invite) {
-        const now = new Date();
-        await tx.personalityPreference.upsert({
-          where: { userId },
-          create: { userId, invitedAt: now },
-          update: { invitedAt: now },
-        });
-      }
       return {
         state,
         canStart,
@@ -95,6 +87,16 @@ export class PersonalityPreferencesService {
             }
           : null,
       };
+    });
+  }
+
+  async markInvitationShown(userId: string) {
+    await requirePersonalityMember(this.db, userId);
+    const now = new Date();
+    await this.db.personalityPreference.upsert({
+      where: { userId },
+      create: { userId, invitedAt: now },
+      update: { invitedAt: now },
     });
   }
 

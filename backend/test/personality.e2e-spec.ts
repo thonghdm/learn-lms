@@ -1,5 +1,6 @@
 import { INestApplication, ValidationPipe } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
+import { signSessionToken } from './test-auth-token';
 import { Test } from '@nestjs/testing';
 import * as bcrypt from 'bcrypt';
 import request from 'supertest';
@@ -76,7 +77,9 @@ describe('personality assessment (PostgreSQL)', () => {
       createUser('personality-student'),
       createUser('personality-old', 'student', new Date(2020, 0, 1)),
     ]);
-    [admin, student, other] = users.map(({ id }) => jwt.sign({ sub: id }));
+    [admin, student, other] = await Promise.all(
+      users.map(({ id }) => signSessionToken(db, jwt, { sub: id })),
+    );
     [, studentId, otherId] = users.map(({ id }) => id);
     await db.user.update({
       where: { id: studentId },
@@ -133,7 +136,7 @@ describe('personality assessment (PostgreSQL)', () => {
         userRoles: { create: { roleId: editorRole.id } },
       },
     });
-    const editorAuth = auth(jwt.sign({ sub: editor.id }));
+    const editorAuth = auth(await signSessionToken(db, jwt, { sub: editor.id }));
     await http()
       .get(learner + '/admin-access')
       .set(editorAuth)
@@ -463,7 +466,7 @@ describe('personality assessment (PostgreSQL)', () => {
       });
     await http()
       .put(learner + '/consent')
-      .set(auth(jwt.sign({ sub: helpers[0].id })))
+      .set(auth(await signSessionToken(db, jwt, { sub: helpers[0].id })))
       .send({ shareAggregates: false })
       .expect(204);
     await http()
@@ -531,7 +534,7 @@ describe('personality assessment (PostgreSQL)', () => {
       data: { orgUnitId: east.id },
     });
     const regionUrl = prefix + '/reports?month=2025-02';
-    const managerAuth = auth(jwt.sign({ sub: manager.id }));
+    const managerAuth = auth(await signSessionToken(db, jwt, { sub: manager.id }));
     await http()
       .get(regionUrl)
       .set(managerAuth)

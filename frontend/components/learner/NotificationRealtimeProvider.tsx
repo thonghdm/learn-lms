@@ -12,6 +12,7 @@ import { useRouter } from 'next/navigation';
 import { useSession } from 'next-auth/react';
 import { toast } from 'sonner';
 import { fetchLearnerNotifications } from '@/lib/api';
+import { handleUnauthorizedResponse } from '@/lib/auth-client';
 import { useLocale } from '@/lib/i18n/use-locale';
 
 export interface NotificationPrefs {
@@ -112,8 +113,6 @@ const NotificationRealtimeContext =
 export function useNotificationRealtime() {
   return useContext(NotificationRealtimeContext);
 }
-
-const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001';
 
 export function NotificationRealtimeProvider({
   children,
@@ -230,14 +229,18 @@ export function NotificationRealtimeProvider({
       if (cancelled) return;
       controller = new AbortController();
       try {
-        const res = await fetch(`${API_URL}/learner/notifications/stream`, {
+        const res = await fetch('/api/bff/learner/notifications/stream', {
           headers: {
             Authorization: `Bearer ${accessToken}`,
             Accept: 'text/event-stream',
           },
           signal: controller.signal,
         });
-        if (res.status === 401 || res.status === 403) return;
+        if (res.status === 401) {
+          void handleUnauthorizedResponse();
+          return;
+        }
+        if (res.status === 403) return;
         if (!res.ok || !res.body) {
           throw new Error(`SSE HTTP ${res.status}`);
         }

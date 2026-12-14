@@ -1,5 +1,6 @@
 import { INestApplication, ValidationPipe } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
+import { signSessionToken } from './test-auth-token';
 import { Test } from '@nestjs/testing';
 import * as bcrypt from 'bcrypt';
 import request from 'supertest';
@@ -67,8 +68,8 @@ describe('admin course management (e2e)', () => {
     adminId = admin.id;
     instructorId = instructor.id;
     studentId = student.id;
-    adminToken = jwt.sign({ sub: admin.id });
-    studentToken = jwt.sign({ sub: student.id });
+    adminToken = await signSessionToken(db, jwt, { sub: admin.id });
+    studentToken = await signSessionToken(db, jwt, { sub: student.id });
   }, 30000);
 
   afterAll(async () => {
@@ -117,11 +118,11 @@ describe('admin course management (e2e)', () => {
         userRoles: { create: { roleId: reviewRole.id } },
       },
     });
-    const reviewToken = `Bearer ${new JwtService({ secret: jwtConstants.secret }).sign({ sub: reviewer.id })}`;
+    const reviewToken = `Bearer ${await signSessionToken(db, new JwtService({ secret: jwtConstants.secret }), { sub: reviewer.id })}`;
     const freshLearner = await db.user.create({
       data: { username: 'fresh-program-learner', email: 'fresh-program@example.test', password: 'unused' },
     });
-    const freshToken = `Bearer ${new JwtService({ secret: jwtConstants.secret }).sign({ sub: freshLearner.id })}`;
+    const freshToken = `Bearer ${await signSessionToken(db, new JwtService({ secret: jwtConstants.secret }), { sub: freshLearner.id })}`;
     const programEnroll = (programId: string) => client.post(`/learner/programs/${programId}/enroll`).set('Authorization', learner);
     const enrollments = (userId = studentId) => db.enrollment.findMany({ where: { userId, courseId: { in: courseIds } } });
     const requests = () => db.enrollmentRequest.findMany({ where: { userId: studentId, courseId: { in: courseIds } } });

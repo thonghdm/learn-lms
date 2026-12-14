@@ -17,7 +17,7 @@ export default function SignInPage() {
   const router = useRouter();
 
   useEffect(() => {
-    if (status === "authenticated" && session) {
+    if (status === "authenticated" && session && !session.error) {
       // The only redirect after sign-in, so it can't race the form. replace() keeps
       // Back from returning to a page that would redirect forward again.
       router.replace(

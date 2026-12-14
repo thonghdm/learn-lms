@@ -1,4 +1,5 @@
 import { HttpResponseError } from "./api-error";
+import { handleUnauthorizedResponse } from "./auth-client";
 
 export const modules = [
   "teams",
@@ -150,7 +151,7 @@ export async function organizationRequest<T>(
 ): Promise<T> {
   const timeout = AbortSignal.timeout(15_000);
   const response = await fetch(
-    `${process.env.NEXT_PUBLIC_API_URL || "http://localhost:3001"}/organizations${path}`,
+    `/api/bff/organizations${path}`,
     {
       method,
       signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
@@ -180,6 +181,9 @@ export async function organizationRequest<T>(
       : typeof error.message === "string"
         ? error.message.trim()
         : "";
+    if (response.status === 401) {
+      void handleUnauthorizedResponse();
+    }
     throw new HttpResponseError(response.status, serverMessage || undefined);
   }
   return response.json();

@@ -15,20 +15,43 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
   }
 
   async validate(payload: any) {
-    const user = await this.prisma.user.findUnique({
-      where: { id: payload.sub },
+    const userId = typeof payload?.sub === 'string' ? payload.sub : '';
+    const sessionId =
+      typeof payload?.jti === 'string' ? payload.jti.trim() : '';
+    if (!userId || !sessionId) {
+      throw new UnauthorizedException('Session invalid or expired');
+    }
+
+    const session = await this.prisma.authSession.findFirst({
+      where: {
+        id: sessionId,
+        userId,
+        revokedAt: null,
+        expiresAt: { gt: new Date() },
+        user: { active: true },
+      },
       select: {
         id: true,
-        username: true,
-        email: true,
-        role: true,
-        firstName: true,
-        lastName: true,
-        employeeCode: true,
-        active: true,
+        user: {
+          select: {
+            id: true,
+            username: true,
+            email: true,
+            role: true,
+            firstName: true,
+            lastName: true,
+            employeeCode: true,
+            active: true,
+          },
+        },
       },
     });
-    if (!user?.active) throw new UnauthorizedException('Account unavailable');
-    return user;
+    if (!session?.user?.active) {
+      throw new UnauthorizedException('Session invalid or expired');
+    }
+    return {
+      ...session.user,
+      sessionId: session.id,
+    };
   }
 }

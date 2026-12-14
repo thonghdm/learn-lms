@@ -1,5 +1,6 @@
 import { INestApplication, ValidationPipe } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
+import { signSessionToken } from './test-auth-token';
 import { Test } from '@nestjs/testing';
 import * as bcrypt from 'bcrypt';
 import request from 'supertest';
@@ -54,8 +55,8 @@ describe('admin audit logs (e2e)', () => {
     });
 
     adminId = admin.id;
-    adminToken = jwt.sign({ sub: admin.id });
-    studentToken = jwt.sign({ sub: student.id });
+    adminToken = await signSessionToken(db, jwt, { sub: admin.id });
+    studentToken = await signSessionToken(db, jwt, { sub: student.id });
   }, 30000);
 
   afterAll(async () => {

@@ -1,0 +1,97 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB:-lets_learn}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    networks:
+      - backend_net
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-postgres} -d ${POSTGRES_DB:-lets_learn}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  backend:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      NODE_ENV: production
+      PORT: 3001
+      FRONTEND_URL: ${FRONTEND_URL:?Set FRONTEND_URL}
+      DATABASE_URL: postgresql://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-lets_learn}?schema=public
+      JWT_SECRET: ${JWT_SECRET:?Set 256-bit JWT_SECRET}
+      INTERNAL_API_KEY: ${INTERNAL_API_KEY:?Set 256-bit INTERNAL_API_KEY}
+      TRUST_PROXY: "true"
+      AUTO_MIGRATE: "true"
+      TRAINING_WORKER_ENABLED: ${TRAINING_WORKER_ENABLED:-true}
+      AUTH_SESSION_CLEANUP_ENABLED: ${AUTH_SESSION_CLEANUP_ENABLED:-true}
+      OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:-}
+      OPENROUTER_MODEL: ${OPENROUTER_MODEL:-openrouter/auto}
+      EMAIL_ENABLED: ${EMAIL_ENABLED:-false}
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_FROM: ${SMTP_FROM:-}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      SMTP_REQUIRE_TLS: ${SMTP_REQUIRE_TLS:-true}
+      B2_ENDPOINT: ${B2_ENDPOINT:-}
+      B2_REGION: ${B2_REGION:-}
+      B2_BUCKET_NAME: ${B2_BUCKET_NAME:-}
+      B2_KEY_ID: ${B2_KEY_ID:-}
+      B2_APPLICATION_KEY: ${B2_APPLICATION_KEY:-}
+      MEDIA_STORAGE_DRIVER: ${MEDIA_STORAGE_DRIVER:-auto}
+      MEDIA_CLEANUP_WORKER_ENABLED: ${MEDIA_CLEANUP_WORKER_ENABLED:-true}
+    expose:
+      - "3001"
+    networks:
+      - backend_net
+      - egress_net
+    healthcheck:
+      test: ["CMD-SHELL", "node -e \"fetch('http://127.0.0.1:3001/health').then((r) => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))\""]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+
+  frontend:
+    build:
+      context: .
+      dockerfile: frontend/Dockerfile
+    restart: unless-stopped
+    depends_on:
+      backend:
+        condition: service_healthy
+    environment:
+      NODE_ENV: production
+      PORT: 3000
+      BACKEND_INTERNAL_URL: http://backend:3001
+      INTERNAL_API_KEY: ${INTERNAL_API_KEY:?Set 256-bit INTERNAL_API_KEY}
+      NEXTAUTH_URL: ${NEXTAUTH_URL:?Set NEXTAUTH_URL}
+      NEXTAUTH_SECRET: ${NEXTAUTH_SECRET:?Set 256-bit NEXTAUTH_SECRET}
+      TRUST_PROXY: "true"
+    ports:
+      - "${FRONTEND_PORT:-3000}:3000"
+    networks:
+      - public_net
+      - backend_net
+
+networks:
+  public_net:
+    driver: bridge
+  egress_net:
+    driver: bridge
+  backend_net:
+    driver: bridge
+    internal: true
+
+volumes:
+  postgres_data:

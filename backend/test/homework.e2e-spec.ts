@@ -5,6 +5,7 @@ import { resolve, join } from 'path';
 import { tmpdir } from 'os';
 import { INestApplication, ValidationPipe } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
+import { signSessionToken } from './test-auth-token';
 import { Test } from '@nestjs/testing';
 import * as bcrypt from 'bcrypt';
 import request from 'supertest';
@@ -222,9 +223,11 @@ describe('admin course homework assignments (e2e)', () => {
         },
       },
     });
-    adminToken = new JwtService({ secret: jwtConstants.secret }).sign({
-      sub: admin.id,
-    });
+    adminToken = await signSessionToken(
+      db,
+      new JwtService({ secret: jwtConstants.secret }),
+      { sub: admin.id },
+    );
   }, 30000);
 
   afterAll(async () => {
@@ -561,10 +564,10 @@ describe('admin course homework assignments (e2e)', () => {
       await db.course.findUnique({ where: { id: course.body.id } }),
     ).toMatchObject({ organizationId: 'default-academic' });
     const jwt = new JwtService({ secret: jwtConstants.secret });
-    const learnerToken = jwt.sign({ sub: learner.id });
-    const strangerToken = jwt.sign({ sub: stranger.id });
-    const managerToken = jwt.sign({ sub: manager.id });
-    const unenrolledToken = jwt.sign({ sub: unenrolled.id });
+    const learnerToken = await signSessionToken(db, jwt, { sub: learner.id });
+    const strangerToken = await signSessionToken(db, jwt, { sub: stranger.id });
+    const managerToken = await signSessionToken(db, jwt, { sub: manager.id });
+    const unenrolledToken = await signSessionToken(db, jwt, { sub: unenrolled.id });
 
     await request(app.getHttpServer())
       .get(`/courses/${course.body.id}/homework`)
@@ -1248,9 +1251,13 @@ describe('admin course homework assignments (e2e)', () => {
       const enrollment = await db.enrollment.create({
         data: { courseId: course.body.id, userId: learner.id },
       });
-      const learnerToken = new JwtService({
-        secret: jwtConstants.secret,
-      }).sign({ sub: learner.id });
+      const learnerToken = await signSessionToken(
+        db,
+        new JwtService({
+          secret: jwtConstants.secret,
+        }),
+        { sub: learner.id },
+      );
       await request(app.getHttpServer())
         .put('/progress/video')
         .set('Authorization', `Bearer ${learnerToken}`)
@@ -1359,9 +1366,11 @@ describe('admin course homework assignments (e2e)', () => {
       where: { id: 'default-academic' },
       data: { modules: JSON.stringify(['certifications']) },
     });
-    const learnerToken = new JwtService({ secret: jwtConstants.secret }).sign({
-      sub: learner.id,
-    });
+    const learnerToken = await signSessionToken(
+      db,
+      new JwtService({ secret: jwtConstants.secret }),
+      { sub: learner.id },
+    );
     const createCourse = async (title: string, homeworkEnabled: boolean) => {
       const course = await request(app.getHttpServer())
         .post('/admin/courses')

@@ -11,6 +11,7 @@ import { UsersService } from './users.service';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { UpdateProfileDto } from './dto/update-profile.dto';
 import { ChangePasswordDto } from './dto/change-password.dto';
+import { extractClientIp } from '../audit/audit.service';
 
 @Controller('users')
 export class UsersController {
@@ -34,10 +35,14 @@ export class UsersController {
   @UseGuards(JwtAuthGuard)
   @Put('profile/password')
   changePassword(
-    @Request() req: { user: { id: string } },
+    @Request() req: { user: { id: string } } & Parameters<typeof extractClientIp>[0],
     @Body() dto: ChangePasswordDto,
   ) {
-    return this.usersService.changePassword(req.user.id, dto);
+    return this.usersService.changePassword(
+      req.user.id,
+      dto,
+      extractClientIp(req),
+    );
   }
 
   @UseGuards(JwtAuthGuard)

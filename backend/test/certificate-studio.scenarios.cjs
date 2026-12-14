@@ -1,6 +1,7 @@
 const assert = require('node:assert/strict');
 const { randomUUID } = require('node:crypto');
 const { JwtService } = require('@nestjs/jwt');
+const { signSessionToken } = require('./test-auth-token.cjs');
 
 async function verifyCertificateStudio(app, db, secret) {
   const base = await app.getUrl(), jwt = new JwtService({ secret });
@@ -10,7 +11,8 @@ async function verifyCertificateStudio(app, db, secret) {
   const admin = await db.user.create({ data: { username: 'studio-admin', email: 'studio@test.invalid', password: 'never-expose-this-hash', role: 'admin', firstName: 'Nguyễn', lastName: 'Minh Anh', employeeCode: 'EMP-0088', orgUnitId: unit.id } });
   const learner = await db.user.create({ data: { username: 'studio-learner', email: 'learner@test.invalid', password: 'never-expose-this-hash' } });
   const api = async (method, path, body, status = 200, actor = admin.id) => {
-    const response = await fetch(base + path, { method, headers: { Authorization: `Bearer ${jwt.sign({ sub: actor })}`, ...(body === undefined ? {} : { 'Content-Type': 'application/json' }) }, ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
+    const bearer = await signSessionToken(db, jwt, { sub: actor });
+    const response = await fetch(base + path, { method, headers: { Authorization: `Bearer ${bearer}`, ...(body === undefined ? {} : { 'Content-Type': 'application/json' }) }, ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
     const data = await response.json();
     equal(response.status, status); equal(JSON.stringify(data).includes('never-expose-this-hash'), false);
     return data;
