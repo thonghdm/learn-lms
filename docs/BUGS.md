@@ -234,3 +234,12 @@ Một lượt Jest chạy đồng thời với build chạm timeout mặc địn
 | Frontend lint | `& $auditNode $pnpmEntry --filter lets-learn-web-frontend lint` | PASS, 0 lỗi, 22 cảnh báo hiện có |
 | Giao diện lộ trình | `& $auditNode "$env:TEMP/lets-learn-b005-browser.cjs"` | PASS Playwright với API mock |
 | Tài liệu và flow | `python "$env:TEMP/lets-learn-b005-docs.py"` và parse Mermaid | PASS, 27 ID, 31 sơ đồ |
+
+### Lần kiểm lại FL-01 (B-002, B-010, B-020 và AUTH-01..AUTH-24)
+
+Xem chi tiết toàn bộ 24 phát hiện và kết quả kiểm chứng trong [FL-01-AUDIT-AND-IMPLEMENTATION-PLAN.md](FL-01-AUDIT-AND-IMPLEMENTATION-PLAN.md) và [FL-01](flows/FL-01-auth.md).
+
+- **B-002 / AUTH-18:** Đã kiểm chứng lại trên `backend/dist/main.js` với `NODE_ENV=production` và `JWT_SECRET` khoảng trắng hoặc `change-me-in-production` (thoát mã lỗi 1) và kiểm tra độc lập `JWT_SECRET !== NEXTAUTH_SECRET` trong unit test.
+- **B-010:** Đã kiểm chứng lại đăng ký đồng thời trả 201/409 trong `backend/test/auth-fl01.e2e-spec.ts` và `backend/test/admin-courses.e2e-spec.ts`.
+- **B-020:** Đã xác nhận `frontend/lib/api-client.ts` không còn tồn tại trong repo.
+

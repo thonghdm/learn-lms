@@ -22,7 +22,7 @@ flowchart LR
 | Bước | Hành vi | Điểm kiểm tra trong mã |
 | --- | --- | --- |
 | Quản trị phiên bản | Xuất bản tạo bản chụp câu hỏi. Lượt đã bắt đầu tiếp tục dùng phiên bản ban đầu. | `personality-catalog.service.ts` |
-| Lời mời | Có thể bắt đầu, thực hiện sau hoặc từ chối. Từ chối dừng lời mời tự động. | `personality-invitation.tsx`, `personality-preferences.service.ts` |
+| Lời mời | Kiểm tra qua `POST /personality/invitation/check` (chỉ đọc) và chỉ ghi `invitedAt` qua `POST /personality/invitation/shown` sau khi hiển thị hộp thoại. Có thể bắt đầu, thực hiện sau hoặc từ chối. Từ chối dừng lời mời tự động. | `personality-invitation.tsx`, `personality-preferences.service.ts` |
 | Lưu và nộp | Chỉ báo đã lưu khi API xác nhận. Điểm 0 là câu đã trả lời. Nộp thiếu câu bị chặn. Nộp lại trả cùng kết quả. | `personality-attempt.service.ts`, `scoring.ts` |
 | Hồ sơ và báo cáo | Chỉ chủ sở hữu xem kết quả chi tiết. Kết quả khảo sát lưu riêng với `User.mbtiType`. Thống kê tính cách mặc định tắt đóng góp, áp ngưỡng 10 người và đọc lại sự đồng ý ở lần truy vấn tiếp theo. | `profile-personality.tsx`, `personality-report.service.ts` |
 

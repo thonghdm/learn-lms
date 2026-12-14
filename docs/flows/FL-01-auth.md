@@ -1,35 +1,48 @@
 # FL-01 — Đăng ký, đăng nhập và đăng xuất
 
-[Quay về tổng quan](../PROJECT_OVERVIEW.md#6-sơ-đồ-điều-hướng-toàn-app-và-các-flow)
+[Quay về tổng quan](../PROJECT_OVERVIEW.md#6-sơ-đồ-điều-hướng-toàn-app-và-các-flow) · [Báo cáo kiểm toán FL-01](../FL-01-AUDIT-AND-IMPLEMENTATION-PLAN.md)
 
-**Màn hình** [S-08](../PROJECT_OVERVIEW.md#s-08), [S-07](../PROJECT_OVERVIEW.md#s-07). **Phát hiện** [B-002](../BUGS.md#b-002), [B-010](../BUGS.md#b-010), [B-020](../BUGS.md#b-020).
+**Màn hình** [S-08](../PROJECT_OVERVIEW.md#s-08), [S-07](../PROJECT_OVERVIEW.md#s-07). **Phát hiện** [B-002](../BUGS.md#b-002), [B-010](../BUGS.md#b-010), [B-020](../BUGS.md#b-020), [AUTH-01..AUTH-24](../FL-01-AUDIT-AND-IMPLEMENTATION-PLAN.md).
 
 ## Điều kiện và kết quả
 
-- **Đầu vào** Workspace mặc định tồn tại, tài khoản mới cung cấp email/username/password.
-- **Đầu ra** Tài khoản được ghi khi hợp lệ, phiên có accessToken khi credentials đúng và điều hướng theo callback.
+- **Đầu vào** Workspace mặc định tồn tại, tài khoản mới cung cấp email/username/password hợp lệ (mật khẩu ≤ 72 byte UTF-8).
+- **Đầu ra** Tài khoản được ghi khi hợp lệ, phiên NextAuth có `accessToken` và `accessTokenExpires` khớp hạn 1 ngày của JWT, ghi nhận audit `AUTH.REGISTER` / `AUTH.LOGIN` / `AUTH.PASSWORD_CHANGE`, và điều hướng theo `callbackUrl` hợp lệ.
 
 ```mermaid
 sequenceDiagram
   actor U as Người dùng
-  participant W as Next.js
+  participant W as Next.js & NextAuth
+  participant R as AuthRateLimitGuard
   participant A as AuthService
   participant D as PostgreSQL
   opt Tạo tài khoản mới
-    U->>W: Gửi form đăng ký
-    W->>A: POST /auth/register
-    A->>D: Kiểm tra trùng và tạo tài khoản
-    A-->>W: Kết quả đăng ký hoặc lỗi
+    U->>W: Gửi form đăng ký (giữ callbackUrl)
+    W->>R: POST /auth/register
+    R->>A: Kiểm tra giới hạn tần suất
+    A->>D: Kiểm tra trùng, giới hạn 72 byte UTF-8 và tạo tài khoản
+    A-->>W: Kết quả hoặc 409 / 400 / 429
   end
   U->>W: Gửi credentials
-  W->>A: POST /auth/login
-  A->>D: Tìm user active
+  W->>R: POST /auth/login (timeout 15s)
+  R->>A: Kiểm tra giới hạn tần suất theo IP & username
+  A->>D: Tìm user active, đối chiếu bcrypt, ghi AuditLog
   alt Credentials hợp lệ
-    A-->>W: JWT và thông tin user
-    W-->>U: Phiên và điều hướng
-  else Credentials lỗi
-    A-->>W: Lỗi xác thực
-    W-->>U: Lỗi form
+    A-->>W: JWT (1d) và thông tin user (đã lọc password)
+    W-->>U: Phiên NextAuth (maxAge 1d), đồng bộ token vào auth-client và điều hướng
+    opt Đủ điều kiện FL-29
+      W->>A: POST /personality/invitation/check (chỉ đọc)
+      A-->>W: invite=true
+      W->>A: POST /personality/invitation/shown (sau khi mở hộp thoại)
+    end
+  else Credentials lỗi / Rate limit / Lỗi mạng
+    A-->>W: 401 / 429 / 5xx hoặc timeout
+    W-->>U: Thông báo lỗi phân biệt theo loại, giữ nguyên dữ liệu đã nhập
+  end
+  opt Hết hạn phiên hoặc Đăng xuất
+    W->>W: Phát hiện 401 / TokenExpired hoặc bấm Đăng xuất
+    W->>W: performSignOut(): xóa state, xóa authToken cũ, phát sự kiện storage liên tab
+    W-->>U: Điều hướng về /auth/signin (giữ callbackUrl khi 401)
   end
 ```
 
@@ -37,46 +50,43 @@ sequenceDiagram
 
 | Bước | Xử lý | Nhánh lỗi và việc cần đối soát | Bằng chứng |
 | --- | --- | --- | --- |
-| 1 | Form kiểm tra input rồi đăng ký | Input sai hiện lỗi form, lỗi API vào nhánh báo lỗi, kiểm thử lại khi mất phản hồi. | `frontend/components/auth/sign-up-form.tsx:37` |
-| 2 | AppController nhận DTO và chuyển AuthService | ValidationPipe trả 400 với lỗi DTO. | `backend/src/app.controller.ts:28` |
-| 3 | Kiểm tra username/email, hash và tạo dữ liệu đăng ký | Kiểm tra trùng và race hai đăng ký đồng thời. | `backend/src/auth/auth.service.ts:44` |
-| 4 | NextAuth gọi login và ánh xạ token vào phiên | Lỗi credentials không tạo phiên. | `frontend/lib/auth.ts:33` |
-| 5 | Chuyển về callback hoặc trang mặc định | Kiểm tra URL callback không hợp lệ. | `frontend/app/auth/signin/page.tsx:24` |
+| 1 | `SignUpForm` kiểm tra input (trim, max length, ≤ 72 byte UTF-8) rồi đăng ký | Input sai hiện lỗi form, giữ dữ liệu; timeout/mất mạng báo kết quả chưa xác định (`isCriticalNonIdempotent`). | `frontend/components/auth/sign-up-form.tsx` |
+| 2 | `AppController` nhận `RegisterDto` qua `AuthRateLimitGuard` và `ValidationPipe` | Trả 400 với lỗi DTO hoặc 429 kèm `Retry-After`. | `backend/src/app.controller.ts`, `backend/src/auth/auth-rate-limit.guard.ts` |
+| 3 | `AuthService.register` trim/lowercase, kiểm tra ≤ 72 byte UTF-8, tạo user và ghi `AUTH.REGISTER` | Bắt trùng trước khi ghi và mã lỗi `P2002` đều trả 409; không ghi mật khẩu vào `AuditLog`. | `backend/src/auth/auth.service.ts` |
+| 4 | `NextAuth` gọi `/auth/login`, ánh xạ `username` và `accessTokenExpires` (1d), phân loại lỗi | 401 (`AUTH_INVALID_CREDENTIALS`), 429 (`AUTH_RATE_LIMITED`), 5xx (`AUTH_SERVER_ERROR`), timeout (`AUTH_TIMEOUT`), network (`AUTH_NETWORK_ERROR`). | `frontend/lib/auth.ts`, `frontend/components/auth/sign-in-form.tsx` |
+| 5 | `SignInPage` và `SignUpPage` chuyển hướng người dùng đã đăng nhập theo `callbackDestination` | Loại bỏ callbackUrl ngoài origin hoặc trỏ vào `/auth/*`; giữ `callbackUrl` khi chuyển qua lại giữa `/auth/signin` và `/auth/signup`. | `frontend/lib/callback-url.ts`, `frontend/app/auth/signin/page.tsx`, `frontend/app/auth/signup/page.tsx` |
+| 6 | `AuthProvider` đồng bộ token vào `auth-client.ts`, theo dõi hết hạn JWT và sự kiện đăng xuất đa tab | Khi 401 từ Axios, `organizationRequest` hoặc SSE, `handleUnauthorizedResponse` đăng xuất thống nhất và giữ `callbackUrl`; 403 không đăng xuất. | `frontend/lib/auth-client.ts`, `frontend/components/auth/auth-provider.tsx`, `frontend/lib/api.ts` |
 
-**Dữ liệu biên** Username/email trùng, callback có query, tài khoản ngừng hoạt động, logout rồi dùng nút Back.
+**Dữ liệu biên** Username/email trùng hoặc có khoảng trắng đầu/cuối, mật khẩu Unicode 72 vs >72 byte UTF-8, callback có query/token (`/organizations/join?token=...`, `/attendance/scan?token=...`), callback ngoài domain (`//evil.com`), tài khoản ngừng hoạt động, đổi mật khẩu/vai trò khi đang có phiên, logout rồi dùng nút Back hoặc đăng xuất đồng thời ở nhiều tab.
 
-## Hành vi trên worktree
+## Hành vi đã kiểm chứng trên nhánh `fix/fl-01-authentication-lifecycle`
 
-Production yêu cầu JWT_SECRET và NEXTAUTH_SECRET riêng, tối thiểu 32 byte. Nest kiểm JWT_SECRET trước khi chạy migration. NextAuth kiểm NEXTAUTH_SECRET tại auth. Khi đăng ký trùng đồng thời, request đến sau nhận 409 như nhánh trùng phát hiện trước khi ghi. Client Axios legacy giữ export và ID dạng string. [B-002](../BUGS.md#b-002), [B-010](../BUGS.md#b-010), [B-020](../BUGS.md#b-020).
+- **Bảo mật secret và cấu hình proxy (`AUTH-18`, `AUTH-06`, `B-002`):** Production từ chối `JWT_SECRET` và `NEXTAUTH_SECRET` trống, ngắn (< 32 byte), giá trị mẫu (`change-me-in-production`, v.v.) hoặc trùng nhau. `extractClientIp` chỉ đọc `x-forwarded-for` khi `TRUST_PROXY=true`.
+- **Rate limiting và Audit logs (`AUTH-06`, `AUTH-17`, `AUTH-23`):** `AuthRateLimitGuard` giới hạn tần suất `/auth/login` và `/auth/register` (trả `429` + `Retry-After`). `AuthService` lọc bỏ hash `password` khỏi `req.user` và ghi `AuditLog` cho `AUTH.LOGIN`, `AUTH.REGISTER`, `AUTH.PASSWORD_CHANGE` (không ghi mật khẩu/token).
+- **Đồng bộ vòng đời phiên và đăng xuất (`AUTH-01`, `AUTH-02`, `AUTH-04`, `AUTH-13`, `AUTH-14`, `AUTH-16`, `AUTH-20`):** Loại bỏ lưu `authToken` vào `localStorage` và header mặc định Axios; đồng bộ hạn NextAuth 1 ngày với JWT `exp`; tập trung 401 handler và `performSignOut` cho Axios, `organizationRequest`, SSE, `MainNav`, `AdminTopHeader`, `TransferAdminCard` kèm đồng bộ đa tab.
+- **Tích hợp FL-29 (`AUTH-12`):** `POST /personality/invitation/check` không ghi `invitedAt` sớm; frontend chỉ gọi `POST /personality/invitation/shown` sau khi nhận `invite: true` và mở hộp thoại.
+
+## Quyết định nghiệp vụ còn mở
+
+- **AUTH-03:** Thu hồi JWT ngay sau đăng xuất, đổi mật khẩu hoặc thu hồi phiên từ quản trị (đề xuất thêm `User.tokenVersion` và `POST /auth/logout`).
+- **AUTH-09:** Tự đăng ký công khai hiện tự gán `OrgUnit` `HQ` (cần chốt giữ nguyên hay tách đơn vị `PUBLIC`/`EXTERNAL`).
+- **AUTH-19:** Quy trình xác minh email và quên/đặt lại mật khẩu tự phục vụ.
 
 ## Phase 2.5 · Bố cục mobile và nhãn dùng chung
 
-Bố cục mobile từng ảnh hưởng cả desktop. Thử các bước dưới đây ở 767px. Tại 768px và 1280px, so sánh bố cục và thao tác với e6a2505. Trên cả hai phiên bản, kiểm tra [nhãn](../../DESIGN.md) đậm vừa, không bị cắt hoặc lẫn với mô tả. Từ 48rem giữ bố cục cũ.
-
-Trang đăng nhập dùng nhận diện của MainNav. Form đăng nhập và đăng ký căn trên ở màn hình hẹp, nhãn đậm hơn trên cả web và mobile. Kiểm tra sáu nhãn đăng ký sau khi tải phông chữ ở 320, 390, 767, 768 và 1280px. Mỗi nhãn có độ đậm 600, phần ghi chú tùy chọn nhẹ hơn, trang không tràn ngang.
+Trang đăng nhập và đăng ký sử dụng `MainNav` và `AuthCard`/`AuthField` dùng chung, không tràn ngang trên `320px`, `390px`, `767px`, `768px` và `1280px`, hỗ trợ Light/Dark và 3 ngôn ngữ `vi`, `en`, `zh-TW`.
 
 ## Checklist QA
 
-- [ ] Ở 320px mở bàn phím, nhập sai và cuộn đến trường báo lỗi, nút gửi và liên kết chuyển form.
-
-- [ ] Dùng mạng chậm rồi gửi đăng nhập, đăng ký hoặc đăng xuất hai lần. Mỗi thao tác chỉ gửi một yêu cầu trong lúc nút bị khóa. Đăng nhập và đăng ký giữ trạng thái đang xử lý đến khi chuyển trang. Khi có lỗi, nút mở lại và dữ liệu đã nhập vẫn còn.
-
-- [ ] **Lỗi đăng ký** — Cho `POST /auth/register` trả 409 hoặc ngắt mạng. Kiểm tra biểu mẫu xử lý lỗi ngay khi request kết thúc và Network không có `GET /health` phát sinh.
-- [ ] **Giới hạn đăng nhập** — Giữ API đăng nhập không phản hồi. Kiểm tra yêu cầu từ NextAuth tới API kết thúc sau khoảng 15 giây.
-
-Sau khi phiên đăng nhập có hiệu lực, LMS có thể hiện lời mời khảo sát cho tài khoản mới đủ điều kiện. Lời mời giữ nguyên trang đích sau đăng nhập. Khi API khảo sát lỗi, người dùng vẫn tiếp tục dùng LMS. [FL-29](FL-29-personality-assessment.md)
-
-- [ ] **Happy path** — Hoàn thành đăng ký và đăng nhập rồi đăng xuất.
-- [ ] **Validation** — Email sai, password rỗng/quá dài.
-- [ ] **Mất mạng hoặc timeout** — Ngắt mạng ở submit signup và login.
-- [ ] **Phân quyền** — Login tài khoản inactive, API với token hết hạn.
-- [ ] **Thao tác lặp** — Hai yêu cầu đăng ký cùng username.
-- [ ] **Dữ liệu cũ hoặc rỗng** — Khởi tạo trên schema rỗng có migration.
-- [ ] **Ca đặc thù** — Callback về link mời có token và về attendance.
-- [ ] **Ca đặc thù** — Kiểm tra chế độ cấu hình secret khi chạy deployment.
-
-### Ca hồi quy đã chạy trên worktree
-
-- [x] **PASS** · B-002 · fixture production Node và NextAuth qua Playwright.
-- [x] **PASS** · B-010 · Jest admin-courses.e2e-spec.ts gửi đăng ký đồng thời, 201/409.
-- [x] **PASS** · B-020 · git grep module và TypeScript frontend.
+- [x] Ở `320px`, `390px`, `767px`, `768px`, `1280px`, kiểm tra không tràn ngang trên `/auth/signin` và `/auth/signup`.
+- [x] Gửi đăng nhập nhiều lần khi đang pending: nút bị khóa và chỉ gửi 1 yêu cầu.
+- [x] Phân biệt lỗi 401, 429, timeout/mạng trên form đăng nhập và giữ nguyên dữ liệu đã nhập.
+- [x] Giữ `callbackUrl` (kèm query) khi chuyển qua lại giữa `/auth/signin` và `/auth/signup`, và từ chối open redirect (`//evil.com`).
+- [x] Người dùng đã đăng nhập truy cập `/auth/signin` hoặc `/auth/signup` được chuyển hướng ngay.
+- [x] Đăng xuất xóa `authToken` cũ và đồng bộ đăng xuất sang các tab khác đang mở.
+- [x] **Happy path & Audit** — Đăng ký, đăng nhập, xem hồ sơ, đổi mật khẩu, kiểm tra `AuditLog` không chứa mật khẩu/token.
+- [x] **Concurrent & Validation (`B-010`, `AUTH-05`)** — Đăng ký trùng đồng thời trả 201/409; mật khẩu > 72 byte UTF-8 bị từ chối với 400.
+- [x] **Phân quyền & Trạng thái tài khoản (`AUTH-14`)** — Tài khoản inactive bị từ chối 401; thay đổi vai trò có hiệu lực ngay trên JWT hiện tại.
+- [x] **Rate limiting (`AUTH-06`)** — Vượt ngưỡng trả 429 kèm `Retry-After` và không bị qua mặt bởi `X-Forwarded-For` giả mạo.
+- [x] **FL-29 (`AUTH-12`)** — `/personality/invitation/check` không ghi `invitedAt` trước khi gọi `/personality/invitation/shown`.
+- [x] **Production secrets (`B-002`, `AUTH-18`)** — Backend production từ chối `JWT_SECRET` trống/khoảng trắng hoặc placeholder `change-me-in-production`.
