@@ -210,7 +210,7 @@ export function BatchChaptersModal({
           onPointerDownOutside={(event) => { if (lock.current) event.preventDefault(); }}
           closeLabel={t.common.admin.close}
           className={cn(
-            "max-h-[90dvh] overflow-y-auto rounded-2xl p-6",
+            "max-h-[90dvh] overflow-y-auto rounded-xl p-6",
             preview ? "sm:max-w-4xl" : "sm:max-w-2xl",
           )}
         >
@@ -295,10 +295,10 @@ export function BatchChaptersModal({
                   if (!busy) handleFilePick(e.dataTransfer.files?.[0]);
                 }}
                 className={cn(
-                  "flex min-h-40 w-full flex-col items-center justify-center gap-2 rounded-2xl border border-dashed px-6 py-8 text-center transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-60",
+                  "flex min-h-40 w-full flex-col items-center justify-center gap-2 rounded-xl border border-dashed px-6 py-8 text-center transition-colors focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-ring focus-visible:outline-offset-2 disabled:pointer-events-none disabled:opacity-60",
                   dragging
                     ? "border-primary bg-primary/5"
-                    : "border-input bg-muted/25 hover:border-primary/50 hover:bg-muted/40",
+                    : "border-input bg-muted/25 hover:border-primary/50 hover:bg-surface-hover",
                 )}
               >
                 {analyzing ? (
@@ -449,7 +449,7 @@ export function BatchChaptersModal({
                               <div className="flex flex-wrap items-center gap-1">
                                 <span
                                   className={cn(
-                                    "rounded px-1.5 py-0.5 text-[10px] font-medium",
+                                    "rounded px-1.5 py-0.5 text-[11px] font-medium",
                                     row.primaryMediaMatchMode === "auto"
                                       ? "bg-primary/10 text-primary"
                                       : "bg-success-soft text-success",

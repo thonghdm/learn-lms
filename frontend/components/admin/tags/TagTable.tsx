@@ -31,7 +31,7 @@ export function TagTable({
   };
 
   return (
-    <div className="overflow-hidden rounded-2xl border bg-card shadow-xs">
+    <div className="overflow-hidden rounded-xl border bg-card">
       <ul className="divide-y">
         {tags.map((tag) => {
           const open = expanded.has(tag.id);
@@ -39,14 +39,14 @@ export function TagTable({
 
           return (
             <li key={tag.id}>
-              <div className="flex items-center justify-between gap-4 px-5 py-3.5 transition-colors hover:bg-muted/25">
+              <div className="flex items-center justify-between gap-4 px-5 py-3.5 transition-colors hover:bg-surface-hover">
                 <button
                   type="button"
                   aria-label={`${open ? d.collapse : d.expand}: ${name}`}
                   aria-expanded={open}
                   aria-controls={`tag-usage-${tag.id}`}
                   onClick={() => toggle(tag.id)}
-                  className="group flex min-w-0 flex-1 items-center gap-2.5 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  className="group flex min-w-0 flex-1 items-center gap-2.5 text-left focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-ring focus-visible:outline-offset-2"
                 >
                   <ExpandChevron expanded={open} />
                   <span

@@ -209,7 +209,7 @@ export function QuestionBankTab() {
             <div className="overflow-hidden rounded-xl border bg-card">
               <Table>
                 <TableHeader>
-                  <TableRow className="bg-muted/35 hover:bg-muted/35">
+                  <TableRow className="bg-muted/35">
                     <TableHead className="w-11 pl-4">
                       <Checkbox
                         aria-label={b.selectAllPage}

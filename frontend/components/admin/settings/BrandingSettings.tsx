@@ -74,6 +74,7 @@ export function BrandingSettings({
           </div>
         </SettingRow>
         <SettingRow
+          control="toggle"
           label={s.showLogoLabel}
           description={s.showLogoHint}
           htmlFor="settings-show-logo"

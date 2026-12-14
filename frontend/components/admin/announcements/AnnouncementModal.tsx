@@ -5,6 +5,7 @@ import { Send } from "lucide-react";
 import { isAxiosError } from "axios";
 import { toast } from "sonner";
 import { Button, ButtonLoading } from "@/components/ui/button";
+import { pillStyles } from "@/components/ui/pill-styles";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
   Dialog,
@@ -168,7 +169,7 @@ export function AnnouncementModal({
         onEscapeKeyDown={(event) => { if (lock.current) event.preventDefault(); }}
         onPointerDownOutside={(event) => { if (lock.current) event.preventDefault(); }}
         closeLabel={t.common.admin.close}
-        className="admin-console-theme max-h-[90dvh] gap-0 overflow-hidden p-0 sm:max-w-3xl"
+        className="max-h-[90dvh] gap-0 overflow-hidden p-0 sm:max-w-3xl"
       >
         <div className="shrink-0 border-b px-6 py-5 pr-14">
           <DialogHeader>
@@ -226,11 +227,7 @@ export function AnnouncementModal({
                       role="radio"
                       aria-checked={active}
                       onClick={() => setTargetType(option.value)}
-                      className={`rounded-lg px-3 py-2 text-sm font-medium transition-colors ${
-                        active
-                          ? "bg-card text-foreground shadow-xs"
-                          : "text-muted-foreground hover:text-foreground"
-                      }`}
+                      className={`rounded-lg px-3 py-2 text-sm font-medium ${pillStyles(active)}`}
                     >
                       {option.label}
                     </button>
@@ -339,7 +336,7 @@ export function AnnouncementModal({
               {m.publishNow}
             </ButtonLoading>
             {!ready ? (
-              <p className="text-right text-xs text-amber-700 dark:text-amber-300">
+              <p className="text-right text-xs text-warning">
                 {m.missingRequired}
               </p>
             ) : null}

@@ -120,7 +120,7 @@ export function OrgUnitModal({
         onEscapeKeyDown={event => { if (busyLock.current) event.preventDefault(); }}
         onPointerDownOutside={event => { if (busyLock.current) event.preventDefault(); }}
         closeLabel={c.close}
-        className='admin-console-theme max-h-[90dvh] overflow-y-auto sm:max-w-2xl'
+        className='max-h-[90dvh] overflow-y-auto sm:max-w-2xl'
       >
         <DialogHeader>
           <DialogTitle>{unit ? d.editTitle : d.createTitle}</DialogTitle>

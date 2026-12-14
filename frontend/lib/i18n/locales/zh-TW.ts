@@ -2104,6 +2104,11 @@ export const zhTW: Messages = {
         suppressedTitle: "未達隱私門檻（少於 10 人，已隱藏）",
         emptyTitle: "尚無統計資料",
         emptyDescription: "本月尚無符合顯示條件的單位或統計數據。",
+        previousMonth: "上個月",
+        nextMonth: "下個月",
+        previousYear: "前一年",
+        nextYear: "後一年",
+        currentMonth: "本月",
       },
       settings: {
         subtitle:

@@ -13,6 +13,8 @@ const learnerRoutes = new Set([
   '/dashboard/certificates',
   '/dashboard/notifications',
   '/profile',
+  '/team-center',
+  '/attendance/scan',
   '/auth/signin',
   '/auth/signup',
   '/personality',

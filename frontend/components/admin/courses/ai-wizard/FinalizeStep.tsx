@@ -112,7 +112,7 @@ export function FinalizeStep({
       </div>
 
       <div className="space-y-1 rounded-xl border bg-muted/30 p-4">
-        <p className="eyebrow">{f.courseSummaryTitle}</p>
+        <p className="text-xs font-semibold text-foreground">{f.courseSummaryTitle}</p>
         <p className="font-semibold">{title}</p>
         <p className="text-sm text-muted-foreground">{description}</p>
       </div>

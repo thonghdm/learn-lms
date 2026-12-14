@@ -2280,6 +2280,11 @@ export const en: Messages = {
         emptyTitle: "No report data available",
         emptyDescription:
           "No organizational scopes or metrics met display criteria for this month.",
+        previousMonth: "Previous month",
+        nextMonth: "Next month",
+        previousYear: "Previous year",
+        nextYear: "Next year",
+        currentMonth: "This month",
       },
       settings: {
         subtitle:

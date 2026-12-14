@@ -75,10 +75,10 @@ export function CertificateInspector({
   );
   const typeBadge =
     element.type === "field"
-      ? "border-indigo-500/25 bg-indigo-500/10 text-indigo-700 dark:text-indigo-300"
+      ? "border-accent-foreground/30 bg-accent text-accent-foreground"
       : element.type === "text"
-        ? "border-sky-500/25 bg-sky-500/10 text-sky-700 dark:text-sky-300"
-        : "border-amber-500/25 bg-amber-500/10 text-amber-700 dark:text-amber-300";
+        ? "border-info/30 bg-info-soft text-info"
+        : "border-warning/30 bg-warning-soft text-warning";
   return (
     <section className="space-y-3 rounded-xl border bg-card p-4">
       <div className="flex items-center justify-between gap-2">

@@ -44,14 +44,10 @@ type PlacementTarget = {
 };
 
 const placementStyles: Record<AssessmentPlacement, string> = {
-  PRE_COURSE:
-    "border-purple-500/20 bg-purple-500/10 text-purple-700 dark:border-purple-400/25 dark:bg-purple-500/20 dark:text-purple-300",
-  CHAPTER:
-    "border-sky-500/20 bg-sky-500/10 text-sky-700 dark:border-sky-400/25 dark:bg-sky-500/20 dark:text-sky-300",
-  SESSION:
-    "border-sky-500/20 bg-sky-500/10 text-sky-700 dark:border-sky-400/25 dark:bg-sky-500/20 dark:text-sky-300",
-  POST_COURSE:
-    "border-emerald-500/20 bg-emerald-500/10 text-emerald-700 dark:border-emerald-400/25 dark:bg-emerald-500/20 dark:text-emerald-300",
+  PRE_COURSE: "border-info/30 bg-info-soft text-info",
+  CHAPTER: "border-info/30 bg-info-soft text-info",
+  SESSION: "border-info/30 bg-info-soft text-info",
+  POST_COURSE: "border-success/30 bg-success-soft text-success",
 };
 
 function AssessmentLinkCard({
@@ -462,7 +458,7 @@ export function AssessmentsLinkTab({
   return (
     <>
       <div className="space-y-5">
-        <section className="rounded-2xl border bg-card p-5 shadow-xs sm:p-6">
+        <section className="rounded-xl border bg-card p-5 sm:p-6">
           <div className="flex flex-col gap-4 xl:flex-row xl:items-center xl:justify-between">
             <div className="min-w-0 space-y-1">
               <h1 className="text-lg font-semibold tracking-tight text-foreground sm:text-xl">
@@ -499,7 +495,7 @@ export function AssessmentsLinkTab({
           error={resource.error}
           retry={resource.reload}
         >
-          <section className="space-y-4 rounded-2xl border bg-card p-5 shadow-xs sm:p-6">
+          <section className="space-y-4 rounded-xl border bg-card p-5 sm:p-6">
             <SectionHeader
               step={1}
               title={m.sections.preCourse.title}
@@ -510,7 +506,7 @@ export function AssessmentsLinkTab({
             {renderLinks({ placement: "PRE_COURSE" }, preCourseLinks)}
           </section>
 
-          <section className="space-y-4 rounded-2xl border bg-card p-5 shadow-xs sm:p-6">
+          <section className="space-y-4 rounded-xl border bg-card p-5 sm:p-6">
             <SectionHeader
               step={2}
               title={offline ? o.sessionAssessments : m.sections.chapter.title}
@@ -564,7 +560,7 @@ export function AssessmentsLinkTab({
             )}
           </section>
 
-          <section className="space-y-4 rounded-2xl border bg-card p-5 shadow-xs sm:p-6">
+          <section className="space-y-4 rounded-xl border bg-card p-5 sm:p-6">
             <SectionHeader
               step={3}
               title={m.sections.postCourse.title}

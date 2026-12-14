@@ -84,7 +84,7 @@ export function BulkQuestionTagsModal({
         onEscapeKeyDown={(event) => { if (lock.current) event.preventDefault(); }}
         onPointerDownOutside={(event) => { if (lock.current) event.preventDefault(); }}
         closeLabel={t.common.admin.close}
-        className="rounded-2xl sm:max-w-md"
+        className="rounded-xl sm:max-w-md"
       >
         <DialogHeader>
           <DialogTitle>{b.bulkTagsTitle(questionIds.length)}</DialogTitle>

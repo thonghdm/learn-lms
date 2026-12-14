@@ -2,7 +2,6 @@
 import { TableSkeleton } from "@/components/ui/loading";
 import { useState } from "react";
 import {
-  Table,
   TableHeader,
   TableHead,
   TableBody,
@@ -17,6 +16,7 @@ import { fetchTeamRepeatViews } from "@/lib/team-center";
 import type { TeamFilters, TeamQuery } from "@/types/team-center";
 import { useTeamResource } from "./use-team-resource";
 import {
+  TeamTable,
   TeamState,
   TeamReportFilters,
   TeamExport,
@@ -62,9 +62,9 @@ export function TeamRepeatViewsTab({
         empty={resource.data?.items.length === 0}
         retry={resource.reload}
       >
-        <Table>
+        <TeamTable>
           <TableHeader>
-            <TableRow>
+            <TableRow className="hover:bg-transparent">
               {[
                 d.employeeCode,
                 d.employee,
@@ -81,7 +81,10 @@ export function TeamRepeatViewsTab({
           </TableHeader>
           <TableBody>
             {resource.data?.items.map((item) => (
-              <TableRow key={item.id}>
+              <TableRow
+                className="interactive-row hover:bg-surface-hover"
+                key={item.id}
+              >
                 <TableCell>{item.employeeCode || d.unknown}</TableCell>
                 <TableCell>{item.username}</TableCell>
                 <TableCell>
@@ -92,7 +95,7 @@ export function TeamRepeatViewsTab({
                 <TableCell>{item.viewCount}</TableCell>
                 <TableCell>{item.watchTime}</TableCell>
                 <TableCell>
-                  <Badge variant={item.completed ? "success" : "secondary"}>
+                  <Badge dot variant={item.completed ? "success" : "secondary"}>
                     {item.completed
                       ? d.completedEnrollments
                       : d.notCompletedEnrollments}
@@ -101,7 +104,7 @@ export function TeamRepeatViewsTab({
               </TableRow>
             ))}
           </TableBody>
-        </Table>
+        </TeamTable>
       </TeamState>
       {resource.data ? (
         <TeamPagination

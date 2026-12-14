@@ -100,7 +100,7 @@ export function HomeworkSettingsStudio({
                   type="button"
                   onClick={() => setSelectedId(item.id)}
                   className={`flex w-full items-start gap-2.5 px-3.5 py-3 text-left transition-colors ${
-                    isSelected ? "bg-primary/10" : "hover:bg-muted/40"
+                    isSelected ? "bg-accent" : "hover:bg-surface-hover"
                   }`}
                 >
                   <span
@@ -120,19 +120,15 @@ export function HomeworkSettingsStudio({
                   <span className="min-w-0 flex-1 space-y-1">
                     <span
                       className={`block truncate text-sm font-medium ${
-                        isSelected ? "text-primary" : "text-foreground"
+                        isSelected ? "text-accent-foreground" : "text-foreground"
                       }`}
                     >
                       {title}
                     </span>
                     <span className="flex flex-wrap items-center gap-1">
                       <Badge
-                        variant="outline"
-                        className={`text-[10px] ${
-                          item.lesson
-                            ? "border-indigo-500/30 bg-indigo-500/10 text-indigo-700 dark:text-indigo-300"
-                            : "border-sky-500/30 bg-sky-500/10 text-sky-700 dark:text-sky-300"
-                        }`}
+                        variant={item.lesson ? "secondary" : "info"}
+                        className="text-[11px]"
                       >
                         {item.session
                           ? t.offlineCourseAdmin.sessionLabel(
@@ -153,7 +149,7 @@ export function HomeworkSettingsStudio({
                       {item.status === "PUBLISHED" &&
                       item.availableFrom &&
                       new Date(item.availableFrom).getTime() > nowTs ? (
-                        <span className="rounded bg-indigo-500/10 px-1.5 py-0.5 text-[10px] font-medium text-indigo-700 dark:text-indigo-300">
+                        <span className="rounded bg-info-soft px-1.5 py-0.5 text-[11px] font-medium text-info">
                           {hw.schedule.badge(
                             new Intl.DateTimeFormat(intlTag, {
                               dateStyle: "short",
@@ -165,7 +161,7 @@ export function HomeworkSettingsStudio({
                       {item.requiredForCompletion ? (
                         <>
                           <span aria-hidden="true">·</span>
-                          <span className="text-amber-700 dark:text-amber-300">
+                          <span className="text-warning">
                             {hw.summary.required}
                           </span>
                         </>

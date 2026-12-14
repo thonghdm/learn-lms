@@ -68,7 +68,7 @@ export function AssessmentQuestionsPicker({
     <Dialog open={open} onOpenChange={(value) => !value && onClose()}>
       <DialogContent
         closeLabel={t.common.admin.close}
-        className="admin-console-theme flex max-h-[85dvh] flex-col sm:max-w-3xl"
+        className="flex max-h-[85dvh] flex-col sm:max-w-3xl"
       >
         <DialogHeader>
           <DialogTitle>{qm.pickerTitle}</DialogTitle>
@@ -121,7 +121,7 @@ export function AssessmentQuestionsPicker({
                         ? "bg-muted/30 opacity-70"
                         : checked
                           ? "border-primary bg-primary/5"
-                          : "bg-card hover:bg-muted/40"
+                          : "bg-card hover:bg-surface-hover"
                     }`}
                   >
                     <Checkbox

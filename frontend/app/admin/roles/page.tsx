@@ -139,7 +139,7 @@ export default function RolesPage() {
                     key={role.id}
                     {...(drag ? drag.dragProps : {})}
                     className={cn(
-                      role.isSystemAdmin && "bg-indigo-500/[0.03]",
+                      role.isSystemAdmin && "bg-accent/30",
                       drag?.isDragging && "opacity-45",
                       drag?.isDropTarget &&
                         "bg-primary/5 shadow-[inset_0_2px_0_0_var(--primary)]",
@@ -211,8 +211,7 @@ export default function RolesPage() {
                         </Badge>
                       ) : enabledCount ? (
                         <Badge
-                          variant="outline"
-                          className="border-emerald-500/25 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
+                          variant="success"
                         >
                           <ShieldCheck aria-hidden className="size-3.5" />
                           {d.adminPermissions(enabledCount)}

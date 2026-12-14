@@ -4,10 +4,10 @@ import {
   ArrowLeft,
   Eye,
   ImagePlus,
+  LayoutTemplate,
   Plus,
   Redo2,
   Save,
-  Sparkles,
   Undo2,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -399,16 +399,16 @@ export function CertificateStudio({
       <fieldset disabled={saving} className="min-w-0 space-y-4">
         <div className="flex flex-wrap items-center gap-2 rounded-xl border bg-card px-3.5 py-2.5">
           <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-foreground">
-            <Sparkles aria-hidden className="size-3.5 text-primary" />
+            <LayoutTemplate aria-hidden className="size-3.5 text-muted-foreground" />
             {d.starters}
           </span>
           {STARTER_TYPES.map((type) => {
             const tone =
               type === "classic"
-                ? "border-amber-500/30 bg-amber-500/10 text-amber-700 hover:bg-amber-500/15 dark:text-amber-300"
+                ? "border-warning/30 bg-warning-soft text-warning hover:bg-warning-soft/80"
                 : type === "modern"
-                  ? "border-sky-500/30 bg-sky-500/10 text-sky-700 hover:bg-sky-500/15 dark:text-sky-300"
-                  : "border-indigo-500/30 bg-indigo-500/10 text-indigo-700 hover:bg-indigo-500/15 dark:text-indigo-300";
+                  ? "border-info/30 bg-info-soft text-info hover:bg-info-soft/80"
+                  : "border-accent-foreground/30 bg-accent text-accent-foreground hover:bg-accent/80";
             return (
               <Button
                 key={type}
@@ -508,7 +508,6 @@ export function CertificateStudio({
       <Dialog open={backgroundOpen} onOpenChange={setBackgroundOpen}>
         <DialogContent
           closeLabel={t.common.admin.close}
-          className="admin-console-theme"
         >
           <DialogHeader>
             <DialogTitle>{d.background}</DialogTitle>

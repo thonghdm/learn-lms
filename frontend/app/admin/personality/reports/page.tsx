@@ -3,7 +3,6 @@
 import { useEffect, useRef, useState } from "react";
 import {
   Building2,
-  Calendar,
   RefreshCw,
   ShieldCheck,
   Users,
@@ -15,13 +14,12 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ErrorState } from "@/components/ui/error-state";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { usePolling } from "@/hooks/usePolling";
 import { useAdminResource } from "@/hooks/useAdminResource";
 import { useLocale } from "@/lib/i18n/use-locale";
 import type { LocalizedPersonality } from "@/lib/personality";
 import { cn } from "@/lib/utils";
+import { MonthPicker } from "./MonthPicker";
 
 type Suppressed = { suppressed: true };
 type Status = "completed" | "inProgress" | "declined" | "notStarted";
@@ -51,21 +49,17 @@ type Report = {
 };
 
 const STATUS_TILE_STYLES: Record<Status, string> = {
-  completed:
-    "border-emerald-200/80 bg-emerald-50/60 dark:border-emerald-800/50 dark:bg-emerald-950/30",
-  inProgress:
-    "border-sky-200/80 bg-sky-50/60 dark:border-sky-800/50 dark:bg-sky-950/30",
-  declined:
-    "border-rose-200/80 bg-rose-50/60 dark:border-rose-800/50 dark:bg-rose-950/30",
-  notStarted:
-    "border-slate-200/80 bg-slate-50/80 dark:border-slate-800 dark:bg-slate-900/40",
+  completed: "border-success/30 bg-success-soft",
+  inProgress: "border-info/30 bg-info-soft",
+  declined: "border-destructive/30 bg-destructive-soft",
+  notStarted: "border-border bg-muted/50",
 };
 
 const STATUS_DOT_STYLES: Record<Status, string> = {
-  completed: "bg-emerald-500",
-  inProgress: "bg-sky-500",
-  declined: "bg-rose-500",
-  notStarted: "bg-slate-400",
+  completed: "bg-success",
+  inProgress: "bg-info",
+  declined: "bg-destructive",
+  notStarted: "bg-muted-foreground",
 };
 
 function PrivacyNotice({ title, message }: { title: string; message: string }) {
@@ -100,7 +94,7 @@ function CountBars({ counts }: { counts: Record<string, number> }) {
             className="h-2.5 overflow-hidden rounded-full bg-muted"
           >
             <span
-              className="block h-full rounded-full bg-primary transition-all"
+              className="block h-full rounded-full bg-primary transition-[width]"
               style={{ width: `${(value / maximum) * 100}%` }}
             />
           </dd>
@@ -146,43 +140,45 @@ export default function PersonalityReportsPage() {
 
   return (
     <section className="space-y-5">
-      {/* Section Header + Toolbar */}
-      <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
-        <div className="space-y-1">
+      <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+        <div className="min-w-0 space-y-1">
           <h2 className="text-lg font-semibold tracking-tight text-foreground">
             {s.reports}
           </h2>
-          <p className="text-sm text-muted-foreground">{ui.subtitle}</p>
+          <p className="max-w-2xl text-sm text-muted-foreground">
+            {ui.subtitle}
+          </p>
         </div>
 
-        <div className="flex flex-wrap items-end gap-2.5 rounded-xl border bg-card p-3 shadow-xs">
-          <div className="space-y-1">
-            <Label
-              htmlFor="personality-report-month"
-              className="flex items-center gap-1.5 text-xs text-muted-foreground"
-            >
-              <Calendar aria-hidden="true" className="size-3.5" />
-              <span>{s.month}</span>
-            </Label>
-            <Input
-              id="personality-report-month"
-              type="month"
-              className="h-9 w-44 bg-background"
-              value={activePeriod}
-              onChange={(e) => setMonth(e.target.value)}
-            />
-          </div>
+        <div className="flex shrink-0 flex-wrap items-center gap-2">
+          <MonthPicker
+            value={activePeriod}
+            onChange={setMonth}
+            locale={locale}
+            label={s.month}
+            labels={{
+              previousMonth: ui.previousMonth,
+              nextMonth: ui.nextMonth,
+              previousYear: ui.previousYear,
+              nextYear: ui.nextYear,
+              currentMonth: ui.currentMonth,
+            }}
+            disabled={report.isInitialLoading}
+          />
           <Button
             type="button"
             variant="outline"
             size="sm"
-            className="h-9"
-            disabled={report.loading}
+            className="h-9 gap-1.5 px-3"
+            disabled={report.loading || report.isRefreshing}
             onClick={reload}
           >
             <RefreshCw
               aria-hidden="true"
-              className={cn("size-3.5", report.loading && "animate-spin")}
+              className={cn(
+                "size-3.5",
+                (report.loading || report.isRefreshing) && "animate-spin",
+              )}
             />
             <span>{ui.refresh}</span>
           </Button>
@@ -207,7 +203,7 @@ export default function PersonalityReportsPage() {
           {report.data?.rows.map(({ id, name, participation, personality }) => (
             <article
               key={id ?? "company"}
-              className="overflow-hidden rounded-xl border bg-card shadow-xs"
+              className="overflow-hidden rounded-xl border bg-card"
             >
               {/* Scope Card Header */}
               <header className="flex flex-wrap items-center justify-between gap-2 border-b bg-muted/30 px-5 py-3.5">
@@ -272,7 +268,7 @@ export default function PersonalityReportsPage() {
                             className="mt-2 h-1.5 overflow-hidden rounded-full bg-muted"
                           >
                             <div
-                              className="h-full rounded-full bg-emerald-500 transition-all"
+                              className="h-full rounded-full bg-success transition-[width]"
                               style={{
                                 width: `${Math.min(100, Math.max(0, participation.completionRate * 100))}%`,
                               }}

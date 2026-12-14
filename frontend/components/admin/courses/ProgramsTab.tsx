@@ -51,11 +51,13 @@ import { ExpandToggleButton } from "@/components/ui/expand-toggle";
 
 const COURSE_ORDER_LIMIT = 12;
 
-const ENROLLMENT_BADGE_STYLES: Record<string, string> = {
-  PUBLIC: "border-sky-500/25 bg-sky-500/10 text-sky-700 dark:text-sky-300",
-  ASSIGNED_ONLY: "border-border bg-muted/60 text-muted-foreground",
-  APPROVAL_REQUIRED:
-    "border-amber-500/25 bg-amber-500/10 text-amber-700 dark:text-amber-300",
+const ENROLLMENT_BADGE_VARIANTS: Record<
+  string,
+  "info" | "secondary" | "warning"
+> = {
+  PUBLIC: "info",
+  ASSIGNED_ONLY: "secondary",
+  APPROVAL_REQUIRED: "warning",
 };
 
 export function ProgramsTab() {
@@ -195,7 +197,7 @@ export function ProgramsTab() {
               <div className="overflow-hidden rounded-xl border bg-card">
                 <Table>
                   <TableHeader>
-                    <TableRow className="bg-muted/40 hover:bg-muted/40">
+                    <TableRow className="bg-muted/40">
                       <TableHead>{p.title}</TableHead>
                       <TableHead>{p.courses}</TableHead>
                       <TableHead>{t.courseBuilder.enrollmentMode}</TableHead>
@@ -260,7 +262,7 @@ export function ProgramsTab() {
                                         role="img"
                                         aria-label={p.pinned}
                                         title={p.pinned}
-                                        className="text-amber-600 dark:text-amber-400"
+                                        className="text-warning"
                                       >
                                         <Pin
                                           aria-hidden="true"
@@ -273,7 +275,7 @@ export function ProgramsTab() {
                                         role="img"
                                         aria-label={p.certificate}
                                         title={p.certificate}
-                                        className="text-violet-600 dark:text-violet-400"
+                                        className="text-muted-foreground"
                                       >
                                         <Award
                                           aria-hidden="true"
@@ -283,8 +285,8 @@ export function ProgramsTab() {
                                     ) : null}
                                     {program.staged ? (
                                       <Badge
-                                        variant="outline"
-                                        className="h-5 border-sky-200 bg-sky-50 px-1.5 text-[10px] text-sky-800 dark:border-sky-900 dark:bg-sky-950/35 dark:text-sky-200"
+                                        variant="info"
+                                        className="h-5 px-1.5 text-[11px]"
                                       >
                                         {p.staged}
                                       </Badge>
@@ -303,23 +305,23 @@ export function ProgramsTab() {
                                   )}
                                 </p>
                                 <div className="flex flex-wrap gap-1.5 text-xs">
-                                  <span className="rounded-full bg-sky-50 px-2 py-0.5 font-medium text-sky-800 dark:bg-sky-950/40 dark:text-sky-200">
+                                  <Badge variant="info">
                                     {p.required}: {program.requiredCount}
-                                  </span>
-                                  <span className="rounded-full bg-amber-50 px-2 py-0.5 font-medium text-amber-800 dark:bg-amber-950/40 dark:text-amber-200">
+                                  </Badge>
+                                  <Badge variant="warning">
                                     {p.elective}: {program.electiveCount}
-                                  </span>
+                                  </Badge>
                                 </div>
                               </div>
                             </TableCell>
                             <TableCell>
                               <Badge
-                                variant="outline"
-                                className={
-                                  ENROLLMENT_BADGE_STYLES[
+                                variant={
+                                  ENROLLMENT_BADGE_VARIANTS[
                                     program.enrollmentMode
-                                  ] ?? ""
+                                  ] ?? "secondary"
                                 }
+                                dot
                               >
                                 {
                                   t.courseBuilder.enrollment[
@@ -345,7 +347,7 @@ export function ProgramsTab() {
                                   type="button"
                                   variant="outline"
                                   size="icon-sm"
-                                  className="size-8 rounded-full text-muted-foreground hover:text-amber-600"
+                                  className="size-8 rounded-full text-muted-foreground hover:text-warning"
                                   aria-label={
                                     program.pinned
                                       ? p.unpinAction(program.title)
@@ -357,14 +359,14 @@ export function ProgramsTab() {
                                       : p.pinAction(program.title)
                                   }
                                   loading={isBusy(`${program.id}:pin`)}
-                    disabled={isBusy(`${program.id}:duplicate`)}
+                                  disabled={isBusy(`${program.id}:duplicate`)}
                                   onClick={() => void togglePin(program)}
                                 >
                                   <Pin
                                     aria-hidden="true"
                                     className={
                                       program.pinned
-                                        ? "size-3.5 fill-current text-amber-600 dark:text-amber-400"
+                                        ? "size-3.5 fill-current text-warning"
                                         : "size-3.5"
                                     }
                                   />
@@ -410,7 +412,7 @@ export function ProgramsTab() {
                             </TableCell>
                           </TableRow>
                           {expanded ? (
-                            <TableRow className="bg-muted/20 hover:bg-muted/20">
+                            <TableRow className="bg-muted/20">
                               <TableCell colSpan={6} className="whitespace-normal">
                                 {program.courses.length > 0 ? (
                                   <ol className="grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-3">
@@ -425,13 +427,14 @@ export function ProgramsTab() {
                                         <span className="min-w-0 flex-1 truncate text-sm font-medium">
                                           {item.course.title}
                                         </span>
-                                        <span
-                                          className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-semibold ${item.isRequired ? "bg-sky-50 text-sky-800 dark:bg-sky-950/40 dark:text-sky-200" : "bg-amber-50 text-amber-800 dark:bg-amber-950/40 dark:text-amber-200"}`}
+                                        <Badge
+                                          variant={item.isRequired ? "info" : "warning"}
+                                          className="shrink-0 px-2 py-0 text-[11px] font-semibold"
                                         >
                                           {item.isRequired
                                             ? p.required
                                             : p.elective}
-                                        </span>
+                                        </Badge>
                                       </li>
                                     ))}
                                   </ol>

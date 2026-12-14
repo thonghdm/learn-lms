@@ -50,31 +50,22 @@ import {
 
 const statusClassNames: Record<AnnouncementStatus, string> = {
   DRAFT: "border-border bg-muted/60 text-muted-foreground",
-  SCHEDULED:
-    "border-sky-500/25 bg-sky-500/10 text-sky-700 dark:text-sky-300",
-  PUBLISHED:
-    "border-emerald-500/25 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300",
-  UNPUBLISHED:
-    "border-amber-500/25 bg-amber-500/10 text-amber-700 dark:text-amber-300",
+  SCHEDULED: "border-info/30 bg-info-soft text-info",
+  PUBLISHED: "border-success/30 bg-success-soft text-success",
+  UNPUBLISHED: "border-warning/30 bg-warning-soft text-warning",
 };
 
 const statClassNames: Record<AnnouncementStatus, string> = {
   DRAFT: "border-border bg-muted/60 text-foreground",
-  SCHEDULED:
-    "border-sky-500/25 bg-sky-500/10 text-sky-700 dark:text-sky-300",
-  PUBLISHED:
-    "border-emerald-500/25 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300",
-  UNPUBLISHED:
-    "border-amber-500/25 bg-amber-500/10 text-amber-700 dark:text-amber-300",
+  SCHEDULED: "border-info/30 bg-info-soft text-info",
+  PUBLISHED: "border-success/30 bg-success-soft text-success",
+  UNPUBLISHED: "border-warning/30 bg-warning-soft text-warning",
 };
 
 const targetClassNames = {
-  unit:
-    "border-orange-500/25 bg-orange-500/10 text-orange-800 dark:text-orange-200",
-  role:
-    "border-violet-500/25 bg-violet-500/10 text-violet-800 dark:text-violet-200",
-  user:
-    "border-teal-500/25 bg-teal-500/10 text-teal-800 dark:text-teal-200",
+  unit: "border-warning/30 bg-warning-soft text-warning",
+  role: "border-accent-foreground/30 bg-accent text-accent-foreground",
+  user: "border-success/30 bg-success-soft text-success",
 };
 
 export default function AdminAnnouncementsPage() {
@@ -184,7 +175,6 @@ export default function AdminAnnouncementsPage() {
   return (
     <div className="space-y-5">
       <AdminPageHeader
-        eyebrow={a.eyebrow}
         title={a.title}
         description={a.description}
         action={
@@ -214,7 +204,7 @@ export default function AdminAnnouncementsPage() {
                 setStatus(active ? "ALL" : value);
                 list.setPage(1);
               }}
-              className={`flex min-h-20 items-center justify-between gap-3 rounded-xl border px-4 py-3 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+              className={`flex min-h-20 items-center justify-between gap-3 rounded-xl border px-4 py-3 text-left transition-colors focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-ring focus-visible:outline-offset-2 ${
                 statClassNames[value]
               } ${active ? "ring-2 ring-primary/40" : "hover:border-primary/30"}`}
             >
@@ -300,7 +290,7 @@ export default function AdminAnnouncementsPage() {
                           <div className="flex flex-wrap items-center gap-1.5">
                             <p className="truncate font-medium">{item.title}</p>
                             {item.pinned ? (
-                              <Badge className="border-amber-500/25 bg-amber-500/10 text-amber-800 dark:text-amber-200">
+                              <Badge variant="warning">
                                 <Pin aria-hidden="true" />
                                 {a.pinnedBadge}
                               </Badge>
@@ -336,7 +326,7 @@ export default function AdminAnnouncementsPage() {
                         </TableCell>
                         <TableCell className="max-w-xs">
                           {item.targetType === "ALL" ? (
-                            <Badge className="border-sky-500/25 bg-sky-500/10 text-sky-800 dark:text-sky-200">
+                            <Badge variant="info">
                               {a.targets.allCompany}
                             </Badge>
                           ) : (

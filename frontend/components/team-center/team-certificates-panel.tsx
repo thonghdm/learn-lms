@@ -2,7 +2,6 @@
 import { TableSkeleton } from "@/components/ui/loading";
 import { useState } from "react";
 import {
-  Table,
   TableHeader,
   TableHead,
   TableBody,
@@ -23,7 +22,7 @@ import type {
   CertificateStatus,
 } from "@/types/team-center";
 import { useTeamResource } from "./use-team-resource";
-import { TeamState, TeamPagination } from "./team-shared";
+import { TeamTable, TeamState, TeamPagination } from "./team-shared";
 import { TeamCertificateDialog } from "./team-certificate-dialog";
 
 export function TeamCertificatesPanel({ token }: { token: string }) {
@@ -126,9 +125,9 @@ export function TeamCertificatesPanel({ token }: { token: string }) {
         empty={resource.data?.items.length === 0}
         retry={resource.reload}
       >
-        <Table>
+        <TeamTable>
           <TableHeader>
-            <TableRow>
+            <TableRow className="hover:bg-transparent">
               {[
                 d.employee,
                 d.course,
@@ -143,7 +142,10 @@ export function TeamCertificatesPanel({ token }: { token: string }) {
           </TableHeader>
           <TableBody>
             {resource.data?.items.map((item) => (
-              <TableRow key={item.id}>
+              <TableRow
+                className="interactive-row hover:bg-surface-hover"
+                key={item.id}
+              >
                 <TableCell>
                   <p className="font-medium">
                     {[item.user.firstName, item.user.lastName]
@@ -159,6 +161,7 @@ export function TeamCertificatesPanel({ token }: { token: string }) {
                 <TableCell>{date(item.issuedAt)}</TableCell>
                 <TableCell>
                   <Badge
+                    dot
                     variant={
                       item.approvalStatus === "APPROVED"
                         ? "success"
@@ -194,7 +197,7 @@ export function TeamCertificatesPanel({ token }: { token: string }) {
               </TableRow>
             ))}
           </TableBody>
-        </Table>
+        </TeamTable>
       </TeamState>
       {resource.data ? (
         <TeamPagination

@@ -31,10 +31,10 @@ export function TransferAdminCard({ target }: { target: EnterpriseUser }) {
   const admin = actor.data?.role === 'admin' || actor.data?.roles.some(role => role.isSystemAdmin);
   if (!admin || !target.active || target.id === session?.user.id) return null;
   return (
-    <Card className='border-rose-200'>
+    <Card className='border-destructive/30'>
       <LoadingOverlay open={pending} scope='fullscreen' blocking label={t.common.loading.confirming} className='z-[60]' />
       <CardHeader>
-        <CardTitle className='text-rose-700'>{d.danger}</CardTitle>
+        <CardTitle className='text-destructive'>{d.danger}</CardTitle>
       </CardHeader>
       <CardContent className='space-y-4'>
         <p className='text-sm text-muted-foreground'>{d.transferHint}</p>

@@ -274,6 +274,30 @@ async function run() {
     await expect(
       page.getByRole("link", { name: "Trung tâm nhóm", exact: true }).first(),
     ).toBeVisible();
+    const unitRow = page.locator('[data-brand="v2"] tbody tr').first();
+    await expect(unitRow).toBeVisible();
+    for (const dark of [true, false]) {
+      await page.evaluate(on => document.documentElement.classList.toggle("dark", on), dark);
+      const hoverColor = await unitRow.evaluate(row => {
+        const sample = document.createElement("span");
+        sample.style.backgroundColor = "var(--surface-hover)";
+        row.ownerDocument.body.append(sample);
+        const color = getComputedStyle(sample).backgroundColor;
+        sample.remove();
+        return color;
+      });
+      await unitRow.hover();
+      await expect(unitRow).toHaveCSS("background-color", hoverColor);
+      await expect(unitRow).toHaveCSS("translate", "none");
+      await expect(unitRow).toHaveCSS("transform", "none");
+      await page.mouse.move(0, 0);
+      await expect(unitRow).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+    }
+    const reports = page.getByRole("tablist").last();
+    await reports.getByRole("tab").first().press("ArrowRight");
+    await expect(reports.getByRole("tab").nth(1)).toHaveAttribute("aria-selected", "true");
+    await reports.getByRole("tab").nth(1).press("ArrowLeft");
+    await expect(reports.getByRole("tab").first()).toHaveAttribute("aria-selected", "true");
     await page
       .getByRole("button", { name: "Mở rộng đơn vị: Trụ sở", exact: true })
       .click();
@@ -337,6 +361,7 @@ async function run() {
     };
     await exerciseLongSelect("Đơn vị", "ĐƠN VỊ 39", "Đơn vị 39");
     await page.setViewportSize({ width: 390, height: 844 });
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
     await exerciseLongSelect("Khóa học", "Course 29", "Course 29");
     await page.setViewportSize({ width: 1280, height: 720 });
     await page.getByRole("combobox", { name: "Đơn vị", exact: true }).click();

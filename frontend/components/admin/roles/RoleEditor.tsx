@@ -147,7 +147,7 @@ export function RoleEditor({
                 locked
                   ? `tabular-nums ${styles.systemBadge}`
                   : counts.enabled > 0
-                    ? "border-emerald-500/25 bg-emerald-500/10 font-medium text-emerald-700 tabular-nums dark:text-emerald-300"
+                    ? "border-success/30 bg-success-soft font-medium text-success tabular-nums"
                     : "border-border bg-muted/70 text-muted-foreground tabular-nums"
               }
             >

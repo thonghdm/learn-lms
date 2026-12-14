@@ -453,11 +453,23 @@ async function run() {
     await expect(
       page.getByRole("button", { name: "Xác nhận điểm danh vào", exact: true }),
     ).toBeDisabled();
+    await expect(page.locator('[data-brand="v2"] canvas')).toBeVisible();
+    await page.setViewportSize({ width: 390, height: 844 });
+    const canvas = page.locator("canvas");
+    await canvas.scrollIntoViewIfNeeded();
     await draw();
+    const ink = await canvas.evaluate((el) => el.toDataURL());
+    await page.setViewportSize({ width: 844, height: 390 });
+    await expect(canvas).toBeVisible();
+    assert.equal(await canvas.evaluate((el) => el.toDataURL()), ink);
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    await page.setViewportSize({ width: 390, height: 844 });
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
     await page.getByRole("button", { name: "Xóa chữ ký", exact: true }).click();
     await expect(
       page.getByRole("button", { name: "Xác nhận điểm danh vào", exact: true }),
     ).toBeDisabled();
+    await canvas.scrollIntoViewIfNeeded();
     await draw();
     await page
       .getByRole("button", { name: "Xác nhận điểm danh vào", exact: true })
@@ -467,6 +479,7 @@ async function run() {
     ).toBeVisible();
     assert.equal(signatures.length, 2);
     assert.ok(signatures.every((s) => s.includes(Buffer.from("image/png"))));
+    await page.setViewportSize({ width: 1440, height: 1000 });
     const captures = path.join(root, "test-results", "attendance");
     await fs.mkdir(captures, { recursive: true });
     await page.goto(base + "/team-center");

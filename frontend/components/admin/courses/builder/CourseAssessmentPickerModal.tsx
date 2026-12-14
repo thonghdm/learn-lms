@@ -93,7 +93,7 @@ export function CourseAssessmentPickerModal({
     <Dialog open={open} onOpenChange={(next) => !next && !busy && onClose()}>
       <DialogContent
         closeLabel={t.common.admin.close}
-        className="admin-console-theme max-w-2xl"
+        className="max-w-2xl"
       >
         <DialogHeader className="pr-7">
           <DialogTitle>{m.picker.title}</DialogTitle>

@@ -434,10 +434,10 @@ export function DrawerCourseLinksTab({
                     className={cn(
                       "inline-flex shrink-0 items-center rounded-md border px-2 py-0.5 text-xs font-medium",
                       link.placement === "CHAPTER"
-                        ? "border-sky-500/20 bg-sky-500/12 text-sky-700 dark:border-sky-400/25 dark:bg-sky-500/20 dark:text-sky-300"
+                        ? "border-info/30 bg-info-soft text-info"
                         : link.placement === "PRE_COURSE"
-                          ? "border-purple-500/20 bg-purple-500/12 text-purple-700 dark:border-purple-400/25 dark:bg-purple-500/20 dark:text-purple-300"
-                          : "border-emerald-500/20 bg-emerald-500/12 text-emerald-700 dark:border-emerald-400/25 dark:bg-emerald-500/20 dark:text-emerald-300",
+                          ? "border-accent-foreground/30 bg-accent text-accent-foreground"
+                          : "border-success/30 bg-success-soft text-success",
                     )}
                   >
                     {t.assessments.list.placementShort[link.placement]}
@@ -492,7 +492,7 @@ export function DrawerAssignmentsTab({
       {assessment.visibility !== "ASSIGNED_ONLY" ? (
         <div
           role="note"
-          className="flex items-start gap-2.5 rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-xs leading-relaxed text-amber-800 dark:border-amber-400/25 dark:bg-amber-500/15 dark:text-amber-200"
+          className="flex items-start gap-2.5 rounded-xl border border-warning/30 bg-warning-soft px-4 py-3 text-xs leading-relaxed text-warning"
         >
           <AlertTriangle
             aria-hidden="true"

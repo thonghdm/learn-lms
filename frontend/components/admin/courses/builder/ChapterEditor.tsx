@@ -161,7 +161,7 @@ export function ChapterEditor({
 
   return (
     <form
-      className="min-w-0 space-y-5 rounded-2xl border bg-muted/25 p-5 shadow-xs"
+      className="min-w-0 space-y-5 rounded-xl border bg-muted/25 p-5"
       onSubmit={async (e) => {
         e.preventDefault();
         if (hasAnyVideo && durationError) {
@@ -220,7 +220,7 @@ export function ChapterEditor({
                 disabled={busy}
                 aria-label={b.cancelInsert}
                 onClick={onClearInsertIndex}
-                className="rounded-full p-0.5 hover:bg-primary/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50"
+                className="rounded-full p-0.5 hover:bg-primary/20 focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-ring focus-visible:outline-offset-2 disabled:pointer-events-none disabled:opacity-50"
               >
                 <X aria-hidden="true" className="size-3" />
               </button>

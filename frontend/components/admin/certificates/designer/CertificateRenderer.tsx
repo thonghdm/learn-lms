@@ -123,7 +123,7 @@ export function CertificateRenderer({
               }
               className={
                 onPointerDown
-                  ? "cursor-move touch-none select-none rounded-sm outline-none hover:outline hover:outline-1 hover:outline-dashed hover:outline-sky-500/60 focus-visible:ring-2 focus-visible:ring-sky-500"
+                  ? "cursor-move touch-none select-none rounded-sm outline-none hover:outline hover:outline-1 hover:outline-dashed hover:outline-primary/60 focus-visible:ring-2 focus-visible:ring-ring"
                   : "pointer-events-none"
               }
               style={{

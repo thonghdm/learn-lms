@@ -100,3 +100,52 @@ test("Phase 3 keeps the organization invitation usable across the mobile breakpo
     await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
   }
 });
+
+for (const locale of ["vi", "en", "zh-TW"]) {
+  test("Phase 4A keeps team reports and signatures within the viewport in " + locale, async ({ page }) => {
+    await page.route("**/team-center/scope", route => route.fulfill({
+      json: {
+        hasAccess: true, hasDashboardAccess: true, hasAttendanceAccess: true,
+        hasCertificatesAccess: true, totalEmployees: 3, totalUnits: 1,
+      },
+    }));
+    await page.route("**/team-center/filters", route =>
+      route.fulfill({ json: { units: [], courses: [] } }),
+    );
+    const metrics = {
+      completedEnrollments: 1, notCompletedEnrollments: 2, overdueEnrollments: 1,
+      completionRate: 33, averageProgress: 50,
+    };
+    await page.route("**/team-center/reports/units*", route => route.fulfill({
+      json: {
+        summary: { ...metrics, distinctEmployees: 3, totalEnrollments: 3 },
+        tree: [{
+          ...metrics, id: "hq", code: "HQ", nameI18n: {}, children: [],
+          employeeCount: 3, requiredEnrollments: 3,
+        }],
+      },
+    }));
+    await page.route("**/learner/attendance/resolve*", route => route.fulfill({
+      json: {
+        session: { title: "Workshop", startsAt: "2026-12-10T00:00:00Z" },
+        phase: "IN", requireLearnerSignature: true, status: "REGISTERED",
+      },
+    }));
+    for (const [path, selector] of [["/team-center", "tbody tr"], ["/attendance/scan?token=test", "canvas"]]) {
+      await page.goto(origin + path);
+      await page.evaluate(loc => {
+        localStorage.setItem("lets-learn-admin-locale", loc);
+        window.dispatchEvent(new Event("lets-learn-locale-change"));
+      }, locale);
+      await expect(page.locator('[data-brand="v2"] ' + selector).first()).toBeVisible();
+      for (const dark of [false, true]) {
+        await page.evaluate(on => document.documentElement.classList.toggle("dark", on), dark);
+        for (const width of [320, 360, 390, 767, 768, 1024, 1280]) {
+          await page.setViewportSize({ width, height: 850 });
+          await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth),
+            { message: [path, locale, dark, width].join(" ") }).toBe(width);
+        }
+      }
+    }
+  });
+}

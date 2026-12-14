@@ -161,7 +161,7 @@ export function ProgramLearnerOrderModal({
         onEscapeKeyDown={(event) => { if (mutation.busy) event.preventDefault(); }}
         onPointerDownOutside={(event) => { if (mutation.busy) event.preventDefault(); }}
         closeLabel={t.common.admin.close}
-        className="admin-console-theme max-h-[85dvh] overflow-y-auto sm:max-w-2xl"
+        className="max-h-[85dvh] overflow-y-auto sm:max-w-2xl"
       >
         <DialogHeader>
           <DialogTitle>{t.programs.learnerOrder}</DialogTitle>

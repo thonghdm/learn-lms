@@ -6,7 +6,6 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
 import {
-  Table,
   TableBody,
   TableCell,
   TableHead,
@@ -36,7 +35,7 @@ import type {
   AttendanceStatus,
 } from "@/types/attendance";
 import { AttendanceDialog } from "./attendance-dialog";
-import { TeamKpis, TeamState } from "./team-shared";
+import { TeamTable, TeamKpis, TeamState } from "./team-shared";
 
 export function AttendanceRosterModal({
   session,
@@ -113,11 +112,13 @@ export function AttendanceRosterModal({
       busy={busy}
     >
       <div className="flex flex-wrap gap-2">
-        <Badge variant="secondary">{d.status[session.status]}</Badge>
+        <Badge dot variant="secondary">
+          {d.status[session.status]}
+        </Badge>
         {session.requireLearnerSignature ? (
           <Badge variant="outline">{d.requireSignature}</Badge>
         ) : null}
-        <Badge variant={session.proctorSigned ? "success" : "warning"}>
+        <Badge dot variant={session.proctorSigned ? "success" : "warning"}>
           {session.proctorSigned ? d.signed : d.notSigned}
         </Badge>
       </div>
@@ -164,9 +165,9 @@ export function AttendanceRosterModal({
         empty={!resource.isRefreshing && resource.data?.items.length === 0}
         retry={resource.reload}
       >
-        <Table>
+        <TeamTable>
           <TableHeader>
-            <TableRow>
+            <TableRow className="hover:bg-transparent">
               {[
                 t.teamCenter.employee,
                 t.teamCenter.employeeCode,
@@ -180,7 +181,10 @@ export function AttendanceRosterModal({
           </TableHeader>
           <TableBody>
             {resource.data?.items.map((r) => (
-              <TableRow key={r.id}>
+              <TableRow
+                className="interactive-row hover:bg-surface-hover"
+                key={r.id}
+              >
                 <TableCell>
                   {[r.user.firstName, r.user.lastName]
                     .filter(Boolean)
@@ -195,6 +199,7 @@ export function AttendanceRosterModal({
                 </TableCell>
                 <TableCell>
                   <Badge
+                    dot
                     variant={
                       r.status === "CANCELLED"
                         ? "destructive"
@@ -249,7 +254,7 @@ export function AttendanceRosterModal({
               </TableRow>
             ))}
           </TableBody>
-        </Table>
+        </TeamTable>
       </TeamState>
       {editing ? (
         <div className="space-y-3 rounded-lg border p-3">

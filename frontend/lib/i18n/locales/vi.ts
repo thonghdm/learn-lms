@@ -2279,6 +2279,11 @@ export const vi: Messages = {
         emptyTitle: "Chưa có dữ liệu thống kê",
         emptyDescription:
           "Không có đơn vị hoặc số liệu đủ điều kiện hiển thị trong tháng này.",
+        previousMonth: "Tháng trước",
+        nextMonth: "Tháng sau",
+        previousYear: "Năm trước",
+        nextYear: "Năm sau",
+        currentMonth: "Tháng này",
       },
       settings: {
         subtitle:

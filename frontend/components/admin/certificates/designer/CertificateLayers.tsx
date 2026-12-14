@@ -20,9 +20,9 @@ import type {
 } from "@/lib/certificate-layout";
 
 const TYPE_ICON_COLOR: Record<CertificateElement["type"], string> = {
-  field: "text-indigo-600 dark:text-indigo-400",
-  text: "text-sky-600 dark:text-sky-400",
-  image: "text-amber-600 dark:text-amber-400",
+  field: "text-accent-foreground",
+  text: "text-info",
+  image: "text-warning",
 };
 
 export function CertificateLayers({
@@ -91,8 +91,8 @@ export function CertificateLayers({
                   className={cn(
                     "group flex items-center gap-2 rounded-xl border px-2.5 py-2 transition-colors",
                     isSelected
-                      ? "border-sky-500/50 bg-sky-500/8 shadow-2xs"
-                      : "border-border/80 bg-card hover:border-border hover:bg-muted/30",
+                      ? "border-primary/50 bg-accent"
+                      : "border-border/80 bg-card hover:border-border hover:bg-surface-hover",
                     item.hidden && "opacity-55",
                   )}
                 >
@@ -106,7 +106,7 @@ export function CertificateLayers({
                   <button
                     type="button"
                     title={label(item)}
-                    className="min-w-0 flex-1 truncate text-left text-xs font-medium text-foreground focus-visible:outline-none"
+                    className="min-w-0 flex-1 truncate text-left text-xs font-medium text-foreground focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-ring focus-visible:-outline-offset-2"
                     aria-pressed={isSelected}
                     onClick={() => select(item.id)}
                   >
@@ -119,9 +119,9 @@ export function CertificateLayers({
                       aria-label={`${item.locked ? d.unlock : d.lock}: ${label(item)}`}
                       onClick={() => toggle(item.id, { locked: !item.locked })}
                       className={cn(
-                        "inline-flex size-6 items-center justify-center rounded-md transition-opacity hover:bg-muted",
+                        "inline-flex size-6 items-center justify-center rounded-md transition-opacity hover:bg-surface-hover",
                         item.locked
-                          ? "text-amber-600 opacity-100 dark:text-amber-400"
+                          ? "text-warning opacity-100"
                           : "text-muted-foreground opacity-0 group-hover:opacity-100 focus-visible:opacity-100",
                       )}
                     >

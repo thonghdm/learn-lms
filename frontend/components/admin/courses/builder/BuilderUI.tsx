@@ -73,7 +73,7 @@ export function MultiPicker({
           visible.map((option, index) => (
             <div
               key={option.value}
-              className="flex items-center gap-2 rounded px-1 py-1.5 hover:bg-muted/40"
+              className="flex items-center gap-2 rounded px-1 py-1.5 hover:bg-surface-hover"
             >
               <Checkbox
                 id={`${id}-${index}`}

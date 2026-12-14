@@ -27,7 +27,7 @@ export function MediaPreviewModal({
     <Dialog open onOpenChange={(open) => !open && onClose()}>
       <DialogContent
         closeLabel={t.common.admin.close}
-        className="admin-console-theme max-h-[90dvh] overflow-y-auto sm:max-w-4xl"
+        className="max-h-[90dvh] overflow-y-auto sm:max-w-4xl"
       >
         <DialogHeader>
           <DialogTitle className="break-all pr-6">

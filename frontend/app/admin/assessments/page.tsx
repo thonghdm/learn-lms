@@ -37,7 +37,6 @@ function AssessmentsContent() {
   return (
     <div className="space-y-5">
       <AdminPageHeader
-        eyebrow={a.page.eyebrow}
         title={a.page.title}
         description={a.page.description}
       />

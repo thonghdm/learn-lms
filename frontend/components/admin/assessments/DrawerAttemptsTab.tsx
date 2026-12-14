@@ -270,7 +270,7 @@ export function DrawerAttemptsTab({
                                   variant={
                                     attempt.passed ? "success" : "destructive"
                                   }
-                                  className="h-5 px-1.5 text-[10px]"
+                                  className="h-5 px-1.5 text-[11px]"
                                 >
                                   {attempt.passed
                                     ? m.passedBadge

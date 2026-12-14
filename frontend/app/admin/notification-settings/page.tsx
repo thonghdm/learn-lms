@@ -114,7 +114,6 @@ function NotificationSettingsForm({
   return (
     <form onSubmit={handleSave} className="space-y-6">
       <AdminPageHeader
-        eyebrow={n.eyebrow}
         title={n.title}
         description={n.description}
         action={

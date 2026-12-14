@@ -65,14 +65,14 @@ export function AttendanceSessionCard({
     t.teamCenter.unknown;
 
   return (
-    <article className="overflow-hidden rounded-xl border bg-card shadow-xs transition-colors hover:border-border/80">
+    <article className="overflow-hidden rounded-xl border bg-card">
       <div className="space-y-4 p-4 sm:p-5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex flex-wrap items-center gap-2">
             {!compact ? (
-              <Badge variant="info">{t.courseBuilder.delivery.OFFLINE}</Badge>
+              <Badge variant="info" dot>{t.courseBuilder.delivery.OFFLINE}</Badge>
             ) : null}
-            <Badge variant={statusBadgeVariant[s.status]}>
+            <Badge variant={statusBadgeVariant[s.status]} dot>
               {d.status[s.status]}
             </Badge>
             {s.expired && open ? (
@@ -95,7 +95,7 @@ export function AttendanceSessionCard({
             ) : null}
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            <Badge variant={s.proctorSigned ? "success" : "warning"}>
+            <Badge variant={s.proctorSigned ? "success" : "warning"} dot>
               {s.proctorSigned ? d.signed : d.notSigned}
             </Badge>
             {managementActions}
@@ -104,7 +104,7 @@ export function AttendanceSessionCard({
 
         <div className="space-y-1">
           {s.course?.title ? (
-            <p className="text-xs font-medium uppercase tracking-wide text-primary/80">
+            <p className="text-xs font-medium text-muted-foreground">
               {s.course.title}
             </p>
           ) : null}
@@ -117,7 +117,7 @@ export function AttendanceSessionCard({
           <p className="flex items-start gap-2 sm:col-span-2">
             <CalendarDays
               aria-hidden="true"
-              className="mt-0.5 size-4 shrink-0 text-primary/70"
+              className="mt-0.5 size-4 shrink-0 text-muted-foreground"
             />
             <span>
               {localDate(s.startsAt)} – {localDate(s.endsAt)}
@@ -127,7 +127,7 @@ export function AttendanceSessionCard({
             <p className="flex items-start gap-2">
               <MapPin
                 aria-hidden="true"
-                className="mt-0.5 size-4 shrink-0 text-primary/70"
+                className="mt-0.5 size-4 shrink-0 text-muted-foreground"
               />
               <span className="break-words">{s.location}</span>
             </p>
@@ -136,7 +136,7 @@ export function AttendanceSessionCard({
             <p className="flex items-start gap-2">
               <UserRound
                 aria-hidden="true"
-                className="mt-0.5 size-4 shrink-0 text-primary/70"
+                className="mt-0.5 size-4 shrink-0 text-muted-foreground"
               />
               <span>
                 {d.proctor}:{" "}
@@ -151,25 +151,25 @@ export function AttendanceSessionCard({
         {details}
         {!compact ? (
           <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
-            <div className="rounded-lg border bg-muted/20 px-3 py-2">
+            <div className="rounded-lg bg-muted/40 px-3 py-2">
               <p className="text-xs text-muted-foreground">{d.registered}</p>
               <p className="mt-0.5 text-sm font-semibold tabular-nums text-foreground">
                 {s.registeredCount}/{s.capacity ?? d.unlimited}
               </p>
             </div>
-            <div className="rounded-lg border bg-muted/20 px-3 py-2">
+            <div className="rounded-lg bg-muted/40 px-3 py-2">
               <p className="text-xs text-muted-foreground">{d.remaining}</p>
               <p className="mt-0.5 text-sm font-semibold tabular-nums text-foreground">
                 {s.remainingSeats ?? d.unlimited}
               </p>
             </div>
-            <div className="rounded-lg border bg-success-soft/40 px-3 py-2">
+            <div className="rounded-lg bg-success-soft px-3 py-2">
               <p className="text-xs text-muted-foreground">{d.checkedIn}</p>
               <p className="mt-0.5 text-sm font-semibold tabular-nums text-success">
                 {s.checkedInCount}
               </p>
             </div>
-            <div className="rounded-lg border bg-info-soft/40 px-3 py-2">
+            <div className="rounded-lg bg-info-soft px-3 py-2">
               <p className="text-xs text-muted-foreground">{d.checkedOut}</p>
               <p className="mt-0.5 text-sm font-semibold tabular-nums text-info">
                 {s.checkedOutCount}

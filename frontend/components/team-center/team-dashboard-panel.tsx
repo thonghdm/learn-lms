@@ -2,7 +2,7 @@
 import { TableSkeleton } from "@/components/ui/loading";
 import { useState } from "react";
 import { CheckCircle2 } from "lucide-react";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Tabs, TabsContent } from "@/components/ui/tabs";
 import { useDebouncedValue } from "@/hooks/useAdminResource";
 import { useLocale } from "@/lib/i18n/use-locale";
 import { fetchTeamFilters, fetchTeamUnits } from "@/lib/team-center";
@@ -10,6 +10,7 @@ import { useTeamResource } from "./use-team-resource";
 import {
   TeamState,
   TeamKpis,
+  TeamTabsList,
   TeamReportFilters,
   TeamExport,
 } from "./team-shared";
@@ -92,27 +93,23 @@ function TeamUnitsTab({
 export function TeamDashboardPanel({ token }: { token: string }) {
   const { t } = useLocale();
   const d = t.teamCenter;
+  const [report, setReport] = useState("units");
   const filters = useTeamResource(token, {}, loadTeamFilters);
   return (
-    <section className="space-y-5 rounded-xl border bg-card p-4 sm:p-6">
+    <section className="space-y-5">
       <h2 className="text-lg font-semibold">{d.reports}</h2>
       <TeamState {...filters} retry={filters.reload}>
         {filters.data ? (
-          <Tabs defaultValue="units" className="gap-5">
-            <TabsList
-              className="h-auto w-full flex-wrap justify-start"
-              aria-label={d.reports}
-            >
-              <TabsTrigger value="units" className="min-h-10">
-                {d.units}
-              </TabsTrigger>
-              <TabsTrigger value="repeat-views" className="min-h-10">
-                {d.repeatViews}
-              </TabsTrigger>
-              <TabsTrigger value="satisfaction" className="min-h-10">
-                {d.satisfaction}
-              </TabsTrigger>
-            </TabsList>
+          <Tabs value={report} onValueChange={setReport} className="gap-5">
+            <TeamTabsList
+              label={d.reports}
+              value={report}
+              tabs={[
+                { id: "units", label: d.units },
+                { id: "repeat-views", label: d.repeatViews },
+                { id: "satisfaction", label: d.satisfaction },
+              ]}
+            />
             <TabsContent value="units">
               <TeamUnitsTab token={token} filters={filters.data} />
             </TabsContent>

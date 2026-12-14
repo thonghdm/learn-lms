@@ -39,7 +39,7 @@ export function AttendanceDialog({
         onPointerDownOutside={(event) => {
           if (busy) event.preventDefault();
         }}
-        className={`max-h-[95dvh] overflow-y-auto ${className ?? "sm:max-w-3xl"}`}
+        className={`viewport-dialog min-w-0 p-4 sm:p-6 ${className ?? "sm:max-w-3xl"}`}
       >
         <DialogHeader>
           <DialogTitle>{title}</DialogTitle>

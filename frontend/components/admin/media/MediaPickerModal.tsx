@@ -34,7 +34,7 @@ export function MediaPickerModal({
     <Dialog open={open} onOpenChange={(value) => !value && onClose()}>
       <DialogContent
         closeLabel={t.common.admin.close}
-        className="admin-console-theme max-h-[90dvh] overflow-y-auto sm:max-w-5xl"
+        className="max-h-[90dvh] overflow-y-auto sm:max-w-5xl"
       >
         <DialogHeader>
           <DialogTitle>{title ?? t.media.pickerTitle}</DialogTitle>

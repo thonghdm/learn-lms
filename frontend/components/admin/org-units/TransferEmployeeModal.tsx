@@ -86,15 +86,14 @@ export function TransferEmployeeModal({
               formatDisplayDate(startDate, intlTag),
               formatDisplayDate(endDate, intlTag),
             ),
-            className:
-              "border-amber-500/25 bg-amber-500/10 text-amber-700 dark:text-amber-300",
+            className: "border-warning/30 bg-warning-soft text-warning",
           }
         : {
             label: d.transferModeScheduledPermanent(
               formatDisplayDate(startDate, intlTag),
             ),
             className:
-              "border-indigo-500/25 bg-indigo-500/10 text-indigo-700 dark:text-indigo-300",
+              "border-accent-foreground/30 bg-accent text-accent-foreground",
           };
     }
     return endDate
@@ -102,13 +101,11 @@ export function TransferEmployeeModal({
           label: d.transferModeImmediateTemp(
             formatDisplayDate(endDate, intlTag),
           ),
-          className:
-            "border-sky-500/25 bg-sky-500/10 text-sky-700 dark:text-sky-300",
+          className: "border-info/30 bg-info-soft text-info",
         }
       : {
           label: d.transferModeImmediatePermanent,
-          className:
-            "border-emerald-500/25 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300",
+          className: "border-success/30 bg-success-soft text-success",
         };
   })();
 
@@ -174,7 +171,7 @@ export function TransferEmployeeModal({
         onEscapeKeyDown={event => { if (busyLock.current) event.preventDefault(); }}
         onPointerDownOutside={event => { if (busyLock.current) event.preventDefault(); }}
         closeLabel={c.close}
-        className="admin-console-theme sm:max-w-xl"
+        className="sm:max-w-xl"
       >
         <DialogHeader>
           <DialogTitle>{d.transferTitle}</DialogTitle>

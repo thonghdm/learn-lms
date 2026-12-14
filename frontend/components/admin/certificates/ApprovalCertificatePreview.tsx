@@ -40,7 +40,6 @@ export function ApprovalCertificatePreview({
       >
         <DialogContent
           closeLabel={t.common.admin.close}
-          className="admin-console-theme"
         >
           <DialogHeader>
             <DialogTitle>{d.preview}</DialogTitle>

@@ -39,18 +39,18 @@ const POLICY_CARD_STYLES: Record<
 > = {
   AUTO_ENROLL: {
     selected:
-      "border-emerald-500/60 bg-emerald-500/10 ring-1 ring-emerald-500/25",
-    dot: "border-emerald-600 bg-emerald-600 dark:border-emerald-400 dark:bg-emerald-400",
+      "border-success/60 bg-success-soft ring-1 ring-success/25",
+    dot: "border-success bg-success",
     badge: "success",
   },
   SELF_ENROLL: {
-    selected: "border-sky-500/60 bg-sky-500/10 ring-1 ring-sky-500/25",
-    dot: "border-sky-600 bg-sky-600 dark:border-sky-400 dark:bg-sky-400",
+    selected: "border-info/60 bg-info-soft ring-1 ring-info/25",
+    dot: "border-info bg-info",
     badge: "info",
   },
   APPROVAL_REQUIRED: {
-    selected: "border-amber-500/60 bg-amber-500/10 ring-1 ring-amber-500/25",
-    dot: "border-amber-600 bg-amber-600 dark:border-amber-400 dark:bg-amber-400",
+    selected: "border-warning/60 bg-warning-soft ring-1 ring-warning/25",
+    dot: "border-warning bg-warning",
     badge: "warning",
   },
 };
@@ -291,10 +291,10 @@ export function AssignmentForm({
                           type="button"
                           role="radio"
                           aria-checked={selected}
-                          className={`flex min-w-0 flex-col justify-start rounded-xl border p-3.5 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+                          className={`flex min-w-0 flex-col justify-start rounded-xl border p-3.5 text-left transition-colors focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-ring focus-visible:outline-offset-2 ${
                             selected
                               ? style.selected
-                              : "border-border bg-background hover:bg-muted/40"
+                              : "border-border bg-background hover:bg-surface-hover"
                           }`}
                           onClick={() =>
                             setValue((current) => ({ ...current, policy }))
@@ -310,7 +310,7 @@ export function AssignmentForm({
                               }`}
                             >
                               {selected ? (
-                                <span className="size-1.5 rounded-full bg-white" />
+                                <span className="size-1.5 rounded-full bg-background" />
                               ) : null}
                             </span>
                             <span className="leading-snug">
@@ -405,14 +405,14 @@ export function AssignmentForm({
                         note: event.target.value,
                       }))
                     }
-                    className="w-full rounded-lg border border-input bg-card px-3.5 py-2.5 text-sm shadow-xs outline-none transition-[color,background-color,box-shadow,border-color] placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/25"
+                    className="w-full rounded-lg border border-input bg-card px-3.5 py-2.5 text-sm outline-none transition-[color,background-color,box-shadow,border-color] placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/25"
                   />
                 </div>
               </section>
             </div>
 
             <aside className="min-w-0 xl:col-span-4 xl:sticky xl:top-6">
-              <div className="space-y-4 rounded-xl border bg-card p-5 shadow-xs">
+              <div className="space-y-4 rounded-xl border bg-card p-5">
                 <h2 className="text-sm font-semibold">{copy.summary.title}</h2>
 
                 <dl className="divide-y text-sm">

@@ -46,7 +46,7 @@ export function WizardStepper({
                     "border-primary bg-primary/10 text-primary",
                   !isCurrent &&
                     isReachable &&
-                    "border-border bg-card text-foreground hover:bg-muted/60",
+                    "border-border bg-card text-foreground hover:bg-surface-hover",
                   !isCurrent &&
                     !isReachable &&
                     "border-transparent bg-transparent text-muted-foreground opacity-60",

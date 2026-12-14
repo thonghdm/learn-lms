@@ -289,7 +289,7 @@ export function OfflineSessionAssignModal({
                   visibleUsers.map((u) => (
                     <div
                       key={u.id}
-                      className="flex items-start gap-2.5 rounded-md px-2 py-1.5 hover:bg-muted/50"
+                      className="flex items-start gap-2.5 rounded-md px-2 py-1.5 hover:bg-surface-hover"
                     >
                       <Checkbox
                         id={`assign-user-${u.id}`}
@@ -330,7 +330,7 @@ export function OfflineSessionAssignModal({
                 visibleUnits.map((unit) => (
                   <div
                     key={unit.id}
-                    className="flex items-center gap-2.5 rounded-md px-2 py-2 hover:bg-muted/50"
+                    className="flex items-center gap-2.5 rounded-md px-2 py-2 hover:bg-surface-hover"
                   >
                     <Checkbox
                       id={`assign-unit-${unit.id}`}
@@ -422,7 +422,7 @@ export function OfflineSessionAssignModal({
                     return (
                       <li
                         key={item.id}
-                        className="flex items-center justify-between gap-2 rounded-md px-2 py-1.5 hover:bg-muted/50"
+                        className="flex items-center justify-between gap-2 rounded-md px-2 py-1.5 hover:bg-surface-hover"
                       >
                         <div className="min-w-0 flex-1">
                           <p className="truncate text-sm font-medium">

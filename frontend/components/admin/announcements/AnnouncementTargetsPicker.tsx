@@ -38,19 +38,19 @@ function fetchTargetOptions() {
 
 const TONE_STYLES = {
   unit: {
-    chip: "border-orange-500/30 bg-orange-500/10 text-orange-800 hover:bg-orange-500/20 dark:text-orange-200",
-    row: "border-orange-500/35 bg-orange-500/10 text-orange-950 dark:text-orange-100",
-    box: "border-orange-600 bg-orange-600 text-white",
+    chip: "border-warning/30 bg-warning-soft text-warning hover:bg-warning-soft/80",
+    row: "border-warning/35 bg-warning-soft text-foreground",
+    box: "border-warning bg-warning text-warning-foreground",
   },
   role: {
-    chip: "border-violet-500/30 bg-violet-500/10 text-violet-800 hover:bg-violet-500/20 dark:text-violet-200",
-    row: "border-violet-500/35 bg-violet-500/10 text-violet-950 dark:text-violet-100",
-    box: "border-violet-600 bg-violet-600 text-white",
+    chip: "border-accent-foreground/30 bg-accent text-accent-foreground hover:bg-accent/80",
+    row: "border-accent-foreground/35 bg-accent text-accent-foreground",
+    box: "border-primary bg-primary text-primary-foreground",
   },
   user: {
-    chip: "border-teal-500/30 bg-teal-500/10 text-teal-800 hover:bg-teal-500/20 dark:text-teal-200",
-    row: "border-teal-500/35 bg-teal-500/10 text-teal-950 dark:text-teal-100",
-    box: "border-teal-600 bg-teal-600 text-white",
+    chip: "border-success/30 bg-success-soft text-success hover:bg-success-soft/80",
+    row: "border-success/35 bg-success-soft text-foreground",
+    box: "border-success bg-success text-success-foreground",
   },
 } as const;
 
@@ -150,10 +150,10 @@ function TargetChecklistGroup({
                 type="button"
                 aria-pressed={isSelected}
                 onClick={() => onToggle(item.id)}
-                className={`flex min-w-0 items-center gap-2 rounded-lg border px-2.5 py-1.5 text-left text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+                className={`flex min-w-0 items-center gap-2 rounded-lg border px-2.5 py-1.5 text-left text-xs transition-colors focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-ring focus-visible:outline-offset-2 ${
                   isSelected
                     ? style.row
-                    : "border-border/70 bg-background text-foreground hover:bg-muted/60"
+                    : "border-border/70 bg-background text-foreground hover:bg-surface-hover"
                 }`}
               >
                 <span

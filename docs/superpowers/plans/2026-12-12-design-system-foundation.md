@@ -452,7 +452,7 @@ Tổng cộng hệ thống có 53 route `page.tsx` dưới `frontend/app/`. Sau 
 
 ### Phạm vi và kiểm tra hồi quy cho Phase 3–5
 
-[Phase 2.5](phase-2-5/README.md) đã chốt. Phase 3 đã hoàn thành triển khai và kiểm thử tự động trên Chromium. Thiết bị thực chưa kiểm chứng. Phase 4–5 vẫn là kế hoạch. Mỗi đợt ghi rõ route, thành phần dùng chung, thay đổi được phép trên từng kích thước và hành vi cần giữ trước khi sửa.
+[Phase 2.5](phase-2-5/README.md) đã chốt. Phase 3 đã hoàn thành triển khai và kiểm thử tự động trên Chromium. Thiết bị thực chưa kiểm chứng. Phase 4 tách thành hai chặng nghiệm thu riêng. Phase 5 vẫn là kế hoạch. Mỗi đợt ghi rõ route, thành phần dùng chung, thay đổi được phép trên từng kích thước và hành vi cần giữ trước khi sửa.
 
 | Phạm vi | Dưới 48rem | Từ 48rem |
 | --- | --- | --- |
@@ -548,6 +548,9 @@ Mọi màn hình mới nâng cấp phải khớp ngôn ngữ xúc giác và bố
 
 ### Phase 4 — Team Center, Điểm danh & Admin Console (28 route)
 
+- **4A (T4.1–T4.2)** áp dụng [mẫu Operate](../../../DESIGN.md#91-mẫu-giao-diện-operate) và nghiệm thu riêng [Team Center](../../flows/FL-23-team.md) cùng [điểm danh](../../flows/FL-25-attendance.md). Giữ mực ký và kiểm tra đổi chiều khi ký.
+- **4B (T4.3–T4.7)** dành cho 26 route Admin. Dọn màu theo ba cụm trước hoặc cùng lúc với việc gỡ `admin-console-theme`. Nghiệm thu đủ 28 route khi kết thúc 4B.
+
 **Phạm vi route:** `/team-center`, `/attendance/scan`, và toàn bộ 26 route `/admin/*` (`/admin`, `/admin/users`, `/admin/users/[id]`, `/admin/org-units`, `/admin/roles`, `/admin/roles/[id]`, `/admin/tags`, `/admin/media`, `/admin/courses`, `/admin/courses/new`, `/admin/courses/[id]`, `/admin/courses/ai-wizard`, `/admin/lessons`, `/admin/assessments`, `/admin/assessments/import`, `/admin/certificates`, `/admin/announcements`, `/admin/settings`, `/admin/notification-settings`, `/admin/audit-logs`, `/admin/email-logs`, `/admin/personality`, `/admin/personality/assessments`, `/admin/personality/questions`, `/admin/personality/reports`, `/admin/personality/settings`).
 
 **Dependencies:** Phase 3 hoàn tất; giữ nguyên quy ước dùng chung nhận diện thương hiệu v2 cho Team Center và Admin với mật độ dữ liệu cao (D-7).
@@ -558,6 +561,20 @@ Mọi màn hình mới nâng cấp phải khớp ngôn ngữ xúc giác và bố
 - **T4.2 — Team Center & Điểm danh (`/team-center`, `/attendance/scan`):**
   - Tệp: `components/team-center/*` (`team-center-shell.tsx`, `team-dashboard-panel.tsx`, `team-attendance-panel.tsx`, `team-certificates-panel.tsx`, `team-unit-tree-table.tsx`, `attendance-*-modal.tsx`, `team-shared.tsx`).
   - Áp `data-brand="v2"`, đồng bộ bảng cây đơn vị và modal QR/chữ ký; giữ hex mực ký trong `signature-canvas.tsx`.
+
+**Kiểm tra 4A ngày 14/12/2026** trên Node v24.24.0 (khớp `.nvmrc` 24) và pnpm 10.28.2, chạy từ thư mục gốc.
+
+| Lệnh | Kết quả |
+| --- | --- |
+| `pnpm --filter lets-learn-web-frontend lint` | 0 lỗi, 4 cảnh báo ngoài phạm vi |
+| `pnpm -C frontend exec tsc --noEmit` và `pnpm --filter lets-learn-web-frontend build` | Đạt |
+| `pnpm --filter lets-learn build` và `pnpm -C backend exec tsc --noEmit` | Đạt |
+| `node frontend/scripts/verify-team-center-ui.mjs` | Đạt. Kiểm tra cây đơn vị, màu hover sáng/tối, tab bàn phím, lọc, phân trang, CSV và duyệt chứng chỉ |
+| `node frontend/scripts/verify-team-attendance-ui.mjs` | Đạt. Kiểm tra QR, danh sách, ký, giữ nét khi đổi 390×844 sang 844×390, xóa và gửi chữ ký |
+| `pnpm --dir frontend exec playwright test tests/mobile-layout.spec.ts --output=../.tmp/a4-playwright --workers=2` với `LMS_TEST_WEB_URL=http://localhost:3129` | 9/9. Hai route không tràn ngang ở 320, 360, 390, 767, 768, 1024 và 1280 px, cả sáng và tối, vi/en/zh-TW |
+
+Quét tĩnh 17 tệp của hai route và hai tệp dùng chung đã sửa, không phát hiện vi phạm trong phạm vi 4A. Các ca trình duyệt dùng API mô phỏng. Chưa kiểm chứng trên thiết bị thật với bàn phím ảo, API/DB thật hoặc bằng bộ ảnh trước và sau cùng dữ liệu. Checklist chung Phase 4 vẫn mở.
+
 - **T4.3 — Vỏ Admin & Gỡ `admin-console-theme`:**
   - Tệp: `app/admin/layout.tsx`, `components/admin/AdminTopHeader.tsx`, `AdminSubNav.tsx`, `admin-ui.tsx`, và 32 dialog/drawer đang gắn class `admin-console-theme`.
   - Chuyển Admin sang nhận token v2 (bỏ `admin-console-theme` khỏi `body` và khỏi từng dialog portal vì token đã phủ qua `body:has([data-brand="v2"])` hoặc gắn `data-brand="v2"` trên `AdminLayout`).
@@ -572,12 +589,24 @@ Mọi màn hình mới nâng cấp phải khớp ngôn ngữ xúc giác và bố
 - **T4.7 — Nghiệm thu & Tài liệu Phase 4:**
   - Chạy kiểm chứng toàn bộ 28 route Light/Dark, 3 ngôn ngữ, bảng nhiều cột không vỡ layout; cập nhật `DESIGN.md §2`, `PROJECT_OVERVIEW.md` và các file `FL-09`..`FL-25`.
 
+**Kiểm tra 4B ngày 14/12/2026 (Hướng A: T4.4 → T4.5 → T4.6 → T4.3 → T4.7)** trên Node `v24.24.0` (khớp `.nvmrc` `24`) và pnpm `10.28.2`, chạy từ thư mục gốc.
+
+| Lệnh / Cổng | Kết quả |
+| --- | --- |
+| Quét tĩnh 171 tệp `app/admin`, `components/admin`, `components/attendance` | ✅ 0 `admin-console-theme`, 0 literal màu Tailwind, 0 `rounded-2xl`, 0 `shadow-xs`, 0 `text-[10px]`, 0 `focus-visible:outline-none`, 0 `hover:bg-muted/`, 0 `transition-all`, 0 `bg-gradient-to-`, 0 `border-l-`, 0 `font-bold` tiêu đề. Giữ 6 hex in ấn `CertificateInspector.tsx`, `Sparkles` ở tính năng AI (`ai-wizard/*`, `CreateCourseMenu.tsx`, `AiQuestionGeneratorTab.tsx`), `styles.eyebrow` bản in `AttendanceSheetPreview.tsx` |
+| `node frontend/scripts/verify-design-tokens.mjs` | ✅ Đạt (Light/Dark + `.dark` destructive) |
+| `pnpm --filter lets-learn-web-frontend lint` | ✅ 0 lỗi, 4 cảnh báo ngoài phạm vi |
+| `pnpm --dir frontend exec tsc --noEmit` | ✅ Đạt |
+| `pnpm --filter lets-learn-web-frontend build` | ✅ Đạt (Next.js 16.4.6, 46/46 static pages) |
+| Backend build (`lets-learn`) | Không áp dụng (không đổi backend) |
+| Kiểm tra trình duyệt / Playwright / thiết bị thật / API+DB thật cho 26 route Admin | Chưa kiểm chứng |
+
 **Acceptance Criteria & Checklist Phase 4:**
-- [ ] Đạt [cổng kiểm tra tĩnh](#static-audit-gate), [đối chiếu trực diện với `/courses` & `/dashboard`](#reference-benchmark) và [FE Sync Checklist (`DESIGN.md §19`)](../../../DESIGN.md#19-fe-sync-checklist-bắt-buộc-chuẩn-đối-chiếu-từ-dashboard--courses) trên toàn bộ tệp thuộc phạm vi phase.
-- [ ] [Kiểm tra tương tác](#interaction-qa). Kiểm tra từng nhóm route Team Center và Admin. Hàng có thao tác đổi nền tại chỗ. Thử nút biểu tượng, tab, bộ lọc, menu hàng và thao tác hàng loạt khi được phép và khi bị vô hiệu.
-- [ ] Áp dụng [kiểm tra hai kích thước](#responsive-qa) cho từng nhóm route. Giữ cột, thứ tự, phân trang, bộ lọc, thao tác hàng và quyền theo vai trò trên desktop. Thử hủy bộ lọc mobile, mở bàn phím, đổi chiều khi đang nhập hoặc ký. Đối chiếu số liệu với cùng tài khoản và phạm vi đơn vị.
-- 0 class `admin-console-theme` còn lại; 0 literal màu Tailwind ngoài danh sách ngoại lệ có chủ đích.
-- Toàn bộ bảng quản trị, drawer, modal, bulk action bar và toast hiển thị đúng Light/Dark với tương phản đạt chuẩn.
+- [x] Đạt [cổng kiểm tra tĩnh](#static-audit-gate) cho cả 4A (19 tệp) và 4B (171 tệp).
+- [ ] [Kiểm tra tương tác](#interaction-qa) trên trình duyệt thật cho 26 route Admin Console (chưa kiểm chứng; 4A đã kiểm 9/9 Playwright).
+- [ ] Áp dụng [kiểm tra hai kích thước](#responsive-qa) trên trình duyệt thật cho 26 route Admin Console (chưa kiểm chứng; 4A đã kiểm 7 độ rộng).
+- [x] 0 class `admin-console-theme` còn lại trong TSX; 0 literal màu Tailwind ngoài danh sách ngoại lệ có chủ đích.
+- [ ] Toàn bộ bảng quản trị, drawer, modal, bulk action bar và toast hiển thị đúng Light/Dark (cần kiểm chứng trực quan trên trình duyệt ở bước QA sau).
 - **Rollback:** `git revert` theo từng module (`T4.2`..`T4.6`); nếu cần giữ Admin ở xanh dương tạm thời, hoàn tác `T4.3` không ảnh hưởng Learner.
 
 ---

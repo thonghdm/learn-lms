@@ -53,7 +53,13 @@ sequenceDiagram
 
 Học viên mở liên kết QR để điểm danh. Màn hình có khung chờ khi đọc phiên. Khi gửi, nút khóa và chữ ký hiển thị tiến độ nếu có số liệu. Lỗi hiển thị thông báo API và giữ chữ ký.
 
+## Giao diện Phase 4A
+
+Danh sách khóa học và bảng điểm danh dùng giao diện v2. Hộp thoại QR và chữ ký theo vùng hiển thị. Mã QR, bản xem trước và khung ký trên `/attendance/scan` giữ nền trắng ở cả hai chế độ màu.
+
 ## Checklist QA
+
+- [ ] Ký ở chiều dọc, xoay ngang và kiểm tra nét ký còn nguyên. Xóa chữ ký, kiểm tra nút xác nhận bị khóa nếu bắt buộc ký, sau đó ký lại và gửi.
 
 - [ ] **B9** — Mở QR qua mốc 45 giây hoặc để phiên hết hạn. Trước đây lần tải lại làm mất QR và đồng hồ tiếp tục tick sau khi hết hạn. Giờ nền giữ QR khi tải hoặc lỗi, poll tạm dừng ở tab ẩn và đồng hồ dừng khi hết hạn, thay mã QR bằng thông báo hết hạn. Kiểm tra Network, QR hiện tại và thông báo hết hạn.
 

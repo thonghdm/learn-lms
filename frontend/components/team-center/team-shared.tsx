@@ -1,4 +1,8 @@
 "use client";
+import { Table } from "@/components/ui/table";
+import { KpiCard } from "@/components/ui/kpi-card";
+import { List, Trigger } from "@radix-ui/react-tabs";
+import { PillTabsList, PillTabsTrigger } from "@/components/ui/pill-tabs";
 import type { ReactNode } from "react";
 import { useSafeMutation } from "@/hooks/useAsyncLifecycle";
 import { getLocalizedApiError } from "@/lib/api-error";
@@ -190,16 +194,49 @@ export function TeamKpis({
   items: { label: string; value: ReactNode; hint?: string }[];
 }) {
   return (
-    <dl className="grid gap-px overflow-hidden rounded-xl border bg-border sm:grid-cols-3 lg:grid-cols-6">
+    <dl
+      className={`grid grid-cols-2 gap-3 ${items.length === 4 ? "md:grid-cols-4" : "sm:grid-cols-3"} ${items.length === 6 ? "xl:grid-cols-6" : ""}`}
+    >
       {items.map((item) => (
-        <div key={item.label} className="space-y-2 bg-card p-4">
-          <dt className="text-sm text-muted-foreground">{item.label}</dt>
-          <dd className="text-2xl font-semibold tabular-nums">{item.value}</dd>
-          {item.hint ? (
-            <p className="text-xs text-muted-foreground">{item.hint}</p>
-          ) : null}
-        </div>
+        <KpiCard key={item.label} variant="metric" {...item} />
       ))}
     </dl>
+  );
+}
+
+export function TeamTabsList({
+  label,
+  tabs,
+  value,
+}: {
+  label: string;
+  tabs: { id: string; label: ReactNode }[];
+  value: string;
+}) {
+  return (
+    <List asChild aria-label={label}>
+      <PillTabsList className="flex-wrap sm:w-fit">
+        {tabs.map((tab) => (
+          <Trigger asChild key={tab.id} value={tab.id}>
+            <PillTabsTrigger
+              active={value === tab.id}
+              className="min-h-10 max-w-full whitespace-normal"
+            >
+              {tab.label}
+            </PillTabsTrigger>
+          </Trigger>
+        ))}
+      </PillTabsList>
+    </List>
+  );
+}
+
+export function TeamTable({ children }: { children: ReactNode }) {
+  return (
+    <div className="min-w-0 overflow-hidden rounded-xl border">
+      <Table className="bg-card tabular-nums [&_tbody_tr]:h-11 [&_th]:bg-muted [&_th]:text-muted-foreground">
+        {children}
+      </Table>
+    </div>
   );
 }

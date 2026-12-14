@@ -66,7 +66,7 @@ export function TagModal({
         onEscapeKeyDown={event => { if (busyLock.current) event.preventDefault(); }}
         onPointerDownOutside={event => { if (busyLock.current) event.preventDefault(); }}
         closeLabel={c.close}
-        className="admin-console-theme max-h-[90dvh] overflow-y-auto"
+        className="max-h-[90dvh] overflow-y-auto"
       >
         <DialogHeader>
           <DialogTitle>{tag ? d.editTitle : d.createTitle}</DialogTitle>

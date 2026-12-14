@@ -98,7 +98,7 @@ export function ChaptersTab({
     : `new-${formResetKey}`;
 
   return (
-    <div className="space-y-5 rounded-2xl border bg-card p-5 shadow-xs sm:p-6">
+    <div className="space-y-5 rounded-xl border bg-card p-5 sm:p-6">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="space-y-1">
           <h2 className="text-base font-semibold text-foreground">
@@ -154,10 +154,10 @@ export function ChaptersTab({
                     <div
                       {...dragProps}
                       className={cn(
-                        "group flex items-start gap-3 rounded-xl border bg-card p-3.5 transition-all",
+                        "group flex items-start gap-3 rounded-xl border bg-card p-3.5 transition-colors",
                         isSelected
                           ? "border-primary bg-primary/[0.03] ring-2 ring-primary/15"
-                          : "hover:border-primary/35 hover:shadow-xs",
+                          : "hover:border-primary/35",
                         isDragging && "opacity-50",
                         isDropTarget && "border-t-2 border-t-primary",
                       )}
@@ -181,7 +181,7 @@ export function ChaptersTab({
                             setInsertIndex(null);
                           });
                         }}
-                        className="min-w-0 flex-1 space-y-1.5 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                        className="min-w-0 flex-1 space-y-1.5 text-left focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-ring focus-visible:outline-offset-2"
                       >
                         <p className="line-clamp-1 text-sm font-semibold leading-snug text-foreground">
                           {item.title}
@@ -255,7 +255,7 @@ export function ChaptersTab({
                               setFormResetKey((k) => k + 1);
                             })
                           }
-                          className="absolute inline-flex items-center gap-1 rounded-full border border-primary/40 bg-card px-2.5 py-0.5 text-[11px] font-medium text-primary opacity-0 shadow-xs transition-opacity group-hover/insert:opacity-100 focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                          className="absolute inline-flex items-center gap-1 rounded-full border border-primary/40 bg-card px-2.5 py-0.5 text-[11px] font-medium text-primary opacity-0 transition-opacity group-hover/insert:opacity-100 focus-visible:opacity-100 focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-ring focus-visible:outline-offset-2"
                         >
                           <Plus aria-hidden="true" className="size-3" />
                           {b.insertHere}

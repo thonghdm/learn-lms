@@ -1314,6 +1314,11 @@ export interface Messages {
         suppressedTitle: string;
         emptyTitle: string;
         emptyDescription: string;
+        previousMonth: string;
+        nextMonth: string;
+        previousYear: string;
+        nextYear: string;
+        currentMonth: string;
       };
       settings: {
         subtitle: string;

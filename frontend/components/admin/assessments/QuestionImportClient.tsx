@@ -253,17 +253,16 @@ export function QuestionImportClient() {
       </Button>
 
       <AdminPageHeader
-        eyebrow={p.eyebrow}
         title={p.title}
         description={p.description}
       />
 
-      <section className="space-y-4 rounded-2xl border bg-card p-5 shadow-xs sm:p-6">
+      <section className="space-y-4 rounded-xl border bg-card p-5 sm:p-6">
         <button
           type="button"
           aria-expanded={rulesOpen}
           onClick={() => setRulesOpen((open) => !open)}
-          className="group inline-flex items-center gap-2 text-sm font-semibold text-primary transition-opacity hover:opacity-85 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="group inline-flex items-center gap-2 text-sm font-semibold text-primary transition-opacity hover:opacity-85 focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-ring focus-visible:outline-offset-2"
         >
           <ExpandChevron expanded={rulesOpen} />
           {p.rulesToggle}
@@ -323,7 +322,7 @@ export function QuestionImportClient() {
         </div>
       </section>
 
-      <section className="space-y-5 rounded-2xl border bg-card p-5 shadow-xs sm:p-6">
+      <section className="space-y-5 rounded-xl border bg-card p-5 sm:p-6">
         <h2 className="text-base font-semibold">{p.uploadHeading}</h2>
 
         <div
@@ -339,7 +338,7 @@ export function QuestionImportClient() {
             const file = e.dataTransfer.files?.[0];
             if (file) void handleFile(file);
           }}
-          className={`flex flex-col items-center justify-center gap-3 rounded-2xl border-2 border-dashed px-6 py-8 text-center transition-colors ${
+          className={`flex flex-col items-center justify-center gap-3 rounded-xl border-2 border-dashed px-6 py-8 text-center transition-colors ${
             dragging
               ? "border-primary bg-primary/5"
               : "border-border bg-muted/25"

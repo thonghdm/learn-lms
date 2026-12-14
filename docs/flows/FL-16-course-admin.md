@@ -67,3 +67,10 @@ Bài học đợi danh sách khóa trước khi chọn hành động cho trạng
 
 - [x] **PASS** · B-001/B-006 · Jest admin-courses.e2e-spec.ts kiểm hai đường xóa 409, giữ enrollment/VideoProgress và archive rời danh mục.
 - [x] **PASS** · B-017/B-027 · Jest admin-courses.e2e-spec.ts kiểm true bị từ chối và tạo/sửa bài bằng UUID.
+
+
+## Giao diện Phase 4B
+
+Chuyển `/admin/courses*` và `/admin/lessons` sang Brand v2 (`data-brand="v2"`), bỏ `admin-console-theme`, chuẩn hóa bảng, builder, bài tập, đánh giá/khảo sát và giữ `Sparkles` riêng cho AI Wizard.
+
+- [ ] Kiểm tra Light/Dark, bảng khóa học, builder chương, bài tập và AI Wizard trên trình duyệt (chưa kiểm chứng).

@@ -121,19 +121,17 @@ export function OrgUnitTree({
                 unit.type === "BRANCH"
                   ? {
                       label: d.branch,
-                      className:
-                        "border-amber-500/25 bg-amber-500/10 text-amber-700 dark:text-amber-300",
+                      className: "border-warning/30 bg-warning-soft text-warning",
                     }
                   : depth === 0
                     ? {
                         label: d.headquarters,
                         className:
-                          "border-indigo-500/25 bg-indigo-500/10 text-indigo-700 dark:text-indigo-300",
+                          "border-accent-foreground/30 bg-accent text-accent-foreground",
                       }
                     : {
                         label: d.department,
-                        className:
-                          "border-sky-500/25 bg-sky-500/10 text-sky-700 dark:text-sky-300",
+                        className: "border-info/30 bg-info-soft text-info",
                       };
 
               return (
@@ -161,7 +159,7 @@ export function OrgUnitTree({
                         <button
                           type="button"
                           onClick={() => toggleUnit(unit.id)}
-                          className="min-w-0 flex-1 text-start focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-md"
+                          className="min-w-0 flex-1 text-start focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-ring focus-visible:outline-offset-2 rounded-md"
                         >
                           <p
                             className="max-w-72 truncate font-semibold text-foreground"
@@ -279,7 +277,7 @@ export function OrgUnitTree({
                   {visited.has(unit.id) ? (
                     <TableRow
                       hidden={!expanded}
-                      className="bg-muted/20 hover:bg-muted/20"
+                      className="bg-muted/20"
                     >
                       <TableCell
                         colSpan={5}

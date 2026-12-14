@@ -88,10 +88,10 @@ function TranslationPills({ prompt }: { prompt: LocalizedPersonality }) {
           <span
             key={value}
             className={cn(
-              "inline-flex items-center gap-1 rounded border px-1.5 py-0.5 font-mono text-[10px] font-medium leading-none",
+              "inline-flex items-center gap-1 rounded border px-1.5 py-0.5 font-mono text-[11px] font-medium leading-none",
               filled
-                ? "border-emerald-200/80 bg-emerald-50/70 text-emerald-700 dark:border-emerald-800/50 dark:bg-emerald-950/40 dark:text-emerald-300"
-                : "border-slate-200 bg-slate-100 text-slate-500 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-400",
+                ? "border-success/30 bg-success-soft text-success"
+                : "border-border bg-muted text-muted-foreground",
             )}
           >
             {filled ? (
@@ -311,10 +311,10 @@ export default function PersonalityQuestionsPage() {
             setPage(1);
           }}
           className={cn(
-            "col-span-2 flex flex-col justify-between rounded-xl border p-3.5 text-left transition-all sm:col-span-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+            "col-span-2 flex flex-col justify-between rounded-xl border p-3.5 text-left transition-colors sm:col-span-1 focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-ring focus-visible:outline-offset-2",
             axis === ""
-              ? "border-primary bg-primary/5 shadow-xs ring-1 ring-primary/25"
-              : "bg-card hover:border-foreground/20 hover:bg-muted/30",
+              ? "border-primary bg-primary/5 ring-1 ring-primary/25"
+              : "bg-card hover:border-foreground/20 hover:bg-surface-hover",
           )}
         >
           <div className="flex items-center justify-between gap-2">
@@ -345,10 +345,10 @@ export default function PersonalityQuestionsPage() {
                 setPage(1);
               }}
               className={cn(
-                "flex flex-col justify-between rounded-xl border p-3.5 text-left transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                "flex flex-col justify-between rounded-xl border p-3.5 text-left transition-colors focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-ring focus-visible:outline-offset-2",
                 active
-                  ? "border-primary bg-primary/5 shadow-xs ring-1 ring-primary/25"
-                  : "bg-card hover:border-foreground/20 hover:bg-muted/30",
+                  ? "border-primary bg-primary/5 ring-1 ring-primary/25"
+                  : "bg-card hover:border-foreground/20 hover:bg-surface-hover",
               )}
             >
               <div className="flex items-center justify-between gap-2">
@@ -379,7 +379,7 @@ export default function PersonalityQuestionsPage() {
       </div>
 
       {/* Filter Toolbar */}
-      <div className="flex flex-col gap-3 rounded-xl border bg-card p-3.5 shadow-xs sm:flex-row sm:flex-wrap sm:items-center">
+      <div className="flex flex-col gap-3 rounded-xl border bg-card p-3.5 sm:flex-row sm:flex-wrap sm:items-center">
         <div className="relative min-w-52 flex-1">
           <Search
             aria-hidden="true"
@@ -596,7 +596,6 @@ export default function PersonalityQuestionsPage() {
                               </DropdownMenuTrigger>
                               <DropdownMenuContent
                                 align="end"
-                                className="admin-console-theme"
                               >
                                 {access.createQuestion ? (
                                   <DropdownMenuItem
@@ -655,7 +654,7 @@ export default function PersonalityQuestionsPage() {
             {items.map((item) => (
               <article
                 key={item.id}
-                className="space-y-3 rounded-xl border bg-card p-4 shadow-xs"
+                className="space-y-3 rounded-xl border bg-card p-4"
               >
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex flex-wrap items-center gap-1.5">

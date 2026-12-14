@@ -33,7 +33,7 @@ export function BasicSettingsTab({
 
   return (
     <form
-      className="@container w-full min-w-0 overflow-hidden rounded-2xl border bg-card shadow-xs"
+      className="@container w-full min-w-0 overflow-hidden rounded-xl border bg-card"
       onSubmit={async (e) => {
         e.preventDefault();
         if (!value.title.trim() || !stripHtmlToText(value.description)) {

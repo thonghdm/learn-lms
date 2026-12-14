@@ -42,18 +42,15 @@ import { AssessmentPreviewDialog } from "./AssessmentPreviewDialog";
 type StatusFilter = "" | SurveyVersion["status"];
 
 const STATUS_BADGE_STYLES: Record<SurveyVersion["status"], string> = {
-  PUBLISHED:
-    "border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-800/60 dark:bg-emerald-950/50 dark:text-emerald-300",
-  DRAFT:
-    "border-amber-200 bg-amber-50 text-amber-800 dark:border-amber-800/60 dark:bg-amber-950/50 dark:text-amber-300",
-  ARCHIVED:
-    "border-slate-200 bg-slate-100 text-slate-600 dark:border-slate-700 dark:bg-slate-800/70 dark:text-slate-300",
+  PUBLISHED: "border-success/30 bg-success-soft text-success",
+  DRAFT: "border-warning/30 bg-warning-soft text-warning",
+  ARCHIVED: "border-border bg-muted text-muted-foreground",
 };
 
 const STATUS_DOT_STYLES: Record<SurveyVersion["status"], string> = {
-  PUBLISHED: "bg-emerald-500",
-  DRAFT: "bg-amber-500",
-  ARCHIVED: "bg-slate-400",
+  PUBLISHED: "bg-success",
+  DRAFT: "bg-warning",
+  ARCHIVED: "bg-muted-foreground",
 };
 
 const blankDraft: AssessmentDraftForm = {
@@ -289,10 +286,10 @@ export default function PersonalityVersionsPage() {
               aria-pressed={active}
               onClick={() => setStatusFilter(card.value)}
               className={cn(
-                "flex items-center justify-between gap-3 rounded-xl border p-3.5 text-left transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                "flex items-center justify-between gap-3 rounded-xl border p-3.5 text-left transition-colors focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-ring focus-visible:outline-offset-2",
                 active
-                  ? "border-primary bg-primary/5 shadow-xs ring-1 ring-primary/25"
-                  : "bg-card hover:border-foreground/20 hover:bg-muted/30",
+                  ? "border-primary bg-primary/5 ring-1 ring-primary/25"
+                  : "bg-card hover:border-foreground/20 hover:bg-surface-hover",
               )}
             >
               <div className="flex min-w-0 items-center gap-2">
@@ -353,7 +350,7 @@ export default function PersonalityVersionsPage() {
           {filteredVersions.map((version) => (
             <article
               key={version.id}
-              className="flex flex-col justify-between gap-4 rounded-xl border bg-card p-4 shadow-xs transition-colors hover:border-foreground/20 sm:flex-row sm:items-center sm:p-5"
+              className="flex flex-col justify-between gap-4 rounded-xl border bg-card p-4 transition-colors hover:border-foreground/20 sm:flex-row sm:items-center sm:p-5"
             >
               <div className="min-w-0 flex-1 space-y-2">
                 <div className="flex flex-wrap items-center gap-2">

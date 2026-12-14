@@ -358,7 +358,7 @@ function BasicSettingsForm({
                       "flex cursor-pointer items-center gap-3 rounded-xl border px-3.5 py-3 transition-colors focus-within:ring-2 focus-within:ring-ring",
                       selected
                         ? "border-primary bg-primary/8"
-                        : "bg-card hover:bg-muted/40",
+                        : "bg-card hover:bg-surface-hover",
                     )}
                   >
                     <input
@@ -425,7 +425,7 @@ function BasicSettingsForm({
         {hasCourseLinks ? (
           <div
             role="note"
-            className="rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-xs leading-relaxed text-amber-800 dark:border-amber-400/25 dark:bg-amber-500/15 dark:text-amber-200"
+            className="rounded-xl border border-warning/30 bg-warning-soft px-4 py-3 text-xs leading-relaxed text-warning"
           >
             {b.courseLinkedVisibilityNotice}
           </div>
@@ -566,7 +566,7 @@ export function AssessmentEditDrawer({
     <Sheet open onOpenChange={(open) => !open && onClose()}>
       <SheetContent
         closeLabel={t.common.admin.close}
-        className="admin-console-theme sm:max-w-2xl"
+        className="sm:max-w-2xl"
       >
         <SheetHeader>
           <SheetTitle>{isNew ? d.createTitle : d.editTitle}</SheetTitle>

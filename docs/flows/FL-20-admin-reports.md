@@ -54,3 +54,10 @@ Audit Log hủy yêu cầu cũ khi bộ lọc đổi và giữ các hàng trong 
 - [ ] **Thao tác lặp** — Nhấp export hai lần.
 - [ ] **Dữ liệu cũ hoặc rỗng** — Tập dữ liệu cũ/rỗng.
 - [ ] **Ca đặc thù** — Kiểm dấu phẩy, newline, locale, timezone và bản ghi audit thất bại.
+
+
+## Giao diện Phase 4B
+
+Chuyển `/admin` (Tổng quan), `/admin/audit-logs`, `/admin/email-logs` và `/admin/announcements` sang Brand v2 (`data-brand="v2"`), bỏ `admin-console-theme`, chuẩn hóa `TrainingKpiCards`, `OrgAndActivitySection`, `ResourceTelemetryCards` và bộ lọc thông báo.
+
+- [ ] Kiểm tra Light/Dark, biểu đồ tổng quan và nhật ký trên trình duyệt (chưa kiểm chứng).

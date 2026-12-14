@@ -38,7 +38,7 @@ export function DragHandleBadge({
             onMoveDelta(1);
           }
         }}
-        className="inline-flex size-6 cursor-grab items-center justify-center rounded-md text-muted-foreground/65 transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring active:cursor-grabbing disabled:cursor-default disabled:opacity-40"
+        className="inline-flex size-6 cursor-grab items-center justify-center rounded-md text-muted-foreground/65 transition-colors hover:bg-surface-hover hover:text-foreground focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-ring focus-visible:outline-offset-2 active:cursor-grabbing disabled:cursor-default disabled:opacity-40"
       >
         <GripVertical aria-hidden="true" className="size-4" />
       </button>

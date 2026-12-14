@@ -55,7 +55,8 @@ function organizeSessions(sessions: OfflineSession[], now: Date) {
       id: session.courseId,
       title: session.course?.title ?? session.courseId,
       code: session.course?.code,
-      displayOrder: session.course?.learnerDisplayOrder ?? Number.MAX_SAFE_INTEGER,
+      displayOrder:
+        session.course?.learnerDisplayOrder ?? Number.MAX_SAFE_INTEGER,
       createdAt: Date.parse(session.course?.createdAt ?? "") || 0,
       active: [],
       upcoming: [],
@@ -138,7 +139,7 @@ export function AttendanceCourseBrowser({
                 key={course.id}
                 className="group rounded-xl border bg-card"
               >
-                <summary className="flex cursor-pointer list-none items-center justify-between gap-3 rounded-xl px-4 py-3 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-ring [&::-webkit-details-marker]:hidden">
+                <summary className="flex cursor-pointer list-none items-center justify-between gap-3 rounded-xl px-4 py-3 text-sm font-semibold interactive-row focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-ring focus-visible:-outline-offset-2 [&::-webkit-details-marker]:hidden">
                   <span>
                     {d.pastSessions} · {d.sessionCount(course.past.length)}
                   </span>
@@ -217,11 +218,11 @@ export function AttendanceCourseBrowser({
                 <li key={course.id}>
                   <Link
                     href={`${coursesHref}&attendanceCourse=${encodeURIComponent(course.id)}`}
-                    className="flex items-center gap-3 rounded-lg px-4 py-3.5 hover:bg-muted/50 focus-visible:outline-2 focus-visible:outline-ring"
+                    className="flex items-center gap-3 rounded-lg px-4 py-3.5 interactive-row focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-ring focus-visible:-outline-offset-2"
                   >
                     <BookOpen
                       aria-hidden="true"
-                      className="size-5 shrink-0 text-primary"
+                      className="size-5 shrink-0 text-muted-foreground"
                     />
                     <div className="min-w-0 flex-1 space-y-1">
                       <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
@@ -232,7 +233,9 @@ export function AttendanceCourseBrowser({
                           <Badge variant="outline">{course.code}</Badge>
                         ) : null}
                         {course.active.length ? (
-                          <Badge variant="success">{d.inProgress}</Badge>
+                          <Badge dot variant="success">
+                            {d.inProgress}
+                          </Badge>
                         ) : null}
                       </div>
                       <p className="text-xs text-muted-foreground wrap-anywhere">

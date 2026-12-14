@@ -20,7 +20,6 @@ export default function AdminCertificatesPage() {
   return (
     <div className="space-y-5">
       <AdminPageHeader
-        eyebrow={c.eyebrow}
         title={c.title}
         description={c.description}
       />

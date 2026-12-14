@@ -17,9 +17,9 @@ import type {
 function mbtiBadgeClass(mbtiType: string | null) {
   const prefix = mbtiType?.trim().charAt(0).toUpperCase();
   if (prefix === "I")
-    return "border-indigo-500/25 bg-indigo-500/10 text-indigo-700 dark:text-indigo-300";
+    return "border-info/30 bg-info-soft text-info";
   if (prefix === "E")
-    return "border-amber-500/25 bg-amber-500/10 text-amber-700 dark:text-amber-300";
+    return "border-warning/30 bg-warning-soft text-warning";
   return "border-border bg-muted/70 text-muted-foreground";
 }
 
@@ -67,8 +67,8 @@ export function OrgUnitMembers({
             {d.mbtiDistribution}
           </span>
           <Badge
-            variant="outline"
-            className="gap-1.5 border-indigo-500/25 bg-indigo-500/10 text-indigo-700 dark:text-indigo-300"
+            variant="info"
+            className="gap-1.5"
           >
             <span>{d.introvert}</span>
             <strong className="tabular-nums">
@@ -76,8 +76,8 @@ export function OrgUnitMembers({
             </strong>
           </Badge>
           <Badge
-            variant="outline"
-            className="gap-1.5 border-amber-500/25 bg-amber-500/10 text-amber-700 dark:text-amber-300"
+            variant="warning"
+            className="gap-1.5"
           >
             <span>{d.extrovert}</span>
             <strong className="tabular-nums">
@@ -103,7 +103,7 @@ export function OrgUnitMembers({
             return (
               <div
                 key={member.id}
-                className="flex flex-wrap items-center justify-between gap-3 px-4 py-2.5 transition-colors hover:bg-muted/30"
+                className="flex flex-wrap items-center justify-between gap-3 px-4 py-2.5 transition-colors hover:bg-surface-hover"
               >
                 <div className="min-w-0 space-y-0.5">
                   <div className="flex flex-wrap items-center gap-2">
@@ -123,8 +123,7 @@ export function OrgUnitMembers({
                     ) : null}
                     {member.activeTransfer?.endDate ? (
                       <Badge
-                        variant="outline"
-                        className="border-sky-500/25 bg-sky-500/10 text-sky-700 dark:text-sky-300"
+                        variant="info"
                       >
                         <CalendarClock aria-hidden className="size-3" />
                         {d.temporaryUntil(
@@ -135,7 +134,7 @@ export function OrgUnitMembers({
                     {member.scheduledTransfer ? (
                       <Badge
                         variant="outline"
-                        className="border-violet-500/25 bg-violet-500/10 text-violet-700 dark:text-violet-300"
+                        className="border-accent-foreground/30 bg-accent text-accent-foreground"
                       >
                         <CalendarClock aria-hidden className="size-3" />
                         {d.scheduledFrom(

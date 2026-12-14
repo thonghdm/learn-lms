@@ -4,12 +4,10 @@ import { cn } from "@/lib/utils";
 import type { QuestionType } from "@/types/admin-assessments";
 
 const TYPE_STYLES: Record<QuestionType, string> = {
-  SINGLE_CHOICE:
-    "border-sky-500/20 bg-sky-500/12 text-sky-700 dark:border-sky-400/25 dark:bg-sky-500/20 dark:text-sky-300",
+  SINGLE_CHOICE: "border-info/30 bg-info-soft text-info",
   MULTIPLE_CHOICE:
-    "border-purple-500/20 bg-purple-500/12 text-purple-700 dark:border-purple-400/25 dark:bg-purple-500/20 dark:text-purple-300",
-  BOOLEAN:
-    "border-emerald-500/20 bg-emerald-500/12 text-emerald-700 dark:border-emerald-400/25 dark:bg-emerald-500/20 dark:text-emerald-300",
+    "border-accent-foreground/30 bg-accent text-accent-foreground",
+  BOOLEAN: "border-success/30 bg-success-soft text-success",
 };
 
 export function QuestionTypeBadge({

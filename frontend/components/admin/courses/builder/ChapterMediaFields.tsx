@@ -114,7 +114,7 @@ export function ChapterMediaFields({
             type="button"
             disabled={disabled}
             onClick={() => setPicker("primary")}
-            className="flex min-h-[68px] w-full items-center justify-center gap-2 rounded-xl border border-dashed border-input bg-card/70 px-3 py-3 text-xs font-medium text-muted-foreground transition-colors hover:border-primary/50 hover:bg-primary/5 hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50"
+            className="flex min-h-[68px] w-full items-center justify-center gap-2 rounded-xl border border-dashed border-input bg-card/70 px-3 py-3 text-xs font-medium text-muted-foreground transition-colors hover:border-primary/50 hover:bg-primary/5 hover:text-primary focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-ring focus-visible:outline-offset-2 disabled:pointer-events-none disabled:opacity-50"
           >
             <FolderOpen aria-hidden="true" className="size-4 shrink-0" />
             <span>{b.pickMaterialFromLibrary}</span>
@@ -136,7 +136,7 @@ export function ChapterMediaFields({
           type="button"
           disabled={disabled}
           onClick={() => setPicker("attachments")}
-          className="flex min-h-[68px] w-full items-center justify-center gap-2 rounded-xl border border-dashed border-input bg-card/70 px-3 py-3 text-xs font-medium text-muted-foreground transition-colors hover:border-primary/50 hover:bg-primary/5 hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50"
+          className="flex min-h-[68px] w-full items-center justify-center gap-2 rounded-xl border border-dashed border-input bg-card/70 px-3 py-3 text-xs font-medium text-muted-foreground transition-colors hover:border-primary/50 hover:bg-primary/5 hover:text-primary focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-ring focus-visible:outline-offset-2 disabled:pointer-events-none disabled:opacity-50"
         >
           <FolderOpen aria-hidden="true" className="size-4 shrink-0" />
           <span>{b.pickAttachmentsFromLibrary}</span>

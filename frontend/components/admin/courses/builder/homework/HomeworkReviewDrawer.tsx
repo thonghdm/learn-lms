@@ -144,7 +144,7 @@ export function HomeworkReviewDrawer({
         onEscapeKeyDown={(event) => { if (decisionLock.current) event.preventDefault(); }}
         onPointerDownOutside={(event) => { if (decisionLock.current) event.preventDefault(); }}
         closeLabel={t.common.admin.close}
-        className="admin-console-theme max-h-[92dvh] overflow-y-auto sm:max-w-4xl"
+        className="max-h-[92dvh] overflow-y-auto sm:max-w-4xl"
       >
         <DialogHeader className="space-y-2 border-b pb-4">
           <div className="flex flex-wrap items-center justify-between gap-3 pr-8">
@@ -272,7 +272,7 @@ export function HomeworkReviewDrawer({
                   placeholder={hw.review.notePlaceholder}
                   value={reviewNote}
                   onChange={(event) => setReviewNote(event.target.value)}
-                  className="w-full rounded-lg border border-input bg-card px-3.5 py-2.5 text-sm shadow-xs outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/25"
+                  className="w-full rounded-lg border border-input bg-card px-3.5 py-2.5 text-sm outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/25"
                 />
                 <div className="flex flex-wrap gap-1.5 pt-1">
                   {hw.review.quickNotes.map((preset) => (
@@ -305,7 +305,7 @@ export function HomeworkReviewDrawer({
                     type="button"
                     variant="outline"
                     disabled={busy}
-                    className="border-rose-500/40 text-rose-700 hover:bg-rose-500/10 dark:text-rose-300"
+                    className="border-destructive/40 text-destructive hover:bg-destructive-soft hover:text-destructive"
                     onClick={() => void handleDecision("FAILED")}
                   >
                     <XCircle aria-hidden="true" className="size-4" />
@@ -315,7 +315,7 @@ export function HomeworkReviewDrawer({
                     type="button"
                     variant="outline"
                     disabled={busy}
-                    className="border-amber-500/40 text-amber-800 hover:bg-amber-500/10 dark:text-amber-200"
+                    className="border-warning/40 text-warning hover:bg-warning-soft hover:text-warning"
                     onClick={() => void handleDecision("RETURNED")}
                   >
                     <RotateCcw aria-hidden="true" className="size-4" />
@@ -324,7 +324,7 @@ export function HomeworkReviewDrawer({
                   <ButtonLoading loading={activeDecision === "APPROVED"} loadingText={t.common.loading.saving}
                     type="button"
                     disabled={busy}
-                    className="bg-emerald-600 text-white hover:bg-emerald-700"
+                    className="bg-success text-success-foreground hover:bg-success/90"
                     onClick={() => void handleDecision("APPROVED")}
                   >
                     <Check aria-hidden="true" className="size-4" />
@@ -344,7 +344,7 @@ export function HomeworkReviewDrawer({
                 </p>
               )}
               {attempt.resubmitDueAt ? (
-                <p className="text-xs text-amber-700 dark:text-amber-300">
+                <p className="text-xs text-warning">
                   {t.courseHomework.resubmitDue(
                     new Intl.DateTimeFormat(intlTag, {
                       dateStyle: "medium",

@@ -23,10 +23,10 @@ export const LOCALE_SHORT_LABELS: Record<Locale, string> = {
 };
 
 export const DIMENSION_BADGE_STYLES: Record<string, string> = {
-  EI: "border-sky-200 bg-sky-50 text-sky-700 dark:border-sky-800/60 dark:bg-sky-950/50 dark:text-sky-300",
-  SN: "border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-800/60 dark:bg-emerald-950/50 dark:text-emerald-300",
-  TF: "border-violet-200 bg-violet-50 text-violet-700 dark:border-violet-800/60 dark:bg-violet-950/50 dark:text-violet-300",
-  JP: "border-amber-200 bg-amber-50 text-amber-800 dark:border-amber-800/60 dark:bg-amber-950/50 dark:text-amber-300",
+  EI: "border-info/30 bg-info-soft text-info",
+  SN: "border-success/30 bg-success-soft text-success",
+  TF: "border-accent-foreground/30 bg-accent text-accent-foreground",
+  JP: "border-warning/30 bg-warning-soft text-warning",
 };
 
 export type BankQuestion = {
@@ -95,7 +95,7 @@ export function TranslationFields({
                   aria-hidden="true"
                   className={cn(
                     "size-2 rounded-full transition-colors",
-                    filled ? "bg-emerald-500" : "bg-slate-300",
+                    filled ? "bg-success" : "bg-muted-foreground/40",
                   )}
                 />
               </div>

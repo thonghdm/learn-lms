@@ -63,7 +63,7 @@ export function CertificatePreviewModal({
       >
         <DialogContent
           closeLabel={t.common.admin.close}
-          className="admin-console-theme max-h-[95dvh] overflow-y-auto sm:max-w-5xl"
+          className="max-h-[95dvh] overflow-y-auto sm:max-w-5xl"
         >
           <DialogHeader>
             <DialogTitle>{d.printPreview}</DialogTitle>

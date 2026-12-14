@@ -20,7 +20,7 @@ export function CreateCourseMenu() {
           <ChevronDown aria-hidden />
         </Button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="admin-console-theme">
+      <DropdownMenuContent align="end">
         <DropdownMenuItem asChild>
           <Link href="/admin/courses/new">
             <Pencil aria-hidden />

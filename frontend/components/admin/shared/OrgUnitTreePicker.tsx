@@ -366,7 +366,7 @@ export function OrgUnitTreePicker({
                       ? "bg-primary/8"
                       : isInherited
                         ? "bg-primary/4"
-                        : "hover:bg-muted/40",
+                        : "hover:bg-surface-hover",
                     disabled && "opacity-60",
                   )}
                   style={{
@@ -476,7 +476,7 @@ export function OrgUnitTreePicker({
                               >
                                 <span>{displayName}</span>
                                 {member.employeeCode ? (
-                                  <span className="font-mono text-[10px] text-muted-foreground">
+                                  <span className="font-mono text-[11px] text-muted-foreground">
                                     {member.employeeCode}
                                   </span>
                                 ) : null}

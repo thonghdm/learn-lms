@@ -18,7 +18,6 @@ export function getErrorMessage(
 }
 
 export function AdminPageHeader({
-  eyebrow,
   title,
   description,
   action,
@@ -31,7 +30,6 @@ export function AdminPageHeader({
   return (
     <div className="page-header mb-6">
       <div className="space-y-1.5">
-        {eyebrow ? <p className="eyebrow">{eyebrow}</p> : null}
         <h1 className="page-title">{title}</h1>
         {description ? <p className="page-description">{description}</p> : null}
       </div>
@@ -88,7 +86,6 @@ export function RowActions({
         confirmLabel={copy.delete}
         confirmingLabel={t.common.loading.deleting}
         onConfirm={onDelete}
-        className="admin-console-theme"
         destructive
       />
     </div>
@@ -97,7 +94,7 @@ export function RowActions({
 
 export function TableSurface({ children }: { children: React.ReactNode }) {
   return (
-    <div className="surface overflow-hidden [&_td]:px-4 [&_td]:py-3 [&_th]:h-11 [&_th]:px-4">
+    <div className="overflow-hidden rounded-xl border bg-card text-card-foreground [&_td]:px-4 [&_td]:py-2.5 [&_th]:h-10 [&_th]:px-4 [&_th]:text-xs [&_th]:font-semibold [&_th]:text-foreground">
       {children}
     </div>
   );

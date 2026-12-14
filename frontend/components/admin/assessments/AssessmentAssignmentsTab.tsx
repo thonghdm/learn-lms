@@ -14,6 +14,7 @@ import {
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Button, ButtonLoading } from "@/components/ui/button";
+import { pillStyles } from "@/components/ui/pill-styles";
 import { Input } from "@/components/ui/input";
 import { CourseStatusBadge } from "@/components/admin/courses/CourseStatusBadge";
 import {
@@ -235,16 +236,12 @@ export function AssessmentAssignmentsTab({
 
                 {restrictedAssessments.length > 0 &&
                 restrictedAssessments.length < allAssessments.length ? (
-                  <div className="grid grid-cols-2 rounded-lg border bg-muted/40 p-0.5 text-xs">
+                  <div className="grid grid-cols-2 gap-1 rounded-lg border bg-muted/40 p-0.5 text-xs">
                     <button
                       type="button"
                       disabled={busy}
                       onClick={() => setScope("restricted")}
-                      className={`rounded-md px-2 py-1 font-medium transition-colors ${
-                        effectiveScope === "restricted"
-                          ? "bg-background text-foreground shadow-xs"
-                          : "text-muted-foreground hover:text-foreground"
-                      }`}
+                      className={`rounded-md px-2 py-1 font-medium ${pillStyles(effectiveScope === "restricted")}`}
                     >
                       {a.scopeRestricted(restrictedAssessments.length)}
                     </button>
@@ -252,11 +249,7 @@ export function AssessmentAssignmentsTab({
                       type="button"
                       disabled={busy}
                       onClick={() => setScope("all")}
-                      className={`rounded-md px-2 py-1 font-medium transition-colors ${
-                        effectiveScope === "all"
-                          ? "bg-background text-foreground shadow-xs"
-                          : "text-muted-foreground hover:text-foreground"
-                      }`}
+                      className={`rounded-md px-2 py-1 font-medium ${pillStyles(effectiveScope === "all")}`}
                     >
                       {a.scopeAll(allAssessments.length)}
                     </button>
@@ -293,7 +286,7 @@ export function AssessmentAssignmentsTab({
                         className={`flex w-full items-start gap-2.5 px-3.5 py-2.5 text-left transition-colors ${
                           selected
                             ? "bg-primary/10"
-                            : "hover:bg-muted/40"
+                            : "hover:bg-surface-hover"
                         }`}
                       >
                         <span
@@ -485,7 +478,7 @@ export function AssessmentAssignmentsTab({
                             placeholder={a.notePlaceholder}
                             value={note}
                             onChange={(event) => setNote(event.target.value)}
-                            className="w-full rounded-lg border border-input bg-card px-3.5 py-2.5 text-sm shadow-xs outline-none transition-[color,background-color,box-shadow,border-color] placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/25"
+                            className="w-full rounded-lg border border-input bg-card px-3.5 py-2.5 text-sm outline-none transition-[color,background-color,box-shadow,border-color] placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/25"
                           />
                         </div>
                       </div>
@@ -518,19 +511,19 @@ export function AssessmentAssignmentsTab({
                                 id: `unit-${unit.id}`,
                                 label: resolveMultiLang(unit.nameI18n, locale),
                                 className:
-                                  "border-amber-500/25 bg-amber-500/10 text-amber-800 dark:text-amber-200",
+                                  "border-warning/30 bg-warning-soft text-warning",
                               })),
                               ...rule.targets.roles.map((role) => ({
                                 id: `role-${role.id}`,
                                 label: resolveMultiLang(role.nameI18n, locale),
                                 className:
-                                  "border-violet-500/25 bg-violet-500/10 text-violet-800 dark:text-violet-200",
+                                  "border-info/30 bg-info-soft text-info",
                               })),
                               ...rule.targets.users.map((user) => ({
                                 id: `user-${user.id}`,
                                 label: userName(user),
                                 className:
-                                  "border-teal-500/25 bg-teal-500/10 text-teal-800 dark:text-teal-200",
+                                  "border-success/30 bg-success-soft text-success",
                               })),
                             ];
                             return (

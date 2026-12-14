@@ -117,7 +117,7 @@ export function SurveyEditor({
         onEscapeKeyDown={event => { if (busyLock.current) event.preventDefault(); }}
         onPointerDownOutside={event => { if (busyLock.current) event.preventDefault(); }}
           closeLabel={t.common.admin.close}
-          className="admin-console-theme max-h-[95dvh] overflow-y-auto sm:max-w-7xl"
+          className="max-h-[95dvh] overflow-y-auto sm:max-w-7xl"
         >
           <DialogHeader>
             <DialogTitle>
