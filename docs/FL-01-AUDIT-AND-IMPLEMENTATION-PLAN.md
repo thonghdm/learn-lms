@@ -46,18 +46,55 @@
 - **Required regression tests:** Playwright test with expired `accessTokenExpires` / `error: "TokenExpired"` verifying automatic sign-out and redirect to `/auth/signin`.
 - **Business approval required:** No.
 
-### AUTH-03 — Stateless JWT Revocation After Logout, Password Change, or Admin Termination
-- **Verification status:** NEEDS BUSINESS DECISION
+### AUTH-03 — Per-Session Revocation (Proposal Submitted for Schema Approval)
+- **Verification status:** NEEDS BUSINESS DECISION (Schema Approval Required)
 - **Severity:** High
 - **Source file and line:** `backend/src/auth/jwt.strategy.ts:17-33`, `backend/src/users/users.service.ts:60-81`, `backend/src/auth/auth.service.ts:23-44`
-- **Root cause:** JWTs are stateless and verified only against signature, `exp`, and `user.active` in `JwtStrategy.validate`. There is no `tokenVersion` or token blocklist.
-- **Actual behavior:** Account deactivation (`user.active = false`) revokes existing JWTs immediately, but logout, password change (`PUT /users/profile/password`), or admin session termination do not invalidate previously issued JWTs until their 1d `exp`.
-- **Expected behavior:** Pending business/architecture decision on whether to add `User.tokenVersion` (requiring a Prisma migration and `POST /auth/logout` endpoint).
-- **Reproduction steps:** Log in, capture `access_token`, change password via `PUT /users/profile/password`, call `GET /profile` with the old token -> still returns 200.
-- **Impacted modules:** `backend/prisma/schema.prisma`, `backend/src/auth/*`, `backend/src/users/users.service.ts`, `frontend/lib/auth-client.ts`.
-- **Proposed solution:** Document options: (A) Add `User.tokenVersion Int @default(0)` + `POST /auth/logout` (recommended), (B) Short-lived JWT + refresh tokens, (C) Keep current 1d stateless JWT + `active` check. Do not alter schema without approval.
-- **Required regression tests:** After approval: verify old JWT returns 401 after password change, logout, or admin revoke.
-- **Business approval required:** Yes (schema/architecture change).
+- **Root cause:** JWTs are stateless and verified only against signature, `exp`, and `user.active`. A single `User.tokenVersion` counter is insufficient because incrementing it on normal logout would unexpectedly log out all other active devices/browsers.
+- **Actual behavior:** Account deactivation (`user.active = false`) revokes all tokens immediately, while normal logout, password change (`PUT /users/profile/password`), and admin password reset do not revoke previously issued JWTs on the backend.
+- **Expected behavior (Approved Design):**
+  - **Normal logout (`POST /auth/logout`):** Revoke ONLY the current session (`jti` / `sessionId`), leaving other devices signed in.
+  - **Password change (`PUT /users/profile/password`), administrative password reset, and account deactivation:** Revoke ALL active sessions for that user immediately.
+- **Proposed Prisma Schema (Pending Approval — No Migration Applied Yet):**
+  ```prisma
+  model AuthSession {
+    id        String    @id @default(uuid())
+    userId    String
+    user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+    expiresAt DateTime
+    revokedAt DateTime?
+    createdAt DateTime  @default(now())
+
+    @@index([userId, revokedAt])
+    @@index([expiresAt])
+  }
+  ```
+  1. `AuthService.login` creates an `AuthSession` row and embeds `jti: session.id` in the signed JWT.
+  2. `JwtStrategy.validate` verifies the `AuthSession` exists, `revokedAt IS NULL`, `expiresAt > NOW()`, and `user.active === true`.
+  3. `POST /auth/logout` sets `revokedAt = NOW()` on `jti` only; `UsersService.changePassword`, `EnterpriseUsersService.update` (when `password` or `active: false` is set), and `EnterpriseUsersService.remove` set `revokedAt = NOW()` on all active `AuthSession` rows for `userId`.
+  4. Periodic cleanup prunes expired `AuthSession` rows.
+- **Business approval required:** Yes (new `AuthSession` Prisma model & migration).
+
+### AUTH-09 — Public Registration Auto-Assigns `HQ` OrgUnit (Preserved Pending Policy)
+- **Verification status:** NEEDS BUSINESS DECISION (Preserved as-is)
+- **Severity:** Medium
+- **Source file and line:** `backend/src/auth/auth.service.ts:80-99`
+- **Actual behavior:** Preserved current `HQ` assignment on self-registration until business policy is confirmed.
+- **Business approval required:** Yes (business rule).
+
+### AUTH-19 — Account Recovery (Deferred to Separate Feature)
+- **Verification status:** NEEDS BUSINESS DECISION (Deferred)
+- **Severity:** Medium
+- **Actual behavior:** Email verification and self-service password reset are deferred to a separate feature; admin-assisted reset and authenticated password change remain active.
+- **Business approval required:** Yes (future product feature).
+
+### AUTH-25 — Next.js BFF & Internal API Key Protection (`X-Internal-API-Key`)
+- **Verification status:** CONFIRMED & IMPLEMENTED
+- **Severity:** High
+- **Source file and line:** `backend/src/auth/internal-api-key.guard.ts`, `backend/src/app.module.ts`, `backend/src/main.ts`, `frontend/lib/bff.ts`, `frontend/app/api/bff/[...path]/route.ts`, `docker-compose.prod.yml`
+- **Root cause:** Browser clients previously called NestJS directly via `NEXT_PUBLIC_API_URL`, exposing backend endpoints directly without an authenticated BFF boundary.
+- **Actual behavior (after fix):** All browser API/SSE/media/upload calls route through Next.js (`/api/bff/[...path]` and `/api/auth/[...nextauth]`); server-side Next.js attaches `X-Internal-API-Key` (`INTERNAL_API_KEY`, 256-bit in production) and forwards client IP; NestJS `InternalApiKeyGuard` (`APP_GUARD`) rejects missing/invalid keys with `403` (allowing `GET /health` for container healthchecks); `docker-compose.prod.yml` isolates `backend` and `postgres` on an internal Docker network (`backend_net`).
+- **Business approval required:** No.
 
 ### AUTH-04 — Fragmented Logout Across Admin, Learner, and Workspace UIs
 - **Verification status:** CONFIRMED

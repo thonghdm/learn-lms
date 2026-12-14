@@ -67,9 +67,8 @@ Bảng dưới mô tả các chức năng có trong source. Những điểm chư
 
 ```mermaid
 flowchart LR
-  Browser[Trình duyệt] --> Web[Next.js / NextAuth]
-  Browser --> API[NestJS REST API]
-  Web --> API
+  Browser[Trình duyệt] --> Web[Next.js BFF / NextAuth]
+  Web -->|X-Internal-API-Key| API[NestJS REST API]
   API --> DB[(Prisma / PostgreSQL)]
   API --> AI[OpenRouter - tùy chọn]
   API --> SMTP[SMTP - tùy chọn]
@@ -371,8 +370,8 @@ Biến `$env:` chỉ áp dụng trong terminal tương ứng. Đóng terminal pr
 ## Triển khai
 
 1. Cài dependencies và build hai ứng dụng bằng Node 24 phù hợp kiến trúc CPU máy chủ.
-2. Thiết lập secret riêng, URL frontend/API và các dịch vụ tùy chọn.
-3. Thiết lập và sao lưu định kỳ cơ sở dữ liệu PostgreSQL (cấu hình qua biến `DATABASE_URL` trong `backend/.env`).
+2. Thiết lập `JWT_SECRET`, `NEXTAUTH_SECRET` và `INTERNAL_API_KEY` riêng biệt (tối thiểu 256-bit / 32 byte ngẫu nhiên trong production, không đưa vào `NEXT_PUBLIC_*`), URL nội bộ `BACKEND_INTERNAL_URL` cho Next.js BFF và `TRUST_PROXY=true` phía sau reverse proxy HTTPS.
+3. Thiết lập và sao lưu định kỳ cơ sở dữ liệu PostgreSQL (cấu hình qua biến `DATABASE_URL` trong `backend/.env`). Trong Docker production (`docker-compose.prod.yml`), giữ `backend` và `postgres` trong mạng nội bộ (`internal: true`) và chỉ công bố cổng `frontend` (`3000`).
 4. Trong `backend`, chạy `pnpm exec prisma generate` và `pnpm run db:migrate`. Giữ Prisma CLI nếu dùng startup hook để migrate.
 5. Chạy `pnpm start:prod` trong backend và `pnpm start` trong frontend, phía sau reverse proxy HTTPS.
 6. Chỉ bật worker trên một instance; kiểm tra SMTP bằng hộp thư thử nghiệm trước khi gửi email thật.

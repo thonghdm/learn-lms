@@ -22,16 +22,16 @@ Mốc này kiểm kê route, hợp đồng tĩnh, dữ liệu, tác vụ nền v
 
 ```mermaid
 flowchart LR
-  B["Trình duyệt"] --> W["Next.js App Router"]
+  B["Trình duyệt"] --> W["Next.js App Router / BFF"]
   W --> N["NextAuth Credentials"]
-  N --> A["NestJS REST"]
-  B --> A
+  W -->|X-Internal-API-Key| A["NestJS REST"]
+  N -->|X-Internal-API-Key| A
   A --> P["Prisma"]
   P --> D[("PostgreSQL")]
   A --> M["Media local hoặc B2 S3"]
   A --> O["OpenRouter"]
   A --> E["SMTP"]
-  A -->|SSE| B
+  A -->|SSE qua BFF| B
   J["Worker trong tiến trình Nest"] --> P
   B --> Y["YouTube IFrame API"]
 ```
@@ -95,7 +95,7 @@ Các thành phần dùng chung có nhãn vi, zh-TW và en. Màn hình quản tr�
 
 Helper đọc dữ liệu có thể nhận `AbortSignal`. Hook tài nguyên bỏ qua phản hồi cũ và có tùy chọn giữ dữ liệu trong lúc tải lại hoặc khi tải lại thất bại. Danh mục không retry phản hồi 4xx hay request đã hủy. Lỗi đăng ký trở về ngay khi yêu cầu đăng ký kết thúc, và NextAuth đặt timeout gọi login là 15 giây.
 
-- Điều hướng và biểu mẫu xác thực báo trạng thái tải theo phiên, đồng bộ hạn JWT 1 ngày, tập trung xử lý 401/đăng xuất đa tab, giới hạn tần suất và audit log xác thực. Biểu mẫu khóa nút trong khi gửi, giữ dữ liệu khi có lỗi và bảo toàn `callbackUrl`. [FL-01](flows/FL-01-auth.md) · [Báo cáo kiểm toán FL-01](FL-01-AUDIT-AND-IMPLEMENTATION-PLAN.md) · [FL-02](flows/FL-02-catalog.md)
+- Điều hướng và biểu mẫu xác thực báo trạng thái tải theo phiên, đồng bộ hạn JWT 1 ngày, tập trung xử lý 401/đăng xuất đa tab, giới hạn tần suất, audit log xác thực và lớp bảo vệ Next.js BFF + `X-Internal-API-Key` (`InternalApiKeyGuard`). Biểu mẫu khóa nút trong khi gửi, giữ dữ liệu khi có lỗi và bảo toàn `callbackUrl`. [FL-01](flows/FL-01-auth.md) · [Báo cáo kiểm toán FL-01](FL-01-AUDIT-AND-IMPLEMENTATION-PLAN.md) · [FL-02](flows/FL-02-catalog.md)
 - Bài học dùng chung một phản hồi bài tập. Danh sách bài kiểm tra chỉ tải nội dung của tab đang mở, bản nháp bỏ qua nhịp đồng hồ và danh sách chứng chỉ tải độc lập với dashboard. [FL-06](flows/FL-06-lesson.md) · [FL-07](flows/FL-07-homework.md) · [FL-08](flows/FL-08-assessment.md) · [FL-11](flows/FL-11-external-certs.md)
 - SSE dùng token ổn định và dừng kết nối lại khi nhận 401 hoặc 403. Đồng hồ lời chào cập nhật riêng, menu quản trị theo đường dẫn và báo cáo tổ chức chỉ tải lại khi đầu vào của báo cáo thay đổi. [FL-05](flows/FL-05-dashboard-profile.md) · [FL-13](flows/FL-13-notifications.md) · [FL-14](flows/FL-14-accounts-rbac.md) · [FL-22](flows/FL-22-org-training.md)
 - `usePolling` nhận chu kỳ dạng số hoặc `null`. Với `null`, hook chỉ nghe sự kiện focus và hiển thị tab khi bật `refetchOnFocus`, như báo cáo Personality với khoảng chờ 15 giây. Điểm danh và buổi học trực tiếp tạm dừng tải định kỳ khi tab ẩn. [FL-23](flows/FL-23-team.md) · [FL-24](flows/FL-24-offline-sessions.md) · [FL-25](flows/FL-25-attendance.md) · [FL-29](flows/FL-29-personality-assessment.md)
