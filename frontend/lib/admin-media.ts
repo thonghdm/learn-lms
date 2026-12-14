@@ -24,7 +24,7 @@ export const MEDIA_ACCEPT = [
 ];
 export function mediaUrl(url: string) {
   if (!url.startsWith("/media/")) return url;
-  return `${(process.env.NEXT_PUBLIC_API_URL || "http://localhost:3001").replace(/\/$/, "")}${url}`;
+  return `/api/bff${url}`;
 }
 export function acceptsMime(mime: string, accept?: string[]) {
   return (

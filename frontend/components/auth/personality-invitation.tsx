@@ -25,9 +25,7 @@ export function PersonalityInvitation() {
   const [action, setAction] = useState<"later" | "decline" | null>(null);
   const checked = useRef<string | null>(null);
   const token = session?.error ? undefined : session?.accessToken;
-  const url =
-    (process.env.NEXT_PUBLIC_API_URL || "http://localhost:3001") +
-    "/personality/invitation";
+  const url = "/api/bff/personality/invitation";
 
   useEffect(() => {
     if (

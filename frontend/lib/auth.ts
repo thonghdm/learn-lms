@@ -1,8 +1,12 @@
 import { AuthOptions } from "next-auth";
 import CredentialsProvider from "next-auth/providers/credentials";
 import axios from "axios";
+import {
+  getBackendInternalUrl,
+  getInternalApiKey,
+  INTERNAL_API_KEY_HEADER,
+} from "./bff";
 
-const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:3001";
 const SESSION_MAX_AGE_SECONDS = 24 * 60 * 60;
 
 const INSECURE_PRODUCTION_SECRETS = new Set([
@@ -68,21 +72,40 @@ export const authOptions: AuthOptions = {
         username: { label: "Username", type: "text" },
         password: { label: "Password", type: "password" },
       },
-      async authorize(credentials) {
+      async authorize(credentials, req) {
         const username = credentials?.username?.trim();
         const password = credentials?.password;
         if (!username || !password) {
           throw new Error("AUTH_INVALID_CREDENTIALS");
         }
 
+        const reqHeaders = (req?.headers ?? {}) as Record<
+          string,
+          string | string[] | undefined
+        >;
+        const rawForwarded = reqHeaders["x-forwarded-for"];
+        const forwardedIp = Array.isArray(rawForwarded)
+          ? rawForwarded[0]
+          : typeof rawForwarded === "string"
+            ? rawForwarded.split(",")[0]?.trim()
+            : typeof reqHeaders["x-real-ip"] === "string"
+              ? reqHeaders["x-real-ip"].trim()
+              : undefined;
+
         try {
           const response = await axios.post(
-            `${API_URL}/auth/login`,
+            `${getBackendInternalUrl()}/auth/login`,
             {
               username,
               password,
             },
-            { timeout: 15_000 },
+            {
+              timeout: 15_000,
+              headers: {
+                [INTERNAL_API_KEY_HEADER]: getInternalApiKey(),
+                ...(forwardedIp ? { "x-forwarded-for": forwardedIp } : {}),
+              },
+            },
           );
 
           const data = response.data;
@@ -149,10 +172,16 @@ export const authOptions: AuthOptions = {
       }
       if (trigger === "update" && typeof token.accessToken === "string" && token.accessToken) {
         try {
-          const { data } = await axios.get(`${API_URL}/users/profile`, {
-            headers: { Authorization: `Bearer ${token.accessToken}` },
-            timeout: 10_000,
-          });
+          const { data } = await axios.get(
+            `${getBackendInternalUrl()}/users/profile`,
+            {
+              headers: {
+                Authorization: `Bearer ${token.accessToken}`,
+                [INTERNAL_API_KEY_HEADER]: getInternalApiKey(),
+              },
+              timeout: 10_000,
+            },
+          );
           token.name = profileName(data);
           token.username = data.username ?? token.username;
           token.email = data.email ?? token.email;

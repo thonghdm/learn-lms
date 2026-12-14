@@ -114,8 +114,6 @@ export function useNotificationRealtime() {
   return useContext(NotificationRealtimeContext);
 }
 
-const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001';
-
 export function NotificationRealtimeProvider({
   children,
 }: {
@@ -231,7 +229,7 @@ export function NotificationRealtimeProvider({
       if (cancelled) return;
       controller = new AbortController();
       try {
-        const res = await fetch(`${API_URL}/learner/notifications/stream`, {
+        const res = await fetch('/api/bff/learner/notifications/stream', {
           headers: {
             Authorization: `Bearer ${accessToken}`,
             Accept: 'text/event-stream',
