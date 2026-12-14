@@ -13,7 +13,6 @@
 flowchart TD
   A["Bắt đầu"] --> B["Kiểm tra điều kiện"]
   B --> C{"Điều kiện phù hợp?"}
-  C -->|Có| D["Thực hiện các bước ghi bên dưới"]
   S1["Đổi filter, tìm kiếm và phân trang"]
   S2["Lọc, tính counts và chọn trang trong PostgreSQL"]
   S3["Lấy chi tiết theo ID và điều kiện quyền"]
@@ -109,11 +108,20 @@ Hành vi hover và focus nằm trực tiếp trong `Button`, `Badge`, `Tabs`, `S
 - [ ] **Dữ liệu cũ hoặc rỗng** — Danh mục rỗng và URL khóa đã archive.
 - [ ] **Ca đặc thù** — Kiểm tra SSR 5xx khác 404.
 
+## Kiểm toán FL-02 (`CAT-01`–`CAT-16`)
+
+Xem chi tiết tại [Báo cáo kiểm toán FL-02](../FL-02-AUDIT-AND-IMPLEMENTATION-PLAN.md):
+
+- **Bảo mật & phân quyền (`CAT-01`–`CAT-05`):** `GET /courses` loại `ASSIGNED_ONLY` và chỉ chọn các trường công khai; `GET /courses/:id` trả `404` cho khóa thiếu/nháp/lưu trữ/tổ chức riêng, ẩn `quizJson`, `homeworkPrompt`, `assessmentLinks`, `homeworkAssignments` và trường bài học bị khóa khi chưa ghi danh `ACTIVE`; `GET /lessons` không có `courseId` trả `[]` cho non-admin; `CourseDetailPage` SSR chuyển tiếp JWT phiên từ `getServerSession`; BFF gắn `Vary: Cookie, Authorization` và `Cache-Control: private, no-store`; `CourseDetailContent` đọc đúng `session?.accessToken` thay vì `session?.user.accessToken` và reset state khi đổi/đăng xuất tài khoản; `RegistrationCenterView` gắn `session?.user?.id` vào deps.
+- **Tìm kiếm, hiệu năng & nhất quán (`CAT-06`–`CAT-11`):** Chuẩn hóa NFC + gộp khoảng trắng liên tiếp ở `catalog-page.ts`, thêm `maxLength={120}` + `aria-label` ở ô tìm kiếm; chỉ tính subquery đếm bài học/lượt ghi danh khi sắp xếp theo `lessons`/`popular` (5.000 khóa `pageSize=5` đạt 23,78–28,67 ms); `EnrollmentsService.getEnrollmentStatus` lọc `status: 'ACTIVE'` để đồng bộ với catalog.
+- **i18n & kiểu dữ liệu (`CAT-14`–`CAT-15`):** `CourseCard` và CTA trang chủ dùng `useLocale()`, `frontend/types/index.ts` dùng `string` UUID cho `Instructor.id` và `Course.authorId`/`author.id`.
+
 ### Ca hồi quy đã chạy trên worktree
 
-- [x] **PASS** · B-008 · Playwright mock upstream 404/500/timeout.
-- [x] **PASS** · B-013 · Jest admin-courses.e2e-spec.ts kiểm lọc, counts và trang cuối. Benchmark HTTP 5.000 khóa xác nhận chỉ tải chi tiết 5 mục với pageSize=5.
-- [x] **PASS** · B-019 · Playwright đối chiếu title hai khóa.
+- [x] **PASS** · B-008 · Playwright full-stack với khóa `DRAFT`/`ARCHIVED` (404 Not Found).
+- [x] **PASS** · B-013 · Jest `catalog-fl02.e2e-spec.ts` (7/7), `admin-courses.e2e-spec.ts` và benchmark 5.000 khóa (`pageSize=5`: `display_order` 23,78 ms, `alphabetical` 23,90 ms, `popular` 28,67 ms, `lessons` 27,42 ms).
+- [x] **PASS** · B-019 · Playwright full-stack kiểm tra tiêu đề trang khóa giữ tên khóa và header hiển thị thương hiệu động.
+- [x] **PASS** · FL-02 Playwright full-stack · Đăng nhập `pw_enrolled` thấy bài học mở khóa, đổi sang `pw_other` thấy nút ghi danh (cô lập cache SSR/BFF), mạng lỗi + thử lại giữ đúng từ khóa, và không tràn ngang ở `320`–`1280` px.
 
 ## Phase 2.5 · Nhãn bộ lọc
 

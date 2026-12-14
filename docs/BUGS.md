@@ -80,7 +80,7 @@ API kiểm ghi/truy xuất tên, bỏ qua email/role/id gửi kèm và trả 401
 
 Route khóa từng quy mọi lỗi sang notFound. Dữ liệu vắng hoặc HTTP 404 đi đúng trang not-found, lỗi hạ tầng được giữ để boundary xử lý. `frontend/app/courses/[id]/page.tsx:12`, `frontend/app/error.tsx:10`.
 
-PASS Playwright với upstream 404, 500 và timeout. Chỉ 404 hiển thị trang khóa vắng, hai lỗi còn lại hiện nút thử lại.
+PASS Playwright với upstream 404, 500 và timeout. Chỉ 404 hiển thị trang khóa vắng, hai lỗi còn lại hiện nút thử lại. Đã kiểm tra lại ở đợt FL-02 với Next.js + NestJS + PostgreSQL thật cho khóa `DRAFT`/`ARCHIVED`.
 
 ### B-009
 
@@ -110,7 +110,7 @@ Ca API đối chiếu hai học viên cùng bài. PASS Playwright với API 503 
 
 PostgreSQL lọc scope, tìm kiếm, đếm và chọn trang. API tải card đã chọn trong cùng snapshot. Thứ tự chữ dùng collation của DB, ID làm thứ tự phụ cố định. `backend/src/learner/catalog-page.ts:8`, `backend/src/learner/learner-catalog.service.ts:41`, `backend/test/admin-courses.e2e-spec.ts:157`.
 
-Ca API kiểm từ khóa qua HTML, khóa ASSIGNED_ONLY, counts, lọc enrolled và clamp trang. PASS benchmark HTTP trên 5.000 khóa: trả 5 mục và chỉ đọc chi tiết 5 ID. Một request đã làm nóng mất 50,7 ms, heap Node tăng khoảng 1.013 KiB và Prisma ghi 8 truy vấn.
+Ca API kiểm từ khóa qua HTML, khóa ASSIGNED_ONLY, counts, lọc enrolled và clamp trang. PASS benchmark HTTP trên 5.000 khóa: trả 5 mục và chỉ đọc chi tiết 5 ID. Một request đã làm nóng mất 50,7 ms, heap Node tăng khoảng 1.013 KiB và Prisma ghi 8 truy vấn. Ở đợt kiểm toán FL-02 (`CAT-09`), đã bỏ subquery đếm bài học/lượt ghi danh khi không sort theo `lessons`/`popular`, giảm thời gian xuống 23,78–28,67 ms trên 5.000 khóa (`pageSize=5`).
 
 ### B-014
 
@@ -146,13 +146,13 @@ PASS Playwright đọc HTML lang và mở form ở vi và zh-TW từ giao diện
 
 Metadata mặc định dùng tên hệ thống. Provider cập nhật phần tên thương hiệu của title khi khớp template và giữ phần tên khóa. `frontend/app/layout.tsx:28`, `frontend/lib/site-settings-context.tsx:75`.
 
-PASS Playwright với hai khóa và thương hiệu thay đổi. Cả hai title mang tên từng khóa.
+PASS Playwright với hai khóa và thương hiệu thay đổi. Cả hai title mang tên từng khóa. Đợt kiểm toán FL-02 xác nhận tiêu đề trang khóa giữ tên khóa trên SSR và header cập nhật thương hiệu động từ `site-settings/public`.
 
 ### B-020
 
 git grep không thấy import runtime của module. Giữ đường dẫn và export cho consumer chưa biết, đổi kiểu ID khóa, enrollment và tài khoản thành string theo Prisma. `frontend/lib/api-client.ts:3`, `frontend/lib/api-client.ts:129`.
 
-PASS đối chiếu `git grep -n api-client -- frontend` và TypeScript frontend.
+PASS đối chiếu `git grep -n api-client -- frontend` và TypeScript frontend (module đã được gỡ bỏ và không còn tham chiếu).
 
 ### B-021
 
