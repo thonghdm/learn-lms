@@ -70,3 +70,7 @@ Xuất người dùng và lưu biểu mẫu có khóa đồng bộ. Nhập CSV v
 Chuyển `/admin/users`, `/admin/users/[id]`, `/admin/roles` và `/admin/roles/[id]` sang Brand v2 (`data-brand="v2"`), bỏ `admin-console-theme`, dọn literal màu ở `PermissionMatrix`, `AccountStats`, `EnterpriseUserTable` và `TransferAdminCard`.
 
 - [ ] Kiểm tra Light/Dark, ma trận phân quyền RBAC và thao tác tài khoản trên trình duyệt (chưa kiểm chứng).
+
+### Đối chiếu đăng ký và duyệt
+
+Quyền duyệt toàn cục dựa vào Role.isSystemAdmin. Người duyệt theo đơn vị cần quyền course_assignment theo thao tác và cây đơn vị quản lý. Thử đổi User.orgUnitId và kiểm lại danh sách, đếm và duyệt bằng phiên hiện có. Xem [FL-03](FL-03-enrollment.md).

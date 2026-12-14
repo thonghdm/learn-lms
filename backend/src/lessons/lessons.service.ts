@@ -1,3 +1,4 @@
+import { visibleLearningCourse } from '../enrollments/active-enrollment';
 import {
   ForbiddenException,
   Injectable,
@@ -19,7 +20,7 @@ export class LessonsService {
     const maxOrder = await this.prisma.lesson.findFirst({
       where: { courseId: data.courseId },
       orderBy: { order: 'desc' },
-      select: { order: true }
+      select: { order: true },
     });
 
     const order = maxOrder ? maxOrder.order + 1 : 1;
@@ -27,8 +28,8 @@ export class LessonsService {
     return this.prisma.lesson.create({
       data: {
         ...data,
-        order
-      }
+        order,
+      },
     });
   }
 
@@ -46,11 +47,7 @@ export class LessonsService {
         ...(isAdmin
           ? {}
           : {
-              course: {
-                organizationId: 'default-academic',
-                isPublic: true,
-                status: CourseStatus.PUBLISHED,
-              },
+              course: visibleLearningCourse(viewer?.id),
             }),
       },
       orderBy: { order: 'asc' },
@@ -117,10 +114,7 @@ export class LessonsService {
     });
   }
 
-  async findOne(
-    id: string,
-    viewer?: { id?: string; role?: string } | null,
-  ) {
+  async findOne(id: string, viewer?: { id?: string; role?: string } | null) {
     const lesson = await this.prisma.lesson.findUnique({
       where: { id: id.toString() },
       include: {

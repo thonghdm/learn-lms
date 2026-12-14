@@ -91,7 +91,8 @@ Chọn lưới lộ trình trong /dashboard/courses và kiểm tra liên kết x
 
 ## Hồi quy đăng ký chương trình
 
-Trước sửa, người thiếu membership học thuật có thể gửi đăng ký qua chương trình. Nay kiểm lại tài khoản và membership đang hoạt động khi đăng ký và duyệt. Loại khóa ẩn khỏi danh mục, chi tiết và nhóm khóa ghi danh. Khi mới học một phần, API danh mục vẫn giữ trạng thái yêu cầu của chương trình. Xem [kiểm toán FL-03](../FL-03-AUDIT-AND-IMPLEMENTATION-PLAN.md).
+Đăng ký và duyệt yêu cầu kiểm tài khoản và membership học thuật. Loại khóa ẩn khỏi tự đăng ký, giữ quyền xem chi tiết khóa nội bộ đã được cấp ACTIVE. Nếu không có khóa công khai hợp lệ, cả hai thao tác trả 409, không cấp ENROLLED hay hoàn thành 0/0. Khi mới học một phần, API danh mục vẫn giữ trạng thái yêu cầu chương trình. Xem [FL-03](FL-03-enrollment.md).
 
 - [x] Thiếu membership trả 403. Cấp membership và kiểm B-005, B-011.
-- [ ] Thử mất phản hồi khi đăng ký trên cả hai giao diện. Kiểm tra chỉ tải lại dữ liệu, không gửi lại POST tự động. Đối chiếu chương trình không có khóa đủ điều kiện sau khi chốt chính sách.
+- [x] Chương trình rỗng trả 409, yêu cầu cũ vẫn PENDING. Học lại PUBLIC dùng cùng hàng, khóa cần duyệt vẫn phải chờ.
+- [ ] Thử mất phản hồi trên cả hai giao diện và kiểm tra không có POST lặp.

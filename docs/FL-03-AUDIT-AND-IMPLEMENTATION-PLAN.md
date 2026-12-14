@@ -6,7 +6,7 @@ Ngày 14/12/2026. Sau `git fetch origin`, main ở 53a50fc đã chứa FL-01 c2b
 
 ## Phát hiện và xử lý
 
-Đường dẫn rút gọn BE thuộc `backend/src/`, FE thuộc `frontend/components/`. Dòng tham chiếu theo bản bàn giao. CONFIRMED mô tả lỗi trước sửa. Các hàng này đã triển khai và không cần quyết định mới. NEEDS BUSINESS DECISION là đề xuất chưa thực hiện.
+Đường dẫn rút gọn BE thuộc `backend/src/`, FE thuộc `frontend/components/`. E01–E09 mô tả đợt kỹ thuật 17fb662. E10–E12 và điều chỉnh E02 đã được phê duyệt và triển khai trên cùng nhánh. Không thay schema hay thêm quyền RBAC.
 
 | ID · mức · phân loại | Vị trí và nguyên nhân | Tái hiện, ảnh hưởng | Kỳ vọng, xử lý và kiểm chứng |
 | --- | --- | --- | --- |
@@ -19,13 +19,14 @@ Ngày 14/12/2026. Sau `git fetch origin`, main ở 53a50fc đã chứa FL-01 c2b
 | E07 · Medium · ALREADY FIXED · B-011 · ENR-03/04 | BE enrollments/pending-enrollment-request.ts:6–29 và backend/prisma/schema.prisma:604,659 | Gửi bốn lần song song hoặc trộn chương trình và trực tiếp | E2E một PENDING mỗi đích. PUBLIC ba POST nhận 201/409/409 và giữ tiến độ. Unique chỉ cho Enrollment, khóa giao dịch cho yêu cầu. Mọi đường ghi mới phải dùng cùng khóa. Không đề xuất migration |
 | E08 · High · FALSE POSITIVE · ENR-06/09 | BE rbac/rbac.service.ts:70 và admin/assignments/enrollment-requests.service.ts:94–174 | update theo id trông như có thể ghi đè reviewer, nhưng TenantConfig mặc định được khóa FOR UPDATE trước khi đọc PENDING | Bốn cặp thao tác trả một 201 và một 409, note và kết quả khớp người thắng. Giả lập lỗi grant sau cập nhật bằng spy trên EnrollmentTargetsService, giao dịch thật trả lại PENDING. Không cần đổi khóa. Phụ thuộc hàng default, chưa đo độ trễ khi tải cao |
 | E09 · High · VERIFIED AS-IS · ENR-12/15 | BE auth/jwt.strategy.ts:25, lessons/lessons.service.ts:152, homework/homework.service.ts:166, learner/learner-work.service.ts:984. frontend/app/api/bff/[...path]/route.ts:79–141 | Đổi userId trong body, dùng phiên bị thu hồi, thử bài học trước duyệt, sau từ chối hoặc hủy | Actor lấy từ phiên. E2E bài học 403 khi chưa có quyền và 200 sau duyệt, kiểm redaction FL-02, key, phiên. BFF vẫn kiểm origin, key và no-store. Homework, assessment có điều kiện riêng kể cả quyền độc lập. Chưa thử URL media trực tiếp và BFF trên browser. Không đổi policy |
-| E10 · High · NEEDS BUSINESS DECISION · ENR-05 | BE rbac/permissions.guard.ts:17, rbac/rbac.service.ts:24, admin/assignments/enrollment-requests.controller.ts:16 | Role console có course_assignment:update là quyền toàn hệ thống học thuật. Không có quan hệ OrgUnit giữa reviewer và người gửi trong guard. Đổi id sang đơn vị khác vẫn qua kiểm tra quyền module | Xác nhận quyền toàn cục hay cây OrgUnit, ngoại lệ system admin và người chưa có đơn vị. Nếu giới hạn, áp cùng phạm vi cho list, count và review. Cần fixture A/B và thay đổi quản lý trong phiên. Không tự dùng rule Team Center |
-| E11 · High · NEEDS BUSINESS DECISION · ENR-10/11 | BE enrollments/enrollments.service.ts:32,174 và backend/prisma/schema.prisma:543,640–659 | DELETE vẫn xóa ACTIVE theo API cũ, mất progress tổng, hạn và liên kết rule. VideoProgress còn lại trong test. Request chỉ có PENDING, APPROVED, REJECTED, không có API rút yêu cầu | Chốt chuyển ACTIVE sang CANCELLED, quyền hủy khóa được giao, rút PENDING và cách khôi phục record unique. Cần test hủy đối đầu duyệt, học lại, attempts và certificate trước khi đổi. Không tự thêm trạng thái hay sửa lịch sử |
-| E12 · Medium · NEEDS BUSINESS DECISION · ENR-08/14 | BE learner/learner-catalog.service.ts:442–458 và enrollments/program-registration.ts:24 | Chương trình không có khóa hợp lệ có thể trả ENROLLED với 0/0 dù detail không coi là enrolled. B-011 dùng chương trình rỗng để kiểm tra PENDING | Chốt cho phép đặt chỗ hay từ chối khi không còn khóa. Sau quyết định kiểm cả đăng ký, duyệt và CTA. Chưa đổi hợp đồng |
+| E10 · High · CONFIRMED · ENR-05 | BE admin/assignments/review-scope.ts:6, enrollment-requests.service.ts:36,83 và admin/overview/admin-overview.service.ts:106 | Có quyền update nhưng không quản lý đơn vị vẫn duyệt được. Số chờ trước đây dùng chung cache | Dùng Role.isSystemAdmin hoặc quyền theo thao tác và managedOrgUnitIds. Danh sách, tổng và dashboard dùng phạm vi view. Duyệt và từ chối dùng update cùng cây. Kiểm 403 khi không có cây, 404 ngoài cây, chuyển đơn vị và cache dùng chung |
+| E11 · High · CONFIRMED · ENR-10/11 | BE enrollments/enrollments.service.ts:34,182 và mandatory-course.ts:16 | Xóa ACTIVE làm mất hàng lịch sử và cho phép hủy nghĩa vụ bắt buộc | Kiểm tra hoàn thành và AUTO_ENROLL trong giao dịch. Giữ hàng CANCELLED, tái dùng đúng ID theo mode hiện hành. Kiểm 409 khóa hoàn thành, đã cấp chứng chỉ, giao chương trình và đơn vị cha. Kiểm lịch sử thi, video và tiến độ |
+| E12 · Medium · CONFIRMED · ENR-08/14 | BE enrollments/program-registration.ts:24–35 và learner/learning-progress.util.ts:137 | Trước sửa chương trình rỗng trả ENROLLED 0/0 | Cả đăng ký và duyệt trả 409 trước mọi ghi. Chi tiết vẫn chưa ghi danh và chưa hoàn thành. Kiểm chương trình mở, cần duyệt và yêu cầu cũ. Fixture B-011 sử dụng khóa hợp lệ |
 
 ## Trạng thái, tác dụng phụ và giới hạn
 
-- PENDING lặp dùng lại yêu cầu. REJECTED có thể gửi mới nếu còn đủ điều kiện. APPROVED không thay thế ACTIVE để mở bài. Nếu đã có Enrollment kể cả CANCELLED thì đăng ký trực tiếp trả 409. Sau DELETE cũ không còn hàng nên có thể đăng ký theo policy hiện tại. Phân công và duyệt trực tiếp có thể kích hoạt lại hàng cũ theo EnrollmentTargetsService:321. Đăng ký chương trình giữ trạng thái có sẵn. Không hợp nhất các quy tắc này khi chưa duyệt.
+- PENDING lặp dùng lại yêu cầu. REJECTED cho phép gửi mới theo chính sách. APPROVED không tự cấp quyền học khi enrollment đã hủy. PUBLIC kích hoạt lại, APPROVAL_REQUIRED chờ duyệt lại ở cấp khóa và ASSIGNED_ONLY cần phân công. Không thêm rút yêu cầu.
+- E02 phân biệt đọc nội dung và đăng ký. BE enrollments/active-enrollment.ts:41 cho phép đọc khóa nội bộ đã xuất bản khi còn ACTIVE và membership học thuật hợp lệ, kể cả khi không có assignmentRuleId. Tự đăng ký và duyệt yêu cầu tự đăng ký vẫn chỉ áp dụng cho khóa công khai. Bộ đếm số đang học loại CANCELLED. Quy tắc bảo toàn dữ liệu khi xóa khóa vẫn tính mọi hàng.
 - Đã rà các nơi dùng enrollmentRequest, gồm admin overview, chặn xóa khóa và chương trình còn PENDING. Không thấy phát thông báo hay audit event riêng trong giao dịch review. reviewedById, reviewedAt và reviewNote cùng giao dịch. Chưa chạy worker, email hoặc thử lỗi dịch vụ bên ngoài.
 - Giả thuyết PUT progress=101 phải trả 400 là FALSE POSITIVE. LegacyAccessInterceptor:156–169 ghi đè bằng tỷ lệ bài hoàn thành. Fixture chưa hoàn thành trả 0. Không hạ điều kiện kiểm tra quyền.
 - Không tìm thấy skill đúng tên systematic-debugging và test-driven-development trong thư mục skill cục bộ. Dùng diagnosing-bugs và tdd của repo với các giao diện HTTP, PostgreSQL và CTA được yêu cầu.
@@ -48,3 +49,15 @@ pnpm --filter lets-learn-web-frontend build
 ```
 
 PASS 15 ca trong 3 suite, 13 ca ngoài bộ lọc. Hai build và hai TypeScript PASS. Lint 0 lỗi, 2 cảnh báo cũ ở theme-toggle.tsx:25 và site-settings-context.tsx:70. Kiểm tra riêng bằng Node và TypeScript trên hàm resolveCourseActionState qua 9 nhánh. Không chạy full suite hay Playwright. Bộ kiểm thử hồi quy nằm ở backend/test/admin-courses.e2e-spec.ts:89 và backend/test/catalog-fl02.e2e-spec.ts:398.
+
+## Đợt quyết định nghiệp vụ sau 17fb662
+
+Kế hoạch đã thực hiện theo thứ tự kiểm tra phạm vi trên hai đơn vị, thay đổi trạng thái hủy và đăng ký lại, chặn chương trình rỗng, sau đó đối chiếu truy cập nội bộ. Dùng cùng biến môi trường PostgreSQL riêng ở trên.
+
+```powershell
+pnpm --dir backend exec tsc --noEmit
+pnpm --dir frontend exec tsc --noEmit
+pnpm --filter lets-learn test:e2e --runInBand --testTimeout=90000 "admin-courses|catalog-fl02" -t "FL-03|FL-02|applies each course|deduplicates concurrent|pages searched"
+```
+
+Hai TypeScript PASS. Hai suite chọn lọc PASS 15 ca, bỏ qua 7 ca ngoài bộ lọc. Không chạy build, benchmark hay Playwright đợt này. Kiểm tra API gồm hủy lặp, đăng ký lại đồng thời, giữ ID, giữ lượt thi và chứng chỉ, học nội bộ khi mất liên kết phân công, từ chối khi membership ngừng, dashboard và danh sách theo phạm vi. Chưa kiểm chứng trình duyệt, mọi tổ hợp quyền độc lập và tranh chấp giữa hoàn thành và hủy. Không có nhật ký từng lần hủy riêng ngoài trạng thái và updatedAt hiện có.

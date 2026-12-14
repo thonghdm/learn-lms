@@ -1,3 +1,4 @@
+import { ancestorIdsFor } from '../enrollments/mandatory-course';
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { paginateArray, type PaginationQuery } from '../common/pagination';
@@ -343,7 +344,7 @@ export class LearnerDashboardService {
     ]);
 
     const unitsById = new Map(orgUnits.map((unit) => [unit.id, unit]));
-    const ancestorIds = this.ancestorIds(learner.orgUnitId, unitsById);
+    const ancestorIds = ancestorIdsFor(learner.orgUnitId, unitsById);
     const roleIds = learner.userRoles.map(({ roleId }) => roleId);
     const coursesById = new Map<string, CourseSnapshot>();
     for (const enrollment of enrollments)
@@ -559,21 +560,6 @@ export class LearnerDashboardService {
       assessments,
       unreadNotifications,
     };
-  }
-
-  private ancestorIds(
-    orgUnitId: string | null,
-    unitsById: Map<string, { id: string; parentId: string | null }>,
-  ) {
-    const ids: string[] = [];
-    const visited = new Set<string>();
-    let current = orgUnitId ? unitsById.get(orgUnitId) : undefined;
-    while (current && !visited.has(current.id)) {
-      visited.add(current.id);
-      ids.push(current.id);
-      current = current.parentId ? unitsById.get(current.parentId) : undefined;
-    }
-    return ids;
   }
 
   private stringIds(value: unknown) {

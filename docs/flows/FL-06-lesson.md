@@ -74,3 +74,7 @@ Trước sửa, tra cứu tiến độ theo user và khóa có thể khớp hàn
 
 - [x] GET tiến độ video của khóa CANCELLED và hai đường PUT tiến độ tổng trả 404. Hủy sau ghi video giữ VideoProgress và chặn đọc bài.
 - [ ] Cho hủy diễn ra giữa lúc lưu video, kiểm tra giao dịch không lưu dở dang.
+
+### Đối chiếu đăng ký và duyệt
+
+Sau hủy mềm, kiểm tra quyền học và ghi tiến độ theo ACTIVE. Bài học nội bộ chỉ mở cho người học có ACTIVE và membership hợp lệ, đồng thời vẫn áp dụng điều kiện mở bài. Xem [FL-03](FL-03-enrollment.md).

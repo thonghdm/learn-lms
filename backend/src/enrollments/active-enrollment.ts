@@ -37,3 +37,33 @@ export async function updateActiveProgress(
   if (!updated) throw new NotFoundException('Enrollment not found');
   return updated;
 }
+
+export function visibleLearningCourse(
+  userId?: string | null,
+): Prisma.CourseWhereInput {
+  const published = {
+    organizationId: 'default-academic',
+    status: 'PUBLISHED',
+  } as const;
+  if (!userId) return { ...published, isPublic: true };
+  return {
+    ...published,
+    OR: [
+      { isPublic: true },
+      {
+        enrollments: {
+          some: {
+            userId,
+            status: 'ACTIVE',
+            user: {
+              active: true,
+              memberships: {
+                some: { organizationId: 'default-academic', active: true },
+              },
+            },
+          },
+        },
+      },
+    ],
+  };
+}

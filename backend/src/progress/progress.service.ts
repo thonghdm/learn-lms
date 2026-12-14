@@ -50,7 +50,6 @@ export default class ProgressService {
         course: {
           organizationId: 'default-academic',
           status: 'PUBLISHED',
-          isPublic: true,
         },
       },
       include: {

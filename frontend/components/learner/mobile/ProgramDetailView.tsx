@@ -197,7 +197,7 @@ function ProgramSession({
                     {c.pendingApprovalBadge}
                   </Button>
                 ) : (
-                  <ButtonLoading type='button' disabled={isRefreshing || Boolean(backgroundError)} loading={enrolling} loadingText={c.enrolling}
+                  <ButtonLoading type='button' disabled={!program.courseCount || isRefreshing || Boolean(backgroundError)} loading={enrolling} loadingText={c.enrolling}
                     onClick={() => void enroll().catch((error) => toast.error(getLocalizedApiError(error, t, { fallback: t.courseDetail.enrollError })))}>
                     {program.enrollmentMode === 'APPROVAL_REQUIRED' && program.requestStatus !== 'APPROVED'
                         ? c.requestEnroll

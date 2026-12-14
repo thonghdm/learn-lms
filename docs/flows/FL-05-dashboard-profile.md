@@ -121,3 +121,7 @@ Mở /dashboard/courses ở dạng lưới. Kiểm tra Bắt đầu, Tiếp tụ
 ### Hồi quy màu nút trong hàng
 
 Mở /dashboard/courses, chọn danh sách và rê chuột từ tên khóa chưa bắt đầu sang nút Bắt đầu. Khi chỉ trỏ vào hàng, nút dùng nền thẻ. Trước đây nút và hàng cùng dùng màu hover nên khó thấy ranh giới. Kiểm tra ở cả giao diện sáng và tối. Khi trỏ vào nút, nền nút phải khác nền hàng. Khi rời hàng, màu trở về ban đầu. Xem [checklist FE](../FE_CHECKLIST.md).
+
+### Đối chiếu đăng ký và duyệt
+
+Hồ sơ loại CANCELLED và giữ khóa nội bộ đã xuất bản còn ACTIVE. Kiểm tra nghĩa vụ AUTO_ENROLL theo các đơn vị tổ tiên giống luồng hủy. Xem [FL-03](FL-03-enrollment.md).

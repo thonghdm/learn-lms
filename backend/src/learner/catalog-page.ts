@@ -33,7 +33,7 @@ export async function selectCatalogPage(
     ? Prisma.sql`(SELECT count(*) FROM "Lesson" l WHERE l."courseId" = c."id")`
     : Prisma.sql`0::bigint`;
   const enrollmentCountExpr = needEnrollmentCount
-    ? Prisma.sql`(SELECT count(*) FROM "Enrollment" e WHERE e."courseId" = c."id")`
+    ? Prisma.sql`(SELECT count(*) FROM "Enrollment" e WHERE e."courseId" = c."id" AND e."status" = 'ACTIVE')`
     : Prisma.sql`0::bigint`;
   const kindOrder = type === 'all' ? Prisma.sql`kind DESC,` : Prisma.empty;
   const sortOrder =

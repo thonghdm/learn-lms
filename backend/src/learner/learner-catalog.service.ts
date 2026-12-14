@@ -1,3 +1,4 @@
+import { visibleLearningCourse } from '../enrollments/active-enrollment';
 import { requireAcademicLearner } from '../enrollments/course-registration-policy';
 import {
   ForbiddenException,
@@ -79,7 +80,7 @@ export class LearnerCatalogService {
                 isRequired: true,
                 course: {
                   select: {
-                    _count: { select: { lessons: true, enrollments: true } },
+                    _count: { select: { lessons: true, enrollments: { where: { status: 'ACTIVE' } } } },
                   },
                 },
               },
@@ -101,7 +102,7 @@ export class LearnerCatalogService {
             imageUrl: true,
             enrollmentMode: true,
             author: { select: { id: true, username: true } },
-            _count: { select: { lessons: true, enrollments: true } },
+            _count: { select: { lessons: true, enrollments: { where: { status: 'ACTIVE' } } } },
             courseTags: {
               select: { tag: { select: { id: true, nameI18n: true } } },
             },
@@ -225,11 +226,7 @@ export class LearnerCatalogService {
         electiveCreditsRequired: true,
         courses: {
           where: {
-            course: {
-              organizationId: ACADEMIC_ORGANIZATION_ID,
-              isPublic: true,
-              status: CourseStatus.PUBLISHED,
-            },
+            course: visibleLearningCourse(userId),
           },
           orderBy: { order: 'asc' },
           select: {
@@ -247,7 +244,7 @@ export class LearnerCatalogService {
                   orderBy: { order: 'asc' },
                   select: { id: true },
                 },
-                _count: { select: { lessons: true, enrollments: true } },
+                _count: { select: { lessons: true, enrollments: { where: { status: 'ACTIVE' } } } },
               },
             },
           },
@@ -474,11 +471,7 @@ export class LearnerCatalogService {
         where: {
           userId,
           status: 'ACTIVE',
-          course: {
-            organizationId: ACADEMIC_ORGANIZATION_ID,
-            isPublic: true,
-            status: CourseStatus.PUBLISHED,
-          },
+          course: visibleLearningCourse(userId),
         },
         orderBy: courseDisplayOrder.map((order) => ({ course: order })),
         select: {
@@ -513,11 +506,7 @@ export class LearnerCatalogService {
           electiveCreditsRequired: true,
           courses: {
             where: {
-              course: {
-                organizationId: ACADEMIC_ORGANIZATION_ID,
-                isPublic: true,
-                status: CourseStatus.PUBLISHED,
-              },
+              course: visibleLearningCourse(userId),
             },
             orderBy: { order: 'asc' },
             select: { courseId: true, isRequired: true },

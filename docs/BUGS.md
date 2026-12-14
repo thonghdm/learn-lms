@@ -248,4 +248,4 @@ Xem chi tiết toàn bộ 24 phát hiện và kết quả kiểm chứng trong [
 
 ### Kiểm lại FL-03 ngày 14/12/2026
 
-B-005 và B-011 đã qua kiểm thử PostgreSQL riêng. [Báo cáo FL-03](FL-03-AUDIT-AND-IMPLEMENTATION-PLAN.md) ghi E01–E03 mức High về membership, khóa ẩn, phạm vi và tiến độ sau hủy. E04–E05 mức Medium về trạng thái giao diện, quyền tại thời điểm duyệt và yêu cầu khi học một phần. Đã sửa trong nhánh FL-03. E10–E12 cần chốt phạm vi OrgUnit, giữ lịch sử khi hủy và chương trình rỗng.
+B-005 và B-011 đã qua kiểm thử PostgreSQL riêng. [Báo cáo FL-03](FL-03-AUDIT-AND-IMPLEMENTATION-PLAN.md) ghi E01–E05 đã sửa ở 17fb662. E10–E12 đã được phê duyệt và triển khai. Trước sửa người ngoài phạm vi có thể duyệt, hủy làm mất enrollment và chương trình rỗng trả thành công. Đã kiểm chứng phạm vi, hủy mềm, tái kích hoạt, từ chối 0/0 và E02 cho phép học nội bộ theo ACTIVE.

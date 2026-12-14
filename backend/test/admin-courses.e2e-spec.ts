@@ -67,6 +67,8 @@ describe('admin course management (e2e)', () => {
       },
     });
 
+    const globalRole = await db.role.findFirstOrThrow({ where: { isSystemAdmin: true } });
+    await db.userRole.create({ data: { userId: admin.id, roleId: globalRole.id } });
     adminId = admin.id;
     instructorId = instructor.id;
     studentId = student.id;
@@ -99,6 +101,80 @@ describe('admin course management (e2e)', () => {
     await db.enrollment.update({ where: { id: created.id }, data: { progress: 75 } });
     await register().expect(409);
     expect(await db.enrollment.findMany({ where: { courseId } })).toMatchObject([{ id: created.id, progress: 75 }]);
+  });
+
+  it('rejects FL-03 empty program registration and stale approval', async () => {
+    const client = request(app.getHttpServer());
+    const learner = `Bearer ${studentToken}`;
+    const program = await db.learningProgram.create({ data: { title: 'Empty', status: 'PUBLISHED' } });
+    const url = `/learner/programs/${program.id}`;
+    await client.post(`${url}/enroll`).set('Authorization', learner).expect(409);
+    await db.learningProgram.update({ where: { id: program.id }, data: { enrollmentMode: 'APPROVAL_REQUIRED' } });
+    await client.post(`${url}/enroll`).set('Authorization', learner).expect(409);
+    const pending = await db.enrollmentRequest.create({ data: { userId: studentId, programId: program.id } });
+    await client.post(`/admin/enrollment-requests/${pending.id}/approve`).set('Authorization', `Bearer ${adminToken}`).send({}).expect(409);
+    const detail = await client.get(url).set('Authorization', learner).expect(200);
+    expect(detail.body).toMatchObject({ enrolled: false, courseCount: 0, requestStatus: 'PENDING', completion: { completed: false } });
+  });
+
+  it('preserves FL-03 history and reapplies the current policy on reactivation', async () => {
+    const client = request(app.getHttpServer());
+    const auth = `Bearer ${studentToken}`;
+    const { id: courseId } = await db.course.create({
+      data: { title: 'Lifecycle', authorId: instructorId, description: '', price: 0, status: 'PUBLISHED', isPublic: true },
+    });
+    const lesson = await db.lesson.create({ data: { title: 'History', courseId, order: 1, content: 'Private' } });
+    const entry = await db.enrollment.create({ data: { courseId, userId: studentId, progress: 57 } });
+    const cancel = () => client.delete(`/enrollments/${courseId}`).set('Authorization', auth);
+    const join = () => client.post('/enrollments').set('Authorization', auth).send({ courseId });
+    const check = async (status: string) => expect(await db.enrollment.findUnique({ where: { id: entry.id } }))
+      .toMatchObject({ status, progress: 57 });
+    const assessment = await db.assessment.create({ data: {
+      title: 'Independent attempt', status: 'PUBLISHED',
+      courseLinks: { create: { courseId, placement: 'PRE_COURSE' } },
+      attempts: { create: { userId: studentId, answersJson: {}, score: 1, maxScore: 1, passed: true } },
+    } });
+    await cancel().expect(200);
+    await check('CANCELLED');
+    expect(await db.assessmentAttempt.count({ where: { assessmentId: assessment.id, userId: studentId } })).toBe(1);
+    await client.get(`/courses/${courseId}`).set('Authorization', auth).expect(200)
+      .expect(({ body }) => expect(body._count.enrollments).toBe(0));
+    await cancel().expect(404);
+    const results = await Promise.all([join(), join()]);
+    expect(results.map(r => r.status).sort()).toEqual([201, 409]);
+    await check('ACTIVE');
+    await cancel().expect(200);
+    await db.course.update({ where: { id: courseId }, data: { enrollmentMode: 'ASSIGNED_ONLY' } });
+    await join().expect(403);
+    await db.course.update({ where: { id: courseId }, data: { enrollmentMode: 'APPROVAL_REQUIRED' } });
+    await join().expect(201);
+    await check('CANCELLED');
+    const pending = await db.enrollmentRequest.findFirstOrThrow({ where: { courseId, status: 'PENDING' } });
+    await client.post(`/admin/enrollment-requests/${pending.id}/approve`).set('Authorization', `Bearer ${adminToken}`).send({}).expect(201);
+    await check('ACTIVE');
+    await db.course.update({ where: { id: courseId }, data: { isPublic: false } });
+    for (const url of [`/courses/${courseId}`, `/lessons/${lesson.id}`]) {
+      await client.get(url).expect(404);
+      await client.get(url).set('Authorization', auth).expect(200);
+    }
+    await join().expect(404);
+    const membership = { organizationId_userId: { organizationId: 'default-academic', userId: studentId } };
+    await db.membership.update({ where: membership, data: { active: false } });
+    try {
+      await client.get(`/courses/${courseId}`).set('Authorization', auth).expect(404);
+      await client.get(`/lessons/${lesson.id}`).set('Authorization', auth).expect(404);
+    } finally {
+      await db.membership.update({ where: membership, data: { active: true } });
+    }
+    await db.videoProgress.create({ data: { userId: studentId, courseId, lessonId: lesson.id, completed: true } });
+    await cancel().expect(409);
+    await check('ACTIVE');
+    const certificate = await db.certificate.create({ data: {
+      userId: studentId, courseId, courseTitle: 'Lifecycle', organizationId: 'default-academic', issuedAt: new Date(),
+    } });
+    await db.lesson.create({ data: { courseId, title: 'Added later', order: 2 } });
+    await cancel().expect(409);
+    expect(await db.certificate.findUnique({ where: { id: certificate.id } })).toEqual(certificate);
   });
 
   it('serializes FL-03 reviews, checks the actor and revalidates course state', async () => {
@@ -184,12 +260,13 @@ describe('admin course management (e2e)', () => {
     const [openProgram, approvalProgram] = programs;
     const programIds = programs.map(({ id }) => id);
     const reviewRole = await db.role.create({
-      data: { code: 'program-review-only-fixture', nameI18n: { en: 'Review only' }, level: 10, permissions: { course_assignment: { update: true } } },
+      data: { code: 'program-review-only-fixture', nameI18n: { en: 'Review only' }, level: 10, permissions: { dashboard: { view: true }, course_assignment: { view: true, update: true } } },
     });
     const reviewer = await db.user.create({
       data: {
         username: 'program-review-only-fixture', email: 'review-only@example.test',
         password: 'unused', canAccessConsole: true,
+        memberships: { create: { organizationId: 'default-academic' } },
         userRoles: { create: { roleId: reviewRole.id } },
       },
     });
@@ -215,7 +292,29 @@ describe('admin course management (e2e)', () => {
       await approve(programRequest.id, learner).expect(403);
       await db.role.update({ where: { id: reviewRole.id }, data: { permissions: {} } });
       await approve(programRequest.id, reviewToken).expect(403);
-      await db.role.update({ where: { id: reviewRole.id }, data: { permissions: { course_assignment: { update: true } } } });
+      await db.role.update({ where: { id: reviewRole.id }, data: { permissions: { dashboard: { view: true }, course_assignment: { view: true, update: true } } } });
+      await approve(programRequest.id, reviewToken).expect(403);
+      const root = await db.orgUnit.create({ data: { code: 'FL03-A', nameI18n: {}, managerUserId: reviewer.id } });
+      const child = await db.orgUnit.create({ data: { code: 'FL03-A1', nameI18n: {}, parentId: root.id } });
+      const outside = await db.orgUnit.create({ data: { code: 'FL03-B', nameI18n: {} } });
+      await db.user.update({ where: { id: studentId }, data: { orgUnitId: child.id } });
+      await db.user.update({ where: { id: instructorId }, data: { orgUnitId: outside.id } });
+      const other = await db.enrollmentRequest.create({ data: { userId: instructorId, programId: approvalProgram.id } });
+      const list = (token: string) => client.get('/admin/enrollment-requests?status=PENDING&search=Policy').set('Authorization', token).expect(200);
+      expect((await list(reviewToken)).body).toMatchObject({ items: [{ id: programRequest.id }], pagination: { total: 1 } });
+      expect((await list(admin)).body.pagination.total).toBe(2);
+      const alertCount = async (token: string) => (await client.get('/admin/overview/summary')
+        .set('Authorization', token).expect(200)).body.actionAlerts.pendingEnrollments;
+      expect(await alertCount(admin)).toBe((await client.get('/admin/enrollment-requests?status=PENDING')
+        .set('Authorization', admin).expect(200)).body.pagination.total);
+      expect(await alertCount(reviewToken)).toBe((await client.get('/admin/enrollment-requests?status=PENDING')
+        .set('Authorization', reviewToken).expect(200)).body.pagination.total);
+      await approve(other.id, reviewToken).expect(404);
+      await client.post(`/admin/enrollment-requests/${other.id}/reject`).set('Authorization', reviewToken).send({}).expect(404);
+      await client.post(`/admin/enrollment-requests/${other.id}/reject`).set('Authorization', admin).send({}).expect(201);
+      await db.user.update({ where: { id: studentId }, data: { orgUnitId: outside.id } });
+      await approve(programRequest.id, reviewToken).expect(404);
+      await db.user.update({ where: { id: studentId }, data: { orgUnitId: child.id } });
       await approve(programRequest.id, reviewToken).expect(201);
       const [publicEnrollment] = await enrollments();
       expect(publicEnrollment).toMatchObject({
@@ -248,6 +347,14 @@ describe('admin course management (e2e)', () => {
       expect((await enrollments()).map(({ courseId }) => courseId).sort()).toEqual([publicCourse.id, approvalCourse.id].sort());
       expect(await db.enrollmentRequest.count({ where: { programId: approvalProgram.id, userId: studentId } })).toBe(1);
 
+      await client.delete(`/enrollments/${publicCourse.id}`).set('Authorization', learner).expect(200);
+      await client.delete(`/enrollments/${approvalCourse.id}`).set('Authorization', learner).expect(200);
+      await programEnroll(openProgram.id).expect(201);
+      expect(await enrollments()).toEqual(expect.arrayContaining([
+        expect.objectContaining({ id: publicEnrollment.id, status: 'ACTIVE', progress: 75 }),
+        expect.objectContaining({ courseId: approvalCourse.id, status: 'CANCELLED' }),
+      ]));
+      expect((await requests()).filter(r => r.status === 'PENDING')).toHaveLength(1);
       const staleRequest = await db.enrollmentRequest.create({ data: { userId: studentId, courseId: assignedCourse.id } });
       await approve(staleRequest.id).expect(403);
       await client.post('/enrollments').set('Authorization', learner).send({ courseId: assignedCourse.id }).expect(403);
@@ -255,14 +362,23 @@ describe('admin course management (e2e)', () => {
       await client.post('/admin/course-assignments').set('Authorization', learner).send(assignment).expect(403);
       await client.post('/admin/course-assignments').set('Authorization', reviewToken).send(assignment).expect(403);
       await client.post('/admin/course-assignments').set('Authorization', admin).send(assignment).expect(201);
+      await client.delete(`/enrollments/${assignedCourse.id}`).set('Authorization', learner).expect(409);
+      await db.courseAssignmentRule.create({ data: {
+        courseId: publicCourse.id, policy: 'AUTO_ENROLL', targetType: 'GROUP', orgUnitIds: [root.id],
+      } });
+      await db.courseAssignmentRule.deleteMany({ where: { programId: openProgram.id } });
+      await client.delete(`/enrollments/${publicCourse.id}`).set('Authorization', learner).expect(409);
       const afterAssignment = await enrollments();
       expect(afterAssignment.find(({ courseId }) => courseId === assignedCourse.id)).toBeDefined();
       expect(afterAssignment.find(({ courseId }) => courseId === publicCourse.id)).toMatchObject({ id: publicEnrollment.id, progress: 75 });
     } finally {
       await db.enrollmentRequest.deleteMany({ where: { OR: [{ courseId: { in: courseIds } }, { programId: { in: programIds } }] } });
-      await db.courseAssignmentRule.deleteMany({ where: { programId: { in: programIds } } });
+      await db.courseAssignmentRule.deleteMany({ where: { OR: [{ courseId: { in: courseIds } }, { programId: { in: programIds } }] } });
       await db.learningProgram.deleteMany({ where: { id: { in: programIds } } });
       await db.course.deleteMany({ where: { id: { in: courseIds } } });
+      await db.user.updateMany({ where: { id: { in: [studentId, instructorId] } }, data: { orgUnitId: null } });
+      await db.orgUnit.deleteMany({ where: { code: 'FL03-A1' } });
+      await db.orgUnit.deleteMany({ where: { code: { in: ['FL03-A', 'FL03-B'] } } });
       await db.user.delete({ where: { id: reviewer.id } });
       await db.user.delete({ where: { id: freshLearner.id } });
       await db.role.delete({ where: { id: reviewRole.id } });
@@ -321,7 +437,7 @@ describe('admin course management (e2e)', () => {
       data: { title: 'Approval needed', description: '', price: 0, authorId: instructorId, status: 'PUBLISHED', isPublic: true, enrollmentMode: 'APPROVAL_REQUIRED' },
     });
     const program = await db.learningProgram.create({
-      data: { title: 'Approval program', status: 'PUBLISHED', enrollmentMode: 'APPROVAL_REQUIRED' },
+      data: { title: 'Approval program', courses: { create: { courseId: course.id } }, status: 'PUBLISHED', enrollmentMode: 'APPROVAL_REQUIRED' },
     });
     const client = request(app.getHttpServer());
     const auth = `Bearer ${studentToken}`;

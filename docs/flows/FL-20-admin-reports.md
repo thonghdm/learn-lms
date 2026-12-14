@@ -61,3 +61,7 @@ Audit Log hủy yêu cầu cũ khi bộ lọc đổi và giữ các hàng trong 
 Chuyển `/admin` (Tổng quan), `/admin/audit-logs`, `/admin/email-logs` và `/admin/announcements` sang Brand v2 (`data-brand="v2"`), bỏ `admin-console-theme`, chuẩn hóa `TrainingKpiCards`, `OrgAndActivitySection`, `ResourceTelemetryCards` và bộ lọc thông báo.
 
 - [ ] Kiểm tra Light/Dark, biểu đồ tổng quan và nhật ký trên trình duyệt (chưa kiểm chứng).
+
+### Đối chiếu đăng ký và duyệt
+
+Số yêu cầu chờ duyệt trên tổng quan được tính riêng theo phạm vi view sau khi đọc cache chung. Không có phạm vi thì trả 0. Thử hai người dùng khác phạm vi trên cùng khoảng thời gian. Xem [FL-03](FL-03-enrollment.md).

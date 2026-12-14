@@ -16,7 +16,8 @@ import {
   loadPublishedProgramForRegistration,
 } from '../../enrollments/program-registration';
 import { PrismaService } from '../../prisma/prisma.service';
-import { hasPermission, RbacService } from '../../rbac/rbac.service';
+import { reviewScope } from './review-scope';
+import { RbacService } from '../../rbac/rbac.service';
 import { pagination, userSummary } from '../courses/course-builder.helpers';
 import { RequestsQueryDto, ReviewRequestDto } from './assignment.dto';
 import { EnrollmentTargetsService } from './enrollment-targets.service';
@@ -33,21 +34,10 @@ export class EnrollmentRequestsService {
     private readonly rbac: RbacService,
     private readonly targets: EnrollmentTargetsService,
   ) {}
-  async list(query: RequestsQueryDto) {
+  async list(actorId: string, query: RequestsQueryDto) {
     const { page = 1, pageSize = 10, search, status } = query;
     const where: Prisma.EnrollmentRequestWhereInput = {
-      OR: [
-        { programId: null, course: { organizationId: 'default-academic' } },
-        {
-          courseId: null,
-          program: {
-            courses: {
-              none: { course: { organizationId: { not: 'default-academic' } } },
-            },
-          },
-        },
-        { courseId: null, programId: null, status: { not: 'PENDING' } },
-      ],
+      ...(await reviewScope(this.db, actorId, 'view')),
       ...(status && status !== 'ALL' ? { status } : {}),
       ...(search
         ? {
@@ -92,10 +82,10 @@ export class EnrollmentRequestsService {
   }
   review(actorId: string, id: string, approve: boolean, dto: ReviewRequestDto) {
     return this.rbac.mutate(async (db) => {
-      const actor = await this.rbac.user(actorId, db);
-      if (!hasPermission(actor, 'course_assignment', 'update'))
-        throw new ForbiddenException('Permission denied');
-      const request = await db.enrollmentRequest.findUnique({ where: { id } });
+      const scope = await reviewScope(db, actorId, 'update');
+      const request = await db.enrollmentRequest.findFirst({
+        where: { id, ...scope },
+      });
       if (!request) throw new NotFoundException('Enrollment request not found');
       if (request.status !== 'PENDING')
         throw new ConflictException('Request already reviewed');
@@ -131,10 +121,7 @@ export class EnrollmentRequestsService {
                 db,
                 [{ id: request.userId }],
                 courseIds,
-                {
-                  ...schedule,
-                  preserveEnrollmentStatus: true,
-                },
+                schedule ?? undefined,
               );
             },
           );

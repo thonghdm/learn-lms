@@ -134,3 +134,7 @@ Trong bảng lọc, nhãn tình trạng đăng ký, sắp xếp và chế độ 
 ### Chân thẻ dạng lưới
 
 Kiểm tra nhãn Xem khóa học nằm bên phải trạng thái ghi danh. Trước đây chân thẻ thư viện và tổ chức có thêm icon đầu và thiếu gạch chân so với danh mục. Kiểm tra [CardFooterAction](../FE_CHECKLIST.md) canh phải, chỉ có mũi tên cuối, gạch chân khi hover và bỏ gạch chân khi rời chuột. Khi giảm chuyển động, mũi tên đứng yên.
+
+### Đối chiếu đăng ký và duyệt
+
+Khóa nội bộ PUBLISHED vẫn ẩn khỏi danh mục công khai. Người có ACTIVE và membership hợp lệ được mở chi tiết dù không còn liên kết phân công. Bộ đếm học viên chỉ tính ACTIVE. Xem [FL-03](FL-03-enrollment.md).

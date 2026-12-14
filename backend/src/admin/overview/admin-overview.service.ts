@@ -1,3 +1,5 @@
+import { ForbiddenException } from '@nestjs/common';
+import { reviewScope } from '../assignments/review-scope';
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
@@ -101,7 +103,33 @@ export class AdminOverviewService {
 
   constructor(private readonly db: PrismaService) {}
 
-  async summary(days = 7, refresh = false): Promise<OverviewSummary> {
+  async summary(
+    actorId: string,
+    days = 7,
+    refresh = false,
+  ): Promise<OverviewSummary> {
+    const summary = await this.sharedSummary(days, refresh);
+    const scope = await reviewScope(this.db, actorId, 'view').catch(
+      (error: unknown) => {
+        if (error instanceof ForbiddenException) return null;
+        throw error;
+      },
+    );
+    const pendingEnrollments = scope
+      ? await this.db.enrollmentRequest.count({
+          where: { ...scope, status: 'PENDING' },
+        })
+      : 0;
+    return {
+      ...summary,
+      actionAlerts: { ...summary.actionAlerts, pendingEnrollments },
+    };
+  }
+
+  private async sharedSummary(
+    days = 7,
+    refresh = false,
+  ): Promise<OverviewSummary> {
     const now = new Date();
     const cached = this.cache.get(days);
     if (!refresh && cached && cached.expiresAt > now.getTime())
@@ -139,10 +167,7 @@ export class AdminOverviewService {
       this.db.mediaAsset.groupBy({
         by: ['category'],
         where: {
-          OR: [
-            { ownerCourseId: null },
-            { ownerCourseId: { in: courseIds } },
-          ],
+          OR: [{ ownerCourseId: null }, { ownerCourseId: { in: courseIds } }],
         },
         _sum: { sizeBytes: true },
       }),
@@ -197,7 +222,13 @@ export class AdminOverviewService {
         ORDER BY bucket`;
     };
     const auditAggregates = this.db.$queryRaw<
-      [{ failedLogins24h: number; distinctFailedIps24h: number; writeEvents7d: number }]
+      [
+        {
+          failedLogins24h: number;
+          distinctFailedIps24h: number;
+          writeEvents7d: number;
+        },
+      ]
     >`
       SELECT
         COUNT(*) FILTER (
@@ -241,20 +272,9 @@ export class AdminOverviewService {
       FROM "AuditLog" a
       WHERE a."createdAt" >= ${weekAgo}`;
     const enrollmentWhere: Prisma.EnrollmentWhereInput = {
+      status: 'ACTIVE',
       course: { organizationId: academic },
       user: academicUser,
-    };
-    const pendingRequestWhere: Prisma.EnrollmentRequestWhereInput = {
-      status: 'PENDING',
-      AND: [
-        { user: academicUser },
-        {
-          OR: [
-            { courseId: null },
-            { course: { organizationId: academic } },
-          ],
-        },
-      ],
     };
     const topUnitsQuery = this.db.$queryRaw<TopUnitRow[]>`
       SELECT ou.id,
@@ -269,7 +289,7 @@ export class AdminOverviewService {
       JOIN "User" u ON u."orgUnitId" = ou.id
       JOIN "Membership" m ON m."userId" = u.id
         AND m."organizationId" = ${academic}
-      LEFT JOIN "Enrollment" e ON e."userId" = u.id
+      LEFT JOIN "Enrollment" e ON e."userId" = u.id AND e."status" = 'ACTIVE'
         AND EXISTS (
           SELECT 1 FROM "Course" c
           WHERE c.id = e."courseId"
@@ -324,7 +344,6 @@ export class AdminOverviewService {
       completedEnrollmentCount,
       attemptGroups,
       pendingCertificates,
-      pendingEnrollments,
       topUnits,
     ] = await Promise.all([
       this.db.orgUnit.findMany({
@@ -412,7 +431,6 @@ export class AdminOverviewService {
           approvalStatus: 'PENDING',
         },
       }),
-      this.db.enrollmentRequest.count({ where: pendingRequestWhere }),
       topUnitsQuery,
     ]);
 
@@ -443,8 +461,7 @@ export class AdminOverviewService {
       attemptGroups.find((group) => group.passed)?.count ?? 0;
     const averageScore = totalAttempts
       ? attemptGroups.reduce(
-          (total, group) =>
-            total + (group.averageScore ?? 0) * group.count,
+          (total, group) => total + (group.averageScore ?? 0) * group.count,
           0,
         ) / totalAttempts
       : 0;
@@ -471,7 +488,9 @@ export class AdminOverviewService {
       return { date: key, points: trendByDate.get(key) ?? 0 };
     });
     const bytes = (category: string) =>
-      Number(media.find((row) => row.category === category)?._sum.sizeBytes ?? 0n);
+      Number(
+        media.find((row) => row.category === category)?._sum.sizeBytes ?? 0n,
+      );
     const totalBytes = media.reduce(
       (total, row) => total + Number(row._sum.sizeBytes ?? 0n),
       0,
@@ -483,7 +502,10 @@ export class AdminOverviewService {
         totalRoles: roles.length,
       },
       aiTokens: {
-        usedPoints: featureTotals.reduce((total, item) => total + item.points, 0),
+        usedPoints: featureTotals.reduce(
+          (total, item) => total + item.points,
+          0,
+        ),
         quotaPoints: 10000,
         breakdownByFeature: featureTotals,
         trend7d,
@@ -548,7 +570,7 @@ export class AdminOverviewService {
       },
       actionAlerts: {
         pendingCertificates,
-        pendingEnrollments,
+        pendingEnrollments: 0,
         failedLogins24h,
       },
     };
@@ -568,12 +590,15 @@ export class AdminOverviewService {
       Date.UTC(end.getUTCFullYear(), end.getUTCMonth(), end.getUTCDate()),
     );
     if (period === 'week')
-      current.setUTCDate(current.getUTCDate() - ((current.getUTCDay() + 6) % 7));
+      current.setUTCDate(
+        current.getUTCDate() - ((current.getUTCDay() + 6) % 7),
+      );
     if (period === 'month') current.setUTCDate(1);
     const byDate = new Map(rows.map((row) => [dateKey(row.bucket), row.count]));
     return Array.from({ length: count }, (_, index) => {
       const bucket = new Date(current);
-      if (period === 'day') bucket.setUTCDate(bucket.getUTCDate() - count + 1 + index);
+      if (period === 'day')
+        bucket.setUTCDate(bucket.getUTCDate() - count + 1 + index);
       else if (period === 'week')
         bucket.setUTCDate(bucket.getUTCDate() - (count - 1 - index) * 7);
       else bucket.setUTCMonth(bucket.getUTCMonth() - count + 1 + index);

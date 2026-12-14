@@ -70,13 +70,19 @@ Từ chi tiết khóa khi đã đăng nhập, trạng thái đăng ký phải t�
 
 ## Kiểm toán FL-03 ngày 14/12/2026
 
-[Xem bằng chứng và quyết định còn mở](../FL-03-AUDIT-AND-IMPLEMENTATION-PLAN.md).
+[Xem bằng chứng và quyết định đã triển khai](../FL-03-AUDIT-AND-IMPLEMENTATION-PLAN.md).
 
 - Trước sửa, thiếu membership vẫn có thể ghi danh qua chương trình và khóa ẩn sau khi gửi vẫn được duyệt. Khi ghi danh hoặc duyệt, hệ thống kiểm tra tài khoản và membership học thuật hiện hành. Khóa phải thuộc default-academic, PUBLISHED và isPublic. Khóa chỉ phân công có thể hiện công khai nhưng không cho tự ghi danh.
-- Trước sửa, hồ sơ liệt kê cả CANCELLED và cho ghi tiến độ. Nay chỉ ACTIVE được tính trong hồ sơ và ghi tiến độ. DELETE của chính chủ trên ACTIVE vẫn xóa hàng theo hợp đồng cũ. Hủy lần hai trả 404. Chưa có thao tác rút PENDING. Đăng ký lại khi còn hàng CANCELLED vẫn trả 409. Giao diện đọc lại trạng thái sau lỗi thay vì suy ra quyền từ 409.
-- Người duyệt cần course_assignment:update. Sau khi lấy khóa giao dịch hệ thống đọc lại quyền. Phạm vi OrgUnit riêng cho reviewer chưa có quyết định. Không coi quyền quản lý đơn vị là quyền duyệt.
+- DELETE của chính chủ chuyển ACTIVE sang CANCELLED trong giao dịch. Lần hai trả 404. Khóa đã hoàn thành, có chứng chỉ được duyệt hoặc có quy tắc AUTO_ENROLL áp dụng trả 409. Kiểm tra cả giao trực tiếp, thông qua chương trình, vai trò và cây đơn vị. Không xóa tiến độ, lượt thi, chứng chỉ hoặc quyền độc lập. Không rút PENDING.
+- Khi đăng ký lại, PUBLIC tái kích hoạt cùng ID. APPROVAL_REQUIRED tạo hoặc dùng lại yêu cầu PENDING cấp khóa, chỉ kích hoạt sau duyệt. ASSIGNED_ONLY cần phân công. Đăng ký qua chương trình cũng theo chính sách từng khóa. Không có khóa hợp lệ thì đăng ký và duyệt trả 409.
+- Khóa nội bộ đã xuất bản cho phép người có membership học thuật hợp lệ và ACTIVE học tiếp dù mất liên kết phân công. Khóa vẫn ẩn với người khác. Không cấp quyền tự đăng ký khóa ẩn.
+- Role.isSystemAdmin cấp phạm vi toàn cục trong workspace học thuật. Người khác cần quyền console, course_assignment:view để xem hoặc update để xử lý và cây đơn vị đang quản lý. Không có phạm vi trả 403, ID ngoài phạm vi trả 404. Dùng User.orgUnitId hiện tại. Dashboard đếm riêng từng người sau khi đọc cache chung.
 
 ### Hồi quy bổ sung
+
+- [x] Kiểm tra danh sách, tổng, dashboard, duyệt và từ chối với đơn vị con và đơn vị khác. Chuyển đơn vị giữa phiên rồi thử lại.
+- [x] Kiểm tra hủy lặp, giữ ID và tiến độ sau đăng ký lại, chuyển mode, phân công bắt buộc, chứng chỉ và chương trình rỗng.
+- [x] Khóa ẩn cho phép học với ACTIVE và membership hợp lệ. Khách và membership ngừng hoạt động không được đọc.
 
 - [x] Bốn cặp duyệt và từ chối đồng thời chỉ một bên thắng. Lỗi cấp quyền sau ghi trạng thái khôi phục PENDING.
 - [x] PENDING, REJECTED và sau hủy không tự mở bài học. VideoProgress còn sau hủy. Thay đổi quyền reviewer trong cùng phiên có hiệu lực.

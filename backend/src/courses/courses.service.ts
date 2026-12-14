@@ -68,7 +68,7 @@ export class CoursesService {
           },
         },
         _count: {
-          select: { lessons: true, enrollments: true },
+          select: { lessons: true, enrollments: { where: { status: 'ACTIVE' } } },
         },
         courseTags: {
           select: {
@@ -146,7 +146,7 @@ export class CoursesService {
           },
         },
         _count: {
-          select: { enrollments: true },
+          select: { enrollments: { where: { status: 'ACTIVE' } } },
         },
         courseTags: {
           select: {
@@ -165,7 +165,7 @@ export class CoursesService {
       !course ||
       course.organizationId !== 'default-academic' ||
       (!isAdmin &&
-        (course.status !== CourseStatus.PUBLISHED || !course.isPublic))
+        course.status !== CourseStatus.PUBLISHED)
     ) {
       throw new NotFoundException('Course not found');
     }
@@ -188,6 +188,8 @@ export class CoursesService {
         );
       }
     }
+
+    if (!course.isPublic && !hasLearningAccess) throw new NotFoundException('Course not found');
 
     const mediaIds = Array.from(
       new Set(

@@ -104,6 +104,7 @@ export class AdminService {
     const pendingRequests = course._count?.enrollmentRequests ?? 0;
     return {
       ...course,
+      _count: course._count && { ...course._count, enrollmentRequests: undefined },
       tags: course.courseTags.map((link) => link.tag),
       instructor: course.author,
       isPublished: course.status === CourseStatus.PUBLISHED,
