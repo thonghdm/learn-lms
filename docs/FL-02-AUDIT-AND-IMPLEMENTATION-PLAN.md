@@ -4,6 +4,7 @@
 - **Screens:** `S-01` (`/`), `S-09` (`/courses`), `S-10` (`/courses/[id]`)
 - **Baseline Commit:** `53a50fc` (`origin/main`, includes FL-01 PR #5)
 - **Branch:** `fix/fl-02-course-catalog`
+- **Status:** `COMPLETED` — `READY FOR MERGE`
 - **Merge Order:** `fix/fl-02-course-catalog` -> `main` (FL-01 is already merged in `origin/main`).
 - **Audit Scope:** Full-stack course catalog, home featured courses, and course detail lifecycle across Next.js App Router (`frontend/`), NextAuth / BFF, NestJS (`backend/`), Prisma ORM, and PostgreSQL.
 
@@ -22,15 +23,15 @@
 
 ## Findings
 
-### CAT-01 — `GET /courses` Exposes `ASSIGNED_ONLY` Courses and Unneeded Course Columns
+### CAT-01 — `GET /courses` Exposes Unneeded Course Columns
 - **Verification status:** CONFIRMED
-- **Severity:** High
+- **Severity:** Medium
 - **Source file and line:** `backend/src/courses/courses.service.ts:44-74`
-- **Root cause:** `CoursesService.findAll()` filters by `organizationId: 'default-academic'`, `isPublic: true`, `status: CourseStatus.PUBLISHED`, but does not exclude `enrollmentMode: 'ASSIGNED_ONLY'` and uses `include` instead of explicit `select`, returning internal columns (such as `quizJson`, `homeworkPrompt`, `homeworkGraderIds`) on the public home featured courses list.
-- **Reproduction evidence:** Create an `ASSIGNED_ONLY` published course with `isPublic: true` and call `GET /courses`; it appears in the response payload along with all scalar columns on `Course`.
+- **Root cause:** `CoursesService.findAll()` uses `include` instead of explicit `select`, returning internal columns (such as `quizJson`, `homeworkPrompt`, `homeworkGraderIds`) on the public home featured courses list. Per agreed business rules, `ASSIGNED_ONLY` courses with `isPublic = true` remain visible for discovery while self-enrollment is blocked (`403`).
+- **Reproduction evidence:** Call `GET /courses` -> response includes scalar columns like `quizJson` and `homeworkPrompt`.
 - **Impacted modules:** `backend/src/courses/courses.service.ts`, `frontend/components/home/featured-courses.tsx`.
-- **Proposed fix:** Exclude `CourseEnrollmentMode.ASSIGNED_ONLY` in `findAll()` and replace `include` with explicit `select` returning only public summary fields (`id`, `code`, `title`, `description`, `imageUrl`, `price`, `enrollmentMode`, `deliveryMode`, `certificationEnabled`, `status`, `isPublic`, `author`, `_count`, `courseTags`).
-- **Regression tests:** `backend/test/catalog-fl02.e2e-spec.ts` verifying `GET /courses` excludes `ASSIGNED_ONLY`, `DRAFT`, `ARCHIVED`, and private-org courses, and omits `quizJson`/`homeworkPrompt`.
+- **Proposed fix:** Replace `include` with explicit `select` returning only public summary fields (`id`, `code`, `title`, `description`, `imageUrl`, `price`, `enrollmentMode`, `deliveryMode`, `certificationEnabled`, `status`, `isPublic`, `author`, `_count`, `courseTags`), while keeping `isPublic = true` `ASSIGNED_ONLY` courses visible and non-self-enrollable.
+- **Regression tests:** `backend/test/catalog-fl02.e2e-spec.ts` verifying `GET /courses` keeps `isPublic = true` `ASSIGNED_ONLY` visible, excludes `DRAFT`, `ARCHIVED`, and private-org courses, omits `quizJson`/`homeworkPrompt`, and returns `403` on `POST /enrollments` for `ASSIGNED_ONLY`.
 
 ### CAT-02 — `GET /courses/:id` Returns HTTP 200 Empty Body on Missing/Restricted Courses and Leaks `assessmentLinks` / `homeworkAssignments` / `homeworkPrompt`
 - **Verification status:** CONFIRMED
@@ -170,7 +171,7 @@
 
 - **B-008** (`frontend/app/courses/[id]/page.tsx`): Confirmed 404 / empty body calls `notFound()` while 5xx/timeout throws to `error.tsx`.
 - **B-013** (`backend/src/learner/catalog-page.ts`, `backend/src/learner/learner-catalog.service.ts`): Confirmed PostgreSQL filtering/pagination/counts; further optimized by `CAT-09`.
-- **B-019** (`frontend/lib/site-settings-context.tsx`): Course title prefix is preserved on `/courses/[id]`. During full-page reload in Playwright, `MainNav` header updated to dynamic `siteName` (`"Acme Academy"`), while `document.title` retained the default template suffix (`"Let's Learn LMS"`) unless navigated client-side.
+- **B-019** (`frontend/lib/site-settings-context.tsx`): Fixed streaming `<title>` synchronization by observing `document.body` `<title>` insertions and tracking `usePathname()` so `document.title` updates to `"<Course Title> · <Dynamic Site Name>"` on both initial load and client navigation while preserving the course title.
 - **B-020** (`frontend/lib/api-client.ts`): Confirmed removed (no references in `frontend/`).
 
 ---

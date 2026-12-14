@@ -146,7 +146,7 @@ PASS Playwright đọc HTML lang và mở form ở vi và zh-TW từ giao diện
 
 Metadata mặc định dùng tên hệ thống. Provider cập nhật phần tên thương hiệu của title khi khớp template và giữ phần tên khóa. `frontend/app/layout.tsx:28`, `frontend/lib/site-settings-context.tsx:75`.
 
-PASS Playwright với hai khóa và thương hiệu thay đổi. Cả hai title mang tên từng khóa. Đợt kiểm toán FL-02 xác nhận tiêu đề trang khóa giữ tên khóa trên SSR và header cập nhật thương hiệu động từ `site-settings/public`.
+PASS Playwright với hai khóa và thương hiệu thay đổi. Cả hai title mang tên từng khóa. Đợt kiểm toán FL-02 đã sửa đồng bộ `<title>` streaming trong `SiteSettingsProvider` (theo dõi thêm `document.body` và `usePathname()`) để `document.title` luôn giữ tên khóa kèm tên thương hiệu động từ `site-settings/public`.
 
 ### B-020
 

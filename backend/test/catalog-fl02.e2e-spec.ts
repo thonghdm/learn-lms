@@ -307,12 +307,12 @@ describe('FL-02 Course Catalog & Course Details (PostgreSQL)', () => {
     await isolated?.cleanup();
   });
 
-  it('excludes ASSIGNED_ONLY, DRAFT, ARCHIVED, private-org courses and internal columns from GET /courses', async () => {
+  it('keeps isPublic ASSIGNED_ONLY visible on GET /courses, excludes DRAFT/ARCHIVED/private-org and internal columns, and blocks self-enroll', async () => {
     const res = await http().get('/courses').expect(200);
     const ids = res.body.map((c: { id: string }) => c.id);
     expect(ids).toContain(publicCourseId);
     expect(ids).toContain(unicodeCourseId);
-    expect(ids).not.toContain(assignedCourseId);
+    expect(ids).toContain(assignedCourseId);
     expect(ids).not.toContain(draftCourseId);
     expect(ids).not.toContain(archivedCourseId);
     expect(ids).not.toContain(privateCourseId);
@@ -321,6 +321,12 @@ describe('FL-02 Course Catalog & Course Details (PostgreSQL)', () => {
     expect(pub).toBeDefined();
     expect('quizJson' in pub).toBe(false);
     expect('homeworkPrompt' in pub).toBe(false);
+
+    await http()
+      .post('/enrollments')
+      .set('Authorization', `Bearer ${studentToken}`)
+      .send({ courseId: assignedCourseId })
+      .expect(403);
   });
 
   it('returns 404 for missing, DRAFT, ARCHIVED, and private-org courses on GET /courses/:id', async () => {

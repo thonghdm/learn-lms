@@ -1,5 +1,5 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
-import { CourseEnrollmentMode, CourseStatus } from '@prisma/client';
+import { CourseStatus } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { createLegacyDefaultHomeworkAssignment } from '../homework/homework-default';
 import { getCourseLessonLockChecker } from '../progress/course-gate.util';
@@ -48,7 +48,6 @@ export class CoursesService {
         organizationId: 'default-academic',
         isPublic: true,
         status: CourseStatus.PUBLISHED,
-        enrollmentMode: { not: CourseEnrollmentMode.ASSIGNED_ONLY },
       },
       select: {
         id: true,
