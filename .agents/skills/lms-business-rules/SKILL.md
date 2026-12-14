@@ -3,6 +3,8 @@ name: lms-business-rules
 description: Dùng khi sửa hoặc rà soát đăng ký và phân công chương trình, logic khóa chương, hoàn thành khóa, cấp chứng chỉ, bài tập, bài kiểm tra, cấp thêm lượt thi, báo cáo Trung tâm nhóm hoặc điểm danh. Chứa các quyết định nghiệp vụ đã chốt; code làm khác là bug.
 ---
 # Quyết định đã chốt
+- FL-04 tính tiến độ lộ trình bằng số khóa bắt buộc đã xong cộng số khóa tự chọn đã xong trong hạn mức. Nếu chỉ có khóa tự chọn và chỉ tiêu 0, cần hoàn thành ít nhất một khóa. Lộ trình rỗng luôn 0% và chưa hoàn thành.
+- My Courses gồm cả lộ trình đã xuất bản có bằng chứng chờ duyệt hoặc phân công áp dụng cho học viên. Chỉ enrollment ACTIVE được tính vào tiến độ. Khách xem được chi tiết lộ trình PUBLISHED kể cả ASSIGNED_ONLY, vẫn ẩn khóa nội bộ. Giao gói AUTO_ENROLL có thể ghi danh trước khóa DRAFT, chỉ cho học khi PUBLISHED.
 - FL-03 dùng cờ Role.isSystemAdmin cho phạm vi toàn cục. Người duyệt theo đơn vị cần quyền course_assignment tương ứng và cây OrgUnit đang quản lý. Lọc cùng phạm vi khi liệt kê, đếm, duyệt và từ chối. Không suy quyền từ tên vai trò.
 - Chỉ hủy mềm ACTIVE sang CANCELLED khi khóa chưa hoàn thành và không có phân công AUTO_ENROLL bắt buộc áp dụng. Giữ tiến độ, lượt thi, chứng chỉ và các quyền độc lập. Đăng ký lại dùng chính sách hiện hành và tái kích hoạt cùng hàng. Chưa hỗ trợ rút PENDING.
 - Khóa nội bộ PUBLISHED cho phép học khi có ACTIVE và membership học thuật hợp lệ, kể cả khi không còn liên kết phân công. Không mở tự đăng ký khóa ẩn. Từ chối đăng ký và duyệt chương trình không có khóa hợp lệ, không coi 0/0 là đã ghi danh hay hoàn thành.

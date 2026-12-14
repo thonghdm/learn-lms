@@ -176,7 +176,7 @@ function ProgramSession({
               ) : null}
 
               <div className='flex flex-wrap items-center gap-3 pt-1'>
-                {sessionStatus !== 'authenticated' ? (
+                {!program.courseCount ? null : sessionStatus !== 'authenticated' ? (
                   program.enrollmentMode === 'ASSIGNED_ONLY' ? (
                     <p className='inline-flex items-center gap-1.5 text-sm text-muted-foreground'>
                       <Lock aria-hidden='true' className='size-4' />
@@ -187,7 +187,7 @@ function ProgramSession({
                       <Link href='/auth/signin'>{c.signInToEnroll}</Link>
                     </Button>
                   )
-                ) : program.enrolled || (program.requestStatus === 'APPROVED' && !canApplyCourseRegistration) ? null : program.enrollmentMode === 'ASSIGNED_ONLY' ? (
+                ) : program.enrolled || ((program.requestStatus === 'APPROVED' || program.enrollmentMode === 'PUBLIC') && !canApplyCourseRegistration) ? null : program.enrollmentMode === 'ASSIGNED_ONLY' ? (
                   <p className='inline-flex items-center gap-1.5 text-sm text-muted-foreground'>
                     <Lock aria-hidden='true' className='size-4' />
                     {c.assignedOnlyNotice}
@@ -231,6 +231,7 @@ function ProgramSession({
           </div>
           <Card className='overflow-hidden rounded-xl'>
             <CardContent className='divide-y p-0'>
+              {!program.courseCount && <p className='p-4 text-sm text-muted-foreground'>{c.noVisibleCourses}</p>}
               {program.courses.map((course, idx) => {
                 const completed = course.status === 'COMPLETED';
                 const locked = course.locked;
@@ -284,7 +285,7 @@ function ProgramSession({
                           {course.isRequired ? c.requiredCourse : c.electiveCourse}
                         </Badge>
                         {!course.enrolled && course.enrollmentMode === 'APPROVAL_REQUIRED' ? (
-                          <Badge variant='warning'>{c.approvalRequiredBadge}</Badge>
+                          <Badge variant='warning'>{course.pendingApproval ? c.pendingApprovalBadge : c.approvalRequiredBadge}</Badge>
                         ) : !course.enrolled && course.enrollmentMode === 'ASSIGNED_ONLY' ? (
                           <Badge variant='outline'>{c.assignedOnlyBadge}</Badge>
                         ) : null}

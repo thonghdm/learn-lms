@@ -13,6 +13,10 @@ import {
   ProgramsQueryDto,
   UpdateProgramDto,
 } from './program.dto';
+const academicProgram = {
+  courses: { every: { course: { organizationId: academic } } },
+} satisfies Prisma.LearningProgramWhereInput;
+
 const include = {
   courses: {
     orderBy: [{ order: 'asc' as const }, { courseId: 'asc' as const }],
@@ -65,6 +69,7 @@ export class ProgramsService {
         }
       : {};
     const where: Prisma.LearningProgramWhereInput = {
+      ...academicProgram,
       ...searchWhere,
       ...(status && status !== 'ALL' ? { status } : {}),
     };
@@ -84,7 +89,7 @@ export class ProgramsService {
       this.db.learningProgram.count({ where }),
       this.db.learningProgram.groupBy({
         by: ['status'],
-        where: searchWhere,
+        where: { ...academicProgram, ...searchWhere },
         _count: { _all: true },
       }),
     ]);
@@ -140,7 +145,7 @@ export class ProgramsService {
     return this.rbac.mutate(async (db) => {
       if (
         !(await db.learningProgram.findUnique({
-          where: { id },
+          where: { id, ...academicProgram },
           select: { id: true },
         }))
       )
@@ -156,6 +161,7 @@ export class ProgramsService {
       if (new Set(orderedIds).size !== orderedIds.length)
         throw new BadRequestException('Duplicate program IDs');
       const programs = await db.learningProgram.findMany({
+        where: academicProgram,
         select: { id: true },
       });
       const currentIds = new Set(programs.map(({ id }) => id));
@@ -178,7 +184,7 @@ export class ProgramsService {
   duplicate(id: string) {
     return this.rbac.mutate(async (db) => {
       const source = await db.learningProgram.findUnique({
-        where: { id },
+        where: { id, ...academicProgram },
         include: {
           courses: {
             orderBy: [{ order: 'asc' }, { courseId: 'asc' }],
@@ -214,7 +220,7 @@ export class ProgramsService {
   }
   async get(id: string) {
     const program = await this.db.learningProgram.findUnique({
-      where: { id },
+      where: { id, ...academicProgram },
       include,
     });
     if (!program) throw new NotFoundException('Program not found');
@@ -222,7 +228,7 @@ export class ProgramsService {
   }
   save(dto: CreateProgramDto | UpdateProgramDto, id?: string) {
     return this.rbac.mutate(async (db) => {
-      if (id && !(await db.learningProgram.findUnique({ where: { id } })))
+      if (id && !(await db.learningProgram.findUnique({ where: { id, ...academicProgram } })))
         throw new NotFoundException('Program not found');
       const { courses, ...fields } = dto;
       if (
@@ -294,7 +300,7 @@ export class ProgramsService {
   remove(id: string) {
     return this.rbac.mutate(async (db) => {
       const program = await db.learningProgram.findUnique({
-        where: { id },
+        where: { id, ...academicProgram },
         include: {
           _count: {
             select: {

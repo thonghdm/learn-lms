@@ -249,3 +249,11 @@ Xem chi tiết toàn bộ 24 phát hiện và kết quả kiểm chứng trong [
 ### Kiểm lại FL-03 ngày 14/12/2026
 
 B-005 và B-011 đã qua kiểm thử PostgreSQL riêng. [Báo cáo FL-03](FL-03-AUDIT-AND-IMPLEMENTATION-PLAN.md) ghi E01–E05 đã sửa ở 17fb662. E10–E12 đã được phê duyệt và triển khai. Trước sửa người ngoài phạm vi có thể duyệt, hủy làm mất enrollment và chương trình rỗng trả thành công. Đã kiểm chứng phạm vi, hủy mềm, tái kích hoạt, từ chối 0/0 và E02 cho phép học nội bộ theo ACTIVE.
+
+## Kiểm toán FL-04 ngày 14/12/2026
+
+Xem [phát hiện và kiểm thử](FL-04-AUDIT-AND-IMPLEMENTATION-PLAN.md) và [luồng tái hiện](flows/FL-04-program.md).
+
+- P04-01, P04-02 · High. Liên kết cũ sang tổ chức riêng có thể lộ qua quản trị. Đổi người dùng có thể giữ danh sách của phiên trước. Đã giới hạn chương trình quản trị và tách dữ liệu theo phiên.
+- P04-03 đến P04-06 · Medium. Chi tiết từng trả ID bài cho khách, dùng lịch sử đã hủy, hoàn thành lộ trình toàn tự chọn ở 0%, bỏ sót trạng thái chờ và hiển thị sai hành động. Đã đồng bộ tiến độ, điều kiện chờ và nhãn.
+- P04-07 đến P04-09 · Low. Đã giới hạn truy vấn lộ trình, ổn định thứ tự, đồng bộ bộ lọc và khóa thao tác cùng hàng. Đối chiếu B-005, B-010 và B-011 trong báo cáo.

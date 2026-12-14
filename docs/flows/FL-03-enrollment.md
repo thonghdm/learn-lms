@@ -88,3 +88,7 @@ Từ chi tiết khóa khi đã đăng nhập, trạng thái đăng ký phải t�
 - [x] PENDING, REJECTED và sau hủy không tự mở bài học. VideoProgress còn sau hủy. Thay đổi quyền reviewer trong cùng phiên có hiệu lực.
 - [x] Đăng ký PUBLIC đồng thời chỉ một 201. Hồ sơ bỏ CANCELLED và không lộ organizationId.
 - [ ] Đổi tài khoản giữa lúc gửi, ngắt mạng sau commit và thử lại trên desktop cùng mobile. Kiểm tra ghi chú khi lỗi tạm thời.
+
+## Giao gói và hiển thị trong [FL-04](FL-04-program.md)
+
+Phân công AUTO_ENROLL có quyền được ghi danh trước cho khóa DRAFT. Học viên chỉ thấy và học khóa khi PUBLISHED và đủ quyền. Kiểm tra gói có ba khóa đã xuất bản và một bản nháp. Bốn hàng được giữ, chi tiết lộ trình chỉ trả ba khóa, GET khóa nháp trả 404. Chờ duyệt hoặc có quy tắc SELF_ENROLL chưa cấp quyền học.

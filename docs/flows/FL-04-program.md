@@ -96,3 +96,20 @@ Chọn lưới lộ trình trong /dashboard/courses và kiểm tra liên kết x
 - [x] Thiếu membership trả 403. Cấp membership và kiểm B-005, B-011.
 - [x] Chương trình rỗng trả 409, yêu cầu cũ vẫn PENDING. Học lại PUBLIC dùng cùng hàng, khóa cần duyệt vẫn phải chờ.
 - [ ] Thử mất phản hồi trên cả hai giao diện và kiểm tra không có POST lặp.
+
+## Kết quả kiểm toán FL-04
+
+[Báo cáo và bằng chứng](../FL-04-AUDIT-AND-IMPLEMENTATION-PLAN.md) · [Danh mục](FL-02-catalog.md) · [Ghi danh](FL-03-enrollment.md) · [Bài học](FL-06-lesson.md)
+
+1. Khách mở /programs/[id] của lộ trình PUBLISHED, kể cả loại chỉ phân công. Chỉ trả khóa công khai của default-academic hoặc khóa nội bộ đã cấp ACTIVE cho thành viên học thuật hợp lệ. Hàng khóa và hàng chưa ghi danh không trả nextLessonId. Khóa đã xong từ nơi khác vẫn được tính. Chỉ khóa bắt buộc chưa xong chặn hàng sau khi staged bật.
+2. Học viên mở /dashboard/courses. Khóa học đứng trước Lộ trình. Tab khóa chỉ dùng ACTIVE. Tab lộ trình gồm chương trình đã xuất bản có khóa ACTIVE, yêu cầu chương trình đang chờ, khóa cần duyệt hiển thị được có yêu cầu đang chờ, quy tắc giao gói khớp cá nhân/vai trò/cây đơn vị, hoặc chương trình đã duyệt còn khóa chỉ phân công. Trạng thái chờ thuộc nhóm chưa bắt đầu khi chưa có hoạt động. Không suy quyền học từ nhãn. SELF_ENROLL có thể chủ động đăng ký theo chính sách. AUTO_ENROLL mới tạo nghĩa vụ bắt buộc.
+3. Tính trên thành viên hiện hiển thị. Mục tiêu gồm toàn bộ khóa bắt buộc và hạn mức tự chọn tối đa bằng số khóa tự chọn. Nếu toàn tự chọn và cấu hình 0, mục tiêu là một. Tử số gồm khóa bắt buộc xong cộng số tự chọn xong giới hạn theo hạn mức. Làm tròn phần trăm, rỗng trả 0 và chưa hoàn thành. Trước sửa, toàn tự chọn có thể hoàn thành ngay ở 0%. Hủy mềm giữ lịch sử, chỉ tính lại tiến độ khi ACTIVE.
+4. Sửa thứ tự, thêm, bỏ hoặc lưu trữ làm thay đổi thành viên hoặc thứ tự ở lần đọc mới. Giữ ghi danh và chứng chỉ. Quản trị không thể đọc hay nhân bản lộ trình chứa liên kết workspace riêng. Bản sao hợp lệ ở DRAFT và không có lịch sử học.
+5. Khi mất phản hồi ghi, tải lại bằng GET, không gửi lại tự động. Lỗi truy vấn khác bộ lọc hiện nút thử lại. Chuyển tài khoản xóa ngay dữ liệu cũ. Thẻ chứng chỉ chỉ hiện trong My Courses khi hoàn thành, có chứng chỉ được duyệt và bật module.
+
+### Hồi quy bổ sung
+
+- [ ] Gửi đăng ký từ hai lộ trình chung khóa, kiểm tra cùng ID, hạn và tiến độ. Hủy mềm rồi đăng ký lại.
+- [ ] Đổi tài khoản khi yêu cầu cũ còn chạy, thử mất mạng lúc lọc và sau khi ghi. Kiểm tra thứ tự tab, bộ lọc, hành động thẻ và tràn ngang ở 390, 767, 768 và 1280px.
+- [ ] Kiểm tra chỉ tiêu 0 với danh sách rỗng và toàn tự chọn. Đối chiếu trạng thái chờ đúng người, quyền học độc lập khi hàng bị khóa và tiến độ sau khi gỡ khóa bắt buộc.
+- [ ] Kiểm tra quản trị với liên kết tổ chức riêng, nhân bản, ghim và thay đổi thứ tự. Đối chiếu kết quả tự động trong báo cáo.

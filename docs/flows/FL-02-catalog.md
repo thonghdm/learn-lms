@@ -138,3 +138,7 @@ Kiểm tra nhãn Xem khóa học nằm bên phải trạng thái ghi danh. Trư�
 ### Đối chiếu đăng ký và duyệt
 
 Khóa nội bộ PUBLISHED vẫn ẩn khỏi danh mục công khai. Người có ACTIVE và membership hợp lệ được mở chi tiết dù không còn liên kết phân công. Bộ đếm học viên chỉ tính ACTIVE. Xem [FL-03](FL-03-enrollment.md).
+
+## Ghi danh một phần trong [FL-04](FL-04-program.md)
+
+Khi có một khóa ACTIVE trong lộ trình nhiều khóa, bộ lọc danh mục vẫn tính đã tham gia. Trước sửa, nhãn đã ghi danh che yêu cầu đang chờ. Kiểm tra cả lưới và danh sách với một khóa ACTIVE và một khóa chưa học. Hiển thị PENDING hoặc REJECTED bằng nhãn bản địa hóa nếu có, còn lại hiển thị số khóa đã ghi danh trên tổng. Đổi tài khoản phải bỏ ngay dữ liệu cá nhân cũ.

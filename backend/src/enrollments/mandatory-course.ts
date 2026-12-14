@@ -15,11 +15,10 @@ export function ancestorIdsFor(
   return ids;
 }
 
-export async function isMandatoryCourse(
+export async function assignmentAudience(
   db: Prisma.TransactionClient,
   userId: string,
-  courseId: string,
-) {
+): Promise<Prisma.CourseAssignmentRuleWhereInput> {
   const user = await db.user.findUniqueOrThrow({
     where: { id: userId },
     select: { orgUnitId: true, userRoles: { select: { roleId: true } } },
@@ -31,27 +30,54 @@ export async function isMandatoryCourse(
     user.orgUnitId,
     new Map(units.map((unit) => [unit.id, unit])),
   );
-  const rule = await db.courseAssignmentRule.findFirst({
+  return {
+    OR: [
+      { userIds: { array_contains: [userId] } },
+      ...user.userRoles.map(({ roleId }) => ({
+        roleIds: { array_contains: [roleId] },
+      })),
+      ...ancestors.map((id) => ({
+        orgUnitIds: { array_contains: [id] },
+      })),
+    ],
+  };
+}
+
+export async function mandatoryCourseIds(
+  db: Prisma.TransactionClient,
+  userId: string,
+  courseIds: string[],
+  audience?: Prisma.CourseAssignmentRuleWhereInput,
+) {
+  if (!courseIds.length) return new Set<string>();
+  const courseId = { in: courseIds };
+  const rules = await db.courseAssignmentRule.findMany({
     where: {
       policy: 'AUTO_ENROLL',
       AND: [
         {
           OR: [{ courseId }, { program: { courses: { some: { courseId } } } }],
         },
-        {
-          OR: [
-            { userIds: { array_contains: [userId] } },
-            ...user.userRoles.map(({ roleId }) => ({
-              roleIds: { array_contains: [roleId] },
-            })),
-            ...ancestors.map((id) => ({
-              orgUnitIds: { array_contains: [id] },
-            })),
-          ],
-        },
+        audience ?? await assignmentAudience(db, userId),
       ],
     },
-    select: { id: true },
+    select: {
+      courseId: true,
+      program: { select: { courses: { where: { courseId }, select: { courseId: true } } } },
+    },
   });
-  return Boolean(rule);
+  const ids = new Set<string>();
+  for (const rule of rules) {
+    if (rule.courseId) ids.add(rule.courseId);
+    for (const course of rule.program?.courses ?? []) ids.add(course.courseId);
+  }
+  return ids;
+}
+
+export async function isMandatoryCourse(
+  db: Prisma.TransactionClient,
+  userId: string,
+  courseId: string,
+) {
+  return (await mandatoryCourseIds(db, userId, [courseId])).has(courseId);
 }

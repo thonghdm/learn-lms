@@ -30,7 +30,7 @@ export function useProgramRegistration(
         course.enrollmentMode === "ASSIGNED_ONLY"),
   );
   const canApplyCourseRegistration = program?.courses.some(
-    (course) => !course.enrolled && course.enrollmentMode !== "ASSIGNED_ONLY",
+    (course) => !course.enrolled && !course.pendingApproval && course.enrollmentMode !== "ASSIGNED_ONLY",
   );
 
   const { pending: enrolling, run: enroll } = useSafeMutation(async () => {
