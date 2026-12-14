@@ -209,40 +209,12 @@ function checkTheme(label, tokens) {
 }
 
 const rootTokens = extractBlocks(css, ":root");
-const darkBaseTokens = { ...rootTokens, ...extractBlocks(css, ".dark") };
-const v2LightTokens = {
-  ...rootTokens,
-  ...extractBlocks(css, 'body:has([data-brand="v2"])'),
-};
-const v2DarkTokens = {
-  ...darkBaseTokens,
-  ...extractBlocks(css, '.dark body:has([data-brand="v2"])'),
-};
+const darkTokens = { ...rootTokens, ...extractBlocks(css, ".dark") };
 
 const totalFailures =
-  checkTheme("Brand v2 Light", v2LightTokens) +
-  checkTheme("Brand v2 Dark", v2DarkTokens);
+  checkTheme("Brand v2 Light (:root)", rootTokens) +
+  checkTheme("Brand v2 Dark (.dark)", darkTokens);
 
-const darkDestructiveRatio = contrastRatio(
-  resolveVar("--destructive", darkBaseTokens),
-  resolveVar("--destructive-soft", darkBaseTokens),
-);
-const darkDestructiveFgRatio = contrastRatio(
-  resolveVar("--destructive-foreground", darkBaseTokens),
-  resolveVar("--destructive", darkBaseTokens),
-);
-console.log("\n=== Global .dark destructive check ===");
-console.log(
-  `[${darkDestructiveRatio >= 4.5 ? "PASS" : "FAIL"}] .dark destructive / destructive-soft   ${darkDestructiveRatio.toFixed(2)}:1 (min 4.5:1)`,
-);
-console.log(
-  `[${darkDestructiveFgRatio >= 4.5 ? "PASS" : "FAIL"}] .dark destructive-foreground / destructive ${darkDestructiveFgRatio.toFixed(2)}:1 (min 4.5:1)`,
-);
-
-if (
-  totalFailures > 0 ||
-  darkDestructiveRatio < 4.5 ||
-  darkDestructiveFgRatio < 4.5
-) {
+if (totalFailures > 0) {
   process.exit(1);
 }

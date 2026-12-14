@@ -630,12 +630,28 @@ Quét tĩnh 17 tệp của hai route và hai tệp dùng chung đã sửa, khôn
   - Chạy `verify-design-tokens.mjs`, `lint`, `tsc --noEmit`, `build`, đối chiếu ảnh và kiểm tra hành vi theo bảng phạm vi trên Learner, Team Center và Admin.
   - Cập nhật `DESIGN.md §2` (100% route hoàn tất) và `docs/PROJECT_OVERVIEW.md`.
 
+**Kiểm tra Phase 5 ngày 14/12/2026** trên Node `v24.24.0` (khớp `.nvmrc` `24`) và pnpm `10.28.2`, chạy từ thư mục gốc:
+
+| Lệnh / Cổng | Kết quả |
+| --- | --- |
+| Quét `frontend/` tìm `data-brand\|LearnerThemeScope\|admin-console-theme\|routeTheme` | ✅ 0 kết quả |
+| `node frontend/scripts/verify-design-tokens.mjs` | ✅ Đạt (48/48 cặp Light `:root` & Dark `.dark` đạt chuẩn WCAG) |
+| `pnpm --filter lets-learn-web-frontend lint` | ✅ 0 lỗi, 4 cảnh báo ngoài phạm vi |
+| `pnpm --dir frontend exec tsc --noEmit` | ✅ Đạt |
+| `pnpm --filter lets-learn-web-frontend build` | ✅ Đạt (Next.js 16.4.6, 46/46 static pages) |
+| `node frontend/scripts/verify-team-center-ui.mjs` | ✅ Đạt (Chromium, API mock: Light/Dark hover, keyboard Tab, lọc, phân trang, CSV, duyệt chứng chỉ) |
+| `node frontend/scripts/verify-team-attendance-ui.mjs` | ✅ Đạt (Chromium, API mock: QR, danh sách, chữ ký 390×844 ↔ 844×390, gửi) |
+| `pnpm --dir frontend exec playwright test tests/dashboard-layout.spec.ts tests/mobile-layout.spec.ts --reporter=line` (`LMS_TEST_WEB_URL=http://localhost:3135`) | ✅ Đạt (28/28 ca trên Chromium với API mock, gồm Light/Dark, `vi`/`en`/`zh-TW`, 320–1440px) |
+| Script kiểm chứng Phase 5 + Admin (`verify-phase5-browser.mjs` trên Chromium, API mock) | ✅ Đạt (27/27 route: `/courses`, `/dashboard`, `/non-existent-phase5-check` 404, `/team-center`, 23 route `/admin/*`; Light `#b02238`/`#e8ebf0` & Dark `#ea5f73`/`#111317`, 0 `[data-brand]` / `.admin-console-theme`, `VisualViewportSync`, không tràn ngang 360/1280px, portal menu, 0 `pageerror`) |
+| Backend build (`lets-learn`) | Không áp dụng (không đổi backend) |
+| Thiết bị cảm ứng thật & API/DB PostgreSQL thật | Chưa kiểm chứng |
+
 **Acceptance Criteria & Checklist Phase 5:**
-- [ ] Đạt [cổng kiểm tra tĩnh](#static-audit-gate), [đối chiếu trực diện với `/courses` & `/dashboard`](#reference-benchmark) và [FE Sync Checklist (`DESIGN.md §19`)](../../../DESIGN.md#19-fe-sync-checklist-bắt-buộc-chuẩn-đối-chiếu-từ-dashboard--courses) trên toàn bộ tệp thuộc phạm vi phase.
-- [ ] [Kiểm tra tương tác](#interaction-qa). So sánh trước và sau khi chuyển token toàn cục trên cả Learner, Tổ chức, Team Center và Admin. Chạy lại các test tương tác Phase 3 và 4 trước khi gỡ phạm vi theme cũ.
-- [ ] Chạy lại [ma trận hồi quy](#responsive-qa) trước và sau khi bỏ allowlist. So sánh màu và độ đậm nhãn trong trang, Dialog, Sheet và menu portal ở cả hai theme. Chỉ gỡ lớp chuyển tiếp khi không còn thay đổi ngoài phạm vi ở các phase trước.
-- Không còn tầng tương thích hay allowlist route nào; `:root` và `.dark` là nguồn token duy nhất toàn web.
-- **Rollback:** `git revert` 2 commit `T5.1`/`T5.2` khôi phục ngay cơ chế allowlist nếu phát hiện màn hình sót chưa kiểm.
+- [x] Hoàn tất mã nguồn T5.1–T5.3 (`:root`/`.dark` toàn cục, xóa `LearnerThemeScope.tsx`, `data-brand="v2"`, `.admin-console-theme`, `.eyebrow`, tách `VisualViewportSync.tsx`, cập nhật `viewport.themeColor` và script/test).
+- [x] Kiểm tra trình duyệt Chromium với API mock cho Learner, Tổ chức, Team Center, Điểm danh, 404 và 23 route Admin sau khi chuyển token toàn cục (`28/28` Playwright layout + `2/2` Team/Attendance scripts + `27/27` route check).
+- [ ] Kiểm tra trên thiết bị cảm ứng thật và API/DB PostgreSQL thật (chưa kiểm chứng).
+- [x] Không còn tầng tương thích hay allowlist route nào; `:root` và `.dark` là nguồn token duy nhất toàn web.
+- **Rollback:** `git revert` commit Phase 5 để khôi phục ngay cơ chế allowlist nếu phát hiện màn hình sót chưa kiểm.
 
 ## 11. Tiêu chí chấp nhận (Acceptance Criteria) và checklist nghiệm thu
 

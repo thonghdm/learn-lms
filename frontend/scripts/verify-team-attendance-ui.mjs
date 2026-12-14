@@ -453,7 +453,7 @@ async function run() {
     await expect(
       page.getByRole("button", { name: "Xác nhận điểm danh vào", exact: true }),
     ).toBeDisabled();
-    await expect(page.locator('[data-brand="v2"] canvas')).toBeVisible();
+    await expect(page.locator("canvas")).toBeVisible();
     await page.setViewportSize({ width: 390, height: 844 });
     const canvas = page.locator("canvas");
     await canvas.scrollIntoViewIfNeeded();

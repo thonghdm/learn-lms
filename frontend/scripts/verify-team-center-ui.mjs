@@ -274,7 +274,7 @@ async function run() {
     await expect(
       page.getByRole("link", { name: "Trung tâm nhóm", exact: true }).first(),
     ).toBeVisible();
-    const unitRow = page.locator('[data-brand="v2"] tbody tr').first();
+    const unitRow = page.locator("tbody tr").first();
     await expect(unitRow).toBeVisible();
     for (const dark of [true, false]) {
       await page.evaluate(on => document.documentElement.classList.toggle("dark", on), dark);

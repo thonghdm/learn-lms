@@ -83,126 +83,6 @@
 :root {
   color-scheme: light;
   --radius: 0.625rem;
-  --background: #f8fafc;
-  --foreground: #0f172a;
-  --card: #ffffff;
-  --card-foreground: #0f172a;
-  --popover: #ffffff;
-  --popover-foreground: #0f172a;
-  --primary: #1976d2;
-  --primary-foreground: #ffffff;
-  --secondary: #f1f5f9;
-  --secondary-foreground: #334155;
-  --muted: #f1f5f9;
-  --muted-foreground: #64748b;
-  --accent: #eff6ff;
-  --accent-foreground: #1565c0;
-  --destructive: #dc2626;
-  --destructive-foreground: #ffffff;
-  --success: #15803d;
-  --success-foreground: #ffffff;
-  --success-soft: #ecfdf5;
-  --warning: #b45309;
-  --warning-foreground: #ffffff;
-  --warning-soft: #fffbeb;
-  --info: #0369a1;
-  --info-foreground: #ffffff;
-  --info-soft: #f0f9ff;
-  --destructive-soft: #fef2f2;
-  --border: #e2e8f0;
-  --input: #cbd5e1;
-  --ring: #1976d2;
-  --chart-1: #1976d2;
-  --chart-2: #0284c7;
-  --chart-3: #d97706;
-  --chart-4: #4f46e5;
-  --chart-5: #dc2626;
-  --sidebar: #ffffff;
-  --sidebar-foreground: #0f172a;
-  --sidebar-primary: #1976d2;
-  --sidebar-primary-foreground: #ffffff;
-  --sidebar-accent: #eff6ff;
-  --sidebar-accent-foreground: #1565c0;
-  --sidebar-border: #e2e8f0;
-  --sidebar-ring: #1976d2;
-  --shadow-color: 222 47% 11%;
-}
-
-.dark {
-  color-scheme: dark;
-  --background: #0b1120;
-  --foreground: #f1f5f9;
-  --card: #111827;
-  --card-foreground: #f1f5f9;
-  --popover: #111827;
-  --popover-foreground: #f1f5f9;
-  --primary: #3b82f6;
-  --primary-foreground: #ffffff;
-  --secondary: #1e293b;
-  --secondary-foreground: #e2e8f0;
-  --muted: #1e293b;
-  --muted-foreground: #94a3b8;
-  --accent: #172554;
-  --accent-foreground: #93c5fd;
-  --destructive: #f0605d;
-  --destructive-foreground: #2a0707;
-  --success: #22c55e;
-  --success-foreground: #052e16;
-  --success-soft: #052e16;
-  --warning: #f59e0b;
-  --warning-foreground: #2b1900;
-  --warning-soft: #451a03;
-  --info: #38bdf8;
-  --info-foreground: #082f49;
-  --info-soft: #082f49;
-  --destructive-soft: #3c1517;
-  --border: #1e293b;
-  --input: #334155;
-  --ring: #3b82f6;
-  --chart-1: #3b82f6;
-  --chart-2: #38bdf8;
-  --chart-3: #f59e0b;
-  --chart-4: #818cf8;
-  --chart-5: #ef4444;
-  --sidebar: #111827;
-  --sidebar-foreground: #f1f5f9;
-  --sidebar-primary: #3b82f6;
-  --sidebar-primary-foreground: #ffffff;
-  --sidebar-accent: #172554;
-  --sidebar-accent-foreground: #93c5fd;
-  --sidebar-border: #1e293b;
-  --sidebar-ring: #3b82f6;
-  --shadow-color: 0 0% 0%;
-}
-
-:root,
-body,
-body.admin-console-theme {
-  --primary-hover: color-mix(in oklab, var(--primary) 90%, black);
-  --surface-hover: color-mix(in oklab, var(--card) 94%, var(--foreground));
-  --cover-placeholder: color-mix(in oklab, var(--accent) 32%, var(--card));
-  --cover-icon: var(--accent-foreground);
-  --cover-overlay: #000000;
-  --cover-foreground: #ffffff;
-  --shadow-card-hover: 0 6px 16px -8px hsl(var(--shadow-color) / 0.30);
-  --shadow-control-hover: 0 3px 7px -3px color-mix(in oklab, var(--primary) 30%, transparent);
-}
-
-.dark,
-.dark body,
-.dark body.admin-console-theme {
-  --primary-hover: color-mix(in oklab, var(--primary) 90%, white);
-  --surface-hover: color-mix(in oklab, var(--card) 94%, var(--foreground));
-  --cover-placeholder: color-mix(in oklab, var(--accent) 32%, var(--card));
-  --cover-icon: var(--accent-foreground);
-  --cover-overlay: #000000;
-  --cover-foreground: #ffffff;
-  --shadow-card-hover: 0 8px 18px -7px rgb(0 0 0 / 0.65);
-  --shadow-control-hover: 0 3px 7px -3px color-mix(in oklab, var(--primary) 30%, transparent);
-}
-
-body:has([data-brand="v2"]) {
-  --row-action: color-mix(in oklab, var(--card) 82%, var(--foreground));
   --background: #e8ebf0;
   --foreground: #1b2230;
   --card: #f1f3f6;
@@ -217,24 +97,38 @@ body:has([data-brand="v2"]) {
   --muted-foreground: #566174;
   --accent: #f8e1e5;
   --accent-foreground: #9a1b30;
+  --destructive: #c62828;
+  --destructive-foreground: #ffffff;
   --success: #15803d;
   --success-foreground: #ffffff;
   --success-soft: #ecfdf5;
   --warning: #b45309;
   --warning-foreground: #ffffff;
   --warning-soft: #fffbeb;
-  --destructive: #c62828;
-  --destructive-foreground: #ffffff;
-  --destructive-soft: #fef2f2;
   --info: #0369a1;
   --info-foreground: #ffffff;
   --info-soft: #f0f9ff;
+  --destructive-soft: #fef2f2;
   --border: #d0d6df;
   --input: #788497;
   --ring: var(--primary);
+  --chart-1: var(--primary);
+  --chart-2: var(--info);
+  --chart-3: var(--warning);
+  --chart-4: var(--accent-foreground);
+  --chart-5: var(--destructive);
+  --sidebar: var(--card);
+  --sidebar-foreground: var(--foreground);
+  --sidebar-primary: var(--primary);
+  --sidebar-primary-foreground: var(--primary-foreground);
+  --sidebar-accent: var(--accent);
+  --sidebar-accent-foreground: var(--accent-foreground);
+  --sidebar-border: var(--border);
+  --sidebar-ring: var(--ring);
   --shadow-color: 220 28% 15%;
   --primary-hover: color-mix(in oklab, var(--primary) 90%, black);
   --surface-hover: color-mix(in oklab, var(--card) 94%, var(--foreground));
+  --row-action: color-mix(in oklab, var(--card) 82%, var(--foreground));
   --cover-placeholder: color-mix(in oklab, var(--accent) 32%, var(--card));
   --cover-icon: var(--accent-foreground);
   --cover-overlay: #000000;
@@ -243,7 +137,8 @@ body:has([data-brand="v2"]) {
   --shadow-control-hover: 0 3px 7px -3px color-mix(in oklab, var(--primary) 30%, transparent);
 }
 
-.dark body:has([data-brand="v2"]) {
+.dark {
+  color-scheme: dark;
   --background: #111317;
   --foreground: #f2f3f5;
   --card: #1a1d23;
@@ -258,24 +153,38 @@ body:has([data-brand="v2"]) {
   --muted-foreground: #a1a7b3;
   --accent: #3a1c22;
   --accent-foreground: #ff9aa8;
+  --destructive: #f0605d;
+  --destructive-foreground: #2a0707;
   --success: #22c55e;
   --success-foreground: #052e16;
   --success-soft: #052e16;
   --warning: #f59e0b;
   --warning-foreground: #2b1900;
   --warning-soft: #451a03;
-  --destructive: #f0605d;
-  --destructive-foreground: #2a0707;
-  --destructive-soft: #3c1517;
   --info: #38bdf8;
   --info-foreground: #082f49;
   --info-soft: #082f49;
+  --destructive-soft: #3c1517;
   --border: #2b2f38;
   --input: #6b7280;
   --ring: var(--primary);
+  --chart-1: var(--primary);
+  --chart-2: var(--info);
+  --chart-3: var(--warning);
+  --chart-4: var(--accent-foreground);
+  --chart-5: var(--destructive);
+  --sidebar: var(--card);
+  --sidebar-foreground: var(--foreground);
+  --sidebar-primary: var(--primary);
+  --sidebar-primary-foreground: var(--primary-foreground);
+  --sidebar-accent: var(--accent);
+  --sidebar-accent-foreground: var(--accent-foreground);
+  --sidebar-border: var(--border);
+  --sidebar-ring: var(--ring);
   --shadow-color: 0 0% 0%;
   --primary-hover: color-mix(in oklab, var(--primary) 90%, white);
   --surface-hover: color-mix(in oklab, var(--card) 94%, var(--foreground));
+  --row-action: color-mix(in oklab, var(--card) 82%, var(--foreground));
   --cover-placeholder: color-mix(in oklab, var(--accent) 32%, var(--card));
   --cover-icon: var(--accent-foreground);
   --cover-overlay: #000000;
@@ -295,6 +204,7 @@ body:has([data-brand="v2"]) {
   }
   body {
     @apply min-h-screen bg-background font-sans text-foreground antialiased;
+    overflow-wrap: anywhere;
     font-feature-settings:
       "ss01" on,
       "cv01" on,
@@ -379,10 +289,6 @@ body:has([data-brand="v2"]) {
     @apply mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8;
   }
 
-  .eyebrow {
-    @apply text-xs font-semibold uppercase tracking-[0.14em] text-muted-foreground;
-  }
-
   .page-header {
     @apply flex flex-col gap-4 border-b pb-6 sm:flex-row sm:items-end sm:justify-between;
   }
@@ -445,9 +351,6 @@ body:has([data-brand="v2"]) {
 
     .interactive-row:hover {
       background-color: var(--surface-hover);
-    }
-
-    [data-brand="v2"] .interactive-row:hover {
       --row-button-secondary: var(--card);
       --row-button-hover: var(--row-action);
     }
@@ -460,65 +363,6 @@ body:has([data-brand="v2"]) {
       translate: 0 -2px;
     }
   }
-}
-
-/* Enterprise Admin Console Theme (Chapter 5 spec: Ocean Blue #1976D2 + Slate #F8FAFC) */
-.admin-console-theme {
-  --background: #f8fafc;
-  --foreground: #0f172a;
-  --card: #ffffff;
-  --card-foreground: #0f172a;
-  --popover: #ffffff;
-  --popover-foreground: #0f172a;
-  --primary: #1976d2;
-  --primary-foreground: #ffffff;
-  --secondary: #f1f5f9;
-  --secondary-foreground: #334155;
-  --muted: #f1f5f9;
-  --muted-foreground: #64748b;
-  --accent: #eff6ff;
-  --accent-foreground: #1565c0;
-  --border: #e2e8f0;
-  --input: #cbd5e1;
-  --ring: #1976d2;
-  --success: #15803d;
-  --success-soft: #ecfdf5;
-  --warning: #b45309;
-  --warning-soft: #fffbeb;
-  --info: #0369a1;
-  --info-soft: #f0f9ff;
-  --destructive: #dc2626;
-  --destructive-soft: #fef2f2;
-  --shadow-color: 222 47% 11%;
-}
-
-.dark .admin-console-theme {
-  --background: #0b1120;
-  --foreground: #f1f5f9;
-  --card: #111827;
-  --card-foreground: #f1f5f9;
-  --popover: #111827;
-  --popover-foreground: #f1f5f9;
-  --primary: #3b82f6;
-  --primary-foreground: #ffffff;
-  --secondary: #1e293b;
-  --secondary-foreground: #e2e8f0;
-  --muted: #1e293b;
-  --muted-foreground: #94a3b8;
-  --accent: #172554;
-  --accent-foreground: #93c5fd;
-  --border: #1e293b;
-  --input: #334155;
-  --ring: #3b82f6;
-  --success: #22c55e;
-  --success-soft: #052e16;
-  --warning: #f59e0b;
-  --warning-soft: #451a03;
-  --info: #38bdf8;
-  --info-soft: #082f49;
-  --destructive: #f0605d;
-  --destructive-foreground: #2a0707;
-  --destructive-soft: #3c1517;
 }
 
 /* Shared TipTap Rich Text Editor & SafeRichText typography (Light & Dark semantic tokens) */
@@ -631,13 +475,8 @@ body:has([data-brand="v2"]) {
 }
 
 @layer base {
-  body:has([data-brand="v2"]) {
-    overflow-wrap: anywhere;
-  }
-
   @media (pointer: coarse) {
-
-    body:has([data-brand="v2"]) :where(button, [role="button"], [role="menuitem"], [role="option"], input:not([type="hidden"]), select) {
+    :where(button, [role="button"], [role="menuitem"], [role="option"], input:not([type="hidden"]), select) {
       min-inline-size: 44px;
       min-block-size: 44px;
     }
@@ -650,7 +489,7 @@ body:has([data-brand="v2"]) {
 }
 
 @media (pointer: coarse) {
-  body:has([data-brand="v2"]) [role="switch"] {
+  [role="switch"] {
     border-block-width: 12px;
     background-clip: padding-box;
   }

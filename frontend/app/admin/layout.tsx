@@ -59,7 +59,6 @@ export default function AdminLayout({
     return (
       <LoadingRegion
         label={t.common.loadingAdmin}
-        data-brand="v2"
         className="flex-1 bg-background"
       >
         <div className="border-b bg-background">
@@ -89,7 +88,7 @@ export default function AdminLayout({
 
   if (!user || probeStatus === 401) return null;
   if (!allowed) return (
-    <main data-brand="v2" className="container-page py-10">
+    <main className="container-page py-10">
       <ErrorState
         title={denied ? t.common.admin.forbidden : t.common.admin.errorTitle}
         message={denied ? t.common.admin.forbidden : t.learningCenter.common.loadError}
@@ -101,7 +100,7 @@ export default function AdminLayout({
   );
 
   return (
-    <div data-brand="v2" className="w-full flex-1 bg-background text-foreground">
+    <div className="w-full flex-1 bg-background text-foreground">
       <AdminTopHeader
         navItems={navItems}
         mobileMenuOpen={mobileMenuOpen}

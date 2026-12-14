@@ -47,7 +47,7 @@ Dashboard trên mobile không phụ thuộc vào yêu cầu lộ trình. Khi r�
 
 ## Đồng bộ Design System Phase 1
 
-`/dashboard` sử dụng thống nhất Brand v2 qua [LearnerThemeScope](../../frontend/components/layout/LearnerThemeScope.tsx) (`data-brand="v2"`) và các primitive dùng chung (`SegmentedControl`, `Badge dot`, `CourseCover`, `.interactive-card`, `.interactive-row`) theo [DESIGN.md](../../DESIGN.md).
+`/dashboard` sử dụng thống nhất Brand v2 toàn cục (`:root`/`.dark` trong `globals.css` sau Phase 5; trước đó kích hoạt qua `LearnerThemeScope` `data-brand="v2"`) và các primitive dùng chung (`SegmentedControl`, `Badge dot`, `CourseCover`, `.interactive-card`, `.interactive-row`) theo [DESIGN.md](../../DESIGN.md).
 
 - **Điều kiện tái hiện trước khi sửa:** Dark mode `--destructive-soft` `#762020` với chữ `#ef4444` chỉ đạt 2,79:1 ở KPI quá hạn; huy hiệu đếm số bài tập bị gắn chấm tròn; hàng khóa học bắt buộc thiếu `.interactive-row`; thẻ việc hôm nay và bài tập/kiểm tra dùng `Sparkles`, gradient, eyebrow IN HOA giãn chữ và thanh viền một bên `border-l-[3px]`. Ở đợt rà soát Phase 1 tiếp theo: `Button` mất vòng focus bàn phím do `outline-none` trong Tailwind v4; dòng tiến độ bắt buộc/tự chọn của lộ trình trong `ProgramHistoryRow` bị cắt bằng `truncate` trên màn hình hẹp (360px); hai nhóm lọc `SegmentedControl` ở `CourseHistoryCard` dùng trùng `aria-label` (và `MandatoryCoursesCard` dùng trùng tiêu đề thẻ); các nút hành động và bộ lọc `sm` chỉ cao 32px trên desktop.
 - **Hành vi đúng sau khi sửa** Nhãn hạn dùng CalendarClock theo trạng thái. KPI tĩnh và hàng công việc có focus. Trên mobile, bộ lọc danh sách thuộc /dashboard/courses.

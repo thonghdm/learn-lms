@@ -47,7 +47,7 @@ Từ danh mục công khai hoặc trang đăng ký đã đăng nhập, nhập t�
 
 ## Thử bảng màu danh mục
 
-Khách và học viên đã đăng nhập xem `/courses` và `/courses/[id]` đồng nhất theo Brand v2 qua [LearnerThemeScope](../../frontend/components/layout/LearnerThemeScope.tsx) (`data-brand="v2"`), bao gồm thanh điều hướng, footer, menu ngôn ngữ, menu sắp xếp, phân trang và hộp thoại đánh giá/khảo sát qua portal.
+Khách và học viên đã đăng nhập xem `/courses` và `/courses/[id]` đồng nhất theo Brand v2 toàn cục (`:root`/`.dark` trong `globals.css` sau Phase 5; trước đó kích hoạt qua `LearnerThemeScope` `data-brand="v2"`), bao gồm thanh điều hướng, footer, menu ngôn ngữ, menu sắp xếp, phân trang và hộp thoại đánh giá/khảo sát qua portal.
 
 - **Sửa lỗi đã xử lý trong Design System Phase 1:**
   - *Điều kiện tái hiện trước khi sửa:* `/courses` chỉ gắn theme lên `<main>` khiến thanh điều hướng/footer lệch màu xanh dương cũ; `--primary` `#d42f3d` và `--destructive` Light `#dc2626` trên `--destructive-soft` chưa đạt tương phản 4,5:1; nút có vòng focus kép và vùng chạm bộ lọc chỉ 28px; chi tiết khóa hiển thị hai khối khẳng định cố định ("Bạn sẽ học được gì", "Truy cập trọn đời") không có dữ liệu thật và hộp thoại đánh giá/khảo sát dùng literal màu Tailwind. Ở đợt rà soát Phase 1 tiếp theo: `Button` mất vòng focus bàn phím do `outline-none` trong Tailwind v4 giữ `--tw-outline-style: none`, liên kết ảnh bìa và hàng danh sách `/courses` bị `overflow-hidden` cắt vòng focus, ba nhóm lọc `SegmentedControl` dùng trùng hoặc sai ngữ nghĩa `aria-label`, các nút phân trang và nút `SegmentedControl size="sm"` chỉ cao 32px, và `TabsList` cơ sở có `border` làm ảnh hưởng tab gạch chân ở Admin.
@@ -61,7 +61,7 @@ Khách và học viên đã đăng nhập xem `/courses` và `/courses/[id]` đ�
 
 ### Chỉnh bảng màu
 
-Sửa khối `body:has([data-brand="v2"])` và `.dark body:has([data-brand="v2"])` trong [globals.css](../../frontend/app/globals.css) theo quy chuẩn của [DESIGN.md](../../DESIGN.md). Kiểm tra lại tương phản bằng `node frontend/scripts/verify-design-tokens.mjs`.
+Sửa khối `:root` và `.dark` trong [globals.css](../../frontend/app/globals.css) theo quy chuẩn của [DESIGN.md](../../DESIGN.md). Kiểm tra lại tương phản bằng `node frontend/scripts/verify-design-tokens.mjs`.
 
 | Muốn đổi | Biến màu |
 | --- | --- |
