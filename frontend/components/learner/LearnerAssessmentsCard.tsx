@@ -155,9 +155,11 @@ function AssessmentRow({
           >
             {status.label}
           </Badge>
-          {assessment.allowRetake === false &&
-          (assessment.attemptCount ?? 0) > 0 &&
-          assessment.status !== "PASSED" ? (
+          {assessment.status !== "PASSED" &&
+          (assessment.remainingAttempts !== undefined
+            ? assessment.remainingAttempts === 0
+            : assessment.allowRetake === false &&
+              (assessment.attemptCount ?? 0) > 0) ? (
             <Badge variant="outline" className="h-5 px-2 text-[11px]">
               {a.noRetake}
             </Badge>

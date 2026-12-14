@@ -1,4 +1,5 @@
 "use client";
+import { useAsyncResource } from "@/hooks/useAsyncResource";
 import { useSession } from "next-auth/react";
 import { useEffect, useRef, useState } from "react";
 import { redirect } from "next/navigation";
@@ -40,32 +41,36 @@ export default function ProfilePage() {
   const s = t.profilePage;
   const { settings, loaded: settingsLoaded } = useSiteSettings();
   const p = t.profileSettings;
-  const token = session?.accessToken;
+  const token = session?.accessToken ?? null;
+  const userId = session?.user?.id ?? null;
   const [panel, setPanel] = useState<Panel | null>(null);
   const detail = useRef<HTMLDivElement>(null);
   const lastTrigger = useRef<HTMLButtonElement | null>(null);
   const active = panel ?? "profile";
-  const [profile, setProfile] = useState<Profile | null>(null);
-  const [profileFailed, setProfileFailed] = useState(false);
-  const [attempt, setAttempt] = useState(0);
+  const {
+    data: fetchedProfile,
+    error: profileError,
+    reload: reloadProfile,
+  } = useAsyncResource<Profile>(
+    (signal) => api.get<Profile>("/users/profile", { signal }).then((res) => res.data),
+    [userId, token],
+    { enabled: status === "authenticated" && Boolean(token) },
+  );
+  const [savedOverride, setSavedOverride] = useState<{
+    userId: string;
+    profile: Profile;
+  } | null>(null);
+  const profile =
+    savedOverride && savedOverride.userId === userId
+      ? savedOverride.profile
+      : fetchedProfile;
+  const profileFailed = Boolean(profileError);
 
   useEffect(() => {
     if (status === "unauthenticated") {
       redirect("/auth/signin");
     }
   }, [status]);
-
-  useEffect(() => {
-    if (!token) return;
-    const controller = new AbortController();
-    api
-      .get<Profile>("/users/profile", { signal: controller.signal })
-      .then(({ data }) => setProfile(data))
-      .catch(() => {
-        if (!controller.signal.aborted) setProfileFailed(true);
-      });
-    return () => controller.abort();
-  }, [token, attempt]);
 
   if (status === "loading" || !session)
     return (
@@ -229,13 +234,14 @@ export default function ProfilePage() {
                       key={profile.id}
                       profile={profile}
                       onSaved={(data) => {
-                        setProfile(data);
+                        if (userId) setSavedOverride({ userId, profile: data });
                         void update({}).catch(() => null);
                       }}
                     />
                   </div>
                   {active === "personality" && (
                     <ProfilePersonality
+                      key={profile.id}
                       legacy={
                         settingsLoaded && settings.mbtiEnabled
                           ? profile.mbtiType
@@ -248,10 +254,7 @@ export default function ProfilePage() {
                 <ErrorState
                   title={p.loadFailed}
                   message={t.learningCenter.common.loadError}
-                  onRetry={() => {
-                    setProfileFailed(false);
-                    setAttempt((value) => value + 1);
-                  }}
+                  onRetry={reloadProfile}
                   retryLabel={t.learningCenter.common.retry}
                 />
               ) : (

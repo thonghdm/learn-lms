@@ -52,7 +52,7 @@ function LiveGreetingClock() {
 }
 
 export function LearnerDashboardView() {
-  const { session, dashboard, programs, loading, error, reload } =
+  const { session, dashboard, programs, programsTotal, loading, error, reload } =
     useLearnerDashboard();
   const { t, locale, intlTag } = useLocale();
   const d = t.learningCenter;
@@ -278,7 +278,11 @@ export function LearnerDashboardView() {
               </div>
 
               <div className="order-4 min-w-0 lg:order-none">
-                <CourseHistoryCard dashboard={dashboard} programs={programs} />
+                <CourseHistoryCard
+                  dashboard={dashboard}
+                  programs={programs}
+                  programsTotal={programsTotal}
+                />
               </div>
             </div>
 

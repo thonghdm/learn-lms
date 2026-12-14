@@ -68,10 +68,20 @@ export function ProfileAccount({
           onSubmit={async (event) => {
             event.preventDefault();
             if (!dirty || submitLock.current) return;
+            const trimmedFirstName = draft.firstName.trim();
+            const trimmedLastName = draft.lastName.trim();
+            if (!trimmedFirstName || !trimmedLastName) {
+              toast.error(p.saveFailed);
+              return;
+            }
             submitLock.current = true;
             setSaving(true);
             try {
-              const { data } = await api.put<Profile>("/users/profile", draft);
+              const { data } = await api.put<Profile>("/users/profile", {
+                firstName: trimmedFirstName,
+                lastName: trimmedLastName,
+                phone: draft.phone.trim(),
+              });
               setDraft({
                 firstName: data.firstName ?? "",
                 lastName: data.lastName ?? "",

@@ -74,7 +74,7 @@ Ca API kiểm ARCHIVED, isPublic=false và không còn trong GET /courses.
 
 Settings trước đây không gửi form. PUT /users/profile lấy ID từ JWT, cập nhật firstName/lastName. Email hiển thị chỉ đọc. NextAuth lấy tên từ backend khi làm mới phiên. `backend/src/users/users.controller.ts:17`, `frontend/app/profile/page.tsx:132`, `backend/test/admin-courses.e2e-spec.ts:113`.
 
-API kiểm ghi/truy xuất tên, bỏ qua email/role/id gửi kèm và trả 401 khi thiếu JWT. PASS Playwright với API/session mock, lưu và tải lại trang hiện tên mới.
+API kiểm ghi/truy xuất tên, bỏ qua email/role/id gửi kèm và trả 401 khi thiếu JWT. PASS Playwright với API/session mock, lưu và tải lại trang hiện tên mới. Đợt kiểm toán FL-05 bổ sung chặn tên toàn khoảng trắng (`400`) và kiểm tra cô lập hồ sơ khi đổi tài khoản ([FL-05](FL-05-AUDIT-AND-IMPLEMENTATION-PLAN.md)).
 
 ### B-008
 
@@ -104,7 +104,7 @@ Ca API gửi bốn yêu cầu đồng thời trên từng target và kiểm mộ
 
 Hồ sơ dùng completedLessonCount trong projections enrollment, lọc theo người gọi. Lỗi tải enrollment đi qua trạng thái lỗi có retry, toàn bộ số liệu không bị quy về 0. `backend/src/enrollments/enrollments.service.ts:125`, `frontend/app/profile/page.tsx:178`, `backend/test/admin-courses.e2e-spec.ts:157`.
 
-Ca API đối chiếu hai học viên cùng bài. PASS Playwright với API 503 hiện lỗi/thử lại và không hiển thị thống kê rỗng.
+Ca API đối chiếu hai học viên cùng bài. PASS Playwright với API 503 hiện lỗi/thử lại và không hiển thị thống kê rỗng. Đợt kiểm toán FL-05 bổ sung tính trạng thái hoàn thành qua `computeCourseProgress` trên `/enrollments/my-courses` và lazy-load theo tab trên desktop `/profile` ([FL-05](FL-05-AUDIT-AND-IMPLEMENTATION-PLAN.md)).
 
 ### B-013
 

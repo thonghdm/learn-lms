@@ -62,6 +62,7 @@ interface Enrollment {
   id: string;
   status: string;
   progress: number;
+  completed?: boolean;
   completedLessonCount: number;
   course: Course;
   createdAt: string;
@@ -83,35 +84,42 @@ function DesktopProfile() {
   const { prefs, updatePrefs, playTestSound } = useNotificationRealtime();
   const n = t.learningCenter.notifications;
   const p = t.profileSettings;
-  const token = session?.accessToken;
+  const token = session?.accessToken ?? null;
+  const userId = session?.user?.id ?? null;
+  const [activeTab, setActiveTab] = useState("settings");
   const { data, loading, error, reload: loadEnrollments } = useAsyncResource<Enrollment[]>(
     (signal) => fetchEnrollments(token!, signal),
-    [token],
-    { enabled: status === "authenticated" && Boolean(token) },
+    [userId, token],
+    {
+      enabled: status === "authenticated" && Boolean(token) && activeTab !== "settings",
+    },
   );
   const enrollments = data ?? [];
   const loadError = error ? p.coursesLoadFailed : null;
-  const [profile, setProfile] = useState<Profile | null>(null);
-  const [profileFailed, setProfileFailed] = useState(false);
-  const [attempt, setAttempt] = useState(0);
+  const {
+    data: fetchedProfile,
+    error: profileError,
+    reload: reloadProfile,
+  } = useAsyncResource<Profile>(
+    (signal) => api.get<Profile>("/users/profile", { signal }).then((res) => res.data),
+    [userId, token],
+    { enabled: status === "authenticated" && Boolean(token) },
+  );
+  const [savedOverride, setSavedOverride] = useState<{
+    userId: string;
+    profile: Profile;
+  } | null>(null);
+  const profile =
+    savedOverride && savedOverride.userId === userId
+      ? savedOverride.profile
+      : fetchedProfile;
+  const profileFailed = Boolean(profileError);
 
   useEffect(() => {
     if (status === "unauthenticated") {
       redirect("/auth/signin");
     }
   }, [status]);
-
-  useEffect(() => {
-    if (!token) return;
-    const controller = new AbortController();
-    api
-      .get<Profile>("/users/profile", { signal: controller.signal })
-      .then(({ data }) => setProfile(data))
-      .catch(() => {
-        if (!controller.signal.aborted) setProfileFailed(true);
-      });
-    return () => controller.abort();
-  }, [token, attempt]);
 
   if (status === "loading" || !session) {
     return (
@@ -142,7 +150,7 @@ function DesktopProfile() {
   }
 
   const completedCourses = (enrollments || []).filter(
-    (e) => e.progress >= 100,
+    (e) => e.completed ?? e.progress >= 100,
   ).length;
   const totalLessons = (enrollments || []).reduce(
     (acc, e) => acc + (e.course.lessons?.length || 0),
@@ -247,7 +255,7 @@ function DesktopProfile() {
             </div>
           </header>
 
-          <Tabs defaultValue="settings" className="space-y-6">
+          <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-6">
             <TabsList className="grid h-auto min-h-11 w-full grid-cols-3 gap-2 sm:w-fit">
               <TabsTrigger
                 className="h-auto min-h-11 min-w-0 whitespace-normal px-1 text-xs font-semibold sm:px-3 sm:text-sm"
@@ -278,7 +286,7 @@ function DesktopProfile() {
                       key={profile.id}
                       profile={profile}
                       onSaved={(data) => {
-                        setProfile(data);
+                        if (userId) setSavedOverride({ userId, profile: data });
                         void update({}).catch(() => null);
                       }}
                     />
@@ -286,10 +294,7 @@ function DesktopProfile() {
                     <ErrorState
                       title={p.loadFailed}
                       message={t.learningCenter.common.loadError}
-                      onRetry={() => {
-                        setProfileFailed(false);
-                        setAttempt((value) => value + 1);
-                      }}
+                      onRetry={reloadProfile}
                       retryLabel={t.learningCenter.common.retry}
                     />
                   ) : (
@@ -301,7 +306,10 @@ function DesktopProfile() {
                 </div>
                 <div className="space-y-6">
                   {profile ? (
-                    <ProfilePersonality legacy={settingsLoaded && settings.mbtiEnabled ? profile.mbtiType : null} />
+                    <ProfilePersonality
+                      key={profile.id}
+                      legacy={settingsLoaded && settings.mbtiEnabled ? profile.mbtiType : null}
+                    />
                   ) : !profileFailed ? (
                     <LoadingRegion label={s.loading}>
                       <Skeleton className="h-80 w-full" />
@@ -462,7 +470,7 @@ function DesktopProfile() {
                   ) : (enrollments || []).length > 0 ? (
                     <ul className="divide-y">
                       {(enrollments || []).map((enrollment) => {
-                        const done = enrollment.progress >= 100;
+                        const done = enrollment.completed ?? enrollment.progress >= 100;
                         return (
                           <li
                             key={enrollment.id}

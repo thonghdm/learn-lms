@@ -43,6 +43,14 @@ export class UsersService {
   }
 
   async updateProfile(id: string, dto: UpdateProfileDto) {
+    const firstName = dto.firstName === undefined ? undefined : dto.firstName.trim();
+    const lastName = dto.lastName === undefined ? undefined : dto.lastName.trim();
+    if (firstName !== undefined && !firstName) {
+      throw new BadRequestException('First name cannot be empty');
+    }
+    if (lastName !== undefined && !lastName) {
+      throw new BadRequestException('Last name cannot be empty');
+    }
     if (dto.mbtiType != null) {
       const settings = await this.prisma.siteSettings.findUnique({
         where: { id: 'default' },
@@ -53,8 +61,8 @@ export class UsersService {
     return this.prisma.user.update({
       where: { id },
       data: {
-        firstName: dto.firstName?.trim(),
-        lastName: dto.lastName?.trim(),
+        firstName,
+        lastName,
         phone: dto.phone === undefined ? undefined : dto.phone?.trim() || null,
         mbtiType: dto.mbtiType ?? undefined,
       },

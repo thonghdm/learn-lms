@@ -78,6 +78,7 @@ export interface LearnerDashboard {
     nextLessonId: string | null;
     lessonCount: number;
     completedLessonCount: number;
+    hasCertificate?: boolean;
   }>;
   skillDistribution: Array<{
     tagId: string;
@@ -109,6 +110,7 @@ export interface LearnerDashboard {
     placement: string | null;
     status: AssessmentStatus;
     overdue?: boolean;
+    canTake?: boolean;
     questionCount?: number;
     totalPoints?: number;
     timeLimitMinutes?: number | null;

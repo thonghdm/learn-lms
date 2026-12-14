@@ -1,4 +1,5 @@
 import { CourseCompletionService } from '../progress/course-completion.service';
+import { computeCourseProgress } from '../learner/learning-progress.util';
 import { RbacService } from '../rbac/rbac.service';
 import { isMandatoryCourse } from './mandatory-course';
 import {
@@ -140,21 +141,107 @@ export class EnrollmentsService {
         },
       },
     });
-    return enrollments.map(({ course, ...enrollment }) => ({
-      ...enrollment,
-      completedLessonCount: course.lessons.reduce(
-        (count, lesson) => count + lesson._count.videoProgress,
-        0,
-      ),
-      course: {
-        ...course,
-        lessons: course.lessons.map(({ id, title, order }) => ({
-          id,
-          title,
-          order,
-        })),
-      },
-    }));
+    const courseIds = enrollments.map((e) => e.courseId);
+    const [requiredHomework, requiredAssessmentLinks] =
+      courseIds.length > 0
+        ? await Promise.all([
+            this.prisma.homeworkAssignment.findMany({
+              where: {
+                courseId: { in: courseIds },
+                status: 'PUBLISHED',
+                requiredForCompletion: true,
+              },
+              select: {
+                courseId: true,
+                submissions: {
+                  where: { userId, currentStatus: 'APPROVED' },
+                  select: { id: true },
+                },
+              },
+            }),
+            this.prisma.courseAssessmentLink.findMany({
+              where: {
+                courseId: { in: courseIds },
+                requiredForCompletion: true,
+                assessment: { status: 'PUBLISHED' },
+              },
+              select: { courseId: true, assessmentId: true },
+            }),
+          ])
+        : [[], []];
+
+    const requiredAssessmentIds = [
+      ...new Set(requiredAssessmentLinks.map((l) => l.assessmentId)),
+    ];
+    const passedAssessments =
+      requiredAssessmentIds.length > 0
+        ? await this.prisma.assessmentAttempt.findMany({
+            where: {
+              userId,
+              assessmentId: { in: requiredAssessmentIds },
+              passed: true,
+            },
+            select: { assessmentId: true },
+          })
+        : [];
+    const passedAssessmentSet = new Set(
+      passedAssessments.map((a) => a.assessmentId),
+    );
+
+    const hwByCourse = new Map<string, { total: number; approved: number }>();
+    for (const row of requiredHomework) {
+      const entry = hwByCourse.get(row.courseId) ?? { total: 0, approved: 0 };
+      entry.total += 1;
+      if (row.submissions.length > 0) entry.approved += 1;
+      hwByCourse.set(row.courseId, entry);
+    }
+
+    const quizByCourse = new Map<string, Set<string>>();
+    for (const link of requiredAssessmentLinks) {
+      const set = quizByCourse.get(link.courseId) ?? new Set<string>();
+      set.add(link.assessmentId);
+      quizByCourse.set(link.courseId, set);
+    }
+
+    return enrollments.map(({ course, ...enrollment }) => {
+      const completedLessonIds = new Set(
+        course.lessons
+          .filter((lesson) => lesson._count.videoProgress > 0)
+          .map((lesson) => lesson.id),
+      );
+      const hw = hwByCourse.get(enrollment.courseId);
+      const quizIds = quizByCourse.get(enrollment.courseId);
+      let quizPassed = 0;
+      if (quizIds) {
+        for (const id of quizIds) {
+          if (passedAssessmentSet.has(id)) quizPassed += 1;
+        }
+      }
+      const stats = computeCourseProgress({
+        lessonIds: course.lessons.map((l) => l.id),
+        completedLessonIds,
+        enrollmentProgress: enrollment.progress,
+        requiredHomeworkTotal: hw?.total ?? 0,
+        requiredHomeworkApproved: hw?.approved ?? 0,
+        requiredAssessmentsTotal: quizIds?.size ?? 0,
+        requiredAssessmentsPassed: quizPassed,
+      });
+      return {
+        ...enrollment,
+        progress: stats.progress,
+        completed: stats.completed,
+        learningStatus: stats.status,
+        completedLessonCount: stats.completedLessonCount,
+        course: {
+          ...course,
+          lessons: course.lessons.map(({ id, title, order }) => ({
+            id,
+            title,
+            order,
+          })),
+        },
+      };
+    });
   }
 
   updateProgress(userId: string, courseId: string, progress: number) {

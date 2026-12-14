@@ -28,10 +28,10 @@ const DEFAULT_PREFS: NotificationPrefs = {
   toastEnabled: true,
 };
 
-function readStoredPrefs(): NotificationPrefs {
-  if (typeof window === 'undefined') return DEFAULT_PREFS;
+function readStoredPrefs(storageKey: string | null): NotificationPrefs {
+  if (typeof window === 'undefined' || !storageKey) return DEFAULT_PREFS;
   try {
-    const raw = window.localStorage.getItem(PREFS_STORAGE_KEY);
+    const raw = window.localStorage.getItem(storageKey);
     if (!raw) return DEFAULT_PREFS;
     const parsed = JSON.parse(raw) as Partial<NotificationPrefs>;
     return {
@@ -124,6 +124,13 @@ export function NotificationRealtimeProvider({
   const { t } = useLocale();
   const n = t.learningCenter.notifications;
 
+  const userId = session?.user?.id ?? null;
+  const accessToken = session?.accessToken;
+  const storageKey =
+    status === 'authenticated' && userId
+      ? `${PREFS_STORAGE_KEY}:${userId}`
+      : null;
+
   const [prefs, setPrefs] = useState<NotificationPrefs>(DEFAULT_PREFS);
   const [unreadCount, setUnreadCount] = useState(0);
   const [lastEventAt, setLastEventAt] = useState(0);
@@ -138,43 +145,51 @@ export function NotificationRealtimeProvider({
     toastLabelsRef.current = { title: n.newToastTitle, viewNow: n.viewNow };
   }, [n.newToastTitle, n.viewNow]);
 
-  // Hydrate saved preferences after mount + sync across tabs
   useEffect(() => {
-    const sync = () => setPrefs(readStoredPrefs());
-    const init = window.setTimeout(sync, 0);
+    const sync = (event?: StorageEvent) => {
+      if (event && event.key !== null && event.key !== storageKey) return;
+      setPrefs(readStoredPrefs(storageKey));
+    };
+    const init = window.setTimeout(() => sync(), 0);
     window.addEventListener('storage', sync);
     return () => {
       window.clearTimeout(init);
       window.removeEventListener('storage', sync);
     };
-  }, []);
+  }, [storageKey]);
 
-  const updatePrefs = useCallback((patch: Partial<NotificationPrefs>) => {
-    setPrefs((prev) => {
-      const next = { ...prev, ...patch };
-      try {
-        window.localStorage.setItem(PREFS_STORAGE_KEY, JSON.stringify(next));
-      } catch {
-        // ignore storage quota errors
-      }
-      return next;
-    });
-  }, []);
+  const updatePrefs = useCallback(
+    (patch: Partial<NotificationPrefs>) => {
+      setPrefs((prev) => {
+        const next = { ...prev, ...patch };
+        if (storageKey) {
+          try {
+            window.localStorage.setItem(storageKey, JSON.stringify(next));
+          } catch {
+            // ignore storage quota errors
+          }
+        }
+        return next;
+      });
+    },
+    [storageKey],
+  );
 
   const refreshUnreadCount = useCallback(async () => {
-    if (status !== 'authenticated') return;
+    if (status !== 'authenticated' || !userId || !accessToken) return;
     try {
       const res = await fetchLearnerNotifications({ page: 1, pageSize: 1 });
       setUnreadCount(res.counts.totalUnread);
     } catch {
       return;
     }
-  }, [status]);
+  }, [status, userId, accessToken]);
 
   useEffect(() => {
-    if (status !== 'authenticated') return;
+    if (status !== 'authenticated' || !userId || !accessToken) return;
     const controller = new AbortController();
     async function run() {
+      setUnreadCount(0);
       try {
         const res = await fetchLearnerNotifications({ page: 1, pageSize: 1 }, controller.signal);
         if (!controller.signal.aborted) {
@@ -186,9 +201,7 @@ export function NotificationRealtimeProvider({
     }
     void run();
     return () => controller.abort();
-  }, [status]);
-
-  const accessToken = session?.accessToken;
+  }, [status, userId, accessToken]);
 
   useEffect(() => {
     if (status !== 'authenticated' || !prefs.realtimeEnabled || !accessToken) return;

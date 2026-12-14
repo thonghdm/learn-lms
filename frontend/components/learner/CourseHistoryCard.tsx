@@ -31,9 +31,11 @@ type Filter = "ALL" | LearnerDashboardStatus;
 export function CourseHistoryCard({
   dashboard,
   programs = [],
+  programsTotal,
 }: {
   dashboard: LearnerDashboard;
   programs?: LearnerMyProgramItem[];
+  programsTotal?: number;
 }) {
   const { t } = useLocale();
   const d = t.learningCenter;
@@ -126,7 +128,7 @@ export function CourseHistoryCard({
     {
       value: "program" as const,
       label: d.catalog.programsTab,
-      count: programs.length,
+      count: programsTotal ?? programs.length,
       icon: <Layers aria-hidden="true" className="size-3.5" />,
     },
   ];
@@ -284,7 +286,7 @@ function CourseHistoryRow({
           )}
         </p>
         <div className="flex items-center gap-1.5">
-          {completed ? (
+          {completed && course.hasCertificate !== false ? (
             <Button
               asChild
               size="icon"
