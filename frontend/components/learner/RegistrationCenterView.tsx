@@ -44,7 +44,8 @@ type SortKey = 'display_order' | 'popular' | 'lessons' | 'alphabetical';
 type ViewMode = 'auto' | 'grid' | 'list';
 
 export function RegistrationCenterView() {
-  const { status: sessionStatus } = useSession();
+  const { data: session, status: sessionStatus } = useSession();
+  const sessionUserId = session?.user?.id ?? null;
   const { t, locale } = useLocale();
   const d = t.learningCenter;
   const c = d.catalog;
@@ -69,7 +70,7 @@ export function RegistrationCenterView() {
       page,
       pageSize,
     }, signal),
-    [typeFilter, enrollmentFilter, sessionStatus, sortBy, debouncedQuery, page, pageSize],
+    [typeFilter, enrollmentFilter, sessionStatus, sessionUserId, sortBy, debouncedQuery, page, pageSize],
     { enabled: sessionStatus !== 'loading', keepPreviousData: true },
   );
 
@@ -413,6 +414,8 @@ export function RegistrationCenterView() {
                     setQuery(e.target.value);
                     setPage(1);
                   }}
+                  maxLength={120}
+                  aria-label={c.searchPlaceholder}
                   placeholder={c.searchPlaceholder}
                   className='h-9 bg-card pl-9 text-base md:text-sm [@media(pointer:coarse)]:min-h-11'
                 />

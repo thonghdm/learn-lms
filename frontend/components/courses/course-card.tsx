@@ -1,8 +1,11 @@
+"use client";
+
 import Link from 'next/link';
 import { ArrowRight, BookOpen, User, Users } from 'lucide-react';
 import { CourseCover } from '@/components/courses/course-cover';
 import { Skeleton } from '@/components/ui/skeleton';
 import { stripHtmlToText } from '@/lib/html-text';
+import { useLocale } from '@/lib/i18n/use-locale';
 
 export interface CourseSummary {
   imageUrl?: string | null;
@@ -13,12 +16,6 @@ export interface CourseSummary {
   _count: { lessons: number; enrollments: number };
 }
 
-const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
-
-/**
- * Whole card is one link (single tab stop); the title is the accessible name
- * and the remaining text is read as its description.
- */
 export function CourseCard({
   course,
   headingLevel = 'h3',
@@ -26,6 +23,8 @@ export function CourseCard({
   course: CourseSummary;
   headingLevel?: 'h2' | 'h3';
 }) {
+  const { t } = useLocale();
+  const c = t.learningCenter.catalog;
   const Heading = headingLevel;
   return (
     <article className="group interactive-card relative flex h-full flex-col overflow-hidden rounded-xl border bg-card">
@@ -33,7 +32,7 @@ export function CourseCard({
       <div className="flex flex-1 flex-col gap-3 p-4 sm:p-5">
         <div className="flex items-center gap-2 text-xs font-medium text-muted-foreground">
           <BookOpen aria-hidden="true" className="size-3.5" />
-          <span className="tabular-nums">{plural(course._count.lessons, 'lesson')}</span>
+          <span className="tabular-nums">{c.lessonsCount(course._count.lessons)}</span>
         </div>
         <Heading className="text-base font-semibold leading-snug text-foreground sm:text-lg">
           <Link
@@ -44,7 +43,7 @@ export function CourseCard({
           </Link>
         </Heading>
         <p className="line-clamp-3 flex-1 text-sm leading-6 text-muted-foreground">
-          {stripHtmlToText(course.description) || 'Learn from practical lessons and structured exercises.'}
+          {stripHtmlToText(course.description) || t.courseDetail.noDescription}
         </p>
         <div className="mt-2 flex items-center justify-between gap-3 border-t pt-4 text-xs text-muted-foreground">
           <span className="inline-flex min-w-0 items-center gap-1.5">
@@ -53,11 +52,11 @@ export function CourseCard({
           </span>
           <span className="inline-flex shrink-0 items-center gap-1.5 tabular-nums">
             <Users aria-hidden="true" className="size-3.5" />
-            {course._count.enrollments} enrolled
+            {c.enrolledCount(course._count.enrollments)}
           </span>
         </div>
         <span aria-hidden="true" className="inline-flex items-center gap-1.5 text-sm font-medium text-primary">
-          View course
+          {c.viewCourse}
           <ArrowRight className="size-4 transition-transform duration-150 ease-[cubic-bezier(0.16,1,0.3,1)] motion-safe:group-hover:translate-x-0.5" />
         </span>
       </div>

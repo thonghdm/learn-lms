@@ -188,7 +188,7 @@ export function NotificationRealtimeProvider({
     return () => controller.abort();
   }, [status]);
 
-  const accessToken = session?.user?.accessToken ?? session?.accessToken;
+  const accessToken = session?.accessToken;
 
   useEffect(() => {
     if (status !== 'authenticated' || !prefs.realtimeEnabled || !accessToken) return;
