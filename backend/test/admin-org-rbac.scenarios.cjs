@@ -1,6 +1,7 @@
 const assert = require('node:assert/strict');
 const bcrypt = require('bcrypt');
 const { JwtService } = require('@nestjs/jwt');
+const { signSessionToken } = require('./test-auth-token.cjs');
 
 /** Shared HTTP assertions used by Jest and the standalone isolated-schema runner. */
 async function verifyAdminOrgRbac(app, db, secret) {
@@ -35,10 +36,11 @@ async function verifyAdminOrgRbac(app, db, secret) {
   const employee = await makeUser('phase1-employee', 'employee');
   let actorId = admin.id;
   const api = async (method, path, body, expected = 200, as = actorId) => {
+    const token = await signSessionToken(db, jwt, { sub: as });
     const response = await fetch(`${base}${path}`, {
       method,
       headers: {
-        Authorization: `Bearer ${jwt.sign({ sub: as })}`,
+        Authorization: `Bearer ${token}`,
         ...(body === undefined ? {} : { 'Content-Type': 'application/json' }),
       },
       ...(body === undefined ? {} : { body: JSON.stringify(body) }),
@@ -184,12 +186,13 @@ async function verifyAdminOrgRbac(app, db, secret) {
     where: { id: 'default' },
     data: { maxActiveUsers: used + 1 },
   });
+  const concurrentToken = await signSessionToken(db, jwt, { sub: actorId });
   const concurrent = await Promise.all(
     ['race-a', 'race-b'].map((username) =>
       fetch(`${base}/admin/users`, {
         method: 'POST',
         headers: {
-          Authorization: `Bearer ${jwt.sign({ sub: actorId })}`,
+          Authorization: `Bearer ${concurrentToken}`,
           'Content-Type': 'application/json',
         },
         body: JSON.stringify({ username, password: 'Password123!' }),

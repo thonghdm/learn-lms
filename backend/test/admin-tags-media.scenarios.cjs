@@ -3,6 +3,7 @@ const { randomUUID } = require('node:crypto');
 const { readdir, unlink, readFile, writeFile } = require('node:fs/promises');
 const { join } = require('node:path');
 const { JwtService } = require('@nestjs/jwt');
+const { signSessionToken } = require('./test-auth-token.cjs');
 
 async function verifyTagsMedia(app, db, secret, worker, storage) {
   assert.equal(process.env.MEDIA_STORAGE_DRIVER, 'local');
@@ -28,7 +29,7 @@ async function verifyTagsMedia(app, db, secret, worker, storage) {
     },
   });
   const jwt = new JwtService({ secret });
-  const token = jwt.sign({ sub: admin.id });
+  const token = await signSessionToken(db, jwt, { sub: admin.id });
   let checks = 0;
   const api = async (method, path, body, expected = 200, bearer = token) => {
     const response = await fetch(base + path, {
@@ -59,8 +60,9 @@ async function verifyTagsMedia(app, db, secret, worker, storage) {
     return JSON.parse(text);
   };
   await api('GET', '/admin/tags', undefined, 401, null);
+  const employeeToken = await signSessionToken(db, jwt, { sub: employee.id });
   for (const path of ['/admin/tags', '/admin/media'])
-    await api('GET', path, undefined, 403, jwt.sign({ sub: employee.id }));
+    await api('GET', path, undefined, 403, employeeToken);
   await api('POST', '/admin/tags', { nameI18n: { vi: '  ', en: '' } }, 400);
   await api('POST', '/admin/tags', { nameI18n: { fr: 'Wrong locale' } }, 400);
   const tag = await api(

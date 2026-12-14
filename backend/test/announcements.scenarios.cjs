@@ -1,5 +1,6 @@
 const assert = require('node:assert/strict');
 const { JwtService } = require('@nestjs/jwt');
+const { signSessionToken } = require('./test-auth-token.cjs');
 
 async function verifyAnnouncements(app, db, secret, announcements) {
   const base = await app.getUrl();
@@ -23,10 +24,13 @@ async function verifyAnnouncements(app, db, secret, announcements) {
       },
     });
   const api = async (method, path, body, expected = 200, actor = admin.id) => {
+    const bearer = actor
+      ? await signSessionToken(db, jwt, { sub: actor })
+      : null;
     const response = await fetch(`${base}/admin/announcements${path}`, {
       method,
       headers: {
-        ...(actor ? { Authorization: `Bearer ${jwt.sign({ sub: actor })}` } : {}),
+        ...(bearer ? { Authorization: `Bearer ${bearer}` } : {}),
         ...(body === undefined ? {} : { 'Content-Type': 'application/json' }),
       },
       ...(body === undefined ? {} : { body: JSON.stringify(body) }),
@@ -421,7 +425,7 @@ async function verifyAnnouncements(app, db, secret, announcements) {
   });
   const learnerNoticesResponse = await fetch(
     `${base}/organizations/default-academic/notifications`,
-    { headers: { Authorization: `Bearer ${jwt.sign({ sub: learner.id })}` } },
+    { headers: { Authorization: `Bearer ${await signSessionToken(db, jwt, { sub: learner.id })}` } },
   );
   equal(learnerNoticesResponse.status, 200);
   const learnerNotices = await learnerNoticesResponse.json();

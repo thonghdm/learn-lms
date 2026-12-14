@@ -2,6 +2,7 @@ const assert = require('node:assert/strict');
 module.exports = async (app, db, { sourceApp = false } = {}) => {
   const { JwtService } = require('@nestjs/jwt');
   const { jwtConstants } = require('../dist/auth/constants');
+  const { signSessionToken } = require('./test-auth-token.cjs');
   const jwt = new JwtService({ secret: jwtConstants.secret });
   const admin = await db.user.create({
     data: {
@@ -64,12 +65,13 @@ module.exports = async (app, db, { sourceApp = false } = {}) => {
   });
   let checks = 0;
   async function call(method, path, status, body, actor = admin) {
+    const bearer = actor
+      ? await signSessionToken(db, jwt, { sub: actor.id })
+      : null;
     const res = await fetch((await app.getUrl()) + path, {
       method,
       headers: {
-        ...(actor
-          ? { Authorization: 'Bearer ' + jwt.sign({ sub: actor.id }) }
-          : {}),
+        ...(bearer ? { Authorization: 'Bearer ' + bearer } : {}),
         ...(body ? { 'Content-Type': 'application/json' } : {}),
       },
       body: body ? JSON.stringify(body) : undefined,

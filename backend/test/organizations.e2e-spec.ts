@@ -1,6 +1,7 @@
 import { Test } from '@nestjs/testing';
 import { INestApplication, ValidationPipe } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
+import { signSessionToken } from './test-auth-token';
 import request from 'supertest';
 import * as bcrypt from 'bcrypt';
 import * as nodemailer from 'nodemailer';
@@ -30,7 +31,7 @@ describe('organization learning workflows', () => {
     const password = await bcrypt.hash('password123', 4);
     for (const name of ['admin', 'employee', 'manager', 'outsider']) {
       const user = await db.user.create({ data: { username: name, email: `${name}@example.test`, password, role: name === 'admin' ? 'admin' : 'student', memberships: { create: { organizationId: 'default-academic', role: name === 'admin' ? 'admin' : 'learner' } } } });
-      tokens[name] = new JwtService({ secret: jwtConstants.secret }).sign({ sub: user.id });
+      tokens[name] = await signSessionToken(db, new JwtService({ secret: jwtConstants.secret }), { sub: user.id });
       if (name === 'admin') admin = user.id; if (name === 'employee') employee = user.id; if (name === 'manager') manager = user.id; if (name === 'outsider') outsider = user.id;
     }
   }, 30000);

@@ -1,19 +1,25 @@
 import { INestApplication, ValidationPipe } from '@nestjs/common';
+import { JwtService } from '@nestjs/jwt';
 import { Test } from '@nestjs/testing';
+import * as bcrypt from 'bcrypt';
 import request from 'supertest';
 import { AppModule } from '../src/app.module';
 import { AuthRateLimitGuard } from '../src/auth/auth-rate-limit.guard';
+import { AuthSessionCleanupService } from '../src/auth/auth-session-cleanup.service';
+import { jwtConstants } from '../src/auth/constants';
 import { PrismaService } from '../src/prisma/prisma.service';
 import {
   createIsolatedPostgresTestDb,
   IsolatedPostgresTestDb,
 } from './postgres-test-db';
+import { signSessionToken } from './test-auth-token';
 
 describe('FL-01 Authentication Lifecycle (PostgreSQL)', () => {
   let app: INestApplication;
   let db: PrismaService;
   let isolated: IsolatedPostgresTestDb;
   let rateLimitGuard: AuthRateLimitGuard;
+  let sessionCleanup: AuthSessionCleanupService;
 
   const http = () => request(app.getHttpServer());
 
@@ -43,6 +49,7 @@ describe('FL-01 Authentication Lifecycle (PostgreSQL)', () => {
     );
     await app.init();
     rateLimitGuard = moduleRef.get(AuthRateLimitGuard);
+    sessionCleanup = moduleRef.get(AuthSessionCleanupService);
   }, 60_000);
 
   beforeEach(() => {
@@ -315,5 +322,163 @@ describe('FL-01 Authentication Lifecycle (PostgreSQL)', () => {
         process.env.INTERNAL_API_KEY = prevKey;
       }
     }
+  });
+
+  it('supports per-session logout across multiple devices and revokes all sessions on password change, admin reset, and deactivation', async () => {
+    const adminUser = await db.user.create({
+      data: {
+        username: 'fl01_session_admin',
+        email: 'fl01_session_admin@example.test',
+        password: await bcrypt.hash('adminpass123', 4),
+        role: 'admin',
+        canAccessConsole: true,
+        memberships: {
+          create: { organizationId: 'default-academic', role: 'admin' },
+        },
+      },
+    });
+    const adminToken = await signSessionToken(
+      db,
+      new JwtService({ secret: jwtConstants.secret }),
+      { sub: adminUser.id },
+    );
+
+    await http()
+      .post('/auth/register')
+      .send({
+        username: 'fl01_multi_device',
+        email: 'fl01_multi_device@example.test',
+        password: 'password123',
+      })
+      .expect(201);
+
+    const targetUser = await db.user.findUniqueOrThrow({
+      where: { username: 'fl01_multi_device' },
+    });
+
+    const loginA = await http()
+      .post('/auth/login')
+      .send({ username: 'fl01_multi_device', password: 'password123' })
+      .expect(201);
+    const loginB = await http()
+      .post('/auth/login')
+      .send({ username: 'fl01_multi_device', password: 'password123' })
+      .expect(201);
+    const tokenA = loginA.body.access_token as string;
+    const tokenB = loginB.body.access_token as string;
+
+    const legacyJwt = new JwtService({ secret: jwtConstants.secret }).sign({
+      sub: targetUser.id,
+      username: targetUser.username,
+    });
+    await http()
+      .get('/profile')
+      .set('Authorization', `Bearer ${legacyJwt}`)
+      .expect(401);
+
+    const logoutConcurrent = await Promise.all([
+      http().post('/auth/logout').set('Authorization', `Bearer ${tokenA}`),
+      http().post('/auth/logout').set('Authorization', `Bearer ${tokenA}`),
+    ]);
+    expect(
+      logoutConcurrent.every((res) => res.status === 200 || res.status === 401),
+    ).toBe(true);
+    expect(logoutConcurrent.some((res) => res.status === 200)).toBe(true);
+
+    await http()
+      .get('/profile')
+      .set('Authorization', `Bearer ${tokenA}`)
+      .expect(401);
+    await http()
+      .get('/profile')
+      .set('Authorization', `Bearer ${tokenB}`)
+      .expect(200);
+
+    const loginC = await http()
+      .post('/auth/login')
+      .send({ username: 'fl01_multi_device', password: 'password123' })
+      .expect(201);
+    const tokenC = loginC.body.access_token as string;
+
+    await http()
+      .put('/users/profile/password')
+      .set('Authorization', `Bearer ${tokenB}`)
+      .send({
+        currentPassword: 'password123',
+        newPassword: 'password456',
+      })
+      .expect(200);
+
+    await http()
+      .get('/profile')
+      .set('Authorization', `Bearer ${tokenB}`)
+      .expect(401);
+    await http()
+      .get('/profile')
+      .set('Authorization', `Bearer ${tokenC}`)
+      .expect(401);
+
+    rateLimitGuard.reset();
+
+    const loginD = await http()
+      .post('/auth/login')
+      .send({ username: 'fl01_multi_device', password: 'password456' })
+      .expect(201);
+    const tokenD = loginD.body.access_token as string;
+
+    await http()
+      .patch(`/admin/users/${targetUser.id}`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ password: 'adminreset789' })
+      .expect(200);
+
+    await http()
+      .get('/profile')
+      .set('Authorization', `Bearer ${tokenD}`)
+      .expect(401);
+
+    const loginE = await http()
+      .post('/auth/login')
+      .send({ username: 'fl01_multi_device', password: 'adminreset789' })
+      .expect(201);
+    const tokenE = loginE.body.access_token as string;
+
+    await http()
+      .patch(`/admin/users/${targetUser.id}`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ active: false })
+      .expect(200);
+
+    await http()
+      .get('/profile')
+      .set('Authorization', `Bearer ${tokenE}`)
+      .expect(401);
+
+    const expiredSession = await db.authSession.create({
+      data: {
+        userId: adminUser.id,
+        expiresAt: new Date(Date.now() - 60_000),
+      },
+    });
+    const expiredJwt = new JwtService({ secret: jwtConstants.secret }).sign({
+      sub: adminUser.id,
+      jti: expiredSession.id,
+    });
+    await http()
+      .get('/profile')
+      .set('Authorization', `Bearer ${expiredJwt}`)
+      .expect(401);
+
+    const prunedCount = await sessionCleanup.cleanupExpiredSessions(new Date());
+    expect(prunedCount).toBeGreaterThanOrEqual(1);
+    expect(
+      await db.authSession.findUnique({ where: { id: expiredSession.id } }),
+    ).toBeNull();
+
+    const logoutLogs = await db.auditLog.findMany({
+      where: { actorId: targetUser.id, action: 'AUTH.LOGOUT' },
+    });
+    expect(logoutLogs.length).toBeGreaterThanOrEqual(1);
+    expect(JSON.stringify(logoutLogs)).not.toContain(tokenA);
   });
 });

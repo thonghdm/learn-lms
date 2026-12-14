@@ -1,6 +1,7 @@
 const assert = require('node:assert/strict');
 const { randomUUID } = require('node:crypto');
 const { JwtService } = require('@nestjs/jwt');
+const { signSessionToken } = require('./test-auth-token.cjs');
 async function verifyPhase3(app, db, secret) {
   const base = await app.getUrl();
   const admin = await db.user.create({
@@ -15,7 +16,7 @@ async function verifyPhase3(app, db, secret) {
     },
   });
   const jwt = new JwtService({ secret });
-  const token = jwt.sign({ sub: admin.id });
+  const token = await signSessionToken(db, jwt, { sub: admin.id });
   let checks = 0;
   const api = async (method, path, body, expected = 200, bearer = token) => {
     const res = await fetch(base + path, {
@@ -44,7 +45,7 @@ async function verifyPhase3(app, db, secret) {
       },
     });
   const viewer = await member('viewer');
-  const viewerToken = jwt.sign({ sub: viewer.id });
+  const viewerToken = await signSessionToken(db, jwt, { sub: viewer.id });
   await api('GET', '/admin/courses', undefined, 401, null);
   for (const path of [
     '/admin/courses',

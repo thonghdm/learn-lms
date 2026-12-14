@@ -1,4 +1,10 @@
-import { BadRequestException, ConflictException, ForbiddenException, HttpException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  ForbiddenException,
+  HttpException,
+  UnauthorizedException,
+} from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { JwtService } from '@nestjs/jwt';
 import { Test, TestingModule } from '@nestjs/testing';
@@ -6,6 +12,7 @@ import * as bcrypt from 'bcrypt';
 import { AuditService, extractClientIp } from '../audit/audit.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { AuthRateLimitGuard } from './auth-rate-limit.guard';
+import { AuthSessionCleanupService } from './auth-session-cleanup.service';
 import { AuthService } from './auth.service';
 import { jwtConstants } from './constants';
 import {
@@ -13,6 +20,7 @@ import {
   InternalApiKeyGuard,
   resolveInternalApiKey,
 } from './internal-api-key.guard';
+import { JwtStrategy } from './jwt.strategy';
 
 describe('AuthService', () => {
   let service: AuthService;
@@ -24,6 +32,7 @@ describe('AuthService', () => {
     };
     role: { findFirst: jest.Mock };
     orgUnit: { findUnique: jest.Mock };
+    authSession: { create: jest.Mock; updateMany: jest.Mock };
     $executeRaw: jest.Mock;
   };
   let auditService: { record: jest.Mock };
@@ -38,6 +47,10 @@ describe('AuthService', () => {
       },
       role: { findFirst: jest.fn().mockResolvedValue(null) },
       orgUnit: { findUnique: jest.fn().mockResolvedValue(null) },
+      authSession: {
+        create: jest.fn().mockResolvedValue({ id: 'sess-1' }),
+        updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+      },
       $executeRaw: jest.fn().mockResolvedValue(0),
     };
     auditService = { record: jest.fn().mockResolvedValue(undefined) };
@@ -257,5 +270,128 @@ describe('InternalApiKeyGuard & resolveInternalApiKey', () => {
     const valid = makeCtx('/courses', 'f'.repeat(64));
     expect(guard.canActivate(valid.ctx)).toBe(true);
     expect(valid.req.isTrustedInternalProxy).toBe(true);
+  });
+});
+
+describe('AUTH-03 AuthSession lifecycle unit tests', () => {
+  it('AuthService.login creates AuthSession and signs jti, logout revokes only current session', async () => {
+    const prisma = {
+      authSession: {
+        create: jest.fn().mockResolvedValue({ id: 'session-123' }),
+        updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+      },
+      $executeRaw: jest.fn().mockResolvedValue(0),
+    };
+    const jwtService = { sign: jest.fn().mockReturnValue('jwt-token') };
+    const auditService = { record: jest.fn().mockResolvedValue(undefined) };
+    const authService = new AuthService(
+      prisma as any,
+      jwtService as any,
+      auditService as any,
+    );
+
+    const loginResult = await authService.login(
+      {
+        id: 'u1',
+        username: 'alice',
+        email: 'alice@example.test',
+        role: 'student',
+      },
+      '127.0.0.1',
+    );
+    expect(loginResult.access_token).toBe('jwt-token');
+    expect(prisma.authSession.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({ userId: 'u1' }),
+      }),
+    );
+    expect(jwtService.sign).toHaveBeenCalledWith(
+      expect.objectContaining({ sub: 'u1', jti: 'session-123' }),
+    );
+
+    const logoutResult = await authService.logout(
+      {
+        id: 'u1',
+        username: 'alice',
+        email: 'alice@example.test',
+        sessionId: 'session-123',
+      },
+      '127.0.0.1',
+    );
+    expect(logoutResult).toEqual({ success: true });
+    expect(prisma.authSession.updateMany).toHaveBeenCalledWith({
+      where: {
+        id: 'session-123',
+        userId: 'u1',
+        revokedAt: null,
+      },
+      data: { revokedAt: expect.any(Date) },
+    });
+  });
+
+  it('JwtStrategy.validate rejects missing jti, revoked/expired sessions, and accepts active session', async () => {
+    const prisma = {
+      authSession: {
+        findFirst: jest.fn(),
+      },
+    };
+    const strategy = new JwtStrategy(prisma as any);
+
+    await expect(strategy.validate({ sub: 'u1' })).rejects.toThrow(
+      UnauthorizedException,
+    );
+    expect(prisma.authSession.findFirst).not.toHaveBeenCalled();
+
+    prisma.authSession.findFirst.mockResolvedValueOnce(null);
+    await expect(
+      strategy.validate({ sub: 'u1', jti: 'revoked-or-expired' }),
+    ).rejects.toThrow(UnauthorizedException);
+
+    prisma.authSession.findFirst.mockResolvedValueOnce({
+      id: 'sess-active',
+      user: {
+        id: 'u1',
+        username: 'alice',
+        email: 'alice@example.test',
+        role: 'student',
+        firstName: 'Alice',
+        lastName: 'Nguyen',
+        employeeCode: null,
+        active: true,
+      },
+    });
+    const validated = await strategy.validate({
+      sub: 'u1',
+      jti: 'sess-active',
+    });
+    expect(validated).toMatchObject({
+      id: 'u1',
+      username: 'alice',
+      sessionId: 'sess-active',
+    });
+  });
+
+  it('AuthSessionCleanupService deletes expired and old revoked sessions', async () => {
+    const prisma = {
+      authSession: {
+        deleteMany: jest.fn().mockResolvedValue({ count: 3 }),
+      },
+    };
+    const cleanup = new AuthSessionCleanupService(prisma as any);
+    const now = new Date('2026-12-14T12:00:00.000Z');
+    const deleted = await cleanup.cleanupExpiredSessions(now);
+    expect(deleted).toBe(3);
+    expect(prisma.authSession.deleteMany).toHaveBeenCalledWith({
+      where: {
+        OR: [
+          { expiresAt: { lte: now } },
+          {
+            revokedAt: {
+              lte: new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000),
+            },
+          },
+        ],
+      },
+    });
   });
 });
