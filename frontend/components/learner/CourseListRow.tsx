@@ -11,7 +11,7 @@ export function CourseListRow({
   course,
   compact = false,
 }: {
-  course: Course & { mandatory?: boolean; hasCertificate?: boolean };
+  course: Omit<Course, "hasCertificate"> & { mandatory?: boolean; hasCertificate?: boolean };
   compact?: boolean;
 }) {
   const { t } = useLocale();
@@ -66,7 +66,7 @@ export function CourseListRow({
           </p>
         )}
       </div>
-      {completed && course.hasCertificate !== false && (
+      {completed && course.hasCertificate === true && (
         <Link
           href={`/courses/${course.courseId}/certificate`}
           aria-label={`${copy.certificate}: ${course.title}`}

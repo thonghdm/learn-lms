@@ -68,6 +68,7 @@ test("FL-05 isolates dashboard on account switch A -> B with late A response", a
   );
 
   let activeUser = "user-a";
+  let activeToken = "token-user-a";
   await page.route("**/api/auth/session", (route) =>
     route.fulfill({
       json: {
@@ -76,7 +77,7 @@ test("FL-05 isolates dashboard on account switch A -> B with late A response", a
           name: activeUser === "user-a" ? "Alice" : "Bob",
           role: "student",
         },
-        accessToken: `token-${activeUser}`,
+        accessToken: activeToken,
         expires: "2099-01-01T00:00:00Z",
       },
     }),
@@ -130,8 +131,15 @@ test("FL-05 isolates dashboard on account switch A -> B with late A response", a
   await page.goto(origin + "/dashboard");
   await expect(page.getByText("Alice Course 1").first()).toBeVisible();
 
+  activeToken = "token-user-a-refreshed";
+  await page.evaluate(() =>
+    document.dispatchEvent(new Event("visibilitychange")),
+  );
+  await expect(page.getByText("Alice Course 1").first()).toBeVisible();
+
   const switched = page.waitForRequest("**/api/bff/learner/dashboard");
   activeUser = "user-b";
+  activeToken = "token-user-b";
   await page.evaluate(() =>
     document.dispatchEvent(new Event("visibilitychange")),
   );
@@ -171,16 +179,81 @@ test("FL-05 desktop dashboard survives my-courses 500 error", async ({
       },
     }),
   );
+  const dashboard = makeDashboard("user-1", "Learner", 2);
+  dashboard.courseHistory[1] = {
+    ...dashboard.courseHistory[1],
+    progress: 100,
+    status: "COMPLETED",
+    completedLessonCount: 4,
+  };
+  delete (dashboard.courseHistory[1] as { hasCertificate?: boolean })
+    .hasCertificate;
   await page.route("**/api/bff/learner/dashboard", (route) =>
-    route.fulfill({ json: makeDashboard("user-1", "Learner", 2) }),
+    route.fulfill({ json: dashboard }),
   );
-  await page.route("**/api/bff/learner/my-courses**", (route) =>
-    route.fulfill({ status: 500, json: { message: "Programs unavailable" } }),
-  );
+  let myCoursesShouldFail = true;
+  await page.route("**/api/bff/learner/my-courses**", (route) => {
+    if (myCoursesShouldFail) {
+      return route.fulfill({
+        status: 500,
+        json: { message: "Programs unavailable" },
+      });
+    }
+    return route.fulfill({
+      json: {
+        kind: "program",
+        items: [
+          {
+            kind: "program",
+            programId: "prog-1",
+            title: "Program One",
+            description: "",
+            imageUrl: null,
+            status: "IN_PROGRESS",
+            progress: 50,
+            courseCount: 2,
+            completedCourseCount: 1,
+            staged: false,
+            completion: {
+              requiredTotal: 2,
+              requiredCompleted: 1,
+              electiveRequired: 0,
+              electiveCompleted: 0,
+            },
+          },
+        ],
+        pagination: { page: 1, pageSize: 6, total: 1, totalPages: 1 },
+        counts: {
+          ALL: 1,
+          IN_PROGRESS: 1,
+          COMPLETED: 0,
+          NOT_STARTED: 0,
+          coursesTotal: 2,
+          programsTotal: 1,
+        },
+      },
+    });
+  });
 
   await page.goto(origin + "/dashboard");
   await expect(page.getByText("Learner Course 1").first()).toBeVisible();
   await expect(page.getByText("Learner Course 2").first()).toBeVisible();
+  await expect(page.locator('a[href$="/certificate"]')).toHaveCount(1);
+  await expect(
+    page.locator('a[href="/courses/user-1-course-1/certificate"]'),
+  ).toBeVisible();
+
+  const programsTab = page.getByRole("button", { name: /programs/i });
+  await expect(programsTab).not.toContainText("0");
+  await programsTab.click();
+  const retryButton = page.getByRole("button", { name: /retry/i });
+  await expect(retryButton).toBeVisible();
+  await expect(page.getByText("Program One")).toHaveCount(0);
+
+  myCoursesShouldFail = false;
+  await retryButton.click();
+  await expect(page.getByText("Program One")).toBeVisible();
+  await expect(programsTab).toContainText("1");
 });
 
 for (const count of [0, 1, 3, 6]) {
@@ -275,10 +348,39 @@ test("FL-05 profile lazy-loads overview, preserves failed draft, blocks whitespa
   let enrollmentsCalls = 0;
   await page.route("**/api/bff/enrollments/my-courses", (route) => {
     enrollmentsCalls += 1;
-    return route.fulfill({ json: [] });
+    return route.fulfill({
+      json: [
+        {
+          id: "enr-1",
+          status: "ACTIVE",
+          progress: 100,
+          completed: false,
+          completedLessonCount: 2,
+          createdAt: "2026-01-01T00:00:00Z",
+          course: {
+            id: "course-1",
+            title: "Gate Pending Course",
+            description: "",
+            price: 0,
+            author: {
+              id: "author-1",
+              username: "teacher",
+              firstName: "Teacher",
+              lastName: "One",
+            },
+            lessons: [
+              { id: "l-1", title: "L1", order: 1 },
+              { id: "l-2", title: "L2", order: 2 },
+            ],
+          },
+        },
+      ],
+    });
   });
 
   let putCalls = 0;
+  let holdPut = false;
+  let releasePut = () => {};
   await page.route("**/api/bff/users/profile", async (route) => {
     if (route.request().method() === "GET") {
       return route.fulfill({
@@ -296,6 +398,24 @@ test("FL-05 profile lazy-loads overview, preserves failed draft, blocks whitespa
       });
     }
     putCalls += 1;
+    if (holdPut) {
+      await new Promise<void>((resolve) => {
+        releasePut = resolve;
+      });
+      return route.fulfill({
+        json: {
+          id: "prof-a",
+          username: "prof-a",
+          email: "prof-a@example.test",
+          firstName: "Stale Alice",
+          lastName: "One",
+          phone: "0900000001",
+          createdAt: "2026-01-01T00:00:00Z",
+          mbtiType: null,
+          orgUnit: null,
+        },
+      });
+    }
     return route.fulfill({ status: 503, json: { message: "Unavailable" } });
   });
 
@@ -322,12 +442,25 @@ test("FL-05 profile lazy-loads overview, preserves failed draft, blocks whitespa
 
   await page.getByRole("tab", { name: /overview/i }).click();
   await expect.poll(() => enrollmentsCalls).toBe(1);
+  await expect(page.getByText("Gate Pending Course")).toBeVisible();
+  const completedCard = page.locator("dt", { hasText: /completed/i }).first().locator("..");
+  await expect(completedCard.locator("dd")).toContainText("0");
+
+  await page.getByRole("tab").first().click();
+  holdPut = true;
+  await page.locator("#profile-firstName").fill("Stale Alice");
+  const putStarted = page.waitForRequest(
+    (req) => req.url().includes("/api/bff/users/profile") && req.method() === "PUT",
+  );
+  await page.getByRole("button", { name: /save/i }).click();
+  await putStarted;
 
   activeUser = "prof-b";
   await page.evaluate(() =>
     document.dispatchEvent(new Event("visibilitychange")),
   );
-  await page.getByRole("tab").first().click();
+  await expect(page.locator("#profile-firstName")).toHaveValue("Bob");
+  releasePut();
   await expect(page.locator("#profile-firstName")).toHaveValue("Bob");
   const storedB = await page.evaluate(() =>
     localStorage.getItem("lets-learn:notification-prefs:prof-b"),

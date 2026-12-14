@@ -52,8 +52,18 @@ function LiveGreetingClock() {
 }
 
 export function LearnerDashboardView() {
-  const { session, dashboard, programs, programsTotal, loading, error, reload } =
-    useLearnerDashboard();
+  const {
+    session,
+    dashboard,
+    programs,
+    programsTotal,
+    programsLoading,
+    programsError,
+    reloadPrograms,
+    loading,
+    error,
+    reload,
+  } = useLearnerDashboard();
   const { t, locale, intlTag } = useLocale();
   const d = t.learningCenter;
   if (loading) {
@@ -282,6 +292,9 @@ export function LearnerDashboardView() {
                   dashboard={dashboard}
                   programs={programs}
                   programsTotal={programsTotal}
+                  programsLoading={programsLoading}
+                  programsError={programsError}
+                  onRetryPrograms={reloadPrograms}
                 />
               </div>
             </div>

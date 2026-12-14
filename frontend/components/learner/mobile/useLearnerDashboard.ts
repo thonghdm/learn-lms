@@ -13,7 +13,7 @@ export function useLearnerDashboard() {
   const accessToken = session?.accessToken ?? null;
   const { data, loading, error, reload } = useAsyncResource(
     fetchLearnerDashboard,
-    [userId, accessToken],
+    [userId],
     { enabled: sessionStatus === "authenticated" && Boolean(accessToken) },
   );
 

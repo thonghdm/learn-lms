@@ -69,3 +69,20 @@ Môi trường: Node `v24.24.0` (khớp `.nvmrc` `24`), pnpm `10.28.2`. PostgreS
 | Playwright layout dashboard (mock) | `pnpm --dir frontend exec playwright test dashboard-layout.spec.ts --config="$env:TEMP/fl05.config.cjs" --workers=1` | PASS (19/19 ca) |
 
 **Chưa kiểm chứng:** full regression toàn repo, trình duyệt kết nối trực tiếp API + PostgreSQL thật cho NextAuth session sync khi đổi tài khoản thật, SSE realtime notification stream khi nhận sự kiện thật, và thiết bị cảm ứng thật. Không có quyết định nghiệp vụ nào còn chờ duyệt.
+
+## Rà soát hoàn thiện cuối (14/12/2026) — COMPLETED — READY FOR MERGE
+
+- **Phụ thuộc & thứ tự merge:** Đã xác nhận `origin/fix/fl-04-programs-my-courses` (`75421d3`) là tổ tiên trực tiếp của `HEAD` (`git merge-base --is-ancestor` = `True`); `origin/main` ở `53a50fc`. Thứ tự merge bắt buộc: **FL-02 → FL-03 → FL-04 → FL-05**.
+- **P05-04 (Hoàn thành & điều kiện chứng chỉ):** Đặt `hasCertificate: boolean` bắt buộc trên `courseHistory` ở cả BE/FE, đổi điều kiện hiển thị chứng chỉ ở `CourseHistoryCard` và `CourseListRow` thành `completed && course.hasCertificate === true` (không mở khi thiếu/undefined). Xóa fallback `e.completed ?? e.progress >= 100` trên desktop `/profile` và `LearningOverview` (dùng `completed === true` từ `GET /enrollments/my-courses`), giữ nguyên hiển thị `progress`% bài học tách biệt với trạng thái hoàn thành khóa.
+- **P05-06 (Lỗi cục bộ `/learner/my-courses`):** Tách `useLearnerDashboard` thành hai `useAsyncResource` độc lập (`dashboardResource` và `programsResource` với `preserveDataOnError: true`). Khi `/learner/my-courses` lỗi, dashboard chính vẫn hoạt động, `programsTotal` trả `null` (tab Lộ trình không hiện `0` gây hiểu nhầm), hiển thị trạng thái lỗi kèm nút **Thử lại** (`ErrorState` khi chưa có dữ liệu hoặc banner + nút Thử lại khi còn dữ liệu hợp lệ cùng tài khoản).
+- **P05-01 / P05-02 (Cô lập tài khoản & làm mới token):**
+  - Chuyển `useAsyncResource` trên dashboard desktop/mobile, `/profile` desktop/mobile và `LearningOverview` sang key `[userId]` (giữ `enabled` theo `accessToken`) để làm mới token cùng tài khoản không làm mất state đang hiển thị.
+  - Bổ sung `AbortController` + kiểm tra `profile.id`/`activeUserIdRef` khi lưu hồ sơ (`PUT /users/profile`) và đối chiếu `baseProfile` cho `savedOverride` để phản hồi trễ sau khi đổi tài khoản bị hủy bỏ.
+  - Chuyển tùy chọn thông báo `localStorage` trong `NotificationRealtimeProvider` sang `useSyncExternalStore` theo khóa `lets-learn:notification-prefs:${userId}` (đọc đồng bộ, không trễ 1 tick), gắn `userId` cho `unreadState`/`lastEventAt`, hủy `AbortController` + `reader.cancel()` và kiểm tra `activeUserIdRef` cho SSE và `refreshUnreadCount`, đồng thời không reset `unreadCount` khi làm mới token cùng tài khoản.
+- **Kiểm chứng mục tiêu (Node `v24.24.0` khớp `.nvmrc` `24`, pnpm `10.28.2`):**
+  - `pnpm --dir backend exec tsc --noEmit`: PASS
+  - `pnpm --dir frontend exec tsc --noEmit`: PASS
+  - `pnpm --dir frontend exec eslint` (13 tệp FE & `tests/fl05-dashboard-profile.spec.ts` đã sửa): PASS (0 lỗi, 0 cảnh báo)
+  - **Chưa kiểm chứng trong đợt rà soát cuối:** không chạy lại production `build`, full regression, benchmark, hay Playwright suite mở rộng (các ca bổ sung trong `fl05-dashboard-profile.spec.ts` chưa chạy lại Playwright ở bước cuối này).
+
+**Trạng thái:** **COMPLETED — READY FOR MERGE** (không tự động merge hoặc deploy).

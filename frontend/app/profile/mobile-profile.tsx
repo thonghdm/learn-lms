@@ -53,15 +53,22 @@ export default function ProfilePage() {
     reload: reloadProfile,
   } = useAsyncResource<Profile>(
     (signal) => api.get<Profile>("/users/profile", { signal }).then((res) => res.data),
-    [userId, token],
+    [userId],
     { enabled: status === "authenticated" && Boolean(token) },
   );
+  const activeUserIdRef = useRef<string | null>(userId);
+  useEffect(() => {
+    activeUserIdRef.current = userId;
+  }, [userId]);
   const [savedOverride, setSavedOverride] = useState<{
     userId: string;
+    baseProfile: Profile | null;
     profile: Profile;
   } | null>(null);
   const profile =
-    savedOverride && savedOverride.userId === userId
+    savedOverride &&
+    savedOverride.userId === userId &&
+    savedOverride.baseProfile === fetchedProfile
       ? savedOverride.profile
       : fetchedProfile;
   const profileFailed = Boolean(profileError);
@@ -234,7 +241,14 @@ export default function ProfilePage() {
                       key={profile.id}
                       profile={profile}
                       onSaved={(data) => {
-                        if (userId) setSavedOverride({ userId, profile: data });
+                        if (!activeUserIdRef.current || data.id !== activeUserIdRef.current) {
+                          return;
+                        }
+                        setSavedOverride({
+                          userId: data.id,
+                          baseProfile: fetchedProfile,
+                          profile: data,
+                        });
                         void update({}).catch(() => null);
                       }}
                     />
@@ -264,8 +278,8 @@ export default function ProfilePage() {
               )}
             </div>
             {active === "notifications" && <NotificationSettings />}
-            {active === "learning" && token && (
-              <LearningOverview token={token} />
+            {active === "learning" && token && userId && (
+              <LearningOverview userId={userId} token={token} />
             )}
           </div>
         </div>

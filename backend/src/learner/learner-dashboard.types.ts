@@ -70,7 +70,7 @@ export interface LearnerDashboard {
     nextLessonId: string | null;
     lessonCount: number;
     completedLessonCount: number;
-    hasCertificate?: boolean;
+    hasCertificate: boolean;
   }>;
   skillDistribution: Array<{
     tagId: string;

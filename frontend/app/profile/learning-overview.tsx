@@ -38,7 +38,13 @@ interface Enrollment {
   course: Course;
   createdAt: string;
 }
-export function LearningOverview({ token }: { token: string }) {
+export function LearningOverview({
+  userId,
+  token,
+}: {
+  userId: string;
+  token: string;
+}) {
   const { t } = useLocale();
   const s = t.profilePage;
   const p = t.profileSettings;
@@ -49,13 +55,13 @@ export function LearningOverview({ token }: { token: string }) {
     reload: loadEnrollments,
   } = useAsyncResource<Enrollment[]>(
     (signal) => fetchEnrollments(token, signal),
-    [token],
-    { enabled: Boolean(token) },
+    [userId],
+    { enabled: Boolean(userId && token) },
   );
   const enrollments = data ?? [];
   const loadError = error ? p.coursesLoadFailed : null;
   const completedCourses = (enrollments || []).filter(
-    (e) => e.completed ?? e.progress >= 100,
+    (e) => e.completed === true,
   ).length;
   const totalLessons = (enrollments || []).reduce(
     (acc, e) => acc + (e.course.lessons?.length || 0),
@@ -129,7 +135,7 @@ export function LearningOverview({ token }: { token: string }) {
           {enrollments.length > 0 ? (
             <ul className="divide-y">
               {(enrollments || []).map((enrollment) => {
-                const done = enrollment.completed ?? enrollment.progress >= 100;
+                const done = enrollment.completed === true;
                 return (
                   <li key={enrollment.id} className="py-4 first:pt-0 last:pb-0">
                     <div className="mb-3 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">

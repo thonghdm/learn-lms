@@ -15,8 +15,10 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { CourseCover } from "@/components/courses/course-cover";
+import { ErrorState } from "@/components/ui/error-state";
 import { Progress } from "@/components/ui/progress";
 import { SegmentedControl } from "@/components/ui/segmented-control";
+import { LoadingRegion, Skeleton } from "@/components/ui/skeleton";
 import { useLocale } from "@/lib/i18n/use-locale";
 import type {
   LearnerDashboard,
@@ -32,10 +34,16 @@ export function CourseHistoryCard({
   dashboard,
   programs = [],
   programsTotal,
+  programsLoading = false,
+  programsError = false,
+  onRetryPrograms,
 }: {
   dashboard: LearnerDashboard;
   programs?: LearnerMyProgramItem[];
-  programsTotal?: number;
+  programsTotal?: number | null;
+  programsLoading?: boolean;
+  programsError?: boolean;
+  onRetryPrograms?: () => void;
 }) {
   const { t } = useLocale();
   const d = t.learningCenter;
@@ -128,7 +136,7 @@ export function CourseHistoryCard({
     {
       value: "program" as const,
       label: d.catalog.programsTab,
-      count: programsTotal ?? programs.length,
+      count: typeof programsTotal === "number" ? programsTotal : undefined,
       icon: <Layers aria-hidden="true" className="size-3.5" />,
     },
   ];
@@ -186,23 +194,54 @@ export function CourseHistoryCard({
                 ))}
               </div>
             )
-          ) : pagedPrograms.length === 0 ? (
-            <div className="flex flex-col items-center gap-3 rounded-xl border border-dashed px-6 py-10 text-center">
-              <p className="text-sm text-muted-foreground">
-                {d.programs.empty}
-              </p>
-              <Button asChild variant="outline">
-                <Link href="/courses">
-                  {d.programs.exploreCta}
-                  <ArrowUpRight aria-hidden="true" className="size-3.5" />
-                </Link>
-              </Button>
-            </div>
+          ) : programsLoading && programs.length === 0 ? (
+            <LoadingRegion label={d.common.loading} className="space-y-3">
+              <Skeleton className="h-20 w-full rounded-xl" />
+              <Skeleton className="h-20 w-full rounded-xl" />
+            </LoadingRegion>
+          ) : programsError && programs.length === 0 ? (
+            <ErrorState
+              title={d.catalog.programsTab}
+              message={d.common.loadError}
+              onRetry={onRetryPrograms}
+              retryLabel={d.common.retry}
+            />
           ) : (
-            <div className="divide-y rounded-xl border bg-background/40 lg:max-h-[34rem] lg:overflow-y-auto">
-              {pagedPrograms.map((program) => (
-                <ProgramHistoryRow key={program.programId} program={program} />
-              ))}
+            <div className="space-y-3">
+              {programsError ? (
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-destructive/40 bg-destructive/5 px-3.5 py-2.5 text-sm">
+                  <span className="text-foreground">{d.common.loadError}</span>
+                  {onRetryPrograms ? (
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      onClick={onRetryPrograms}
+                    >
+                      {d.common.retry}
+                    </Button>
+                  ) : null}
+                </div>
+              ) : null}
+              {pagedPrograms.length === 0 ? (
+                <div className="flex flex-col items-center gap-3 rounded-xl border border-dashed px-6 py-10 text-center">
+                  <p className="text-sm text-muted-foreground">
+                    {d.programs.empty}
+                  </p>
+                  <Button asChild variant="outline">
+                    <Link href="/courses">
+                      {d.programs.exploreCta}
+                      <ArrowUpRight aria-hidden="true" className="size-3.5" />
+                    </Link>
+                  </Button>
+                </div>
+              ) : (
+                <div className="divide-y rounded-xl border bg-background/40 lg:max-h-[34rem] lg:overflow-y-auto">
+                  {pagedPrograms.map((program) => (
+                    <ProgramHistoryRow key={program.programId} program={program} />
+                  ))}
+                </div>
+              )}
             </div>
           )}
 
@@ -286,7 +325,7 @@ function CourseHistoryRow({
           )}
         </p>
         <div className="flex items-center gap-1.5">
-          {completed && course.hasCertificate !== false ? (
+          {completed && course.hasCertificate === true ? (
             <Button
               asChild
               size="icon"

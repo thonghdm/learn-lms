@@ -5,8 +5,10 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useMemo,
   useRef,
   useState,
+  useSyncExternalStore,
 } from 'react';
 import { useRouter } from 'next/navigation';
 import { useSession } from 'next-auth/react';
@@ -27,12 +29,17 @@ const DEFAULT_PREFS: NotificationPrefs = {
   soundEnabled: true,
   toastEnabled: true,
 };
+const prefsListeners = new Set<() => void>();
 
-function readStoredPrefs(storageKey: string | null): NotificationPrefs {
-  if (typeof window === 'undefined' || !storageKey) return DEFAULT_PREFS;
+function emitPrefsChange() {
+  for (const listener of prefsListeners) {
+    listener();
+  }
+}
+
+function parseStoredPrefs(raw: string | null): NotificationPrefs {
+  if (!raw) return DEFAULT_PREFS;
   try {
-    const raw = window.localStorage.getItem(storageKey);
-    if (!raw) return DEFAULT_PREFS;
     const parsed = JSON.parse(raw) as Partial<NotificationPrefs>;
     return {
       realtimeEnabled:
@@ -126,14 +133,61 @@ export function NotificationRealtimeProvider({
 
   const userId = session?.user?.id ?? null;
   const accessToken = session?.accessToken;
+  const hasAccessToken = Boolean(accessToken);
   const storageKey =
     status === 'authenticated' && userId
       ? `${PREFS_STORAGE_KEY}:${userId}`
       : null;
 
-  const [prefs, setPrefs] = useState<NotificationPrefs>(DEFAULT_PREFS);
-  const [unreadCount, setUnreadCount] = useState(0);
-  const [lastEventAt, setLastEventAt] = useState(0);
+  const subscribePrefs = useCallback(
+    (onStoreChange: () => void) => {
+      prefsListeners.add(onStoreChange);
+      const onStorage = (event: StorageEvent) => {
+        if (event.key !== null && event.key !== storageKey) return;
+        onStoreChange();
+      };
+      window.addEventListener('storage', onStorage);
+      return () => {
+        prefsListeners.delete(onStoreChange);
+        window.removeEventListener('storage', onStorage);
+      };
+    },
+    [storageKey],
+  );
+
+  const getPrefsSnapshot = useCallback(() => {
+    if (!storageKey || typeof window === 'undefined') return null;
+    try {
+      return window.localStorage.getItem(storageKey);
+    } catch {
+      return null;
+    }
+  }, [storageKey]);
+
+  const rawPrefs = useSyncExternalStore(
+    subscribePrefs,
+    getPrefsSnapshot,
+    () => null,
+  );
+  const prefs = useMemo(() => parseStoredPrefs(rawPrefs), [rawPrefs]);
+
+  const [unreadState, setUnreadState] = useState<{
+    userId: string | null;
+    count: number;
+    lastEventAt: number;
+  }>({ userId: null, count: 0, lastEventAt: 0 });
+
+  const activeUserIdRef = useRef<string | null>(
+    status === 'authenticated' ? userId : null,
+  );
+  const accessTokenRef = useRef<string | null>(accessToken ?? null);
+  useEffect(() => {
+    activeUserIdRef.current = status === 'authenticated' ? userId : null;
+    accessTokenRef.current = accessToken ?? null;
+  }, [status, userId, accessToken]);
+
+  const unreadSeqRef = useRef(0);
+  const unreadAbortRef = useRef<AbortController | null>(null);
 
   const prefsRef = useRef(prefs);
   useEffect(() => {
@@ -145,81 +199,136 @@ export function NotificationRealtimeProvider({
     toastLabelsRef.current = { title: n.newToastTitle, viewNow: n.viewNow };
   }, [n.newToastTitle, n.viewNow]);
 
-  useEffect(() => {
-    const sync = (event?: StorageEvent) => {
-      if (event && event.key !== null && event.key !== storageKey) return;
-      setPrefs(readStoredPrefs(storageKey));
-    };
-    const init = window.setTimeout(() => sync(), 0);
-    window.addEventListener('storage', sync);
-    return () => {
-      window.clearTimeout(init);
-      window.removeEventListener('storage', sync);
-    };
-  }, [storageKey]);
-
   const updatePrefs = useCallback(
     (patch: Partial<NotificationPrefs>) => {
-      setPrefs((prev) => {
-        const next = { ...prev, ...patch };
-        if (storageKey) {
-          try {
-            window.localStorage.setItem(storageKey, JSON.stringify(next));
-          } catch {
-            // ignore storage quota errors
-          }
-        }
-        return next;
-      });
+      if (!storageKey || typeof window === 'undefined') return;
+      try {
+        const current = parseStoredPrefs(window.localStorage.getItem(storageKey));
+        const next = { ...current, ...patch };
+        window.localStorage.setItem(storageKey, JSON.stringify(next));
+        emitPrefsChange();
+      } catch {
+        return;
+      }
     },
     [storageKey],
   );
 
+  const setUnreadCount = useCallback(
+    (count: number) => {
+      if (status !== 'authenticated' || !userId) return;
+      setUnreadState((prev) => ({
+        userId,
+        count,
+        lastEventAt: prev.userId === userId ? prev.lastEventAt : 0,
+      }));
+    },
+    [status, userId],
+  );
+
   const refreshUnreadCount = useCallback(async () => {
-    if (status !== 'authenticated' || !userId || !accessToken) return;
+    if (status !== 'authenticated' || !userId || !accessTokenRef.current) return;
+    unreadAbortRef.current?.abort();
+    const controller = new AbortController();
+    unreadAbortRef.current = controller;
+    const seq = ++unreadSeqRef.current;
+    const targetUserId = userId;
     try {
-      const res = await fetchLearnerNotifications({ page: 1, pageSize: 1 });
-      setUnreadCount(res.counts.totalUnread);
+      const res = await fetchLearnerNotifications(
+        { page: 1, pageSize: 1 },
+        controller.signal,
+      );
+      if (
+        controller.signal.aborted ||
+        seq !== unreadSeqRef.current ||
+        activeUserIdRef.current !== targetUserId
+      ) {
+        return;
+      }
+      setUnreadState((prev) => ({
+        userId: targetUserId,
+        count: res.counts.totalUnread,
+        lastEventAt: prev.userId === targetUserId ? prev.lastEventAt : 0,
+      }));
     } catch {
       return;
     }
-  }, [status, userId, accessToken]);
+  }, [status, userId]);
 
   useEffect(() => {
-    if (status !== 'authenticated' || !userId || !accessToken) return;
+    if (status !== 'authenticated' || !userId || !hasAccessToken) {
+      unreadAbortRef.current?.abort();
+      return;
+    }
+    unreadAbortRef.current?.abort();
     const controller = new AbortController();
+    unreadAbortRef.current = controller;
+    const seq = ++unreadSeqRef.current;
+    const targetUserId = userId;
     async function run() {
-      setUnreadCount(0);
       try {
-        const res = await fetchLearnerNotifications({ page: 1, pageSize: 1 }, controller.signal);
-        if (!controller.signal.aborted) {
-          setUnreadCount(res.counts.totalUnread);
+        const res = await fetchLearnerNotifications(
+          { page: 1, pageSize: 1 },
+          controller.signal,
+        );
+        if (
+          controller.signal.aborted ||
+          seq !== unreadSeqRef.current ||
+          activeUserIdRef.current !== targetUserId
+        ) {
+          return;
         }
+        setUnreadState((prev) => ({
+          userId: targetUserId,
+          count: res.counts.totalUnread,
+          lastEventAt: prev.userId === targetUserId ? prev.lastEventAt : 0,
+        }));
       } catch {
         return;
       }
     }
     void run();
-    return () => controller.abort();
-  }, [status, userId, accessToken]);
+    return () => {
+      controller.abort();
+    };
+  }, [status, userId, hasAccessToken]);
 
   useEffect(() => {
-    if (status !== 'authenticated' || !prefs.realtimeEnabled || !accessToken) return;
+    if (
+      status !== 'authenticated' ||
+      !userId ||
+      !prefs.realtimeEnabled ||
+      !hasAccessToken
+    ) {
+      return;
+    }
 
+    const targetUserId = userId;
     let cancelled = false;
     let controller = new AbortController();
+    let activeReader: ReadableStreamDefaultReader<Uint8Array> | null = null;
     let reconnectTimer: number | null = null;
     let retryDelay = 1500;
 
     const handleIncomingEvent = (rawData: string) => {
+      if (
+        cancelled ||
+        controller.signal.aborted ||
+        activeUserIdRef.current !== targetUserId
+      ) {
+        return;
+      }
       try {
         const payload = JSON.parse(rawData) as {
           subject?: string;
           preview?: string;
         };
         if (!payload.subject) return;
-        setUnreadCount((prev) => prev + 1);
-        setLastEventAt(Date.now());
+        setUnreadState((prev) => ({
+          userId: targetUserId,
+          count: (prev.userId === targetUserId ? prev.count : 0) + 1,
+          lastEventAt: Date.now(),
+        }));
 
         if (prefsRef.current.soundEnabled) {
           playNotificationChime();
@@ -239,12 +348,13 @@ export function NotificationRealtimeProvider({
     };
 
     const connect = async () => {
-      if (cancelled) return;
+      const token = accessTokenRef.current;
+      if (cancelled || !token || activeUserIdRef.current !== targetUserId) return;
       controller = new AbortController();
       try {
         const res = await fetch('/api/bff/learner/notifications/stream', {
           headers: {
-            Authorization: `Bearer ${accessToken}`,
+            Authorization: `Bearer ${token}`,
             Accept: 'text/event-stream',
           },
           signal: controller.signal,
@@ -259,12 +369,20 @@ export function NotificationRealtimeProvider({
         }
         retryDelay = 1500;
         const reader = res.body.getReader();
+        activeReader = reader;
         const decoder = new TextDecoder();
         let buffer = '';
 
         while (!cancelled) {
           const { done, value } = await reader.read();
-          if (done) break;
+          if (
+            done ||
+            cancelled ||
+            controller.signal.aborted ||
+            activeUserIdRef.current !== targetUserId
+          ) {
+            break;
+          }
           buffer += decoder.decode(value, { stream: true });
           const chunks = buffer.split('\n\n');
           buffer = chunks.pop() ?? '';
@@ -283,9 +401,11 @@ export function NotificationRealtimeProvider({
         }
       } catch {
         // fall through to reconnect
+      } finally {
+        activeReader = null;
       }
 
-      if (!cancelled) {
+      if (!cancelled && activeUserIdRef.current === targetUserId) {
         reconnectTimer = window.setTimeout(() => {
           retryDelay = Math.min(30_000, retryDelay * 2);
           void connect();
@@ -298,17 +418,25 @@ export function NotificationRealtimeProvider({
     return () => {
       cancelled = true;
       controller.abort();
+      void activeReader?.cancel().catch(() => undefined);
       if (reconnectTimer !== null) window.clearTimeout(reconnectTimer);
     };
-  }, [status, accessToken, prefs.realtimeEnabled, router]);
+  }, [status, userId, hasAccessToken, prefs.realtimeEnabled, router]);
 
-  const effectiveUnread = status === 'authenticated' ? unreadCount : 0;
+  const effectiveUnread =
+    status === 'authenticated' && userId && unreadState.userId === userId
+      ? unreadState.count
+      : 0;
+  const effectiveLastEventAt =
+    status === 'authenticated' && userId && unreadState.userId === userId
+      ? unreadState.lastEventAt
+      : 0;
 
   return (
     <NotificationRealtimeContext.Provider
       value={{
         unreadCount: effectiveUnread,
-        lastEventAt,
+        lastEventAt: effectiveLastEventAt,
         prefs,
         setUnreadCount,
         updatePrefs,

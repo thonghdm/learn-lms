@@ -4,7 +4,7 @@ import MobileProfile from "./mobile-profile";
 
 import { useAsyncResource } from "@/hooks/useAsyncResource";
 import { useSession } from "next-auth/react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { redirect } from "next/navigation";
 import Link from "next/link";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -89,7 +89,7 @@ function DesktopProfile() {
   const [activeTab, setActiveTab] = useState("settings");
   const { data, loading, error, reload: loadEnrollments } = useAsyncResource<Enrollment[]>(
     (signal) => fetchEnrollments(token!, signal),
-    [userId, token],
+    [userId],
     {
       enabled: status === "authenticated" && Boolean(token) && activeTab !== "settings",
     },
@@ -102,15 +102,22 @@ function DesktopProfile() {
     reload: reloadProfile,
   } = useAsyncResource<Profile>(
     (signal) => api.get<Profile>("/users/profile", { signal }).then((res) => res.data),
-    [userId, token],
+    [userId],
     { enabled: status === "authenticated" && Boolean(token) },
   );
+  const activeUserIdRef = useRef<string | null>(userId);
+  useEffect(() => {
+    activeUserIdRef.current = userId;
+  }, [userId]);
   const [savedOverride, setSavedOverride] = useState<{
     userId: string;
+    baseProfile: Profile | null;
     profile: Profile;
   } | null>(null);
   const profile =
-    savedOverride && savedOverride.userId === userId
+    savedOverride &&
+    savedOverride.userId === userId &&
+    savedOverride.baseProfile === fetchedProfile
       ? savedOverride.profile
       : fetchedProfile;
   const profileFailed = Boolean(profileError);
@@ -150,7 +157,7 @@ function DesktopProfile() {
   }
 
   const completedCourses = (enrollments || []).filter(
-    (e) => e.completed ?? e.progress >= 100,
+    (e) => e.completed === true,
   ).length;
   const totalLessons = (enrollments || []).reduce(
     (acc, e) => acc + (e.course.lessons?.length || 0),
@@ -286,7 +293,14 @@ function DesktopProfile() {
                       key={profile.id}
                       profile={profile}
                       onSaved={(data) => {
-                        if (userId) setSavedOverride({ userId, profile: data });
+                        if (!activeUserIdRef.current || data.id !== activeUserIdRef.current) {
+                          return;
+                        }
+                        setSavedOverride({
+                          userId: data.id,
+                          baseProfile: fetchedProfile,
+                          profile: data,
+                        });
                         void update({}).catch(() => null);
                       }}
                     />
@@ -470,7 +484,7 @@ function DesktopProfile() {
                   ) : (enrollments || []).length > 0 ? (
                     <ul className="divide-y">
                       {(enrollments || []).map((enrollment) => {
-                        const done = enrollment.completed ?? enrollment.progress >= 100;
+                        const done = enrollment.completed === true;
                         return (
                           <li
                             key={enrollment.id}
