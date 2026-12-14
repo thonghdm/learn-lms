@@ -1,6 +1,7 @@
 import { OrganizationsModule } from './organizations/organizations.module';
-import { APP_INTERCEPTOR } from '@nestjs/core';
+import { APP_GUARD, APP_INTERCEPTOR } from '@nestjs/core';
 import { LegacyAccessInterceptor } from './organizations/legacy-access.interceptor';
+import { InternalApiKeyGuard } from './auth/internal-api-key.guard';
 import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import { AppController } from './app.controller';
@@ -49,6 +50,7 @@ import { PersonalityModule } from './personality/personality.module';
   controllers: [AppController],
   providers: [
     AppService,
+    { provide: APP_GUARD, useClass: InternalApiKeyGuard },
     { provide: APP_INTERCEPTOR, useClass: LegacyAccessInterceptor },
     { provide: APP_INTERCEPTOR, useClass: AuditInterceptor },
   ],

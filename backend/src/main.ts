@@ -6,9 +6,11 @@ import { ValidationPipe } from '@nestjs/common';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import { runAutoMigrations } from './prisma/auto-migrate';
 import { jwtConstants } from './auth/constants';
+import { resolveInternalApiKey } from './auth/internal-api-key.guard';
 
 async function bootstrap() {
   void jwtConstants.secret;
+  void resolveInternalApiKey();
   await runAutoMigrations();
 
   const app = await NestFactory.create<NestExpressApplication>(AppModule);

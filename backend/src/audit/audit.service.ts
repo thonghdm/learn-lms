@@ -26,8 +26,10 @@ export function extractClientIp(req: {
   headers?: Record<string, string | string[] | undefined>;
   ip?: string;
   socket?: { remoteAddress?: string };
+  isTrustedInternalProxy?: boolean;
 }): string | null {
-  const trustProxy = process.env.TRUST_PROXY === 'true';
+  const trustProxy =
+    process.env.TRUST_PROXY === 'true' || req.isTrustedInternalProxy === true;
   const forwarded = trustProxy ? req.headers?.['x-forwarded-for'] : undefined;
   const raw = Array.isArray(forwarded)
     ? forwarded[0]
