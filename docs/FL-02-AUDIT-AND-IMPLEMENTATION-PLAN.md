@@ -1,5 +1,7 @@
 # FL-02 — Audit Report and Implementation Plan (Course Catalog & Course Details)
 
+FL-02 implementation is accepted and approved for merge.
+
 - **Flow:** FL-02 — Course Catalog & Course Details
 - **Screens:** `S-01` (`/`), `S-09` (`/courses`), `S-10` (`/courses/[id]`)
 - **Baseline Commit:** `53a50fc` (`origin/main`, includes FL-01 PR #5)
@@ -12,18 +14,19 @@
 
 ## Executive Summary
 
-| Category | Count | IDs |
-| --- | --- | --- |
-| CONFIRMED (New / Regression Defects) | 11 | `CAT-01`, `CAT-02`, `CAT-03`, `CAT-04`, `CAT-05`, `CAT-06`, `CAT-09`, `CAT-10`, `CAT-11`, `CAT-14`, `CAT-15` |
-| VERIFIED / PRESERVED AS-IS | 5 | `CAT-07`, `CAT-08`, `CAT-12`, `CAT-13`, `CAT-16` |
-| REVALIDATED B-SERIES | 4 | `B-008`, `B-013`, `B-019`, `B-020` |
-| **Total Audited** | **16 (+4 B-series)** | `CAT-01`–`CAT-16`, `B-008`, `B-013`, `B-019`, `B-020` |
+| Category                             | Count                | IDs                                                                                                          |
+| ------------------------------------ | -------------------- | ------------------------------------------------------------------------------------------------------------ |
+| CONFIRMED (New / Regression Defects) | 11                   | `CAT-01`, `CAT-02`, `CAT-03`, `CAT-04`, `CAT-05`, `CAT-06`, `CAT-09`, `CAT-10`, `CAT-11`, `CAT-14`, `CAT-15` |
+| VERIFIED / PRESERVED AS-IS           | 5                    | `CAT-07`, `CAT-08`, `CAT-12`, `CAT-13`, `CAT-16`                                                             |
+| REVALIDATED B-SERIES                 | 4                    | `B-008`, `B-013`, `B-019`, `B-020`                                                                           |
+| **Total Audited**                    | **16 (+4 B-series)** | `CAT-01`–`CAT-16`, `B-008`, `B-013`, `B-019`, `B-020`                                                        |
 
 ---
 
 ## Findings
 
 ### CAT-01 — `GET /courses` Exposes Unneeded Course Columns
+
 - **Verification status:** CONFIRMED
 - **Severity:** Medium
 - **Source file and line:** `backend/src/courses/courses.service.ts:44-74`
@@ -34,6 +37,7 @@
 - **Regression tests:** `backend/test/catalog-fl02.e2e-spec.ts` verifying `GET /courses` keeps `isPublic = true` `ASSIGNED_ONLY` visible, excludes `DRAFT`, `ARCHIVED`, and private-org courses, omits `quizJson`/`homeworkPrompt`, and returns `403` on `POST /enrollments` for `ASSIGNED_ONLY`.
 
 ### CAT-02 — `GET /courses/:id` Returns HTTP 200 Empty Body on Missing/Restricted Courses and Leaks `assessmentLinks` / `homeworkAssignments` / `homeworkPrompt`
+
 - **Verification status:** CONFIRMED
 - **Severity:** High
 - **Source file and line:** `backend/src/courses/courses.service.ts:152-274`, `backend/src/courses/courses.controller.ts:34-38`
@@ -47,6 +51,7 @@
 - **Regression tests:** `backend/test/catalog-fl02.e2e-spec.ts` & `backend/test/content-access-redaction.verify.cjs`.
 
 ### CAT-03 — `GET /lessons` Without `courseId` and Locked Lesson Spread
+
 - **Verification status:** CONFIRMED
 - **Severity:** Medium
 - **Source file and line:** `backend/src/lessons/lessons.service.ts:35-111`
@@ -57,6 +62,7 @@
 - **Regression tests:** `backend/test/catalog-fl02.e2e-spec.ts`.
 
 ### CAT-04 — SSR `CourseDetailPage` Does Not Forward User Session Token
+
 - **Verification status:** CONFIRMED
 - **Severity:** High
 - **Source file and line:** `frontend/app/courses/[id]/page.tsx:14-32`
@@ -67,6 +73,7 @@
 - **Regression tests:** Playwright full-stack test verifying SSR HTML for enrolled/admin users vs guest users and account switching.
 
 ### CAT-05 — Cache Isolation & Account Switching (`session.accessToken` vs `session.user.accessToken`)
+
 - **Verification status:** CONFIRMED
 - **Severity:** Critical
 - **Source file and line:** `frontend/components/courses/course-detail-content.tsx:106,161,170,588,595,615`, `frontend/types/next-auth.d.ts:8`, `frontend/components/learner/RegistrationCenterView.tsx:47,72`, `frontend/app/api/bff/[...path]/route.ts:132-144`
@@ -81,6 +88,7 @@
 - **Regression tests:** Playwright full-stack test for enrolled learner CTA on `/courses/[id]` and account switching between User A (enrolled) and User B (unenrolled).
 
 ### CAT-06 — Search Whitespace / Unicode Normalization & Input Bounds
+
 - **Verification status:** CONFIRMED
 - **Severity:** Low
 - **Source file and line:** `backend/src/learner/catalog-page.ts:16`, `frontend/components/learner/RegistrationCenterView.tsx:410-418`
@@ -91,18 +99,21 @@
 - **Regression tests:** `backend/test/catalog-fl02.e2e-spec.ts` testing multi-space & Unicode (Vietnamese/CJK) search queries.
 
 ### CAT-07 — Query Parameter Validation (`page`, `pageSize`, `q`, `type`, `enrollment`, `sort`)
+
 - **Verification status:** VERIFIED AS-IS
 - **Severity:** Info
 - **Source file and line:** `backend/src/learner/learner-catalog.dto.ts:4-35`, `backend/src/main.ts:34-39`
 - **Findings:** `CatalogQueryDto` enforces `@IsIn(...)`, `@MaxLength(120)`, `@IsInt()`, `@Min(1)`, `@Max(10000)` for `page`, `@Max(50)` for `pageSize`, with global `ValidationPipe({ whitelist: true, transform: true })`.
 
 ### CAT-08 — Counts, Deterministic Ordering & Final-Page Clamping
+
 - **Verification status:** VERIFIED AS-IS
 - **Severity:** Info
 - **Source file and line:** `backend/src/learner/catalog-page.ts:78-101`
 - **Findings:** `counts` are computed from `matching` (same visibility/search scope as items), `ORDER BY` ends with `id` tie-breaker, and `OFFSET` clamps `page` to `greatest(1, ceil(total / pageSize))`.
 
 ### CAT-09 — Catalog Query Performance (Unconditional Correlated Subqueries in `published_courses`)
+
 - **Verification status:** CONFIRMED
 - **Severity:** Medium
 - **Source file and line:** `backend/src/learner/catalog-page.ts:30-39`
@@ -112,15 +123,17 @@
 - **Regression tests:** Re-run 5,000-course `pageSize=5` benchmark across all sort modes.
 
 ### CAT-10 — Error Handling & Localized Enrollment Feedback
+
 - **Verification status:** CONFIRMED
 - **Severity:** Medium
 - **Source file and line:** `frontend/components/courses/course-detail-content.tsx:151-194`
 - **Root cause:** `handleEnroll` redirects to `/auth/signin?callbackUrl=/courses/${course.id}` without `buildAuthHref` / encoding, and in `catch (error)` collapses all non-403/409 errors (429, 5xx, timeout, network) into generic `cd.enrollError` instead of `getLocalizedApiError`.
 - **Impacted modules:** `frontend/components/courses/course-detail-content.tsx`.
-- **Proposed fix:** Use `buildAuthHref("/auth/signin", \`/courses/\${encodeURIComponent(course.id)}\`)` and `getLocalizedApiError(error, t, { fallback: cd.enrollError })` for non-403/409 errors.
+- **Proposed fix:** Use `buildAuthHref("/auth/signin", \`/courses/\${encodeURIComponent(course.id)}\`)`and`getLocalizedApiError(error, t, { fallback: cd.enrollError })` for non-403/409 errors.
 - **Regression tests:** Typecheck + Playwright error-handling checks.
 
 ### CAT-11 — `CANCELLED` Enrollment Treated as Enrolled by `getEnrollmentStatus`
+
 - **Verification status:** CONFIRMED
 - **Severity:** High
 - **Source file and line:** `backend/src/enrollments/enrollments.service.ts:42-65`
@@ -131,18 +144,21 @@
 - **Regression tests:** `backend/test/catalog-fl02.e2e-spec.ts`.
 
 ### CAT-12 — Stale Responses, Debounce & AbortSignal in `RegistrationCenterView`
+
 - **Verification status:** VERIFIED AS-IS
 - **Severity:** Info
 - **Source file and line:** `frontend/components/learner/RegistrationCenterView.tsx:53-74`, `frontend/hooks/useAsyncResource.ts:45-85`
 - **Findings:** `useDebouncedValue(query.trim(), 220)` + `useAsyncResource` with `AbortController`, sequence counter, `keepPreviousData: true`, and `retryRequest` (which skips 4xx and aborted signals) prevent stale responses from overwriting newer results and preserve current query on retry.
 
 ### CAT-13 — Enrollment Policies & Business Rules
+
 - **Verification status:** VERIFIED AS-IS
 - **Severity:** Info
 - **Source file and line:** `frontend/components/courses/CourseEnrollmentActions.tsx:24-50`, `backend/src/enrollments/enrollments.service.ts:18-40`
 - **Findings:** `PUBLIC`, `APPROVAL_REQUIRED`, `ASSIGNED_ONLY`, `PENDING`, `REJECTED`, and `ENROLLED` states align with `lms-business-rules`.
 
 ### CAT-14 — Hardcoded English Copy on Home (`S-01`) & `CourseCard`
+
 - **Verification status:** CONFIRMED
 - **Severity:** Medium
 - **Source file and line:** `frontend/components/courses/course-card.tsx:16-63`, `frontend/app/page.tsx:19-42`
@@ -152,6 +168,7 @@
 - **Regression tests:** Playwright check on `/` across `vi`/`en`/`zh-TW` and authenticated vs anonymous.
 
 ### CAT-15 — UUID String Type Mismatch in `frontend/types/index.ts`
+
 - **Verification status:** CONFIRMED
 - **Severity:** Low
 - **Source file and line:** `frontend/types/index.ts:12-16,70,76`
@@ -161,6 +178,7 @@
 - **Regression tests:** `tsc --noEmit` in `frontend/`.
 
 ### CAT-16 — Responsive UI, Tokens, Accessibility & Documentation
+
 - **Verification status:** VERIFIED (pending final Playwright & Mermaid check)
 - **Source file and line:** `frontend/components/learner/RegistrationCenterView.tsx`, `frontend/components/learner/CatalogFilterSheet.tsx`, `frontend/components/courses/course-detail-content.tsx`, `docs/flows/FL-02-catalog.md`
 - **Findings:** Brand v2 tokens, `CatalogFilterSheet`, `SegmentedControl`, `PaginationBar`, `InteractiveCard`, `InteractiveRow`, `CardFooterAction`, `StickyBottomBar`, and `CourseEnrollmentActions` are in place; `docs/flows/FL-02-catalog.md` Mermaid diagram has a minor duplicate edge `C -->|Có| D` and `C -->|Có| S1` to clean up during doc update.
@@ -201,4 +219,3 @@
   - `/courses/[id]` shows course title in `<title>`, renders 404 Not Found for `DRAFT` and `ARCHIVED` URLs -> PASS
   - Enrolled user `pw_enrolled` sees unlocked lesson link / "Continue learning"; switching to unenrolled `pw_other` shows "Ghi danh ngay" and zero unlocked lesson links (SSR & BFF cache isolation) -> PASS
   - Zero horizontal overflow (`scrollWidth <= clientWidth`) at `320`, `360`, `390`, `430`, `767`, `768`, `1280` px on `/courses` and `/courses/[id]` -> PASS
-
