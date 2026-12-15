@@ -18,6 +18,7 @@ import {
 } from '@prisma/client';
 import { ConfigService } from '@nestjs/config';
 import { PrismaService } from '../../prisma/prisma.service';
+import { finalizeTemporaryMediaAssets } from '../media/media-finalization.helper';
 import {
   Actor,
   Db,
@@ -580,6 +581,9 @@ export class AnnouncementsService implements OnModuleInit, OnModuleDestroy {
           createdById: actorId,
         },
       });
+      await finalizeTemporaryMediaAssets(db, actorId, {
+        texts: [item.contentHtml],
+      });
       if (item.status === 'SCHEDULED') {
         await this.audit.recordInTransaction(db, {
           actorId,
@@ -671,6 +675,11 @@ export class AnnouncementsService implements OnModuleInit, OnModuleDestroy {
               : sanitizeAnnouncementHtml(input.contentHtml),
         },
       });
+      if (input.contentHtml !== undefined) {
+        await finalizeTemporaryMediaAssets(db, actorId, {
+          texts: [item.contentHtml],
+        });
+      }
       if (item.status === 'SCHEDULED') {
         await this.audit.recordInTransaction(db, {
           actorId,

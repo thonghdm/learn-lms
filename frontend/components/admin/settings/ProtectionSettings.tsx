@@ -143,6 +143,7 @@ export function ProtectionSettings({
           <CompactMediaPicker
             id="settings-watermark-image"
             label={s.watermarkImageUrlLabel}
+            uploadContext={{ purpose: "SITE_LOGO" }}
             logo
             disabled={disabled}
             value={form.watermarkImageUrl ?? ""}

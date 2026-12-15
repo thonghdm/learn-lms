@@ -466,6 +466,11 @@ export function ChapterEditor({
           maxLength={50000}
           hint={!primary ? b.chapterContentFallbackHint : undefined}
           editorClassName="min-h-48 max-h-96"
+          uploadContext={{
+            purpose: "LESSON_IMAGE",
+            courseId,
+            lessonId: chapter?.id,
+          }}
           value={value.content}
           onChange={(html) => set("content", html)}
         />

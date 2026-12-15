@@ -7,6 +7,7 @@ import {
 import { PrismaService } from '../../prisma/prisma.service';
 import { Db, isAdmin, RbacService } from '../../rbac/rbac.service';
 import { serializeAsset } from '../media/media.service';
+import { finalizeTemporaryMediaAssets } from '../media/media-finalization.helper';
 import { courseDisplayOrder } from '../../courses/course-display-order';
 import {
   assertCourseStructureEditable,
@@ -162,6 +163,10 @@ export class CourseBuilderService {
       const course = await lockAcademicCourse(db, id);
       await assertCourseStructureEditable(db, course);
       await this.media(db, id, dto);
+      await finalizeTemporaryMediaAssets(db, actorId, {
+        ids: [dto.primaryMediaId, ...(dto.attachmentMediaIds ?? [])],
+        texts: [dto.content, dto.videoUrl],
+      });
       const last = await db.lesson.aggregate({
         where: { courseId: id },
         _max: { order: true },
@@ -219,6 +224,10 @@ export class CourseBuilderService {
         await assertCourseStructureEditable(db, course);
       }
       await this.media(db, id, dto);
+      await finalizeTemporaryMediaAssets(db, actorId, {
+        ids: [dto.primaryMediaId, ...(dto.attachmentMediaIds ?? [])],
+        texts: [dto.content, dto.videoUrl],
+      });
       const hash = contentSnapshot({ ...chapter, ...dto }).hash;
       return db.lesson.update({
         where: { id: chapterId },

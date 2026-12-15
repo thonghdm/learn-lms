@@ -11,6 +11,7 @@ import {
   publicSession,
 } from '../attendance/attendance-access.service';
 import { AttendanceSignaturesService } from '../attendance/attendance-signatures.service';
+import { safeRollbackStoredFile } from '../admin/media/media-rollback.helper';
 import {
   parseAttendanceToken,
   verifyAttendanceToken,
@@ -139,7 +140,7 @@ export class LearnerAttendanceService {
             session.requireLearnerSignature &&
             !record.learnerSignatureKey
           )
-            uploaded = await this.signatures.upload(file);
+            uploaded = await this.signatures.upload(file, session.id);
           const now = new Date();
           const updated = await tx.offlineAttendance.update({
             where: { id: record.id },
@@ -162,7 +163,9 @@ export class LearnerAttendanceService {
         { timeout: 30000 },
       );
     } catch (error) {
-      if (uploaded) await this.signatures.remove(uploaded).catch(() => {});
+      if (uploaded) {
+        await safeRollbackStoredFile(this.db, { remove: (f) => this.signatures.remove(f) }, uploaded);
+      }
       throw error;
     }
   }

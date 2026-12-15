@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { submissionPolicy } from './submission-policy';
 import { lockLearningEnrollment } from '../enrollments/active-enrollment';
 import {
@@ -413,7 +414,13 @@ export class HomeworkService {
   ) {
     const file = validateHomeworkFile(inputFile);
     const initial = await this.assertCanSubmit(courseId, assignmentId, userId);
-    const stored = await this.media.upload(file);
+    const targetSubmissionId = initial.current?.id ?? randomUUID();
+    const stored = await this.media.upload(file, {
+      purpose: 'HOMEWORK_SUBMISSION',
+      workspaceId: academic,
+      assignmentId,
+      submissionId: targetSubmissionId,
+    });
     let commitPending = false;
     try {
       return await this.db.$transaction(
@@ -440,6 +447,7 @@ export class HomeworkService {
           if (!current) {
             const submission = await tx.homeworkSubmission.create({
               data: {
+                id: targetSubmissionId,
                 assignmentId,
                 userId,
                 currentStatus: 'SUBMITTED',
@@ -752,7 +760,11 @@ export class HomeworkService {
     });
     if (!assignment || assignment.status === HomeworkAssignmentStatus.ARCHIVED)
       throw new NotFoundException('Homework assignment not found');
-    const stored = await this.media.upload(file);
+    const stored = await this.media.upload(file, {
+      purpose: 'HOMEWORK_ATTACHMENT',
+      workspaceId: academic,
+      assignmentId,
+    });
     let commitPending = false;
     try {
       return await this.db.$transaction(

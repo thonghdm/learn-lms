@@ -8,6 +8,7 @@ import {
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
 import { EnrollmentTargetsService } from '../assignments/enrollment-targets.service';
+import { finalizeTemporaryMediaAssets } from '../media/media-finalization.helper';
 import { RbacService, SessionActor } from '../../rbac/rbac.service';
 import { academic, pagination } from '../courses/course-builder.helpers';
 import {
@@ -300,6 +301,9 @@ export class ProgramsService {
         };
         if (data.title !== undefined && !data.title)
           throw new BadRequestException('Title is required');
+        await finalizeTemporaryMediaAssets(db, actorUser.id, {
+          texts: [fields.coverUrl],
+        });
         if (id) {
           if (current) {
             const status = fields.status ?? current.status;

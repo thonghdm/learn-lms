@@ -16,6 +16,7 @@ import { CourseStatus, Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { lockTransactionKeyShared } from '../prisma/transaction-lock';
 import { createLegacyDefaultHomeworkAssignment } from '../homework/homework-default';
+import { finalizeTemporaryMediaAssets } from './media/media-finalization.helper';
 import { CreateCourseDto } from '../courses/dto/create-course.dto';
 import { UpdateCourseDto } from '../courses/dto/update-course.dto';
 import {
@@ -34,6 +35,9 @@ import {
   MediaFilesService,
   type StoredAssetFile,
 } from './media/media-files.service';
+import { safeRollbackStoredFile } from './media/media-rollback.helper';
+import type { StorageKeyContext } from '../media-storage/storage-key.factory';
+import { randomUUID } from 'node:crypto';
 import { courseDisplayOrder } from '../courses/course-display-order';
 import { CreateLessonDto } from '../lessons/dto/create-lesson.dto';
 import {
@@ -450,6 +454,9 @@ export class AdminService {
           courseData.surveyTemplateId,
         );
       }
+      await finalizeTemporaryMediaAssets(db, actorId, {
+        texts: [courseData.imageUrl, courseData.description],
+      });
       const created = await db.course.create({
         data: {
           code,
@@ -610,6 +617,12 @@ export class AdminService {
           await db.courseTag.deleteMany({ where: { courseId: id } });
           data.courseTags = { create: tagIds.map((tagId) => ({ tagId })) };
         }
+        await finalizeTemporaryMediaAssets(db, actor.id, {
+          texts: [
+            typeof data.imageUrl === 'string' ? data.imageUrl : undefined,
+            typeof data.description === 'string' ? data.description : undefined,
+          ],
+        });
         const updated = await db.course.update({
           where: { id },
           data,
@@ -666,6 +679,7 @@ export class AdminService {
         imageUrl: true,
         lessons: {
           select: {
+            id: true,
             primaryMediaId: true,
             attachmentMediaIds: true,
             videoUrl: true,
@@ -677,6 +691,10 @@ export class AdminService {
     if (!preSource) {
       throw new NotFoundException('Course not found');
     }
+    const newCourseId = randomUUID();
+    const lessonIdMap = new Map<string, string>(
+      preSource.lessons.map((lesson) => [lesson.id, randomUUID()]),
+    );
     const referencedMediaIds = extractMediaAssetIdsFromCourse(preSource);
     const preAssets = referencedMediaIds.length
       ? await this.prisma.mediaAsset.findMany({
@@ -690,20 +708,76 @@ export class AdminService {
         source: (typeof preAssets)[number];
       }
     >();
+    const resolveDuplicateContext = (
+      asset: (typeof preAssets)[number],
+    ): StorageKeyContext => {
+      const assetPath = `/media/assets/${asset.id}`;
+      if (preSource.imageUrl?.includes(assetPath)) {
+        return {
+          purpose: 'COURSE_COVER',
+          workspaceId: 'default-academic',
+          courseId: newCourseId,
+        };
+      }
+      const matchedLesson = preSource.lessons.find(
+        (lesson) =>
+          lesson.primaryMediaId === asset.id ||
+          (Array.isArray(lesson.attachmentMediaIds) &&
+            lesson.attachmentMediaIds.includes(asset.id)) ||
+          lesson.videoUrl?.includes(assetPath) ||
+          lesson.content?.includes(assetPath),
+      );
+      if (matchedLesson) {
+        const targetLessonId = lessonIdMap.get(matchedLesson.id)!;
+        const purpose = asset.mimeType.startsWith('video/')
+          ? 'LESSON_VIDEO'
+          : asset.mimeType.startsWith('image/')
+            ? 'LESSON_IMAGE'
+            : 'LESSON_ATTACHMENT';
+        return {
+          purpose,
+          workspaceId: 'default-academic',
+          courseId: newCourseId,
+          lessonId: targetLessonId,
+        };
+      }
+      if (asset.mimeType.startsWith('image/')) {
+        return {
+          purpose: 'COURSE_COVER',
+          workspaceId: 'default-academic',
+          courseId: newCourseId,
+        };
+      }
+      if (preSource.lessons.length > 0) {
+        return {
+          purpose: 'LESSON_ATTACHMENT',
+          workspaceId: 'default-academic',
+          courseId: newCourseId,
+          lessonId: lessonIdMap.get(preSource.lessons[0].id)!,
+        };
+      }
+      return {
+        purpose: 'LIBRARY_DOCUMENT',
+        workspaceId: 'default-academic',
+      };
+    };
     try {
       for (const asset of preAssets) {
         if (
           asset.category === 'MEDIA' &&
           asset.ownerCourseId === preSource.id
         ) {
-          const stored = await this.mediaFiles.copy(asset);
+          const stored = await this.mediaFiles.copy(
+            asset,
+            resolveDuplicateContext(asset),
+          );
           copiedFiles.set(asset.id, { stored, source: asset });
         }
       }
     } catch {
       await Promise.allSettled(
         [...copiedFiles.values()].map((item) =>
-          this.mediaFiles.remove(item.stored),
+          safeRollbackStoredFile(this.prisma, this.mediaFiles, item.stored),
         ),
       );
       throw new ConflictException({
@@ -805,6 +879,7 @@ export class AdminService {
 
         const created = await db.course.create({
           data: {
+            id: newCourseId,
             code: copyCode,
             status: CourseStatus.DRAFT,
             isPublic: false,
@@ -869,6 +944,9 @@ export class AdminService {
             : [];
           await db.lesson.create({
             data: {
+              ...(lessonIdMap.has(lesson.id)
+                ? { id: lessonIdMap.get(lesson.id) }
+                : {}),
               courseId: created.id,
               title: lesson.title,
               description: lesson.description,
@@ -901,7 +979,7 @@ export class AdminService {
     } catch (error) {
       await Promise.allSettled(
         [...copiedFiles.values()].map((item) =>
-          this.mediaFiles.remove(item.stored),
+          safeRollbackStoredFile(this.prisma, this.mediaFiles, item.stored),
         ),
       );
       throw error;

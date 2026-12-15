@@ -137,3 +137,10 @@ description: Dùng khi sửa hoặc rà soát đăng ký và phân công chươn
 - Dùng backend/test/fl17.e2e-spec.ts để kiểm A–D có pg_blocking_pids, cùng admin-phase3, ca B-005 trong admin-courses và ca D15-04 kèm fixture đầu của FL-15.
 - D17-07 · Gói DRAFT chỉ lưu rule, chưa cấp quyền hay nghĩa vụ. Giữ giao trước khóa DRAFT theo FL-03. Khi chuyển sang PUBLISHED, xét AUTO_ENROLL trực tiếp và gói PUBLISHED liên quan, dùng reconcileGrants trong cùng giao dịch sau khóa TenantConfig. Đọc lại quyền và đối tượng. Cần course_assignment:create nếu phát sinh ghi danh hoặc kích hoạt lại, luôn cần khi thêm khóa hoặc khôi phục theo D17-04/06. Không quét rule khi chỉ sửa metadata.
 - Bù lỗi HR hoặc phần sau 100 người qua POST /admin/course-assignments/:id/sync trong default-academic, cần course_assignment:create. Chỉ đồng bộ nội dung đã xuất bản, mỗi trang đọc lại người còn khớp, lặp an toàn. Xem FL-17 và backend/test/fl17-publication.e2e-spec.ts. Giữ AuditLog cùng giao dịch, ID, tiến độ, chứng chỉ và nguồn quyền độc lập.
+
+## FL-18 · Media, lưu trữ có cấu trúc và thu gom
+
+- Upload qua `/admin/media/upload` chỉ nhận `category ∈ {MEDIA, EXPORT}`, kiểm tra active academic membership, quyền `media:create` và quyền/sở hữu theo `purpose` (`COURSE_COVER`, `LESSON_*`, `PROGRAM_COVER`, `CERTIFICATE_TEMPLATE`, `SITE_LOGO`, `SITE_BANNER`, `USER_AVATAR`).
+- `CERTIFICATE_EXTERNAL` (FL-11) bắt buộc lưu cục bộ tại `uploads/external-certificates`, từ chối trên `b2`. `NODE_ENV=production` bắt buộc cấu hình tường minh `STORAGE_ENV`.
+- Tệp `temporary/` (`scheduledDeleteAt = +7 ngày` chờ phê duyệt nghiệp vụ) chỉ cho phép chính `createdById` chốt xóa `scheduledDeleteAt = null` khi lưu thực thể (`finalizeTemporaryMediaAssets`); `forViewer` chặn truy cập ẩn danh đối với tệp tạm, danh mục hạn chế (`ATTENDANCE_SIGNATURE`, `HOMEWORK_SIGNATURE`, `EXPORT`) và asset nội bộ.
+- Xóa tài sản dùng cơ chế hai pha (khóa `MediaAsset FOR UPDATE` / `SKIP LOCKED`, kiểm đủ tham chiếu chéo bảng và `MediaAsset` cùng khóa vật lý, xóa DB rồi mới `files.remove` sau commit) và xóa bù bảo thủ (`safeRollbackStoredFile`). `GET /admin/media/storage/inventory` chỉ đọc và yêu cầu `Role.isSystemAdmin`.

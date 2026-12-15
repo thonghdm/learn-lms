@@ -182,6 +182,10 @@ export function ProgramForm({
                     id="program-cover"
                     label={p.cover}
                     value={value.coverUrl}
+                    uploadContext={{
+                      purpose: "PROGRAM_COVER",
+                      programId: program?.id,
+                    }}
                     disabled={busy}
                     onChange={(next) => set("coverUrl", next)}
                   />

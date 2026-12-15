@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service';
 import { RbacService } from '../../rbac/rbac.service';
+import { finalizeTemporaryMediaAssets } from '../media/media-finalization.helper';
 import { CertificateSettingsDto, SiteSettingsDto } from './settings.dto';
 @Injectable()
 export class SiteSettingsService {
@@ -20,14 +21,24 @@ export class SiteSettingsService {
       await this.get();
     return display;
   }
-  update(dto: SiteSettingsDto | CertificateSettingsDto) {
-    return this.rbac.mutate((db) =>
-      db.siteSettings.upsert({
+  update(dto: SiteSettingsDto | CertificateSettingsDto, actorId?: string) {
+    return this.rbac.mutate(async (db) => {
+      if (actorId && 'logoUrl' in dto) {
+        await finalizeTemporaryMediaAssets(db, actorId, {
+          texts: [
+            dto.logoUrl,
+            dto.defaultCourseCoverUrl,
+            dto.defaultProgramCoverUrl,
+            dto.watermarkImageUrl,
+          ],
+        });
+      }
+      return db.siteSettings.upsert({
         where: { id: 'default' },
         create: { id: 'default', ...dto },
         update: dto,
-      }),
-    );
+      });
+    });
   }
   reset() {
     return this.rbac.mutate(async (db) => {

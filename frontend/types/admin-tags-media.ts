@@ -21,6 +21,27 @@ export const MEDIA_CATEGORIES = [
   'EXPORT',
 ] as const;
 export type MediaCategory = (typeof MEDIA_CATEGORIES)[number];
+export type MediaUploadPurpose =
+  | 'LIBRARY_IMAGE'
+  | 'LIBRARY_VIDEO'
+  | 'LIBRARY_DOCUMENT'
+  | 'COURSE_COVER'
+  | 'LESSON_VIDEO'
+  | 'LESSON_IMAGE'
+  | 'LESSON_ATTACHMENT'
+  | 'PROGRAM_COVER'
+  | 'CERTIFICATE_TEMPLATE'
+  | 'USER_AVATAR'
+  | 'SITE_LOGO'
+  | 'SITE_BANNER'
+  | 'TEMPORARY';
+export interface MediaUploadContext {
+  purpose?: MediaUploadPurpose;
+  courseId?: string;
+  lessonId?: string;
+  programId?: string;
+  userId?: string;
+}
 export interface MediaFolder {
   id: string;
   name: string;

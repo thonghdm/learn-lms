@@ -30,8 +30,12 @@ export class AttendanceSignaturesService {
       );
     return { ...file, originalname: 'signature.png', mimetype: 'image/png' };
   }
-  upload(file?: StorageFile) {
-    return this.files.upload(this.validate(file));
+  upload(file: StorageFile | undefined, sessionId: string) {
+    return this.files.upload(this.validate(file), {
+      purpose: 'ATTENDANCE_SIGNATURE',
+      workspaceId: 'default-academic',
+      sessionId,
+    });
   }
   remove(file: StoredAssetFile) {
     return this.files.remove(file);

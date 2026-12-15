@@ -11,6 +11,7 @@ import {
 import { CourseStatus } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { createLegacyDefaultHomeworkAssignment } from '../homework/homework-default';
+import { finalizeTemporaryMediaAssets } from '../admin/media/media-finalization.helper';
 import { getCourseLessonLockChecker } from '../progress/course-gate.util';
 import { courseDisplayOrder } from './course-display-order';
 import {
@@ -76,6 +77,9 @@ export class CoursesService {
     }
 
     return this.prisma.$transaction(async (tx) => {
+      await finalizeTemporaryMediaAssets(tx, authorId, {
+        texts: [imageUrl, description],
+      });
       const course = await tx.course.create({
         data: {
           title,
@@ -515,6 +519,9 @@ export class CoursesService {
       const updated = await db.course.update({
         where: { id },
         data: { title, description, price, imageUrl, code, ...publication },
+      });
+      await finalizeTemporaryMediaAssets(db, actor.id, {
+        texts: [imageUrl, description],
       });
       await reconcileCoursePublication(
         db,

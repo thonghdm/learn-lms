@@ -25,8 +25,9 @@ export class SiteSettingsController {
   }
   @Patch() @RequirePermission('site_settings', 'update') update(
     @Body() dto: SiteSettingsDto,
+    @Req() req: { user: { id: string } },
   ) {
-    return this.service.update(dto);
+    return this.service.update(dto, req.user.id);
   }
   @Post('reset-defaults')
   @RequirePermission('site_settings', 'update')

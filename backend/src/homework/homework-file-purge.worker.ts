@@ -67,25 +67,68 @@ export class HomeworkFilePurgeWorker implements OnModuleInit, OnModuleDestroy {
         if (claimed.count !== 1) continue;
 
         try {
+          if (!this.media.isOwnedStorageKey(job.storageDriver, job.storageKey)) {
+            throw new Error('Unmanaged storage key');
+          }
           const where = { storageKey: job.storageKey, storageDriver: job.storageDriver };
-          const [attempt, attachment, asset] = await Promise.all([
+          const [
+            attempt,
+            attachment,
+            asset,
+            proctorSession,
+            learnerAttendance,
+            externalCertificate,
+          ] = await Promise.all([
             this.db.homeworkSubmissionAttempt.findFirst({
               where: {
                 ...where,
-                submissionId: job.ownerType === 'HomeworkSubmission' ? { not: job.ownerId } : undefined,
+                submissionId:
+                  job.ownerType === 'HomeworkSubmission'
+                    ? { not: job.ownerId }
+                    : undefined,
               },
               select: { id: true },
             }),
             this.db.homeworkAssignmentAttachment.findFirst({
               where: {
                 ...where,
-                id: job.ownerType === 'HomeworkAssignmentAttachment' ? { not: job.ownerId } : undefined,
+                id:
+                  job.ownerType === 'HomeworkAssignmentAttachment'
+                    ? { not: job.ownerId }
+                    : undefined,
               },
               select: { id: true },
             }),
             this.db.mediaAsset.findFirst({ where, select: { id: true } }),
+            this.db.offlineSession.findFirst({
+              where: {
+                proctorSignatureKey: job.storageKey,
+                proctorSignatureDriver: job.storageDriver,
+              },
+              select: { id: true },
+            }),
+            this.db.offlineAttendance.findFirst({
+              where: {
+                learnerSignatureKey: job.storageKey,
+                learnerSignatureDriver: job.storageDriver,
+              },
+              select: { id: true },
+            }),
+            job.storageDriver === 'local' && this.db.certificate?.findFirst
+              ? this.db.certificate.findFirst({
+                  where: { fileStorageKey: job.storageKey },
+                  select: { id: true },
+                })
+              : Promise.resolve(null),
           ]);
-          if (attempt || attachment || asset)
+          if (
+            attempt ||
+            attachment ||
+            asset ||
+            proctorSession ||
+            learnerAttendance ||
+            externalCertificate
+          )
             throw new Error('File still referenced by another owner');
           await this.media.remove({
             storageDriver: job.storageDriver,

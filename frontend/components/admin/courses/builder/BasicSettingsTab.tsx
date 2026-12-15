@@ -71,6 +71,7 @@ export function BasicSettingsTab({
       <fieldset disabled={busy} className="min-w-0">
         <div className="px-4 py-6 sm:p-8">
             <CourseSettingsFields
+              courseId={course.id}
               value={value}
               onChange={setValue}
               deliveryMode={course.deliveryMode}
