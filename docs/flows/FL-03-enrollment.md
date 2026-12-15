@@ -96,3 +96,7 @@ Phân công AUTO_ENROLL có quyền được ghi danh trước cho khóa DRAFT. 
 ## Hồi quy liên quan [FL-06](FL-06-lesson.md)
 
 Gửi hủy cùng lúc với hoàn thành bài cuối từng có nguy cơ đọc trạng thái cũ. Hai thao tác dùng chung khóa hàng Enrollment. Kiểm tra hủy trước thì ghi thất bại, hoàn thành trước thì hủy trả 409 và lịch sử còn nguyên.
+
+### Đối chiếu [FL-17](FL-17-training-rules.md)
+
+Từ FL-17, danh sách và trạng thái enrollment trả hạn bắt buộc theo các rule đang khớp. Khi gỡ nguồn có hạn sớm nhất, kiểm hạn kế tiếp. Khi còn AUTO_ENROLL không hạn vẫn chặn hủy. Duyệt gói chỉ áp dụng lịch của từng khóa tương ứng hoặc của gói.

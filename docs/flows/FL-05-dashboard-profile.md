@@ -149,3 +149,7 @@ Khóa không bài từng được tính hoàn thành từ 100% lịch sử. Ki�
 ## Hồi quy [FL-07](FL-07-homework.md)
 
 Bài bị trả chỉ xuất hiện trong việc cần làm khi còn lượt, đúng lịch, chương đã mở và không chờ xóa. Kiểm tra trước và sau khi cấp thêm lượt.
+
+### Đối chiếu [FL-17](FL-17-training-rules.md)
+
+GROUP chỉ xét vai trò và cây đơn vị, INDIVIDUAL chỉ xét userIds. Kiểm tra học viên vừa rời đơn vị cuối, không có vai trò, hai nguồn khác hạn và nguồn không hạn. Loại nguồn ARCHIVED, giữ kết quả học và đếm một lần mỗi khóa.

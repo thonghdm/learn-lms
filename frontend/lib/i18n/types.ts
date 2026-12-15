@@ -2164,6 +2164,7 @@ export interface ProgramsMessages {
   showMoreAvailableCourses: (count: number) => string;
   noAvailableCourses: string;
   removeCourse: (title: string) => string;
+  publishRequirements: string;
   electiveCreditsRequired: string;
   certificateEnabled: string;
   selectCertificateTemplate: string;

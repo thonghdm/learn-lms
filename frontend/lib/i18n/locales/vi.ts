@@ -1349,6 +1349,7 @@ export const vi: Messages = {
     showMoreAvailableCourses: (count) => `Hiển thị thêm ${count}`,
     noAvailableCourses: "Không có khóa học phù hợp với bộ lọc.",
     removeCourse: (title) => `Xóa ${title}`,
+    publishRequirements: "Thêm ít nhất một khóa học và xuất bản tất cả khóa thành viên trước khi xuất bản chương trình.",
     electiveCreditsRequired: "Số khóa học tự chọn bắt buộc",
     certificateEnabled: "Bật chứng chỉ",
     selectCertificateTemplate: "Chọn mẫu chứng chỉ",
@@ -1358,7 +1359,7 @@ export const vi: Messages = {
       "Mẫu chứng chỉ hiện tại đã ngừng hoạt động. Hãy chọn mẫu đang hoạt động hoặc tắt chứng chỉ.",
     deleteTitle: "Xóa chương trình?",
     deleteHint:
-      "Chương trình có phân công hoặc yêu cầu ghi danh đang chờ sẽ không thể xóa.",
+      "Không thể xóa chương trình đã có phân công hoặc yêu cầu ghi danh. Bạn có thể lưu trữ chương trình.",
     search: "Tìm chương trình",
     count: "Số khóa học",
     searchHint: "Tìm theo tên chương trình, mã hoặc tên khóa học",

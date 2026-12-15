@@ -1346,6 +1346,7 @@ export const en: Messages = {
     showMoreAvailableCourses: (count) => `Show ${count} more`,
     noAvailableCourses: "No courses match these filters.",
     removeCourse: (title) => `Remove ${title}`,
+    publishRequirements: "Add at least one course and publish all member courses before publishing this program.",
     electiveCreditsRequired: "Required elective courses",
     certificateEnabled: "Enable certificate",
     selectCertificateTemplate: "Select a certificate template",
@@ -1355,7 +1356,7 @@ export const en: Messages = {
       "The current certificate template is inactive. Choose an active template or turn certificates off.",
     deleteTitle: "Delete program?",
     deleteHint:
-      "Programs with assignments or pending enrollment requests cannot be deleted.",
+      "Archive programs that have assignments or enrollment requests. They cannot be deleted.",
     search: "Search programs",
     count: "Course count",
     searchHint: "Search by program, code, or course title",

@@ -49,7 +49,7 @@ Bảng phân công và yêu cầu ghi danh giữ dữ liệu trong lúc tải l�
 
 ## Checklist QA
 
-- [ ] Đổi bộ lọc hoặc trang khi mạng chậm rồi kiểm tra thao tác trên bộ phân trang.
+- [x] Chrome mock giữ hàng cũ và khóa nút chuyển trang trong lúc chờ.
 
 - [ ] **Happy path** — Tạo program/tag và gán quy tắc rồi xem learner dashboard.
 - [ ] **Validation** — Input thiếu hoặc danh sách ID quá dài.
@@ -68,3 +68,25 @@ Bảng phân công và yêu cầu ghi danh giữ dữ liệu trong lúc tải l�
 ### Đối chiếu đăng ký và duyệt
 
 Quy tắc AUTO_ENROLL đang áp dụng trực tiếp hoặc qua chương trình chặn tự hủy dù không có hạn. Kiểm tra giao theo cá nhân, vai trò và đơn vị cha. Xem [FL-03](FL-03-enrollment.md).
+
+## Quyết định FL-17 ngày 15/12/2026
+
+[Ma trận quyền, trạng thái, đối tượng và bằng chứng](../FL-17-AUDIT-AND-IMPLEMENTATION-PLAN.md) · [Tổng quan](../PROJECT_OVERVIEW.md)
+
+Từ `/admin/courses` chọn tab chương trình, giao khóa, giao chương trình hoặc yêu cầu ghi danh. Từ `/admin/tags` quản lý thẻ. Cần phiên, tài khoản và membership học viện đang hoạt động. Danh sách trả capabilities theo module. Quyền tác giả thuộc course, quản lý thẻ thuộc tag, quyền giao tập trung thuộc course_assignment. Quyền duyệt theo cây FL-03 không tự cho phép giao chủ động.
+
+1. Chương trình DRAFT có thể rỗng. Xuất bản hoặc thay danh sách khi PUBLISHED cần ít nhất một khóa và tất cả PUBLISHED, kể cả nội bộ. Khóa bắt buộc chưa xong chặn bước sau trong staged. Tính quota tự chọn theo FL-04. Sửa thứ tự, quota hoặc danh sách tính lại tiến độ live. Nhân bản tạo DRAFT riêng. Có rule hoặc yêu cầu bất kỳ thì DELETE trả 409, dùng ARCHIVED.
+2. Với gói có AUTO_ENROLL, thêm khóa hoặc khôi phục từ ARCHIVED cần course:update và course_assignment:create. Khi đang lưu trữ chưa cấp khóa. Khôi phục đồng bộ mọi người còn khớp và toàn bộ khóa đủ điều kiện trong giao dịch. Bỏ khóa không xóa ghi danh.
+3. Thẻ mô tả khóa và câu hỏi, không quyết định quyền. Xóa thẻ chỉ gỡ liên kết. Trùng tên chuẩn hóa trả 409.
+4. Chọn đúng một loại nội dung. GROUP lấy hợp các cây đơn vị và vai trò, bỏ userIds. INDIVIDUAL chỉ lấy userIds hợp lệ. Chặn mục tiêu rỗng, tài khoản riêng, đơn vị đích ngừng hoạt động và giao mới ARCHIVED. Rule trùng hoàn toàn trả 409 kể cả đảo thứ tự ID. DRAFT được giao trước theo FL-03.
+5. AUTO_ENROLL cấp theo gói, dùng lại enrollment và giữ lịch sử. SELF_ENROLL và APPROVAL_REQUIRED không tự ghi danh. Học viên tự đăng ký hoặc được duyệt theo chính sách từng khóa. Hạn bắt buộc là hạn sớm nhất còn áp dụng. Có AUTO_ENROLL không hạn vẫn chặn hủy.
+6. Tạo nhân viên, kích hoạt lại, đổi vai trò hoặc đơn vị chạy đồng bộ sau commit theo trạng thái hiện hành. Lỗi được ghi log, không hoàn tác nhân sự. Chuyển cây tối đa 100 người theo FL-15. Không có endpoint đồng bộ thủ công. Khi mất kết nối lúc lưu, kiểm tra danh sách đã tải lại trước khi gửi lại.
+
+### Hồi quy FL-17
+
+- [x] Người chỉ có quyền duyệt không giao được. Người không quản lý đơn vị có quyền giao tập trung vẫn được giao trong học viện.
+- [x] Đưa ID học viên vào GROUP sai cây, đổi đơn vị trong lúc chờ khóa, thu hồi quyền trước khi ghi. Không cấp sai.
+- [x] Giao trực tiếp và qua gói cùng lúc, bảo toàn VideoProgress, hủy một nguồn và kiểm tra hạn kế tiếp.
+- [x] Sửa tiêu đề giữ quota, đổi thứ tự bằng phím, thử gửi hai lần khi mất mạng trên Chrome với API giả lập.
+- [x] Đổi tab lúc options đang chờ và kiểm tra khôi phục gói có hoặc thiếu quyền giao.
+- [ ] QA phát hành kiểm tra đổi tài khoản thực, màn hình nhỏ và hai giao diện sáng/tối.

@@ -138,7 +138,7 @@ export function ProgramLearnerOrderModal({
   onSaved: () => void;
 }) {
   const { t } = useLocale();
-  const mutation = useBuilderMutation();
+  const mutation = useBuilderMutation(onSaved);
   const [programs, setPrograms] = useState<LearningProgram[] | null>(null);
   const [error, setError] = useState<unknown>(null);
   const [revision, setRevision] = useState(0);

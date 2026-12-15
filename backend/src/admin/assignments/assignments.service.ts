@@ -1,11 +1,13 @@
+import { academicRules } from '../../enrollments/mandatory-course';
 import {
   BadRequestException,
+  ConflictException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
-import { RbacService } from '../../rbac/rbac.service';
+import { RbacService, SessionActor } from '../../rbac/rbac.service';
 import { academic, pagination } from '../courses/course-builder.helpers';
 import { AssignmentsQueryDto, CreateAssignmentDto } from './assignment.dto';
 import { EnrollmentTargetsService } from './enrollment-targets.service';
@@ -21,151 +23,61 @@ export class AssignmentsService {
     private readonly targets: EnrollmentTargetsService,
   ) {}
   async options(type: 'course' | 'program' = 'course') {
-    const [allUnits, orgUnitCounts, roles, roleCounts, users, content] =
-      await Promise.all([
-        this.db.orgUnit.findMany({
-          select: {
-            id: true,
-            code: true,
-            nameI18n: true,
-            parentId: true,
-            active: true,
-            sortOrder: true,
-          },
-        }),
-        this.db.user.groupBy({
-          by: ['orgUnitId'],
-          where: { active: true, orgUnitId: { not: null } },
-          _count: { _all: true },
-        }),
-        this.db.role.findMany({
-          select: { id: true, code: true, nameI18n: true, level: true },
-          orderBy: [{ level: 'asc' }, { code: 'asc' }],
-        }),
-        this.db.userRole.groupBy({
-          by: ['roleId'],
-          where: { user: { active: true } },
-          _count: { _all: true },
-        }),
-        this.db.user.findMany({
-          where: { active: true },
-          select: {
-            id: true,
-            username: true,
-            firstName: true,
-            lastName: true,
-            employeeCode: true,
-            orgUnitId: true,
-            userRoles: { select: { roleId: true } },
-          },
-          orderBy: [
-            { lastName: 'asc' },
-            { firstName: 'asc' },
-            { username: 'asc' },
-          ],
-        }),
-        type === 'course'
-          ? this.db.course
-              .findMany({
-                where: { organizationId: academic, status: 'PUBLISHED' },
-                select: {
-                  id: true,
-                  code: true,
-                  title: true,
-                  imageUrl: true,
-                  status: true,
-                  _count: { select: { lessons: true } },
-                  courseTags: {
-                    select: {
-                      tag: { select: { id: true, nameI18n: true } },
-                    },
+    const [common, content] = await Promise.all([
+      this.targets.audienceOptions(this.db),
+      type === 'course'
+        ? this.db.course
+            .findMany({
+              where: { organizationId: academic, status: 'PUBLISHED' },
+              select: {
+                id: true,
+                code: true,
+                title: true,
+                imageUrl: true,
+                status: true,
+                _count: { select: { lessons: true } },
+                courseTags: {
+                  select: {
+                    tag: { select: { id: true, nameI18n: true } },
                   },
                 },
-                orderBy: [{ title: 'asc' }, { id: 'asc' }],
-              })
-              .then((courses) =>
-                courses.map(({ imageUrl, _count, courseTags, ...course }) => ({
-                  ...course,
-                  coverUrl: imageUrl,
-                  lessonCount: _count.lessons,
-                  tags: courseTags.map(({ tag }) => tag),
-                })),
-              )
-          : this.db.learningProgram
-              .findMany({
-                where: {
-                  courses: {
-                    every: { course: { organizationId: academic } },
-                  },
+              },
+              orderBy: [{ title: 'asc' }, { id: 'asc' }],
+            })
+            .then((courses) =>
+              courses.map(({ imageUrl, _count, courseTags, ...course }) => ({
+                ...course,
+                coverUrl: imageUrl,
+                lessonCount: _count.lessons,
+                tags: courseTags.map(({ tag }) => tag),
+              })),
+            )
+        : this.db.learningProgram
+            .findMany({
+              where: {
+                status: { not: 'ARCHIVED' },
+                courses: {
+                  every: { course: { organizationId: academic } },
                 },
-                select: {
-                  id: true,
-                  code: true,
-                  title: true,
-                  coverUrl: true,
-                  status: true,
-                  enrollmentMode: true,
-                  _count: { select: { courses: true } },
-                },
-                orderBy: [{ title: 'asc' }, { id: 'asc' }],
-              })
-              .then((programs) =>
-                programs.map(({ _count, ...program }) => ({
-                  ...program,
-                  courseCount: _count.courses,
-                })),
-              ),
-      ]);
-    const unitById = new Map(allUnits.map((unit) => [unit.id, unit]));
-    const subtreeCounts = new Map(allUnits.map((unit) => [unit.id, 0]));
-    for (const group of orgUnitCounts) {
-      if (!group.orgUnitId) continue;
-      let unit = unitById.get(group.orgUnitId);
-      const visited = new Set<string>();
-      while (unit && !visited.has(unit.id)) {
-        visited.add(unit.id);
-        subtreeCounts.set(
-          unit.id,
-          (subtreeCounts.get(unit.id) ?? 0) + group._count._all,
-        );
-        unit = unit.parentId ? unitById.get(unit.parentId) : undefined;
-      }
-    }
-    const activeRoles = new Map(
-      roleCounts.map(({ roleId, _count }) => [roleId, _count._all]),
-    );
-    const orgUnits = allUnits
-      .filter(({ active }) => active)
-      .sort((a, b) => a.sortOrder - b.sortOrder || a.code.localeCompare(b.code))
-      .map(({ id, code, nameI18n, parentId }) => ({
-        id,
-        code,
-        nameI18n,
-        parentId,
-        memberCount: subtreeCounts.get(id) ?? 0,
-      }));
-    const common = {
-      orgUnits,
-      roles: roles.map((role) => ({
-        ...role,
-        memberCount: activeRoles.get(role.id) ?? 0,
-      })),
-      users: users.map(({ userRoles, ...user }) => {
-        const orgUnitPathIds: string[] = [];
-        let unit = user.orgUnitId ? unitById.get(user.orgUnitId) : undefined;
-        const visited = new Set<string>();
-        while (unit && !visited.has(unit.id)) {
-          visited.add(unit.id);
-          orgUnitPathIds.push(unit.id);
-          unit = unit.parentId ? unitById.get(unit.parentId) : undefined;
-        }
-        return {
-          ...user,
-          orgUnitPathIds,
-          roleIds: userRoles.map(({ roleId }) => roleId).sort(),
-        };
-      }),
-    };
+              },
+              select: {
+                id: true,
+                code: true,
+                title: true,
+                coverUrl: true,
+                status: true,
+                enrollmentMode: true,
+                _count: { select: { courses: true } },
+              },
+              orderBy: [{ title: 'asc' }, { id: 'asc' }],
+            })
+            .then((programs) =>
+              programs.map(({ _count, ...program }) => ({
+                ...program,
+                courseCount: _count.courses,
+              })),
+            ),
+    ]);
     return type === 'course'
       ? { ...common, courses: content }
       : { ...common, programs: content };
@@ -173,10 +85,7 @@ export class AssignmentsService {
   async list(query: AssignmentsQueryDto) {
     const { page = 1, pageSize = 10, search, type } = query;
     const where: Prisma.CourseAssignmentRuleWhereInput = {
-      OR: [
-        { course: { organizationId: 'default-academic' } },
-        { programId: { not: null } },
-      ],
+      ...academicRules,
       ...(type === 'course'
         ? { courseId: { not: null } }
         : type === 'program'
@@ -204,16 +113,19 @@ export class AssignmentsService {
           }
         : {}),
     };
-    const [rules, total] = await Promise.all([
-      this.db.courseAssignmentRule.findMany({
-        where,
-        include,
-        skip: (page - 1) * pageSize,
-        take: pageSize,
-        orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
-      }),
-      this.db.courseAssignmentRule.count({ where }),
-    ]);
+    const [rules, total] = await this.db.$transaction(
+      [
+        this.db.courseAssignmentRule.findMany({
+          where,
+          include,
+          skip: (page - 1) * pageSize,
+          take: pageSize,
+          orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
+        }),
+        this.db.courseAssignmentRule.count({ where }),
+      ],
+      { isolationLevel: 'RepeatableRead' },
+    );
     const targetSummaries = await this.targets.resolveListTargets(
       this.db,
       rules,
@@ -222,81 +134,127 @@ export class AssignmentsService {
       const summary = targetSummaries.get(rule.id);
       if (!summary)
         throw new Error(`Missing target summary for assignment ${rule.id}`);
-      return { ...rule, ...summary };
+      return {
+        ...rule,
+        ...summary,
+        userIds: summary.targets.users.map((user: { id: string }) => user.id),
+      };
     });
     return { items, pagination: pagination(page, pageSize, total) };
   }
-  create(actorId: string, dto: CreateAssignmentDto) {
-    return this.rbac.mutate(async (db) => {
-      if (
-        (dto.courseId !== undefined && dto.courseIds !== undefined) ||
-        (dto.programId !== undefined && dto.programIds !== undefined)
-      )
-        throw new BadRequestException(
-          'Use either a singular or plural content field',
-        );
-      const courseIds = dto.courseIds ?? (dto.courseId ? [dto.courseId] : []);
-      const programIds =
-        dto.programIds ?? (dto.programId ? [dto.programId] : []);
-      if (!!courseIds.length === !!programIds.length)
-        throw new BadRequestException(
-          'Select one or more courses or programs',
-        );
-      const content = await this.targets.resolveContent(db, {
-        courseIds,
-        programIds,
-      });
-      const normalizedTargets = {
-        targetType: dto.targetType,
-        orgUnitIds: dto.targetType === 'GROUP' ? (dto.orgUnitIds ?? []) : [],
-        roleIds: dto.targetType === 'GROUP' ? (dto.roleIds ?? []) : [],
-        userIds: dto.targetType === 'INDIVIDUAL' ? (dto.userIds ?? []) : [],
-      };
-      await this.targets.validate(db, normalizedTargets);
-      const users = await this.targets.users(db, normalizedTargets);
-      const rules = [];
-      let enrolledCount = 0;
-      for (const item of content) {
-        const rule = await db.courseAssignmentRule.create({
-          data: {
-            courseId: item.courseId,
-            programId: item.programId,
-            targetType: normalizedTargets.targetType,
-            orgUnitIds: normalizedTargets.orgUnitIds,
-            roleIds: normalizedTargets.roleIds,
-            userIds: normalizedTargets.userIds,
+  create(actor: SessionActor, dto: CreateAssignmentDto) {
+    return this.rbac.mutateAcademic(
+      actor,
+      'course_assignment',
+      'create',
+      async (db) => {
+        if (
+          [dto.courseId, dto.courseIds, dto.programId, dto.programIds].filter(
+            (value) => value !== undefined,
+          ).length !== 1
+        )
+          throw new BadRequestException('Select exactly one content field');
+        const courseIds = dto.courseIds ?? (dto.courseId ? [dto.courseId] : []);
+        const programIds =
+          dto.programIds ?? (dto.programId ? [dto.programId] : []);
+        if (!!courseIds.length === !!programIds.length)
+          throw new BadRequestException(
+            'Select one or more courses or programs',
+          );
+        const content = await this.targets.resolveContent(db, {
+          courseIds,
+          programIds,
+        });
+        const normalizedTargets = {
+          targetType: dto.targetType,
+          orgUnitIds: dto.targetType === 'GROUP' ? (dto.orgUnitIds ?? []) : [],
+          roleIds: dto.targetType === 'GROUP' ? (dto.roleIds ?? []) : [],
+          userIds: dto.targetType === 'INDIVIDUAL' ? (dto.userIds ?? []) : [],
+        };
+        await this.targets.validate(db, normalizedTargets);
+        const users = await this.targets.users(db, normalizedTargets);
+        const existing = await db.courseAssignmentRule.findMany({
+          where: {
+            ...(courseIds.length
+              ? { courseId: { in: courseIds } }
+              : { programId: { in: programIds } }),
+            targetType: dto.targetType,
             policy: dto.policy ?? 'AUTO_ENROLL',
             dueAt: dto.dueAt ? new Date(dto.dueAt) : null,
-            note: dto.note ?? null,
-            createdById: actorId,
+            AND: [
+              academicRules,
+              dto.note?.trim()
+                ? { note: dto.note.trim() }
+                : { OR: [{ note: null }, { note: '' }] },
+            ],
           },
-          include,
+          select: { orgUnitIds: true, roleIds: true, userIds: true },
         });
-        rules.push(rule);
-        if (rule.policy === 'AUTO_ENROLL')
-          enrolledCount += await this.targets.enroll(
-            db,
-            users,
-            item.courseIds,
-            { dueAt: rule.dueAt, assignmentRuleId: rule.id },
-          );
-      }
-      return {
-        ...(rules.length === 1 ? { rule: rules[0] } : {}),
-        rules,
-        createdCount: rules.length,
-        matchedUserCount: users.length,
-        enrolledCount,
-      };
-    });
+        const sameIds = (a: unknown, b: string[]) =>
+          Array.isArray(a) &&
+          a.length === b.length &&
+          b.every((id) => a.includes(id));
+        if (
+          existing.some(
+            (rule) =>
+              sameIds(rule.orgUnitIds, normalizedTargets.orgUnitIds) &&
+              sameIds(rule.roleIds, normalizedTargets.roleIds) &&
+              sameIds(rule.userIds, normalizedTargets.userIds),
+          )
+        )
+          throw new ConflictException('Assignment already exists');
+        const rules = [];
+        const granted = new Set<string>();
+        for (const item of content) {
+          const rule = await db.courseAssignmentRule.create({
+            data: {
+              courseId: item.courseId,
+              programId: item.programId,
+              targetType: normalizedTargets.targetType,
+              orgUnitIds: normalizedTargets.orgUnitIds,
+              roleIds: normalizedTargets.roleIds,
+              userIds: normalizedTargets.userIds,
+              policy: dto.policy ?? 'AUTO_ENROLL',
+              dueAt: dto.dueAt ? new Date(dto.dueAt) : null,
+              note: dto.note?.trim() || null,
+              createdById: actor.id,
+            },
+            include,
+          });
+          rules.push(rule);
+          if (rule.policy === 'AUTO_ENROLL') {
+            const pending = item.courseIds.filter((id) => !granted.has(id));
+            await this.targets.enroll(db, users, pending, {
+              dueAt: rule.dueAt,
+              assignmentRuleId: rule.id,
+            });
+            for (const id of pending) granted.add(id);
+          }
+        }
+        return {
+          ...(rules.length === 1 ? { rule: rules[0] } : {}),
+          rules,
+          createdCount: rules.length,
+          matchedUserCount: users.length,
+          enrolledCount: users.length * granted.size,
+        };
+      },
+    );
   }
-  remove(id: string) {
-    return this.rbac.mutate(async (db) => {
-      const rule = await db.courseAssignmentRule.findUnique({ where: { id } });
-      if (!rule) throw new NotFoundException('Assignment rule not found');
-      await this.targets.courses(db, rule.courseId, rule.programId);
-      await db.courseAssignmentRule.delete({ where: { id } });
-      return { deleted: true };
-    });
+  remove(actor: SessionActor, id: string) {
+    return this.rbac.mutateAcademic(
+      actor,
+      'course_assignment',
+      'delete',
+      async (db) => {
+        const rule = await db.courseAssignmentRule.findUnique({
+          where: { id },
+        });
+        if (!rule) throw new NotFoundException('Assignment rule not found');
+        await this.targets.courses(db, rule.courseId, rule.programId);
+        await db.courseAssignmentRule.delete({ where: { id } });
+        return { deleted: true };
+      },
+    );
   }
 }

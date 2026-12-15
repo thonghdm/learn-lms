@@ -45,22 +45,23 @@ export function CourseAssignmentsTab({ mode }: { mode: "course" | "program" }) {
   const search = useDebouncedValue(list.search);
   const [view, setView] = useState<AssignmentView>("create");
   const [deleting, setDeleting] = useState<AssignmentRule | null>(null);
-  const { run } = useBuilderMutation();
   const resource = useAdminResource<PageResponse<AssignmentRule>>(
     `/admin/course-assignments?${new URLSearchParams({ type: mode, search, page: String(list.page), pageSize: String(list.pageSize) })}`,
     { keepPreviousData: true },
   );
+  const { run } = useBuilderMutation(resource.reload);
+  const permissions = resource.data?.capabilities;
   return (
     <div className="space-y-4">
       <Tabs
-        value={view}
+        value={permissions?.create ? view : "list"}
         onValueChange={(next) => {
           if (next === "create" || next === "list") setView(next);
         }}
         className="space-y-4"
       >
         <TabsList className="grid h-10 w-full grid-cols-2 sm:w-auto sm:min-w-80">
-          <TabsTrigger value="create">
+          <TabsTrigger value="create" disabled={!permissions?.create}>
             <Plus aria-hidden="true" />
             {a.studio.tabs.create}
           </TabsTrigger>
@@ -70,7 +71,9 @@ export function CourseAssignmentsTab({ mode }: { mode: "course" | "program" }) {
         </TabsList>
         <TabsContent value="create" className="mt-0">
           <AssignmentForm
+            key={mode}
             mode={mode}
+            onUncertain={resource.reload}
             onSaved={() => resource.reload()}
             onShowList={() => setView("list")}
           />
@@ -192,6 +195,7 @@ export function CourseAssignmentsTab({ mode }: { mode: "course" | "program" }) {
                                 variant="outline"
                                 size="icon-sm"
                                 aria-label={t.common.admin.delete}
+                                disabled={!permissions?.delete}
                                 onClick={() => setDeleting(rule)}
                               >
                                 <Trash2 aria-hidden="true" />

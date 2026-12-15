@@ -59,3 +59,7 @@ Cây giữ dữ liệu đã tải khi tìm kiếm. Nhập CSV và biểu mẫu c
 Chuyển `/admin/org-units` sang Brand v2 (`data-brand="v2"`), bỏ `admin-console-theme`, dọn literal màu ở cây đơn vị (`OrgUnitTree`), danh sách thành viên (`OrgUnitMembers`) và hộp thoại điều chuyển (`TransferEmployeeModal`).
 
 - [ ] Kiểm tra Light/Dark, cây đơn vị, danh sách thành viên và điều chuyển trên trình duyệt (chưa kiểm chứng).
+
+### Đối chiếu [FL-17](FL-17-training-rules.md)
+
+Đồng bộ sau commit đọc lại tài khoản, membership, cây và vai trò trong giao dịch FOR SHARE trên TenantConfig theo từng người. Kiểm trường hợp mất đơn vị trong lúc chờ, nhóm theo vai trò còn khớp và tạo tài khoản quản lý cùng đơn vị. Giữ giới hạn 100 người cho cây chuyển vị trí.

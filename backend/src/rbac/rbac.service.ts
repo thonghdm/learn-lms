@@ -8,6 +8,7 @@ import {
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { RbacAction, RbacModuleKey } from './rbac.constants';
+export type SessionActor = { id: string; sessionId: string };
 export type Db = Prisma.TransactionClient;
 export const roleInclude = { userRoles: { include: { role: true } } } as const;
 export type Actor = Prisma.UserGetPayload<{ include: typeof roleInclude }>;
@@ -105,7 +106,45 @@ export class RbacService {
     if ((await db.user.count({ where: quotaWhere })) >= config.maxActiveUsers)
       throw new ConflictException('Active user quota reached');
   }
+  async requireAcademicMembership(userId: string) {
+    const membership = await this.db.membership.findFirst({
+      where: { userId, organizationId: 'default-academic', active: true },
+      select: { id: true },
+    });
+    if (!membership)
+      throw new ForbiddenException('Active academic membership required');
+  }
+
   // Serialize quota, hierarchy, tree and default-role changes using the tenant row.
+  mutateAcademic<T>(
+    actor: SessionActor,
+    module: RbacModuleKey,
+    action: RbacAction,
+    work: (db: Db, current: Actor) => Promise<T>,
+  ) {
+    return this.mutate(async (db) => {
+      const current = await db.user.findFirst({
+        where: {
+          id: actor.id,
+          memberships: {
+            some: { organizationId: 'default-academic', active: true },
+          },
+          authSessions: {
+            some: {
+              id: actor.sessionId,
+              revokedAt: null,
+              expiresAt: { gt: new Date() },
+            },
+          },
+        },
+        include: roleInclude,
+      });
+      if (!current || !hasPermission(current, module, action))
+        throw new ForbiddenException('Permission denied');
+      return work(db, current);
+    });
+  }
+
   async mutate<T>(work: (db: Db) => Promise<T>): Promise<T> {
     try {
       return await this.db.$transaction(
@@ -139,10 +178,10 @@ export class RbacService {
     const roles =
       ids === undefined
         ? await db.role.findMany({
-          where:
-            legacyRole === 'admin'
-              ? { isSystemAdmin: true }
-              : { isDefault: true, isSystemAdmin: false },
+            where:
+              legacyRole === 'admin'
+                ? { isSystemAdmin: true }
+                : { isDefault: true, isSystemAdmin: false },
           })
         : await db.role.findMany({ where: { id: { in: ids } } });
     if (!roles.length || (ids && roles.length !== new Set(ids).size))

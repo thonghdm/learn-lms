@@ -12,12 +12,15 @@ async function verifyPhase3(app, db, secret) {
   const internalHeaders = internalKey
     ? { [INTERNAL_API_KEY_HEADER]: internalKey }
     : {};
+  const system = await db.role.findFirstOrThrow({ where: { isSystemAdmin: true } });
   const admin = await db.user.create({
     data: {
       username: 'p3admin',
       email: 'p3admin@test.invalid',
       password: 'hash',
       role: 'admin',
+      canAccessConsole: true,
+      userRoles: { create: { roleId: system.id } },
       memberships: {
         create: { organizationId: 'default-academic', role: 'admin' },
       },
@@ -71,7 +74,8 @@ async function verifyPhase3(app, db, secret) {
     data: { nameI18n: { en: 'Course certificate' } },
   });
   const courseSurvey = await db.surveyTemplate.create({
-    data: { nameI18n: { en: 'Course survey' }, status: 'ACTIVE' },
+    data: { nameI18n: { en: 'Course survey' }, status: 'ACTIVE',
+      questionsJson: [{ id: randomUUID(), prompt: 'Course pace', type: 'RATING', required: true }] },
   });
   const courseBody = {
     title: 'Builder',
@@ -119,7 +123,7 @@ async function verifyPhase3(app, db, secret) {
     enrollmentMode: 'PUBLIC',
   });
   assert.equal(patched.tags[0].id, tag2.id);
-  assert.equal(patched.isPublic, true);
+  assert.equal(patched.isPublic, false);
   assert.ok(patched.publishedAt);
   const publishedAt = patched.publishedAt;
   await api('PATCH', `/admin/courses/${id}/status`, { status: 'DRAFT' });
@@ -236,6 +240,9 @@ async function verifyPhase3(app, db, secret) {
     { ...courseBody, title: 'Other', tagIds: [] },
     201,
   );
+  await api('PATCH', `/admin/courses/${other.id}/status`, { status: 'PUBLISHED' });
+  await api('PATCH', `/admin/courses/${id}`, { enrollmentMode: 'PUBLIC' });
+  await db.course.updateMany({ where: { id: { in: [id, other.id] } }, data: { isPublic: true } });
   const program = await api(
     'POST',
     '/admin/programs',
@@ -451,13 +458,7 @@ async function verifyPhase3(app, db, secret) {
   );
   assert.ok(assignmentProgramStatuses.includes('DRAFT'));
   assert.ok(assignmentProgramStatuses.includes('PUBLISHED'));
-  assert.ok(assignmentProgramStatuses.includes('ARCHIVED'));
-  assert.equal(
-    assignmentProgramOptions.programs.find(
-      (option) => option.id === archivedProgram.id,
-    ).courseCount,
-    0,
-  );
+  assert.ok(!assignmentProgramStatuses.includes('ARCHIVED'));
 
   const timestampTie = new Date('2026-01-01T00:00:00.000Z');
   await db.learningProgram.updateMany({
@@ -662,6 +663,54 @@ async function verifyPhase3(app, db, secret) {
     },
     400,
   );
+  const asset = await db.mediaAsset.create({
+    data: {
+      originalName: 'used.txt',
+      storageKey: randomUUID() + '.txt',
+      mimeType: 'text/plain',
+      sizeBytes: 5n,
+    },
+  });
+  await api('PATCH', `/admin/courses/${id}/chapters/${ch.id}`, {
+    primaryMediaId: asset.id,
+  });
+  detail = await api('GET', `/admin/courses/${id}`);
+  assert.equal(detail.lessons[0].primaryMedia.sizeBytes, 5);
+  assert.equal(
+    (await api('GET', '/admin/media')).assets.find((a) => a.id === asset.id)
+      .inUse,
+    true,
+  );
+  await api('DELETE', `/admin/media/assets/${asset.id}`, undefined, 409);
+  await api('PATCH', `/admin/courses/${id}/chapters/${ch.id}`, {
+    primaryMediaId: null,
+    attachmentMediaIds: [asset.id],
+  });
+  await api('DELETE', `/admin/media/assets/${asset.id}`, undefined, 409);
+  await api('PATCH', `/admin/courses/${id}/chapters/${ch.id}`, {
+    attachmentMediaIds: [],
+  });
+  const beforeHash = (await db.lesson.findUnique({ where: { id: ch.id } }))
+    .contentHash;
+  const normalized = await api(
+    'PATCH',
+    `/admin/courses/${id}/chapters/${ch.id}`,
+    { content: '  Changed   content  ' },
+  );
+  assert.equal(normalized.contentHash, beforeHash);
+  const description = await api(
+    'PATCH',
+    `/admin/courses/${id}/chapters/${ch.id}`,
+    { description: 'New description' },
+  );
+  assert.notEqual(description.contentHash, beforeHash);
+  assert.equal(description.vectorizedAt, null);
+  const glossary = await api(
+    'PATCH',
+    `/admin/courses/${id}/chapters/${ch.id}`,
+    { glossaryJson: [{ term: 'New', definition: 'Definition' }] },
+  );
+  assert.notEqual(glossary.contentHash, description.contentHash);
   const assigned = await api(
     'POST',
     '/admin/course-assignments',
@@ -796,8 +845,8 @@ async function verifyPhase3(app, db, secret) {
     409,
   );
   await api('POST', `/admin/enrollment-requests/${request.id}/reject`, {}, 409);
-  const rejectedRequest = await db.enrollmentRequest.create({
-    data: { userId: admin.id, courseId: other.id },
+  const rejectedRequest = await db.enrollmentRequest.findFirstOrThrow({
+    where: { userId: admin.id, courseId: other.id, status: 'PENDING' },
   });
   const rejected = await api(
     'POST',
@@ -821,7 +870,7 @@ async function verifyPhase3(app, db, secret) {
     ).items.length,
     1,
   );
-  await api('DELETE', `/admin/programs/${program.id}`);
+  await api('DELETE', `/admin/programs/${program.id}`, undefined, 409);
   assert.equal(
     (await db.enrollmentRequest.findUnique({ where: { id: request.id } }))
       .status,
@@ -970,33 +1019,6 @@ async function verifyPhase3(app, db, secret) {
     403,
     viewerToken,
   );
-  const asset = await db.mediaAsset.create({
-    data: {
-      originalName: 'used.txt',
-      storageKey: randomUUID() + '.txt',
-      mimeType: 'text/plain',
-      sizeBytes: 5n,
-    },
-  });
-  await api('PATCH', `/admin/courses/${id}/chapters/${ch.id}`, {
-    primaryMediaId: asset.id,
-  });
-  detail = await api('GET', `/admin/courses/${id}`);
-  assert.equal(detail.lessons[0].primaryMedia.sizeBytes, 5);
-  assert.equal(
-    (await api('GET', '/admin/media')).assets.find((a) => a.id === asset.id)
-      .inUse,
-    true,
-  );
-  await api('DELETE', `/admin/media/assets/${asset.id}`, undefined, 409);
-  await api('PATCH', `/admin/courses/${id}/chapters/${ch.id}`, {
-    primaryMediaId: null,
-    attachmentMediaIds: [asset.id],
-  });
-  await api('DELETE', `/admin/media/assets/${asset.id}`, undefined, 409);
-  await api('PATCH', `/admin/courses/${id}/chapters/${ch.id}`, {
-    attachmentMediaIds: [],
-  });
   const mediaProgram = await api(
     'POST',
     '/admin/programs',
@@ -1056,27 +1078,6 @@ async function verifyPhase3(app, db, secret) {
     { homeworkEnabled: null },
     400,
   );
-  const beforeHash = (await db.lesson.findUnique({ where: { id: ch.id } }))
-    .contentHash;
-  const normalized = await api(
-    'PATCH',
-    `/admin/courses/${id}/chapters/${ch.id}`,
-    { content: '  Changed   content  ' },
-  );
-  assert.equal(normalized.contentHash, beforeHash);
-  const description = await api(
-    'PATCH',
-    `/admin/courses/${id}/chapters/${ch.id}`,
-    { description: 'New description' },
-  );
-  assert.notEqual(description.contentHash, beforeHash);
-  assert.equal(description.vectorizedAt, null);
-  const glossary = await api(
-    'PATCH',
-    `/admin/courses/${id}/chapters/${ch.id}`,
-    { glossaryJson: [{ term: 'New', definition: 'Definition' }] },
-  );
-  assert.notEqual(glossary.contentHash, description.contentHash);
   await api('PATCH', `/admin/courses/${id}`, { tagIds: [] });
   assert.equal(await db.courseTag.count({ where: { courseId: id } }), 0);
   await db.enrollment.update({

@@ -1265,6 +1265,7 @@ export const zhTW: Messages = {
     showMoreAvailableCourses: (count) => `再顯示 ${count} 門`,
     noAvailableCourses: "沒有符合篩選條件的課程。",
     removeCourse: (title) => `移除「${title}」`,
+    publishRequirements: "發布學習計畫前，請至少加入一門課程，並確認所有課程皆已發布。",
     electiveCreditsRequired: "必須完成的選修課程數",
     certificateEnabled: "啟用證書",
     selectCertificateTemplate: "選擇證書範本",
@@ -1273,7 +1274,7 @@ export const zhTW: Messages = {
     inactiveCertificateTemplate:
       "目前的證書範本已停用。請選擇啟用中的範本，或關閉證書功能。",
     deleteTitle: "刪除學程？",
-    deleteHint: "已有指派或待審核報名的學程無法刪除。",
+    deleteHint: "已有指派或報名申請的學程無法刪除，請改為封存。",
     search: "搜尋學程",
     count: "課程數",
     searchHint: "依學程名稱、代碼或課程名稱搜尋",

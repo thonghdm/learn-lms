@@ -281,3 +281,9 @@ Xem [bằng chứng và giới hạn](FL-06-AUDIT-AND-IMPLEMENTATION-PLAN.md) v�
 ## Hồi quy FL-14 (15/12/2026)
 
 B-014, B-022, B-026 giữ nguyên trạng thái đã sửa. Các phát hiện bảo mật & phân quyền mới (F14-01..F14-05) đã được khắc phục và kiểm chứng trên PostgreSQL cô lập; chi tiết xem [FL-14-AUDIT-AND-IMPLEMENTATION-PLAN.md](FL-14-AUDIT-AND-IMPLEMENTATION-PLAN.md).
+
+### FL-17 · Kiểm tra lại ngày 15/12/2026
+
+[Bảng tái hiện, mức độ và bằng chứng F17-01 đến F17-10](FL-17-AUDIT-AND-IMPLEMENTATION-PLAN.md) · [Luồng FL-17](flows/FL-17-training-rules.md).
+
+Đã xử lý việc lấy người nhận thiếu membership học viện, xét quyền và đơn vị trước khi chờ khóa, thêm khóa vào gói đã giao thiếu đồng bộ, lưu chương trình làm mất quota, xóa liên kết yêu cầu đã xử lý và đọc hạn cũ khi hết nghĩa vụ. Kiểm lại bằng giao chồng lấn, thay đổi chương trình, chuyển đơn vị và thu hồi quyền với PostgreSQL. B-005, B-025, B-028 vẫn qua hồi quy. Fixture Phase 3 dùng quyền hệ thống thực, mẫu khảo sát có câu hỏi và thứ tự sửa nội dung phù hợp FL-16.

@@ -10,6 +10,7 @@ export interface Tag {
   updatedAt: string;
 }
 export interface TagsResponse {
+  capabilities?: { create: boolean; update: boolean; delete: boolean };
   items: Tag[];
   pagination: Pagination;
 }

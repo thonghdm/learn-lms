@@ -76,7 +76,7 @@ export class CreateAssignmentDto {
   @IsEnum(AssignmentPolicy)
   policy?: AssignmentPolicy;
   @ValidateIf((_object, value) => value !== undefined)
-  @IsDateString()
+  @IsDateString({ strict: true })
   dueAt?: string;
   @ValidateIf((_object, value) => value !== undefined)
   @IsString()

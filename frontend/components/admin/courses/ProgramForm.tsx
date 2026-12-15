@@ -44,15 +44,17 @@ export function ProgramForm({
   program,
   onClose,
   onSaved,
+  onUncertain,
 }: {
   program: LearningProgram | null;
   onClose: () => void;
   onSaved: () => void;
+  onUncertain: () => void;
 }) {
   const { t, locale } = useLocale();
   const p = t.programs;
   const b = t.courseBuilder;
-  const { busy, run } = useBuilderMutation();
+  const { busy, run } = useBuilderMutation(onUncertain);
   const [value, setValue] = useState<ProgramPayload>(() => ({
     title: program?.title ?? "",
     code: program?.code ?? "",
@@ -62,7 +64,7 @@ export function ProgramForm({
     enrollmentMode: program?.enrollmentMode ?? "ASSIGNED_ONLY",
     certificateTemplateId: program?.certificateTemplateId ?? null,
     staged: program?.staged ?? false,
-    electiveCreditsRequired: 0,
+    electiveCreditsRequired: program?.electiveCreditsRequired ?? 0,
     courses:
       program?.courses.map(({ courseId, order, isRequired }) => ({
         courseId,
@@ -107,6 +109,10 @@ export function ProgramForm({
           className="flex min-h-0 flex-1 flex-col"
           onSubmit={async (event) => {
             event.preventDefault();
+            if (!value.title.trim()) {
+              toast.error(t.common.admin.invalid);
+              return;
+            }
             if (value.coverUrl && !IMAGE_URL_REGEX.test(value.coverUrl)) {
               toast.error(t.courses.modal.validation.imageUrlInvalid);
               return;
@@ -115,10 +121,11 @@ export function ProgramForm({
               toast.error(p.certificateTemplateRequired);
               return;
             }
-            const payload: ProgramPayload = {
-              ...value,
-              electiveCreditsRequired: 0,
-            };
+            if (value.status === "PUBLISHED" && !value.courses.length) {
+              toast.error(p.publishRequirements);
+              return;
+            }
+            const payload = value;
             if (
               await run(() =>
                 program
@@ -306,6 +313,19 @@ export function ProgramForm({
                 ) : null}
               </div>
 
+              <TextField
+                id="program-elective-quota"
+                label={p.electiveCreditsRequired}
+                type="number"
+                min={0}
+                max={500}
+                required
+                value={value.electiveCreditsRequired ?? ""}
+                onChange={(event) => set("electiveCreditsRequired", event.target.value === "" ? undefined : event.target.valueAsNumber)}
+              />
+              {value.status === "PUBLISHED" && (
+                <p className="text-sm text-muted-foreground">{p.publishRequirements}</p>
+              )}
               <ProgramCoursesPicker
                 value={value.courses}
                 onChange={(courses) => set("courses", courses)}

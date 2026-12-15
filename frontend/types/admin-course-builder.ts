@@ -185,6 +185,7 @@ export interface ProgramPayload {
   courses: { courseId: string; order: number; isRequired: boolean }[];
 }
 export interface PageResponse<T> {
+  capabilities?: { create: boolean; update: boolean; delete: boolean };
   items: T[];
   pagination: Pagination;
 }
