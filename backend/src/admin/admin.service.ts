@@ -35,7 +35,10 @@ import {
   MediaFilesService,
   type StoredAssetFile,
 } from './media/media-files.service';
-import { safeRollbackStoredFile } from './media/media-rollback.helper';
+import {
+  classifyTransactionFailure,
+  safeRollbackStoredFile,
+} from './media/media-rollback.helper';
 import type { StorageKeyContext } from '../media-storage/storage-key.factory';
 import { randomUUID } from 'node:crypto';
 import { courseDisplayOrder } from '../courses/course-display-order';
@@ -777,7 +780,9 @@ export class AdminService {
     } catch {
       await Promise.allSettled(
         [...copiedFiles.values()].map((item) =>
-          safeRollbackStoredFile(this.prisma, this.mediaFiles, item.stored),
+          safeRollbackStoredFile(this.prisma, this.mediaFiles, item.stored, {
+            outcome: 'STORAGE_FAILURE_BEFORE_DB',
+          }),
         ),
       );
       throw new ConflictException({
@@ -787,6 +792,7 @@ export class AdminService {
       });
     }
 
+    let callbackCompleted = false;
     try {
       const duplicated = await this.rbac.mutate(async (db) => {
         await requireAcademicCourseActor(db, actorId, 'course', 'create');
@@ -802,7 +808,15 @@ export class AdminService {
           throw new NotFoundException('Course not found');
         }
 
-        const liveMediaIds = extractMediaAssetIdsFromCourse(source);
+        const liveMediaIds = [...extractMediaAssetIdsFromCourse(source)].sort();
+        if (liveMediaIds.length) {
+          await db.$queryRaw`
+            SELECT id FROM "MediaAsset"
+            WHERE id = ANY(${liveMediaIds}::text[])
+            ORDER BY id
+            FOR UPDATE
+          `;
+        }
         const liveAssets = liveMediaIds.length
           ? await db.mediaAsset.findMany({
               where: { id: { in: liveMediaIds } },
@@ -972,14 +986,18 @@ export class AdminService {
           include: ADMIN_COURSE_INCLUDE,
         });
         await createLegacyDefaultHomeworkAssignment(db, fullCreated);
+        callbackCompleted = true;
         return fullCreated;
       });
 
       return this.formatAdminCourse(duplicated);
     } catch (error) {
+      const outcome = classifyTransactionFailure(error, callbackCompleted);
       await Promise.allSettled(
         [...copiedFiles.values()].map((item) =>
-          safeRollbackStoredFile(this.prisma, this.mediaFiles, item.stored),
+          safeRollbackStoredFile(this.prisma, this.mediaFiles, item.stored, {
+            outcome,
+          }),
         ),
       );
       throw error;

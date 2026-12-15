@@ -19,7 +19,10 @@ import {
 import { MediaFilesService, StoredAssetFile } from './media-files.service';
 import { MediaFoldersService } from './media-folders.service';
 import { validateMediaFile } from './media-file-policy';
-import { safeRollbackStoredFile } from './media-rollback.helper';
+import {
+  classifyTransactionFailure,
+  safeRollbackStoredFile,
+} from './media-rollback.helper';
 import type { StorageFile } from '../../media-storage/media-storage.service';
 import {
   StorageKeyContext,
@@ -144,6 +147,7 @@ export class MediaService {
       OR: [
         { videoUrl: { contains: assetUrl(id) } },
         { content: { contains: assetUrl(id) } },
+        { description: { contains: assetUrl(id) } },
         { primaryMediaId: id },
         { attachmentMediaIds: { array_contains: [id] } },
       ],
@@ -209,16 +213,19 @@ export class MediaService {
         if (!isSystemAdmin) throw new NotFoundException('Media asset not found');
         return asset;
       }
-      if (!hasPermission(actor, 'media', 'view')) {
-        throw new NotFoundException('Media asset not found');
+      if (
+        isSystemAdmin ||
+        (asset.createdById === actor.id && hasPermission(actor, 'media', 'view'))
+      ) {
+        return asset;
       }
-      return asset;
+      throw new NotFoundException('Media asset not found');
     }
     if (asset.scheduledDeleteAt !== null) {
-      if (
-        actor &&
-        (asset.createdById === actor.id || hasPermission(actor, 'media', 'view'))
-      ) {
+      const isSystemAdmin = Boolean(
+        actor?.userRoles.some((r) => r.role.isSystemAdmin),
+      );
+      if (actor && (asset.createdById === actor.id || isSystemAdmin)) {
         return asset;
       }
       throw new NotFoundException('Media asset not found');
@@ -235,21 +242,66 @@ export class MediaService {
       },
     });
     if (!lessons.length && asset.ownerCourseId === null) {
-      const [privateCourse, privateProgram, templateRef] = await Promise.all([
+      const [
+        privateCourse,
+        privateProgram,
+        templates,
+        announcementCount,
+        homeworkCount,
+        questions,
+      ] = await Promise.all([
         this.db.course.findFirst({
-          where: { imageUrl: { endsWith: url }, organizationId: 'default-academic' },
+          where: {
+            organizationId: 'default-academic',
+            OR: [
+              { imageUrl: { endsWith: url } },
+              { description: { contains: url } },
+            ],
+          },
           select: { id: true, status: true },
         }),
         this.db.learningProgram.findFirst({
           where: { coverUrl: { endsWith: url } },
           select: { id: true },
         }),
-        this.db.certificateTemplate.findFirst({
-          where: { backgroundUrl: { endsWith: url } },
-          select: { id: true },
+        this.db.certificateTemplate.findMany({
+          select: { id: true, backgroundUrl: true, configJson: true },
         }),
+        this.db.announcement?.count
+          ? this.db.announcement.count({
+              where: { contentHtml: { contains: url } },
+            })
+          : Promise.resolve(0),
+        this.db.homeworkAssignment?.count
+          ? this.db.homeworkAssignment.count({
+              where: { prompt: { contains: url } },
+            })
+          : Promise.resolve(0),
+        this.db.question?.findMany
+          ? this.db.question.findMany({
+              select: { prompt: true, explanation: true, optionsJson: true },
+            })
+          : Promise.resolve([]),
       ]);
-      if (privateCourse || privateProgram || templateRef) {
+      const templateRef = templates.some(
+        (t) =>
+          t.backgroundUrl?.endsWith(url) ||
+          JSON.stringify(t.configJson ?? '').includes(url),
+      );
+      const questionRef = questions.some(
+        (q) =>
+          q.prompt?.includes(url) ||
+          q.explanation?.includes(url) ||
+          JSON.stringify(q.optionsJson ?? '').includes(url),
+      );
+      if (
+        privateCourse ||
+        privateProgram ||
+        templateRef ||
+        announcementCount > 0 ||
+        homeworkCount > 0 ||
+        questionRef
+      ) {
         if (!actor) throw new NotFoundException('Media asset not found');
         if (hasPermission(actor, 'media', 'view') || templateRef) {
           return asset;
@@ -321,7 +373,14 @@ export class MediaService {
             isPublic: true,
             status: 'PUBLISHED',
           }),
-          imageUrl: { endsWith: url },
+          ...(publicOnly
+            ? { imageUrl: { endsWith: url } }
+            : {
+                OR: [
+                  { imageUrl: { endsWith: url } },
+                  { description: { contains: url } },
+                ],
+              }),
         },
       }),
       db.learningProgram.count({
@@ -331,41 +390,83 @@ export class MediaService {
         },
       }),
     ]);
-    const [settings, templates, announcements] = await Promise.all([
-      db.siteSettings.count({
-        where: {
-          OR: [
-            'logoUrl',
-            'defaultCourseCoverUrl',
-            'defaultProgramCoverUrl',
-            'watermarkImageUrl',
-          ].map((field) => ({ [field]: { endsWith: url } })),
-        },
-      }),
-      publicOnly
-        ? 0
-        : db.certificateTemplate.count({
-            where: { backgroundUrl: { endsWith: url } },
-          }),
-      !publicOnly && db.announcement?.count
-        ? db.announcement.count({
-            where: { contentHtml: { contains: url } },
-          })
-        : 0,
-    ]);
-    return courses > 0 || programs > 0 || settings > 0 || templates > 0 || announcements > 0;
+    const [settings, templates, announcements, homeworkPrompts, questions] =
+      await Promise.all([
+        db.siteSettings.count({
+          where: {
+            OR: [
+              'logoUrl',
+              'defaultCourseCoverUrl',
+              'defaultProgramCoverUrl',
+              'watermarkImageUrl',
+            ].map((field) => ({ [field]: { endsWith: url } })),
+          },
+        }),
+        publicOnly
+          ? Promise.resolve([])
+          : db.certificateTemplate?.findMany
+            ? db.certificateTemplate.findMany({
+                select: { backgroundUrl: true, configJson: true },
+              })
+            : db.certificateTemplate.count({
+                where: { backgroundUrl: { endsWith: url } },
+              }),
+        !publicOnly && db.announcement?.count
+          ? db.announcement.count({
+              where: { contentHtml: { contains: url } },
+            })
+          : 0,
+        !publicOnly && db.homeworkAssignment?.count
+          ? db.homeworkAssignment.count({
+              where: { prompt: { contains: url } },
+            })
+          : 0,
+        !publicOnly && db.question?.findMany
+          ? db.question.findMany({
+              select: { prompt: true, explanation: true, optionsJson: true },
+            })
+          : Promise.resolve([]),
+      ]);
+    const templateHit = Array.isArray(templates)
+      ? templates.some(
+          (t) =>
+            t.backgroundUrl?.endsWith(url) ||
+            JSON.stringify(t.configJson ?? '').includes(url),
+        )
+      : templates > 0;
+    const questionHit = questions.some(
+      (q) =>
+        q.prompt?.includes(url) ||
+        q.explanation?.includes(url) ||
+        JSON.stringify(q.optionsJson ?? '').includes(url),
+    );
+    return (
+      courses > 0 ||
+      programs > 0 ||
+      settings > 0 ||
+      templateHit ||
+      announcements > 0 ||
+      homeworkPrompts > 0 ||
+      questionHit
+    );
   }
   private async usedAssetIds(assets: MediaAsset[]) {
     if (!assets.length) return new Set<string>();
     const [courses, lessons, programs] = await Promise.all([
       this.db.course.findMany({
-        where: { imageUrl: { contains: '/media/assets/' } },
-        select: { imageUrl: true },
+        where: {
+          OR: [
+            { imageUrl: { contains: '/media/assets/' } },
+            { description: { contains: '/media/assets/' } },
+          ],
+        },
+        select: { imageUrl: true, description: true },
       }),
       this.db.lesson.findMany({
         select: {
           videoUrl: true,
           content: true,
+          description: true,
           primaryMediaId: true,
           attachmentMediaIds: true,
         },
@@ -375,16 +476,30 @@ export class MediaService {
         select: { coverUrl: true },
       }),
     ]);
-    const [settings, templates, announcements] = await Promise.all([
-      this.db.siteSettings.findMany(),
-      this.db.certificateTemplate.findMany({ select: { backgroundUrl: true } }),
-      this.db.announcement?.findMany
-        ? this.db.announcement.findMany({
-            where: { contentHtml: { contains: '/media/assets/' } },
-            select: { contentHtml: true },
-          })
-        : Promise.resolve([]),
-    ]);
+    const [settings, templates, announcements, homeworkAssignments, questions] =
+      await Promise.all([
+        this.db.siteSettings.findMany(),
+        this.db.certificateTemplate.findMany({
+          select: { backgroundUrl: true, configJson: true },
+        }),
+        this.db.announcement?.findMany
+          ? this.db.announcement.findMany({
+              where: { contentHtml: { contains: '/media/assets/' } },
+              select: { contentHtml: true },
+            })
+          : Promise.resolve([]),
+        this.db.homeworkAssignment?.findMany
+          ? this.db.homeworkAssignment.findMany({
+              where: { prompt: { contains: '/media/assets/' } },
+              select: { prompt: true },
+            })
+          : Promise.resolve([]),
+        this.db.question?.findMany
+          ? this.db.question.findMany({
+              select: { prompt: true, explanation: true, optionsJson: true },
+            })
+          : Promise.resolve([]),
+      ]);
     const refs = [
       ...settings.flatMap((s) =>
         [
@@ -400,8 +515,17 @@ export class MediaService {
       ...programs.map((p) => p.coverUrl ?? ''),
     ];
     const htmlRefs = [
+      ...courses.map((c) => c.description ?? ''),
       ...lessons.map((l) => l.content ?? ''),
+      ...lessons.map((l) => l.description ?? ''),
       ...announcements.map((a) => a.contentHtml ?? ''),
+      ...homeworkAssignments.map((h) => h.prompt ?? ''),
+      ...templates.map((t) => JSON.stringify(t.configJson ?? '')),
+      ...questions.flatMap((q) => [
+        q.prompt ?? '',
+        q.explanation ?? '',
+        JSON.stringify(q.optionsJson ?? ''),
+      ]),
     ];
     const direct = new Set(
       lessons.flatMap((l) => [
@@ -549,7 +673,11 @@ export class MediaService {
         }
         if (!dto.courseId) {
           return {
-            context: { purpose: 'TEMPORARY', workspaceId },
+            context: {
+              purpose: 'TEMPORARY',
+              stagingScope: 'course-covers',
+              workspaceId,
+            },
             scheduledDeleteAt: tempExpiry,
           };
         }
@@ -611,8 +739,18 @@ export class MediaService {
           });
           if (!course) throw new NotFoundException('Course not found');
         }
+        const lessonStagingScope =
+          dto.purpose === 'LESSON_VIDEO'
+            ? 'lesson-videos'
+            : dto.purpose === 'LESSON_IMAGE'
+              ? 'lesson-images'
+              : 'lesson-attachments';
         return {
-          context: { purpose: 'TEMPORARY', workspaceId },
+          context: {
+            purpose: 'TEMPORARY',
+            stagingScope: lessonStagingScope,
+            workspaceId,
+          },
           scheduledDeleteAt: tempExpiry,
         };
       }
@@ -628,7 +766,11 @@ export class MediaService {
         }
         if (!dto.programId) {
           return {
-            context: { purpose: 'TEMPORARY', workspaceId },
+            context: {
+              purpose: 'TEMPORARY',
+              stagingScope: 'program-covers',
+              workspaceId,
+            },
             scheduledDeleteAt: tempExpiry,
           };
         }
@@ -716,6 +858,7 @@ export class MediaService {
     if (dto.folderId) await this.folders.get(this.db, dto.folderId);
     const routing = await this.resolveUploadRouting(file, dto, actorId, this.db);
     const stored = await this.files.upload(file, routing.context);
+    let callbackCompleted = false;
     try {
       return await this.rbac.mutate(async (db) => {
         await this.resolveUploadRouting(file, dto, actorId, db);
@@ -732,10 +875,14 @@ export class MediaService {
             createdById: actorId,
           },
         });
-        return serializeAsset(asset);
+        const result = serializeAsset(asset);
+        callbackCompleted = true;
+        return result;
       });
     } catch (error) {
-      await safeRollbackStoredFile(this.db, this.files, stored);
+      await safeRollbackStoredFile(this.db, this.files, stored, {
+        outcome: classifyTransactionFailure(error, callbackCompleted),
+      });
       throw error;
     }
   }
@@ -777,6 +924,8 @@ export class MediaService {
       throw new ConflictException('Restricted media assets cannot be copied');
     }
     const stored: StoredAssetFile[] = [];
+    let storagePhaseDone = false;
+    let callbackCompleted = false;
     try {
       // Remote transfers must not hold the tenant's database lock.
       for (const source of sources)
@@ -786,6 +935,7 @@ export class MediaService {
             workspaceId: 'default-academic',
           }),
         );
+      storagePhaseDone = true;
       return await this.rbac.mutate(async (db) => {
         if (dto.targetFolderId) await this.folders.get(db, dto.targetFolderId);
         if (
@@ -812,11 +962,17 @@ export class MediaService {
           });
           copies.push(serializeAsset(asset));
         }
+        callbackCompleted = true;
         return { items: copies };
       });
     } catch (error) {
+      const outcome = storagePhaseDone
+        ? classifyTransactionFailure(error, callbackCompleted)
+        : 'STORAGE_FAILURE_BEFORE_DB';
       await Promise.allSettled(
-        stored.map((file) => safeRollbackStoredFile(this.db, this.files, file)),
+        stored.map((file) =>
+          safeRollbackStoredFile(this.db, this.files, file, { outcome }),
+        ),
       );
       throw error;
     }
@@ -839,7 +995,12 @@ export class MediaService {
         }
       }
       const asset = await this.get(id, db);
-      if (!this.files.isOwnedStorageKey(asset.storageDriver, asset.storageKey))
+      if (
+        !this.files.isDeletableStorageKey(
+          asset.storageDriver,
+          asset.storageKey,
+        )
+      )
         throw new BadRequestException('Unmanaged storage key');
       if (
         expiredOnly &&

@@ -2,7 +2,7 @@
 
 [Luồng Media & thu gom](flows/FL-18-media.md) · [Tổng quan](PROJECT_OVERVIEW.md) · [Chứng chỉ bên ngoài FL-11](flows/FL-11-external-certs.md)
 
-> **Trạng thái giao hàng:** **NEEDS BUSINESS APPROVAL** (chờ chốt chính sách lưu giữ tệp tạm `TEMPORARY` 7 ngày và phê duyệt tường minh trước bất kỳ kế hoạch di chuyển dữ liệu legacy nào).
+> **Trạng thái giao hàng:** **BLOCKED — DATABASE VERIFICATION REQUIRED** (đã hoàn tất và kiểm chứng đơn vị cho P18-01..P18-04, MED-01..MED-19, build/tsc; **chưa kiểm chứng** các ca đồng thời PostgreSQL 16 cô lập Cases A–E và E2E liên quan do Docker Desktop / PostgreSQL ngoài cổng 5432 không khả dụng trong môi trường hiện tại; đồng thời vẫn giữ D18-01 lưu giữ tệp tạm 7 ngày chờ phê duyệt nghiệp vụ và D18-02 không di chuyển vật lý legacy).
 
 ---
 
@@ -50,7 +50,12 @@ Với workspace riêng (`workspaceId !== 'default-academic'`):
 `{STORAGE_APP_PREFIX}/{STORAGE_ENV}/workspaces/{workspaceId}/...`
 
 - **Ràng buộc production:** Khi `NODE_ENV=production`, `StorageKeyFactory` **bắt buộc** `STORAGE_ENV` phải được cấu hình tường minh (tránh rơi ngầm về mặc định).
-- **Tương thích ngược khi đổi cấu hình:** `isManagedB2Key` và `isManagedLocalKey` chấp nhận đọc/ký URL/xóa có kiểm soát cả khóa legacy (`lets-learn/YYYY-MM-DD/<uuid>` hoặc `<uuid>` local) lẫn khóa có cấu trúc từ `STORAGE_APP_PREFIX`/`STORAGE_ENV` trước đó (`allowAnyEnv: true, allowAnyAppPrefix: true`). Mọi ghi mới (`isWritableKey`) luôn khóa chặt vào `appPrefix`/`env` hiện hành và từ chối `CERTIFICATE_EXTERNAL` trên `b2`.
+- **Phân tách quyền đọc / ghi / xóa theo namespace (`P18-03`):** Đã bỏ `allowAnyEnv: true` và `allowAnyAppPrefix: true` khỏi kiểm tra đọc/xóa mặc định:
+  - **Ghi mới (`isWritableKey`):** Chỉ cho phép `${STORAGE_APP_PREFIX}/${STORAGE_ENV}/...` (chặn `CERTIFICATE_EXTERNAL` trên `b2`).
+  - **Đọc (`isReadableB2Key`, `isReadableLocalKey`):** Cho phép namespace hiện hành, khóa legacy (`lets-learn/YYYY-MM-DD/<uuid>` hoặc `<uuid>` local), và danh sách tường minh `STORAGE_TRUSTED_READ_PREFIXES` (dạng `<appPrefix>/<env>/`, chỉ đọc).
+  - **Xóa (`isDeletableB2Key`, `isDeletableLocalKey`):** Chỉ cho phép namespace hiện hành (`${STORAGE_APP_PREFIX}/${STORAGE_ENV}/...`); `lets-learn/` trên B2 chỉ được phép xóa khi `STORAGE_ENV=production` hoặc `STORAGE_ALLOW_LEGACY_DELETE=true` (staging/dev không thể xóa object production); **không bao giờ** xóa qua `STORAGE_TRUSTED_READ_PREFIXES`.
+  - **Kiểm kê (`ownedB2Namespaces`):** Chỉ quét `${STORAGE_APP_PREFIX}/${STORAGE_ENV}/`, cộng thêm `lets-learn/` (khi `STORAGE_ENV=production`) và các prefix trong `STORAGE_TRUSTED_READ_PREFIXES` (chỉ đọc).
+- **Tệp tạm theo mục đích (`P18-04`):** Upload thiếu ID thực thể được định tuyến về `temporary/course-covers/`, `temporary/lesson-videos/`, `temporary/lesson-images/`, `temporary/lesson-attachments/`, `temporary/program-covers/` (thay vì dồn chung vào `temporary/`). Khi chốt sở hữu (`finalizeTemporaryMediaAssets`), hệ thống xóa `scheduledDeleteAt = null` và **không** di chuyển vật lý object; các khóa đã chốt vẫn giữ tiền tố `temporary/...` là giới hạn tổ chức lưu trữ đã ghi nhận.
 - **Tên tệp Unicode trong S3/B2:** Lưu trong `MediaAsset.originalName` và `Metadata['original-name']` qua `encodeURIComponent(safeOriginalName)` (giới hạn 240 ký tự, lọc ký tự điều khiển).
 - **FL-11:** Chứng chỉ bên ngoài tiếp tục lưu cục bộ tại `uploads/external-certificates`, không chuyển sang B2.
 
@@ -118,21 +123,40 @@ Với workspace riêng (`workspaceId !== 'default-academic'`):
 
 ## 8. Kết quả kiểm chứng
 
-| Kiểm tra | Lệnh / Phạm vi | Kết quả | Ghi chú |
+| **CHECK / BUILD** | Lệnh / Phạm vi | Kết quả | Ghi chú |
 | --- | --- | --- | --- |
-| Backend build & TS | `pnpm --filter lets-learn build` & `npx tsc --noEmit` | **PASS** | Node `v24.24.0`, pnpm `10.28.2` |
-| Mocked B2 base tests | `node --test backend/test/media-storage.test.cjs` | **PASS (10/10)** | `S3Client` giả lập |
-| MED-19 routing & isolation | `node --test backend/test/storage-routing-med19.test.cjs` | **PASS (9/9)** | Local cô lập + `S3Client` giả lập |
-| FL-18 MED-01..19 audit tests | `node --test backend/test/fl18-media-audit.test.cjs` | **PASS (7/7)** | RBAC, finalization, inventory pagination, prod config, `forViewer`, two-phase `remove` & rollback |
+| Backend build & TS | `pnpm --filter lets-learn build` & `pnpm --filter lets-learn exec tsc --noEmit` | **PASS** | Node `v24.24.0`, pnpm `10.28.2` |
+| Mocked B2 base tests | `node --test backend/test/media-storage.test.cjs` | **PASS (10/10)** | `S3Client` giả lập; kiểm chặn xóa `lets-learn/` ở `development` |
+| MED-19 routing & isolation | `node --test backend/test/storage-routing-med19.test.cjs` | **PASS (9/9)** | Local cô lập + `S3Client` giả lập + `temporary/course-covers/` + `STORAGE_TRUSTED_READ_PREFIXES` |
+| FL-18 MED-01..19 & P18-01..04 tests | `node --test backend/test/fl18-media-audit.test.cjs` | **PASS (8/8)** | RBAC, finalization `ConflictException`, `COMMIT_OUTCOME_UNCERTAIN`, `EEXIST`, `EXPORT`/temp auth, two-phase `remove` |
+| Homework rollback & purge unit tests | `pnpm --filter lets-learn test --runInBand homework-file-safety` | **PASS (5/5)** | `COMMIT_OUTCOME_UNCERTAIN`, shared key protection, fail-closed retries |
 | Frontend BFF redirect tests | `node --test frontend/lib/bff.test.ts` | **PASS (11/11)** | SigV4 preserve & host/bucket allowlist |
-| Frontend TypeScript & Build | `npx tsc --noEmit` & `pnpm --filter lets-learn-web-frontend build` | **PASS** | `eslint .` trong workspace lỗi thiếu `eslint-plugin-import` ở `node_modules` |
-| PostgreSQL 16 E2E (isolated non-5432) | `admin-tags-media.e2e-spec.ts`, Cases A–D đồng thời, FL-06/07/11/16 E2E | **Chưa kiểm chứng** | Không có Docker/PostgreSQL ngoài cổng 5432 trong môi trường hiện tại (tuân thủ quy tắc không dùng DB cổng 5432) |
+| Frontend TypeScript | `pnpm --filter lets-learn-web-frontend exec tsc --noEmit` | **PASS** | `eslint` workspace vẫn thiếu `eslint-plugin-import` trong `node_modules` |
+| PostgreSQL 16 E2E (isolated non-5432) | `backend/test/fl18-concurrency.e2e-spec.ts` (Cases A–E với `pg_blocking_pids`), `admin-tags-media`, FL-06/07/11/16 E2E | **Chưa kiểm chứng** | Docker Desktop & WSL/PostgreSQL ngoài cổng 5432 không chạy trong môi trường hiện tại (tuân thủ quy tắc không dùng cổng 5432) |
+| Browser upload & preview check | Upload theo `purpose`, khóa gửi lặp, preview | **Chưa kiểm chứng** | Phụ thuộc backend + PostgreSQL cô lập |
 | Live Backblaze B2 bucket | Upload/sign/list/delete trên bucket thật | **Chưa kiểm chứng** | Không dùng credential production trong kiểm thử |
 
 ---
 
-## 9. Hạn chế còn lại & Yêu cầu phê duyệt nghiệp vụ
+## 9. Kết quả xử lý P18-01..P18-04 & Giới hạn còn lại
 
-1. **Chính sách lưu giữ tệp tạm 7 ngày (`TEMP_UPLOAD_TTL_MS`):** Đây là lựa chọn kỹ thuật tạm thời, **cần phê duyệt nghiệp vụ** trước khi áp dụng chính thức hoặc thay đổi thời hạn.
-2. **Di chuyển dữ liệu legacy (`proposedMigrations`):** Mọi di chuyển vật lý từ `lets-learn/` hoặc `<uuid>` sang cấu trúc mới chỉ ở chế độ `dry-run` (`requiresApproval: true`), cần kế hoạch và phê duyệt riêng.
-3. **Kiểm chứng E2E trên PostgreSQL 16 cô lập & Live B2 Staging:** Cần chạy `admin-tags-media.e2e-spec.ts` và kiểm tra luồng thực tế trên PostgreSQL riêng + bucket staging trước khi release production.
+### 9.1 Tóm tắt khắc phục P18-01..P18-04
+1. **P18-01 — Đồng thời xóa & ghi tham chiếu (`MediaAsset`):**
+   - `finalizeTemporaryMediaAssets` khóa hàng `MediaAsset` theo `ORDER BY id FOR UPDATE` và **ném `409 ConflictException`** nếu thiếu bất kỳ ID nào (ngăn writer tạo tham chiếu gãy sau khi cleanup thắng race).
+   - Mọi luồng ghi tham chiếu media đều tham gia khóa `MediaAsset FOR UPDATE` trước khi ghi (`CoursesService.create/update`, `AdminService.createCourse/updateCourse/duplicateCourse`, `CourseBuilderService`, `LessonsService.create/update`, `ChapterImportService.commit`, `AiCourseWizardService.finalize`, `ProgramsService.save`, `TemplatesService.create/update`, `SiteSettingsService.update`, `AnnouncementsService.create/update`, `HomeworkService.createAssignment/updateAssignment`).
+   - Danh mục kiểm tra tham chiếu (`inUse`, `usedAssetIds`, `StorageInventoryService`) bao phủ đủ `Course` (`imageUrl`, `description`), `Lesson` (`videoUrl`, `content`, `description`, `primaryMediaId`, `attachmentMediaIds`), `LearningProgram.coverUrl`, `SiteSettings`, `CertificateTemplate` (`backgroundUrl`, `configJson`), `Announcement.contentHtml`, `HomeworkAssignment.prompt`, `Question` (`prompt`, `explanation`, `optionsJson`), `HomeworkSubmissionAttempt`, `HomeworkAssignmentAttachment`, `OfflineSession`, `OfflineAttendance`, `Certificate` (local), và `MediaAsset` dùng chung `storageKey`.
+2. **P18-02 — Bảo vệ commit bất định & sở hữu tệp `wx`:**
+   - `media-rollback.helper.ts` phân biệt rõ `STORAGE_FAILURE_BEFORE_DB`, `CONFIRMED_ROLLBACK`, `COMMIT_OUTCOME_UNCERTAIN`, và `UNKNOWN_OUTCOME` qua `classifyTransactionFailure(error, callbackCompleted)`; bỏ qua xóa bù ngay lập tức khi outcome là `COMMIT_OUTCOME_UNCERTAIN` hoặc `UNKNOWN_OUTCOME`, áp dụng đồng bộ trên `MediaService.upload/copy`, `AdminService.duplicateCourse`, `HomeworkService.submit/addAttachment`, `LearnerAttendanceService.submit`, và `TeamAttendanceService.sign`.
+   - `MediaFilesService.upload/copy` (local) dùng `open(targetPath, 'wx')` với biến `createdByUs` để không bao giờ xóa tệp sẵn có khi gặp `EEXIST` hoặc lỗi trước khi tạo tệp.
+3. **P18-03 — Ranh giới namespace tường minh:**
+   - Bỏ `allowAnyEnv`/`allowAnyAppPrefix`; tách `isReadableB2Key`/`isDeletableB2Key`/`isWritableKey`, cấu hình `STORAGE_TRUSTED_READ_PREFIXES` (chỉ đọc) và `STORAGE_ALLOW_LEGACY_DELETE` (mặc định chỉ `true` ở `production`).
+4. **P18-04 — Tổ chức tệp tạm theo mục đích & giới hạn:**
+   - Dùng `temporary/{course-covers,lesson-videos,lesson-images,lesson-attachments,program-covers}/` khi chưa có ID thực thể; **giới hạn đã biết:** tệp tạm sau khi `finalizeTemporaryMediaAssets` giữ nguyên khóa `temporary/...` để tránh split-brain DB/B2.
+5. **Phân quyền & kiểm kê (`forViewer`, `StorageInventoryService`):**
+   - `EXPORT` chỉ cho phép `Role.isSystemAdmin` hoặc chính `createdById` có `media:view`; tệp tạm (`scheduledDeleteAt !== null`) chỉ cho phép `createdById` hoặc `Role.isSystemAdmin`.
+   - `StorageInventoryService.inspectLocalPresence` phân loại chính xác symlink/không đủ quyền (`EACCES`) thành `INACCESSIBLE` thay vì `MISSING`.
+
+### 9.2 Yêu cầu cấu hình triển khai & phê duyệt còn lại
+1. **Biến môi trường triển khai:** `NODE_ENV=production` bắt buộc cấu hình `STORAGE_ENV` (`production` | `staging` | `development` | `test`), `STORAGE_APP_PREFIX` (mặc định `lms`), tùy chọn `STORAGE_TRUSTED_READ_PREFIXES` (chỉ đọc, phân tách bằng dấu phẩy), `STORAGE_ALLOW_LEGACY_DELETE`, `MEDIA_CLEANUP_WORKER_ENABLED`.
+2. **Chính sách lưu giữ tệp tạm 7 ngày (`TEMP_UPLOAD_TTL_MS`):** Cần phê duyệt nghiệp vụ trước khi bật dọn dẹp phá hủy tự động ở production.
+3. **Kiểm chứng bắt buộc trước merge (`BLOCKED`):** Chạy `pnpm --filter lets-learn test:e2e --runInBand fl18-concurrency` (Cases A–E với `pg_blocking_pids`), các ca E2E `admin-tags-media`, FL-06, FL-07, FL-11, FL-16 trên PostgreSQL 16 cô lập ngoài cổng 5432, kiểm tra upload trên trình duyệt và đối soát trên B2 staging bucket.

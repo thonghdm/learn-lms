@@ -20,8 +20,11 @@ export class LessonsController {
 
   @UseGuards(JwtAuthGuard)
   @Post()
-  create(@Body() createLessonDto: any) {
-    return this.lessonsService.create(createLessonDto);
+  create(
+    @Body() createLessonDto: any,
+    @Request() req: { user?: { id?: string } | null },
+  ) {
+    return this.lessonsService.create(createLessonDto, req.user?.id);
   }
 
   @UseGuards(OptionalJwtAuthGuard)
@@ -44,8 +47,12 @@ export class LessonsController {
 
   @UseGuards(JwtAuthGuard)
   @Patch(':id')
-  update(@Param('id') id: string, @Body() updateLessonDto: any) {
-    return this.lessonsService.update(id, updateLessonDto);
+  update(
+    @Param('id') id: string,
+    @Body() updateLessonDto: any,
+    @Request() req: { user?: { id?: string } | null },
+  ) {
+    return this.lessonsService.update(id, updateLessonDto, req.user?.id);
   }
 
   @UseGuards(JwtAuthGuard)

@@ -15,7 +15,10 @@ import {
   ManualAttendanceDto,
 } from '../attendance/attendance.dto';
 import { AttendanceSignaturesService } from '../attendance/attendance-signatures.service';
-import { safeRollbackStoredFile } from '../admin/media/media-rollback.helper';
+import {
+  classifyTransactionFailure,
+  safeRollbackStoredFile,
+} from '../admin/media/media-rollback.helper';
 import { signAttendanceToken } from '../attendance/attendance-qr';
 import { pagination } from '../admin/courses/course-builder.helpers';
 import type { StorageFile } from '../media-storage/media-storage.service';
@@ -176,6 +179,7 @@ export class TeamAttendanceService {
     let uploaded:
       Awaited<ReturnType<AttendanceSignaturesService['upload']>> | undefined;
     let previous: { storageDriver: string; storageKey: string } | undefined;
+    let callbackCompleted = false;
     try {
       await this.db.$transaction(
         async (tx) => {
@@ -198,17 +202,28 @@ export class TeamAttendanceService {
               storageKey: s.proctorSignatureKey,
               storageDriver: s.proctorSignatureDriver,
             };
+          callbackCompleted = true;
         },
         { timeout: 30000 },
       );
     } catch (error) {
       if (uploaded) {
-        await safeRollbackStoredFile(this.db, { remove: (f) => this.signatures.remove(f) }, uploaded);
+        await safeRollbackStoredFile(
+          this.db,
+          { remove: (f) => this.signatures.remove(f) },
+          uploaded,
+          { outcome: classifyTransactionFailure(error, callbackCompleted) },
+        );
       }
       throw error;
     }
     if (previous) {
-      await safeRollbackStoredFile(this.db, { remove: (f) => this.signatures.remove(f) }, previous);
+      await safeRollbackStoredFile(
+        this.db,
+        { remove: (f) => this.signatures.remove(f) },
+        previous,
+        { outcome: 'CONFIRMED_ROLLBACK' },
+      );
     }
     return { signed: true };
   }

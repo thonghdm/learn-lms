@@ -14,7 +14,11 @@ const { MediaFoldersService } = require('../dist/admin/media/media-folders.servi
 const { MediaController } = require('../dist/admin/media/media.controller');
 const { StorageInventoryService } = require('../dist/admin/media/storage-inventory.service');
 const { finalizeTemporaryMediaAssets } = require('../dist/admin/media/media-finalization.helper');
-const { safeRollbackStoredFile } = require('../dist/admin/media/media-rollback.helper');
+const { ConflictException } = require('@nestjs/common');
+const {
+  classifyTransactionFailure,
+  safeRollbackStoredFile,
+} = require('../dist/admin/media/media-rollback.helper');
 
 const PNG_BUFFER = Buffer.from([
   137, 80, 78, 71, 13, 10, 26, 10,
@@ -236,9 +240,19 @@ test('FL-18 MED-01..MED-19 focused security, lifecycle, inventory and rollback c
     const newStaging = new StorageKeyFactory(
       new ConfigService({ STORAGE_ENV: 'staging', STORAGE_APP_PREFIX: 'lms' }),
     );
+    const stagingWithTrustedRead = new StorageKeyFactory(
+      new ConfigService({
+        STORAGE_ENV: 'staging',
+        STORAGE_APP_PREFIX: 'lms',
+        STORAGE_TRUSTED_READ_PREFIXES: 'legacy-app/production/',
+      }),
+    );
     const oldKey = oldProd.buildKey({ purpose: 'LIBRARY_IMAGE' }, 'Ảnh bìa.png', { driver: 'b2' });
-    assert.equal(newStaging.isManagedB2Key(oldKey), true);
-    assert.equal(newStaging.isWritableKey(oldKey, 'b2'), false);
+    assert.equal(newStaging.isReadableB2Key(oldKey), false);
+    assert.equal(newStaging.isDeletableB2Key(oldKey), false);
+    assert.equal(stagingWithTrustedRead.isReadableB2Key(oldKey), true);
+    assert.equal(stagingWithTrustedRead.isDeletableB2Key(oldKey), false);
+    assert.equal(stagingWithTrustedRead.isWritableKey(oldKey, 'b2'), false);
     assert.equal(newStaging.classifyKey('b2', oldKey), 'UNEXPECTED');
   });
 
@@ -344,5 +358,90 @@ test('FL-18 MED-01..MED-19 focused security, lifecycle, inventory and rollback c
     const res = await service.remove(assetRow.id);
     assert.equal(res.deleted, true);
     assert.equal(removeCalledInsideMutate, false);
+  });
+
+  await t.test('P18-01/02/03/Auth: finalization rejects deleted asset, rollback preserves uncertain commits, EEXIST preserves existing file, and EXPORT/temp auth is scoped', async () => {
+    const missingId = randomUUID();
+    await assert.rejects(
+      finalizeTemporaryMediaAssets(
+        { $queryRaw: async () => [], mediaAsset: { updateMany: async () => ({ count: 0 }) } },
+        IDS.actor,
+        { texts: [`/media/assets/${missingId}`] },
+      ),
+      /no longer available/,
+    );
+
+    let removeCalled = false;
+    let dbQueried = false;
+    const preservedUncertain = await safeRollbackStoredFile(
+      {
+        mediaAsset: {
+          findFirst: async () => {
+            dbQueried = true;
+            return null;
+          },
+        },
+      },
+      {
+        remove: async () => {
+          removeCalled = true;
+        },
+      },
+      { storageDriver: 'local', storageKey: 'lms/test/library/images/00000000-0000-4000-8000-000000000001.png' },
+      { outcome: classifyTransactionFailure(new Error('ack lost'), true) },
+    );
+    assert.equal(preservedUncertain, false);
+    assert.equal(dbQueried, false);
+    assert.equal(removeCalled, false);
+
+    assert.equal(
+      classifyTransactionFailure(new ConflictException('dup'), false),
+      'CONFIRMED_ROLLBACK',
+    );
+    assert.equal(
+      classifyTransactionFailure(new Error('ECONNRESET'), false),
+      'UNKNOWN_OUTCOME',
+    );
+
+    const sandboxDir = await mkdtemp(join(tmpdir(), 'fl18-eexist-'));
+    t.after(() => rm(sandboxDir, { recursive: true, force: true }));
+    const config = new ConfigService({
+      MEDIA_STORAGE_DRIVER: 'local',
+      MEDIA_LOCAL_DIR: sandboxDir,
+      STORAGE_ENV: 'test',
+    });
+    const factory = new StorageKeyFactory(config);
+    const fixedKey = 'lms/test/library/images/00000000-0000-4000-8000-000000000099.png';
+    const existingPath = join(sandboxDir, fixedKey);
+    await mkdir(dirname(existingPath), { recursive: true });
+    await writeFile(existingPath, Buffer.from('existing-owner-data'));
+    const origBuildKey = factory.buildKey.bind(factory);
+    factory.buildKey = () => fixedKey;
+    const files = new MediaFilesService(config, new MediaStorageService(config, factory), factory);
+    await assert.rejects(
+      files.upload({ originalname: 'new.png', mimetype: 'image/png', buffer: PNG_BUFFER }),
+      (err) => err && err.code === 'EEXIST',
+    );
+    const { readFile } = require('node:fs/promises');
+    const surviving = await readFile(existingPath, 'utf8');
+    assert.equal(surviving, 'existing-owner-data');
+    factory.buildKey = origBuildKey;
+
+    const exportId = randomUUID();
+    const tempId = randomUUID();
+    const assets = new Map([
+      [exportId, { id: exportId, category: 'EXPORT', ownerCourseId: null, scheduledDeleteAt: null, createdById: IDS.actor }],
+      [tempId, { id: tempId, category: 'MEDIA', ownerCourseId: null, scheduledDeleteAt: new Date(Date.now() + 10000), createdById: IDS.actor }],
+    ]);
+    const authDb = {
+      mediaAsset: { findUnique: async ({ where }) => assets.get(where.id) ?? null },
+      membership: { findFirst: async () => ({ id: 'm1' }) },
+    };
+    const authRbac = { user: async (id) => makeActor(id) };
+    const authMedia = new MediaService(authDb, authRbac, files, new MediaFoldersService(authRbac), factory);
+    await assert.rejects(authMedia.forViewer(exportId, IDS.otherUser), /not found/i);
+    await assert.rejects(authMedia.forViewer(tempId, IDS.otherUser), /not found/i);
+    assert.equal((await authMedia.forViewer(exportId, IDS.actor)).id, exportId);
+    assert.equal((await authMedia.forViewer(tempId, IDS.actor)).id, tempId);
   });
 });

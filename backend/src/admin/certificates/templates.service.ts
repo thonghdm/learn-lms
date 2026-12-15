@@ -59,7 +59,10 @@ export class TemplatesService {
         const c = dto as CertificateTemplateDto;
         if (actorId) {
           await finalizeTemporaryMediaAssets(db, actorId, {
-            texts: [c.backgroundUrl],
+            texts: [
+              c.backgroundUrl,
+              c.configJson !== undefined ? JSON.stringify(c.configJson) : undefined,
+            ],
           });
         }
         return db.certificateTemplate.create({
@@ -102,7 +105,10 @@ export class TemplatesService {
         const c = dto as UpdateCertificateTemplateDto;
         if (actorId) {
           await finalizeTemporaryMediaAssets(db, actorId, {
-            texts: [c.backgroundUrl],
+            texts: [
+              c.backgroundUrl,
+              c.configJson !== undefined ? JSON.stringify(c.configJson) : undefined,
+            ],
           });
         }
         return db.certificateTemplate.update({

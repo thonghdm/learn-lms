@@ -14,6 +14,7 @@ import { AuditService } from '../audit/audit.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { Db, RbacService } from '../rbac/rbac.service';
 import { MediaFilesService } from '../admin/media/media-files.service';
+import { finalizeTemporaryMediaAssets } from '../admin/media/media-finalization.helper';
 import type { StorageFile } from '../media-storage/media-storage.service';
 import {
   HomeworkAccessService,
@@ -373,6 +374,26 @@ export class HomeworkService {
     };
   }
 
+  private isAmbiguousTransactionOutcome(error: unknown, commitPending: boolean) {
+    if (commitPending) return true;
+    if (
+      error instanceof Prisma.PrismaClientInitializationError ||
+      error instanceof Prisma.PrismaClientRustPanicError
+    ) {
+      return true;
+    }
+    const code = (error as { code?: unknown })?.code;
+    if (
+      typeof code === 'string' &&
+      ['ECONNRESET', 'ETIMEDOUT', 'EPIPE', '57P01', '08006', '08003', '08000'].includes(
+        code,
+      )
+    ) {
+      return true;
+    }
+    return false;
+  }
+
   private async removeUnreferenced(stored: {
     storageKey: string;
     storageDriver: string;
@@ -381,12 +402,49 @@ export class HomeworkService {
       storageKey: stored.storageKey,
       storageDriver: stored.storageDriver,
     };
-    const [attempts, attachments, assets] = await Promise.all([
+    const [
+      attempts,
+      attachments,
+      assets,
+      proctorSessions,
+      learnerAttendances,
+      externalCertificates,
+    ] = await Promise.all([
       this.db.homeworkSubmissionAttempt.count({ where }),
       this.db.homeworkAssignmentAttachment.count({ where }),
       this.db.mediaAsset.count({ where }),
+      this.db.offlineSession?.count
+        ? this.db.offlineSession.count({
+            where: {
+              proctorSignatureKey: stored.storageKey,
+              proctorSignatureDriver: stored.storageDriver,
+            },
+          })
+        : Promise.resolve(0),
+      this.db.offlineAttendance?.count
+        ? this.db.offlineAttendance.count({
+            where: {
+              learnerSignatureKey: stored.storageKey,
+              learnerSignatureDriver: stored.storageDriver,
+            },
+          })
+        : Promise.resolve(0),
+      stored.storageDriver === 'local' && this.db.certificate?.count
+        ? this.db.certificate.count({
+            where: { fileStorageKey: stored.storageKey },
+          })
+        : Promise.resolve(0),
     ]);
-    if (!attempts && !attachments && !assets) await this.media.remove(stored);
+    if (
+      !attempts &&
+      !attachments &&
+      !assets &&
+      !proctorSessions &&
+      !learnerAttendances &&
+      !externalCertificates
+    ) {
+      await this.media.remove(stored);
+    }
   }
 
   private async activeSession(db: Db, userId: string, id: string) {
@@ -538,7 +596,9 @@ export class HomeworkService {
       );
     } catch (error) {
       try {
-        if (!commitPending) await this.removeUnreferenced(stored);
+        if (!this.isAmbiguousTransactionOutcome(error, commitPending)) {
+          await this.removeUnreferenced(stored);
+        }
       } catch {
         throw new ServiceUnavailableException(
           'Submission failed and its uploaded file could not be removed',
@@ -837,7 +897,9 @@ export class HomeworkService {
       );
     } catch (error) {
       try {
-        if (!commitPending) await this.removeUnreferenced(stored);
+        if (!this.isAmbiguousTransactionOutcome(error, commitPending)) {
+          await this.removeUnreferenced(stored);
+        }
       } catch {
         throw new ServiceUnavailableException(
           'Attachment creation failed and its uploaded file could not be removed',
@@ -2268,6 +2330,12 @@ export class HomeworkService {
       const nextAvailableFrom = dateValue(dto.availableFrom) ?? null;
       const nextDueAt = dateValue(dto.dueAt) ?? null;
       this.assertValidSchedule(nextAvailableFrom, nextDueAt);
+      await finalizeTemporaryMediaAssets(
+        db,
+        actorId,
+        { texts: [dto.prompt] },
+        { courseId },
+      );
       const assignment = await db.homeworkAssignment.create({
         data: {
           courseId,
@@ -2415,6 +2483,13 @@ export class HomeworkService {
           'The new assignment deadline must be later than the current deadline',
         );
 
+      this.assertValidSchedule(nextAvailableFrom, nextDueAt);
+      await finalizeTemporaryMediaAssets(
+        db,
+        actorId,
+        { texts: [dto.prompt] },
+        { courseId },
+      );
       const data: Prisma.HomeworkAssignmentUncheckedUpdateInput = {
         title: dto.title === undefined ? undefined : dto.title.trim(),
         prompt: dto.prompt,

@@ -516,12 +516,12 @@ export class CoursesService {
               isPublic,
             )
           : {};
+      await finalizeTemporaryMediaAssets(db, actor.id, {
+        texts: [imageUrl, description],
+      });
       const updated = await db.course.update({
         where: { id },
         data: { title, description, price, imageUrl, code, ...publication },
-      });
-      await finalizeTemporaryMediaAssets(db, actor.id, {
-        texts: [imageUrl, description],
       });
       await reconcileCoursePublication(
         db,

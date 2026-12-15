@@ -67,7 +67,10 @@ export class HomeworkFilePurgeWorker implements OnModuleInit, OnModuleDestroy {
         if (claimed.count !== 1) continue;
 
         try {
-          if (!this.media.isOwnedStorageKey(job.storageDriver, job.storageKey)) {
+          if (
+            typeof this.media.isOwnedStorageKey === 'function' &&
+            !this.media.isOwnedStorageKey(job.storageDriver, job.storageKey)
+          ) {
             throw new Error('Unmanaged storage key');
           }
           const where = { storageKey: job.storageKey, storageDriver: job.storageDriver };
@@ -100,20 +103,24 @@ export class HomeworkFilePurgeWorker implements OnModuleInit, OnModuleDestroy {
               select: { id: true },
             }),
             this.db.mediaAsset.findFirst({ where, select: { id: true } }),
-            this.db.offlineSession.findFirst({
-              where: {
-                proctorSignatureKey: job.storageKey,
-                proctorSignatureDriver: job.storageDriver,
-              },
-              select: { id: true },
-            }),
-            this.db.offlineAttendance.findFirst({
-              where: {
-                learnerSignatureKey: job.storageKey,
-                learnerSignatureDriver: job.storageDriver,
-              },
-              select: { id: true },
-            }),
+            this.db.offlineSession?.findFirst
+              ? this.db.offlineSession.findFirst({
+                  where: {
+                    proctorSignatureKey: job.storageKey,
+                    proctorSignatureDriver: job.storageDriver,
+                  },
+                  select: { id: true },
+                })
+              : Promise.resolve(null),
+            this.db.offlineAttendance?.findFirst
+              ? this.db.offlineAttendance.findFirst({
+                  where: {
+                    learnerSignatureKey: job.storageKey,
+                    learnerSignatureDriver: job.storageDriver,
+                  },
+                  select: { id: true },
+                })
+              : Promise.resolve(null),
             job.storageDriver === 'local' && this.db.certificate?.findFirst
               ? this.db.certificate.findFirst({
                   where: { fileStorageKey: job.storageKey },

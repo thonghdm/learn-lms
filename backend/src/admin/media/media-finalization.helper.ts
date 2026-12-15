@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  ConflictException,
   ForbiddenException,
 } from '@nestjs/common';
 import { MediaCategory } from '@prisma/client';
@@ -31,11 +32,12 @@ export function collectMediaAssetIds(inputs: {
 
 export async function finalizeTemporaryMediaAssets(
   db: Db,
-  actorId: string,
+  actorId: string | undefined,
   inputs: {
     ids?: (string | null | undefined)[];
     texts?: (string | null | undefined)[];
   },
+  options?: { courseId?: string | null },
 ): Promise<void> {
   const assetIds = collectMediaAssetIds(inputs);
   if (!assetIds.length) return;
@@ -46,22 +48,36 @@ export async function finalizeTemporaryMediaAssets(
       createdById: string | null;
       scheduledDeleteAt: Date | null;
       category: MediaCategory;
+      ownerCourseId: string | null;
     }[]
   >`
-    SELECT id, "createdById", "scheduledDeleteAt", category
+    SELECT id, "createdById", "scheduledDeleteAt", category, "ownerCourseId"
     FROM "MediaAsset"
     WHERE id = ANY(${assetIds}::text[])
     ORDER BY id
     FOR UPDATE
   `;
 
+  if (rows.length !== assetIds.length) {
+    throw new ConflictException(
+      'One or more referenced media assets are no longer available',
+    );
+  }
+
   const toFinalize: string[] = [];
   for (const row of rows) {
-    if (row.scheduledDeleteAt === null) continue;
     if (row.category !== MediaCategory.MEDIA) {
       throw new BadRequestException('Invalid media category');
     }
-    if (row.createdById !== actorId) {
+    if (
+      options?.courseId !== undefined &&
+      row.ownerCourseId !== null &&
+      row.ownerCourseId !== options.courseId
+    ) {
+      throw new BadRequestException('Media asset belongs to another course');
+    }
+    if (row.scheduledDeleteAt === null) continue;
+    if (!actorId || row.createdById !== actorId) {
       throw new ForbiddenException(
         'Cannot claim another user temporary upload',
       );

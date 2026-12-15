@@ -33,6 +33,13 @@ export const STORAGE_UPLOAD_PURPOSES = [
 
 export type StorageUploadPurpose = (typeof STORAGE_UPLOAD_PURPOSES)[number];
 
+export type StorageStagingScope =
+  | 'course-covers'
+  | 'lesson-videos'
+  | 'lesson-images'
+  | 'lesson-attachments'
+  | 'program-covers';
+
 export interface StorageKeyContext {
   purpose: StorageUploadPurpose;
   workspaceId?: string;
@@ -43,6 +50,7 @@ export interface StorageKeyContext {
   submissionId?: string;
   sessionId?: string;
   userId?: string;
+  stagingScope?: StorageStagingScope;
 }
 
 const DEFAULT_WORKSPACE_ID = 'default-academic';
@@ -73,7 +81,7 @@ const STRUCTURED_PURPOSE_PATTERNS = [
   `attendance\\/${UUID_SEGMENT_PATTERN}\\/signatures`,
   `users\\/${UUID_SEGMENT_PATTERN}\\/avatars`,
   'site\\/(?:logos|banners)',
-  'temporary',
+  'temporary(?:\\/(?:course-covers|lesson-videos|lesson-images|lesson-attachments|program-covers))?',
 ].join('|');
 const ALLOWED_ENVIRONMENTS: ReadonlySet<StorageEnvironment> = new Set([
   'production',
@@ -94,10 +102,36 @@ function normalizeEnvironment(raw?: string): StorageEnvironment {
   throw new BadRequestException(`Invalid storage environment: ${raw}`);
 }
 
+function parseTrustedReadPrefixes(raw?: string): string[] {
+  if (!raw || !raw.trim()) return [];
+  const seen = new Set<string>();
+  const prefixes: string[] = [];
+  for (const part of raw.split(',')) {
+    const trimmed = part.trim().replace(/^\/+/, '');
+    if (!trimmed) continue;
+    const normalized = trimmed.endsWith('/') ? trimmed : `${trimmed}/`;
+    const match = /^([a-z0-9][a-z0-9-]{0,31})\/(production|staging|development|test)\/$/.exec(
+      normalized,
+    );
+    if (!match) {
+      throw new BadRequestException(
+        `Invalid STORAGE_TRUSTED_READ_PREFIXES entry: ${part.trim()}`,
+      );
+    }
+    if (!seen.has(normalized)) {
+      seen.add(normalized);
+      prefixes.push(normalized);
+    }
+  }
+  return prefixes;
+}
+
 @Injectable()
 export class StorageKeyFactory {
   readonly appPrefix: string;
   readonly env: StorageEnvironment;
+  readonly trustedReadPrefixes: readonly string[];
+  readonly allowLegacyB2Delete: boolean;
 
   constructor(@Optional() private readonly config?: ConfigService) {
     const rawPrefix =
@@ -123,6 +157,23 @@ export class StorageKeyFactory {
     }
     const rawEnv = explicitStorageEnv || nodeEnv;
     this.env = normalizeEnvironment(rawEnv);
+    this.trustedReadPrefixes = parseTrustedReadPrefixes(
+      this.config?.get<string>('STORAGE_TRUSTED_READ_PREFIXES') ??
+        process.env.STORAGE_TRUSTED_READ_PREFIXES,
+    );
+    const rawLegacyDelete = (
+      this.config?.get<string>('STORAGE_ALLOW_LEGACY_DELETE') ??
+      process.env.STORAGE_ALLOW_LEGACY_DELETE
+    )
+      ?.trim()
+      .toLowerCase();
+    if (rawLegacyDelete === 'true') {
+      this.allowLegacyB2Delete = true;
+    } else if (rawLegacyDelete === 'false') {
+      this.allowLegacyB2Delete = false;
+    } else {
+      this.allowLegacyB2Delete = this.env === 'production';
+    }
   }
 
   resolveLibraryPurpose(mimeType: string): StorageUploadPurpose {
@@ -197,7 +248,9 @@ export class StorageKeyFactory {
       case 'SITE_BANNER':
         return 'site/banners';
       case 'TEMPORARY':
-        return 'temporary';
+        return context.stagingScope
+          ? `temporary/${context.stagingScope}`
+          : 'temporary';
       default:
         throw new BadRequestException('Unsupported upload purpose');
     }
@@ -263,23 +316,32 @@ export class StorageKeyFactory {
   isStructuredKey(
     key: string,
     options?: {
+      appPrefix?: string;
       env?: StorageEnvironment;
-      allowAnyEnv?: boolean;
-      allowAnyAppPrefix?: boolean;
     },
   ): boolean {
     if (this.hasUnsafeKeyCharacters(key)) return false;
-    const prefixSegment = options?.allowAnyAppPrefix
-      ? '[a-z0-9][a-z0-9-]{0,31}'
-      : this.appPrefix;
-    const envSegment = options?.allowAnyEnv
-      ? '(?:production|staging|development|test)'
-      : options?.env ?? this.env;
+    const prefixSegment = options?.appPrefix ?? this.appPrefix;
+    const envSegment = options?.env ?? this.env;
     const pattern = new RegExp(
       `^${prefixSegment}\\/${envSegment}\\/(?:workspaces\\/[a-z0-9][a-z0-9_-]{1,63}\\/)?(?:${STRUCTURED_PURPOSE_PATTERNS})\\/${FILENAME_UUID_V4_PATTERN}(?:\\.[a-z0-9]{1,10})?$`,
       'i',
     );
     return pattern.test(key);
+  }
+
+  private matchesTrustedReadPrefix(key: string): boolean {
+    if (!this.trustedReadPrefixes.length || this.hasUnsafeKeyCharacters(key)) {
+      return false;
+    }
+    return this.trustedReadPrefixes.some((prefix) => {
+      if (!key.startsWith(prefix)) return false;
+      const [appPrefix, env] = prefix.slice(0, -1).split('/');
+      return this.isStructuredKey(key, {
+        appPrefix,
+        env: env as StorageEnvironment,
+      });
+    });
   }
 
   isLegacyB2Key(key: string): boolean {
@@ -290,19 +352,46 @@ export class StorageKeyFactory {
     return !this.hasUnsafeKeyCharacters(key) && LEGACY_LOCAL_KEY_PATTERN.test(key);
   }
 
-  isManagedB2Key(key: string): boolean {
-    if (this.isLegacyB2Key(key)) return true;
-    if (!this.isStructuredKey(key, { allowAnyEnv: true, allowAnyAppPrefix: true })) {
+  isReadableB2Key(key: string): boolean {
+    if (this.hasUnsafeKeyCharacters(key) || this.isExternalCertificateKey(key)) {
       return false;
     }
-    return !this.isExternalCertificateKey(key);
+    if (this.isStructuredKey(key, { env: this.env })) return true;
+    if (this.isLegacyB2Key(key)) return true;
+    return this.matchesTrustedReadPrefix(key);
+  }
+
+  isDeletableB2Key(key: string): boolean {
+    if (this.hasUnsafeKeyCharacters(key) || this.isExternalCertificateKey(key)) {
+      return false;
+    }
+    if (this.isStructuredKey(key, { env: this.env })) return true;
+    return this.allowLegacyB2Delete && this.isLegacyB2Key(key);
+  }
+
+  isReadableLocalKey(key: string): boolean {
+    if (this.hasUnsafeKeyCharacters(key)) return false;
+    return (
+      this.isStructuredKey(key, { env: this.env }) ||
+      this.isLegacyLocalKey(key) ||
+      this.matchesTrustedReadPrefix(key)
+    );
+  }
+
+  isDeletableLocalKey(key: string): boolean {
+    if (this.hasUnsafeKeyCharacters(key)) return false;
+    return (
+      this.isStructuredKey(key, { env: this.env }) ||
+      this.isLegacyLocalKey(key)
+    );
+  }
+
+  isManagedB2Key(key: string): boolean {
+    return this.isReadableB2Key(key);
   }
 
   isManagedLocalKey(key: string): boolean {
-    return (
-      this.isStructuredKey(key, { allowAnyEnv: true, allowAnyAppPrefix: true }) ||
-      this.isLegacyLocalKey(key)
-    );
+    return this.isReadableLocalKey(key);
   }
 
   isWritableKey(key: string, driver: StorageDriverType): boolean {
@@ -319,7 +408,16 @@ export class StorageKeyFactory {
   }
 
   ownedB2Namespaces(): string[] {
-    return [`${this.appPrefix}/${this.env}/`, 'lets-learn/'];
+    const namespaces = [`${this.appPrefix}/${this.env}/`];
+    if (this.env === 'production') {
+      namespaces.push('lets-learn/');
+    }
+    for (const prefix of this.trustedReadPrefixes) {
+      if (!namespaces.includes(prefix)) {
+        namespaces.push(prefix);
+      }
+    }
+    return namespaces;
   }
 
   isOwnedB2Prefix(prefix: string): boolean {

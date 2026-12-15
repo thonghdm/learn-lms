@@ -6,17 +6,17 @@ import {
   ServiceUnavailableException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { constants, createReadStream } from 'node:fs';
+import { createReadStream, createWriteStream } from 'node:fs';
 import {
-  copyFile,
   lstat,
   mkdir,
+  open,
   readdir,
   realpath,
   stat,
   unlink,
-  writeFile,
 } from 'node:fs/promises';
+import { pipeline } from 'node:stream/promises';
 import { dirname, isAbsolute, relative, resolve } from 'node:path';
 import {
   MediaStorageService,
@@ -59,13 +59,21 @@ export class MediaFilesService {
       ? 'b2'
       : 'local';
   }
-  isOwnedStorageKey(driver: string, key: string): boolean {
-    if (driver === 'b2') return this.keyFactory.isManagedB2Key(key);
-    if (driver === 'local') return this.keyFactory.isManagedLocalKey(key);
+  isReadableStorageKey(driver: string, key: string): boolean {
+    if (driver === 'b2') return this.keyFactory.isReadableB2Key(key);
+    if (driver === 'local') return this.keyFactory.isReadableLocalKey(key);
     return false;
   }
+  isDeletableStorageKey(driver: string, key: string): boolean {
+    if (driver === 'b2') return this.keyFactory.isDeletableB2Key(key);
+    if (driver === 'local') return this.keyFactory.isDeletableLocalKey(key);
+    return false;
+  }
+  isOwnedStorageKey(driver: string, key: string): boolean {
+    return this.isDeletableStorageKey(driver, key);
+  }
   private path(key: string) {
-    if (!this.keyFactory.isManagedLocalKey(key))
+    if (!this.keyFactory.isReadableLocalKey(key))
       throw new BadRequestException('Invalid local storage key');
     return resolve(this.localRoot, key);
   }
@@ -127,7 +135,19 @@ export class MediaFilesService {
     );
     const targetPath = this.path(storageKey);
     await this.ensureSafeLocalDir(targetPath);
-    await writeFile(targetPath, file.buffer, { flag: 'wx' });
+    let createdByUs = false;
+    const handle = await open(targetPath, 'wx');
+    createdByUs = true;
+    try {
+      await handle.writeFile(file.buffer);
+    } catch (error) {
+      await handle.close().catch(() => undefined);
+      if (createdByUs) {
+        await unlink(targetPath).catch(() => undefined);
+      }
+      throw error;
+    }
+    await handle.close();
     return { storageDriver: 'local', storageKey };
   }
   async copy(
@@ -146,7 +166,22 @@ export class MediaFilesService {
       );
       const targetPath = this.path(storageKey);
       await this.ensureSafeLocalDir(targetPath);
-      await copyFile(sourcePath, targetPath, constants.COPYFILE_EXCL);
+      let createdByUs = false;
+      const handle = await open(targetPath, 'wx');
+      createdByUs = true;
+      try {
+        await pipeline(
+          createReadStream(sourcePath),
+          createWriteStream(targetPath, { fd: handle.fd, autoClose: false }),
+        );
+      } catch (error) {
+        if (createdByUs) {
+          await handle.close().catch(() => undefined);
+          await unlink(targetPath).catch(() => undefined);
+        }
+        throw error;
+      }
+      await handle.close();
       return { storageDriver: 'local', storageKey };
     }
     if (source.storageDriver !== 'b2')
@@ -183,7 +218,7 @@ export class MediaFilesService {
     return { storageDriver: 'b2', storageKey: result.key };
   }
   async remove(file: StoredAssetFile) {
-    if (!this.isOwnedStorageKey(file.storageDriver, file.storageKey))
+    if (!this.isDeletableStorageKey(file.storageDriver, file.storageKey))
       throw new BadRequestException('Unmanaged storage key');
     if (file.storageDriver === 'b2') return this.b2.deleteFile(file.storageKey);
     if (file.storageDriver !== 'local')
@@ -218,7 +253,7 @@ export class MediaFilesService {
         if (info.isSymbolicLink()) continue;
         if (info.isDirectory()) {
           await walk(fullPath);
-        } else if (info.isFile() && this.keyFactory.isManagedLocalKey(rel)) {
+        } else if (info.isFile() && this.keyFactory.isReadableLocalKey(rel)) {
           items.push({
             key: rel,
             sizeBytes: info.size,

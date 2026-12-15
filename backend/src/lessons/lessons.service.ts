@@ -8,6 +8,7 @@ import {
 import { CourseStatus, Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { contentSnapshot } from '../admin/courses/course-builder.helpers';
+import { finalizeTemporaryMediaAssets } from '../admin/media/media-finalization.helper';
 import {
   assertCourseStructureEditable,
   assertSafeCourseUrl,
@@ -23,7 +24,7 @@ import {
 export class LessonsService {
   constructor(private prisma: PrismaService) {}
 
-  async create(data: any) {
+  async create(data: any, actorId?: string) {
     const courseId = typeof data?.courseId === 'string' ? data.courseId : '';
     const title = typeof data?.title === 'string' ? data.title.trim() : '';
     if (!courseId || !title || title.length > 200) {
@@ -48,6 +49,12 @@ export class LessonsService {
     return this.prisma.$transaction(async (tx) => {
       const course = await lockAcademicCourse(tx, courseId);
       await assertCourseStructureEditable(tx, course);
+      await finalizeTemporaryMediaAssets(
+        tx,
+        actorId,
+        { texts: [content, videoUrl, description] },
+        { courseId },
+      );
       const maxOrder = await tx.lesson.findFirst({
         where: { courseId },
         orderBy: { order: 'desc' },
@@ -205,7 +212,7 @@ export class LessonsService {
     return lessonData;
   }
 
-  async update(id: string, data: any) {
+  async update(id: string, data: any, actorId?: string) {
     let title: string | undefined;
     if (data?.title !== undefined) {
       title = typeof data.title === 'string' ? data.title.trim() : '';
@@ -249,6 +256,20 @@ export class LessonsService {
       if (substantiveChanged) {
         await assertCourseStructureEditable(tx, course);
       }
+      await finalizeTemporaryMediaAssets(
+        tx,
+        actorId,
+        {
+          texts: [
+            typeof safeUpdate.content === 'string' ? safeUpdate.content : undefined,
+            typeof safeUpdate.videoUrl === 'string' ? safeUpdate.videoUrl : undefined,
+            typeof safeUpdate.description === 'string'
+              ? safeUpdate.description
+              : undefined,
+          ],
+        },
+        { courseId: lesson.courseId },
+      );
 
       const hash = contentSnapshot({
         title: (safeUpdate.title as string | undefined) ?? lesson.title,

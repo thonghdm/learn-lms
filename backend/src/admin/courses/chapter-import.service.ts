@@ -4,6 +4,7 @@ import { PrismaService } from '../../prisma/prisma.service';
 import { Db, RbacService } from '../../rbac/rbac.service';
 import type { StorageFile } from '../../media-storage/media-storage.service';
 import { academicCourse, contentSnapshot } from './course-builder.helpers';
+import { finalizeTemporaryMediaAssets } from '../media/media-finalization.helper';
 import {
   assertCourseStructureEditable,
   lockAcademicCourse,
@@ -674,6 +675,18 @@ export class ChapterImportService {
           `Import aborted: ${analysis.summary.errors} row(s) contain errors`,
         );
       }
+      await finalizeTemporaryMediaAssets(
+        db,
+        actorId,
+        {
+          ids: analysis.rows.flatMap((row) => [
+            row.primaryMedia?.id,
+            ...row.attachments.map((a) => a.id),
+          ]),
+          texts: analysis.rows.flatMap((row) => [row.content, row.description]),
+        },
+        { courseId },
+      );
 
       const last = await db.lesson.aggregate({
         where: { courseId },

@@ -132,7 +132,10 @@ test('MED-19 structured storage organization and automatic file routing', async 
       { purpose: 'COURSE_COVER' },
       IDS.actor,
     );
-    assert.match(draftCover.storageKey, /^lms\/test\/temporary\/[0-9a-f-]{36}\.png$/);
+    assert.match(
+      draftCover.storageKey,
+      /^lms\/test\/temporary\/course-covers\/[0-9a-f-]{36}\.png$/,
+    );
     assert.ok(draftCover.scheduledDeleteAt instanceof Date);
   });
 
@@ -158,8 +161,19 @@ test('MED-19 structured storage organization and automatic file routing', async 
     assert.equal(prodFactory.isManagedB2Key(tenantKey), true);
     assert.equal(prodFactory.isWritableKey(tenantKey, 'b2'), true);
     assert.equal(stagingFactory.isWritableKey(tenantKey, 'b2'), false);
-    assert.equal(stagingFactory.isManagedB2Key(tenantKey), true);
+    assert.equal(stagingFactory.isManagedB2Key(tenantKey), false);
+    assert.equal(stagingFactory.isDeletableB2Key(tenantKey), false);
     assert.equal(stagingFactory.classifyKey('b2', tenantKey), 'UNEXPECTED');
+
+    const stagingWithTrustedRead = new StorageKeyFactory(
+      new ConfigService({
+        STORAGE_ENV: 'staging',
+        STORAGE_APP_PREFIX: 'acme',
+        STORAGE_TRUSTED_READ_PREFIXES: 'acme/production/',
+      }),
+    );
+    assert.equal(stagingWithTrustedRead.isReadableB2Key(tenantKey), true);
+    assert.equal(stagingWithTrustedRead.isDeletableB2Key(tenantKey), false);
 
     const stagingB2 = new MediaStorageService(
       new ConfigService({ ...B2_SETTINGS, STORAGE_ENV: 'staging', STORAGE_APP_PREFIX: 'acme' }),

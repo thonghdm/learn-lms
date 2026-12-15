@@ -20,6 +20,8 @@ const settings = {
   B2_APPLICATION_KEY: 'test-secret',
 };
 const key = 'lets-learn/2026-12-07/00000000-0000-4000-8000-000000000000.pdf';
+const deletableKey =
+  'lms/development/library/images/00000000-0000-4000-8000-000000000000.png';
 const file = {
   originalname: '../../Cover.PNG',
   buffer: Buffer.from('image'),
@@ -128,11 +130,12 @@ test('B2 base service (no external requests)', async (t) => {
       calls.push(command);
       return {};
     });
-    await service.deleteFile(key);
+    await assert.rejects(service.deleteFile(key), /Invalid LMS media key/);
+    await service.deleteFile(deletableKey);
     assert.ok(calls[0] instanceof DeleteObjectCommand);
     assert.deepEqual(calls[0].input, {
       Bucket: settings.B2_BUCKET_NAME,
-      Key: key,
+      Key: deletableKey,
     });
   });
 
@@ -168,7 +171,7 @@ test('B2 base service (no external requests)', async (t) => {
       await assert.rejects(service.uploadFile(file), {
         message: 'B2 media upload failed',
       });
-      await assert.rejects(service.deleteFile(key), {
+      await assert.rejects(service.deleteFile(deletableKey), {
         message: 'B2 media deletion failed',
       });
     },

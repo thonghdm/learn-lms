@@ -569,6 +569,10 @@ export class AnnouncementsService implements OnModuleInit, OnModuleDestroy {
         targetsOf(input),
         scope,
       );
+      const sanitizedContentHtml = sanitizeAnnouncementHtml(input.contentHtml);
+      await finalizeTemporaryMediaAssets(db, actorId, {
+        texts: [sanitizedContentHtml],
+      });
       const item = await db.announcement.create({
         data: {
           ...input,
@@ -577,12 +581,9 @@ export class AnnouncementsService implements OnModuleInit, OnModuleDestroy {
           expiresAt,
           status: scheduledAt ? 'SCHEDULED' : 'DRAFT',
           title: input.title.trim(),
-          contentHtml: sanitizeAnnouncementHtml(input.contentHtml),
+          contentHtml: sanitizedContentHtml,
           createdById: actorId,
         },
-      });
-      await finalizeTemporaryMediaAssets(db, actorId, {
-        texts: [item.contentHtml],
       });
       if (item.status === 'SCHEDULED') {
         await this.audit.recordInTransaction(db, {
@@ -655,6 +656,15 @@ export class AnnouncementsService implements OnModuleInit, OnModuleDestroy {
         mergedTargets,
         scope,
       );
+      const sanitizedContentHtml =
+        input.contentHtml === undefined
+          ? undefined
+          : sanitizeAnnouncementHtml(input.contentHtml);
+      if (sanitizedContentHtml !== undefined) {
+        await finalizeTemporaryMediaAssets(db, actorId, {
+          texts: [sanitizedContentHtml],
+        });
+      }
       const item = await db.announcement.update({
         where: { id },
         data: {
@@ -669,17 +679,9 @@ export class AnnouncementsService implements OnModuleInit, OnModuleDestroy {
             expiresValue === undefined ? undefined : asDate(expiresValue),
           status: effectiveScheduledAt ? 'SCHEDULED' : 'DRAFT',
           title: input.title?.trim(),
-          contentHtml:
-            input.contentHtml === undefined
-              ? undefined
-              : sanitizeAnnouncementHtml(input.contentHtml),
+          contentHtml: sanitizedContentHtml,
         },
       });
-      if (input.contentHtml !== undefined) {
-        await finalizeTemporaryMediaAssets(db, actorId, {
-          texts: [item.contentHtml],
-        });
-      }
       if (item.status === 'SCHEDULED') {
         await this.audit.recordInTransaction(db, {
           actorId,

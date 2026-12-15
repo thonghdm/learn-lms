@@ -11,7 +11,10 @@ import {
   publicSession,
 } from '../attendance/attendance-access.service';
 import { AttendanceSignaturesService } from '../attendance/attendance-signatures.service';
-import { safeRollbackStoredFile } from '../admin/media/media-rollback.helper';
+import {
+  classifyTransactionFailure,
+  safeRollbackStoredFile,
+} from '../admin/media/media-rollback.helper';
 import {
   parseAttendanceToken,
   verifyAttendanceToken,
@@ -112,6 +115,7 @@ export class LearnerAttendanceService {
     if (file) this.signatures.validate(file);
     let uploaded:
       Awaited<ReturnType<AttendanceSignaturesService['upload']>> | undefined;
+    let callbackCompleted = false;
     try {
       return await this.db.$transaction(
         async (tx) => {
@@ -158,13 +162,20 @@ export class LearnerAttendanceService {
                 : {}),
             },
           });
-          return { status: updated.status, alreadyRecorded: false };
+          const result = { status: updated.status, alreadyRecorded: false };
+          callbackCompleted = true;
+          return result;
         },
         { timeout: 30000 },
       );
     } catch (error) {
       if (uploaded) {
-        await safeRollbackStoredFile(this.db, { remove: (f) => this.signatures.remove(f) }, uploaded);
+        await safeRollbackStoredFile(
+          this.db,
+          { remove: (f) => this.signatures.remove(f) },
+          uploaded,
+          { outcome: classifyTransactionFailure(error, callbackCompleted) },
+        );
       }
       throw error;
     }

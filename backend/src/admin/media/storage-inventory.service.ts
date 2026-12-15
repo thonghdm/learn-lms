@@ -1,7 +1,7 @@
 import { Injectable, Optional } from '@nestjs/common';
 import { constants } from 'node:fs';
-import { access, lstat } from 'node:fs/promises';
-import { resolve } from 'node:path';
+import { access, lstat, realpath } from 'node:fs/promises';
+import { isAbsolute, relative, resolve } from 'node:path';
 import { PrismaService } from '../../prisma/prisma.service';
 import { MediaStorageService } from '../../media-storage/media-storage.service';
 import {
@@ -110,19 +110,24 @@ export class StorageInventoryService {
   private async inspectLocalPresence(
     key: string,
   ): Promise<'OK' | 'MISSING' | 'INACCESSIBLE'> {
+    if (!this.files.isReadableStorageKey('local', key)) {
+      return 'INACCESSIBLE';
+    }
+    const target = resolve(this.files.localRoot, key);
     try {
-      await this.files.localFile(key);
+      const info = await lstat(target);
+      if (info.isSymbolicLink() || !info.isFile()) return 'INACCESSIBLE';
+      const [rootReal, targetReal] = await Promise.all([
+        realpath(this.files.localRoot),
+        realpath(target),
+      ]);
+      const inside = relative(rootReal, targetReal);
+      if (inside.startsWith('..') || isAbsolute(inside)) return 'INACCESSIBLE';
+      await access(targetReal, constants.R_OK);
       return 'OK';
     } catch (error) {
       const code = (error as NodeJS.ErrnoException)?.code;
-      const status =
-        typeof (error as { getStatus?: () => number })?.getStatus === 'function'
-          ? (error as { getStatus: () => number }).getStatus()
-          : undefined;
-      if (code === 'ENOENT' || status === 404) {
-        return 'MISSING';
-      }
-      return 'INACCESSIBLE';
+      return code === 'ENOENT' ? 'MISSING' : 'INACCESSIBLE';
     }
   }
 
@@ -194,9 +199,12 @@ export class StorageInventoryService {
       this.db.course.findMany({
         where: {
           organizationId: 'default-academic',
-          imageUrl: { contains: '/media/assets/' },
+          OR: [
+            { imageUrl: { contains: '/media/assets/' } },
+            { description: { contains: '/media/assets/' } },
+          ],
         },
-        select: { id: true, imageUrl: true },
+        select: { id: true, imageUrl: true, description: true },
       }),
       this.db.lesson.findMany({
         where: { course: { organizationId: 'default-academic' } },
@@ -205,6 +213,7 @@ export class StorageInventoryService {
           courseId: true,
           videoUrl: true,
           content: true,
+          description: true,
           primaryMediaId: true,
           attachmentMediaIds: true,
         },
@@ -225,8 +234,7 @@ export class StorageInventoryService {
         },
       }),
       this.db.certificateTemplate.findMany({
-        where: { backgroundUrl: { contains: '/media/assets/' } },
-        select: { id: true, backgroundUrl: true },
+        select: { id: true, backgroundUrl: true, configJson: true },
       }),
       this.db.announcement?.findMany
         ? this.db.announcement.findMany({
@@ -321,7 +329,9 @@ export class StorageInventoryService {
       asset: (typeof assets)[number],
     ): StorageKeyContext => {
       const url = assetUrl(asset.id);
-      const matchedCourse = courses.find((c) => c.imageUrl?.endsWith(url));
+      const matchedCourse = courses.find(
+        (c) => c.imageUrl?.endsWith(url) || c.description?.includes(url),
+      );
       if (matchedCourse) {
         return { purpose: 'COURSE_COVER', courseId: matchedCourse.id };
       }
@@ -331,7 +341,8 @@ export class StorageInventoryService {
           (Array.isArray(l.attachmentMediaIds) &&
             l.attachmentMediaIds.includes(asset.id)) ||
           l.videoUrl?.includes(url) ||
-          l.content?.includes(url),
+          l.content?.includes(url) ||
+          l.description?.includes(url),
       );
       if (matchedLesson) {
         return {
@@ -348,7 +359,13 @@ export class StorageInventoryService {
       if (matchedProgram) {
         return { purpose: 'PROGRAM_COVER', programId: matchedProgram.id };
       }
-      if (templates.some((t) => t.backgroundUrl?.endsWith(url))) {
+      if (
+        templates.some(
+          (t) =>
+            t.backgroundUrl?.endsWith(url) ||
+            JSON.stringify(t.configJson ?? '').includes(url),
+        )
+      ) {
         return { purpose: 'CERTIFICATE_TEMPLATE' };
       }
       if (
@@ -623,7 +640,11 @@ export class StorageInventoryService {
               storageDriver: 'b2',
               storageKey: obj.key,
               sizeBytes: obj.size,
-              legacyNamespace: obj.key.startsWith('lets-learn/'),
+              legacyNamespace:
+                obj.key.startsWith('lets-learn/') ||
+                this.keyFactory.trustedReadPrefixes.some((p) =>
+                  obj.key.startsWith(p),
+                ),
               safeToDelete: false,
             });
           }
