@@ -1,4 +1,4 @@
-import { Type } from 'class-transformer';
+import { Transform, Type } from 'class-transformer';
 import {
   ArrayMaxSize,
   ArrayMinSize,
@@ -97,7 +97,11 @@ export class WizardQuestionDto {
   @ValidateIf(optional) @IsString() @MaxLength(10000) explanation?: string;
 }
 export class WizardFinalizeDto {
-  @IsString() @Matches(/\S/) @MaxLength(300) title: string;
+  @Transform(({ value }) => (typeof value === 'string' ? value.trim() : value))
+  @IsString()
+  @Matches(/\S/)
+  @MaxLength(200)
+  title: string;
   @ValidateIf(optional)
   @IsString()
   @MaxLength(50)

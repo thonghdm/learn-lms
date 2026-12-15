@@ -1,5 +1,5 @@
 import { PartialType } from '@nestjs/swagger';
-import { Type } from 'class-transformer';
+import { Transform, Type } from 'class-transformer';
 import {
   ArrayMaxSize,
   ArrayUnique,
@@ -13,6 +13,7 @@ import {
   ValidateIf,
   IsString,
   IsUUID,
+  Matches,
   Max,
   MaxLength,
   Min,
@@ -59,7 +60,11 @@ export class GlossaryEntryDto {
   @IsString() @MaxLength(10000) definition: string;
 }
 export class CreateChapterDto {
-  @IsString() @IsNotEmpty() @MaxLength(200) title: string;
+  @Transform(({ value }) => (typeof value === 'string' ? value.trim() : value))
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(200)
+  title: string;
   @ValidateIf((_object, value) => value !== undefined)
   @IsString()
   description?: string;
@@ -67,8 +72,12 @@ export class CreateChapterDto {
   @IsString()
   content?: string;
   @ValidateIf((_object, value) => value !== undefined && value !== null)
+  @Transform(({ value }) => (typeof value === 'string' ? value.trim() : value))
   @IsString()
   @MaxLength(2000)
+  @Matches(/^$|^(https?:\/\/.+|\/media\/.+)$/i, {
+    message: 'Video URL must be an http(s) URL or a path under /media/.',
+  })
   videoUrl?: string | null;
   @ValidateIf((_object, value) => value !== undefined)
   @IsInt()

@@ -282,6 +282,18 @@ export const vi: Messages = {
     updated: "Đã cập nhật bài học",
     deleted: "Đã xóa bài học",
     created: (title) => `Đã tạo bài học “${title}”`,
+    tableCaption: (count) => `Bài học (${count})`,
+    colLesson: "Bài học",
+    colCourse: "Khóa học",
+    colDuration: "Thời lượng",
+    colCreated: "Ngày tạo",
+    colActions: "Thao tác",
+    hasVideo: "Có video",
+    unknownCourse: "Khóa học không xác định",
+    durationMinutes: (minutes) => `${minutes} phút`,
+    deleteDescription:
+      "Thao tác này sẽ xóa vĩnh viễn bài học khỏi khóa học cùng với tiến độ học của bài này.",
+    itemType: "bài học",
   },
   organizationWorkspace: {
     created: "Đã tạo tổ chức",
@@ -864,6 +876,18 @@ export const vi: Messages = {
     dragReorderHint:
       "Kéo biểu tượng ⋮⋮ để sắp xếp lại chương; đưa chuột vào giữa hai chương để chèn chương mới.",
     dragHandleLabel: (title) => `Kéo để sắp xếp lại chương: ${title}`,
+    moveUpLabel: (title) => `Di chuyển chương lên: ${title}`,
+    moveDownLabel: (title) => `Di chuyển chương xuống: ${title}`,
+    reorderedAnnouncement: (title, position, total) =>
+      `Đã chuyển chương ${title} đến vị trí ${position}/${total}.`,
+    insertReorderPartialWarning:
+      "Đã tạo chương mới ở cuối khóa học nhưng chưa cập nhật được vị trí chèn. Vui lòng sắp xếp lại trong danh sách.",
+    importCommitUncertain:
+      "Chưa xác định được kết quả nhập chương (quá thời gian hoặc mất kết nối). Không tự gửi lại; hãy làm mới khóa học để kiểm tra trước khi thử lại.",
+    importRefreshCourse: "Làm mới khóa học",
+    wizardFinalizeUncertain:
+      "Chưa xác định được khóa học đã được tạo hay chưa do quá thời gian hoặc lỗi kết nối. Không tự gửi lại; hãy kiểm tra danh sách khóa học trước khi tạo lại.",
+    wizardCheckCourses: "Kiểm tra danh sách khóa học",
     insertHere: "Chèn chương mới tại đây",
     insertingAt: (position) => `Đang chèn vào vị trí số ${position}`,
     cancelInsert: "Hủy vị trí chèn",

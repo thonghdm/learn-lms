@@ -45,7 +45,7 @@ flowchart TD
 
 ## Hành vi trên worktree
 
-Legacy và admin dùng cùng kiểm tra xóa Course trong transaction và cùng đồng bộ status/isPublic. Khóa có dữ liệu học trả 409 và có thể archive. Admin create/update trả 400 khi bật cờ hoàn thành theo điểm danh. Form bài legacy giữ UUID, tạo bài thêm cuối khóa, sửa nội dung qua content. [B-001](../BUGS.md#b-001), [B-006](../BUGS.md#b-006), [B-014](../BUGS.md#b-014), [B-017](../BUGS.md#b-017), [B-027](../BUGS.md#b-027).
+Legacy và admin dùng chung `lockAcademicCourse`, `publicationUpdate`, `deleteUnusedAcademicCourse` và `deleteAcademicLessonSafe` trong transaction (`TenantConfig FOR UPDATE` → `Course FOR UPDATE`). Khóa có bất kỳ phụ thuộc học tập/cấu trúc nào (`Enrollment`, `TrainingAssignment`, `CourseAssignmentRule`, `EnrollmentRequest(PENDING)`, `Certificate`, `VideoProgress`, `HomeworkSubmission`/tệp đính kèm, `CourseReview`, `CourseSurveyResponse`, `LearningProgramCourse`, `OfflineAttendance`, hoặc `CourseAssessmentLink` có attempt/timer) trả `409`; bài học có `VideoProgress`, `HomeworkSubmission` hoặc assessment link có lịch sử cũng trả `409`. Route `/admin/lessons*` áp RBAC (`course:view`/`course:update`); route legacy `/courses/:id` giữ `isPublic` khi sửa metadata và chỉ cho author hoặc System Admin sửa khóa `default-academic`. `duplicateCourse` sao chép đủ cấu hình khóa (chỉ giữ mẫu `ACTIVE`), tags và toàn bộ trường chương ở trạng thái `DRAFT`, `isPublic: false`, không sao chép dữ liệu học viên. `ChapterImportService.preview` chỉ đọc (không tạo `MediaFolder`) và từ chối cột trùng; `AiCourseWizardService.finalize` lọc `MediaAsset.category = 'MEDIA'` và đòi quyền `course:update` nếu xuất bản `PUBLISHED`. [B-001](../BUGS.md#b-001), [B-006](../BUGS.md#b-006), [B-014](../BUGS.md#b-014), [B-017](../BUGS.md#b-017), [B-027](../BUGS.md#b-027), [Báo cáo kiểm toán FL-16](../FL-16-AUDIT-AND-IMPLEMENTATION-PLAN.md).
 
 ## Trạng thái tải ở màn hình quản trị
 
@@ -67,6 +67,7 @@ Bài học đợi danh sách khóa trước khi chọn hành động cho trạng
 
 - [x] **PASS** · B-001/B-006 · Jest admin-courses.e2e-spec.ts kiểm hai đường xóa 409, giữ enrollment/VideoProgress và archive rời danh mục.
 - [x] **PASS** · B-017/B-027 · Jest admin-courses.e2e-spec.ts kiểm true bị từ chối và tạo/sửa bài bằng UUID.
+- [x] **PASS** · FL-16 (`course-lifecycle-fl16.verify.cjs`) · PostgreSQL 16 thật (`fl08pg:55438`) với `InternalApiKeyGuard`: RBAC `/admin/lessons`, quyền tác giả legacy, cô lập tổ chức riêng `404`, giữ `isPublic: false` khi sửa metadata, kiểm tra mẫu chứng chỉ/khảo sát `ACTIVE` & `MediaAsset.category='MEDIA'` & URL an toàn, chặn xóa `409` Course/Lesson có lịch sử, nhân bản `DRAFT`, reorder, import preview chỉ đọc + commit, AI Wizard (mock OpenRouter), và 4 ca concurrency chồng lấn thật (A: xóa khóa vs enroll, B: xóa bài vs `updateVideoProgress`, C: reorder vs tạo chương, D: thu hồi quyền đồng thời).
 
 
 ## Giao diện Phase 4B

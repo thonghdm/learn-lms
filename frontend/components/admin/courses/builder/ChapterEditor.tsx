@@ -197,9 +197,13 @@ export function ChapterEditor({
           ) {
             const orderedIds = [...existingIds];
             orderedIds.splice(insertIndex, 0, createdId);
-            await api.put(`/admin/courses/${courseId}/chapters/reorder`, {
-              orderedIds,
-            });
+            try {
+              await api.put(`/admin/courses/${courseId}/chapters/reorder`, {
+                orderedIds,
+              });
+            } catch {
+              toast.warning(b.insertReorderPartialWarning);
+            }
           }
           onSaved({ id: createdId, isNew: true });
         });
@@ -364,14 +368,16 @@ export function ChapterEditor({
             setAutoDetectedDuration(false);
             if (asset?.mimeType.startsWith("video/")) {
               setDetectingDuration(true);
-              void readVideoFileDuration(mediaUrl(asset.url)).then((detected) => {
-                if (durationProbeIdRef.current !== probeId) return;
-                setDetectingDuration(false);
-                if (detected !== null) {
-                  setDurationInput(formatVideoDuration(detected));
-                  setAutoDetectedDuration(true);
-                }
-              });
+              void readVideoFileDuration(mediaUrl(asset.url)).then(
+                (detected) => {
+                  if (durationProbeIdRef.current !== probeId) return;
+                  setDetectingDuration(false);
+                  if (detected !== null) {
+                    setDurationInput(formatVideoDuration(detected));
+                    setAutoDetectedDuration(true);
+                  }
+                },
+              );
             } else {
               setDetectingDuration(false);
               if (!hasEmbeddedVideo) {
@@ -484,7 +490,9 @@ export function ChapterEditor({
               {b.clearForm}
             </Button>
           )}
-          <ButtonLoading loading={busy} loadingText={t.common.loading.saving}
+          <ButtonLoading
+            loading={busy}
+            loadingText={t.common.loading.saving}
             type="submit"
             disabled={busy}
             className="rounded-xl px-5 font-medium"

@@ -267,6 +267,17 @@ export const zhTW: Messages = {
     updated: "已更新單元",
     deleted: "已刪除單元",
     created: (title) => `已建立單元「${title}」`,
+    tableCaption: (count) => `課程單元 (${count})`,
+    colLesson: "單元",
+    colCourse: "課程",
+    colDuration: "時長",
+    colCreated: "建立時間",
+    colActions: "操作",
+    hasVideo: "含影片",
+    unknownCourse: "未知課程",
+    durationMinutes: (minutes) => `${minutes} 分鐘`,
+    deleteDescription: "此操作將永久從課程中移除此單元及其學習進度。",
+    itemType: "單元",
   },
   organizationWorkspace: {
     created: "已建立組織",
@@ -812,6 +823,18 @@ export const zhTW: Messages = {
     dragReorderHint:
       "拖曳 ⋮⋮ 圖示可重新排序章節；將游標移至兩章節之間可插入新章節。",
     dragHandleLabel: (title) => `拖曳以重新排序章節：${title}`,
+    moveUpLabel: (title) => `上移章節：${title}`,
+    moveDownLabel: (title) => `下移章節：${title}`,
+    reorderedAnnouncement: (title, position, total) =>
+      `已將章節 ${title} 移至第 ${position}/${total} 位。`,
+    insertReorderPartialWarning:
+      "已於課程尾端建立章節，但套用插入排序失敗。請在列表中重新排序。",
+    importCommitUncertain:
+      "無法確認批次匯入結果（逾時或連線中斷）。請勿直接重送，請先重新整理課程內容確認是否已匯入。",
+    importRefreshCourse: "重新整理課程",
+    wizardFinalizeUncertain:
+      "無法確認課程是否已建立（逾時或連線中斷）。請勿直接重送，請先前往課程列表確認。",
+    wizardCheckCourses: "前往課程列表確認",
     insertHere: "在此插入新章節",
     insertingAt: (position) => `將插入至第 ${position} 個位置`,
     cancelInsert: "取消指定位置",

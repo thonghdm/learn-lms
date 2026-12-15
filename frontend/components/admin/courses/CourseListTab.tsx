@@ -9,7 +9,8 @@ import { LearnerOrderModal } from "./LearnerOrderModal";
 import type { Tag } from "@/types/admin-tags-media";
 import type { EnterpriseUser } from "@/types/admin-org-rbac";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { classifyApiError, getLocalizedApiError } from "@/lib/api-error";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { BookOpen, ArrowUpDown, RotateCcw, SearchX } from "lucide-react";
 import { toast } from "sonner";
@@ -52,7 +53,8 @@ export function CourseListTab() {
   const actor = useAdminResource<EnterpriseUser>(
     user && user.role !== "admin" ? `/admin/users/${user.id}` : null,
   );
-  const canReorder = user?.role === "admin" ||
+  const canReorder =
+    user?.role === "admin" ||
     actor.data?.roles?.some((role) => role.isSystemAdmin);
 
   // Parse canonical state from URL query parameters
@@ -82,6 +84,7 @@ export function CourseListTab() {
   const setSearchInput = (value: string) =>
     setSearchDraft({ url: urlSearch, value });
   const [busyCourseId, setBusyCourseId] = useState<string | null>(null);
+  const busyLockRef = useRef(false);
 
   const [viewingCourse, setViewingCourse] = useState<AdminCourseItem | null>(
     null,
@@ -178,14 +181,7 @@ export function CourseListTab() {
         tagId ||
         sort !== "display_order",
       ),
-    [
-      searchInput,
-      urlSearch,
-      status,
-      instructorId,
-      sort,
-      tagId,
-    ],
+    [searchInput, urlSearch, status, instructorId, sort, tagId],
   );
 
   const handleResetFilters = () => {
@@ -194,7 +190,8 @@ export function CourseListTab() {
   };
 
   const handleDuplicateCourse = async (course: AdminCourseItem) => {
-    if (busyCourseId) return;
+    if (busyLockRef.current) return;
+    busyLockRef.current = true;
     setBusyCourseId(course.id);
     try {
       const res = await api.post<AdminCourseItem>(
@@ -203,8 +200,14 @@ export function CourseListTab() {
       toast.success(dict.toasts.duplicated(res.data.title));
       void reload();
     } catch (error) {
-      toast.error(enterpriseError(error, t));
+      toast.error(
+        getLocalizedApiError(error, t, { isCriticalNonIdempotent: true }),
+      );
+      if (classifyApiError(error).isUncertainOutcome) {
+        void reload();
+      }
     } finally {
+      busyLockRef.current = false;
       setBusyCourseId(null);
     }
   };
@@ -213,7 +216,8 @@ export function CourseListTab() {
     course: AdminCourseItem,
     nextStatus: CourseStatus,
   ) => {
-    if (busyCourseId) return;
+    if (busyLockRef.current) return;
+    busyLockRef.current = true;
     setBusyCourseId(course.id);
     try {
       const res = await api.patch<AdminCourseItem>(
@@ -229,12 +233,14 @@ export function CourseListTab() {
       toast.error(enterpriseError(error, t));
       throw error;
     } finally {
+      busyLockRef.current = false;
       setBusyCourseId(null);
     }
   };
 
   const handleDeleteCourse = async (course: AdminCourseItem) => {
-    if (busyCourseId) return;
+    if (busyLockRef.current) return;
+    busyLockRef.current = true;
     setBusyCourseId(course.id);
     try {
       await api.delete(`/admin/courses/${course.id}`);
@@ -245,6 +251,7 @@ export function CourseListTab() {
       toast.error(enterpriseError(error, t));
       throw error;
     } finally {
+      busyLockRef.current = false;
       setBusyCourseId(null);
     }
   };
@@ -265,14 +272,16 @@ export function CourseListTab() {
             })),
           ]}
         />
-        {canReorder ? <Button
-          variant="outline"
-          className="sm:ml-auto"
-          onClick={() => setOrderOpen(true)}
-        >
-          <ArrowUpDown aria-hidden />
-          {t.courseBuilder.learnerOrder}
-        </Button> : null}
+        {canReorder ? (
+          <Button
+            variant="outline"
+            className="sm:ml-auto"
+            onClick={() => setOrderOpen(true)}
+          >
+            <ArrowUpDown aria-hidden />
+            {t.courseBuilder.learnerOrder}
+          </Button>
+        ) : null}
       </div>
       <CourseToolbar
         dict={dict}
@@ -331,7 +340,9 @@ export function CourseListTab() {
       ) : (
         <div
           aria-busy={resource.isRefreshing || undefined}
-          className={resource.isRefreshing ? "space-y-4 opacity-80" : "space-y-4"}
+          className={
+            resource.isRefreshing ? "space-y-4 opacity-80" : "space-y-4"
+          }
         >
           <CourseTable
             courses={courses}

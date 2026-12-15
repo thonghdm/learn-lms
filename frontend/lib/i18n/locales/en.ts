@@ -282,6 +282,18 @@ export const en: Messages = {
     updated: "Lesson updated",
     deleted: "Lesson deleted",
     created: (title) => `Lesson “${title}” created`,
+    tableCaption: (count) => `Lessons (${count})`,
+    colLesson: "Lesson",
+    colCourse: "Course",
+    colDuration: "Duration",
+    colCreated: "Created",
+    colActions: "Actions",
+    hasVideo: "Has video",
+    unknownCourse: "Unknown course",
+    durationMinutes: (minutes) => `${minutes} min`,
+    deleteDescription:
+      "This permanently removes the lesson from its course, along with learner progress for it.",
+    itemType: "lesson",
   },
   organizationWorkspace: {
     created: "Organization created",
@@ -867,6 +879,18 @@ export const en: Messages = {
     dragReorderHint:
       "Drag the ⋮⋮ handle to reorder chapters; hover between two chapters to insert a new one.",
     dragHandleLabel: (title) => `Drag to reorder chapter: ${title}`,
+    moveUpLabel: (title) => `Move chapter up: ${title}`,
+    moveDownLabel: (title) => `Move chapter down: ${title}`,
+    reorderedAnnouncement: (title, position, total) =>
+      `Moved chapter ${title} to position ${position} of ${total}.`,
+    insertReorderPartialWarning:
+      "Chapter was created at the end of the course, but moving it to the insert slot failed. Please reorder it from the list.",
+    importCommitUncertain:
+      "Chapter import outcome is uncertain due to a timeout or connection error. Do not retry blindly; refresh the course first to check whether the chapters were created.",
+    importRefreshCourse: "Refresh course",
+    wizardFinalizeUncertain:
+      "Course creation outcome is uncertain due to a timeout or connection error. Do not retry blindly; check the course list first.",
+    wizardCheckCourses: "Check course list",
     insertHere: "Insert new chapter here",
     insertingAt: (position) => `Inserting at position #${position}`,
     cancelInsert: "Cancel insert position",

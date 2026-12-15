@@ -4,6 +4,10 @@ import { PrismaService } from '../../prisma/prisma.service';
 import { Db, RbacService } from '../../rbac/rbac.service';
 import type { StorageFile } from '../../media-storage/media-storage.service';
 import { academicCourse, contentSnapshot } from './course-builder.helpers';
+import {
+  lockAcademicCourse,
+  requireAcademicCourseActor,
+} from '../../courses/academic-course-lifecycle';
 import { buildXlsxBuffer, parseSpreadsheetBuffer } from './spreadsheet.helpers';
 
 const PRIMARY_MEDIA_MIMES = new Set([
@@ -193,7 +197,9 @@ function matchByPriority(
 
   for (const pool of tiers) {
     if (!pool.length) continue;
-    const exact = pool.filter((a) => normalizeName(a.originalName) === normQuery);
+    const exact = pool.filter(
+      (a) => normalizeName(a.originalName) === normQuery,
+    );
     if (exact.length === 1) return { asset: exact[0], ambiguous: false };
     if (exact.length > 1) return { asset: null, ambiguous: true };
 
@@ -217,7 +223,12 @@ function mapHeaders(cells: string[]): Partial<Record<CanonicalColumn, number>> {
       CanonicalColumn,
       string[],
     ][]) {
-      if (aliases.includes(key) && map[canonical] === undefined) {
+      if (aliases.includes(key)) {
+        if (map[canonical] !== undefined) {
+          throw new BadRequestException(
+            `Duplicate column header in import file: "${cell.trim()}"`,
+          );
+        }
         map[canonical] = idx;
       }
     }
@@ -285,13 +296,7 @@ export class ChapterImportService {
             '影片完成門檻 (%)',
             '章節內容',
           ],
-          [
-            '第 1 章：課程總覽',
-            '介紹課程目標與學習流程',
-            10,
-            100,
-            '',
-          ],
+          ['第 1 章：課程總覽', '介紹課程目標與學習流程', 10, 100, ''],
           [
             '第 2 章：標準作業流程',
             '分步驟說明現場標準作業',
@@ -399,19 +404,59 @@ export class ChapterImportService {
     };
   }
 
-  ensureCourseMediaFolders(courseId: string): Promise<CourseMediaFoldersResult> {
-    return this.rbac.mutate((db) => this.ensureFoldersInTx(db, courseId));
+  private async findExistingFolders(
+    db: Db,
+    courseId: string,
+  ): Promise<CourseMediaFoldersResult> {
+    const course = await academicCourse(db, courseId);
+    const courseFolderName = course.title.trim().slice(0, 120) || course.id;
+    const findFolder = (name: string, parentId: string | null) =>
+      db.mediaFolder.findFirst({
+        where: { parentId, name: { equals: name, mode: 'insensitive' } },
+        orderBy: { createdAt: 'asc' },
+      });
+    const coursesFolder = await findFolder(COURSES_ROOT_FOLDER, null);
+    const courseFolder = coursesFolder
+      ? await findFolder(courseFolderName, coursesFolder.id)
+      : null;
+    const [materialsFolder, attachmentsFolder] = courseFolder
+      ? await Promise.all([
+          findFolder(MATERIALS_SUBFOLDER, courseFolder.id),
+          findFolder(ATTACHMENTS_SUBFOLDER, courseFolder.id),
+        ])
+      : [null, null];
+    return {
+      coursesFolderId: coursesFolder?.id ?? '',
+      courseFolderId: courseFolder?.id ?? '',
+      materialsFolderId: materialsFolder?.id ?? '',
+      attachmentsFolderId: attachmentsFolder?.id ?? '',
+      courseFolderName: courseFolder?.name ?? courseFolderName,
+      pathLabel: `${coursesFolder?.name ?? COURSES_ROOT_FOLDER} / ${courseFolder?.name ?? courseFolderName} / ${materialsFolder?.name ?? MATERIALS_SUBFOLDER}`,
+    };
+  }
+
+  ensureCourseMediaFolders(
+    actorId: string,
+    courseId: string,
+  ): Promise<CourseMediaFoldersResult> {
+    return this.rbac.mutate(async (db) => {
+      await requireAcademicCourseActor(db, actorId, 'course', 'update');
+      return this.ensureFoldersInTx(db, courseId);
+    });
   }
 
   private async analyze(
     db: Db,
     courseId: string,
     file: StorageFile,
+    createFolders: boolean,
   ): Promise<ChapterImportPreviewResult> {
     if (!file || !Buffer.isBuffer(file.buffer) || !file.buffer.length) {
       throw new BadRequestException('Please upload a CSV or XLSX file');
     }
-    const folders = await this.ensureFoldersInTx(db, courseId);
+    const folders = createFolders
+      ? await this.ensureFoldersInTx(db, courseId)
+      : await this.findExistingFolders(db, courseId);
     const parsedRows = parseSpreadsheetBuffer(file.buffer, file.originalname);
     if (parsedRows.length < 2) {
       throw new BadRequestException(
@@ -424,6 +469,7 @@ export class ChapterImportService {
 
     const assets = await db.mediaAsset.findMany({
       where: {
+        category: 'MEDIA',
         OR: [{ ownerCourseId: null }, { ownerCourseId: courseId }],
       },
       orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
@@ -464,6 +510,12 @@ export class ChapterImportService {
         errors.push('Thiếu tiêu đề chương');
       } else if (title.length > 200) {
         errors.push('Tiêu đề chương vượt quá 200 ký tự');
+      }
+      if (description.length > 200000) {
+        errors.push('Mô tả chương vượt quá 200.000 ký tự');
+      }
+      if (content.length > 200000) {
+        errors.push('Nội dung chương vượt quá 200.000 ký tự');
       }
 
       const minReadMinutes = parseIntField(minReadRaw, 0, 0, 60000);
@@ -603,13 +655,18 @@ export class ChapterImportService {
     };
   }
 
-  preview(courseId: string, file: StorageFile): Promise<ChapterImportPreviewResult> {
-    return this.rbac.mutate((db) => this.analyze(db, courseId, file));
+  preview(
+    courseId: string,
+    file: StorageFile,
+  ): Promise<ChapterImportPreviewResult> {
+    return this.analyze(this.db, courseId, file, false);
   }
 
-  commit(courseId: string, file: StorageFile) {
+  commit(actorId: string, courseId: string, file: StorageFile) {
     return this.rbac.mutate(async (db) => {
-      const analysis = await this.analyze(db, courseId, file);
+      await requireAcademicCourseActor(db, actorId, 'course', 'update');
+      await lockAcademicCourse(db, courseId);
+      const analysis = await this.analyze(db, courseId, file, true);
       if (!analysis.canCommit) {
         throw new BadRequestException(
           `Import aborted: ${analysis.summary.errors} row(s) contain errors`,

@@ -822,6 +822,17 @@ export interface Messages {
     updated: string;
     deleted: string;
     created: (title: string) => string;
+    tableCaption: (count: number) => string;
+    colLesson: string;
+    colCourse: string;
+    colDuration: string;
+    colCreated: string;
+    colActions: string;
+    hasVideo: string;
+    unknownCourse: string;
+    durationMinutes: (minutes: number) => string;
+    deleteDescription: string;
+    itemType: string;
   };
   organizationWorkspace: {
     created: string;
@@ -1749,6 +1760,18 @@ export interface CourseBuilderMessages {
   emptyChaptersHint: string;
   dragReorderHint: string;
   dragHandleLabel: (title: string) => string;
+  moveUpLabel: (title: string) => string;
+  moveDownLabel: (title: string) => string;
+  reorderedAnnouncement: (
+    title: string,
+    position: number,
+    total: number,
+  ) => string;
+  insertReorderPartialWarning: string;
+  importCommitUncertain: string;
+  importRefreshCourse: string;
+  wizardFinalizeUncertain: string;
+  wizardCheckCourses: string;
   insertHere: string;
   insertingAt: (position: number) => string;
   cancelInsert: string;

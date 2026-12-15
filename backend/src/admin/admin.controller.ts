@@ -117,54 +117,67 @@ export class AdminController {
 
   @Post('courses')
   @RequirePermission('course', 'create')
-  createCourse(@Body() createCourseDto: CreateCourseDto) {
-    return this.adminService.createCourse(createCourseDto);
+  createCourse(@Req() req, @Body() createCourseDto: CreateCourseDto) {
+    return this.adminService.createCourse(req.user.id, createCourseDto);
   }
 
   @Patch('courses/:id')
   @RequirePermission('course', 'update')
-  updateCourse(@Param('id') id: string, @Body() updateData: UpdateCourseDto) {
-    return this.adminService.updateCourse(id, updateData);
+  updateCourse(
+    @Req() req,
+    @Param('id') id: string,
+    @Body() updateData: UpdateCourseDto,
+  ) {
+    return this.adminService.updateCourse(req.user.id, id, updateData);
   }
 
   @Patch('courses/:id/status')
   @RequirePermission('course', 'update')
   updateCourseStatus(
+    @Req() req,
     @Param('id') id: string,
     @Body() dto: UpdateCourseStatusDto,
   ) {
-    return this.adminService.updateCourseStatus(id, dto.status);
+    return this.adminService.updateCourseStatus(req.user.id, id, dto.status);
   }
 
   @Post('courses/:id/duplicate')
   @RequirePermission('course', 'create')
-  duplicateCourse(@Param('id') id: string) {
-    return this.adminService.duplicateCourse(id);
+  duplicateCourse(@Req() req, @Param('id') id: string) {
+    return this.adminService.duplicateCourse(req.user.id, id);
   }
 
   @Delete('courses/:id')
   @RequirePermission('course', 'delete')
-  deleteCourse(@Param('id') id: string) {
-    return this.adminService.deleteCourse(id);
+  deleteCourse(@Req() req, @Param('id') id: string) {
+    return this.adminService.deleteCourse(req.user.id, id);
   }
 
   @Get('lessons')
+  @RequirePermission('course', 'view')
   getAllLessons() {
     return this.adminService.getAllLessons();
   }
 
   @Post('lessons')
-  createLesson(@Body() createLessonDto: CreateLessonDto) {
-    return this.adminService.createLesson(createLessonDto);
+  @RequirePermission('course', 'update')
+  createLesson(@Req() req, @Body() createLessonDto: CreateLessonDto) {
+    return this.adminService.createLesson(req.user.id, createLessonDto);
   }
 
   @Patch('lessons/:id')
-  updateLesson(@Param('id') id: string, @Body() updateData: UpdateLessonDto) {
-    return this.adminService.updateLesson(id, updateData);
+  @RequirePermission('course', 'update')
+  updateLesson(
+    @Req() req,
+    @Param('id') id: string,
+    @Body() updateData: UpdateLessonDto,
+  ) {
+    return this.adminService.updateLesson(req.user.id, id, updateData);
   }
 
   @Delete('lessons/:id')
-  deleteLesson(@Param('id') id: string) {
-    return this.adminService.deleteLesson(id);
+  @RequirePermission('course', 'update')
+  deleteLesson(@Req() req, @Param('id') id: string) {
+    return this.adminService.deleteLesson(req.user.id, id);
   }
 }

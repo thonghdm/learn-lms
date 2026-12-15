@@ -75,6 +75,8 @@ export default class ProgressService {
 
   async updateVideoProgress(userId: string, dto: UpdateVideoProgressDto) {
     return this.prisma.$transaction(async (tx) => {
+      const enrollment = await lockLearningEnrollment(tx, userId, dto.courseId);
+
       const lesson = await tx.lesson.findUnique({
         select: {
           courseId: true,
@@ -91,8 +93,6 @@ export default class ProgressService {
       if (!lesson || lesson.courseId !== dto.courseId) {
         throw new NotFoundException('Lesson not found');
       }
-
-      const enrollment = await lockLearningEnrollment(tx, userId, dto.courseId);
 
       // Enforce prerequisite required assessments & homework (PRE_COURSE and earlier chapters)
       await assertCoursePrerequisitesMet(
@@ -237,7 +237,10 @@ export default class ProgressService {
       requiredSeconds = Math.max(videoRequiredSeconds, minReadSeconds);
     }
 
-    if ((hasVideo && requiredSeconds <= 0) || watchedSeconds < requiredSeconds) {
+    if (
+      (hasVideo && requiredSeconds <= 0) ||
+      watchedSeconds < requiredSeconds
+    ) {
       throw new BadRequestException({
         statusCode: 400,
         error: 'Bad Request',

@@ -17,9 +17,12 @@ import { createLegacyDefaultHomeworkAssignment } from '../homework/homework-defa
 import { CreateCourseDto } from '../courses/dto/create-course.dto';
 import { UpdateCourseDto } from '../courses/dto/update-course.dto';
 import {
+  assertSafeCourseUrl,
+  deleteAcademicLessonSafe,
   deleteUnusedAcademicCourse,
   lockAcademicCourse,
   publicationUpdate,
+  requireAcademicCourseActor,
   resolveCourseStatus,
 } from '../courses/academic-course-lifecycle';
 import { courseDisplayOrder } from '../courses/course-display-order';
@@ -48,6 +51,10 @@ const ADMIN_COURSE_INCLUDE = {
       assignments: true,
       assignmentRules: true,
       enrollmentRequests: { where: { status: 'PENDING' as const } },
+      videoProgress: true,
+      reviews: true,
+      surveyResponses: true,
+      programCourses: true,
     },
   },
 } as const;
@@ -101,6 +108,10 @@ export class AdminService {
         assignments: number;
         assignmentRules?: number;
         enrollmentRequests?: number;
+        videoProgress?: number;
+        reviews?: number;
+        surveyResponses?: number;
+        programCourses?: number;
       };
     },
   >(course: T) {
@@ -108,11 +119,19 @@ export class AdminService {
     const assignments = course._count?.assignments ?? 0;
     const assignmentRules = course._count?.assignmentRules ?? 0;
     const pendingRequests = course._count?.enrollmentRequests ?? 0;
+    const videoProgress = course._count?.videoProgress ?? 0;
+    const reviews = course._count?.reviews ?? 0;
+    const surveyResponses = course._count?.surveyResponses ?? 0;
+    const programCourses = course._count?.programCourses ?? 0;
     return {
       ...course,
       _count: course._count && {
         ...course._count,
         enrollmentRequests: undefined,
+        videoProgress: undefined,
+        reviews: undefined,
+        surveyResponses: undefined,
+        programCourses: undefined,
       },
       tags: course.courseTags.map((link) => link.tag),
       instructor: course.author,
@@ -121,16 +140,21 @@ export class AdminService {
         enrollments === 0 &&
         assignments === 0 &&
         assignmentRules === 0 &&
-        pendingRequests === 0,
+        pendingRequests === 0 &&
+        videoProgress === 0 &&
+        reviews === 0 &&
+        surveyResponses === 0 &&
+        programCourses === 0,
     };
   }
 
   private async ensureUniqueCourseCode(
+    db: Db,
     code: string | null,
     excludeId?: string,
   ) {
     if (!code) return;
-    const existing = await this.prisma.course.findFirst({
+    const existing = await db.course.findFirst({
       where: {
         code,
         ...(excludeId ? { id: { not: excludeId } } : {}),
@@ -143,19 +167,60 @@ export class AdminService {
   }
 
   private async buildDuplicateCourseCode(
+    db: Db,
     sourceCode: string | null,
   ): Promise<string | null> {
     if (!sourceCode) return null;
     const base = `${sourceCode.slice(0, 40)}-COPY`;
     for (let suffix = 1; suffix <= 99; suffix++) {
       const candidate = suffix === 1 ? base : `${base}-${suffix}`;
-      const existing = await this.prisma.course.findUnique({
+      const existing = await db.course.findUnique({
         where: { code: candidate },
         select: { id: true },
       });
       if (!existing) return candidate;
     }
     return null;
+  }
+
+  private async validateActiveAcademicUser(db: Db, userId: string) {
+    const user = await db.user.findUnique({
+      where: { id: userId },
+      select: {
+        id: true,
+        active: true,
+        memberships: {
+          where: { organizationId: 'default-academic', active: true },
+          select: { id: true },
+        },
+      },
+    });
+    if (!user) {
+      throw new NotFoundException('Author not found');
+    }
+    if (!user.active || !user.memberships.length) {
+      throw new BadRequestException(
+        'Selected instructor must be an active academic member',
+      );
+    }
+  }
+
+  private async validateActiveCertificateTemplate(
+    db: Db,
+    certificateTemplateId: string,
+  ) {
+    const template = await db.certificateTemplate.findUnique({
+      where: { id: certificateTemplateId },
+      select: { id: true, status: true },
+    });
+    if (!template) {
+      throw new NotFoundException('Certificate template not found');
+    }
+    if (template.status !== 'ACTIVE') {
+      throw new BadRequestException(
+        'Archived certificate template cannot be attached to a course',
+      );
+    }
   }
 
   async getAllCourses(query: AdminCoursesQueryDto = {}) {
@@ -265,7 +330,7 @@ export class AdminService {
     };
   }
 
-  async createCourse(createCourseDto: CreateCourseDto) {
+  async createCourse(actorId: string, createCourseDto: CreateCourseDto) {
     const {
       instructorId,
       isPublished,
@@ -274,16 +339,6 @@ export class AdminService {
       tagIds,
       ...courseData
     } = createCourseDto;
-
-    const author = await this.prisma.user.findUnique({
-      where: { id: instructorId },
-    });
-    if (!author) {
-      throw new NotFoundException('Author not found');
-    }
-
-    const code = normalizeCourseCode(rawCode);
-    await this.ensureUniqueCourseCode(code);
 
     if (courseData.requireAttendanceForCompletion)
       throw new BadRequestException(
@@ -294,13 +349,24 @@ export class AdminService {
       courseData.deliveryMode !== 'OFFLINE'
     )
       throw new BadRequestException('Training hours require an OFFLINE course');
+    assertSafeCourseUrl(courseData.imageUrl, 'image');
+    const code = normalizeCourseCode(rawCode);
     const status = resolveCourseStatus(
       requestedStatus,
       isPublished,
       CourseStatus.DRAFT,
     );
     const course = await this.rbac.mutate(async (db) => {
+      await requireAcademicCourseActor(db, actorId, 'course', 'create');
+      await this.validateActiveAcademicUser(db, instructorId);
+      await this.ensureUniqueCourseCode(db, code);
       await validateTags(db, tagIds);
+      if (courseData.certificateTemplateId) {
+        await this.validateActiveCertificateTemplate(
+          db,
+          courseData.certificateTemplateId,
+        );
+      }
       if (courseData.surveyTemplateId) {
         await this.validateActiveSurveyTemplate(
           db,
@@ -354,8 +420,9 @@ export class AdminService {
     }
   }
 
-  async updateCourse(id: string, updateDto: UpdateCourseDto) {
+  async updateCourse(actorId: string, id: string, updateDto: UpdateCourseDto) {
     return this.rbac.mutate(async (db) => {
+      await requireAcademicCourseActor(db, actorId, 'course', 'update');
       const course = await lockAcademicCourse(db, id);
 
       const {
@@ -379,6 +446,13 @@ export class AdminService {
         throw new BadRequestException(
           'Training hours require an OFFLINE course',
         );
+      assertSafeCourseUrl(imageUrl, 'image');
+      if (rest.title !== undefined && !rest.title.trim()) {
+        throw new BadRequestException('Course title cannot be empty');
+      }
+      if (rest.description !== undefined && !rest.description.trim()) {
+        throw new BadRequestException('Course description cannot be empty');
+      }
       const data: Prisma.CourseUpdateInput = {};
       if (rest.trainingHours !== undefined)
         data.trainingHours = rest.trainingHours;
@@ -391,12 +465,24 @@ export class AdminService {
       ] as const) {
         if (rest[key] !== undefined) Object.assign(data, { [key]: rest[key] });
       }
-      if (rest.surveyTemplateId) {
+      if (rest.certificateTemplateId || rest.surveyTemplateId) {
         const currentCourse = await db.course.findUnique({
           where: { id },
-          select: { surveyTemplateId: true },
+          select: { certificateTemplateId: true, surveyTemplateId: true },
         });
-        if (rest.surveyTemplateId !== currentCourse?.surveyTemplateId) {
+        if (
+          rest.certificateTemplateId &&
+          rest.certificateTemplateId !== currentCourse?.certificateTemplateId
+        ) {
+          await this.validateActiveCertificateTemplate(
+            db,
+            rest.certificateTemplateId,
+          );
+        }
+        if (
+          rest.surveyTemplateId &&
+          rest.surveyTemplateId !== currentCourse?.surveyTemplateId
+        ) {
           await this.validateActiveSurveyTemplate(db, rest.surveyTemplateId);
         }
       }
@@ -408,17 +494,12 @@ export class AdminService {
 
       if (rawCode !== undefined) {
         const normalizedCode = normalizeCourseCode(rawCode);
-        await this.ensureUniqueCourseCode(normalizedCode, id);
+        await this.ensureUniqueCourseCode(db, normalizedCode, id);
         data.code = normalizedCode;
       }
 
       if (instructorId !== undefined) {
-        const author = await this.prisma.user.findUnique({
-          where: { id: instructorId },
-        });
-        if (!author) {
-          throw new NotFoundException('Author not found');
-        }
+        await this.validateActiveAcademicUser(db, instructorId);
         data.author = { connect: { id: instructorId } };
       }
 
@@ -446,8 +527,9 @@ export class AdminService {
     });
   }
 
-  async updateCourseStatus(id: string, status: CourseStatus) {
+  async updateCourseStatus(actorId: string, id: string, status: CourseStatus) {
     return this.rbac.mutate(async (db) => {
+      await requireAcademicCourseActor(db, actorId, 'course', 'update');
       const course = await lockAcademicCourse(db, id);
       const updated = await db.course.update({
         where: { id },
@@ -459,52 +541,94 @@ export class AdminService {
     });
   }
 
-  async duplicateCourse(id: string) {
-    const source = await this.prisma.course.findFirst({
-      where: { id, organizationId: 'default-academic' },
-      include: {
-        lessons: { orderBy: { order: 'asc' } },
-      },
-    });
+  async duplicateCourse(actorId: string, id: string) {
+    const duplicated = await this.rbac.mutate(async (db) => {
+      await requireAcademicCourseActor(db, actorId, 'course', 'create');
+      await lockAcademicCourse(db, id);
+      const source = await db.course.findFirst({
+        where: { id, organizationId: 'default-academic' },
+        include: {
+          lessons: { orderBy: [{ order: 'asc' }, { id: 'asc' }] },
+          courseTags: { select: { tagId: true } },
+        },
+      });
+      if (!source) {
+        throw new NotFoundException('Course not found');
+      }
 
-    if (!source) {
-      throw new NotFoundException('Course not found');
-    }
+      const copyCode = await this.buildDuplicateCourseCode(db, source.code);
+      const [certTemplate, surveyTemplate] = await Promise.all([
+        source.certificateTemplateId
+          ? db.certificateTemplate.findUnique({
+              where: { id: source.certificateTemplateId },
+              select: { id: true, status: true },
+            })
+          : null,
+        source.surveyTemplateId
+          ? db.surveyTemplate.findUnique({
+              where: { id: source.surveyTemplateId },
+              select: { id: true, status: true },
+            })
+          : null,
+      ]);
 
-    const copyCode = await this.buildDuplicateCourseCode(source.code);
-
-    const duplicated = await this.prisma.$transaction(async (tx) => {
-      const created = await tx.course.create({
+      const created = await db.course.create({
         data: {
           code: copyCode,
           status: CourseStatus.DRAFT,
           isPublic: false,
+          publishedAt: null,
           organizationId: 'default-academic',
           title: `${source.title} (Copy)`.slice(0, 200),
           description: source.description,
           imageUrl: source.imageUrl,
           price: source.price,
           authorId: source.authorId,
+          deliveryMode: source.deliveryMode,
+          enrollmentMode: source.enrollmentMode,
+          primaryLanguage: source.primaryLanguage,
+          trainingHours: source.trainingHours,
+          certificationEnabled: source.certificationEnabled,
+          requireAttendanceForCompletion: false,
+          certificateTemplateId:
+            certTemplate?.status === 'ACTIVE' ? certTemplate.id : null,
+          surveyTemplateId:
+            surveyTemplate?.status === 'ACTIVE' ? surveyTemplate.id : null,
+          courseTags: {
+            create: source.courseTags.map((t) => ({ tagId: t.tagId })),
+          },
           lessons: {
             create: source.lessons.map((lesson) => ({
               title: lesson.title,
+              description: lesson.description,
               content: lesson.content,
               videoUrl: lesson.videoUrl,
+              minReadMinutes: lesson.minReadMinutes,
+              videoCompletionPercent: lesson.videoCompletionPercent,
+              videoDurationSeconds: lesson.videoDurationSeconds,
+              glossaryJson: lesson.glossaryJson as Prisma.InputJsonValue,
+              primaryMediaId: lesson.primaryMediaId,
+              attachmentMediaIds:
+                lesson.attachmentMediaIds as Prisma.InputJsonValue,
               order: lesson.order,
+              contentHash: lesson.contentHash,
             })),
           },
         },
         include: ADMIN_COURSE_INCLUDE,
       });
-      await createLegacyDefaultHomeworkAssignment(tx, created);
+      await createLegacyDefaultHomeworkAssignment(db, created);
       return created;
     });
 
     return this.formatAdminCourse(duplicated);
   }
 
-  async deleteCourse(id: string): Promise<void> {
-    await this.rbac.mutate((db) => deleteUnusedAcademicCourse(db, id));
+  async deleteCourse(actorId: string, id: string): Promise<void> {
+    await this.rbac.mutate(async (db) => {
+      await requireAcademicCourseActor(db, actorId, 'course', 'delete');
+      await deleteUnusedAcademicCourse(db, id);
+    });
   }
 
   async getAllLessons() {
@@ -521,90 +645,123 @@ export class AdminService {
     });
   }
 
-  async createLesson(createLessonDto: CreateLessonDto) {
+  async createLesson(actorId: string, createLessonDto: CreateLessonDto) {
     const { courseId, ...lessonData } = createLessonDto;
-
-    const course = await this.prisma.course.findUnique({
-      where: { id: courseId },
-    });
-    if (!course) {
-      throw new NotFoundException('Course not found');
+    const trimmedTitle = lessonData.title.trim();
+    if (!trimmedTitle || trimmedTitle.length > 200) {
+      throw new BadRequestException('Lesson title must be 1..200 characters');
     }
+    assertSafeCourseUrl(lessonData.videoUrl, 'video');
 
-    const lastLesson = await this.prisma.lesson.findFirst({
-      where: { courseId },
-      orderBy: { order: 'desc' },
-      select: { order: true },
-    });
+    return this.rbac.mutate(async (db) => {
+      await requireAcademicCourseActor(db, actorId, 'course', 'update');
+      await lockAcademicCourse(db, courseId);
 
-    return this.prisma.lesson.create({
-      data: {
-        title: lessonData.title,
-        content: lessonData.description, // Map description to content
-        videoUrl: lessonData.videoUrl,
-        order: (lastLesson?.order ?? 0) + 1,
-        courseId: courseId,
-      },
-      include: {
-        course: {
-          select: {
-            id: true,
-            title: true,
-          },
-        },
-      },
-    });
-  }
-
-  async updateLesson(id: string, updateData: any) {
-    const lesson = await this.prisma.lesson.findUnique({
-      where: { id },
-    });
-
-    if (!lesson) {
-      throw new NotFoundException('Lesson not found');
-    }
-
-    if (updateData.courseId) {
-      const course = await this.prisma.course.findUnique({
-        where: { id: updateData.courseId },
+      const lastLesson = await db.lesson.findFirst({
+        where: { courseId },
+        orderBy: { order: 'desc' },
+        select: { order: true },
       });
-      if (!course) {
-        throw new NotFoundException('Course not found');
-      }
-    }
 
-    const hash = contentSnapshot({ ...lesson, ...updateData }).hash;
-    updateData = {
-      ...updateData,
-      contentHash: hash,
-      ...(hash !== lesson.contentHash ? { vectorizedAt: null } : {}),
-    };
-    return this.prisma.lesson.update({
-      where: { id },
-      data: updateData,
-      include: {
-        course: {
-          select: {
-            id: true,
-            title: true,
+      const content = lessonData.content ?? lessonData.description;
+      return db.lesson.create({
+        data: {
+          title: trimmedTitle,
+          content,
+          videoUrl: lessonData.videoUrl?.trim() || null,
+          videoDurationSeconds: lessonData.videoDurationSeconds ?? null,
+          order: (lastLesson?.order ?? 0) + 1,
+          courseId,
+          contentHash: contentSnapshot({ title: trimmedTitle, content }).hash,
+        },
+        include: {
+          course: {
+            select: {
+              id: true,
+              title: true,
+            },
           },
         },
-      },
+      });
     });
   }
 
-  async deleteLesson(id: string): Promise<void> {
-    const lesson = await this.prisma.lesson.findUnique({
-      where: { id },
-    });
-
-    if (!lesson) {
-      throw new NotFoundException('Lesson not found');
+  async updateLesson(actorId: string, id: string, updateData: any) {
+    if (updateData.title !== undefined) {
+      const trimmed = String(updateData.title).trim();
+      if (!trimmed || trimmed.length > 200) {
+        throw new BadRequestException('Lesson title must be 1..200 characters');
+      }
+      updateData = { ...updateData, title: trimmed };
     }
+    assertSafeCourseUrl(updateData.videoUrl, 'video');
 
-    await this.prisma.lesson.delete({
-      where: { id },
+    return this.rbac.mutate(async (db) => {
+      await requireAcademicCourseActor(db, actorId, 'course', 'update');
+      const lesson = await db.lesson.findUnique({
+        where: { id },
+      });
+      if (!lesson) {
+        throw new NotFoundException('Lesson not found');
+      }
+      if (updateData.courseId && updateData.courseId !== lesson.courseId) {
+        throw new BadRequestException(
+          'Moving a lesson across courses is not supported',
+        );
+      }
+      await lockAcademicCourse(db, lesson.courseId);
+
+      const safeUpdate: Prisma.LessonUpdateInput = {};
+      if (updateData.title !== undefined) safeUpdate.title = updateData.title;
+      if (updateData.content !== undefined)
+        safeUpdate.content = updateData.content;
+      if (updateData.description !== undefined)
+        safeUpdate.description = updateData.description;
+      if (updateData.videoUrl !== undefined)
+        safeUpdate.videoUrl = updateData.videoUrl?.trim() || null;
+      if (updateData.videoDurationSeconds !== undefined)
+        safeUpdate.videoDurationSeconds = updateData.videoDurationSeconds;
+
+      const hash = contentSnapshot({
+        title: (safeUpdate.title as string | undefined) ?? lesson.title,
+        description:
+          (safeUpdate.description as string | null | undefined) ??
+          lesson.description,
+        content:
+          (safeUpdate.content as string | null | undefined) ?? lesson.content,
+        glossaryJson: lesson.glossaryJson,
+      }).hash;
+      safeUpdate.contentHash = hash;
+      if (hash !== lesson.contentHash) {
+        safeUpdate.vectorizedAt = null;
+      }
+
+      return db.lesson.update({
+        where: { id },
+        data: safeUpdate,
+        include: {
+          course: {
+            select: {
+              id: true,
+              title: true,
+            },
+          },
+        },
+      });
+    });
+  }
+
+  async deleteLesson(actorId: string, id: string): Promise<void> {
+    await this.rbac.mutate(async (db) => {
+      await requireAcademicCourseActor(db, actorId, 'course', 'update');
+      const lesson = await db.lesson.findUnique({
+        where: { id },
+        select: { id: true, courseId: true },
+      });
+      if (!lesson) {
+        throw new NotFoundException('Lesson not found');
+      }
+      await deleteAcademicLessonSafe(db, lesson.courseId, id);
     });
   }
 

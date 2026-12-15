@@ -1,12 +1,18 @@
 import {
   BadRequestException,
+  ForbiddenException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service';
-import { Db, RbacService } from '../../rbac/rbac.service';
+import { Db, isAdmin, RbacService } from '../../rbac/rbac.service';
 import { serializeAsset } from '../media/media.service';
 import { courseDisplayOrder } from '../../courses/course-display-order';
+import {
+  deleteAcademicLessonSafe,
+  lockAcademicCourse,
+  requireAcademicCourseActor,
+} from '../../courses/academic-course-lifecycle';
 import {
   academic,
   academicCourse,
@@ -37,7 +43,12 @@ export class CourseBuilderService {
         ? this.db.offlineSession.findMany({
             where: { courseId: id },
             select: { id: true, title: true, status: true },
-            orderBy: [{ displayOrder: 'asc' }, { startsAt: 'asc' }, { createdAt: 'asc' }, { id: 'asc' }],
+            orderBy: [
+              { displayOrder: 'asc' },
+              { startsAt: 'asc' },
+              { createdAt: 'asc' },
+              { id: 'asc' },
+            ],
           })
         : [],
     ]);
@@ -70,9 +81,22 @@ export class CourseBuilderService {
       ).length,
     };
   }
-  learnerOrder(ids: string[]) {
+  learnerOrder(actorId: string, ids: string[]) {
     if (!ids.length) return { orderedIds: ids };
     return this.rbac.mutate(async (db) => {
+      const actor = await this.rbac.user(actorId, db);
+      const member = await db.membership.findUnique({
+        where: {
+          organizationId_userId: {
+            organizationId: academic,
+            userId: actorId,
+          },
+        },
+        select: { active: true },
+      });
+      if (!actor.active || !member?.active || !isAdmin(actor)) {
+        throw new ForbiddenException('System Admin required');
+      }
       const courses = await db.course.findMany({
         where: { organizationId: academic },
         orderBy: courseDisplayOrder,
@@ -106,8 +130,9 @@ export class CourseBuilderService {
         ),
       ),
     ];
+    if (!ids.length) return [];
     const assets = await db.mediaAsset.findMany({
-      where: { id: { in: ids } },
+      where: { id: { in: ids }, category: 'MEDIA' },
       select: {
         id: true,
         ownerCourseId: true,
@@ -135,9 +160,10 @@ export class CourseBuilderService {
     }
     return assets;
   }
-  create(id: string, dto: CreateChapterDto) {
+  create(actorId: string, id: string, dto: CreateChapterDto) {
     return this.rbac.mutate(async (db) => {
-      await academicCourse(db, id);
+      await requireAcademicCourseActor(db, actorId, 'course', 'update');
+      await lockAcademicCourse(db, id);
       await this.media(db, dto);
       const last = await db.lesson.aggregate({
         where: { courseId: id },
@@ -158,9 +184,15 @@ export class CourseBuilderService {
       });
     });
   }
-  update(id: string, chapterId: string, dto: UpdateChapterDto) {
+  update(
+    actorId: string,
+    id: string,
+    chapterId: string,
+    dto: UpdateChapterDto,
+  ) {
     return this.rbac.mutate(async (db) => {
-      await academicCourse(db, id);
+      await requireAcademicCourseActor(db, actorId, 'course', 'update');
+      await lockAcademicCourse(db, id);
       const chapter = await db.lesson.findFirst({
         where: { id: chapterId, courseId: id },
       });
@@ -182,25 +214,23 @@ export class CourseBuilderService {
       });
     });
   }
-  remove(id: string, chapterId: string) {
+  remove(actorId: string, id: string, chapterId: string) {
     return this.rbac.mutate(async (db) => {
-      await academicCourse(db, id);
-      if (
-        !(await db.lesson.findFirst({ where: { id: chapterId, courseId: id } }))
-      )
-        throw new NotFoundException('Chapter not found');
-      await db.lesson.delete({ where: { id: chapterId } });
+      await requireAcademicCourseActor(db, actorId, 'course', 'update');
+      await deleteAcademicLessonSafe(db, id, chapterId);
       return { deleted: true };
     });
   }
-  reorder(id: string, ids: string[]) {
+  reorder(actorId: string, id: string, ids: string[]) {
     return this.rbac.mutate(async (db) => {
-      await academicCourse(db, id);
+      await requireAcademicCourseActor(db, actorId, 'course', 'update');
+      await lockAcademicCourse(db, id);
       const chapters = await db.lesson.findMany({
         where: { courseId: id },
         select: { id: true },
       });
       if (
+        new Set(ids).size !== ids.length ||
         chapters.length !== ids.length ||
         chapters.some((c) => !ids.includes(c.id))
       )
@@ -242,7 +272,11 @@ export class CourseBuilderService {
             points,
           },
         });
-      return { analyzedCount, estimatedTokens: totalTokens, estimatedPoints: points };
+      return {
+        analyzedCount,
+        estimatedTokens: totalTokens,
+        estimatedPoints: points,
+      };
     });
   }
   async usage(id: string) {
@@ -339,15 +373,22 @@ export class CourseBuilderService {
     };
   }
 
-  reorderAssessmentLinks(id: string, dto: AssessmentLinksReorderDto) {
+  reorderAssessmentLinks(
+    actorId: string,
+    id: string,
+    dto: AssessmentLinksReorderDto,
+  ) {
     return this.rbac.mutate(async (db) => {
-      await academicCourse(db, id);
+      await requireAcademicCourseActor(db, actorId, 'quiz', 'update');
+      await lockAcademicCourse(db, id);
       const chapterId =
         dto.placement === 'CHAPTER' ? (dto.chapterId ?? null) : null;
       const sessionId =
         dto.placement === 'SESSION' ? (dto.sessionId ?? null) : null;
       if (dto.placement === 'SESSION' && !sessionId)
-        throw new BadRequestException('sessionId is required for session placement');
+        throw new BadRequestException(
+          'sessionId is required for session placement',
+        );
       if (sessionId) await requireCourseSession(db, id, sessionId);
       if (dto.placement === 'CHAPTER' && !chapterId)
         throw new BadRequestException(
@@ -382,12 +423,14 @@ export class CourseBuilderService {
   }
 
   updateAssessmentLink(
+    actorId: string,
     id: string,
     linkId: string,
     dto: UpdateAssessmentLinkDto,
   ) {
     return this.rbac.mutate(async (db) => {
-      await academicCourse(db, id);
+      await requireAcademicCourseActor(db, actorId, 'quiz', 'update');
+      await lockAcademicCourse(db, id);
       const existing = await db.courseAssessmentLink.findFirst({
         where: { id: linkId, courseId: id },
         select: { id: true },

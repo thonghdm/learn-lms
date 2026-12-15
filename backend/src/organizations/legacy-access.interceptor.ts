@@ -76,15 +76,18 @@ export class LegacyAccessInterceptor implements NestInterceptor {
           path === '/enrollments/progress' ||
           (req.method === 'DELETE' && /^\/enrollments\/[^/]+$/.test(path));
         course = await this.db.course.findFirst({
-          where: isAdminLearningRoute || isCertificateRead
-            ? { id: String(courseId), organizationId: 'default-academic' }
-            : learningAccess
-              ? { id: String(courseId), ...visibleLearningCourse(user?.id) }
-              : {
-                  id: String(courseId),
-                  organizationId: 'default-academic',
-                  isPublic: true,
-                },
+          where:
+            isAdminLearningRoute ||
+            isCertificateRead ||
+            (writing && /^\/(?:courses|lessons)(?:\/|$)/.test(path))
+              ? { id: String(courseId), organizationId: 'default-academic' }
+              : learningAccess
+                ? { id: String(courseId), ...visibleLearningCourse(user?.id) }
+                : {
+                    id: String(courseId),
+                    organizationId: 'default-academic',
+                    isPublic: true,
+                  },
         });
         if (!course) throw new NotFoundException('Course not found');
       }
@@ -105,6 +108,7 @@ export class LegacyAccessInterceptor implements NestInterceptor {
         ) {
           if (
             !path.startsWith('/admin/courses') &&
+            !path.startsWith('/admin/lessons') &&
             !admin &&
             !(
               member.role === 'instructor' &&

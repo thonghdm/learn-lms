@@ -1,5 +1,7 @@
 "use client";
-import { useState } from "react";
+import { useRef, useState } from "react";
+import { FormAlert } from "@/components/admin/admin-ui";
+import { enterpriseError } from "@/lib/admin-enterprise";
 import {
   Archive,
   CalendarDays,
@@ -114,10 +116,14 @@ export function CourseTable({
     course: AdminCourseItem;
   } | null>(null);
   const [isConfirming, setIsConfirming] = useState(false);
+  const [confirmError, setConfirmError] = useState<string | null>(null);
+  const confirmLockRef = useRef(false);
 
   const handleConfirm = async () => {
-    if (!pendingConfirm || isConfirming) return;
+    if (!pendingConfirm || confirmLockRef.current) return;
+    confirmLockRef.current = true;
     setIsConfirming(true);
+    setConfirmError(null);
     try {
       if (pendingConfirm.type === "archive") {
         await onChangeStatus(pendingConfirm.course, "ARCHIVED");
@@ -125,9 +131,10 @@ export function CourseTable({
         await onDelete(pendingConfirm.course);
       }
       setPendingConfirm(null);
-    } catch {
-      // Keep dialog open so the user sees the error toast and can retry or cancel
+    } catch (error) {
+      setConfirmError(enterpriseError(error, t));
     } finally {
+      confirmLockRef.current = false;
       setIsConfirming(false);
     }
   };
@@ -162,7 +169,7 @@ export function CourseTable({
               <TableHead className="hidden whitespace-nowrap xl:table-cell">
                 {b.publishedAt}
               </TableHead>
-              <TableHead className="sticky right-0 z-20 whitespace-nowrap border-l border-border/70 bg-muted text-right shadow-[-6px_0_12px_-6px_rgba(15,23,42,0.08)] sm:w-32 dark:shadow-[-6px_0_12px_-6px_rgba(0,0,0,0.35)]">
+              <TableHead className="sticky right-0 z-20 whitespace-nowrap border-l border-border/70 bg-muted text-right shadow-sm sm:w-32">
                 <span className="sr-only">{dict.table.columns.actions}</span>
               </TableHead>
             </TableRow>
@@ -310,7 +317,7 @@ export function CourseTable({
                       : "—"}
                   </TableCell>
 
-                  <TableCell className="sticky right-0 z-10 whitespace-nowrap border-l border-border/70 bg-card py-3 text-right shadow-[-6px_0_12px_-6px_rgba(15,23,42,0.08)] transition-colors group-hover:bg-muted dark:shadow-[-6px_0_12px_-6px_rgba(0,0,0,0.35)]">
+                  <TableCell className="sticky right-0 z-10 whitespace-nowrap border-l border-border/70 bg-card py-3 text-right shadow-sm transition-colors group-hover:bg-muted">
                     <div className="inline-flex items-center justify-end gap-1.5 whitespace-nowrap">
                       <Button
                         type="button"
@@ -458,9 +465,12 @@ export function CourseTable({
 
       <AlertDialog
         open={Boolean(pendingConfirm)}
-        onOpenChange={(open) =>
-          !open && !isConfirming && setPendingConfirm(null)
-        }
+        onOpenChange={(open) => {
+          if (!open && !isConfirming) {
+            setConfirmError(null);
+            setPendingConfirm(null);
+          }
+        }}
       >
         <AlertDialogContent>
           <AlertDialogHeader>
@@ -477,6 +487,7 @@ export function CourseTable({
                 : dict.confirmations.deleteDescription}
             </AlertDialogDescription>
           </AlertDialogHeader>
+          <FormAlert message={confirmError} />
           <AlertDialogFooter>
             <AlertDialogCancel disabled={isConfirming}>
               {dict.confirmations.cancel}

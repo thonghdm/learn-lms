@@ -1,5 +1,5 @@
 "use client";
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
@@ -47,6 +47,12 @@ export default function CourseBuilderPage() {
   const [pending, setPending] = useState<(() => void) | null>(null);
   const { reload } = resource;
 
+  useEffect(() => {
+    setTab("basic");
+    setDirty(false);
+    setPending(null);
+  }, [id]);
+
   const saved = useCallback(() => {
     setDirty(false);
     reload();
@@ -91,7 +97,9 @@ export default function CourseBuilderPage() {
                 {b.detailTitle}
               </h1>
               <p className="text-sm text-muted-foreground">
-                {course.deliveryMode === "OFFLINE" ? t.offlineCourseAdmin.configurationHint : b.detailSubtitle}
+                {course.deliveryMode === "OFFLINE"
+                  ? t.offlineCourseAdmin.configurationHint
+                  : b.detailSubtitle}
               </p>
             </header>
 
@@ -130,6 +138,7 @@ export default function CourseBuilderPage() {
                   <OfflineSessionsTab courseId={id} onSaved={saved} />
                 ) : (
                   <ChaptersTab
+                    key={course.id}
                     course={course}
                     onSaved={saved}
                     onDirtyChange={setDirty}

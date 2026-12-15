@@ -1,11 +1,16 @@
 import {
   BadRequestException,
+  ConflictException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { createLegacyDefaultHomeworkAssignment } from '../homework/homework-default';
 import { RbacService } from '../rbac/rbac.service';
+import {
+  assertSafeCourseUrl,
+  requireAcademicCourseActor,
+} from '../courses/academic-course-lifecycle';
 import { MediaFilesService } from '../admin/media/media-files.service';
 import { AiJsonService } from './ai-json.service';
 import { aiArray, aiField, aiObject } from './ai-json.helpers';
@@ -38,7 +43,7 @@ export class AiCourseWizardService {
     this.ai.requireConfiguration();
     let sourceText = dto.sourceText ?? '';
     const assets = await this.db.mediaAsset.findMany({
-      where: { id: { in: dto.mediaAssetIds ?? [] } },
+      where: { id: { in: dto.mediaAssetIds ?? [] }, category: 'MEDIA' },
     });
     if (assets.length !== (dto.mediaAssetIds?.length ?? 0))
       throw new NotFoundException('Media asset not found');
@@ -159,14 +164,61 @@ export class AiCourseWizardService {
   }
   finalize(actorId: string, dto: WizardFinalizeDto) {
     this.validateQuiz(dto.quizQuestions ?? []);
-    return this.rbac.mutate(async (db) => {
-      await validateTags(db, dto.tagIds);
-      if (
-        !(await db.user.findUnique({
-          where: { id: dto.instructorId || actorId },
-        }))
+    const title = dto.title.trim();
+    if (!title || title.length > 200) {
+      throw new BadRequestException('Course title must be 1..200 characters');
+    }
+    assertSafeCourseUrl(dto.imageUrl, 'image');
+    const rawCode = dto.code?.trim().toUpperCase();
+    const code = rawCode ? rawCode : null;
+    const status = dto.status ?? 'DRAFT';
+    if (
+      status === 'PUBLISHED' &&
+      dto.chapters.some(
+        (c) =>
+          !(c.content ?? '')
+            .replace(/<[^>]+>/g, ' ')
+            .replace(/&nbsp;/gi, ' ')
+            .trim(),
       )
+    ) {
+      throw new BadRequestException(
+        'Cannot publish course with empty chapter content',
+      );
+    }
+
+    return this.rbac.mutate(async (db) => {
+      await requireAcademicCourseActor(db, actorId, 'course', 'create');
+      if (status === 'PUBLISHED') {
+        await requireAcademicCourseActor(db, actorId, 'course', 'update');
+      }
+      await validateTags(db, dto.tagIds);
+      const targetInstructorId = dto.instructorId || actorId;
+      const instructor = await db.user.findUnique({
+        where: { id: targetInstructorId },
+        select: {
+          id: true,
+          active: true,
+          memberships: {
+            where: { organizationId: 'default-academic', active: true },
+            select: { id: true },
+          },
+        },
+      });
+      if (!instructor || !instructor.active || !instructor.memberships.length) {
         throw new BadRequestException('Invalid instructorId');
+      }
+      if (code) {
+        const dup = await db.course.findUnique({
+          where: { code },
+          select: { id: true },
+        });
+        if (dup) {
+          throw new ConflictException(
+            `Course code "${code}" is already in use.`,
+          );
+        }
+      }
       const ids = dto.usageLogIds ?? [];
       if (
         (await db.aiUsageLog.count({
@@ -174,20 +226,20 @@ export class AiCourseWizardService {
         })) !== ids.length
       )
         throw new BadRequestException('Invalid or already linked usageLogIds');
-      const status = dto.status ?? 'DRAFT';
       const course = await db.course.create({
         data: {
-          title: dto.title,
-          code: dto.code || null,
-          description: dto.description,
-          imageUrl: dto.imageUrl,
+          title,
+          code,
+          description: dto.description.trim(),
+          imageUrl: dto.imageUrl?.trim() || null,
           price: dto.price ?? 0,
-          authorId: dto.instructorId || actorId,
+          authorId: targetInstructorId,
           organizationId: 'default-academic',
           creationMethod: 'AI',
           deliveryMode: 'ONLINE',
           primaryLanguage: dto.primaryLanguage ?? 'vi',
           enrollmentMode: dto.enrollmentMode ?? 'PUBLIC',
+          requireAttendanceForCompletion: false,
           status,
           isPublic: status === 'PUBLISHED',
           publishedAt: status === 'PUBLISHED' ? new Date() : null,
@@ -206,8 +258,8 @@ export class AiCourseWizardService {
           },
           lessons: {
             create: dto.chapters.map((c, order) => ({
-              title: c.title,
-              description: c.description,
+              title: c.title.trim(),
+              description: c.description?.trim() ?? '',
               content: c.content,
               minReadMinutes: c.minReadMinutes ?? 0,
               glossaryJson: json(c.glossaryJson ?? []),
