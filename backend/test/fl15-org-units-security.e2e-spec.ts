@@ -617,17 +617,15 @@ describe('FL-15 OrgUnits, Transfers, Concurrency & Live Scope (PostgreSQL)', () 
     releaseLockC();
     await blockerC;
     const [archiveRes] = await Promise.all([archiveZ, syncC]);
-    expect(archiveRes.status).toBe(200);
+    expect(archiveRes.status).toBe(409);
     const updatedDueC = await testDb.db.orgUnitTransfer.findUniqueOrThrow({
       where: { id: dueC.id },
     });
-    expect(['ACTIVE', 'CANCELLED']).toContain(updatedDueC.status);
-    if (updatedDueC.status === 'CANCELLED') {
-      expect(
-        (await testDb.db.user.findUniqueOrThrow({ where: { id: empC.id } }))
-          .orgUnitId,
-      ).toBe(unitX.id);
-    }
+    expect(updatedDueC.status).toBe('ACTIVE');
+    expect(
+      (await testDb.db.user.findUniqueOrThrow({ where: { id: empC.id } }))
+        .orgUnitId,
+    ).toBe(unitZ.id);
 
     const hrRole = await testDb.db.role.findFirstOrThrow({
       where: { code: 'hr' },
@@ -758,5 +756,761 @@ describe('FL-15 OrgUnits, Transfers, Concurrency & Live Scope (PostgreSQL)', () 
     expect(
       (await req('GET', '/team-center/reports/units', mgrAToken)).status,
     ).toBe(403);
+  });
+
+  it('D15-01: enforces global admin ops vs protected structural mutations and manager removal', async () => {
+    const admin = await testDb.db.user.findFirstOrThrow({
+      where: { userRoles: { some: { role: { isSystemAdmin: true } } } },
+    });
+    const adminToken = await signSessionToken(testDb.db, jwt, {
+      sub: admin.id,
+    });
+    const hrUser = await makeUser('fl15-d01-hr', ['hr'], {
+      canAccessConsole: true,
+    });
+    const hrToken = await signSessionToken(testDb.db, jwt, { sub: hrUser.id });
+
+    const root = await testDb.db.orgUnit.create({
+      data: {
+        code: 'D15-01-ROOT',
+        nameI18n: { en: 'D15-01 Root' },
+      },
+    });
+    const otherRoot = await testDb.db.orgUnit.create({
+      data: {
+        code: 'D15-01-OTHER',
+        nameI18n: { en: 'D15-01 Other' },
+      },
+    });
+
+    const created = await req('POST', '/admin/org-units', hrToken, {
+      code: 'D15-01-CHILD',
+      nameI18n: { en: 'D15-01 Child' },
+      parentId: root.id,
+    });
+    expect(created.status).toBe(201);
+
+    const metaEdit = await req(
+      'PATCH',
+      `/admin/org-units/${created.body.id}`,
+      hrToken,
+      {
+        nameI18n: { en: 'D15-01 Child Updated' },
+        address: '123 Main St',
+      },
+    );
+    expect(metaEdit.status).toBe(200);
+
+    const reparentAttempt = await req(
+      'PATCH',
+      `/admin/org-units/${created.body.id}`,
+      hrToken,
+      { parentId: otherRoot.id },
+    );
+    expect(reparentAttempt.status).toBe(403);
+
+    const reparentNullAttempt = await req(
+      'PATCH',
+      `/admin/org-units/${created.body.id}`,
+      hrToken,
+      { parentId: null },
+    );
+    expect(reparentNullAttempt.status).toBe(403);
+
+    const archiveAttempt = await req(
+      'PATCH',
+      `/admin/org-units/${created.body.id}`,
+      hrToken,
+      { active: false },
+    );
+    expect(archiveAttempt.status).toBe(403);
+
+    const importBypass = await req(
+      'POST',
+      '/admin/org-units/import',
+      hrToken,
+      {
+        rows: [
+          {
+            code: 'D15-01-CHILD',
+            nameI18n: { en: 'Bypass' },
+            parentId: otherRoot.id,
+          },
+          {
+            code: 'D15-01-CHILD',
+            nameI18n: { en: 'Bypass Archive' },
+            active: false,
+          },
+        ],
+      },
+    );
+    expect(importBypass.status).toBe(201);
+    expect(importBypass.body.failed).toBe(2);
+
+    const sibling = await req('POST', '/admin/org-units', hrToken, {
+      code: 'D15-01-SIBLING',
+      nameI18n: { en: 'D15-01 Sibling' },
+      parentId: root.id,
+    });
+    expect(sibling.status).toBe(201);
+    const reordered = await req(
+      'PATCH',
+      `/admin/org-units/${sibling.body.id}/reorder`,
+      hrToken,
+      { direction: 'up' },
+    );
+    expect(reordered.status).toBe(200);
+
+    const mgrUnit = await testDb.db.orgUnit.create({
+      data: {
+        code: 'D15-01-MGRUNIT',
+        nameI18n: { en: 'D15-01 Mgr Unit' },
+        managerUserId: admin.id,
+      },
+    });
+    const scopedMgr = await makeUser('fl15-d01-mgr', ['store_manager'], {
+      canAccessConsole: true,
+    });
+    await testDb.db.orgUnit.update({
+      where: { id: mgrUnit.id },
+      data: { managerUserId: scopedMgr.id },
+    });
+    const scopedChild = await testDb.db.orgUnit.create({
+      data: {
+        code: 'D15-01-MGRCHILD',
+        nameI18n: { en: 'D15-01 Mgr Child' },
+        parentId: mgrUnit.id,
+        managerUserId: admin.id,
+      },
+    });
+    const scopedMgrToken = await signSessionToken(testDb.db, jwt, {
+      sub: scopedMgr.id,
+    });
+    const clearAdminMgr = await req(
+      'PATCH',
+      `/admin/org-units/${scopedChild.id}`,
+      scopedMgrToken,
+      { managerUserId: null },
+    );
+    expect(clearAdminMgr.status).toBe(403);
+
+    expect(
+      (await req('DELETE', `/admin/org-units/${sibling.body.id}`, hrToken))
+        .status,
+    ).toBe(200);
+    expect(
+      (
+        await req('PATCH', `/admin/org-units/${created.body.id}`, adminToken, {
+          parentId: null,
+        })
+      ).status,
+    ).toBe(200);
+  });
+
+  it('D15-02: protects archiving, restoration, and hard deletion with references', async () => {
+    const admin = await testDb.db.user.findFirstOrThrow({
+      where: { userRoles: { some: { role: { isSystemAdmin: true } } } },
+    });
+    const adminToken = await signSessionToken(testDb.db, jwt, {
+      sub: admin.id,
+    });
+
+    const parent = await testDb.db.orgUnit.create({
+      data: { code: 'D15-02-PARENT', nameI18n: { en: 'D15-02 Parent' } },
+    });
+    const child = await testDb.db.orgUnit.create({
+      data: {
+        code: 'D15-02-CHILD',
+        nameI18n: { en: 'D15-02 Child' },
+        parentId: parent.id,
+      },
+    });
+    const other = await testDb.db.orgUnit.create({
+      data: { code: 'D15-02-OTHER', nameI18n: { en: 'D15-02 Other' } },
+    });
+
+    const emp = await makeUser('fl15-d02-emp', ['employee'], {
+      orgUnitId: child.id,
+    });
+
+    const blockDesc = await req(
+      'PATCH',
+      `/admin/org-units/${parent.id}`,
+      adminToken,
+      { active: false },
+    );
+    expect(blockDesc.status).toBe(409);
+    expect(blockDesc.body.code).toBe('ORG_UNIT_ARCHIVE_BLOCKED');
+
+    const blockEmp = await req(
+      'PATCH',
+      `/admin/org-units/${child.id}`,
+      adminToken,
+      { active: false },
+    );
+    expect(blockEmp.status).toBe(409);
+
+    const permTransfer = await req(
+      'POST',
+      '/admin/org-units/transfers',
+      adminToken,
+      {
+        userId: emp.id,
+        toOrgUnitId: other.id,
+      },
+    );
+    expect(permTransfer.status).toBe(201);
+    expect(permTransfer.body.status).toBe('ACTIVE');
+
+    const emp2 = await makeUser('fl15-d02-emp2', ['employee'], {
+      orgUnitId: other.id,
+    });
+    const schedTransfer = await req(
+      'POST',
+      '/admin/org-units/transfers',
+      adminToken,
+      {
+        userId: emp2.id,
+        toOrgUnitId: child.id,
+        startDate: day(2),
+      },
+    );
+    expect(schedTransfer.status).toBe(201);
+    const blockSched = await req(
+      'PATCH',
+      `/admin/org-units/${child.id}`,
+      adminToken,
+      { active: false },
+    );
+    expect(blockSched.status).toBe(409);
+
+    expect(
+      (
+        await req(
+          'POST',
+          `/admin/org-units/transfers/${schedTransfer.body.id}/cancel`,
+          adminToken,
+          { reason: 'Cleanup' },
+        )
+      ).status,
+    ).toBe(201);
+
+    const allowAfterPerm = await req(
+      'PATCH',
+      `/admin/org-units/${child.id}`,
+      adminToken,
+      { active: false },
+    );
+    expect(allowAfterPerm.status).toBe(200);
+
+    const tempUnit = await testDb.db.orgUnit.create({
+      data: { code: 'D15-02-TEMP', nameI18n: { en: 'D15-02 Temp' } },
+    });
+    const tempEmp = await makeUser('fl15-d02-tempemp', ['employee'], {
+      orgUnitId: tempUnit.id,
+    });
+    const tempTr = await req('POST', '/admin/org-units/transfers', adminToken, {
+      userId: tempEmp.id,
+      toOrgUnitId: other.id,
+      endDate: day(3),
+    });
+    expect(tempTr.status).toBe(201);
+    expect(
+      (
+        await req('PATCH', `/admin/org-units/${tempUnit.id}`, adminToken, {
+          active: false,
+        })
+      ).status,
+    ).toBe(409);
+
+    const archivedMgr = await makeUser('fl15-d02-mgr', ['store_manager'], {
+      active: true,
+    });
+    const restoreParent = await testDb.db.orgUnit.create({
+      data: {
+        code: 'D15-02-RP',
+        nameI18n: { en: 'Restore Parent' },
+        active: false,
+      },
+    });
+    const restoreUnit = await testDb.db.orgUnit.create({
+      data: {
+        code: 'D15-02-RU',
+        nameI18n: { en: 'Restore Unit' },
+        parentId: restoreParent.id,
+        managerUserId: archivedMgr.id,
+        active: false,
+      },
+    });
+    expect(
+      (
+        await req('PATCH', `/admin/org-units/${restoreUnit.id}`, adminToken, {
+          active: true,
+        })
+      ).status,
+    ).toBe(400);
+    expect(
+      (
+        await req('PATCH', `/admin/org-units/${restoreParent.id}`, adminToken, {
+          active: true,
+        })
+      ).status,
+    ).toBe(200);
+    await testDb.db.user.update({
+      where: { id: archivedMgr.id },
+      data: { active: false },
+    });
+    const invalidMgrRestore = await req(
+      'PATCH',
+      `/admin/org-units/${restoreUnit.id}`,
+      adminToken,
+      { active: true },
+    );
+    expect(invalidMgrRestore.status).toBe(400);
+    expect(invalidMgrRestore.body.code).toBe('ORG_UNIT_INVALID_MANAGER');
+    expect(
+      (
+        await req('PATCH', `/admin/org-units/${restoreUnit.id}`, adminToken, {
+          active: true,
+          managerUserId: null,
+        })
+      ).status,
+    ).toBe(200);
+
+    const refUnit = await testDb.db.orgUnit.create({
+      data: { code: 'D15-02-REF', nameI18n: { en: 'Ref Unit' } },
+    });
+    const course = await testDb.db.course.create({
+      data: {
+        title: 'D15-02 Course',
+        price: 0,
+        authorId: admin.id,
+        organizationId: 'default-academic',
+        status: 'PUBLISHED',
+        isPublic: true,
+      },
+    });
+    await testDb.db.courseAssignmentRule.create({
+      data: {
+        courseId: course.id,
+        targetType: 'GROUP',
+        orgUnitIds: [refUnit.id],
+      },
+    });
+    const deleteBlocked = await req(
+      'DELETE',
+      `/admin/org-units/${refUnit.id}`,
+      adminToken,
+    );
+    expect(deleteBlocked.status).toBe(409);
+    expect(deleteBlocked.body.code).toBe('ORG_UNIT_IN_USE');
+  });
+
+  it('D15-03 & Follow-ups 1-2: cancels scheduled transfers, handles race with worker, validates dates, and expires missed windows', async () => {
+    const admin = await testDb.db.user.findFirstOrThrow({
+      where: { userRoles: { some: { role: { isSystemAdmin: true } } } },
+    });
+    const adminToken = await signSessionToken(testDb.db, jwt, {
+      sub: admin.id,
+    });
+    const unitA = await testDb.db.orgUnit.create({
+      data: { code: 'D15-03-A', nameI18n: { en: 'Unit A' } },
+    });
+    const unitB = await testDb.db.orgUnit.create({
+      data: { code: 'D15-03-B', nameI18n: { en: 'Unit B' } },
+    });
+    const unitC = await testDb.db.orgUnit.create({
+      data: { code: 'D15-03-C', nameI18n: { en: 'Unit C' } },
+    });
+    const emp = await makeUser('fl15-d03-emp', ['employee'], {
+      orgUnitId: unitA.id,
+    });
+
+    const badDate = await req('POST', '/admin/org-units/transfers', adminToken, {
+      userId: emp.id,
+      toOrgUnitId: unitB.id,
+      startDate: '2026-02-30',
+    });
+    expect(badDate.status).toBe(400);
+
+    const sched = await req('POST', '/admin/org-units/transfers', adminToken, {
+      userId: emp.id,
+      toOrgUnitId: unitB.id,
+      startDate: day(2),
+      endDate: day(4),
+    });
+    expect(sched.status).toBe(201);
+
+    await testDb.db.orgUnit.update({
+      where: { id: unitB.id },
+      data: { active: false },
+    });
+    const cancelRes = await req(
+      'POST',
+      `/admin/org-units/transfers/${sched.body.id}/cancel`,
+      adminToken,
+      { reason: 'Role changed' },
+    );
+    expect(cancelRes.status).toBe(201);
+    expect(cancelRes.body.status).toBe('CANCELLED');
+    expect(cancelRes.body.fromOrgUnitId).toBe(unitA.id);
+    expect(cancelRes.body.toOrgUnitId).toBe(unitB.id);
+
+    const repeatCancel = await req(
+      'POST',
+      `/admin/org-units/transfers/${sched.body.id}/cancel`,
+      adminToken,
+      { reason: 'Duplicate' },
+    );
+    expect(repeatCancel.status).toBe(409);
+
+    const cancelAudits = await testDb.db.auditLog.count({
+      where: {
+        resourceId: sched.body.id,
+        action: 'ORG_UNIT_TRANSFER_CANCEL',
+      },
+    });
+    expect(cancelAudits).toBe(1);
+
+    await testDb.db.orgUnit.update({
+      where: { id: unitB.id },
+      data: { active: true },
+    });
+
+    await transfersService.sync(utcDate(3));
+    const afterWorker = await testDb.db.user.findUniqueOrThrow({
+      where: { id: emp.id },
+    });
+    expect(afterWorker.orgUnitId).toBe(unitA.id);
+
+    const raceTr = await req('POST', '/admin/org-units/transfers', adminToken, {
+      userId: emp.id,
+      toOrgUnitId: unitC.id,
+      startDate: day(1),
+    });
+    expect(raceTr.status).toBe(201);
+    await testDb.db.orgUnitTransfer.update({
+      where: { id: raceTr.body.id },
+      data: { startDate: utcDate(1) },
+    });
+    const [rCancel, rSync] = await Promise.allSettled([
+      req(
+        'POST',
+        `/admin/org-units/transfers/${raceTr.body.id}/cancel`,
+        adminToken,
+        {},
+      ),
+      transfersService.sync(utcDate(1)),
+    ]);
+    expect(rCancel.status).toBe('fulfilled');
+    expect(rSync.status).toBe('fulfilled');
+    const raceFinal = await testDb.db.orgUnitTransfer.findUniqueOrThrow({
+      where: { id: raceTr.body.id },
+    });
+    expect(['CANCELLED', 'ACTIVE']).toContain(raceFinal.status);
+
+    const emp2 = await makeUser('fl15-d03-emp2', ['employee'], {
+      orgUnitId: unitA.id,
+    });
+    await testDb.db.orgUnit.update({
+      where: { id: unitA.id },
+      data: { managerUserId: emp2.id },
+    });
+    const expiredTr = await testDb.db.orgUnitTransfer.create({
+      data: {
+        userId: emp2.id,
+        fromOrgUnitId: unitA.id,
+        toOrgUnitId: unitB.id,
+        startDate: utcDate(-5),
+        endDate: utcDate(-2),
+        status: 'SCHEDULED',
+        createdById: admin.id,
+      },
+    });
+    await transfersService.sync(utcDate(0));
+    const expiredAfter = await testDb.db.orgUnitTransfer.findUniqueOrThrow({
+      where: { id: expiredTr.id },
+    });
+    expect(expiredAfter.status).toBe('CANCELLED');
+    const expiredUser = await testDb.db.user.findUniqueOrThrow({
+      where: { id: emp2.id },
+    });
+    expect(expiredUser.orgUnitId).toBe(unitA.id);
+    const expiredUnit = await testDb.db.orgUnit.findUniqueOrThrow({
+      where: { id: unitA.id },
+    });
+    expect(expiredUnit.managerUserId).toBe(emp2.id);
+  });
+
+  it('D15-04, D15-05 & Follow-up 3: aligns manager authority, reconciles AUTO_ENROLL safely, preserves history, and supports deep trees', async () => {
+    const admin = await testDb.db.user.findFirstOrThrow({
+      where: { userRoles: { some: { role: { isSystemAdmin: true } } } },
+    });
+    const adminToken = await signSessionToken(testDb.db, jwt, {
+      sub: admin.id,
+    });
+    const unitA = await testDb.db.orgUnit.create({
+      data: { code: 'D15-04-A', nameI18n: { en: 'Unit A' } },
+    });
+    const unitB = await testDb.db.orgUnit.create({
+      data: { code: 'D15-04-B', nameI18n: { en: 'Unit B' } },
+    });
+    const unitOther = await testDb.db.orgUnit.create({
+      data: { code: 'D15-04-OTHER', nameI18n: { en: 'Unit Other' } },
+    });
+
+    const mgr = await makeUser('fl15-d04-mgr', ['store_manager'], {
+      orgUnitId: unitA.id,
+      canAccessConsole: true,
+    });
+    await testDb.db.orgUnit.update({
+      where: { id: unitA.id },
+      data: { managerUserId: mgr.id },
+    });
+    await testDb.db.orgUnit.update({
+      where: { id: unitOther.id },
+      data: { managerUserId: mgr.id },
+    });
+
+    const autoCourse = await testDb.db.course.create({
+      data: {
+        title: 'D15-05 Auto Course',
+        price: 0,
+        authorId: admin.id,
+        organizationId: 'default-academic',
+        status: 'PUBLISHED',
+        isPublic: true,
+      },
+    });
+    const selfCourse = await testDb.db.course.create({
+      data: {
+        title: 'D15-05 Self Course',
+        price: 0,
+        authorId: admin.id,
+        organizationId: 'default-academic',
+        status: 'PUBLISHED',
+        isPublic: true,
+      },
+    });
+    const draftCourse = await testDb.db.course.create({
+      data: {
+        title: 'D15-05 Draft Course',
+        price: 0,
+        authorId: admin.id,
+        organizationId: 'default-academic',
+        status: 'DRAFT',
+        isPublic: false,
+      },
+    });
+    const oldCourse = await testDb.db.course.create({
+      data: {
+        title: 'D15-05 Old Course',
+        price: 0,
+        authorId: admin.id,
+        organizationId: 'default-academic',
+        status: 'PUBLISHED',
+        isPublic: true,
+      },
+    });
+    const lesson = await testDb.db.lesson.create({
+      data: {
+        courseId: oldCourse.id,
+        title: 'Lesson 1',
+        order: 1,
+      },
+    });
+    await testDb.db.enrollment.create({
+      data: {
+        userId: mgr.id,
+        courseId: oldCourse.id,
+        status: 'ACTIVE',
+      },
+    });
+    await testDb.db.videoProgress.create({
+      data: {
+        userId: mgr.id,
+        lessonId: lesson.id,
+        courseId: oldCourse.id,
+        watchTime: 120,
+        completed: true,
+      },
+    });
+    await testDb.db.certificate.create({
+      data: {
+        organizationId: 'default-academic',
+        userId: mgr.id,
+        courseId: oldCourse.id,
+        courseTitle: oldCourse.title,
+        source: 'COURSE',
+        approvalStatus: 'APPROVED',
+      },
+    });
+
+    await testDb.db.courseAssignmentRule.createMany({
+      data: [
+        {
+          courseId: autoCourse.id,
+          targetType: 'GROUP',
+          orgUnitIds: [unitB.id],
+          policy: 'AUTO_ENROLL',
+        },
+        {
+          courseId: selfCourse.id,
+          targetType: 'GROUP',
+          orgUnitIds: [unitB.id],
+          policy: 'SELF_ENROLL',
+        },
+        {
+          courseId: draftCourse.id,
+          targetType: 'GROUP',
+          orgUnitIds: [unitB.id],
+          policy: 'AUTO_ENROLL',
+        },
+      ],
+    });
+
+    const noopPatch = await req('PATCH', `/admin/users/${mgr.id}`, adminToken, {
+      orgUnitId: unitA.id,
+    });
+    expect(noopPatch.status).toBe(200);
+    expect(
+      (await testDb.db.orgUnit.findUniqueOrThrow({ where: { id: unitA.id } }))
+        .managerUserId,
+    ).toBe(mgr.id);
+
+    const tempMove = await req(
+      'POST',
+      '/admin/org-units/transfers',
+      adminToken,
+      {
+        userId: mgr.id,
+        toOrgUnitId: unitB.id,
+        endDate: day(1),
+      },
+    );
+    expect(tempMove.status).toBe(201);
+    expect(
+      (await testDb.db.orgUnit.findUniqueOrThrow({ where: { id: unitA.id } }))
+        .managerUserId,
+    ).toBeNull();
+    expect(
+      (
+        await testDb.db.orgUnit.findUniqueOrThrow({
+          where: { id: unitOther.id },
+        })
+      ).managerUserId,
+    ).toBe(mgr.id);
+    expect(
+      (await testDb.db.orgUnit.findUniqueOrThrow({ where: { id: unitB.id } }))
+        .managerUserId,
+    ).toBeNull();
+
+    expect(
+      await testDb.db.enrollment.findUnique({
+        where: { userId_courseId: { userId: mgr.id, courseId: autoCourse.id } },
+      }),
+    ).toBeTruthy();
+    expect(
+      await testDb.db.enrollment.findUnique({
+        where: { userId_courseId: { userId: mgr.id, courseId: selfCourse.id } },
+      }),
+    ).toBeNull();
+    expect(
+      await testDb.db.enrollment.findUnique({
+        where: {
+          userId_courseId: { userId: mgr.id, courseId: draftCourse.id },
+        },
+      }),
+    ).toBeNull();
+
+    await transfersService.sync(utcDate(2));
+    expect(
+      (await testDb.db.user.findUniqueOrThrow({ where: { id: mgr.id } }))
+        .orgUnitId,
+    ).toBe(unitA.id);
+    expect(
+      (await testDb.db.orgUnit.findUniqueOrThrow({ where: { id: unitA.id } }))
+        .managerUserId,
+    ).toBeNull();
+
+    expect(
+      await testDb.db.enrollment.findUnique({
+        where: { userId_courseId: { userId: mgr.id, courseId: oldCourse.id } },
+      }),
+    ).toBeTruthy();
+    expect(
+      await testDb.db.videoProgress.findUnique({
+        where: { userId_lessonId: { userId: mgr.id, lessonId: lesson.id } },
+      }),
+    ).toBeTruthy();
+    expect(
+      await testDb.db.certificate.count({
+        where: {
+          userId: mgr.id,
+          courseId: oldCourse.id,
+          approvalStatus: 'APPROVED',
+        },
+      }),
+    ).toBe(1);
+
+    const directUnit = await testDb.db.orgUnit.create({
+      data: { code: 'D15-04-DIRECT', nameI18n: { en: 'Direct' } },
+    });
+    const directCourse = await testDb.db.course.create({
+      data: {
+        title: 'D15-05 Direct Course',
+        price: 0,
+        authorId: admin.id,
+        organizationId: 'default-academic',
+        status: 'PUBLISHED',
+        isPublic: true,
+      },
+    });
+    await testDb.db.courseAssignmentRule.create({
+      data: {
+        courseId: directCourse.id,
+        targetType: 'GROUP',
+        orgUnitIds: [directUnit.id],
+        policy: 'AUTO_ENROLL',
+      },
+    });
+    const directMove = await req('PATCH', `/admin/users/${mgr.id}`, adminToken, {
+      orgUnitId: directUnit.id,
+    });
+    expect(directMove.status).toBe(200);
+    expect(
+      await testDb.db.enrollment.findUnique({
+        where: {
+          userId_courseId: { userId: mgr.id, courseId: directCourse.id },
+        },
+      }),
+    ).toBeTruthy();
+
+    let prevId: string | null = null;
+    const deepMgr = await makeUser('fl15-deep-mgr', ['store_manager'], {
+      canAccessConsole: true,
+    });
+    for (let i = 0; i < 23; i++) {
+      const created = await testDb.db.orgUnit.create({
+        data: {
+          code: `DEEP-${i}`,
+          nameI18n: { en: `Deep ${i}` },
+          parentId: prevId,
+          ...(i === 0 ? { managerUserId: deepMgr.id } : {}),
+        },
+      });
+      prevId = created.id;
+    }
+    const deepToken = await signSessionToken(testDb.db, jwt, {
+      sub: deepMgr.id,
+    });
+    const scopeSummary = await req(
+      'GET',
+      '/team-center/scope',
+      deepToken,
+    );
+    expect(scopeSummary.status).toBe(200);
+    expect(scopeSummary.body.managedUnitIds).toContain(prevId);
+    expect(scopeSummary.body.managedUnitIds.length).toBe(23);
   });
 });

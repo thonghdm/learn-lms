@@ -1760,7 +1760,7 @@ export const en: Messages = {
     transferNotePlaceholder:
       "Add a transfer reason or handover note (optional)...",
     transferDateHint:
-      "Leave the start date blank to apply immediately today. Leave the end date blank for a permanent transfer.",
+      "Dates use UTC calendar days (00:00 UTC = 07:00 Vietnam time; start and end dates are inclusive, and temporary returns run after the end date). Leave start date blank for immediate today, or end date blank for permanent.",
     transferModeImmediatePermanent: "Immediate · Permanent",
     transferModeImmediateTemp: (date: string) =>
       `Immediate · Temporary until ${date}`,
@@ -1768,6 +1768,31 @@ export const en: Messages = {
       `Scheduled from ${start} · Permanent`,
     transferModeScheduledTemp: (start: string, end: string) =>
       `Scheduled ${start} → ${end}`,
+    scheduledStatus: "Scheduled",
+    cancelTransfer: "Cancel schedule",
+    cancelTransferTitle: "Cancel scheduled transfer?",
+    cancelTransferDescription: (
+      employee: string,
+      from: string,
+      to: string,
+      start: string,
+    ) =>
+      `Cancel ${employee}'s scheduled transfer from ${from} to ${to} (effective ${start} UTC). The employee will stay in their current unit.`,
+    cancelTransferConfirm: "Confirm cancellation",
+    cancelTransferCancelled: "Scheduled transfer cancelled.",
+    cancelTransferReason: "Cancellation reason (optional)",
+    cancelTransferReasonPlaceholder:
+      "Enter a reason for cancelling this transfer...",
+    transferNotCancellable: "Only scheduled transfers can be cancelled.",
+    transferAlreadyEffective:
+      "This transfer has already reached its UTC effective date and cannot be cancelled.",
+    utcDateLabel: (date: string) => `${date} (UTC)`,
+    archiveBlocked:
+      "Cannot archive an org unit with active child units, active employees, or pending transfers.",
+    invalidRetainedManager:
+      "The retained manager is no longer an active academic user. Clear or replace the manager before reactivating.",
+    unitInUse:
+      "Cannot delete an org unit referenced by child units, employees, transfer history, assignments, announcements, or settings.",
     headquarters: "Headquarters",
     title: "Organization units",
     description: "Manage the organization tree, managers and membership.",

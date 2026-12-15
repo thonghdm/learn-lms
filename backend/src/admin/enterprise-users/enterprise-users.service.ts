@@ -31,6 +31,7 @@ import {
   typedImportRow,
   validatedRow,
 } from '../import.dto';
+import { EnrollmentTargetsService } from '../assignments/enrollment-targets.service';
 import { UsersQueryDto } from './user.dto';
 
 const profileInclude = {
@@ -52,6 +53,7 @@ export class EnterpriseUsersService {
     private readonly db: PrismaService,
     private readonly rbac: RbacService,
     @Optional() private readonly realtime?: NotificationRealtimeService,
+    @Optional() private readonly targets?: EnrollmentTargetsService,
   ) {}
 
   async list(query: UsersQueryDto = {}) {
@@ -216,135 +218,151 @@ export class EnterpriseUsersService {
   }
 
   update(actorId: string, id: string, dto: UpdateUserDto) {
-    return this.rbac.mutate(async (db) => {
-      const actor = await this.rbac.user(actorId, db),
-        target = await this.rbac.user(id, db);
-      this.rbac.assertBelow(actor, highestLevel(target));
-      const changeRoles = dto.roleIds !== undefined || dto.role !== undefined;
-      const sensitive =
-        changeRoles ||
-        dto.password !== undefined ||
-        dto.email !== undefined ||
-        dto.username !== undefined ||
-        dto.active !== undefined ||
-        dto.canAccessConsole !== undefined ||
-        dto.leaveDate !== undefined;
-      if (sensitive) this.rbac.assertCanControl(actor, target);
-      const roles = changeRoles
-        ? await this.rbac.assignableRoles(
-            db,
-            actor,
-            dto.roleIds,
-            dto.role,
-            target.userRoles.map((link) => link.roleId),
-          )
-        : target.userRoles.map((link) => link.role);
-      const admin = changeRoles
-        ? roles.some((role) => role.isSystemAdmin)
-        : isAdmin(target);
-      if ((dto.active === false || !admin) && isAdmin(target))
-        await this.protectLastAdmin(db, target);
-      if (
-        (dto.active ?? target.active) &&
-        !admin &&
-        (!target.active || isAdmin(target))
-      )
-        await this.rbac.checkQuota(db);
-      const {
-        roleIds: _,
-        password,
-        hireDate,
-        birthDate,
-        leaveDate,
-        ...fields
-      } = dto;
-      if (password !== undefined) {
-        assertPasswordByteLimit(password);
-      }
-      if (
-        dto.orgUnitId !== undefined &&
-        dto.orgUnitId !== null &&
-        dto.orgUnitId !== target.orgUnitId
-      ) {
-        const unit = await db.orgUnit.findUnique({
-          where: { id: dto.orgUnitId },
-        });
-        if (!unit) throw new NotFoundException('Organization unit not found');
-        if (!unit.active)
-          throw new BadRequestException('Organization unit must be active');
-      }
-      if (changeRoles) {
-        await db.userRole.deleteMany({ where: { userId: id } });
-        await db.userRole.createMany({
-          data: roles.map((role) => ({ userId: id, roleId: role.id })),
-        });
-      }
-      const result = await db.user.update({
-        where: { id },
-        data: {
-          ...fields,
-          role: changeRoles
-            ? admin
-              ? 'admin'
-              : dto.role === 'instructor'
-                ? 'instructor'
-                : 'student'
-            : target.role,
-          canAccessConsole:
-            admin || (dto.canAccessConsole ?? target.canAccessConsole),
-          password: password ? await bcrypt.hash(password, 10) : undefined,
-          hireDate:
-            hireDate === undefined
-              ? undefined
-              : hireDate === null
-                ? null
-                : new Date(hireDate),
-          birthDate:
-            birthDate === undefined
-              ? undefined
-              : birthDate === null
-                ? null
-                : new Date(birthDate),
-          leaveDate:
-            leaveDate === undefined
-              ? undefined
-              : leaveDate === null
-                ? null
-                : new Date(leaveDate),
-        },
-        include: profileInclude,
-      });
-      if (password !== undefined || dto.active === false) {
-        await db.authSession.updateMany({
-          where: { userId: id, revokedAt: null },
-          data: { revokedAt: new Date() },
-        });
-      }
-      if (
-        dto.orgUnitId !== undefined &&
-        dto.orgUnitId !== target.orgUnitId
-      ) {
-        await db.auditLog.create({
+    return this.rbac
+      .mutate(async (db) => {
+        const actor = await this.rbac.user(actorId, db),
+          target = await this.rbac.user(id, db);
+        this.rbac.assertBelow(actor, highestLevel(target));
+        const changeRoles = dto.roleIds !== undefined || dto.role !== undefined;
+        const sensitive =
+          changeRoles ||
+          dto.password !== undefined ||
+          dto.email !== undefined ||
+          dto.username !== undefined ||
+          dto.active !== undefined ||
+          dto.canAccessConsole !== undefined ||
+          dto.leaveDate !== undefined;
+        if (sensitive) this.rbac.assertCanControl(actor, target);
+        const roles = changeRoles
+          ? await this.rbac.assignableRoles(
+              db,
+              actor,
+              dto.roleIds,
+              dto.role,
+              target.userRoles.map((link) => link.roleId),
+            )
+          : target.userRoles.map((link) => link.role);
+        const admin = changeRoles
+          ? roles.some((role) => role.isSystemAdmin)
+          : isAdmin(target);
+        if ((dto.active === false || !admin) && isAdmin(target))
+          await this.protectLastAdmin(db, target);
+        if (
+          (dto.active ?? target.active) &&
+          !admin &&
+          (!target.active || isAdmin(target))
+        )
+          await this.rbac.checkQuota(db);
+        const {
+          roleIds: _,
+          password,
+          hireDate,
+          birthDate,
+          leaveDate,
+          ...fields
+        } = dto;
+        if (password !== undefined) {
+          assertPasswordByteLimit(password);
+        }
+        if (
+          dto.orgUnitId !== undefined &&
+          dto.orgUnitId !== null &&
+          dto.orgUnitId !== target.orgUnitId
+        ) {
+          const unit = await db.orgUnit.findUnique({
+            where: { id: dto.orgUnitId },
+          });
+          if (!unit) throw new NotFoundException('Organization unit not found');
+          if (!unit.active)
+            throw new BadRequestException('Organization unit must be active');
+        }
+        if (
+          dto.orgUnitId !== undefined &&
+          dto.orgUnitId !== target.orgUnitId &&
+          target.orgUnitId
+        ) {
+          await db.orgUnit.updateMany({
+            where: { id: target.orgUnitId, managerUserId: id },
+            data: { managerUserId: null },
+          });
+        }
+        if (changeRoles) {
+          await db.userRole.deleteMany({ where: { userId: id } });
+          await db.userRole.createMany({
+            data: roles.map((role) => ({ userId: id, roleId: role.id })),
+          });
+        }
+        const result = await db.user.update({
+          where: { id },
           data: {
-            actorId,
-            action: 'USER_ORG_UNIT_CHANGE',
-            resourceType: 'User',
-            resourceId: id,
-            source: 'HTTP',
-            metadataJson: {
-              fromOrgUnitId: target.orgUnitId,
-              toOrgUnitId: dto.orgUnitId,
-            },
+            ...fields,
+            role: changeRoles
+              ? admin
+                ? 'admin'
+                : dto.role === 'instructor'
+                  ? 'instructor'
+                  : 'student'
+              : target.role,
+            canAccessConsole:
+              admin || (dto.canAccessConsole ?? target.canAccessConsole),
+            password: password ? await bcrypt.hash(password, 10) : undefined,
+            hireDate:
+              hireDate === undefined
+                ? undefined
+                : hireDate === null
+                  ? null
+                  : new Date(hireDate),
+            birthDate:
+              birthDate === undefined
+                ? undefined
+                : birthDate === null
+                  ? null
+                  : new Date(birthDate),
+            leaveDate:
+              leaveDate === undefined
+                ? undefined
+                : leaveDate === null
+                  ? null
+                  : new Date(leaveDate),
           },
+          include: profileInclude,
         });
-      }
-      return safeProfile(result);
-    }).then((profile) => {
-      if (dto.password !== undefined || dto.active === false) {
-        this.realtime?.invalidateUser(id);
-      }
-      return profile;
-    });
+        if (password !== undefined || dto.active === false) {
+          await db.authSession.updateMany({
+            where: { userId: id, revokedAt: null },
+            data: { revokedAt: new Date() },
+          });
+        }
+        if (dto.orgUnitId !== undefined && dto.orgUnitId !== target.orgUnitId) {
+          await db.auditLog.create({
+            data: {
+              actorId,
+              action: 'USER_ORG_UNIT_CHANGE',
+              resourceType: 'User',
+              resourceId: id,
+              source: 'HTTP',
+              metadataJson: {
+                fromOrgUnitId: target.orgUnitId,
+                toOrgUnitId: dto.orgUnitId,
+              },
+            },
+          });
+        }
+        return {
+          profile: safeProfile(result),
+          orgUnitChanged:
+            dto.orgUnitId !== undefined && dto.orgUnitId !== target.orgUnitId,
+        };
+      })
+      .then(async ({ profile, orgUnitChanged }) => {
+        if (dto.password !== undefined || dto.active === false) {
+          this.realtime?.invalidateUser(id);
+        }
+        if (orgUnitChanged) {
+          await this.targets?.reconcileAutoEnrollForUsers([id]);
+        }
+        return profile;
+      });
   }
 
   remove(actorId: string, id: string) {
@@ -437,7 +455,9 @@ export class EnterpriseUsersService {
         const config = await db.tenantConfig.findUniqueOrThrow({
           where: { id: 'default' },
         });
-        if ((await db.user.count({ where: quotaWhere })) > config.maxActiveUsers)
+        if (
+          (await db.user.count({ where: quotaWhere })) > config.maxActiveUsers
+        )
           throw new ConflictException('Active user quota reached');
         if ((await db.user.count({ where: eligibleAdminWhere })) < 1)
           throw new ConflictException('A System Admin must remain eligible');

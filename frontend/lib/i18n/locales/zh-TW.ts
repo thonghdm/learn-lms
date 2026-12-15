@@ -197,7 +197,8 @@ export const zhTW: Messages = {
       deactivate: "停用",
       deactivateLabel: (name) => `停用 ${name}`,
       deactivateTitle: (name) => `確定要停用 ${name} 嗎？`,
-      deactivateDesc: "停用後對方將無法存取此工作區，直到重新啟用為止。培訓紀錄將保留。",
+      deactivateDesc:
+        "停用後對方將無法存取此工作區，直到重新啟用為止。培訓紀錄將保留。",
       reactivate: "重新啟用",
       reactivateLabel: (name) => `重新啟用 ${name}`,
       teamsHeading: "團隊",
@@ -1655,13 +1656,35 @@ export const zhTW: Messages = {
     transferNote: "備註（選填）",
     transferNotePlaceholder: "輸入調動原因或交接備註（選填）...",
     transferDateHint:
-      "未填開始日期將於今天立即生效；未填結束日期則為永久調動。",
+      "生效與結束日期皆以 UTC 日曆日計算（00:00 UTC = 越南時間 07:00；起訖日皆包含當日，暫時調動於結束日後歸建）。未填開始日期將於今天立即生效；未填結束日期則為永久調動。",
     transferModeImmediatePermanent: "立即生效 · 永久調動",
     transferModeImmediateTemp: (date: string) => `立即生效 · 暫時至 ${date}`,
     transferModeScheduledPermanent: (start: string) =>
       `排程自 ${start} · 永久調動`,
     transferModeScheduledTemp: (start: string, end: string) =>
       `排程 ${start} → ${end}`,
+    scheduledStatus: "已排程",
+    cancelTransfer: "取消排程調動",
+    cancelTransferTitle: "取消排程調動？",
+    cancelTransferDescription: (
+      employee: string,
+      from: string,
+      to: string,
+      start: string,
+    ) =>
+      `將取消 ${employee} 從 ${from} 調往 ${to} 的排程（原定 ${start} UTC 生效），員工將維持目前所屬組織。`,
+    cancelTransferConfirm: "確認取消排程",
+    cancelTransferCancelled: "已取消排程調動。",
+    cancelTransferReason: "取消原因（選填）",
+    cancelTransferReasonPlaceholder: "輸入取消調動原因...",
+    transferNotCancellable: "僅可取消「已排程」狀態的調動紀錄。",
+    transferAlreadyEffective: "此調動已達 UTC 生效日，無法取消。",
+    utcDateLabel: (date: string) => `${date} (UTC)`,
+    archiveBlocked: "無法封存仍有啟用中子組織、在職員工或待處理調動的組織。",
+    invalidRetainedManager:
+      "原保留的負責人已不再是有效學員帳號，請先清除或更換負責人再重新啟用。",
+    unitInUse:
+      "無法刪除仍被子組織、員工、調動紀錄、指派規則、公告或設定參照的組織。",
     headquarters: "總部",
     title: "組織管理",
     description: "管理組織階層、負責人與人員配置。",
@@ -3720,7 +3743,8 @@ export const zhTW: Messages = {
       unlockAfter: (courseTitle: string) => `完成「${courseTitle}」後解鎖`,
       approvalRequiredBadge: "需審核",
       assignedOnlyBadge: "僅限指派",
-      partialEnrollment: (active: number, total: number) => `已加入 ${active}/${total} 門課程`,
+      partialEnrollment: (active: number, total: number) =>
+        `已加入 ${active}/${total} 門課程`,
       noVisibleCourses: "此學習計畫目前沒有可用的課程。",
       pendingApprovalBadge: "待審核",
       rejectedBadge: "已拒絕",
@@ -3878,12 +3902,32 @@ export const zhTW: Messages = {
     subjectHint: "需要什麼協助？",
     messageHint: "請詳細說明您的問題…",
     faqs: [
-      { question: "如何報名課程？", answer: "登入後在目錄中選擇課程並查看報名條件。部分課程須經核准或指派。" },
-      { question: "可以離線存取課程嗎？", answer: "存取平台上的課程內容需要網路連線。" },
-      { question: "如何查看學習進度？", answer: "在總覽或我的課程中查看進度。" },
-      { question: "何時可取得證書？", answer: "提供證書的課程須完成所有課程單元、必修作業獲核准並通過必修測驗。" },
-      { question: "如何聯絡講師？", answer: "請將課程名稱和問題提供給支援團隊以取得協助。" },
-      { question: "可以使用哪些付款方式？", answer: "請聯絡帳務部門確認您的課程適用哪些付款方式。" },
+      {
+        question: "如何報名課程？",
+        answer:
+          "登入後在目錄中選擇課程並查看報名條件。部分課程須經核准或指派。",
+      },
+      {
+        question: "可以離線存取課程嗎？",
+        answer: "存取平台上的課程內容需要網路連線。",
+      },
+      {
+        question: "如何查看學習進度？",
+        answer: "在總覽或我的課程中查看進度。",
+      },
+      {
+        question: "何時可取得證書？",
+        answer:
+          "提供證書的課程須完成所有課程單元、必修作業獲核准並通過必修測驗。",
+      },
+      {
+        question: "如何聯絡講師？",
+        answer: "請將課程名稱和問題提供給支援團隊以取得協助。",
+      },
+      {
+        question: "可以使用哪些付款方式？",
+        answer: "請聯絡帳務部門確認您的課程適用哪些付款方式。",
+      },
     ],
     departments: [
       { name: "一般支援", description: "帳戶、課程和一般問題" },
@@ -3896,7 +3940,10 @@ export const zhTW: Messages = {
       { title: "開始使用", description: "建立帳戶、搜尋課程和使用總覽。" },
       { title: "課程與學習", description: "報名、學習、繳交作業及參與討論。" },
       { title: "帳戶與設定", description: "管理個人資料、通知、隱私和密碼。" },
-      { title: "帳務與付款", description: "付款方式、帳單週期、退款和訂閱管理。" },
+      {
+        title: "帳務與付款",
+        description: "付款方式、帳單週期、退款和訂閱管理。",
+      },
     ],
   },
   homeLanding: {
@@ -4620,9 +4667,11 @@ export const zhTW: Messages = {
     saveError: "無法儲存問卷回覆，請稍後再試。",
     notAttachedError: "此課程目前尚未附加啟用的問卷。",
     enrollmentRequiredError: "需要有效修課資格才能提交此問卷。",
-    templateChangedError: "課程問卷範本已更新，已重新載入最新題目，請再次確認。",
+    templateChangedError:
+      "課程問卷範本已更新，已重新載入最新題目，請再次確認。",
     anonymityImmutableError: "首次提交後無法變更匿名設定。",
-    historicalLockedError: "系統已保留您先前的問卷回覆，無法以其他問卷範本覆寫。",
+    historicalLockedError:
+      "系統已保留您先前的問卷回覆，無法以其他問卷範本覆寫。",
     admin: {
       tabTitle: "課程問卷報告",
       tabSubtitle: "彙整此課程附加問卷的各題統計與個別回覆。",

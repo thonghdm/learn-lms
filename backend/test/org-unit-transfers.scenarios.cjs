@@ -331,10 +331,10 @@ async function verifyOrgUnitTransfers(app, db, secret, transfers) {
   equal(
     await unitOf(missedUser),
     a.id,
-    'Missed adjacent transfers return chronologically',
+    'Expired never-applied temporary transfers do not move user',
   );
-  equal(await transferStatus(missed1), 'COMPLETED');
-  equal(await transferStatus(missed2), 'COMPLETED');
+  equal(await transferStatus(missed1), 'CANCELLED');
+  equal(await transferStatus(missed2), 'CANCELLED');
 
   const tempUser = await makeUser('temporary');
   const temporary = await move(tempUser, b, {

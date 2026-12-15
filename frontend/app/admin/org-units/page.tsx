@@ -1,5 +1,6 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
+import { isAxiosError } from "axios";
 import { useSession } from "next-auth/react";
 import { Plus, Search, Upload } from "lucide-react";
 import { toast } from "sonner";
@@ -46,7 +47,11 @@ function reorderTreeNode(
 
 export default function OrgUnitsPage() {
   const { data: session } = useSession();
-  const accountId = session?.user?.id ?? null;
+  const accountId = session?.user?.id ?? "anon";
+  return <OrgUnitsWorkspace key={accountId} />;
+}
+
+function OrgUnitsWorkspace() {
   const { locale, t } = useLocale();
   const c = t.common.admin,
     d = t.orgUnits;
@@ -79,15 +84,6 @@ export default function OrgUnitsPage() {
     tree: OrgUnit[];
     base: OrgUnitsResponse | null;
   } | null>(null);
-  useEffect(() => {
-    setSearch("");
-    setEditing(null);
-    setDeleting(null);
-    setImporting(false);
-    setTransferring(null);
-    setOptimisticTree(null);
-    setPage(1);
-  }, [accountId]);
   const tree =
     optimisticTree?.base === resource.data
       ? optimisticTree.tree
@@ -180,6 +176,7 @@ export default function OrgUnitsPage() {
           onEdit={setEditing}
           onDelete={setDeleting}
           onReorder={(unit, delta) => void reorder(unit, delta)}
+          onRefresh={reload}
         />
       </EnterpriseState>
       {total ? (
@@ -233,7 +230,14 @@ export default function OrgUnitsPage() {
             toast.success(c.deleted);
             reload();
           } catch (error) {
-            toast.error(enterpriseError(error, t));
+            const code = isAxiosError(error)
+              ? error.response?.data?.code
+              : undefined;
+            toast.error(
+              code === "ORG_UNIT_IN_USE"
+                ? d.unitInUse
+                : enterpriseError(error, t),
+            );
             throw error;
           }
         }}

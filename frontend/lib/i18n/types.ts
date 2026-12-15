@@ -302,6 +302,25 @@ export interface OrgUnitsMessages {
   transferModeImmediateTemp: (date: string) => string;
   transferModeScheduledPermanent: (start: string) => string;
   transferModeScheduledTemp: (start: string, end: string) => string;
+  scheduledStatus: string;
+  cancelTransfer: string;
+  cancelTransferTitle: string;
+  cancelTransferDescription: (
+    employee: string,
+    from: string,
+    to: string,
+    start: string,
+  ) => string;
+  cancelTransferConfirm: string;
+  cancelTransferCancelled: string;
+  cancelTransferReason: string;
+  cancelTransferReasonPlaceholder: string;
+  transferNotCancellable: string;
+  transferAlreadyEffective: string;
+  utcDateLabel: (date: string) => string;
+  archiveBlocked: string;
+  invalidRetainedManager: string;
+  unitInUse: string;
   headquarters: string;
   title: string;
   description: string;

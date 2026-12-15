@@ -18,7 +18,10 @@ import { ImportDto } from '../import.dto';
 import { UsersQueryDto } from '../enterprise-users/user.dto';
 import { OrgUnitsService } from './org-units.service';
 import { OrgUnitTransferService } from './org-unit-transfer.service';
-import { CreateOrgUnitTransferDto } from './dto/create-org-unit-transfer.dto';
+import {
+  CancelOrgUnitTransferDto,
+  CreateOrgUnitTransferDto,
+} from './dto/create-org-unit-transfer.dto';
 import {
   CreateOrgUnitDto,
   ReorderOrgUnitDto,
@@ -42,6 +45,15 @@ export class OrgUnitsController {
     @Body() dto: CreateOrgUnitTransferDto,
   ) {
     return this.transfers.create(req.user.id, dto);
+  }
+  @Post('transfers/:id/cancel')
+  @RequirePermission('org_unit', 'update')
+  cancelTransfer(
+    @Req() req,
+    @Param('id') id: string,
+    @Body() dto: CancelOrgUnitTransferDto,
+  ) {
+    return this.transfers.cancel(req.user.id, id, dto.reason);
   }
   @Get()
   @RequirePermission('org_unit', 'view')

@@ -7,6 +7,7 @@ import {
   NotFoundException,
   OnModuleDestroy,
   OnModuleInit,
+  Optional,
 } from '@nestjs/common';
 import { OrgUnitTransfer } from '@prisma/client';
 import {
@@ -18,12 +19,38 @@ import {
   roleInclude,
 } from '../../rbac/rbac.service';
 import { activeAcademicMembership } from '../../team-center/team-scope.service';
+import { EnrollmentTargetsService } from '../assignments/enrollment-targets.service';
 import { CreateOrgUnitTransferDto } from './dto/create-org-unit-transfer.dto';
+import {
+  hasActiveOrgUnitAncestry,
+  moveUserOrgUnit,
+} from './org-unit-movement.helper';
 
 const DAY = 86_400_000;
 // Date-only API values and lifecycle boundaries use UTC calendar days.
 export const transferToday = (now = new Date()) =>
   new Date(`${now.toISOString().slice(0, 10)}T00:00:00.000Z`);
+
+export function parseUtcCalendarDate(value: string): Date {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value))
+    throw new BadRequestException({
+      code: 'TRANSFER_INVALID_DATES',
+      message: 'Date must be a valid YYYY-MM-DD calendar date.',
+    });
+  const [year, month, day] = value.split('-').map(Number);
+  const parsed = new Date(Date.UTC(year, month - 1, day));
+  if (
+    Number.isNaN(parsed.getTime()) ||
+    parsed.getUTCFullYear() !== year ||
+    parsed.getUTCMonth() !== month - 1 ||
+    parsed.getUTCDate() !== day
+  )
+    throw new BadRequestException({
+      code: 'TRANSFER_INVALID_DATES',
+      message: 'Date must be a valid calendar date.',
+    });
+  return parsed;
+}
 
 @Injectable()
 export class OrgUnitTransferService implements OnModuleInit, OnModuleDestroy {
@@ -31,7 +58,10 @@ export class OrgUnitTransferService implements OnModuleInit, OnModuleDestroy {
   private running = false;
   private readonly logger = new Logger(OrgUnitTransferService.name);
 
-  constructor(private readonly rbac: RbacService) {}
+  constructor(
+    private readonly rbac: RbacService,
+    @Optional() private readonly targets?: EnrollmentTargetsService,
+  ) {}
 
   onModuleInit() {
     if (process.env.ORG_UNIT_TRANSFER_WORKER_ENABLED === 'false') return;
@@ -56,10 +86,17 @@ export class OrgUnitTransferService implements OnModuleInit, OnModuleDestroy {
     }
   }
 
-  sync(today = transferToday()) {
-    return this.rbac.mutate((db) =>
+  async reconcileMovedUsers(userIds: Iterable<string>) {
+    if (!this.targets) return;
+    await this.targets.reconcileAutoEnrollForUsers(userIds);
+  }
+
+  async sync(today = transferToday()) {
+    const movedUserIds = await this.rbac.mutate((db) =>
       this.syncInTransaction(db, transferToday(today)),
     );
+    await this.reconcileMovedUsers(movedUserIds);
+    return movedUserIds;
   }
 
   private async audit(
@@ -115,24 +152,12 @@ export class OrgUnitTransferService implements OnModuleInit, OnModuleDestroy {
     }
   }
 
-  private async move(db: Db, userId: string, from: string | null, to: string) {
-    if (from) {
-      await db.orgUnit.updateMany({
-        where: { id: from, managerUserId: userId },
-        data: { managerUserId: null },
-      });
-    }
-    await db.user.update({ where: { id: userId }, data: { orgUnitId: to } });
-  }
-
   async create(actorId: string, dto: CreateOrgUnitTransferDto) {
     const today = transferToday();
     const startDate = dto.startDate
-      ? new Date(`${dto.startDate}T00:00:00.000Z`)
+      ? parseUtcCalendarDate(dto.startDate)
       : today;
-    const endDate = dto.endDate
-      ? new Date(`${dto.endDate}T00:00:00.000Z`)
-      : null;
+    const endDate = dto.endDate ? parseUtcCalendarDate(dto.endDate) : null;
     if (endDate && endDate < today)
       throw new BadRequestException({
         code: 'TRANSFER_END_DATE_PAST',
@@ -144,7 +169,7 @@ export class OrgUnitTransferService implements OnModuleInit, OnModuleDestroy {
         message: 'Transfer end date must be on or after its start date.',
       });
 
-    return this.rbac.mutate(async (db) => {
+    const { transfer, movedUserIds } = await this.rbac.mutate(async (db) => {
       const actor = await this.rbac.user(actorId, db);
       const actorMembership = await db.membership.findFirst({
         where: { userId: actorId, ...activeAcademicMembership },
@@ -171,7 +196,7 @@ export class OrgUnitTransferService implements OnModuleInit, OnModuleDestroy {
         });
       this.rbac.assertBelow(actor, highestLevel(user));
       this.rbac.assertCanControl(actor, user);
-      await this.syncInTransaction(db, today);
+      const movedUserIds = await this.syncInTransaction(db, today);
       // Synchronization may have returned this employee to their original unit.
       const current = await db.user.findUniqueOrThrow({
         where: { id: dto.userId },
@@ -219,14 +244,85 @@ export class OrgUnitTransferService implements OnModuleInit, OnModuleDestroy {
           createdById: actorId,
         },
       });
-      if (status === 'ACTIVE')
-        await this.move(db, dto.userId, current.orgUnitId, dto.toOrgUnitId);
+      if (status === 'ACTIVE') {
+        await moveUserOrgUnit(
+          db,
+          dto.userId,
+          current.orgUnitId,
+          dto.toOrgUnitId,
+        );
+        movedUserIds.add(dto.userId);
+      }
       await this.audit(db, transfer);
-      return transfer;
+      return { transfer, movedUserIds };
+    });
+    await this.reconcileMovedUsers(movedUserIds);
+    return transfer;
+  }
+
+  cancel(actorId: string, transferId: string, reason?: string) {
+    const today = transferToday();
+    return this.rbac.mutate(async (db) => {
+      const actor = await this.rbac.user(actorId, db);
+      const actorMembership = await db.membership.findFirst({
+        where: { userId: actorId, ...activeAcademicMembership },
+        select: { id: true },
+      });
+      if (!actor.active || !actorMembership)
+        throw new ForbiddenException('Active academic membership required');
+      if (
+        !hasPermission(actor, 'org_unit', 'update') ||
+        !hasPermission(actor, 'employee', 'update')
+      )
+        throw new ForbiddenException(
+          'Org unit and employee update permissions required',
+        );
+      const transfer = await db.orgUnitTransfer.findUnique({
+        where: { id: transferId },
+      });
+      if (!transfer) throw new NotFoundException('Transfer not found');
+      const target = await this.rbac.user(transfer.userId, db);
+      this.rbac.assertBelow(actor, highestLevel(target));
+      this.rbac.assertCanControl(actor, target);
+      if (transfer.status !== 'SCHEDULED')
+        throw new ConflictException({
+          code: 'TRANSFER_NOT_CANCELLABLE',
+          message: 'Only scheduled transfers can be cancelled.',
+        });
+      if (transfer.startDate <= today)
+        throw new ConflictException({
+          code: 'TRANSFER_ALREADY_EFFECTIVE',
+          message: 'Transfer effective date has already arrived.',
+        });
+      const updated = await db.orgUnitTransfer.update({
+        where: { id: transfer.id },
+        data: { status: 'CANCELLED' },
+      });
+      await db.auditLog.create({
+        data: {
+          actorId,
+          action: 'ORG_UNIT_TRANSFER_CANCEL',
+          resourceType: 'OrgUnitTransfer',
+          resourceId: updated.id,
+          source: 'HTTP',
+          metadataJson: {
+            userId: updated.userId,
+            fromOrgUnitId: updated.fromOrgUnitId,
+            toOrgUnitId: updated.toOrgUnitId,
+            startDate: updated.startDate.toISOString(),
+            endDate: updated.endDate?.toISOString() ?? null,
+            status: updated.status,
+            cancelledById: actorId,
+            reason: reason?.trim() || null,
+          },
+        },
+      });
+      return updated;
     });
   }
 
-  async syncInTransaction(db: Db, today: Date) {
+  async syncInTransaction(db: Db, today: Date): Promise<Set<string>> {
+    const movedUserIds = new Set<string>();
     const transfers = await db.orgUnitTransfer.findMany({
       where: {
         OR: [
@@ -250,7 +346,11 @@ export class OrgUnitTransferService implements OnModuleInit, OnModuleDestroy {
             at: transfer.startDate.getTime(),
             start: true,
           });
-        if (transfer.endDate && transfer.endDate < today)
+        if (
+          transfer.status === 'ACTIVE' &&
+          transfer.endDate &&
+          transfer.endDate < today
+        )
           result.push({
             transfer,
             at: transfer.endDate.getTime() + DAY,
@@ -273,7 +373,10 @@ export class OrgUnitTransferService implements OnModuleInit, OnModuleDestroy {
         where: { id: transfer.userId },
         include: {
           ...roleInclude,
-          memberships: { where: activeAcademicMembership, select: { id: true } },
+          memberships: {
+            where: activeAcademicMembership,
+            select: { id: true },
+          },
         },
       });
       if (event.start) {
@@ -282,7 +385,9 @@ export class OrgUnitTransferService implements OnModuleInit, OnModuleDestroy {
           where: { id: transfer.toOrgUnitId },
         });
         let reason: string | null = null;
-        if (!destination || !destination.active)
+        if (transfer.endDate && transfer.endDate < today)
+          reason = 'TRANSFER_WINDOW_EXPIRED';
+        else if (!destination || !destination.active)
           reason = 'INACTIVE_DESTINATION';
         else if (!user.active || !user.memberships.length)
           reason = 'INACTIVE_USER';
@@ -315,28 +420,34 @@ export class OrgUnitTransferService implements OnModuleInit, OnModuleDestroy {
           where: { id: transfer.id },
           data: { status: 'ACTIVE', fromOrgUnitId: user.orgUnitId },
         });
-        await this.move(db, user.id, user.orgUnitId, destination!.id);
+        await moveUserOrgUnit(db, user.id, user.orgUnitId, destination!.id);
+        movedUserIds.add(user.id);
         await this.audit(db, updated, true);
       } else {
         if (transfer.status !== 'ACTIVE') continue;
-        const origin = transfer.fromOrgUnitId
-          ? await db.orgUnit.findUnique({
-              where: { id: transfer.fromOrgUnitId },
-            })
-          : null;
+        const originValid = transfer.fromOrgUnitId
+          ? await hasActiveOrgUnitAncestry(db, transfer.fromOrgUnitId)
+          : false;
+        const userEligible = user.active && user.memberships.length > 0;
         let returnSkippedReason: string | undefined;
         if (
           transfer.fromOrgUnitId &&
-          origin?.active &&
-          user.active &&
+          originValid &&
+          userEligible &&
           user.orgUnitId === transfer.toOrgUnitId
         ) {
-          await this.move(db, user.id, user.orgUnitId, transfer.fromOrgUnitId);
+          await moveUserOrgUnit(
+            db,
+            user.id,
+            user.orgUnitId,
+            transfer.fromOrgUnitId,
+          );
+          movedUserIds.add(user.id);
         } else if (!transfer.fromOrgUnitId) {
           returnSkippedReason = 'NO_ORIGIN_UNIT';
-        } else if (!origin || !origin.active) {
+        } else if (!originValid) {
           returnSkippedReason = 'ORIGIN_UNAVAILABLE';
-        } else if (!user.active) {
+        } else if (!userEligible) {
           returnSkippedReason = 'INACTIVE_USER';
         } else if (user.orgUnitId !== transfer.toOrgUnitId) {
           returnSkippedReason = 'MANUAL_MOVE';
@@ -353,5 +464,6 @@ export class OrgUnitTransferService implements OnModuleInit, OnModuleDestroy {
         );
       }
     }
+    return movedUserIds;
   }
 }

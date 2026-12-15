@@ -1177,7 +1177,8 @@ export const vi: Messages = {
         grantCount: "Số lượt cấp thêm (1–500)",
         grantReason: "Lý do cấp thêm lượt",
         grantButton: "Cấp thêm lượt",
-        conflict: "Bài nộp đã thay đổi. Thao tác chưa được lưu. Vui lòng kiểm tra lại sau khi tải lại dữ liệu.",
+        conflict:
+          "Bài nộp đã thay đổi. Thao tác chưa được lưu. Vui lòng kiểm tra lại sau khi tải lại dữ liệu.",
         grantSuccess: "Đã cấp thêm lượt nộp bài",
         previousDecision: "Nhận xét đã duyệt",
       },
@@ -1757,7 +1758,7 @@ export const vi: Messages = {
     transferNotePlaceholder:
       "Nhập lý do điều phối hoặc lưu ý bàn giao (nếu có)...",
     transferDateHint:
-      "Để trống ngày bắt đầu để áp dụng ngay hôm nay. Để trống ngày kết thúc nếu muốn chuyển hẳn.",
+      "Các mốc ngày áp dụng theo ngày lịch UTC (00:00 UTC = 07:00 giờ Việt Nam; ngày bắt đầu và ngày kết thúc đều tính trọn ngày, hoàn trả sau ngày kết thúc). Để trống ngày bắt đầu để áp dụng ngay hôm nay; để trống ngày kết thúc nếu chuyển hẳn.",
     transferModeImmediatePermanent: "Áp dụng ngay · Chuyển hẳn",
     transferModeImmediateTemp: (date: string) =>
       `Áp dụng ngay · Tạm thời đến ${date}`,
@@ -1765,6 +1766,31 @@ export const vi: Messages = {
       `Lên lịch từ ${start} · Chuyển hẳn`,
     transferModeScheduledTemp: (start: string, end: string) =>
       `Lên lịch ${start} → ${end}`,
+    scheduledStatus: "Đã lên lịch",
+    cancelTransfer: "Hủy lịch chuyển",
+    cancelTransferTitle: "Hủy lịch chuyển nhân sự?",
+    cancelTransferDescription: (
+      employee: string,
+      from: string,
+      to: string,
+      start: string,
+    ) =>
+      `Hủy lịch chuyển của ${employee} từ ${from} sang ${to} (hiệu lực ${start} UTC). Nhân sự vẫn giữ nguyên đơn vị hiện tại.`,
+    cancelTransferConfirm: "Xác nhận hủy lịch",
+    cancelTransferCancelled: "Đã hủy lịch chuyển nhân sự.",
+    cancelTransferReason: "Lý do hủy (không bắt buộc)",
+    cancelTransferReasonPlaceholder: "Nhập lý do hủy lịch chuyển...",
+    transferNotCancellable:
+      "Chỉ có thể hủy các lịch chuyển đang ở trạng thái Đã lên lịch.",
+    transferAlreadyEffective:
+      "Lịch chuyển đã đến ngày hiệu lực UTC nên không thể hủy.",
+    utcDateLabel: (date: string) => `${date} (UTC)`,
+    archiveBlocked:
+      "Không thể lưu trữ đơn vị đang có đơn vị con hoạt động, nhân sự đang hoạt động hoặc lịch chuyển chờ xử lý.",
+    invalidRetainedManager:
+      "Người phụ trách cũ không còn hợp lệ. Vui lòng xóa hoặc thay đổi người phụ trách trước khi kích hoạt lại.",
+    unitInUse:
+      "Không thể xóa đơn vị đang được tham chiếu bởi đơn vị con, nhân sự, lịch chuyển, giao bài hoặc thông báo.",
     headquarters: "Trụ sở chính",
     title: "Quản lý tổ chức",
     description: "Sắp xếp đơn vị, người phụ trách và cơ cấu nhân sự.",
@@ -3149,7 +3175,8 @@ export const vi: Messages = {
         visibilityLabel: "Phạm vi truy cập",
         statusLabel: "Trạng thái",
         publishBlockedHint: "Cần tổng điểm câu hỏi ≥ điểm đạt để xuất bản.",
-        emptyPublishBlockedHint: "Cần thêm ít nhất 1 câu hỏi để xuất bản bài kiểm tra.",
+        emptyPublishBlockedHint:
+          "Cần thêm ít nhất 1 câu hỏi để xuất bản bài kiểm tra.",
         publishedEditWarning:
           "Bài kiểm tra đang ở trạng thái Đã xuất bản. Thay đổi nội dung hoặc cấu hình chấm điểm có thể ảnh hưởng đến học viên đang làm bài hoặc phần xem lại lịch sử.",
         protectedEditNotice:
@@ -3940,7 +3967,8 @@ export const vi: Messages = {
       earnedCount: (count: number) => `${count} chứng chỉ`,
       emptyEarned: "Chưa có chứng chỉ nào.",
       browseCourses: "Khám phá khóa học",
-      metadataRequiredError: "Vui lòng nhập đầy đủ tên chứng chỉ và tổ chức cấp.",
+      metadataRequiredError:
+        "Vui lòng nhập đầy đủ tên chứng chỉ và tổ chức cấp.",
       fileRequiredError: "Vui lòng chọn tệp chứng chỉ (PDF, JPG hoặc PNG).",
       fileEmptyError: "Tệp đã chọn không có dữ liệu.",
       invalidFileTypeError: "Chỉ hỗ trợ định dạng PDF, JPG hoặc PNG.",
@@ -3991,8 +4019,10 @@ export const vi: Messages = {
         `Hoàn thành "${courseTitle}" để mở khóa`,
       approvalRequiredBadge: "Cần duyệt",
       assignedOnlyBadge: "Chỉ phân công",
-      partialEnrollment: (active: number, total: number) => `Đã ghi danh ${active}/${total} khóa`,
-      noVisibleCourses: "Hiện chưa có khóa học nào khả dụng trong lộ trình này.",
+      partialEnrollment: (active: number, total: number) =>
+        `Đã ghi danh ${active}/${total} khóa`,
+      noVisibleCourses:
+        "Hiện chưa có khóa học nào khả dụng trong lộ trình này.",
       pendingApprovalBadge: "Chờ duyệt",
       rejectedBadge: "Bị từ chối",
       requestEnroll: "Gửi yêu cầu đăng ký",
@@ -4048,7 +4078,8 @@ export const vi: Messages = {
       pinnedGroup: "Đã ghim",
       shortSearch: "Tìm thông báo",
       shortMarkAll: "Đọc tất cả",
-      markAllScope: "Đánh dấu đã đọc mọi thông báo, kể cả ngoài kết quả tìm kiếm?",
+      markAllScope:
+        "Đánh dấu đã đọc mọi thông báo, kể cả ngoài kết quả tìm kiếm?",
       title: "Thông báo",
       description:
         "Cập nhật về khóa học được giao, hạn hoàn thành và bài tập của bạn.",
@@ -4146,7 +4177,8 @@ export const vi: Messages = {
     unavailable: "Chưa thể liên hệ qua email",
     missing: "Quản trị viên chưa thiết lập địa chỉ email hỗ trợ.",
     draft: "Kiểm tra ứng dụng email",
-    draftHint: "Hãy gửi bản nháp trong ứng dụng email. Nếu ứng dụng không mở, hãy viết trực tiếp đến",
+    draftHint:
+      "Hãy gửi bản nháp trong ứng dụng email. Nếu ứng dụng không mở, hãy viết trực tiếp đến",
     invalidName: "Nhập tên của bạn.",
     missingEmail: "Nhập email để chúng tôi có thể phản hồi.",
     invalidEmail: "Nhập email theo dạng name@example.com.",
@@ -4155,25 +4187,72 @@ export const vi: Messages = {
     subjectHint: "Bạn cần hỗ trợ gì?",
     messageHint: "Mô tả chi tiết câu hỏi hoặc sự cố…",
     faqs: [
-      { question: "Đăng ký khóa học bằng cách nào?", answer: "Đăng nhập, chọn khóa trong danh mục và xem điều kiện đăng ký. Một số khóa cần phê duyệt hoặc phân công." },
-      { question: "Có thể truy cập nội dung khi không có mạng không?", answer: "Bạn cần kết nối Internet để truy cập nội dung trên nền tảng." },
-      { question: "Xem tiến độ ở đâu?", answer: "Xem tiến độ ở Tổng quan hoặc Khóa học của tôi." },
-      { question: "Khi nào tôi nhận chứng chỉ?", answer: "Với khóa có cấp chứng chỉ, hãy hoàn thành các bài học, được duyệt các bài tập bắt buộc và đạt các bài kiểm tra bắt buộc." },
-      { question: "Liên hệ giảng viên bằng cách nào?", answer: "Gửi tên khóa học và câu hỏi cho bộ phận hỗ trợ để được hướng dẫn." },
-      { question: "Tôi có thể dùng phương thức thanh toán nào?", answer: "Liên hệ bộ phận thanh toán để xác nhận các phương thức áp dụng cho khóa học của bạn." },
+      {
+        question: "Đăng ký khóa học bằng cách nào?",
+        answer:
+          "Đăng nhập, chọn khóa trong danh mục và xem điều kiện đăng ký. Một số khóa cần phê duyệt hoặc phân công.",
+      },
+      {
+        question: "Có thể truy cập nội dung khi không có mạng không?",
+        answer: "Bạn cần kết nối Internet để truy cập nội dung trên nền tảng.",
+      },
+      {
+        question: "Xem tiến độ ở đâu?",
+        answer: "Xem tiến độ ở Tổng quan hoặc Khóa học của tôi.",
+      },
+      {
+        question: "Khi nào tôi nhận chứng chỉ?",
+        answer:
+          "Với khóa có cấp chứng chỉ, hãy hoàn thành các bài học, được duyệt các bài tập bắt buộc và đạt các bài kiểm tra bắt buộc.",
+      },
+      {
+        question: "Liên hệ giảng viên bằng cách nào?",
+        answer:
+          "Gửi tên khóa học và câu hỏi cho bộ phận hỗ trợ để được hướng dẫn.",
+      },
+      {
+        question: "Tôi có thể dùng phương thức thanh toán nào?",
+        answer:
+          "Liên hệ bộ phận thanh toán để xác nhận các phương thức áp dụng cho khóa học của bạn.",
+      },
     ],
     departments: [
-      { name: "Hỗ trợ chung", description: "Tài khoản, khóa học và các câu hỏi chung" },
-      { name: "Hỗ trợ kỹ thuật", description: "Lỗi hệ thống và vấn đề kỹ thuật" },
-      { name: "Thanh toán", description: "Thanh toán, hoàn tiền và gói đăng ký" },
-      { name: "Nội dung khóa học", description: "Tài liệu và chương trình học" },
+      {
+        name: "Hỗ trợ chung",
+        description: "Tài khoản, khóa học và các câu hỏi chung",
+      },
+      {
+        name: "Hỗ trợ kỹ thuật",
+        description: "Lỗi hệ thống và vấn đề kỹ thuật",
+      },
+      {
+        name: "Thanh toán",
+        description: "Thanh toán, hoàn tiền và gói đăng ký",
+      },
+      {
+        name: "Nội dung khóa học",
+        description: "Tài liệu và chương trình học",
+      },
       { name: "Hợp tác", description: "Cơ hội hợp tác kinh doanh" },
     ],
     topicsList: [
-      { title: "Bắt đầu", description: "Tạo tài khoản, tìm khóa học và sử dụng trang Tổng quan." },
-      { title: "Khóa học và học tập", description: "Đăng ký, học bài, nộp bài tập và tham gia thảo luận." },
-      { title: "Tài khoản và cài đặt", description: "Chỉnh sửa hồ sơ, thông báo, quyền riêng tư và mật khẩu." },
-      { title: "Thanh toán", description: "Phương thức thanh toán, chu kỳ, hoàn tiền và quản lý đăng ký." },
+      {
+        title: "Bắt đầu",
+        description: "Tạo tài khoản, tìm khóa học và sử dụng trang Tổng quan.",
+      },
+      {
+        title: "Khóa học và học tập",
+        description: "Đăng ký, học bài, nộp bài tập và tham gia thảo luận.",
+      },
+      {
+        title: "Tài khoản và cài đặt",
+        description: "Chỉnh sửa hồ sơ, thông báo, quyền riêng tư và mật khẩu.",
+      },
+      {
+        title: "Thanh toán",
+        description:
+          "Phương thức thanh toán, chu kỳ, hoàn tiền và quản lý đăng ký.",
+      },
     ],
   },
   homeLanding: {
@@ -4260,8 +4339,10 @@ export const vi: Messages = {
       "Tên đăng nhập hoặc mật khẩu chưa đúng. Vui lòng kiểm tra lại.",
     connectionFailed: "Không thể kết nối máy chủ. Vui lòng thử lại.",
     rateLimited: "Bạn đã thử quá nhiều lần. Vui lòng đợi một lát rồi thử lại.",
-    serverError: "Dịch vụ xác thực đang tạm thời gián đoạn. Vui lòng thử lại sau.",
-    timeoutError: "Yêu cầu đăng nhập quá thời gian chờ. Vui lòng kiểm tra kết nối và thử lại.",
+    serverError:
+      "Dịch vụ xác thực đang tạm thời gián đoạn. Vui lòng thử lại sau.",
+    timeoutError:
+      "Yêu cầu đăng nhập quá thời gian chờ. Vui lòng kiểm tra kết nối và thử lại.",
     usernameTooLong: "Tên đăng nhập không được vượt quá 80 ký tự.",
     passwordTooLong: "Mật khẩu không được vượt quá 72 byte UTF-8.",
     emailTooLong: "Email không được vượt quá 254 ký tự.",
