@@ -47,19 +47,19 @@ Cài đặt trang và thông báo dùng skeleton biểu mẫu. Bộ chọn ảnh
 
 ## Checklist QA
 
-- [ ] Làm chậm tải cấu hình và tải logo, sau đó kiểm tra bố cục khi các trường xuất hiện.
-
-- [ ] **Happy path** — Đổi banner và áp dụng.
-- [ ] **Validation** — URL/kích thước/copy rỗng sai quá dài.
-- [ ] **Mất mạng hoặc timeout** — Timeout khi lưu hoặc đọc public.
-- [ ] **Phân quyền** — Người không có quyền không PATCH.
-- [ ] **Thao tác lặp** — Reset/lưu đồng thời.
-- [ ] **Dữ liệu cũ hoặc rỗng** — Settings cũ/default.
-- [ ] **Ca đặc thù** — Kiểm tab mở trước khi thay đổi, watermark, bản dịch và mobile.
+- [x] Làm chậm tải cấu hình và tải logo, sau đó kiểm tra bố cục khi các trường xuất hiện (Playwright `fl19-site-settings.spec.ts`).
+- [x] **Happy path** — Đổi cấu hình hiển thị/banner và áp dụng (`verify-live-site-settings.cjs`, `fl19-site-settings.e2e-spec.ts`, `fl19-site-settings.spec.ts`).
+- [x] **Validation** — URL/kích thước/copy rỗng sai quá dài (`verify-live-site-settings.cjs`, `fl19-site-settings.test.cjs`).
+- [x] **Mất mạng hoặc timeout** — Timeout khi lưu hoặc đọc public (`fl19-site-settings.spec.ts` kiểm `ambiguousOutcome` và giữ nguyên cấu hình hợp lệ).
+- [x] **Phân quyền** — Người không có quyền hoặc thiếu membership `'default-academic'` không `PATCH`/reset (`fl19-site-settings.e2e-spec.ts`, `verify-live-site-settings.cjs`, `fl19-site-settings.spec.ts`).
+- [x] **Thao tác lặp** — Reset/lưu đồng thời & cập nhật chứng chỉ đồng thời (`fl19-site-settings.e2e-spec.ts` `Promise.all` -> `409 SITE_SETTINGS_CONFLICT` và bảo toàn `autoIssueCertificates`).
+- [x] **Dữ liệu cũ hoặc rỗng** — Settings cũ/default & fallback ảnh watermark/bìa lỗi (`fl19-site-settings.e2e-spec.ts`, `fl19-site-settings.spec.ts`).
+- [x] **Ca đặc thù** — Kiểm tab mở trước khi thay đổi (`BroadcastChannel` + `storage` fallback), watermark, bản dịch `vi`/`zh-TW`/`en`, mobile `390×844`, và tạo/sửa bài legacy B-027 (`fl19-site-settings.spec.ts`, `fl19-site-settings.e2e-spec.ts`).
 
 ### Ca hồi quy đã chạy trên worktree
 
-- [x] **PASS** · B-018/B-019 · Playwright đổi locale (`vi`, `zh-TW`, `en`), cập nhật `html[lang]`, giữ tiêu đề khóa kèm hậu tố thương hiệu (`frontend/tests/fl19-site-settings.spec.ts`).
-- [x] **PASS** · Backend unit tests (`backend/test/fl19-site-settings.test.cjs` — 9/9; `backend/test/fl18-media-audit.test.cjs` — 8/8) & build/`tsc --noEmit`.
-- [x] **PASS** · Frontend Playwright (`frontend/tests/fl19-site-settings.spec.ts` — 7/7 trên desktop & mobile, gồm `storage` fallback khi thiếu `BroadcastChannel`, giữ tab đã chọn khi refresh nền, và ẩn watermark `IMAGE`-only lỗi), `verify-site-settings.mjs` (30/30), `bff.test.ts` (11/11), ESLint trên các tệp FL-19 (0 lỗi), `tsc --noEmit` & `next build`.
-- [ ] **BLOCKED / Chưa kiểm chứng** · E2E PostgreSQL trực tiếp (`admin-phase5.scenarios.cjs`, `live-site-settings.scenarios.cjs` — Docker Desktop / PostgreSQL ngoài cổng 5432 chưa khả dụng trong môi trường hiện tại). Xem [Báo cáo kiểm toán FL-19](../FL-19-AUDIT-AND-IMPLEMENTATION-PLAN.md).
+- [x] **PASS (PostgreSQL 16 E2E)** · `backend/test/fl19-site-settings.e2e-spec.ts` (4/4 trên PostgreSQL cổng `5439`, schema tạm): kiểm membership `'default-academic'`, RBAC `capabilities`, projection public 16 trường, `expectedUpdatedAt` thiếu/sai/cũ, đua `Promise.all` PATCH/reset/certificate, bảo toàn `autoIssueCertificates` (`D19-02`), rollback tệp tạm khi lỗi `400`, chốt tệp tạm cả 4 trường ảnh, bảo vệ xóa `409`, `MediaService.forViewer`, và V19-03 B-027 `POST /admin/lessons` + `PATCH /admin/lessons/:id` với UUID `courseId` & `content`.
+- [x] **PASS (PostgreSQL 16 E2E)** · `node backend/scripts/verify-live-site-settings.cjs` (133/133 checks trên PostgreSQL cổng `5439`, schema tạm). (`verify-phase5.cjs` đạt toàn bộ phần cài đặt/media/mẫu/duyệt chứng chỉ, dừng ở bước thông báo FL-13 cuối tệp do `ConfigService` giữ `EMAIL_ENABLED=false` từ lúc khởi động).
+- [x] **PASS (Unit & Helper)** · `backend/test/fl19-site-settings.test.cjs` (9/9), `backend/test/fl18-media-audit.test.cjs` (8/8), `frontend/scripts/verify-site-settings.mjs` (30/30), `frontend/lib/bff.test.ts` (11/11), `tsc --noEmit` (BE & FE), build BE & FE.
+- [x] **PASS (Playwright, mocked BFF/session)** · `frontend/tests/fl19-site-settings.spec.ts` (8/8 trên desktop & mobile: B-018/B-019, `storage` fallback khi thiếu `BroadcastChannel`, giữ tab đã chọn khi refresh nền, ẩn watermark `IMAGE`-only lỗi, và V19-03 B-027 tạo/sửa bài legacy với UUID `courseId` & `content`).
+- [x] **PASS (ESLint có phạm vi)** · `npx eslint` trên cả 13 tệp frontend FL-19 (0 lỗi, 0 cảnh báo). Toàn repo `pnpm --filter lets-learn-web-frontend lint` chỉ còn 2 lỗi `react-hooks/refs` và 4 cảnh báo `react-hooks/set-state-in-effect` có sẵn từ baseline `0f243fd` ở các tệp không thuộc FL-19 (`CreateLessonModal.tsx`, `EditLessonModal.tsx`, `admin/courses/[id]/page.tsx`, `theme-toggle.tsx`).

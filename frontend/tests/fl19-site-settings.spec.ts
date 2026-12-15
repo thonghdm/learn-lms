@@ -567,3 +567,114 @@ test("FL-19 broken IMAGE-only watermark hides cleanly without crashing lesson pl
   await expect(page.getByText("Protected lesson content")).toBeVisible();
   await expect(page.locator('img[src="/images/broken-only.png"]')).toHaveCount(0);
 });
+
+test("V19-03 B-027 legacy lesson create and edit preserve UUID courseId, content field, and localization", async ({
+  page,
+}) => {
+  await mockCommonSession(page, "admin", "admin-b027");
+  await page.addInitScript(() =>
+    localStorage.setItem("lets-learn-admin-locale", "en"),
+  );
+  await page.route("**/api/bff/site-settings/public", (route) =>
+    route.fulfill({ json: BASE_PUBLIC_SETTINGS }),
+  );
+
+  const courseUuid = "11111111-2222-4333-8444-555555555555";
+  const lessonUuid = "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee";
+  const lessonsState: Array<{
+    id: string;
+    title: string;
+    content: string | null;
+    courseId: string;
+    videoUrl: string | null;
+    course: { id: string; title: string };
+    createdAt: string;
+  }> = [];
+  let createdPayload: Record<string, unknown> | null = null;
+  let updatedPayload: Record<string, unknown> | null = null;
+
+  await page.route("**/api/bff/admin/courses", (route) =>
+    route.fulfill({
+      json: [{ id: courseUuid, title: "UUID Safety Course" }],
+    }),
+  );
+  await page.route("**/api/bff/admin/lessons", async (route) => {
+    const method = route.request().method();
+    if (method === "GET") {
+      await route.fulfill({ json: lessonsState });
+      return;
+    }
+    if (method === "POST") {
+      createdPayload = route.request().postDataJSON() as Record<string, unknown>;
+      const created = {
+        id: lessonUuid,
+        title: String(createdPayload.title),
+        content: String(createdPayload.description),
+        courseId: String(createdPayload.courseId),
+        videoUrl: (createdPayload.videoUrl as string | undefined) ?? null,
+        course: { id: courseUuid, title: "UUID Safety Course" },
+        createdAt: "2026-12-15T10:00:00.000Z",
+      };
+      lessonsState.push(created);
+      await route.fulfill({ status: 201, json: created });
+      return;
+    }
+    await route.fallback();
+  });
+  await page.route(`**/api/bff/admin/lessons/${lessonUuid}`, async (route) => {
+    if (route.request().method() === "PATCH") {
+      updatedPayload = route.request().postDataJSON() as Record<string, unknown>;
+      lessonsState[0] = {
+        ...lessonsState[0],
+        title: String(updatedPayload.title),
+        content: String(updatedPayload.content),
+        videoUrl: (updatedPayload.videoUrl as string | null) ?? null,
+      };
+      await route.fulfill({ status: 200, json: lessonsState[0] });
+      return;
+    }
+    await route.fallback();
+  });
+
+  await page.goto(`${origin}/admin/lessons`);
+  await page.getByRole("button", { name: "Add lesson" }).first().click();
+
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.getByText("Add lesson").first()).toBeVisible();
+  await dialog.getByLabel("Title").fill("UUID Lesson 1");
+  await dialog.getByLabel("Description").fill("Initial UUID content");
+  await dialog.getByRole("combobox").click();
+  await page.getByRole("option", { name: "UUID Safety Course" }).click();
+  await dialog.getByRole("button", { name: "Add lesson" }).click();
+
+  await expect.poll(() => createdPayload).not.toBeNull();
+  expect(createdPayload).toMatchObject({
+    title: "UUID Lesson 1",
+    description: "Initial UUID content",
+    courseId: courseUuid,
+  });
+  expect(
+    typeof (createdPayload as { courseId?: unknown } | null)?.courseId,
+  ).toBe("string");
+
+  await expect(page.getByText("UUID Lesson 1")).toBeVisible();
+  await page.getByRole("button", { name: "Edit UUID Lesson 1" }).click();
+
+  const editDialog = page.getByRole("dialog");
+  await expect(editDialog.getByText("Edit lesson")).toBeVisible();
+  await expect(editDialog.getByLabel("Description")).toHaveValue(
+    "Initial UUID content",
+  );
+  await editDialog.getByLabel("Title").fill("UUID Lesson 1 Edited");
+  await editDialog.getByLabel("Description").fill("Updated content field");
+  await editDialog.getByRole("button", { name: "Save" }).click();
+
+  await expect.poll(() => updatedPayload).not.toBeNull();
+  expect(updatedPayload).toEqual({
+    title: "UUID Lesson 1 Edited",
+    content: "Updated content field",
+    videoUrl: null,
+  });
+  await expect(page.getByText("UUID Lesson 1 Edited")).toBeVisible();
+  await expect(page.getByText("Updated content field")).toBeVisible();
+});

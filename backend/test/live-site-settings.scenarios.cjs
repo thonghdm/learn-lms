@@ -2,9 +2,17 @@ const assert = require('node:assert/strict');
 const bcrypt = require('bcrypt');
 const { JwtService } = require('@nestjs/jwt');
 const { signSessionToken } = require('./test-auth-token.cjs');
+const {
+  INTERNAL_API_KEY_HEADER,
+  resolveInternalApiKey,
+} = require('../dist/auth/internal-api-key.guard');
 async function verifyLiveSiteSettings(app, db, secret) {
   const base = await app.getUrl(),
-    jwt = new JwtService({ secret });
+    jwt = new JwtService({ secret }),
+    internalKey = resolveInternalApiKey(),
+    internalHeaders = internalKey
+      ? { [INTERNAL_API_KEY_HEADER]: internalKey }
+      : {};
   let checks = 0;
   const equal = (actual, expected) => {
     assert.deepEqual(actual, expected);
@@ -55,6 +63,7 @@ async function verifyLiveSiteSettings(app, db, secret) {
     const response = await fetch(base + path, {
       method,
       headers: {
+        ...internalHeaders,
         ...(bearer ? { Authorization: `Bearer ${bearer}` } : {}),
         ...(body === undefined ? {} : { 'Content-Type': 'application/json' }),
       },

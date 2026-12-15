@@ -194,7 +194,7 @@ Kiểm bằng suite org-unit-transfers.
 
 Form gửi UUID string, không còn trường duration/order không được ghi. Admin append sau order lớn nhất. Form sửa đọc content và ghi content. `frontend/components/admin/CreateLessonModal.tsx:72`, `frontend/components/admin/EditLessonModal.tsx:82`, `backend/src/admin/admin.service.ts:493`, `backend/test/admin-courses.e2e-spec.ts:181`.
 
-Ca API tạo/sửa bài bằng UUID đã chạy trước đó; ở đợt kiểm toán FL-19 mới đối chiếu tĩnh mã nguồn (`CreateLessonModal.tsx`, `EditLessonModal.tsx` dùng `string` UUID và `content`) + `tsc --noEmit`, chưa chạy lại E2E ghi bài qua trình duyệt.
+Ca API tạo/sửa bài bằng UUID đã chạy và được tái xác nhận tại đợt đóng FL-19: PostgreSQL E2E (`backend/test/fl19-site-settings.e2e-spec.ts` — `POST /admin/lessons`, `PATCH /admin/lessons/:id`, `GET /admin/lessons` trên PostgreSQL 16 cổng `5439`) và Playwright UI smoke test (`frontend/tests/fl19-site-settings.spec.ts` — `CreateLessonModal.tsx` gửi `courseId` UUID string, `EditLessonModal.tsx` nạp/gửi `content` cùng i18n `t.legacyLessons`). Ghi nhận thêm từ baseline lint: `CreateLessonModal.tsx:118` và `EditLessonModal.tsx:125` có lỗi `react-hooks/refs` tồn tại sẵn từ baseline `0f243fd` để bảo trì riêng.
 
 ### B-028
 

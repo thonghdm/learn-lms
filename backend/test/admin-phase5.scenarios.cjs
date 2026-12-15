@@ -1,8 +1,17 @@
 const assert = require('node:assert/strict');
+const { randomUUID } = require('node:crypto');
 module.exports = async function scenarios(app, db) {
   const { JwtService } = require('@nestjs/jwt');
   const { jwtConstants } = require('../dist/auth/constants');
   const { signSessionToken } = require('./test-auth-token.cjs');
+  const {
+    INTERNAL_API_KEY_HEADER,
+    resolveInternalApiKey,
+  } = require('../dist/auth/internal-api-key.guard');
+  const internalKey = resolveInternalApiKey();
+  const internalHeaders = internalKey
+    ? { [INTERNAL_API_KEY_HEADER]: internalKey }
+    : {};
   const jwt = new JwtService({ secret: jwtConstants.secret });
   const sysRole =
     (await db.role.findFirst({ where: { isSystemAdmin: true } })) ??
@@ -45,6 +54,7 @@ module.exports = async function scenarios(app, db) {
     const res = await fetch((await app.getUrl()) + path, {
       method,
       headers: {
+        ...internalHeaders,
         ...(bearer ? { Authorization: 'Bearer ' + bearer } : {}),
         ...(body === undefined ? {} : { 'Content-Type': 'application/json' }),
       },
@@ -89,7 +99,7 @@ module.exports = async function scenarios(app, db) {
   const asset = await db.mediaAsset.create({
     data: {
       originalName: 'logo.png',
-      storageKey: 'unused.png',
+      storageKey: `${randomUUID()}.png`,
       mimeType: 'image/png',
       sizeBytes: 1,
     },
@@ -191,11 +201,46 @@ module.exports = async function scenarios(app, db) {
     await call('PATCH', route + '/' + defaultId + '/set-default', 409, {});
     await call('DELETE', route + '/' + defaultId, 200);
   }
+  const certCourse = await db.course.create({
+    data: {
+      organizationId: 'default-academic',
+      authorId: admin.id,
+      title: 'Training',
+      price: 0,
+      status: 'PUBLISHED',
+      isPublic: true,
+      certificationEnabled: true,
+      lessons: {
+        create: {
+          title: 'Lesson 1',
+          order: 1,
+          content: 'Content',
+        },
+      },
+    },
+    include: { lessons: true },
+  });
+  await db.enrollment.create({
+    data: {
+      userId: learner.id,
+      courseId: certCourse.id,
+      status: 'ACTIVE',
+    },
+  });
+  await db.videoProgress.create({
+    data: {
+      userId: learner.id,
+      lessonId: certCourse.lessons[0].id,
+      courseId: certCourse.id,
+      completed: true,
+      watchTime: 60,
+    },
+  });
   const cert = await db.certificate.create({
     data: {
       organizationId: 'default-academic',
       userId: learner.id,
-      courseId: 'test',
+      courseId: certCourse.id,
       courseTitle: 'Training',
       approvalStatus: 'PENDING',
     },
