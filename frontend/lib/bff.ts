@@ -115,3 +115,85 @@ export function isSameOriginMutation(
   }
   return fetchSite === "same-origin";
 }
+
+const REDIRECT_STATUS_CODES = new Set([301, 302, 303, 307, 308]);
+
+const MEDIA_REDIRECT_PATTERNS = [
+  /^\/media\/assets\/[^/]+$/,
+  /^\/admin\/courses\/[^/]+\/homework\/assignments\/[^/]+\/attachments\/[^/]+\/file$/,
+  /^\/admin\/courses\/[^/]+\/homework\/submissions\/[^/]+\/file$/,
+  /^\/courses\/[^/]+\/homework\/(?:attempts|submissions|attachments)\/[^/]+\/file$/,
+];
+
+export function isRedirectStatus(status: number): boolean {
+  return REDIRECT_STATUS_CODES.has(status);
+}
+
+export function isMediaRedirectPath(validatedPath: string): boolean {
+  return MEDIA_REDIRECT_PATTERNS.some((pattern) => pattern.test(validatedPath));
+}
+
+export function getAllowedMediaStorageRedirect(
+  env: NodeJS.ProcessEnv = process.env,
+): { origin: string; bucketPrefix: string | null } | null {
+  const endpoint = env.B2_ENDPOINT?.trim();
+  if (!endpoint) {
+    return null;
+  }
+  let parsed: URL;
+  try {
+    parsed = new URL(endpoint);
+  } catch {
+    return null;
+  }
+  if (parsed.protocol !== "https:" || parsed.username || parsed.password) {
+    return null;
+  }
+  const bucketName = env.B2_BUCKET_NAME?.trim();
+  const bucketPrefix = bucketName ? `/${bucketName}/` : null;
+  return { origin: parsed.origin, bucketPrefix };
+}
+
+export function validateBffRedirectLocation(
+  location: string | null,
+  validatedPath: string,
+  expectedOrigin: string,
+  env: NodeJS.ProcessEnv = process.env,
+): string | null {
+  if (!location || !location.trim() || /[\r\n\0]/.test(location)) {
+    return null;
+  }
+  if (
+    location.startsWith("/") &&
+    !location.startsWith("//") &&
+    !location.startsWith("/\\")
+  ) {
+    return location;
+  }
+  let parsed: URL;
+  try {
+    parsed = new URL(location);
+  } catch {
+    return null;
+  }
+  if (parsed.username || parsed.password) {
+    return null;
+  }
+  if (
+    (parsed.protocol === "https:" || parsed.protocol === "http:") &&
+    parsed.origin === expectedOrigin
+  ) {
+    return location;
+  }
+  if (!isMediaRedirectPath(validatedPath) || parsed.protocol !== "https:") {
+    return null;
+  }
+  const allowed = getAllowedMediaStorageRedirect(env);
+  if (!allowed || parsed.origin !== allowed.origin) {
+    return null;
+  }
+  if (allowed.bucketPrefix && !parsed.pathname.startsWith(allowed.bucketPrefix)) {
+    return null;
+  }
+  return location;
+}

@@ -5,8 +5,10 @@ import {
   getBackendInternalUrl,
   getInternalApiKey,
   INTERNAL_API_KEY_HEADER,
+  isRedirectStatus,
   isSameOriginMutation,
   validateBffPath,
+  validateBffRedirectLocation,
 } from "@/lib/bff";
 
 export const dynamic = "force-dynamic";
@@ -78,7 +80,8 @@ async function proxyToBackend(
     return Response.json({ message: "Not found" }, { status: 404 });
   }
 
-  if (!isSameOriginMutation(request, resolveExpectedOrigin(request))) {
+  const expectedOrigin = resolveExpectedOrigin(request);
+  if (!isSameOriginMutation(request, expectedOrigin)) {
     return Response.json({ message: "Forbidden" }, { status: 403 });
   }
 
@@ -137,16 +140,39 @@ async function proxyToBackend(
       }
     }
     responseHeaders.set("vary", "Cookie, Authorization");
-    const isSse = responseHeaders
-      .get("content-type")
-      ?.includes("text/event-stream");
-    if (isSse) {
-      responseHeaders.set("cache-control", "private, no-cache, no-transform");
-      responseHeaders.set("x-accel-buffering", "no");
-      responseHeaders.delete("etag");
-    } else if (!responseHeaders.has("cache-control")) {
+    if (isRedirectStatus(upstream.status)) {
+      const validLocation = validateBffRedirectLocation(
+        upstream.headers.get("location"),
+        validatedPath,
+        expectedOrigin,
+      );
+      if (!validLocation) {
+        return Response.json(
+          { message: "Invalid upstream redirect" },
+          {
+            status: 502,
+            headers: {
+              "cache-control": "private, no-store",
+              vary: "Cookie, Authorization",
+            },
+          },
+        );
+      }
+      responseHeaders.set("location", validLocation);
       responseHeaders.set("cache-control", "private, no-store");
       responseHeaders.delete("etag");
+    } else {
+      const isSse = responseHeaders
+        .get("content-type")
+        ?.includes("text/event-stream");
+      if (isSse) {
+        responseHeaders.set("cache-control", "private, no-cache, no-transform");
+        responseHeaders.set("x-accel-buffering", "no");
+        responseHeaders.delete("etag");
+      } else if (!responseHeaders.has("cache-control")) {
+        responseHeaders.set("cache-control", "private, no-store");
+        responseHeaders.delete("etag");
+      }
     }
 
     return new Response(upstream.body, {
