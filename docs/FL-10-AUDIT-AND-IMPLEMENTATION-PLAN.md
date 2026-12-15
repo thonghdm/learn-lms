@@ -3,7 +3,7 @@
 - **Baseline FL-09 commit**: `241a9666a2e8fd28b090b9b6fb46b37aa271eed7`
 - **Branch**: `fix/fl-10-certificate-issuance-approval`
 - **Runtime**: Node `v24.24.0` (matches `.nvmrc` `24`), pnpm `10.28.2`
-- **Status**: `COMPLETED — READY FOR MERGE` (all confirmed technical fixes and approved business decisions `D10-01`–`D10-05` implemented and verified).
+- **Status**: `COMPLETED — READY FOR MERGE` (`D10-01`–`D10-04` implemented & verified; `D10-05` completed as design-only spec with no FL-10 schema migration).
 
 ---
 
@@ -102,7 +102,7 @@
 
 ---
 
-## 3. Approved Business Decisions (`D10-01`–`D10-05` — IMPLEMENTED)
+## 3. Approved Business Decisions (`D10-01`–`D10-04` Implemented; `D10-05` Design-Only)
 
 | ID | Topic | Approved Decision & Implementation |
 | --- | --- | --- |
@@ -110,7 +110,7 @@
 | `D10-02` | Absolute Non-Self-Review | **APPROVED & IMPLEMENTED**: Unconditional non-self-review (`certificate.userId === actorId` -> `403`) for all human reviewers including `Role.isSystemAdmin` across both Admin Console and Team Center. |
 | `D10-03` | Historical Access When Certification Is Disabled | **APPROVED & IMPLEMENTED**: `EnrollmentsService.certificate`, `LearnerDashboardService`, and `LearnerCatalogService` allow owners to view/download/print existing `APPROVED` `COURSE` certificates even when `certificationEnabled=false` or academic `certifications` module is disabled, while blocking new issuance and blocking manual approval of `PENDING` `COURSE` certificates (`409`). |
 | `D10-04` | Revalidate Course Completion Before Manual Approval | **APPROVED & IMPLEMENTED**: Approving a `PENDING` `COURSE` certificate acquires `TenantConfig` → `Enrollment` → `Certificate` locks (`FOR UPDATE`) and re-evaluates `CourseCompletionService.evaluateCourseCompletion`, `Course.status === 'PUBLISHED'`, `certificationEnabled`, and `'certifications'` module; returns `409` on failure without AuditLog, allows later approval once eligible, and skips completion checks for `REJECTED` or `EXTERNAL` certificates. |
-| `D10-05` | Separate Certificate Snapshot Design | **APPROVED & DOCUMENTED**: Created [2026-12-15-certificate-snapshot-design.md](superpowers/specs/2026-12-15-certificate-snapshot-design.md) without FL-10 schema migrations; fixed `EXTERNAL` `issuedAt` preservation during approval (`issuedAt` overwritten only for `COURSE`). |
+| `D10-05` | Separate Certificate Snapshot Design | **APPROVED — DESIGN ONLY (no FL-10 migration/implementation)**: Created [2026-12-15-certificate-snapshot-design.md](superpowers/specs/2026-12-15-certificate-snapshot-design.md) covering `private, no-store` asset serving, live auth/scope revalidation, pre-transaction staging & orphan cleanup, referential asset protection, `renderContractVersion` + pinned fonts, content vs pixel-identical distinction, fail-closed missing-asset handling, and SSRF/MIME/size ingestion controls. Separately in FL-10, `EXTERNAL` `issuedAt` preservation during approval (`issuedAt` overwritten only for `COURSE`) is implemented. |
 
 ---
 
@@ -144,7 +144,7 @@
 | --- | --- | --- | --- |
 | (none) | `APPROVED` | `reconcileEnrollment` (`autoIssue=true`) | `issuedAt = now()`, `skipDuplicates: true` |
 | (none) | `PENDING` | `reconcileEnrollment` (`autoIssue=false`) or `createExternal` | `issuedAt = null` (course) or form `issuedAt` (external) |
-| `PENDING` | `APPROVED` | Admin or Team Center `approve` | `approvedById`, `reviewedAt`, `reviewNote`, `issuedAt = now()`, `AuditLog` |
+| `PENDING` | `APPROVED` | Admin or Team Center `approve` | `approvedById`, `reviewedAt = now()`, `reviewNote`, `issuedAt = now()` for `COURSE` (preserves original `issuedAt` for `EXTERNAL`), `AuditLog` |
 | `PENDING` | `REJECTED` | Admin or Team Center `reject` | `approvedById`, `reviewedAt`, `reviewNote`, `AuditLog` |
 | `APPROVED` / `REJECTED` | Any | Any review call | `409 Conflict` (immutable; no reopening/revocation) |
 
