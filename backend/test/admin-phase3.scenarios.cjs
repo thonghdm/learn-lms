@@ -67,6 +67,12 @@ async function verifyPhase3(app, db, secret) {
     await api('GET', path, undefined, 403, viewerToken);
   const tag = await db.tag.create({ data: { nameI18n: { en: 'Builder' } } });
   const tag2 = await db.tag.create({ data: { nameI18n: { en: 'Second' } } });
+  const courseCertificate = await db.certificateTemplate.create({
+    data: { nameI18n: { en: 'Course certificate' } },
+  });
+  const courseSurvey = await db.surveyTemplate.create({
+    data: { nameI18n: { en: 'Course survey' }, status: 'ACTIVE' },
+  });
   const courseBody = {
     title: 'Builder',
     description: 'Details',
@@ -75,8 +81,8 @@ async function verifyPhase3(app, db, secret) {
     enrollmentMode: 'APPROVAL_REQUIRED',
     primaryLanguage: 'en',
     certificationEnabled: true,
-    certificateTemplateId: 'cert',
-    surveyTemplateId: 'survey',
+    certificateTemplateId: courseCertificate.id,
+    surveyTemplateId: courseSurvey.id,
     tagIds: [tag.id],
     imageUrl: '/images/test.png',
   };

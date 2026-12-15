@@ -463,6 +463,11 @@ export function NotificationRealtimeProvider({
         activeUserIdRef.current === targetUserId
       ) {
         void refreshUnreadCount();
+        setUnreadState((prev) => ({
+          userId: targetUserId,
+          count: prev.userId === targetUserId ? prev.count : 0,
+          lastEventAt: Date.now(),
+        }));
       }
     };
     const reconcileTimer = window.setInterval(reconcileIfVisible, 60_000);

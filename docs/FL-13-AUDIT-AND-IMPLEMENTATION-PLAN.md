@@ -2,7 +2,8 @@
 
 **Branch:** `fix/fl-13-notifications-realtime-email`  
 **Verified Baseline:** `f63240b936c7307b65481901ffb11b2011d1ad2b` (FL-12)  
-**Status:** `COMPLETED (SINGLE-INSTANCE SSE READY / MULTI-INSTANCE SSE NOT READY)` — D13-01..D13-04 implemented & verified; PostgreSQL `LISTEN/NOTIFY` deferred because `pg` package installation failed (`registry.npmjs.org` `ECONNRESET`)
+**Status:** Single-instance: `READY FOR MERGE`, subject to documented release QA. Multi-instance realtime: `NOT READY`. D13-01..D13-04 accepted. PostgreSQL `LISTEN/NOTIFY` is tracked as separate backlog F13-06 (Section 5).  
+**Environment blockers:** see Section 6.
 
 ---
 
@@ -15,7 +16,7 @@
 | **F13-03** | 🔴 Critical | NOT-11 | **CONFIRMED → FIXED** | `GET /learner/notifications/stream` (`JwtAuthGuard`) only validated `AuthSession` on connect; revoked sessions and deactivated accounts kept receiving private SSE events indefinitely. Added periodic `AuthSession` + `User.active` revalidation (every `25_000 ms`) and immediate `AuthService.logout` invalidation emitting `auth-error` + completing stream. |
 | **F13-04** | 🟠 High | NOT-11, NOT-12 | **CONFIRMED → FIXED** | Next.js BFF (`frontend/app/api/bff/[...path]/route.ts`) did not forward `request.signal` abort to upstream `fetch` and did not enforce `X-Accel-Buffering: no` / `no-transform` on `text/event-stream` responses. Added abort propagation, SSE buffering headers, and `499` handling on client abort. |
 | **F13-05** | 🟠 High | NOT-14, NOT-15 | **CONFIRMED → FIXED** | `NotificationsService.dispatch` recovered stale `sending` rows (`lockedAt < now - 5m`) back to `pending` even at `attempts >= 5` (exceeding max 5 attempts), and updated `sent`/`cancelled`/retry rows by `id` alone without checking `lockedAt: claimTime`. Added conditional `updateMany` with `lockedAt: claimTime`, capped stale recovery at `attempts >= 5 -> failed`, and classified 5xx SMTP rejections as terminal `failed` immediately. |
-| **F13-06** | 🟡 Medium | NOT-12 | **CONFIRMED → SINGLE-INSTANCE READY / MULTI-INSTANCE NOT READY** | `NotificationRealtimeService` uses an in-process RxJS `Subject` (`emitLocalFallback`). `pg` driver installation failed due to `registry.npmjs.org` `ECONNRESET` and Prisma Client does not support persistent `LISTEN`; cross-instance SSE propagation remains unsupported. |
+| **F13-06** | 🟡 Medium | NOT-12 | **BACKLOG (separate technical item) / MULTI-INSTANCE NOT READY** | `NotificationRealtimeService` uses an in-process RxJS `Subject`; cross-instance SSE propagation is unsupported. Scope in Section 5. |
 | **F13-07** | 🟡 Medium | NOT-09, NOT-10 | **CONFIRMED → FIXED** | `LearnerDashboardService.getDashboard` counted expired announcements in `unreadNotifications` while `getNotifications` excluded them; `markAllNotificationsRead` had no `createdAt <= cutoff` bound; `OrganizationsController.read` overwrote `readAt` on repeated calls. Fixed all three. |
 | **F13-08** | 🟡 Medium | NOT-11, NOT-12 | **CONFIRMED → FIXED** | `NotificationRealtimeProvider.tsx` ignored `auth-error` SSE events and did not reconcile `refreshUnreadCount` after reconnecting from a network drop; also depended on `hasAccessToken` boolean rather than `accessToken` string (so token rotation did not reconnect). Fixed while preserving B7 (same-token session refresh keeps connection). |
 | **F13-09** | 🟡 Medium | NOT-10, NOT-17, NOT-18 | **CONFIRMED → FIXED** | Desktop `NotificationsCenterView.tsx` lacked previous-page fallback when marking the last unread item on page > 1 and lacked `window.confirm(n.markAllScope)` when marking all with an active search query; both Desktop and Mobile lacked `userId` state reset on account switch. Fixed both. |
@@ -56,20 +57,20 @@
 ### F13-05 — Email Queue Claim Lease & Retry Classification (`NOT-14`, `NOT-15`)
 - **Files:** `backend/src/organizations/notifications.service.ts` (`dispatch`)
 - **Root Cause:**
-  1. Stale `sending` recovery (`lockedAt < now - 5m`) reset all rows to `pending` regardless of `attempts >= 5`.
+  1. Stale `sending` recovery (`lockedAt < now - 5m`) reset all rows to `pending` regardless of `attempts >= 5` (superseded by D13-04: expired leases now become `failed`).
   2. Post-SMTP `update` matched only `{ id: row.id }`, allowing a slow worker whose 5m lease expired to overwrite a newer worker's result or a `cancelled` status.
   3. Permanent 5xx SMTP rejections (e.g., `550 User unknown`) were retried 5 times instead of failing immediately.
 - **Fix:**
-  1. Stale rows with `attempts >= 5` transition to `emailStatus: 'failed'` (`lastError` notes uncertain delivery outcome); `attempts < 5` reset to `pending` with uncertain-outcome note.
+  1. Superseded by D13-04: every expired `sending` lease transitions to `emailStatus: 'failed'` with `DELIVERY_UNCERTAIN` in `lastError`, regardless of `attempts`; no automatic retry.
   2. Each claim records `claimTime = new Date()`; all completion/cancel/error updates use `updateMany({ where: { id: row.id, emailStatus: 'sending', lockedAt: claimTime } })`.
   3. SMTP `responseCode` in `500..599` transitions directly to `emailStatus: 'failed'`.
-- **Remaining Limitation:** PostgreSQL and SMTP do not share an atomic transaction; if a worker crashes or loses DB connectivity *after* SMTP `sendMail` succeeds, `attempts >= 5` stale recovery marks it `failed` (and `attempts < 5` retries), carrying an unavoidable duplicate-send risk without a separate `uncertain` status.
+- **Remaining Limitation:** PostgreSQL and SMTP do not share an atomic transaction. If a worker crashes after SMTP acceptance, the expired lease becomes `failed` + `DELIVERY_UNCERTAIN`; a System Admin may retry only with explicit `acknowledgeDuplicateRisk`.
 - **Verification:** `notifications-fl13.verify.cjs` Checks 8, 9, 10 (mocked SMTP transport + real PostgreSQL).
 
-### F13-06 — Multi-Instance SSE Delivery Limitation (`NOT-12`)
+### F13-06 — Multi-Instance SSE Delivery Limitation (`NOT-12`) — separate backlog, see Section 5
 - **Files:** `backend/src/learner/notification-realtime.service.ts`
 - **Finding:** `stream$` is an in-memory RxJS `Subject`. If the announcement worker runs on Instance A and a learner's SSE connection is on Instance B, Instance B will not receive the realtime `notification` event until the learner reloads or reconnects.
-- **Proposed Minimal Fix (No Redis/BullMQ):** Use PostgreSQL `LISTEN/NOTIFY` on a dedicated lightweight connection (or `pg_notify` inside `AnnouncementsService` post-commit) so all NestJS instances forward `notification` payloads to their local `stream$`. Requires business/infra approval if a dedicated listener connection is opened outside Prisma's pool.
+- **Fix:** Deferred to the F13-06 backlog (Section 5).
 
 ### F13-07 — Unread Count & Read-State Consistency (`NOT-09`, `NOT-10`)
 - **Files:** `backend/src/learner/learner-dashboard.service.ts`, `backend/src/organizations/organizations.controller.ts`
@@ -89,18 +90,18 @@
 | Action / Transition | Endpoint | Permission | Allowed From | Target State | Notes |
 | --- | --- | --- | --- | --- | --- |
 | List / Target Options | `GET /admin/announcements`, `/target-options` | `announcement:view` | — | — | Calls `syncScheduled()` on list; `targetOptions` returns active `orgUnits`, all `roles`, up to 500 active `users` |
-| Create Draft / Scheduled / Publish | `POST /admin/announcements` | `announcement:create` | — | `DRAFT` / `SCHEDULED` / `PUBLISHED` | Sanitizes HTML; validates `scheduledAt > now`, `expiresAt > scheduledAt ?? now` |
+| Create Draft / Scheduled / Publish | `POST /admin/announcements` | `announcement:create`; `announcement:update` additionally for `publishNow` or `scheduledAt` (D13-01) | — | `DRAFT` / `SCHEDULED` / `PUBLISHED` | Sanitizes HTML; validates `scheduledAt > now`, `expiresAt > scheduledAt ?? now`; scoped actors limited to managed OrgUnits |
 | Update | `PATCH /admin/announcements/:id` | `announcement:update` | `DRAFT`, `SCHEDULED`, `UNPUBLISHED` | `DRAFT`, `SCHEDULED`, `PUBLISHED` | `PUBLISHED` returns `409 Conflict`; editing `UNPUBLISHED` moves to `DRAFT`/`SCHEDULED` |
 | Publish | `POST /admin/announcements/:id/publish` | `announcement:update` | `DRAFT`, `SCHEDULED`, `UNPUBLISHED` | `PUBLISHED` | Idempotent if already `PUBLISHED`; emits SSE post-commit |
-| Unpublish | `POST /admin/announcements/:id/unpublish` | `announcement:update` | `PUBLISHED`, `SCHEDULED` | `UNPUBLISHED` | Cancels `pending` announcement emails; clears `scheduledAt` |
+| Unpublish | `POST /admin/announcements/:id/unpublish` | `announcement:update` | `PUBLISHED`, `SCHEDULED` | `UNPUBLISHED` | Cancels `pending` announcement emails; clears `scheduledAt`. The scheduler also moves invalid or authority-revoked schedules to `UNPUBLISHED` (D13-02) |
 | Duplicate | `POST /admin/announcements/:id/duplicate` | `announcement:create` | Any | `DRAFT` | Clears `scheduledAt`, `expiresAt`, `publishedAt`; no notifications created |
 | Delete | `DELETE /admin/announcements/:id` | `announcement:delete` | Any | Deleted | Cancels `pending`/`sending` announcement emails |
 
 ### Table 2 — Recipient Targeting & OrgUnit Authorization
 | Audience Type | Semantics | Descendant OrgUnits | Active Filter | Workspace Filter | Current Scope |
 | --- | --- | --- | --- | --- | --- |
-| `ALL` | All matching users | — | `User.active = true` | `Membership(default-academic, active=true)` | Any actor with `announcement:create`/`update` (**D13-01**) |
-| `CUSTOM` | **Union** (`OR`) of `targetUserIds`, `targetOrgUnitIds` (with descendants), `targetRoleIds` | Yes (`EnrollmentTargetsService.users`) | `User.active = true` | `Membership(default-academic, active=true)` | Empty `CUSTOM` returns `400`; no global broadcast |
+| `ALL` | All matching users | — | `User.active = true` | `Membership(default-academic, active=true)` | `Role.isSystemAdmin` only (**D13-01**) |
+| `CUSTOM` | **Union** (`OR`) of `targetUserIds`, `targetOrgUnitIds` (with descendants), `targetRoleIds` | Yes (`EnrollmentTargetsService.users`) | `User.active = true` | `Membership(default-academic, active=true)` | Empty `CUSTOM` returns `400`; no global broadcast. `targetRoleIds` is System-Admin-only; scoped actors may target users/OrgUnits inside their managed subtree only |
 
 ### Table 3 — Scheduled Publication Rules
 | Parameter | Discovered Value | Behavior |
@@ -145,15 +146,15 @@
 | `pending` | Eligible for dispatch when `nextAttemptAt <= now` | Claimed atomically via `updateMany({ where: { id, emailStatus: 'pending' }, data: { emailStatus: 'sending', lockedAt: claimTime, attempts: { increment: 1 } } })` |
 | `sending` | Claimed by a worker (`lockedAt = claimTime`) | Lease expires after `5 min` (`300_000 ms`); batch size `50` |
 | `sent` | Accepted by SMTP (`deliveryStatus: 'delivered'`) | Conditional on `emailStatus: 'sending', lockedAt: claimTime` |
-| `failed` | Terminal failure (5xx rejection or `attempts >= 5`) | Eligible for manual admin retry (`POST /admin/email-logs/:id/retry`) |
-| `cancelled` | Uneligible/unpublished/cancelled before send | Eligible for manual admin retry (`POST /admin/email-logs/:id/retry`) |
+| `failed` | Terminal failure (5xx rejection, `attempts >= 5`, or `DELIVERY_UNCERTAIN`) | Only `failed` is retryable, by System Admin (`POST /admin/email-logs/:id/retry`) |
+| `cancelled` | Ineligible/unpublished/cancelled before send | Terminal; retry returns `409` |
 
 ### Table 8 — SMTP Failure Classification & Retry Policy
 | Error Category | Example | Action | Next Attempt |
 | --- | --- | --- | --- |
 | Permanent SMTP 5xx | `responseCode` `500..599` (e.g. `550`) | `emailStatus = 'failed'` immediately | None (terminal) |
 | Transient / Network / 4xx / Config | Timeout (`10s` connect/greeting, `15s` socket), `4xx`, missing SMTP | `attempts >= 5 ? 'failed' : 'pending'` | `now + min(86_400_000 ms, 60_000 * 2^attempts)` |
-| Stale lease (`lockedAt < now - 5m`) | Worker crash / hang | `attempts >= 5 ? 'failed' : 'pending'` | Immediate (`now`) if `< 5` |
+| Stale lease (`lockedAt < now - 5m`) | Worker crash / hang | `failed` with `DELIVERY_UNCERTAIN` regardless of `attempts` | None; manual System-Admin retry with `acknowledgeDuplicateRisk` |
 
 ### Table 9 — Multi-Worker Concurrency & Recovery
 | Scenario | Mechanism | Outcome |
@@ -167,7 +168,7 @@
 | --- | --- | --- | --- |
 | `GET /admin/email-logs` | `email_log:view` | `organizationId = 'default-academic'` | `Cache-Control: private, no-store`; sanitizes `smtpResponse` |
 | `GET /admin/email-logs/export.csv` | `email_log:view` | `organizationId = 'default-academic'` | `Cache-Control: private, no-store`; formula-safe CSV |
-| `POST /admin/email-logs/:id/retry` | `email_log:view` (**D13-03**) | `organizationId = 'default-academic'` | Only `failed`/`cancelled` (`409` otherwise); resets `attempts: 0`, `emailStatus: 'pending'` |
+| `POST /admin/email-logs/:id/retry` | `Role.isSystemAdmin` + `email_log:view` (**D13-03**) | `organizationId = 'default-academic'` | Only `failed` (`409` otherwise, including `cancelled`); `DELIVERY_UNCERTAIN` needs `acknowledgeDuplicateRisk`; resets `attempts: 0`, `emailStatus: 'pending'` |
 
 ---
 
@@ -197,4 +198,23 @@
 5. **SSE Authorization & Multi-Instance Status (`NOT-11`, `NOT-12`):**
    - `NotificationRealtimeService` revalidates `AuthSession` (`revokedAt: null`, `expiresAt > now`) and `activeAcademicUser` (`User.active` + active `default-academic` `Membership`) immediately on subscribe and every `25_000 ms` (failing closed on DB errors), with immediate same-instance invalidation on logout, password change, deactivation, and leave-date suspension.
    - SSE `notification` events carry only `{ kind, createdAt }` (no private content); `NotificationRealtimeProvider` reconciles unread counts via `refreshUnreadCount()` with sequence/abort guards and `60_000 ms` visibility-aware polling fallback.
-   - **Readiness:** Single-instance SSE is **READY**. Multi-instance SSE is **NOT READY** (`pg` package could not be installed due to `registry.npmjs.org` `ECONNRESET`; no durable event replay).
+   - The 60 s visible-tab reconciliation refreshes the unread count and also bumps `lastEventAt`, so the visible notification list (desktop and mobile) refetches, not only the badge.
+   - **Readiness:** Single-instance: **READY FOR MERGE**, subject to documented release QA. Multi-instance realtime: **NOT READY** (see F13-06).
+
+---
+
+## 5. Backlog F13-06 — Multi-Instance Realtime (separate technical item)
+
+- PostgreSQL `LISTEN/NOTIFY` for notification events.
+- Cross-instance notification and session invalidation.
+- Listener reconnect and reconciliation after gaps.
+- Two-instance integration verification.
+- Constraints: no Redis, no new database migrations.
+
+---
+
+## 6. Environment Blockers
+
+- `eslint-plugin-import` is missing from installed dependencies, so frontend lint fails. Restore locked dependencies (`pnpm install --frozen-lockfile`) when the package registry is reachable. Lint rules must not be modified to bypass this.
+- `pg` could not be installed earlier (`registry.npmjs.org` `ECONNRESET`); needed only for F13-06.
+- `admin-phase3` fixture used non-existent `'cert'`/`'survey'` template IDs (404 `Survey template not found`); fixed by creating real templates. FL-12 template validation is unchanged.
