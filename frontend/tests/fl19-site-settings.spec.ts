@@ -254,6 +254,66 @@ test("FL-19 preserves valid settings on fetch failure and syncs across tabs", as
   await expect(page2.getByText("Synced Brand").first()).toBeVisible();
 });
 
+test("FL-19 syncs across tabs via storage fallback when BroadcastChannel is unavailable", async ({
+  context,
+}) => {
+  const page1 = await context.newPage();
+  const page2 = await context.newPage();
+  for (const p of [page1, page2]) {
+    await p.addInitScript(() => {
+      localStorage.setItem("lets-learn-admin-locale", "en");
+      delete (window as unknown as { BroadcastChannel?: unknown }).BroadcastChannel;
+    });
+  }
+
+  await mockCommonSession(page1, "admin", "sys-admin");
+  await mockCommonSession(page2, "student", "learner-1");
+
+  let publicPayload: Record<string, unknown> = {
+    ...BASE_PUBLIC_SETTINGS,
+    siteName: "Storage Initial",
+  };
+
+  for (const p of [page1, page2]) {
+    await p.route("**/api/bff/site-settings/public", (route) =>
+      route.fulfill({ json: publicPayload }),
+    );
+  }
+  await page1.route("**/api/bff/admin/settings", async (route) => {
+    if (route.request().method() === "GET") {
+      await route.fulfill({
+        json: {
+          id: "default",
+          ...publicPayload,
+          autoIssueCertificates: true,
+          updatedAt: "2026-12-15T10:00:00.000Z",
+          capabilities: { update: true },
+        },
+      });
+      return;
+    }
+    const body = JSON.parse(route.request().postData() ?? "{}");
+    publicPayload = { ...publicPayload, ...body };
+    await route.fulfill({
+      json: {
+        id: "default",
+        ...publicPayload,
+        autoIssueCertificates: true,
+        updatedAt: "2026-12-15T10:02:00.000Z",
+      },
+    });
+  });
+
+  await page2.goto(`${origin}/about`);
+  await expect(page2.getByText("Storage Initial").first()).toBeVisible();
+
+  await page1.goto(`${origin}/admin/settings`);
+  await page1.locator("#settings-site-name").fill("Storage Synced");
+  await page1.getByRole("button", { name: "Save Settings" }).click();
+
+  await expect(page2.getByText("Storage Synced").first()).toBeVisible();
+});
+
 test("FL-19 My Courses respects myCoursesDefaultTab on desktop and mobile", async ({
   page,
 }) => {
@@ -296,7 +356,40 @@ test("FL-19 My Courses respects myCoursesDefaultTab on desktop and mobile", asyn
   );
   await expect.poll(() => requestedKinds[0]).toBe("program");
 
+  await page.getByRole("button", { name: /Courses/i }).click();
+  await expect(page.getByRole("button", { name: /Courses/i })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  await page.evaluate(() => {
+    window.dispatchEvent(
+      new StorageEvent("storage", {
+        key: "lets-learn-site-settings-sync",
+        newValue: JSON.stringify({
+          id: "bg-sync-1",
+          senderId: "other-tab",
+          ts: Date.now(),
+          settings: { myCoursesDefaultTab: "PROGRAMS" },
+        }),
+      }),
+    );
+  });
+  await expect(page.getByRole("button", { name: /Courses/i })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+
   await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(`${origin}/dashboard/courses`);
+  await expect(page.getByRole("button", { name: /Programs/i })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+
+  await page.unroute("**/api/bff/site-settings/public");
+  await page.route("**/api/bff/site-settings/public", (route) =>
+    route.fulfill({ status: 503, json: { message: "Unavailable" } }),
+  );
   await page.goto(`${origin}/dashboard/courses`);
   await expect(page.getByRole("button", { name: /Programs/i })).toHaveAttribute(
     "aria-pressed",
@@ -395,4 +488,82 @@ test("FL-19 watermark hides broken image and B-018/B-019 locale & dynamic title 
   });
   await expect(page.locator("html")).toHaveAttribute("lang", "vi");
   await expect(page).toHaveTitle(/Global Academy/);
+});
+
+test("FL-19 broken IMAGE-only watermark hides cleanly without crashing lesson player", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.addInitScript(() => localStorage.setItem("lets-learn-admin-locale", "en"));
+  await mockCommonSession(page, "student", "learner-1");
+
+  await page.route("**/api/bff/site-settings/public", (route) =>
+    route.fulfill({
+      json: {
+        ...BASE_PUBLIC_SETTINGS,
+        watermarkEnabled: true,
+        watermarkStyle: "IMAGE",
+        watermarkFields: ["image"],
+        watermarkCustomText: null,
+        watermarkImageUrl: "/images/broken-only.png",
+      },
+    }),
+  );
+  await page.route("**/images/broken-only.png", (route) =>
+    route.fulfill({ status: 404, body: "" }),
+  );
+  await page.route("**/api/bff/users/profile", (route) =>
+    route.fulfill({
+      json: {
+        id: "learner-1",
+        username: "alice",
+        firstName: "Alice",
+        lastName: "Tran",
+        employeeCode: "EMP-99",
+      },
+    }),
+  );
+  await page.route("**/api/bff/enrollments/c-1/status", (route) =>
+    route.fulfill({ json: { isEnrolled: true, status: "ACTIVE" } }),
+  );
+  await page.route("**/api/bff/courses/c-1", (route) =>
+    route.fulfill({
+      json: {
+        id: "c-1",
+        title: "Security Basics",
+        description: "Course desc",
+        certificationEnabled: false,
+        lessons: [
+          {
+            id: "l-1",
+            title: "Lesson 1",
+            content: "<p>Protected lesson content</p>",
+            order: 1,
+            locked: false,
+          },
+        ],
+      },
+    }),
+  );
+  await page.route("**/api/bff/progress/video/c-1", (route) =>
+    route.fulfill({
+      json: {
+        overallProgress: 0,
+        lessons: [{ id: "l-1", completed: false, watchTime: 0 }],
+      },
+    }),
+  );
+  await page.route("**/api/bff/courses/c-1/homework", (route) =>
+    route.fulfill({ json: { homeworkEnabled: false, items: [] } }),
+  );
+  await page.route("**/api/bff/learner/courses/c-1/review", (route) =>
+    route.fulfill({ json: null }),
+  );
+  await page.route("**/api/bff/learner/courses/c-1/survey", (route) =>
+    route.fulfill({ json: null }),
+  );
+
+  await page.goto(`${origin}/courses/c-1/lessons/l-1`);
+  await expect(page.getByText("Protected lesson content")).toBeVisible();
+  await expect(page.locator('img[src="/images/broken-only.png"]')).toHaveCount(0);
 });

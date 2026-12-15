@@ -140,13 +140,13 @@ PASS ca API offline create/update trả 400 khi bật và giữ false.
 
 Root HTML dùng default locale của repo và đồng bộ lang khi đổi locale. Form tạo và sửa bài legacy dùng dictionary vi, zh-TW, en. `frontend/app/layout.tsx:47`, `frontend/lib/site-settings-context.tsx:28`, `frontend/components/admin/CreateLessonModal.tsx:52`.
 
-PASS Playwright đọc HTML lang và mở form ở vi và zh-TW từ giao diện en. Đã tái xác nhận ở đợt kiểm toán FL-19 (`frontend/tests/fl19-site-settings.spec.ts`).
+PASS Playwright đọc HTML lang (`vi`, `zh-TW`, `en`) và kiểm i18n trên `fl19-site-settings.spec.ts` (mở form lesson legacy ở `vi`/`zh-TW` đã kiểm trước đó và đối chiếu tĩnh `CreateLessonModal.tsx`/`EditLessonModal.tsx`).
 
 ### B-019
 
 Metadata mặc định dùng tên hệ thống. Provider cập nhật phần tên thương hiệu của title khi khớp template và giữ phần tên khóa. `frontend/app/layout.tsx:28`, `frontend/lib/site-settings-context.tsx:75`.
 
-PASS Playwright với hai khóa và thương hiệu thay đổi. Cả hai title mang tên từng khóa. Đợt kiểm toán FL-02 đã sửa đồng bộ `<title>` streaming trong `SiteSettingsProvider` (theo dõi thêm `document.body` và `usePathname()`) để `document.title` luôn giữ tên khóa kèm tên thương hiệu động từ `site-settings/public`. Đã tái xác nhận ở đợt kiểm toán FL-19 (`frontend/tests/fl19-site-settings.spec.ts`).
+PASS Playwright với hai khóa và thương hiệu thay đổi. Cả hai title mang tên từng khóa. Đợt kiểm toán FL-02 đã sửa đồng bộ `<title>` streaming trong `SiteSettingsProvider` (theo dõi thêm `document.body` và `usePathname()`) để `document.title` luôn giữ tên khóa kèm tên thương hiệu động từ `site-settings/public`. Đã tái xác nhận bằng Playwright ở đợt kiểm toán FL-19 (`frontend/tests/fl19-site-settings.spec.ts`).
 
 ### B-020
 
@@ -194,7 +194,7 @@ Kiểm bằng suite org-unit-transfers.
 
 Form gửi UUID string, không còn trường duration/order không được ghi. Admin append sau order lớn nhất. Form sửa đọc content và ghi content. `frontend/components/admin/CreateLessonModal.tsx:72`, `frontend/components/admin/EditLessonModal.tsx:82`, `backend/src/admin/admin.service.ts:493`, `backend/test/admin-courses.e2e-spec.ts:181`.
 
-Ca API tạo/sửa bài bằng UUID. PASS Playwright mở form localized. Ca ghi thông qua trình duyệt chưa kiểm chứng. Đã đối chiếu lại mã nguồn ở đợt kiểm toán FL-19 (`CreateLessonModal.tsx`, `EditLessonModal.tsx`).
+Ca API tạo/sửa bài bằng UUID đã chạy trước đó; ở đợt kiểm toán FL-19 mới đối chiếu tĩnh mã nguồn (`CreateLessonModal.tsx`, `EditLessonModal.tsx` dùng `string` UUID và `content`) + `tsc --noEmit`, chưa chạy lại E2E ghi bài qua trình duyệt.
 
 ### B-028
 

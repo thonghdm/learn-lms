@@ -30,30 +30,70 @@ const FOCUS_REFRESH_COOLDOWN_MS = 60_000;
 const SETTINGS_CHANNEL = "lets-learn-site-settings";
 const SETTINGS_SYNC_STORAGE_KEY = "lets-learn-site-settings-sync";
 
+type SettingsSyncPayload = {
+  id?: string;
+  senderId?: string;
+  ts?: number;
+  settings?: Partial<PublicSiteSettings>;
+};
+
+function createSyncToken() {
+  if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
+    return crypto.randomUUID();
+  }
+  return `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+}
+
 export function SiteSettingsProvider({ children }: { children: ReactNode }) {
   const { locale } = useLocale();
   const pathname = usePathname();
   useEffect(() => { document.documentElement.lang = locale; }, [locale]);
   const [settings, setSettings] = useState(DEFAULT_SITE_SETTINGS);
   const [loaded, setLoaded] = useState(false);
+  const mountedRef = useRef(true);
   const sequence = useRef(0);
   const lastFetchedAt = useRef(0);
+  const tabIdRef = useRef("");
+  const lastSyncIdRef = useRef<string | null>(null);
   const pending = useRef<{
     revision: number;
+    controller: AbortController;
     promise: Promise<PublicSiteSettings>;
   } | null>(null);
+  const abortPending = useCallback(() => {
+    if (pending.current) {
+      pending.current.controller.abort();
+      pending.current = null;
+    }
+  }, []);
+  const applySettings = useCallback((next: PublicSiteSettings) => {
+    if (!mountedRef.current) return;
+    sequence.current += 1;
+    lastFetchedAt.current = Date.now();
+    setSettings(next);
+    setLoaded(true);
+  }, []);
   const broadcastChange = useCallback((next: PublicSiteSettings) => {
+    if (!tabIdRef.current) tabIdRef.current = createSyncToken();
+    const syncId = createSyncToken();
+    lastSyncIdRef.current = syncId;
+    const message: SettingsSyncPayload = {
+      id: syncId,
+      senderId: tabIdRef.current,
+      ts: Date.now(),
+      settings: next,
+    };
     try {
       if (typeof BroadcastChannel !== "undefined") {
         const channel = new BroadcastChannel(SETTINGS_CHANNEL);
-        channel.postMessage(next);
+        channel.postMessage(message);
         channel.close();
       }
     } catch {}
     try {
       window.localStorage.setItem(
         SETTINGS_SYNC_STORAGE_KEY,
-        JSON.stringify({ ts: Date.now(), settings: next }),
+        JSON.stringify(message),
       );
     } catch {}
   }, []);
@@ -61,11 +101,8 @@ export function SiteSettingsProvider({ children }: { children: ReactNode }) {
     async (saved?: PublicSiteSettings) => {
       if (saved) {
         const next = { ...DEFAULT_SITE_SETTINGS, ...saved };
-        sequence.current += 1;
-        lastFetchedAt.current = Date.now();
-        setSettings(next);
-        setLoaded(true);
-        pending.current = null;
+        abortPending();
+        applySettings(next);
         broadcastChange(next);
         return true;
       }
@@ -88,12 +125,12 @@ export function SiteSettingsProvider({ children }: { children: ReactNode }) {
           .finally(() => {
             window.clearTimeout(timer);
           });
-        pending.current = { revision, promise };
+        pending.current = { revision, controller, promise };
       }
       const request = pending.current;
       try {
         const data = await request.promise;
-        if (request.revision === sequence.current) {
+        if (mountedRef.current && request.revision === sequence.current) {
           lastFetchedAt.current = Date.now();
           setSettings(data);
         }
@@ -102,19 +139,43 @@ export function SiteSettingsProvider({ children }: { children: ReactNode }) {
         return false;
       } finally {
         if (pending.current === request) pending.current = null;
-        if (request.revision === sequence.current) setLoaded(true);
+        if (mountedRef.current && request.revision === sequence.current) {
+          setLoaded(true);
+        }
       }
     },
-    [broadcastChange],
+    [abortPending, applySettings, broadcastChange],
   );
   useEffect(() => {
+    mountedRef.current = true;
+    if (!tabIdRef.current) tabIdRef.current = createSyncToken();
     void refreshSiteSettings();
-  }, [refreshSiteSettings]);
+    return () => {
+      mountedRef.current = false;
+      abortPending();
+    };
+  }, [abortPending, refreshSiteSettings]);
   useEffect(() => {
     const maybeRefresh = () => {
       if (document.visibilityState === "hidden") return;
       if (Date.now() - lastFetchedAt.current < FOCUS_REFRESH_COOLDOWN_MS) return;
       void refreshSiteSettings();
+    };
+    const receiveSync = (raw: unknown) => {
+      if (!raw || typeof raw !== "object") return;
+      const payload = raw as SettingsSyncPayload;
+      if (payload.senderId && payload.senderId === tabIdRef.current) return;
+      if (payload.id && payload.id === lastSyncIdRef.current) return;
+      const nextSettings =
+        payload.settings && typeof payload.settings === "object"
+          ? payload.settings
+          : !("settings" in payload)
+            ? (raw as Partial<PublicSiteSettings>)
+            : null;
+      if (!nextSettings) return;
+      if (payload.id) lastSyncIdRef.current = payload.id;
+      abortPending();
+      applySettings({ ...DEFAULT_SITE_SETTINGS, ...nextSettings });
     };
     window.addEventListener("focus", maybeRefresh);
     document.addEventListener("visibilitychange", maybeRefresh);
@@ -122,28 +183,15 @@ export function SiteSettingsProvider({ children }: { children: ReactNode }) {
     try {
       if (typeof BroadcastChannel !== "undefined") {
         channel = new BroadcastChannel(SETTINGS_CHANNEL);
-        channel.onmessage = (event: MessageEvent<PublicSiteSettings>) => {
-          if (event.data && typeof event.data === "object") {
-            sequence.current += 1;
-            lastFetchedAt.current = Date.now();
-            setSettings({ ...DEFAULT_SITE_SETTINGS, ...event.data });
-            setLoaded(true);
-          }
+        channel.onmessage = (event: MessageEvent<unknown>) => {
+          receiveSync(event.data);
         };
       }
     } catch {}
     const onStorage = (event: StorageEvent) => {
       if (event.key !== SETTINGS_SYNC_STORAGE_KEY || !event.newValue) return;
       try {
-        const parsed = JSON.parse(event.newValue) as {
-          settings?: Partial<PublicSiteSettings>;
-        };
-        if (parsed.settings && typeof parsed.settings === "object") {
-          sequence.current += 1;
-          lastFetchedAt.current = Date.now();
-          setSettings({ ...DEFAULT_SITE_SETTINGS, ...parsed.settings });
-          setLoaded(true);
-        }
+        receiveSync(JSON.parse(event.newValue));
       } catch {}
     };
     window.addEventListener("storage", onStorage);
@@ -153,7 +201,7 @@ export function SiteSettingsProvider({ children }: { children: ReactNode }) {
       window.removeEventListener("storage", onStorage);
       channel?.close();
     };
-  }, [refreshSiteSettings]);
+  }, [abortPending, applySettings, refreshSiteSettings]);
   useEffect(() => {
     const defaultName = DEFAULT_SITE_SETTINGS.siteName;
     const brandName = settings.siteName.trim() || defaultName;

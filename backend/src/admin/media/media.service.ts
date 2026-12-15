@@ -230,7 +230,15 @@ export class MediaService {
       }
       throw new NotFoundException('Media asset not found');
     }
-    if (await this.hasOtherReference(url, this.db, true, asset.ownerCourseId)) {
+    if (
+      await this.hasOtherReference(
+        url,
+        this.db,
+        true,
+        asset.ownerCourseId,
+        Boolean(asset.mimeType?.startsWith('image/')),
+      )
+    ) {
       return asset;
     }
     const lessons = await this.db.lesson.findMany({
@@ -369,6 +377,7 @@ export class MediaService {
     db: Db,
     publicOnly: boolean,
     ownerCourseId: string | null = null,
+    allowPublicSiteSettings = true,
   ) {
     const [courses, programs] = await Promise.all([
       db.course.count({
@@ -397,7 +406,7 @@ export class MediaService {
     ]);
     const [settings, templates, announcements, homeworkPrompts, questions] =
       await Promise.all([
-        !publicOnly || ownerCourseId === null
+        !publicOnly || (ownerCourseId === null && allowPublicSiteSettings)
           ? db.siteSettings.count({
               where: {
                 OR: [

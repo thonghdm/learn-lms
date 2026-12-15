@@ -169,6 +169,26 @@ test('SiteSettingsService.update enforces optimistic concurrency, watermark rule
   const service = new SiteSettingsService({}, rbac);
   const sessionActor = { id: IDS.actor, sessionId: IDS.session };
 
+  const missingExpectedError = {
+    siteName: 'Missing Version',
+  };
+  await assert.rejects(
+    () => service.update(missingExpectedError, sessionActor),
+    (err) => err instanceof BadRequestException,
+  );
+
+  await assert.rejects(
+    () =>
+      service.update(
+        {
+          siteName: 'Malformed Version',
+          expectedUpdatedAt: 'not-a-date',
+        },
+        sessionActor,
+      ),
+    (err) => err instanceof BadRequestException,
+  );
+
   await assert.rejects(
     () =>
       service.update(
@@ -188,6 +208,7 @@ test('SiteSettingsService.update enforces optimistic concurrency, watermark rule
           watermarkEnabled: true,
           watermarkStyle: WatermarkStyle.IMAGE,
           watermarkImageUrl: null,
+          expectedUpdatedAt: existing.updatedAt.toISOString(),
         },
         sessionActor,
       ),
@@ -203,6 +224,7 @@ test('SiteSettingsService.update enforces optimistic concurrency, watermark rule
           watermarkFields: [],
           watermarkCustomText: '   ',
           watermarkImageUrl: null,
+          expectedUpdatedAt: existing.updatedAt.toISOString(),
         },
         sessionActor,
       ),
@@ -212,7 +234,10 @@ test('SiteSettingsService.update enforces optimistic concurrency, watermark rule
   const saved = await service.update(
     {
       siteName: '  Live Academy  ',
+      logoUrl: `/media/assets/${IDS.asset}`,
       defaultCourseCoverUrl: `/media/assets/${IDS.asset}`,
+      defaultProgramCoverUrl: `/media/assets/${IDS.asset}`,
+      watermarkImageUrl: `/media/assets/${IDS.asset}`,
       expectedUpdatedAt: existing.updatedAt.toISOString(),
     },
     sessionActor,
@@ -223,20 +248,25 @@ test('SiteSettingsService.update enforces optimistic concurrency, watermark rule
   assert.equal(saved.siteName, 'Live Academy');
 });
 
-test('SiteSettingsService.update rejects non-image or missing media assets', async () => {
+test('SiteSettingsService.update rejects non-image or missing media assets without finalizing', async () => {
   const existing = makeRow();
+  let finalizedOnBadMime = false;
   const nonImageTx = {
     siteSettings: { findUnique: async () => existing },
     $queryRaw: async () => [
       {
         id: IDS.asset,
         createdById: IDS.actor,
-        scheduledDeleteAt: null,
+        scheduledDeleteAt: new Date('2026-12-22T00:00:00.000Z'),
         category: MediaCategory.MEDIA,
         ownerCourseId: null,
       },
     ],
     mediaAsset: {
+      updateMany: async () => {
+        finalizedOnBadMime = true;
+        return { count: 1 };
+      },
       findMany: async () => [{ id: IDS.asset, mimeType: 'video/mp4' }],
     },
   };
@@ -246,14 +276,19 @@ test('SiteSettingsService.update rejects non-image or missing media assets', asy
   await assert.rejects(
     () =>
       service.update(
-        { watermarkImageUrl: `/media/assets/${IDS.asset}` },
+        {
+          watermarkImageUrl: `/media/assets/${IDS.asset}`,
+          expectedUpdatedAt: existing.updatedAt.toISOString(),
+        },
         { id: IDS.actor, sessionId: IDS.session },
       ),
     (err) => err instanceof BadRequestException,
   );
+  assert.equal(finalizedOnBadMime, false);
 
   const missingTx = {
     siteSettings: { findUnique: async () => existing },
+    mediaAsset: { findMany: async () => [] },
     $queryRaw: async () => [],
   };
   const serviceMissing = new SiteSettingsService({}, {
@@ -262,14 +297,17 @@ test('SiteSettingsService.update rejects non-image or missing media assets', asy
   await assert.rejects(
     () =>
       serviceMissing.update(
-        { defaultProgramCoverUrl: `/media/assets/${IDS.asset}` },
+        {
+          defaultProgramCoverUrl: `/media/assets/${IDS.asset}`,
+          expectedUpdatedAt: existing.updatedAt.toISOString(),
+        },
         { id: IDS.actor, sessionId: IDS.session },
       ),
     (err) => err instanceof ConflictException,
   );
 });
 
-test('SiteSettingsService.reset preserves autoIssueCertificates and checks expectedUpdatedAt', async () => {
+test('SiteSettingsService.reset preserves autoIssueCertificates and enforces expectedUpdatedAt', async () => {
   const existing = makeRow({
     siteName: 'Custom',
     autoIssueCertificates: false,
@@ -294,6 +332,19 @@ test('SiteSettingsService.reset preserves autoIssueCertificates and checks expec
   const sessionActor = { id: IDS.actor, sessionId: IDS.session };
 
   await assert.rejects(
+    () => service.reset(sessionActor, {}),
+    (err) => err instanceof BadRequestException,
+  );
+
+  await assert.rejects(
+    () =>
+      service.reset(sessionActor, {
+        expectedUpdatedAt: 'not-a-date',
+      }),
+    (err) => err instanceof BadRequestException,
+  );
+
+  await assert.rejects(
     () =>
       service.reset(sessionActor, {
         expectedUpdatedAt: '2026-12-15T09:00:00.000Z',
@@ -309,7 +360,46 @@ test('SiteSettingsService.reset preserves autoIssueCertificates and checks expec
   assert.equal(resetResult.siteName, "Let's Learn LMS");
 });
 
-test('SiteSettingsDto ValidationPipe rejects unknown fields and oversized URLs', async () => {
+test('SiteSettingsService.updateCertificateSettings bumps updatedAt and conflicts with stale site settings PATCH', async () => {
+  let row = makeRow({ autoIssueCertificates: true });
+  const txDb = {
+    siteSettings: {
+      findUnique: async () => row,
+      upsert: async ({ update }) => {
+        row = {
+          ...row,
+          ...update,
+          updatedAt: new Date(row.updatedAt.getTime() + 60_000),
+        };
+        return row;
+      },
+    },
+  };
+  const service = new SiteSettingsService({}, {
+    mutateAcademic: async (_actor, _m, _a, work) => work(txDb, makeActor()),
+    mutate: async (work) => work(txDb),
+  });
+  const sessionActor = { id: IDS.actor, sessionId: IDS.session };
+  const initialVersion = row.updatedAt.toISOString();
+
+  const certUpdated = await service.updateCertificateSettings(
+    { autoIssueCertificates: false },
+    sessionActor,
+  );
+  assert.equal(certUpdated.autoIssueCertificates, false);
+  assert.notEqual(certUpdated.updatedAt.toISOString(), initialVersion);
+
+  await assert.rejects(
+    () =>
+      service.update(
+        { siteName: 'Stale Update', expectedUpdatedAt: initialVersion },
+        sessionActor,
+      ),
+    (err) => err instanceof ConflictException,
+  );
+});
+
+test('SiteSettingsDto ValidationPipe rejects missing, malformed, unknown fields and oversized URLs', async () => {
   const pipe = new ValidationPipe({
     whitelist: true,
     forbidNonWhitelisted: true,
@@ -318,21 +408,50 @@ test('SiteSettingsDto ValidationPipe rejects unknown fields and oversized URLs',
 
   await assert.rejects(() =>
     pipe.transform(
-      { siteName: 'Valid', autoIssueCertificates: false },
+      { siteName: 'Missing Version' },
       { type: 'body', metatype: SiteSettingsDto },
     ),
   );
 
   await assert.rejects(() =>
     pipe.transform(
-      { siteName: 'Valid', unexpectedField: 123 },
+      { siteName: 'Bad Date', expectedUpdatedAt: '2026-02-31T00:00:00.000Z' },
+      { type: 'body', metatype: SiteSettingsDto },
+    ),
+  );
+
+  await assert.rejects(() =>
+    pipe.transform({}, { type: 'body', metatype: ResetSiteSettingsDto }),
+  );
+
+  await assert.rejects(() =>
+    pipe.transform(
+      {
+        siteName: 'Valid',
+        autoIssueCertificates: false,
+        expectedUpdatedAt: '2026-12-15T10:00:00.000Z',
+      },
       { type: 'body', metatype: SiteSettingsDto },
     ),
   );
 
   await assert.rejects(() =>
     pipe.transform(
-      { logoUrl: `https://example.com/${'a'.repeat(2040)}.png` },
+      {
+        siteName: 'Valid',
+        unexpectedField: 123,
+        expectedUpdatedAt: '2026-12-15T10:00:00.000Z',
+      },
+      { type: 'body', metatype: SiteSettingsDto },
+    ),
+  );
+
+  await assert.rejects(() =>
+    pipe.transform(
+      {
+        logoUrl: `https://example.com/${'a'.repeat(2040)}.png`,
+        expectedUpdatedAt: '2026-12-15T10:00:00.000Z',
+      },
       { type: 'body', metatype: SiteSettingsDto },
     ),
   );
@@ -350,16 +469,17 @@ test('SiteSettingsDto ValidationPipe rejects unknown fields and oversized URLs',
   assert.equal(validReset.expectedUpdatedAt, '2026-12-15T10:00:00.000Z');
 });
 
-test('MediaService.forViewer does not expose course-owned asset referenced by SiteSettings publicly', async () => {
+test('MediaService.forViewer restricts SiteSettings public refs to image/* library assets', async () => {
   const ownedAsset = {
     id: IDS.asset,
     category: MediaCategory.MEDIA,
     scheduledDeleteAt: null,
     ownerCourseId: IDS.course,
+    mimeType: 'image/png',
   };
   let siteSettingsQueried = false;
-  const db = {
-    mediaAsset: { findUnique: async () => ownedAsset },
+  const makeDb = (assetRecord, overrides = {}) => ({
+    mediaAsset: { findUnique: async () => assetRecord },
     course: { count: async () => 0, findFirst: async () => null },
     learningProgram: { count: async () => 0, findFirst: async () => null },
     siteSettings: {
@@ -373,13 +493,45 @@ test('MediaService.forViewer does not expose course-owned asset referenced by Si
     homeworkAssignment: { count: async () => 0 },
     question: { findMany: async () => [] },
     lesson: { findMany: async () => [] },
-  };
-  const service = new MediaService(db, {}, {}, {});
+    ...overrides,
+  });
+  const ownedService = new MediaService(makeDb(ownedAsset), {}, {}, {});
   await assert.rejects(
-    () => service.forViewer(IDS.asset, undefined),
+    () => ownedService.forViewer(IDS.asset, undefined),
     (err) => err instanceof NotFoundException,
   );
   assert.equal(siteSettingsQueried, false);
+
+  const nonImageAsset = {
+    id: IDS.asset,
+    category: MediaCategory.MEDIA,
+    scheduledDeleteAt: null,
+    ownerCourseId: null,
+    mimeType: 'application/pdf',
+  };
+  const nonImageService = new MediaService(
+    makeDb(nonImageAsset, { homeworkAssignment: { count: async () => 1 } }),
+    {},
+    {},
+    {},
+  );
+  await assert.rejects(
+    () => nonImageService.forViewer(IDS.asset, undefined),
+    (err) => err instanceof NotFoundException,
+  );
+  assert.equal(siteSettingsQueried, false);
+
+  const validAsset = {
+    id: IDS.asset,
+    category: MediaCategory.MEDIA,
+    scheduledDeleteAt: null,
+    ownerCourseId: null,
+    mimeType: 'image/png',
+  };
+  const validService = new MediaService(makeDb(validAsset), {}, {}, {});
+  const loaded = await validService.forViewer(IDS.asset, undefined);
+  assert.equal(loaded.id, IDS.asset);
+  assert.equal(siteSettingsQueried, true);
 });
 
 test('AuditInterceptor derives SITESETTINGS.RESET_DEFAULTS for reset-defaults', () => {

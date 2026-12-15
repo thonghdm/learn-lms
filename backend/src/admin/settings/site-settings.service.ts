@@ -97,11 +97,27 @@ export class SiteSettingsService {
     existingUpdatedAt: Date | undefined,
     expectedUpdatedAt: string | undefined,
   ) {
-    if (!expectedUpdatedAt || !existingUpdatedAt) return;
-    if (existingUpdatedAt.toISOString() !== new Date(expectedUpdatedAt).toISOString()) {
+    if (typeof expectedUpdatedAt !== 'string' || !expectedUpdatedAt.trim()) {
+      throw new BadRequestException({
+        code: 'EXPECTED_UPDATED_AT_REQUIRED',
+        message: 'expectedUpdatedAt is required for site settings updates',
+      });
+    }
+    const parsed = new Date(expectedUpdatedAt);
+    if (Number.isNaN(parsed.getTime())) {
+      throw new BadRequestException({
+        code: 'INVALID_EXPECTED_UPDATED_AT',
+        message: 'expectedUpdatedAt must be a valid ISO-8601 timestamp',
+      });
+    }
+    if (
+      !existingUpdatedAt ||
+      existingUpdatedAt.toISOString() !== parsed.toISOString()
+    ) {
       throw new ConflictException({
         code: 'SITE_SETTINGS_CONFLICT',
-        message: 'Site settings were modified by another session. Reload and try again.',
+        message:
+          'Site settings were modified by another session. Reload and try again.',
       });
     }
   }
@@ -188,12 +204,6 @@ export class SiteSettingsService {
         ];
         const assetIds = collectMediaAssetIds({ texts: urlFields });
         if (assetIds.length > 0) {
-          await finalizeTemporaryMediaAssets(
-            db,
-            current.id,
-            { texts: urlFields },
-            { courseId: null },
-          );
           const assets = await db.mediaAsset.findMany({
             where: { id: { in: assetIds } },
             select: { id: true, mimeType: true },
@@ -203,6 +213,12 @@ export class SiteSettingsService {
               'Site branding and watermark assets must be images',
             );
           }
+          await finalizeTemporaryMediaAssets(
+            db,
+            current.id,
+            { texts: urlFields },
+            { courseId: null },
+          );
         }
 
         return db.siteSettings.upsert({
@@ -233,7 +249,7 @@ export class SiteSettingsService {
     return this.rbac.mutate(run);
   }
 
-  reset(actor: SessionActor, dto?: ResetSiteSettingsDto) {
+  reset(actor: SessionActor, dto: ResetSiteSettingsDto) {
     return this.rbac.mutateAcademic(
       actor,
       'site_settings',

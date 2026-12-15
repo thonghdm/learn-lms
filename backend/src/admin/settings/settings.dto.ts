@@ -3,6 +3,7 @@ import {
   ArrayUnique,
   IsArray,
   IsBoolean,
+  IsDefined,
   IsEmail,
   IsEnum,
   IsIn,
@@ -67,10 +68,10 @@ export class SiteSettingsDto {
   @IsOptional() @IsString() @MaxLength(40) watermarkCustomText?: string | null;
   @IsOptional() @IsString() @Matches(displayUrl) @MaxLength(2048) watermarkImageUrl?:
     string | null;
-  @IsOptional() @IsISO8601() expectedUpdatedAt?: string;
+  @IsDefined() @IsISO8601({ strict: true }) expectedUpdatedAt!: string;
 }
 export class ResetSiteSettingsDto {
-  @IsOptional() @IsISO8601() expectedUpdatedAt?: string;
+  @IsDefined() @IsISO8601({ strict: true }) expectedUpdatedAt!: string;
 }
 export class CertificateSettingsDto {
   @IsBoolean() autoIssueCertificates: boolean;

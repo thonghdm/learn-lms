@@ -51,7 +51,7 @@ export class SiteSettingsController {
   @RequirePermission('site_settings', 'update')
   reset(
     @Req() req: { user: SessionActor },
-    @Body() dto?: ResetSiteSettingsDto,
+    @Body() dto: ResetSiteSettingsDto,
   ) {
     return this.service.reset(req.user, dto);
   }

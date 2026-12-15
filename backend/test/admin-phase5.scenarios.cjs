@@ -4,14 +4,28 @@ module.exports = async function scenarios(app, db) {
   const { jwtConstants } = require('../dist/auth/constants');
   const { signSessionToken } = require('./test-auth-token.cjs');
   const jwt = new JwtService({ secret: jwtConstants.secret });
+  const sysRole =
+    (await db.role.findFirst({ where: { isSystemAdmin: true } })) ??
+    (await db.role.create({
+      data: {
+        code: 'phase5-sys-admin',
+        name: 'Phase 5 System Admin',
+        isSystemAdmin: true,
+        level: 1,
+      },
+    }));
   const admin = await db.user.create({
     data: {
       username: 'settings-admin',
       email: 'admin@test.invalid',
       password: 'unused',
       role: 'admin',
+      canAccessConsole: true,
       memberships: {
         create: { organizationId: 'default-academic', role: 'admin' },
+      },
+      userRoles: {
+        create: { roleId: sysRole.id },
       },
     },
   });
@@ -48,10 +62,30 @@ module.exports = async function scenarios(app, db) {
   );
   await call('GET', settings, 403, undefined, learner);
   await call('GET', settings, 401, undefined, null);
-  await call('PATCH', settings, 400, { videoIdleTimeoutSeconds: 59 });
-  await call('PATCH', settings, 400, { watermarkCustomText: 'x'.repeat(41) });
-  await call('PATCH', settings, 400, { watermarkFields: ['unsupported'] });
-  await call('PATCH', settings, 400, { logoUrl: 'javascript:alert(1)' });
+  const initialAdminSettings = await call('GET', settings, 200);
+  let expectedUpdatedAt = initialAdminSettings.updatedAt;
+  assert.equal(initialAdminSettings.capabilities?.update, true);
+  await call('PATCH', settings, 400, { siteName: 'Missing Version' });
+  await call('PATCH', settings, 409, {
+    siteName: 'Stale Version',
+    expectedUpdatedAt: '2020-01-01T00:00:00.000Z',
+  });
+  await call('PATCH', settings, 400, {
+    videoIdleTimeoutSeconds: 59,
+    expectedUpdatedAt,
+  });
+  await call('PATCH', settings, 400, {
+    watermarkCustomText: 'x'.repeat(41),
+    expectedUpdatedAt,
+  });
+  await call('PATCH', settings, 400, {
+    watermarkFields: ['unsupported'],
+    expectedUpdatedAt,
+  });
+  await call('PATCH', settings, 400, {
+    logoUrl: 'javascript:alert(1)',
+    expectedUpdatedAt,
+  });
   const asset = await db.mediaAsset.create({
     data: {
       originalName: 'logo.png',
@@ -61,12 +95,14 @@ module.exports = async function scenarios(app, db) {
     },
   });
   const url = '/media/assets/' + asset.id;
-  await call('PATCH', settings, 200, {
+  const savedSettings = await call('PATCH', settings, 200, {
     siteName: 'Training',
     logoUrl: url,
     watermarkFields: ['fullName'],
     watermarkEnabled: true,
+    expectedUpdatedAt,
   });
+  expectedUpdatedAt = savedSettings.updatedAt;
   const publicSettings = await call(
     'GET',
     '/site-settings/public',
@@ -84,7 +120,11 @@ module.exports = async function scenarios(app, db) {
     true,
   );
   await call('DELETE', '/admin/media/assets/' + asset.id, 409);
-  await call('POST', settings + '/reset-defaults', 201, {});
+  await call('POST', settings + '/reset-defaults', 400, {});
+  const resetSettings = await call('POST', settings + '/reset-defaults', 201, {
+    expectedUpdatedAt,
+  });
+  expectedUpdatedAt = resetSettings.updatedAt;
   assert.equal(await media.inUse(asset), false);
   await call('PATCH', '/admin/notification-settings', 400, {
     notificationEmails: ['bad'],
@@ -102,6 +142,17 @@ module.exports = async function scenarios(app, db) {
   await call('PATCH', '/admin/certificates/settings', 200, {
     autoIssueCertificates: false,
   });
+  assert.equal(
+    (await call('GET', '/admin/certificates/settings', 200))
+      .autoIssueCertificates,
+    false,
+  );
+  const afterCertSettings = await call('GET', settings, 200);
+  expectedUpdatedAt = afterCertSettings.updatedAt;
+  const resetAfterCert = await call('POST', settings + '/reset-defaults', 201, {
+    expectedUpdatedAt,
+  });
+  expectedUpdatedAt = resetAfterCert.updatedAt;
   assert.equal(
     (await call('GET', '/admin/certificates/settings', 200))
       .autoIssueCertificates,
