@@ -68,10 +68,33 @@ export class MediaService {
       },
     });
     if (
-      !lessons.length ||
+      (!lessons.length && asset.ownerCourseId === null) ||
       (await this.hasOtherReference(assetUrl(id), this.db, true))
     )
       return asset;
+    if (!lessons.length && asset.ownerCourseId !== null) {
+      if (userId) {
+        if (hasPermission(await this.rbac.user(userId), 'media', 'view'))
+          return asset;
+        const ownedEnrollment = await this.db.enrollment.findFirst({
+          where: {
+            userId,
+            courseId: asset.ownerCourseId,
+            status: 'ACTIVE',
+            course: { organizationId: 'default-academic', status: 'PUBLISHED' },
+            user: {
+              active: true,
+              memberships: {
+                some: { organizationId: 'default-academic', active: true },
+              },
+            },
+          },
+          select: { id: true },
+        });
+        if (ownedEnrollment) return asset;
+      }
+      throw new NotFoundException('Media asset not found');
+    }
     const academic = lessons.filter(
       (l) => l.course.organizationId === 'default-academic',
     );

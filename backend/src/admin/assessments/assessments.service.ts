@@ -18,11 +18,14 @@ import { PrismaService } from '../../prisma/prisma.service';
 import { RbacService } from '../../rbac/rbac.service';
 import {
   academic,
-  academicCourse,
   json,
   pagination,
   requireCourseSession,
 } from '../courses/course-builder.helpers';
+import {
+  assertCourseStructureEditable,
+  lockAcademicCourse,
+} from '../../courses/academic-course-lifecycle';
 import {
   AssessmentsQueryDto,
   AssessmentQuestionsDto,
@@ -306,7 +309,8 @@ export class AssessmentsService {
   addCourseLink(id: string, dto: CourseLinkDto) {
     return this.rbac.mutate(async (db) => {
       await requireAssessment(db, id);
-      const course = await academicCourse(db, dto.courseId);
+      const course = await lockAcademicCourse(db, dto.courseId);
+      await assertCourseStructureEditable(db, course);
       if (dto.placement === 'SESSION') {
         if (!dto.sessionId)
           throw new BadRequestException(
@@ -365,14 +369,18 @@ export class AssessmentsService {
   }
   removeCourseLink(id: string, linkId: string) {
     return this.rbac.mutate(async (db) => {
-      const deleted = await db.courseAssessmentLink.deleteMany({
+      const link = await db.courseAssessmentLink.findFirst({
         where: {
           id: linkId,
           assessmentId: id,
           course: { organizationId: academic },
         },
+        select: { id: true, courseId: true },
       });
-      if (!deleted.count) throw new NotFoundException('Course link not found');
+      if (!link) throw new NotFoundException('Course link not found');
+      const course = await lockAcademicCourse(db, link.courseId);
+      await assertCourseStructureEditable(db, course);
+      await db.courseAssessmentLink.delete({ where: { id: link.id } });
       return { deleted: true };
     });
   }

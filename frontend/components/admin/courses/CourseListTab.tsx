@@ -200,12 +200,16 @@ export function CourseListTab() {
       toast.success(dict.toasts.duplicated(res.data.title));
       void reload();
     } catch (error) {
+      const classified = classifyApiError(error);
       toast.error(
-        getLocalizedApiError(error, t, { isCriticalNonIdempotent: true }),
+        classified.kind === "conflict" || classified.kind === "validation"
+          ? enterpriseError(error, t)
+          : getLocalizedApiError(error, t, { isCriticalNonIdempotent: true }),
       );
-      if (classifyApiError(error).isUncertainOutcome) {
+      if (classified.isUncertainOutcome) {
         void reload();
       }
+      throw error;
     } finally {
       busyLockRef.current = false;
       setBusyCourseId(null);

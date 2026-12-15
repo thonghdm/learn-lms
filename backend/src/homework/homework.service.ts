@@ -39,6 +39,10 @@ import {
   json,
   requireCourseSession,
 } from '../admin/courses/course-builder.helpers';
+import {
+  assertCourseStructureEditable,
+  lockAcademicCourse,
+} from '../courses/academic-course-lifecycle';
 import { validateHomeworkFile } from './homework-file-policy';
 import { NotificationsService } from '../organizations/notifications.service';
 import { hasPermission } from '../rbac/rbac.service';
@@ -2232,7 +2236,13 @@ export class HomeworkService {
     dto: CreateHomeworkAssignmentDto,
   ) {
     return this.rbac.mutate(async (db) => {
-      const course = await academicCourse(db, courseId);
+      const course = await lockAcademicCourse(db, courseId);
+      if (
+        dto.requiredForCompletion === true ||
+        dto.status === HomeworkAssignmentStatus.PUBLISHED
+      ) {
+        await assertCourseStructureEditable(db, course);
+      }
       if (course.deliveryMode === 'OFFLINE' && dto.lessonId)
         throw new BadRequestException(
           'Choose an offline session instead of a chapter',
@@ -2298,7 +2308,7 @@ export class HomeworkService {
     dto: UpdateHomeworkAssignmentDto,
   ) {
     return this.rbac.mutate(async (db) => {
-      const course = await academicCourse(db, courseId);
+      const course = await lockAcademicCourse(db, courseId);
       await db.$queryRaw`SELECT "id" FROM "HomeworkAssignment" WHERE "id" = ${assignmentId} AND "courseId" = ${courseId} FOR UPDATE`;
       const assignment = await db.homeworkAssignment.findFirst({
         where: { id: assignmentId, courseId },
@@ -2309,6 +2319,30 @@ export class HomeworkService {
         throw new BadRequestException(
           'Update the legacy-default assignment through the compatibility endpoint',
         );
+      const requiredChanged =
+        dto.requiredForCompletion !== undefined &&
+        dto.requiredForCompletion !== assignment.requiredForCompletion;
+      const placementChanged =
+        (dto.lessonId !== undefined && dto.lessonId !== assignment.lessonId) ||
+        (dto.sessionId !== undefined && dto.sessionId !== assignment.sessionId);
+      const isOrBecomesRequired =
+        assignment.requiredForCompletion || dto.requiredForCompletion === true;
+      const statusChangedOnRequired =
+        isOrBecomesRequired &&
+        dto.status !== undefined &&
+        dto.status !== assignment.status;
+      const contentChangedOnRequired =
+        isOrBecomesRequired &&
+        ((dto.title !== undefined && dto.title.trim() !== assignment.title) ||
+          (dto.prompt !== undefined && dto.prompt !== assignment.prompt));
+      if (
+        requiredChanged ||
+        placementChanged ||
+        statusChangedOnRequired ||
+        contentChangedOnRequired
+      ) {
+        await assertCourseStructureEditable(db, course);
+      }
       const lessonId =
         dto.lessonId === undefined ? assignment.lessonId : dto.lessonId;
       const sessionId =
@@ -2424,7 +2458,8 @@ export class HomeworkService {
 
   archiveAssignment(courseId: string, assignmentId: string, actorId: string) {
     return this.rbac.mutate(async (db) => {
-      await academicCourse(db, courseId);
+      const course = await lockAcademicCourse(db, courseId);
+      await db.$queryRaw`SELECT "id" FROM "HomeworkAssignment" WHERE "id" = ${assignmentId} AND "courseId" = ${courseId} FOR UPDATE`;
       const assignment = await db.homeworkAssignment.findFirst({
         where: { id: assignmentId, courseId },
       });
@@ -2434,6 +2469,12 @@ export class HomeworkService {
         throw new BadRequestException(
           'The legacy-default assignment cannot be archived',
         );
+      if (
+        assignment.requiredForCompletion &&
+        assignment.status !== HomeworkAssignmentStatus.ARCHIVED
+      ) {
+        await assertCourseStructureEditable(db, course);
+      }
       const archived = await db.homeworkAssignment.update({
         where: { id: assignmentId },
         data: { status: HomeworkAssignmentStatus.ARCHIVED },
@@ -2455,6 +2496,7 @@ export class HomeworkService {
 
   updateLegacySettings(courseId: string, actorId: string, dto: HomeworkDto) {
     return this.rbac.mutate(async (db) => {
+      const lockedCourse = await lockAcademicCourse(db, courseId);
       const course = await academicCourse(db, courseId);
       await this.validateGraders(db, dto.homeworkGraderIds);
       await db.$queryRaw`SELECT "id" FROM "HomeworkAssignment" WHERE "assignmentKey" = 'legacy-default' AND "courseId" = ${courseId} FOR UPDATE`;
@@ -2466,6 +2508,23 @@ export class HomeworkService {
           },
         },
       });
+      const reqChanged =
+        dto.homeworkRequiredForCompletion !== undefined &&
+        dto.homeworkRequiredForCompletion !==
+          course.homeworkRequiredForCompletion;
+      const effectiveRequired =
+        dto.homeworkRequiredForCompletion ??
+        course.homeworkRequiredForCompletion;
+      const currentEnabled = assignment
+        ? assignment.status === HomeworkAssignmentStatus.PUBLISHED
+        : course.homeworkEnabled;
+      const enabledChangedWhileRequired =
+        effectiveRequired &&
+        dto.homeworkEnabled !== undefined &&
+        dto.homeworkEnabled !== currentEnabled;
+      if (reqChanged || enabledChangedWhileRequired) {
+        await assertCourseStructureEditable(db, lockedCourse);
+      }
       const submissionCount = assignment
         ? await db.homeworkSubmission.count({
             where: { assignmentId: assignment.id },

@@ -8,6 +8,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { createLegacyDefaultHomeworkAssignment } from '../homework/homework-default';
 import { RbacService } from '../rbac/rbac.service';
 import {
+  assertOnlineChapterContentReady,
   assertSafeCourseUrl,
   requireAcademicCourseActor,
 } from '../courses/academic-course-lifecycle';
@@ -43,21 +44,15 @@ export class AiCourseWizardService {
     this.ai.requireConfiguration();
     let sourceText = dto.sourceText ?? '';
     const assets = await this.db.mediaAsset.findMany({
-      where: { id: { in: dto.mediaAssetIds ?? [] }, category: 'MEDIA' },
+      where: {
+        id: { in: dto.mediaAssetIds ?? [] },
+        category: 'MEDIA',
+        ownerCourseId: null,
+      },
     });
     if (assets.length !== (dto.mediaAssetIds?.length ?? 0))
       throw new NotFoundException('Media asset not found');
     for (const asset of assets) {
-      if (
-        asset.ownerCourseId &&
-        !(await this.db.course.findFirst({
-          where: {
-            id: asset.ownerCourseId,
-            organizationId: 'default-academic',
-          },
-        }))
-      )
-        throw new NotFoundException('Media asset not found');
       if (
         !['text/plain', 'text/csv', 'application/csv'].includes(
           asset.mimeType.split(';')[0].toLowerCase(),
@@ -172,25 +167,45 @@ export class AiCourseWizardService {
     const rawCode = dto.code?.trim().toUpperCase();
     const code = rawCode ? rawCode : null;
     const status = dto.status ?? 'DRAFT';
-    if (
-      status === 'PUBLISHED' &&
-      dto.chapters.some(
-        (c) =>
-          !(c.content ?? '')
-            .replace(/<[^>]+>/g, ' ')
-            .replace(/&nbsp;/gi, ' ')
-            .trim(),
-      )
-    ) {
-      throw new BadRequestException(
-        'Cannot publish course with empty chapter content',
-      );
+    if (status !== 'PUBLISHED' && dto.isPublic === true) {
+      throw new BadRequestException({
+        code: 'COURSE_PUBLIC_REQUIRES_PUBLISHED',
+        message:
+          'Only published courses can be publicly visible in the catalog.',
+      });
     }
+    if (status === 'PUBLISHED') {
+      assertOnlineChapterContentReady(dto.chapters);
+    }
+    const isPublic = status === 'PUBLISHED' ? dto.isPublic === true : false;
+    const mediaIds = new Set<string>();
+    const scanMedia = (text: string | null | undefined) => {
+      if (!text) return;
+      const regex =
+        /\/media\/assets\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})/gi;
+      for (const match of text.matchAll(regex)) {
+        mediaIds.add(match[1]);
+      }
+    };
+    scanMedia(dto.imageUrl);
+    for (const ch of dto.chapters) scanMedia(ch.content);
 
     return this.rbac.mutate(async (db) => {
       await requireAcademicCourseActor(db, actorId, 'course', 'create');
       if (status === 'PUBLISHED') {
         await requireAcademicCourseActor(db, actorId, 'course', 'update');
+      }
+      if (mediaIds.size > 0) {
+        const validCount = await db.mediaAsset.count({
+          where: {
+            id: { in: [...mediaIds] },
+            category: 'MEDIA',
+            ownerCourseId: null,
+          },
+        });
+        if (validCount !== mediaIds.size) {
+          throw new BadRequestException('Invalid or unauthorized media IDs');
+        }
       }
       await validateTags(db, dto.tagIds);
       const targetInstructorId = dto.instructorId || actorId;
@@ -241,7 +256,7 @@ export class AiCourseWizardService {
           enrollmentMode: dto.enrollmentMode ?? 'PUBLIC',
           requireAttendanceForCompletion: false,
           status,
-          isPublic: status === 'PUBLISHED',
+          isPublic,
           publishedAt: status === 'PUBLISHED' ? new Date() : null,
           quizJson: dto.quizQuestions?.length
             ? JSON.stringify({
@@ -278,6 +293,7 @@ export class AiCourseWizardService {
         id: course.id,
         title: course.title,
         status,
+        isPublic,
         chapterCount: dto.chapters.length,
         questionCount: dto.quizQuestions?.length ?? 0,
       };

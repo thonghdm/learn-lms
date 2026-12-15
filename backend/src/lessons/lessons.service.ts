@@ -9,6 +9,7 @@ import { CourseStatus, Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { contentSnapshot } from '../admin/courses/course-builder.helpers';
 import {
+  assertCourseStructureEditable,
   assertSafeCourseUrl,
   deleteAcademicLessonSafe,
   lockAcademicCourse,
@@ -45,7 +46,8 @@ export class LessonsService {
         : undefined;
 
     return this.prisma.$transaction(async (tx) => {
-      await lockAcademicCourse(tx, courseId);
+      const course = await lockAcademicCourse(tx, courseId);
+      await assertCourseStructureEditable(tx, course);
       const maxOrder = await tx.lesson.findFirst({
         where: { courseId },
         orderBy: { order: 'desc' },
@@ -225,7 +227,7 @@ export class LessonsService {
           'Moving a lesson across courses is not supported',
         );
       }
-      await lockAcademicCourse(tx, lesson.courseId);
+      const course = await lockAcademicCourse(tx, lesson.courseId);
 
       const safeUpdate: Prisma.LessonUpdateInput = {};
       if (title !== undefined) safeUpdate.title = title;
@@ -237,6 +239,15 @@ export class LessonsService {
           typeof data.videoUrl === 'string'
             ? data.videoUrl.trim() || null
             : null;
+      }
+
+      const substantiveChanged =
+        (safeUpdate.content !== undefined &&
+          safeUpdate.content !== lesson.content) ||
+        (safeUpdate.videoUrl !== undefined &&
+          safeUpdate.videoUrl !== lesson.videoUrl);
+      if (substantiveChanged) {
+        await assertCourseStructureEditable(tx, course);
       }
 
       const hash = contentSnapshot({

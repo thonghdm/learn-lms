@@ -198,6 +198,7 @@ export interface CreateCourseData {
   price?: number;
   instructorId: string;
   status?: CourseStatus;
+  isPublic?: boolean;
   isPublished?: boolean;
   imageUrl?: string;
 }
@@ -210,6 +211,7 @@ export interface UpdateCourseData {
   price?: number;
   instructorId?: string;
   status?: CourseStatus;
+  isPublic?: boolean;
   isPublished?: boolean;
 }
 

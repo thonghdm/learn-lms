@@ -17,14 +17,21 @@ import { createLegacyDefaultHomeworkAssignment } from '../homework/homework-defa
 import { CreateCourseDto } from '../courses/dto/create-course.dto';
 import { UpdateCourseDto } from '../courses/dto/update-course.dto';
 import {
+  assertCourseStructureEditable,
+  assertOnlineChapterContentReady,
   assertSafeCourseUrl,
   deleteAcademicLessonSafe,
   deleteUnusedAcademicCourse,
+  getCourseStructureProtection,
   lockAcademicCourse,
   publicationUpdate,
   requireAcademicCourseActor,
   resolveCourseStatus,
 } from '../courses/academic-course-lifecycle';
+import {
+  MediaFilesService,
+  type StoredAssetFile,
+} from './media/media-files.service';
 import { courseDisplayOrder } from '../courses/course-display-order';
 import { CreateLessonDto } from '../lessons/dto/create-lesson.dto';
 import {
@@ -50,7 +57,7 @@ const ADMIN_COURSE_INCLUDE = {
       enrollments: true,
       assignments: true,
       assignmentRules: true,
-      enrollmentRequests: { where: { status: 'PENDING' as const } },
+      enrollmentRequests: true,
       videoProgress: true,
       reviews: true,
       surveyResponses: true,
@@ -82,12 +89,57 @@ function resolveCourseOrderBy(
   }
 }
 
+function extractMediaAssetIdsFromCourse(source: {
+  imageUrl: string | null;
+  lessons: Array<{
+    primaryMediaId: string | null;
+    attachmentMediaIds: Prisma.JsonValue;
+    videoUrl: string | null;
+    content: string | null;
+  }>;
+}): string[] {
+  const ids = new Set<string>();
+  const scanUrl = (text: string | null | undefined) => {
+    if (!text) return;
+    const regex =
+      /\/media\/assets\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})/gi;
+    for (const match of text.matchAll(regex)) {
+      ids.add(match[1]);
+    }
+  };
+  scanUrl(source.imageUrl);
+  for (const lesson of source.lessons) {
+    if (lesson.primaryMediaId) ids.add(lesson.primaryMediaId);
+    if (Array.isArray(lesson.attachmentMediaIds)) {
+      for (const raw of lesson.attachmentMediaIds) {
+        if (typeof raw === 'string' && raw) ids.add(raw);
+      }
+    }
+    scanUrl(lesson.videoUrl);
+    scanUrl(lesson.content);
+  }
+  return [...ids];
+}
+
+function rewriteMediaUrls(
+  value: string | null,
+  idMap: Map<string, string>,
+): string | null {
+  if (!value || idMap.size === 0) return value;
+  let next = value;
+  for (const [oldId, newId] of idMap.entries()) {
+    next = next.split(`/media/assets/${oldId}`).join(`/media/assets/${newId}`);
+  }
+  return next;
+}
+
 @Injectable()
 export class AdminService {
   constructor(
     private prisma: PrismaService,
     private readonly builder: CourseBuilderService,
     private readonly rbac: RbacService,
+    private readonly mediaFiles: MediaFilesService,
   ) {}
 
   private formatAdminCourse<
@@ -324,9 +376,15 @@ export class AdminService {
       throw new NotFoundException('Course not found');
     }
 
+    const [builderDetail, protection] = await Promise.all([
+      this.builder.detail(id),
+      getCourseStructureProtection(this.prisma, course),
+    ]);
+
     return {
       ...this.formatAdminCourse(course),
-      ...(await this.builder.detail(id)),
+      ...builderDetail,
+      structureProtected: protection.protected,
     };
   }
 
@@ -335,6 +393,7 @@ export class AdminService {
       instructorId,
       isPublished,
       status: requestedStatus,
+      isPublic: requestedIsPublic,
       code: rawCode,
       tagIds,
       ...courseData
@@ -356,6 +415,21 @@ export class AdminService {
       isPublished,
       CourseStatus.DRAFT,
     );
+    if (status !== CourseStatus.PUBLISHED && requestedIsPublic === true) {
+      throw new BadRequestException({
+        code: 'COURSE_PUBLIC_REQUIRES_PUBLISHED',
+        message:
+          'Only published courses can be publicly visible in the catalog.',
+      });
+    }
+    if (
+      status === CourseStatus.PUBLISHED &&
+      (courseData.deliveryMode ?? 'ONLINE') === 'ONLINE'
+    ) {
+      assertOnlineChapterContentReady([]);
+    }
+    const isPublic =
+      status === CourseStatus.PUBLISHED ? requestedIsPublic === true : false;
     const course = await this.rbac.mutate(async (db) => {
       await requireAcademicCourseActor(db, actorId, 'course', 'create');
       await this.validateActiveAcademicUser(db, instructorId);
@@ -387,7 +461,7 @@ export class AdminService {
           courseTags: { create: (tagIds ?? []).map((tagId) => ({ tagId })) },
           publishedAt: status === CourseStatus.PUBLISHED ? new Date() : null,
           status,
-          isPublic: status === CourseStatus.PUBLISHED,
+          isPublic,
           organizationId: 'default-academic',
           title: courseData.title.trim(),
           imageUrl: courseData.imageUrl?.trim() || null,
@@ -429,6 +503,7 @@ export class AdminService {
         instructorId,
         isPublished,
         status: requestedStatus,
+        isPublic: requestedIsPublic,
         code: rawCode,
         imageUrl,
         tagIds,
@@ -503,13 +578,20 @@ export class AdminService {
         data.author = { connect: { id: instructorId } };
       }
 
-      if (requestedStatus !== undefined || isPublished !== undefined) {
+      if (
+        requestedStatus !== undefined ||
+        isPublished !== undefined ||
+        requestedIsPublic !== undefined
+      ) {
         const nextStatus = resolveCourseStatus(
           requestedStatus,
           isPublished,
           course.status,
         );
-        Object.assign(data, await publicationUpdate(db, course, nextStatus));
+        Object.assign(
+          data,
+          await publicationUpdate(db, course, nextStatus, requestedIsPublic),
+        );
       }
 
       await validateTags(db, tagIds);
@@ -527,13 +609,18 @@ export class AdminService {
     });
   }
 
-  async updateCourseStatus(actorId: string, id: string, status: CourseStatus) {
+  async updateCourseStatus(
+    actorId: string,
+    id: string,
+    status: CourseStatus,
+    isPublic?: boolean,
+  ) {
     return this.rbac.mutate(async (db) => {
       await requireAcademicCourseActor(db, actorId, 'course', 'update');
       const course = await lockAcademicCourse(db, id);
       const updated = await db.course.update({
         where: { id },
-        data: await publicationUpdate(db, course, status),
+        data: await publicationUpdate(db, course, status, isPublic),
         include: ADMIN_COURSE_INCLUDE,
       });
 
@@ -542,86 +629,249 @@ export class AdminService {
   }
 
   async duplicateCourse(actorId: string, id: string) {
-    const duplicated = await this.rbac.mutate(async (db) => {
-      await requireAcademicCourseActor(db, actorId, 'course', 'create');
-      await lockAcademicCourse(db, id);
-      const source = await db.course.findFirst({
-        where: { id, organizationId: 'default-academic' },
-        include: {
-          lessons: { orderBy: [{ order: 'asc' }, { id: 'asc' }] },
-          courseTags: { select: { tagId: true } },
-        },
-      });
-      if (!source) {
-        throw new NotFoundException('Course not found');
-      }
-
-      const copyCode = await this.buildDuplicateCourseCode(db, source.code);
-      const [certTemplate, surveyTemplate] = await Promise.all([
-        source.certificateTemplateId
-          ? db.certificateTemplate.findUnique({
-              where: { id: source.certificateTemplateId },
-              select: { id: true, status: true },
-            })
-          : null,
-        source.surveyTemplateId
-          ? db.surveyTemplate.findUnique({
-              where: { id: source.surveyTemplateId },
-              select: { id: true, status: true },
-            })
-          : null,
-      ]);
-
-      const created = await db.course.create({
-        data: {
-          code: copyCode,
-          status: CourseStatus.DRAFT,
-          isPublic: false,
-          publishedAt: null,
-          organizationId: 'default-academic',
-          title: `${source.title} (Copy)`.slice(0, 200),
-          description: source.description,
-          imageUrl: source.imageUrl,
-          price: source.price,
-          authorId: source.authorId,
-          deliveryMode: source.deliveryMode,
-          enrollmentMode: source.enrollmentMode,
-          primaryLanguage: source.primaryLanguage,
-          trainingHours: source.trainingHours,
-          certificationEnabled: source.certificationEnabled,
-          requireAttendanceForCompletion: false,
-          certificateTemplateId:
-            certTemplate?.status === 'ACTIVE' ? certTemplate.id : null,
-          surveyTemplateId:
-            surveyTemplate?.status === 'ACTIVE' ? surveyTemplate.id : null,
-          courseTags: {
-            create: source.courseTags.map((t) => ({ tagId: t.tagId })),
+    const preSource = await this.prisma.course.findFirst({
+      where: { id, organizationId: 'default-academic' },
+      select: {
+        id: true,
+        imageUrl: true,
+        lessons: {
+          select: {
+            primaryMediaId: true,
+            attachmentMediaIds: true,
+            videoUrl: true,
+            content: true,
           },
-          lessons: {
-            create: source.lessons.map((lesson) => ({
+        },
+      },
+    });
+    if (!preSource) {
+      throw new NotFoundException('Course not found');
+    }
+    const referencedMediaIds = extractMediaAssetIdsFromCourse(preSource);
+    const preAssets = referencedMediaIds.length
+      ? await this.prisma.mediaAsset.findMany({
+          where: { id: { in: referencedMediaIds } },
+        })
+      : [];
+    const copiedFiles = new Map<
+      string,
+      {
+        stored: StoredAssetFile;
+        source: (typeof preAssets)[number];
+      }
+    >();
+    try {
+      for (const asset of preAssets) {
+        if (asset.category === 'MEDIA' && asset.ownerCourseId === preSource.id) {
+          const stored = await this.mediaFiles.copy(asset);
+          copiedFiles.set(asset.id, { stored, source: asset });
+        }
+      }
+    } catch {
+      await Promise.allSettled(
+        [...copiedFiles.values()].map((item) =>
+          this.mediaFiles.remove(item.stored),
+        ),
+      );
+      throw new ConflictException({
+        code: 'COURSE_DUPLICATE_MEDIA_RESTRICTED',
+        message:
+          'Cannot duplicate course because course-owned media could not be safely copied.',
+      });
+    }
+
+    try {
+      const duplicated = await this.rbac.mutate(async (db) => {
+        await requireAcademicCourseActor(db, actorId, 'course', 'create');
+        await lockAcademicCourse(db, id);
+        const source = await db.course.findFirst({
+          where: { id, organizationId: 'default-academic' },
+          include: {
+            lessons: { orderBy: [{ order: 'asc' }, { id: 'asc' }] },
+            courseTags: { select: { tagId: true } },
+          },
+        });
+        if (!source) {
+          throw new NotFoundException('Course not found');
+        }
+
+        const liveMediaIds = extractMediaAssetIdsFromCourse(source);
+        const liveAssets = liveMediaIds.length
+          ? await db.mediaAsset.findMany({
+              where: { id: { in: liveMediaIds } },
+            })
+          : [];
+        if (liveAssets.length !== liveMediaIds.length) {
+          throw new ConflictException({
+            code: 'COURSE_DUPLICATE_MEDIA_RESTRICTED',
+            message:
+              'Cannot duplicate course because one or more referenced media assets are missing.',
+          });
+        }
+        const ownedToClone: (typeof liveAssets)[number][] = [];
+        for (const asset of liveAssets) {
+          if (asset.category !== 'MEDIA') {
+            throw new ConflictException({
+              code: 'COURSE_DUPLICATE_MEDIA_RESTRICTED',
+              message:
+                'Cannot duplicate course because referenced media is outside the allowed media library.',
+            });
+          }
+          if (asset.ownerCourseId !== null && asset.ownerCourseId !== source.id) {
+            throw new ConflictException({
+              code: 'COURSE_DUPLICATE_MEDIA_RESTRICTED',
+              message:
+                'Cannot duplicate course because it references private media owned by another course.',
+            });
+          }
+          if (asset.ownerCourseId === source.id) {
+            if (!copiedFiles.has(asset.id)) {
+              throw new ConflictException({
+                code: 'COURSE_DUPLICATE_MEDIA_RESTRICTED',
+                message:
+                  'Course media changed during duplication; please retry.',
+              });
+            }
+            ownedToClone.push(asset);
+          }
+        }
+
+        const sourceAuthor = await db.user.findUnique({
+          where: { id: source.authorId },
+          select: {
+            active: true,
+            memberships: {
+              where: { organizationId: 'default-academic', active: true },
+              select: { id: true },
+            },
+          },
+        });
+        const duplicateAuthorId =
+          sourceAuthor?.active && sourceAuthor.memberships.length > 0
+            ? source.authorId
+            : actorId;
+
+        const copyCode = await this.buildDuplicateCourseCode(db, source.code);
+        const [certTemplate, surveyTemplate] = await Promise.all([
+          source.certificateTemplateId
+            ? db.certificateTemplate.findUnique({
+                where: { id: source.certificateTemplateId },
+                select: { id: true, status: true },
+              })
+            : null,
+          source.surveyTemplateId
+            ? db.surveyTemplate.findUnique({
+                where: { id: source.surveyTemplateId },
+                select: { id: true, status: true },
+              })
+            : null,
+        ]);
+
+        const created = await db.course.create({
+          data: {
+            code: copyCode,
+            status: CourseStatus.DRAFT,
+            isPublic: false,
+            publishedAt: null,
+            organizationId: 'default-academic',
+            title: `${source.title} (Copy)`.slice(0, 200),
+            description: source.description,
+            imageUrl: source.imageUrl,
+            price: source.price,
+            authorId: duplicateAuthorId,
+            deliveryMode: source.deliveryMode,
+            enrollmentMode: source.enrollmentMode,
+            primaryLanguage: source.primaryLanguage,
+            trainingHours: source.trainingHours,
+            certificationEnabled: source.certificationEnabled,
+            requireAttendanceForCompletion: false,
+            certificateTemplateId:
+              certTemplate?.status === 'ACTIVE' ? certTemplate.id : null,
+            surveyTemplateId:
+              surveyTemplate?.status === 'ACTIVE' ? surveyTemplate.id : null,
+            courseTags: {
+              create: source.courseTags.map((t) => ({ tagId: t.tagId })),
+            },
+          },
+          select: { id: true },
+        });
+
+        const clonedIdMap = new Map<string, string>();
+        for (const asset of ownedToClone) {
+          const entry = copiedFiles.get(asset.id)!;
+          const clonedAsset = await db.mediaAsset.create({
+            data: {
+              folderId: asset.folderId,
+              originalName: asset.originalName,
+              storageDriver: entry.stored.storageDriver,
+              storageKey: entry.stored.storageKey,
+              mimeType: asset.mimeType,
+              sizeBytes: asset.sizeBytes,
+              category: 'MEDIA',
+              ownerCourseId: created.id,
+              createdById: actorId,
+            },
+            select: { id: true },
+          });
+          clonedIdMap.set(asset.id, clonedAsset.id);
+        }
+
+        if (clonedIdMap.size > 0) {
+          await db.course.update({
+            where: { id: created.id },
+            data: {
+              imageUrl: rewriteMediaUrls(source.imageUrl, clonedIdMap),
+            },
+          });
+        }
+
+        for (const lesson of source.lessons) {
+          const nextAttachments = Array.isArray(lesson.attachmentMediaIds)
+            ? lesson.attachmentMediaIds.map((raw) =>
+                typeof raw === 'string'
+                  ? (clonedIdMap.get(raw) ?? raw)
+                  : raw,
+              )
+            : [];
+          await db.lesson.create({
+            data: {
+              courseId: created.id,
               title: lesson.title,
               description: lesson.description,
-              content: lesson.content,
-              videoUrl: lesson.videoUrl,
+              content: rewriteMediaUrls(lesson.content, clonedIdMap),
+              videoUrl: rewriteMediaUrls(lesson.videoUrl, clonedIdMap),
               minReadMinutes: lesson.minReadMinutes,
               videoCompletionPercent: lesson.videoCompletionPercent,
               videoDurationSeconds: lesson.videoDurationSeconds,
               glossaryJson: lesson.glossaryJson as Prisma.InputJsonValue,
-              primaryMediaId: lesson.primaryMediaId,
-              attachmentMediaIds:
-                lesson.attachmentMediaIds as Prisma.InputJsonValue,
+              primaryMediaId: lesson.primaryMediaId
+                ? (clonedIdMap.get(lesson.primaryMediaId) ??
+                  lesson.primaryMediaId)
+                : null,
+              attachmentMediaIds: nextAttachments as Prisma.InputJsonValue,
               order: lesson.order,
               contentHash: lesson.contentHash,
-            })),
-          },
-        },
-        include: ADMIN_COURSE_INCLUDE,
-      });
-      await createLegacyDefaultHomeworkAssignment(db, created);
-      return created;
-    });
+            },
+          });
+        }
 
-    return this.formatAdminCourse(duplicated);
+        const fullCreated = await db.course.findUniqueOrThrow({
+          where: { id: created.id },
+          include: ADMIN_COURSE_INCLUDE,
+        });
+        await createLegacyDefaultHomeworkAssignment(db, fullCreated);
+        return fullCreated;
+      });
+
+      return this.formatAdminCourse(duplicated);
+    } catch (error) {
+      await Promise.allSettled(
+        [...copiedFiles.values()].map((item) =>
+          this.mediaFiles.remove(item.stored),
+        ),
+      );
+      throw error;
+    }
   }
 
   async deleteCourse(actorId: string, id: string): Promise<void> {
@@ -655,7 +905,8 @@ export class AdminService {
 
     return this.rbac.mutate(async (db) => {
       await requireAcademicCourseActor(db, actorId, 'course', 'update');
-      await lockAcademicCourse(db, courseId);
+      const course = await lockAcademicCourse(db, courseId);
+      await assertCourseStructureEditable(db, course);
 
       const lastLesson = await db.lesson.findFirst({
         where: { courseId },
@@ -709,7 +960,7 @@ export class AdminService {
           'Moving a lesson across courses is not supported',
         );
       }
-      await lockAcademicCourse(db, lesson.courseId);
+      const course = await lockAcademicCourse(db, lesson.courseId);
 
       const safeUpdate: Prisma.LessonUpdateInput = {};
       if (updateData.title !== undefined) safeUpdate.title = updateData.title;
@@ -721,6 +972,17 @@ export class AdminService {
         safeUpdate.videoUrl = updateData.videoUrl?.trim() || null;
       if (updateData.videoDurationSeconds !== undefined)
         safeUpdate.videoDurationSeconds = updateData.videoDurationSeconds;
+
+      const substantiveChanged =
+        (safeUpdate.content !== undefined &&
+          safeUpdate.content !== lesson.content) ||
+        (safeUpdate.videoUrl !== undefined &&
+          safeUpdate.videoUrl !== lesson.videoUrl) ||
+        (safeUpdate.videoDurationSeconds !== undefined &&
+          safeUpdate.videoDurationSeconds !== lesson.videoDurationSeconds);
+      if (substantiveChanged) {
+        await assertCourseStructureEditable(db, course);
+      }
 
       const hash = contentSnapshot({
         title: (safeUpdate.title as string | undefined) ?? lesson.title,

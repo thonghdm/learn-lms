@@ -94,6 +94,7 @@ export function AiCourseWizard() {
     imageUrl: "",
     code: "",
     status: "DRAFT",
+    isPublic: false,
     enrollmentMode: "PUBLIC",
     tagIds: [],
   });
@@ -434,6 +435,7 @@ export function AiCourseWizard() {
         primaryLanguage: source.primaryLanguage,
         enrollmentMode: finalize.enrollmentMode,
         status: finalize.status,
+        isPublic: finalize.status === "PUBLISHED" ? finalize.isPublic : false,
         tagIds: finalize.tagIds.length ? finalize.tagIds : undefined,
         chapters: chapters.map((chapter) => ({
           title: chapter.title.trim(),

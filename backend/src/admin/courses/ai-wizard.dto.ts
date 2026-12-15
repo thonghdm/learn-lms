@@ -4,6 +4,7 @@ import {
   ArrayMinSize,
   ArrayUnique,
   IsArray,
+  IsBoolean,
   IsDefined,
   IsEnum,
   IsIn,
@@ -120,6 +121,7 @@ export class WizardFinalizeDto {
   enrollmentMode?: CourseEnrollmentMode;
   @ValidateIf(optional) @IsIn(['DRAFT', 'PUBLISHED']) status?:
     'DRAFT' | 'PUBLISHED';
+  @ValidateIf(optional) @IsBoolean() isPublic?: boolean;
   @ValidateIf(optional)
   @IsArray()
   @ArrayUnique()

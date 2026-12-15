@@ -2,10 +2,14 @@
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, Copy, ShieldAlert } from "lucide-react";
+import { toast } from "sonner";
+import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { EnterpriseState } from "@/components/admin/shared/EnterpriseUI";
 import { ConfirmActionDialog } from "@/components/admin/shared/ConfirmActionDialog";
+import api from "@/lib/api";
+import { enterpriseError } from "@/lib/admin-enterprise";
 import { BasicSettingsTab } from "@/components/admin/courses/builder/BasicSettingsTab";
 import { OfflineSessionsTab } from "@/components/admin/courses/builder/OfflineSessionsTab";
 import { ChaptersTab } from "@/components/admin/courses/builder/ChaptersTab";
@@ -45,6 +49,7 @@ export default function CourseBuilderPage() {
   const [tab, setTab] = useState("basic");
   const [dirty, setDirty] = useState(false);
   const [pending, setPending] = useState<(() => void) | null>(null);
+  const [duplicateOpen, setDuplicateOpen] = useState(false);
   const { reload } = resource;
 
   useEffect(() => {
@@ -102,6 +107,38 @@ export default function CourseBuilderPage() {
                   : b.detailSubtitle}
               </p>
             </header>
+
+            {course.structureProtected ? (
+              <div
+                role="status"
+                className="flex flex-col gap-3 rounded-xl border border-warning/40 bg-warning-soft p-4 text-sm sm:flex-row sm:items-center sm:justify-between"
+              >
+                <div className="flex items-start gap-3">
+                  <ShieldAlert
+                    aria-hidden="true"
+                    className="mt-0.5 size-5 shrink-0 text-warning"
+                  />
+                  <div className="space-y-1">
+                    <p className="font-semibold text-foreground">
+                      {b.structureProtectedTitle}
+                    </p>
+                    <p className="text-xs leading-relaxed text-muted-foreground sm:text-sm">
+                      {b.structureProtectedDescription}
+                    </p>
+                  </div>
+                </div>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="shrink-0 bg-card"
+                  onClick={() => setDuplicateOpen(true)}
+                >
+                  <Copy aria-hidden="true" className="size-4" />
+                  {b.structureProtectedDuplicateAction}
+                </Button>
+              </div>
+            ) : null}
 
             <Tabs
               value={tab}
@@ -180,6 +217,31 @@ export default function CourseBuilderPage() {
         onConfirm={async () => {
           setDirty(false);
           pending?.();
+        }}
+      />
+      <ConfirmActionDialog
+        open={duplicateOpen}
+        onOpenChange={setDuplicateOpen}
+        title={
+          course
+            ? t.courses.confirmations.duplicateTitle(course.title)
+            : ""
+        }
+        description={t.courses.confirmations.duplicateDescription}
+        confirmLabel={t.courses.confirmations.duplicateConfirm}
+        cancelLabel={t.courses.confirmations.cancel}
+        onConfirm={async () => {
+          if (!course) return;
+          try {
+            const res = await api.post<{ id: string; title: string }>(
+              `/admin/courses/${course.id}/duplicate`,
+            );
+            toast.success(t.courses.toasts.duplicated(res.data.title));
+            router.push(`/admin/courses/${res.data.id}`);
+          } catch (error) {
+            toast.error(enterpriseError(error, t));
+            throw error;
+          }
         }}
       />
     </div>

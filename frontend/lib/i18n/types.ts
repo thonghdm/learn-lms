@@ -59,6 +59,8 @@ export interface AdminCoursesMessages {
     resetFilters: string;
   };
   status: Record<CourseStatus, string>;
+  visibilityPublic: string;
+  visibilityInternal: string;
   table: {
     caption: (count: number) => string;
     columns: {
@@ -101,6 +103,10 @@ export interface AdminCoursesMessages {
     deleteDescription: string;
     deleteConfirm: string;
     deleting: string;
+    duplicateTitle: (title: string) => string;
+    duplicateDescription: string;
+    duplicateConfirm: string;
+    duplicating: string;
     cancel: string;
   };
   drawer: {
@@ -191,6 +197,7 @@ export interface AdminCoursesMessages {
     updateFailed: string;
     duplicated: (title: string) => string;
     duplicateFailed: string;
+    duplicateMediaRestricted: string;
     statusUpdated: (statusLabel: string) => string;
     statusUpdateFailed: string;
     deleted: string;
@@ -1705,6 +1712,19 @@ export interface CourseBuilderMessages {
   courseIdLabel: string;
   basicInfoTitle: string;
   publishStatus: string;
+  catalogVisibility: string;
+  visibilityInternalLabel: string;
+  visibilityPublicLabel: string;
+  visibilityHint: string;
+  visibilityDraftHint: string;
+  structureProtectedTitle: string;
+  structureProtectedDescription: string;
+  structureProtectedDuplicateAction: string;
+  structureProtectedActionDisabled: string;
+  structureProtectedError: string;
+  publishNoChaptersError: string;
+  publishEmptyChaptersError: (chapters: string[]) => string;
+  publicRequiresPublishedError: string;
   enrollmentHint: string;
   certificateOn: string;
   certificateOff: string;

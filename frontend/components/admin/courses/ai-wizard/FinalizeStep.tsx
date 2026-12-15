@@ -26,6 +26,7 @@ export interface FinalizeStepValue {
   imageUrl: string;
   code: string;
   status: AiWizardCourseStatus;
+  isPublic: boolean;
   enrollmentMode: EnrollmentMode;
   tagIds: string[];
 }
@@ -136,14 +137,48 @@ export function FinalizeStep({
           <EnterpriseSelect
             label={f.statusLabel}
             value={value.status}
-            onValueChange={(next) =>
-              onChange({ ...value, status: next as AiWizardCourseStatus })
-            }
+            onValueChange={(next) => {
+              const nextStatus = next as AiWizardCourseStatus;
+              onChange({
+                ...value,
+                status: nextStatus,
+                isPublic:
+                  nextStatus === "PUBLISHED"
+                    ? value.status === "PUBLISHED"
+                      ? value.isPublic
+                      : false
+                    : false,
+              });
+            }}
             options={AI_WIZARD_STATUSES.map((status) => ({
               value: status,
               label: t.courses.status[status],
             }))}
           />
+
+          <div className="space-y-1.5">
+            <EnterpriseSelect
+              label={b.catalogVisibility}
+              disabled={value.status !== "PUBLISHED"}
+              value={
+                value.status === "PUBLISHED" && value.isPublic
+                  ? "public"
+                  : "internal"
+              }
+              onValueChange={(next) =>
+                onChange({ ...value, isPublic: next === "public" })
+              }
+              options={[
+                { value: "internal", label: b.visibilityInternalLabel },
+                { value: "public", label: b.visibilityPublicLabel },
+              ]}
+            />
+            <p className="text-xs text-muted-foreground">
+              {value.status === "PUBLISHED"
+                ? b.visibilityHint
+                : b.visibilityDraftHint}
+            </p>
+          </div>
 
           <EnterpriseSelect
             label={b.enrollmentMode}

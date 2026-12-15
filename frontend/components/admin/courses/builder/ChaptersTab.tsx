@@ -113,9 +113,11 @@ export function ChaptersTab({
     }
   };
 
+  const structureProtected = Boolean(course.structureProtected);
   const { getDragProps } = useDragReorder({
     onReorder: commitReorder,
-    disabled: busy || dirty || course.lessons.length <= 1,
+    disabled:
+      busy || dirty || structureProtected || course.lessons.length <= 1,
   });
 
   const editorKey = chapter
@@ -142,7 +144,10 @@ export function ChaptersTab({
             type="button"
             variant="outline"
             size="sm"
-            disabled={busy}
+            disabled={busy || structureProtected}
+            title={
+              structureProtected ? b.structureProtectedActionDisabled : undefined
+            }
             onClick={() => setBatchOpen(true)}
             className="h-9 rounded-xl px-3.5 text-xs font-medium sm:text-sm"
           >
@@ -175,7 +180,11 @@ export function ChaptersTab({
                   ? stripHtmlToText(item.description)
                   : "";
                 const typeLabel = b.chapterTypes[chapterTypeKey(item)];
-                const canReorder = !busy && !dirty && course.lessons.length > 1;
+                const canReorder =
+                  !busy &&
+                  !dirty &&
+                  !structureProtected &&
+                  course.lessons.length > 1;
 
                 return (
                   <li key={item.id}>
@@ -287,7 +296,12 @@ export function ChaptersTab({
                           type="button"
                           size="icon-sm"
                           variant="outline"
-                          disabled={busy || dirty}
+                          disabled={busy || dirty || structureProtected}
+                          title={
+                            structureProtected
+                              ? b.structureProtectedActionDisabled
+                              : undefined
+                          }
                           aria-label={`${t.common.admin.delete}: ${item.title}`}
                           onClick={() => setDeleting(item)}
                           className="size-8 rounded-full bg-card text-destructive/80 hover:border-destructive/40 hover:bg-destructive/5 hover:text-destructive"
@@ -302,7 +316,12 @@ export function ChaptersTab({
                         <div className="h-px w-full bg-transparent transition-colors group-hover/insert:bg-primary/40 group-focus-within/insert:bg-primary/40" />
                         <button
                           type="button"
-                          disabled={busy}
+                          disabled={busy || structureProtected}
+                          title={
+                            structureProtected
+                              ? b.structureProtectedActionDisabled
+                              : undefined
+                          }
                           onClick={() =>
                             choose(() => {
                               setSelectedId(null);
@@ -337,6 +356,7 @@ export function ChaptersTab({
           chapterNumber={selectedIndex >= 0 ? selectedIndex + 1 : undefined}
           insertIndex={insertIndex}
           existingIds={course.lessons.map((item) => item.id)}
+          structureProtected={structureProtected}
           onClearInsertIndex={() => setInsertIndex(null)}
           onCancelEdit={() =>
             choose(() => {

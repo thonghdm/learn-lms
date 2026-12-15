@@ -10,6 +10,7 @@ import { createLegacyDefaultHomeworkAssignment } from '../homework/homework-defa
 import { getCourseLessonLockChecker } from '../progress/course-gate.util';
 import { courseDisplayOrder } from './course-display-order';
 import {
+  assertOnlineChapterContentReady,
   assertSafeCourseUrl,
   deleteUnusedAcademicCourse,
   lockAcademicCourse,
@@ -35,6 +36,36 @@ export class CoursesService {
     assertSafeCourseUrl(data?.imageUrl, 'image');
     const imageUrl =
       typeof data?.imageUrl === 'string' ? data.imageUrl.trim() || null : null;
+    if (
+      data?.status !== undefined &&
+      !Object.values(CourseStatus).includes(data.status)
+    ) {
+      throw new BadRequestException('Invalid course status');
+    }
+    if (
+      data?.isPublished !== undefined &&
+      typeof data.isPublished !== 'boolean'
+    ) {
+      throw new BadRequestException('Invalid publication flag');
+    }
+    if (data?.isPublic !== undefined && typeof data.isPublic !== 'boolean') {
+      throw new BadRequestException('Invalid catalog visibility flag');
+    }
+    const status = resolveCourseStatus(
+      data?.status,
+      data?.isPublished,
+      CourseStatus.DRAFT,
+    );
+    if (status !== CourseStatus.PUBLISHED && data?.isPublic === true) {
+      throw new BadRequestException({
+        code: 'COURSE_PUBLIC_REQUIRES_PUBLISHED',
+        message:
+          'Only published courses can be publicly visible in the catalog.',
+      });
+    }
+    if (status === CourseStatus.PUBLISHED) {
+      assertOnlineChapterContentReady([]);
+    }
 
     return this.prisma.$transaction(async (tx) => {
       const course = await tx.course.create({
@@ -43,8 +74,9 @@ export class CoursesService {
           imageUrl,
           description,
           price,
-          status: CourseStatus.PUBLISHED,
-          isPublic: true,
+          status,
+          isPublic: false,
+          publishedAt: null,
           authorId,
         },
         include: {
@@ -372,6 +404,7 @@ export class CoursesService {
       instructorId,
       status,
       isPublished,
+      isPublic,
     } = data;
     if (instructorId !== undefined)
       throw new BadRequestException(
@@ -381,6 +414,8 @@ export class CoursesService {
       throw new BadRequestException('Invalid course status');
     if (isPublished !== undefined && typeof isPublished !== 'boolean')
       throw new BadRequestException('Invalid publication flag');
+    if (isPublic !== undefined && typeof isPublic !== 'boolean')
+      throw new BadRequestException('Invalid catalog visibility flag');
 
     let title: string | undefined;
     if (rawTitle !== undefined) {
@@ -438,11 +473,14 @@ export class CoursesService {
         }
       }
       const publication =
-        status !== undefined || isPublished !== undefined
+        status !== undefined ||
+        isPublished !== undefined ||
+        isPublic !== undefined
           ? await publicationUpdate(
               db,
               course,
               resolveCourseStatus(status, isPublished, course.status),
+              isPublic,
             )
           : {};
       return db.course.update({

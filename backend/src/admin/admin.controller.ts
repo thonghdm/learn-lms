@@ -138,7 +138,12 @@ export class AdminController {
     @Param('id') id: string,
     @Body() dto: UpdateCourseStatusDto,
   ) {
-    return this.adminService.updateCourseStatus(req.user.id, id, dto.status);
+    return this.adminService.updateCourseStatus(
+      req.user.id,
+      id,
+      dto.status,
+      dto.isPublic,
+    );
   }
 
   @Post('courses/:id/duplicate')

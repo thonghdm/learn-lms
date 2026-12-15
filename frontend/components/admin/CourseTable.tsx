@@ -112,7 +112,7 @@ export function CourseTable({
   const { t, locale } = useLocale();
   const b = t.courseBuilder;
   const [pendingConfirm, setPendingConfirm] = useState<{
-    type: "archive" | "delete";
+    type: "archive" | "delete" | "duplicate";
     course: AdminCourseItem;
   } | null>(null);
   const [isConfirming, setIsConfirming] = useState(false);
@@ -127,6 +127,8 @@ export function CourseTable({
     try {
       if (pendingConfirm.type === "archive") {
         await onChangeStatus(pendingConfirm.course, "ARCHIVED");
+      } else if (pendingConfirm.type === "duplicate") {
+        await onDuplicate(pendingConfirm.course);
       } else {
         await onDelete(pendingConfirm.course);
       }
@@ -308,7 +310,11 @@ export function CourseTable({
                   </TableCell>
 
                   <TableCell className="hidden whitespace-nowrap py-3 sm:table-cell">
-                    <CourseStatusBadge status={course.status} dict={dict} />
+                    <CourseStatusBadge
+                      status={course.status}
+                      isPublic={course.isPublic}
+                      dict={dict}
+                    />
                   </TableCell>
 
                   <TableCell className="hidden whitespace-nowrap py-3 text-sm tabular-nums text-muted-foreground xl:table-cell">
@@ -373,7 +379,9 @@ export function CourseTable({
                             {dict.actions.edit}
                           </DropdownMenuItem>
                           <DropdownMenuItem
-                            onSelect={() => void onDuplicate(course)}
+                            onSelect={() =>
+                              setPendingConfirm({ type: "duplicate", course })
+                            }
                           >
                             <Copy aria-hidden="true" />
                             {dict.actions.duplicate}
@@ -477,14 +485,18 @@ export function CourseTable({
             <AlertDialogTitle>
               {pendingConfirm?.type === "archive"
                 ? dict.confirmations.archiveTitle(pendingConfirm.course.title)
-                : pendingConfirm
-                  ? dict.confirmations.deleteTitle(pendingConfirm.course.title)
-                  : ""}
+                : pendingConfirm?.type === "duplicate"
+                  ? dict.confirmations.duplicateTitle(pendingConfirm.course.title)
+                  : pendingConfirm
+                    ? dict.confirmations.deleteTitle(pendingConfirm.course.title)
+                    : ""}
             </AlertDialogTitle>
             <AlertDialogDescription>
               {pendingConfirm?.type === "archive"
                 ? dict.confirmations.archiveDescription
-                : dict.confirmations.deleteDescription}
+                : pendingConfirm?.type === "duplicate"
+                  ? dict.confirmations.duplicateDescription
+                  : dict.confirmations.deleteDescription}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <FormAlert message={confirmError} />
@@ -509,9 +521,13 @@ export function CourseTable({
                 ? isConfirming
                   ? dict.confirmations.archiving
                   : dict.confirmations.archiveConfirm
-                : isConfirming
-                  ? dict.confirmations.deleting
-                  : dict.confirmations.deleteConfirm}
+                : pendingConfirm?.type === "duplicate"
+                  ? isConfirming
+                    ? dict.confirmations.duplicating
+                    : dict.confirmations.duplicateConfirm
+                  : isConfirming
+                    ? dict.confirmations.deleting
+                    : dict.confirmations.deleteConfirm}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

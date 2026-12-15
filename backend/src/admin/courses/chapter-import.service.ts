@@ -5,6 +5,7 @@ import { Db, RbacService } from '../../rbac/rbac.service';
 import type { StorageFile } from '../../media-storage/media-storage.service';
 import { academicCourse, contentSnapshot } from './course-builder.helpers';
 import {
+  assertCourseStructureEditable,
   lockAcademicCourse,
   requireAcademicCourseActor,
 } from '../../courses/academic-course-lifecycle';
@@ -665,7 +666,8 @@ export class ChapterImportService {
   commit(actorId: string, courseId: string, file: StorageFile) {
     return this.rbac.mutate(async (db) => {
       await requireAcademicCourseActor(db, actorId, 'course', 'update');
-      await lockAcademicCourse(db, courseId);
+      const course = await lockAcademicCourse(db, courseId);
+      await assertCourseStructureEditable(db, course);
       const analysis = await this.analyze(db, courseId, file, true);
       if (!analysis.canCommit) {
         throw new BadRequestException(

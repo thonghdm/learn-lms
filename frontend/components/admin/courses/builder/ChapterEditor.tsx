@@ -46,6 +46,7 @@ export function ChapterEditor({
   chapterNumber,
   insertIndex,
   existingIds,
+  structureProtected = false,
   onClearInsertIndex,
   onCancelEdit,
   onSaved,
@@ -56,6 +57,7 @@ export function ChapterEditor({
   chapterNumber?: number;
   insertIndex: number | null;
   existingIds: string[];
+  structureProtected?: boolean;
   onClearInsertIndex: () => void;
   onCancelEdit: () => void;
   onSaved: (result: { id: string; isNew: boolean }) => void;
@@ -246,7 +248,7 @@ export function ChapterEditor({
         ) : null}
       </div>
 
-      <fieldset disabled={busy} className="space-y-4">
+      <fieldset disabled={busy || structureProtected} className="space-y-4">
         <div className="space-y-1.5">
           <Label htmlFor="chapter-title">
             <span aria-hidden="true" className="mr-0.5 text-destructive">

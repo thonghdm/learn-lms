@@ -764,6 +764,25 @@ export const zhTW: Messages = {
     courseIdLabel: "課程代碼",
     basicInfoTitle: "課程基本資訊",
     publishStatus: "發布狀態",
+    catalogVisibility: "目錄可見性",
+    visibilityInternalLabel: "內部課程（僅限已報名或已指派學員）",
+    visibilityPublicLabel: "公開於課程目錄",
+    visibilityHint:
+      "新發布的課程預設為內部課程。變更目錄可見性不會自動變更報名政策。",
+    visibilityDraftHint: "僅已發布的課程可公開顯示於課程目錄。",
+    structureProtectedTitle: "課程學習架構已受保護",
+    structureProtectedDescription:
+      "此課程已有學員學習紀錄，因此目前無法修改章節結構與完成條件。您仍可更新基本資訊、發布／可見性狀態、報名政策、問卷與證書設定，以及批改作業。若需修訂教材內容，請先複製此課程。",
+    structureProtectedDuplicateAction: "複製課程",
+    structureProtectedActionDisabled: "因已有學員紀錄，此結構操作已鎖定",
+    structureProtectedError:
+      "無法修改已有學員紀錄的課程學習架構，請改為複製課程來準備新內容。",
+    publishNoChaptersError: "線上課程至少需包含一個章節才能發布。",
+    publishEmptyChaptersError: (chapters) =>
+      chapters.length > 0
+        ? `無法發布：有 ${chapters.length} 個章節缺少教材或內容（${chapters.slice(0, 3).join("、")}${chapters.length > 3 ? ` (+${chapters.length - 3})` : ""}）。`
+        : "無法發布：有章節缺少教材或內容。",
+    publicRequiresPublishedError: "僅已發布的課程可設為公開於目錄。",
     enrollmentHint: "控制課程是否顯示於報名中心，以及學員的報名方式。",
     certificateOn: "核發證書",
     certificateOff: "不核發證書",
@@ -2541,6 +2560,8 @@ export const zhTW: Messages = {
       DRAFT: "草稿",
       ARCHIVED: "已封存",
     },
+    visibilityPublic: "公開",
+    visibilityInternal: "內部",
     table: {
       caption: (count) => `課程清單（共 ${count} 筆）`,
       columns: {
@@ -2584,6 +2605,11 @@ export const zhTW: Messages = {
       deleteDescription: "此操作將永久刪除課程與其所有單元內容，且無法復原。",
       deleteConfirm: "確認刪除",
       deleting: "刪除中…",
+      duplicateTitle: (title) => `確定要複製「${title}」嗎？`,
+      duplicateDescription:
+        "系統將建立為草稿（內部）課程。自訂作業與關聯測驗不會被複製，使用前需重新設定。",
+      duplicateConfirm: "確認複製",
+      duplicating: "複製中…",
       cancel: "取消",
     },
     drawer: {
@@ -2681,6 +2707,8 @@ export const zhTW: Messages = {
       updateFailed: "無法儲存課程變更。",
       duplicated: (title) => `已複製為「${title}」（草稿）`,
       duplicateFailed: "無法複製課程。",
+      duplicateMediaRestricted:
+        "無法複製課程，因為其中包含無法安全複製的私人媒體資源。",
       statusUpdated: (statusLabel) => `課程狀態已更新為「${statusLabel}」`,
       statusUpdateFailed: "無法更新課程狀態。",
       deleted: "已刪除課程",

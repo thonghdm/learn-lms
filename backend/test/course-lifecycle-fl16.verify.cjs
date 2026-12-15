@@ -1,7 +1,9 @@
 require('reflect-metadata');
 const assert = require('node:assert/strict');
 const { execFileSync } = require('node:child_process');
-const { randomBytes } = require('node:crypto');
+const { randomBytes, randomUUID } = require('node:crypto');
+const fs = require('node:fs');
+const os = require('node:os');
 const path = require('node:path');
 const dotenv = require('dotenv');
 const { ValidationPipe } = require('@nestjs/common');
@@ -71,6 +73,9 @@ async function run() {
   const databaseUrl = schemaUrl(schemaName);
   deployMigrations(databaseUrl);
 
+  const mediaDir = fs.mkdtempSync(path.join(os.tmpdir(), 'fl16-media-'));
+  process.env.MEDIA_STORAGE_DRIVER = 'local';
+  process.env.MEDIA_LOCAL_DIR = mediaDir;
   process.env.DATABASE_URL = databaseUrl;
   process.env.TRAINING_WORKER_ENABLED = 'false';
   process.env.ENTERPRISE_USER_WORKER_ENABLED = 'false';
@@ -700,7 +705,7 @@ async function run() {
         courseId: raceCourseB.id,
         title: 'Race Lesson B',
         order: 0,
-        minReadMinutes: 1,
+        minReadMinutes: 0,
       },
     });
     await db.enrollment.create({
@@ -731,12 +736,15 @@ async function run() {
       .catch((e) => e);
     await new Promise((r) => setTimeout(r, 80));
     releaseLockB();
-    await txDeleteB;
+    const deleteResultB = await txDeleteB.catch((e) => e);
+    assert.equal(deleteResultB.status, 409);
     const progressResultB = await progressPromiseB;
-    assert.equal(progressResultB.status, 404);
+    if (progressResultB instanceof Error) {
+      throw progressResultB;
+    }
     assert.equal(
       await db.videoProgress.count({ where: { lessonId: raceLessonB.id } }),
-      0,
+      1,
     );
     console.log('FL16: Case B done, starting Case C');
 
@@ -802,9 +810,542 @@ async function run() {
     const mutResD = await mutPromiseD;
     assert.equal(mutResD.status, 403);
 
+    console.log('FL16: starting D16-01..04 & safety verification');
+
+    const emptyCourseRes = await req()
+      .post('/admin/courses')
+      .set(authHeaders(adminToken))
+      .send({
+        title: 'D16 Readiness Course',
+        description: 'Readiness desc',
+        instructorId: instA.id,
+        enrollmentMode: 'ASSIGNED_ONLY',
+      })
+      .expect(201);
+    const d16Id = emptyCourseRes.body.id;
+
+    await req()
+      .post('/admin/courses')
+      .set(authHeaders(adminToken))
+      .send({
+        title: 'Direct Publish Empty',
+        description: 'Desc',
+        instructorId: instA.id,
+        status: 'PUBLISHED',
+      })
+      .expect(400);
+
+    await req()
+      .patch(`/admin/courses/${d16Id}/status`)
+      .set(authHeaders(adminToken))
+      .send({ status: 'PUBLISHED' })
+      .expect(400);
+
+    await req()
+      .patch(`/admin/courses/${d16Id}/status`)
+      .set(authHeaders(adminToken))
+      .send({ status: 'DRAFT', isPublic: true })
+      .expect(400);
+
+    const emptyChRes = await req()
+      .post(`/admin/courses/${d16Id}/chapters`)
+      .set(authHeaders(adminToken))
+      .send({ title: 'Empty Chapter', content: '<p>  </p>' })
+      .expect(201);
+
+    await req()
+      .patch(`/admin/courses/${d16Id}/status`)
+      .set(authHeaders(adminToken))
+      .send({ status: 'PUBLISHED' })
+      .expect(400);
+
+    await req()
+      .patch(`/admin/courses/${d16Id}/chapters/${emptyChRes.body.id}`)
+      .set(authHeaders(adminToken))
+      .send({ content: '<p>Ready content</p>' })
+      .expect(200);
+
+    const pubInternal = await req()
+      .patch(`/admin/courses/${d16Id}/status`)
+      .set(authHeaders(adminToken))
+      .send({ status: 'PUBLISHED' })
+      .expect(200);
+    assert.equal(pubInternal.body.status, 'PUBLISHED');
+    assert.equal(pubInternal.body.isPublic, false);
+    assert.equal(pubInternal.body.enrollmentMode, 'ASSIGNED_ONLY');
+
+    const pubCatalogBefore = await req()
+      .get('/courses')
+      .set('x-internal-api-key', internalKey)
+      .expect(200);
+    assert.equal(
+      pubCatalogBefore.body.some((c) => c.id === d16Id),
+      false,
+    );
+
+    await req()
+      .patch(`/admin/courses/${d16Id}`)
+      .set(authHeaders(adminToken))
+      .send({ title: 'D16 Readiness Course Updated', status: 'PUBLISHED' })
+      .expect(200);
+    await req()
+      .patch(`/courses/${d16Id}`)
+      .set(authHeaders(instAToken))
+      .send({ isPublished: true, title: 'D16 Legacy Alias Check' })
+      .expect(200);
+    const afterInternalPreserved = await db.course.findUniqueOrThrow({
+      where: { id: d16Id },
+    });
+    assert.equal(afterInternalPreserved.isPublic, false);
+    assert.equal(afterInternalPreserved.enrollmentMode, 'ASSIGNED_ONLY');
+
+    const pubExplicit = await req()
+      .patch(`/admin/courses/${d16Id}/status`)
+      .set(authHeaders(adminToken))
+      .send({ status: 'PUBLISHED', isPublic: true })
+      .expect(200);
+    assert.equal(pubExplicit.body.isPublic, true);
+    assert.equal(pubExplicit.body.enrollmentMode, 'ASSIGNED_ONLY');
+
+    await req()
+      .post('/enrollments')
+      .set(authHeaders(learnerToken))
+      .send({ courseId: d16Id })
+      .expect(403);
+
+    const historicalZeroLesson = await db.course.create({
+      data: {
+        title: 'Historical Zero Lesson Published',
+        authorId: instA.id,
+        price: 0,
+        status: 'PUBLISHED',
+        isPublic: false,
+      },
+    });
+    assert.equal(
+      (await db.course.findUniqueOrThrow({ where: { id: historicalZeroLesson.id } })).status,
+      'PUBLISHED',
+    );
+
+    const preassignedDraft = await req()
+      .post('/admin/courses')
+      .set(authHeaders(adminToken))
+      .send({
+        title: 'Preassigned Draft',
+        description: 'Desc',
+        instructorId: instA.id,
+        status: 'DRAFT',
+      })
+      .expect(201);
+    await db.enrollment.create({
+      data: { userId: learner.id, courseId: preassignedDraft.body.id },
+    });
+    const preDetail = await req()
+      .get(`/admin/courses/${preassignedDraft.body.id}`)
+      .set(authHeaders(adminToken))
+      .expect(200);
+    assert.equal(preDetail.body.structureProtected, false);
+    const preCh = await req()
+      .post(`/admin/courses/${preassignedDraft.body.id}/chapters`)
+      .set(authHeaders(adminToken))
+      .send({ title: 'Preassigned Ch', content: 'Editable' })
+      .expect(201);
+    await req()
+      .patch(`/admin/courses/${preassignedDraft.body.id}/chapters/${preCh.body.id}`)
+      .set(authHeaders(adminToken))
+      .send({ content: 'Updated Editable' })
+      .expect(200);
+
+    const protectedCourseRes = await req()
+      .post('/admin/courses')
+      .set(authHeaders(adminToken))
+      .send({
+        title: 'Protected Course',
+        code: 'PROT-01',
+        description: 'Protected desc',
+        instructorId: instA.id,
+      })
+      .expect(201);
+    const protId = protectedCourseRes.body.id;
+    const protCh1 = await req()
+      .post(`/admin/courses/${protId}/chapters`)
+      .set(authHeaders(adminToken))
+      .send({ title: 'Prot Ch 1', content: 'Orig 1' })
+      .expect(201);
+    const protCh2 = await req()
+      .post(`/admin/courses/${protId}/chapters`)
+      .set(authHeaders(adminToken))
+      .send({ title: 'Prot Ch 2', content: 'Orig 2' })
+      .expect(201);
+    const protAssess = await db.assessment.create({
+      data: { title: 'Prot Exam', status: 'PUBLISHED' },
+    });
+    const protLink = await req()
+      .post(`/admin/assessments/${protAssess.id}/course-links`)
+      .set(authHeaders(adminToken))
+      .send({ courseId: protId, placement: 'POST_COURSE' })
+      .expect(201);
+
+    await req()
+      .patch(`/admin/courses/${protId}/status`)
+      .set(authHeaders(adminToken))
+      .send({ status: 'PUBLISHED', isPublic: true })
+      .expect(200);
+    await db.enrollment.create({
+      data: { userId: learner.id, courseId: protId, status: 'CANCELLED' },
+    });
+
+    const protDetail = await req()
+      .get(`/admin/courses/${protId}`)
+      .set(authHeaders(adminToken))
+      .expect(200);
+    assert.equal(protDetail.body.structureProtected, true);
+
+    await req()
+      .post(`/admin/courses/${protId}/chapters`)
+      .set(authHeaders(adminToken))
+      .send({ title: 'Blocked', content: 'Blocked' })
+      .expect(409);
+    await req()
+      .patch(`/admin/courses/${protId}/chapters/${protCh1.body.id}`)
+      .set(authHeaders(adminToken))
+      .send({ content: 'Mutated' })
+      .expect(409);
+    await req()
+      .delete(`/admin/courses/${protId}/chapters/${protCh1.body.id}`)
+      .set(authHeaders(adminToken))
+      .expect(409);
+    await req()
+      .put(`/admin/courses/${protId}/chapters/reorder`)
+      .set(authHeaders(adminToken))
+      .send({ orderedIds: [protCh2.body.id, protCh1.body.id] })
+      .expect(409);
+    await req()
+      .post(`/admin/courses/${protId}/chapters/import/commit`)
+      .set(authHeaders(adminToken))
+      .attach('file', csvValid, 'chapters.csv')
+      .expect(409);
+    await req()
+      .post('/lessons')
+      .set(authHeaders(adminToken))
+      .send({ courseId: protId, title: 'Legacy Bypass', content: 'X' })
+      .expect(409);
+    await req()
+      .patch(`/lessons/${protCh1.body.id}`)
+      .set(authHeaders(adminToken))
+      .send({ content: 'Legacy Mutate' })
+      .expect(409);
+    await req()
+      .patch(`/admin/courses/${protId}/assessment-links/${protLink.body.id}`)
+      .set(authHeaders(adminToken))
+      .send({ requiredForCompletion: true })
+      .expect(409);
+    await req()
+      .delete(`/admin/assessments/${protAssess.id}/course-links/${protLink.body.id}`)
+      .set(authHeaders(adminToken))
+      .expect(409);
+    await req()
+      .post(`/admin/courses/${protId}/homework/assignments`)
+      .set(authHeaders(adminToken))
+      .send({
+        title: 'Blocked HW',
+        prompt: 'HW',
+        requiredForCompletion: true,
+        status: 'PUBLISHED',
+      })
+      .expect(409);
+
+    await req()
+      .patch(`/admin/courses/${protId}/status`)
+      .set(authHeaders(adminToken))
+      .send({ status: 'DRAFT' })
+      .expect(200);
+    await req()
+      .post(`/admin/courses/${protId}/chapters`)
+      .set(authHeaders(adminToken))
+      .send({ title: 'Still Blocked After Unpublish', content: 'X' })
+      .expect(409);
+
+    await req()
+      .patch(`/admin/courses/${protId}`)
+      .set(authHeaders(adminToken))
+      .send({
+        title: 'Protected Metadata OK',
+        enrollmentMode: 'APPROVAL_REQUIRED',
+        surveyTemplateId: activeSurvey.id,
+        certificateTemplateId: activeCert.id,
+      })
+      .expect(200);
+
+    const ownedKey = `${randomUUID()}.txt`;
+    fs.writeFileSync(path.join(mediaDir, ownedKey), 'private course file');
+    const ownedAsset = await db.mediaAsset.create({
+      data: {
+        originalName: 'owned.txt',
+        storageDriver: 'local',
+        storageKey: ownedKey,
+        mimeType: 'text/plain',
+        sizeBytes: 19n,
+        category: 'MEDIA',
+        ownerCourseId: protId,
+      },
+    });
+    await db.lesson.update({
+      where: { id: protCh1.body.id },
+      data: { primaryMediaId: ownedAsset.id },
+    });
+    await db.homeworkAssignment.create({
+      data: {
+        courseId: protId,
+        title: 'Custom HW',
+        prompt: 'Custom prompt',
+        status: 'PUBLISHED',
+      },
+    });
+
+    const protDupRes = await req()
+      .post(`/admin/courses/${protId}/duplicate`)
+      .set(authHeaders(adminToken))
+      .expect(201);
+    assert.equal(protDupRes.body.status, 'DRAFT');
+    assert.equal(protDupRes.body.isPublic, false);
+    assert.equal(protDupRes.body.publishedAt, null);
+    assert.equal(
+      await db.courseAssessmentLink.count({ where: { courseId: protDupRes.body.id } }),
+      0,
+    );
+    const dupHws = await db.homeworkAssignment.findMany({
+      where: { courseId: protDupRes.body.id },
+    });
+    assert.equal(dupHws.length, 1);
+    assert.equal(dupHws[0].assignmentKey, 'legacy-default');
+
+    const dupCh1 = await db.lesson.findFirstOrThrow({
+      where: { courseId: protDupRes.body.id, title: 'Prot Ch 1' },
+    });
+    assert.notEqual(dupCh1.primaryMediaId, ownedAsset.id);
+    const clonedAsset = await db.mediaAsset.findUniqueOrThrow({
+      where: { id: dupCh1.primaryMediaId },
+    });
+    assert.equal(clonedAsset.ownerCourseId, protDupRes.body.id);
+    assert.equal(
+      (await db.mediaAsset.findUniqueOrThrow({ where: { id: ownedAsset.id } }))
+        .ownerCourseId,
+      protId,
+    );
+
+    await req()
+      .get(`/media/assets/${ownedAsset.id}`)
+      .set(authHeaders(learnerToken))
+      .expect(404);
+
+    const foreignMediaCourse = await db.course.create({
+      data: {
+        title: 'Foreign Media Course',
+        authorId: instA.id,
+        price: 0,
+        status: 'DRAFT',
+        isPublic: false,
+      },
+    });
+    await db.lesson.create({
+      data: {
+        courseId: foreignMediaCourse.id,
+        title: 'Foreign Ref',
+        primaryMediaId: ownedAsset.id,
+        order: 0,
+      },
+    });
+    await req()
+      .post(`/admin/courses/${foreignMediaCourse.id}/duplicate`)
+      .set(authHeaders(adminToken))
+      .expect(409);
+
+    await req()
+      .post('/admin/courses/ai-wizard/outline')
+      .set(authHeaders(creatorToken))
+      .send({
+        topic: 'Private Media Reject',
+        difficulty: 'BEGINNER',
+        primaryLanguage: 'vi',
+        chapterCount: 1,
+        mediaAssetIds: [ownedAsset.id],
+      })
+      .expect(404);
+
+    const terminalReqCourse = await db.course.create({
+      data: {
+        title: 'Terminal Request Course',
+        authorId: instA.id,
+        price: 0,
+        status: 'DRAFT',
+        isPublic: false,
+      },
+    });
+    await db.enrollmentRequest.create({
+      data: {
+        userId: learner.id,
+        courseId: terminalReqCourse.id,
+        status: 'REJECTED',
+      },
+    });
+    await req()
+      .delete(`/admin/courses/${terminalReqCourse.id}`)
+      .set(authHeaders(adminToken))
+      .expect(409);
+
+    console.log('FL16: starting Case E (first enrollment vs structural edit)');
+    const raceCourseE = await db.course.create({
+      data: {
+        title: 'Race E',
+        authorId: instA.id,
+        price: 0,
+        status: 'PUBLISHED',
+        isPublic: true,
+        enrollmentMode: 'PUBLIC',
+      },
+    });
+    await db.lesson.create({
+      data: { courseId: raceCourseE.id, title: 'E1', content: 'Body', order: 0 },
+    });
+    let releaseLockE;
+    const lockHeldE = new Promise((r) => {
+      releaseLockE = r;
+    });
+    let signalLockedE;
+    const lockedReadyE = new Promise((r) => {
+      signalLockedE = r;
+    });
+    const txStructE = db.$transaction(async (tx) => {
+      await lockAcademicCourse(tx, raceCourseE.id);
+      signalLockedE();
+      await lockHeldE;
+      return tx.lesson.create({
+        data: { courseId: raceCourseE.id, title: 'E2', content: 'Body 2', order: 1 },
+      });
+    });
+    await lockedReadyE;
+    const enrollPromiseE = enrollmentsSvc
+      .enroll(learner.id, raceCourseE.id)
+      .catch((e) => e);
+    await new Promise((r) => setTimeout(r, 80));
+    releaseLockE();
+    await txStructE;
+    const enrollResE = await enrollPromiseE;
+    assert.equal(enrollResE.courseId, raceCourseE.id);
+    await req()
+      .post(`/admin/courses/${raceCourseE.id}/chapters`)
+      .set(authHeaders(adminToken))
+      .send({ title: 'E3', content: 'Blocked' })
+      .expect(409);
+
+    console.log('FL16: starting Case F (structural edit vs first learning activity)');
+    const raceCourseF = await db.course.create({
+      data: {
+        title: 'Race F',
+        authorId: instA.id,
+        price: 0,
+        status: 'PUBLISHED',
+        isPublic: true,
+      },
+    });
+    const raceLessonF = await db.lesson.create({
+      data: {
+        courseId: raceCourseF.id,
+        title: 'F1',
+        content: 'Body',
+        order: 0,
+        minReadMinutes: 1,
+      },
+    });
+    await db.enrollment.create({
+      data: { userId: learner.id, courseId: raceCourseF.id, status: 'ACTIVE' },
+    });
+    let releaseLockF;
+    const lockHeldF = new Promise((r) => {
+      releaseLockF = r;
+    });
+    let signalLockedF;
+    const lockedReadyF = new Promise((r) => {
+      signalLockedF = r;
+    });
+    const txProgressF = db.$transaction(async (tx) => {
+      await tx.$queryRaw`
+        SELECT e."id" FROM "Enrollment" e
+        JOIN "Course" c ON c."id" = e."courseId"
+        WHERE e."userId" = ${learner.id} AND e."courseId" = ${raceCourseF.id}
+        FOR UPDATE OF e FOR SHARE OF c
+      `;
+      signalLockedF();
+      await lockHeldF;
+      return tx.videoProgress.create({
+        data: {
+          userId: learner.id,
+          courseId: raceCourseF.id,
+          lessonId: raceLessonF.id,
+          watchTime: 60,
+          completed: true,
+        },
+      });
+    });
+    await lockedReadyF;
+    const structPromiseF = req()
+      .post(`/admin/courses/${raceCourseF.id}/chapters`)
+      .set(authHeaders(adminToken))
+      .send({ title: 'F2', content: 'Blocked' });
+    await new Promise((r) => setTimeout(r, 80));
+    releaseLockF();
+    await txProgressF;
+    const structResF = await structPromiseF;
+    assert.equal(structResF.status, 409);
+
+    console.log('FL16: starting Case G (protected mutation vs permission revocation)');
+    const editor2 = await db.user.create({
+      data: {
+        username: 'fl16-editor-2',
+        email: 'fl16-editor-2@example.test',
+        password: 'x',
+        canAccessConsole: true,
+        memberships: {
+          create: {
+            organizationId: 'default-academic',
+            role: 'learner',
+            active: true,
+          },
+        },
+        userRoles: { create: { roleId: editorRole.id } },
+      },
+    });
+    const editor2Token = await signSessionToken(db, jwt, { sub: editor2.id });
+    let releaseLockG;
+    const lockHeldG = new Promise((r) => {
+      releaseLockG = r;
+    });
+    let signalLockedG;
+    const lockedReadyG = new Promise((r) => {
+      signalLockedG = r;
+    });
+    const txRevokeG = db.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT "id" FROM "TenantConfig" WHERE "id" = 'default' FOR UPDATE`;
+      signalLockedG();
+      await lockHeldG;
+      await tx.userRole.deleteMany({ where: { userId: editor2.id } });
+    });
+    await lockedReadyG;
+    const mutPromiseG = req()
+      .post(`/admin/courses/${preassignedDraft.body.id}/chapters`)
+      .set(authHeaders(editor2Token))
+      .send({ title: 'Revoked', content: 'Should 403' });
+    await new Promise((r) => setTimeout(r, 80));
+    releaseLockG();
+    await txRevokeG;
+    const mutResG = await mutPromiseG;
+    assert.equal(mutResG.status, 403);
+
     console.log('ALL FL-16 VERIFICATION CHECKS PASSED');
   } finally {
     global.fetch = originalFetch;
+    fs.rmSync(mediaDir, { recursive: true, force: true });
     try {
       await db.$executeRawUnsafe(
         `DROP SCHEMA IF EXISTS "${schemaName}" CASCADE`,

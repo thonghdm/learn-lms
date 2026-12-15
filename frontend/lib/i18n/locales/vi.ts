@@ -813,6 +813,29 @@ export const vi: Messages = {
     courseIdLabel: "Mã khóa học",
     basicInfoTitle: "Thông tin cơ bản của khóa học",
     publishStatus: "Trạng thái xuất bản",
+    catalogVisibility: "Hiển thị danh mục",
+    visibilityInternalLabel: "Nội bộ (chỉ học viên được ghi danh/phân công)",
+    visibilityPublicLabel: "Công khai trên danh mục",
+    visibilityHint:
+      "Khóa học mới xuất bản mặc định ở chế độ Nội bộ. Thay đổi hiển thị danh mục không tự động đổi chính sách ghi danh.",
+    visibilityDraftHint:
+      "Chỉ khóa học đã xuất bản mới có thể hiển thị công khai trên danh mục.",
+    structureProtectedTitle: "Cấu trúc nội dung khóa học đang được bảo vệ",
+    structureProtectedDescription:
+      "Khóa học này đã có lịch sử học viên nên cấu trúc bài học và yêu cầu hoàn thành hiện không thể thay đổi. Bạn vẫn có thể sửa thông tin mô tả, trạng thái xuất bản/hiển thị, chính sách ghi danh, mẫu khảo sát, chứng chỉ hoặc chấm bài tập. Hãy nhân bản khóa học nếu cần chuẩn bị phiên bản nội dung mới.",
+    structureProtectedDuplicateAction: "Nhân bản khóa học",
+    structureProtectedActionDisabled:
+      "Đã khóa chỉnh sửa cấu trúc vì khóa học có lịch sử học viên",
+    structureProtectedError:
+      "Không thể thay đổi cấu trúc học tập của khóa học đã có lịch sử học viên. Hãy nhân bản khóa học để chuẩn bị nội dung mới.",
+    publishNoChaptersError:
+      "Không thể xuất bản khóa học trực tuyến khi chưa có chương/bài học nào.",
+    publishEmptyChaptersError: (chapters) =>
+      chapters.length > 0
+        ? `Không thể xuất bản: có ${chapters.length} chương chưa có tài liệu hoặc nội dung (${chapters.slice(0, 3).join(", ")}${chapters.length > 3 ? ` (+${chapters.length - 3})` : ""}).`
+        : "Không thể xuất bản: có chương chưa có tài liệu hoặc nội dung.",
+    publicRequiresPublishedError:
+      "Chỉ khóa học ở trạng thái Đã xuất bản mới có thể hiển thị công khai trên danh mục.",
     enrollmentHint:
       "Kiểm soát khóa học có hiển thị ở Trung tâm đăng ký và cách học viên đăng ký.",
     certificateOn: "Cấp chứng chỉ",
@@ -2740,6 +2763,8 @@ export const vi: Messages = {
       DRAFT: "Bản nháp",
       ARCHIVED: "Đã lưu trữ",
     },
+    visibilityPublic: "Công khai",
+    visibilityInternal: "Nội bộ",
     table: {
       caption: (count) => `Danh sách khóa học (${count})`,
       columns: {
@@ -2784,6 +2809,11 @@ export const vi: Messages = {
         "Thao tác này sẽ xóa vĩnh viễn khóa học cùng các bài học bên trong và không thể hoàn tác.",
       deleteConfirm: "Xóa khóa học",
       deleting: "Đang xóa…",
+      duplicateTitle: (title) => `Nhân bản khóa học “${title}”?`,
+      duplicateDescription:
+        "Bản sao mới sẽ được tạo ở trạng thái Nháp (Nội bộ). Bài tập tự chọn và bài kiểm tra liên kết không được sao chép sang khóa mới và cần được cấu hình lại trước khi sử dụng.",
+      duplicateConfirm: "Nhân bản khóa học",
+      duplicating: "Đang nhân bản…",
       cancel: "Hủy",
     },
     drawer: {
@@ -2890,6 +2920,8 @@ export const vi: Messages = {
       updateFailed: "Không thể lưu thay đổi khóa học.",
       duplicated: (title) => `Đã nhân bản thành “${title}” (Bản nháp)`,
       duplicateFailed: "Không thể nhân bản khóa học.",
+      duplicateMediaRestricted:
+        "Không thể nhân bản khóa học vì tệp tài nguyên riêng tư không thể sao chép an toàn.",
       statusUpdated: (statusLabel) =>
         `Đã chuyển trạng thái sang “${statusLabel}”`,
       statusUpdateFailed: "Không thể cập nhật trạng thái khóa học.",

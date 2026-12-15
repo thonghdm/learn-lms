@@ -16,14 +16,20 @@ const STATUS_STYLE: Record<
 
 export function CourseStatusBadge({
   status,
+  isPublic,
   dict,
   className,
 }: {
   status: CourseStatus;
+  isPublic?: boolean;
   dict: AdminCoursesMessages;
   className?: string;
 }) {
   const style = STATUS_STYLE[status] ?? STATUS_STYLE.DRAFT;
+  const visibilitySuffix =
+    status === 'PUBLISHED' && isPublic !== undefined
+      ? ` · ${isPublic ? dict.visibilityPublic : dict.visibilityInternal}`
+      : '';
   return (
     <Badge
       variant={style.variant}
@@ -35,6 +41,7 @@ export function CourseStatusBadge({
     >
       <span aria-hidden='true' className={cn('size-1.5 shrink-0 rounded-full', style.dotClass)} />
       {dict.status[status]}
+      {visibilitySuffix}
     </Badge>
   );
 }

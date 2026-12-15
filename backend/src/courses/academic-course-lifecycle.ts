@@ -63,11 +63,12 @@ export async function lockAcademicCourse(
     Array<{
       id: string;
       status: CourseStatus;
+      isPublic: boolean;
       deliveryMode: string;
       publishedAt: Date | null;
     }>
   >`
-    SELECT "id", "status", "deliveryMode", "publishedAt"
+    SELECT "id", "status", "isPublic", "deliveryMode", "publishedAt"
     FROM "Course"
     WHERE "id" = ${id} AND "organizationId" = 'default-academic'
     FOR UPDATE
@@ -92,38 +93,55 @@ export async function publicationUpdate(
   db: Prisma.TransactionClient,
   course: Awaited<ReturnType<typeof lockAcademicCourse>>,
   status: CourseStatus,
+  requestedIsPublic?: boolean,
 ) {
-  const isPublic = status === CourseStatus.PUBLISHED;
-  if (
-    isPublic &&
-    course.status !== CourseStatus.PUBLISHED &&
-    course.deliveryMode === 'ONLINE'
-  ) {
-    await assertNoEmptyChaptersForPublish(db, course.id);
+  if (status !== CourseStatus.PUBLISHED) {
+    if (requestedIsPublic === true) {
+      throw new BadRequestException({
+        code: 'COURSE_PUBLIC_REQUIRES_PUBLISHED',
+        message:
+          'Only published courses can be publicly visible in the catalog.',
+      });
+    }
+    return {
+      status,
+      isPublic: false,
+      publishedAt: course.publishedAt,
+    };
   }
 
+  if (course.status !== CourseStatus.PUBLISHED) {
+    await assertCourseReadyForPublish(db, course.id, course.deliveryMode);
+  }
+
+  const isPublic =
+    course.status !== CourseStatus.PUBLISHED
+      ? requestedIsPublic === true
+      : requestedIsPublic !== undefined
+        ? requestedIsPublic
+        : course.isPublic;
+
   return {
-    status,
+    status: CourseStatus.PUBLISHED,
     isPublic,
-    publishedAt:
-      isPublic && !course.publishedAt ? new Date() : course.publishedAt,
+    publishedAt: course.publishedAt ?? new Date(),
   };
 }
 
-async function assertNoEmptyChaptersForPublish(
-  db: Prisma.TransactionClient,
-  courseId: string,
+export function assertOnlineChapterContentReady(
+  lessons: Array<{
+    title: string;
+    content?: string | null;
+    videoUrl?: string | null;
+    primaryMediaId?: string | null;
+  }>,
 ) {
-  const lessons = await db.lesson.findMany({
-    where: { courseId },
-    select: {
-      title: true,
-      content: true,
-      videoUrl: true,
-      primaryMediaId: true,
-    },
-    orderBy: [{ order: 'asc' }, { id: 'asc' }],
-  });
+  if (lessons.length === 0) {
+    throw new BadRequestException({
+      code: 'COURSE_PUBLISH_NO_CHAPTERS',
+      message: 'Cannot publish an ONLINE course without at least one chapter.',
+    });
+  }
   const emptyTitles = lessons
     .filter((lesson) => {
       if (lesson.primaryMediaId || lesson.videoUrl?.trim()) return false;
@@ -139,9 +157,158 @@ async function assertNoEmptyChaptersForPublish(
     const sample = emptyTitles.slice(0, 3).join(', ');
     const suffix =
       emptyTitles.length > 3 ? ` (+${emptyTitles.length - 3})` : '';
-    throw new BadRequestException(
-      `Không thể xuất bản: có ${emptyTitles.length} chương chưa có tài liệu hoặc nội dung (${sample}${suffix}).`,
-    );
+    throw new BadRequestException({
+      code: 'COURSE_PUBLISH_EMPTY_CHAPTERS',
+      message: `Cannot publish: ${emptyTitles.length} chapter(s) are missing learning content or media (${sample}${suffix}).`,
+      emptyChapters: emptyTitles,
+    });
+  }
+}
+
+export async function assertCourseReadyForPublish(
+  db: Prisma.TransactionClient,
+  courseId: string,
+  deliveryMode: string,
+) {
+  if (deliveryMode !== 'ONLINE') return;
+  const lessons = await db.lesson.findMany({
+    where: { courseId },
+    select: {
+      title: true,
+      content: true,
+      videoUrl: true,
+      primaryMediaId: true,
+    },
+    orderBy: [{ order: 'asc' }, { id: 'asc' }],
+  });
+  assertOnlineChapterContentReady(lessons);
+}
+
+type LifecycleDb = Pick<
+  Prisma.TransactionClient,
+  | 'enrollment'
+  | 'trainingAssignment'
+  | 'videoProgress'
+  | 'homeworkSubmission'
+  | 'certificate'
+  | 'courseReview'
+  | 'courseSurveyResponse'
+  | 'offlineAttendance'
+  | 'trainingCycle'
+  | 'courseAssessmentLink'
+>;
+
+async function courseLearnerUserIds(db: LifecycleDb, courseId: string) {
+  const [enrollments, assignments] = await Promise.all([
+    db.enrollment.findMany({
+      where: { courseId },
+      select: { userId: true },
+    }),
+    db.trainingAssignment.findMany({
+      where: { courseId },
+      select: { userId: true },
+    }),
+  ]);
+  return [
+    ...new Set([
+      ...enrollments.map((e) => e.userId),
+      ...assignments.map((a) => a.userId),
+    ]),
+  ];
+}
+
+function courseAssessmentActivityWhere(
+  learnerIds: string[],
+  now: Date,
+): Prisma.AssessmentWhereInput {
+  return {
+    OR: [
+      { attempts: { some: { userId: { in: learnerIds } } } },
+      {
+        timers: {
+          some: {
+            userId: { in: learnerIds },
+            OR: [
+              { expiresAt: { gt: now } },
+              { expiredCount: { gt: 0 } },
+              { startedAt: { not: null } },
+            ],
+          },
+        },
+      },
+    ],
+  };
+}
+
+export async function getCourseStructureProtection(
+  db: LifecycleDb,
+  course: { id: string; status: CourseStatus; publishedAt: Date | null },
+): Promise<{ protected: boolean }> {
+  const enrollmentCount = await db.enrollment.count({
+    where: { courseId: course.id },
+  });
+  if (
+    (course.publishedAt !== null || course.status === CourseStatus.PUBLISHED) &&
+    enrollmentCount > 0
+  ) {
+    return { protected: true };
+  }
+
+  const learnerIds = await courseLearnerUserIds(db, course.id);
+  const now = new Date();
+  const [
+    progressCount,
+    submissionCount,
+    certificateCount,
+    reviewCount,
+    surveyCount,
+    attendanceCount,
+    cycleCount,
+    assessmentActivityCount,
+  ] = await Promise.all([
+    db.videoProgress.count({ where: { courseId: course.id } }),
+    db.homeworkSubmission.count({
+      where: { assignment: { courseId: course.id } },
+    }),
+    db.certificate.count({ where: { courseId: course.id } }),
+    db.courseReview.count({ where: { courseId: course.id } }),
+    db.courseSurveyResponse.count({ where: { courseId: course.id } }),
+    db.offlineAttendance.count({ where: { session: { courseId: course.id } } }),
+    db.trainingCycle.count({ where: { assignment: { courseId: course.id } } }),
+    learnerIds.length > 0
+      ? db.courseAssessmentLink.count({
+          where: {
+            courseId: course.id,
+            assessment: courseAssessmentActivityWhere(learnerIds, now),
+          },
+        })
+      : 0,
+  ]);
+
+  const hasActivity =
+    progressCount > 0 ||
+    submissionCount > 0 ||
+    certificateCount > 0 ||
+    reviewCount > 0 ||
+    surveyCount > 0 ||
+    attendanceCount > 0 ||
+    cycleCount > 0 ||
+    assessmentActivityCount > 0;
+
+  return { protected: hasActivity };
+}
+
+export async function assertCourseStructureEditable(
+  db: LifecycleDb,
+  course: { id: string; status: CourseStatus; publishedAt: Date | null },
+) {
+  const result = await getCourseStructureProtection(db, course);
+  if (result.protected) {
+    throw new ConflictException({
+      code: 'COURSE_STRUCTURE_PROTECTED',
+      message:
+        'Cannot modify the learning structure of a course that already has learner history. Duplicate the course to prepare revised content.',
+    });
   }
 }
 
@@ -158,7 +325,7 @@ export async function deleteUnusedAcademicCourse(
           enrollments: true,
           assignments: true,
           assignmentRules: true,
-          enrollmentRequests: { where: { status: 'PENDING' } },
+          enrollmentRequests: true,
         },
       },
     },
@@ -171,10 +338,12 @@ export async function deleteUnusedAcademicCourse(
     course._count.enrollmentRequests > 0
   ) {
     throw new ConflictException(
-      'Cannot delete a course that already has learners or training assignments. Archive it instead to preserve learning records.',
+      'Cannot delete a course that already has learners, enrollment requests, or training assignments. Archive it instead to preserve learning records.',
     );
   }
 
+  const learnerIds = await courseLearnerUserIds(db, id);
+  const now = new Date();
   const [
     attachmentCount,
     attemptFileCount,
@@ -185,6 +354,8 @@ export async function deleteUnusedAcademicCourse(
     surveyCount,
     programCount,
     attendanceCount,
+    offlineSessionActivityCount,
+    trainingCycleCount,
     usedAssessmentLinkCount,
   ] = await Promise.all([
     db.homeworkAssignmentAttachment.count({
@@ -200,17 +371,24 @@ export async function deleteUnusedAcademicCourse(
     db.courseSurveyResponse.count({ where: { courseId: id } }),
     db.learningProgramCourse.count({ where: { courseId: id } }),
     db.offlineAttendance.count({ where: { session: { courseId: id } } }),
-    db.courseAssessmentLink.count({
+    db.offlineSession.count({
       where: {
         courseId: id,
-        assessment: {
-          OR: [
-            { attempts: { some: {} } },
-            { timers: { some: { expiresAt: { gt: new Date() } } } },
-          ],
-        },
+        OR: [
+          { status: { in: ['CHECK_IN_OPEN', 'CHECK_OUT_OPEN', 'CLOSED'] } },
+          { proctorSignedAt: { not: null } },
+        ],
       },
     }),
+    db.trainingCycle.count({ where: { assignment: { courseId: id } } }),
+    learnerIds.length > 0
+      ? db.courseAssessmentLink.count({
+          where: {
+            courseId: id,
+            assessment: courseAssessmentActivityWhere(learnerIds, now),
+          },
+        })
+      : 0,
   ]);
   if (attachmentCount || attemptFileCount)
     throw new ConflictException(
@@ -224,6 +402,8 @@ export async function deleteUnusedAcademicCourse(
     surveyCount ||
     programCount ||
     attendanceCount ||
+    offlineSessionActivityCount ||
+    trainingCycleCount ||
     usedAssessmentLinkCount
   ) {
     throw new ConflictException(
@@ -241,7 +421,8 @@ export async function deleteAcademicLessonSafe(
   courseId: string,
   lessonId: string,
 ) {
-  await lockAcademicCourse(db, courseId);
+  const course = await lockAcademicCourse(db, courseId);
+  await assertCourseStructureEditable(db, course);
   const lesson = await db.lesson.findFirst({
     where: { id: lessonId, courseId },
     select: { id: true },
@@ -249,23 +430,39 @@ export async function deleteAcademicLessonSafe(
   if (!lesson) {
     throw new NotFoundException('Lesson not found');
   }
-  const [progressCount, submissionCount, usedAssessmentLinkCount] =
-    await Promise.all([
-      db.videoProgress.count({ where: { lessonId } }),
-      db.homeworkSubmission.count({ where: { assignment: { lessonId } } }),
-      db.courseAssessmentLink.count({
-        where: {
-          chapterId: lessonId,
-          assessment: {
-            OR: [
-              { attempts: { some: {} } },
-              { timers: { some: { expiresAt: { gt: new Date() } } } },
-            ],
+  const learnerIds = await courseLearnerUserIds(db, courseId);
+  const now = new Date();
+  const [
+    progressCount,
+    submissionCount,
+    attachmentCount,
+    attemptCount,
+    usedAssessmentLinkCount,
+  ] = await Promise.all([
+    db.videoProgress.count({ where: { lessonId } }),
+    db.homeworkSubmission.count({ where: { assignment: { lessonId } } }),
+    db.homeworkAssignmentAttachment.count({
+      where: { assignment: { lessonId } },
+    }),
+    db.homeworkSubmissionAttempt.count({
+      where: { submission: { assignment: { lessonId } } },
+    }),
+    learnerIds.length > 0
+      ? db.courseAssessmentLink.count({
+          where: {
+            chapterId: lessonId,
+            assessment: courseAssessmentActivityWhere(learnerIds, now),
           },
-        },
-      }),
-    ]);
-  if (progressCount || submissionCount || usedAssessmentLinkCount) {
+        })
+      : 0,
+  ]);
+  if (
+    progressCount ||
+    submissionCount ||
+    attachmentCount ||
+    attemptCount ||
+    usedAssessmentLinkCount
+  ) {
     throw new ConflictException(
       'Cannot delete a chapter/lesson that already has learner progress, homework submissions, or assessment history.',
     );

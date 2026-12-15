@@ -816,6 +816,29 @@ export const en: Messages = {
     courseIdLabel: "Course code",
     basicInfoTitle: "Basic course information",
     publishStatus: "Publication status",
+    catalogVisibility: "Catalog visibility",
+    visibilityInternalLabel: "Internal (enrolled or assigned learners only)",
+    visibilityPublicLabel: "Public catalog",
+    visibilityHint:
+      "Newly published courses default to internal visibility. Changing visibility does not change the enrollment policy.",
+    visibilityDraftHint:
+      "Only published courses can be publicly visible in the catalog.",
+    structureProtectedTitle: "Course learning structure is protected",
+    structureProtectedDescription:
+      "This course already has learner history, so its learning structure cannot currently be changed. Metadata, publication/visibility, enrollment policy, survey/certificate settings, and homework grading remain available. Duplicate the course to prepare revised content.",
+    structureProtectedDuplicateAction: "Duplicate course",
+    structureProtectedActionDisabled:
+      "Structure editing is locked because this course has learner history",
+    structureProtectedError:
+      "Cannot modify the learning structure of a course that already has learner history. Duplicate the course to prepare revised content.",
+    publishNoChaptersError:
+      "Cannot publish an ONLINE course without at least one chapter.",
+    publishEmptyChaptersError: (chapters) =>
+      chapters.length > 0
+        ? `Cannot publish: ${chapters.length} chapter(s) are missing learning content or media (${chapters.slice(0, 3).join(", ")}${chapters.length > 3 ? ` (+${chapters.length - 3})` : ""}).`
+        : "Cannot publish: one or more chapters are missing learning content or media.",
+    publicRequiresPublishedError:
+      "Only published courses can be publicly visible in the catalog.",
     enrollmentHint:
       "Controls whether this course appears in the registration center and how learners enroll.",
     certificateOn: "Issue certificate",
@@ -2742,6 +2765,8 @@ export const en: Messages = {
       DRAFT: "Draft",
       ARCHIVED: "Archived",
     },
+    visibilityPublic: "Public",
+    visibilityInternal: "Internal",
     table: {
       caption: (count) => `Courses (${count})`,
       columns: {
@@ -2788,6 +2813,11 @@ export const en: Messages = {
         "This permanently deletes the course and its lessons. This action cannot be undone.",
       deleteConfirm: "Delete course",
       deleting: "Deleting…",
+      duplicateTitle: (title) => `Duplicate “${title}”?`,
+      duplicateDescription:
+        "A new Draft (Internal) copy will be created. Custom homework assignments and linked assessments are not copied and must be configured again before the new course is used.",
+      duplicateConfirm: "Duplicate course",
+      duplicating: "Duplicating…",
       cancel: "Cancel",
     },
     drawer: {
@@ -2891,6 +2921,8 @@ export const en: Messages = {
       updateFailed: "Could not save course changes.",
       duplicated: (title) => `Duplicated as “${title}” (Draft)`,
       duplicateFailed: "Could not duplicate course.",
+      duplicateMediaRestricted:
+        "Cannot duplicate course because referenced private media could not be safely copied.",
       statusUpdated: (statusLabel) => `Status updated to “${statusLabel}”`,
       statusUpdateFailed: "Could not update course status.",
       deleted: "Course deleted",
