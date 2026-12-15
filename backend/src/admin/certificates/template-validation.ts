@@ -102,9 +102,9 @@ export function validateSurveyQuestions(questions?: unknown[]) {
   for (const entry of questions) {
     if (!object(entry)) invalid();
     if (entry.id !== undefined) {
-      if (typeof entry.id !== 'string' || !entry.id || ids.has(entry.id))
-        invalid();
-      ids.add(entry.id as string);
+      const trimmedId = typeof entry.id === 'string' ? entry.id.trim() : '';
+      if (!trimmedId || ids.has(trimmedId)) invalid();
+      ids.add(trimmedId);
     }
     if (
       entry.type !== undefined &&
@@ -126,6 +126,13 @@ export function validateSurveyQuestions(questions?: unknown[]) {
       invalid();
     if (entry.required !== undefined && typeof entry.required !== 'boolean')
       invalid();
+    if (
+      ['CHOICE', 'SINGLE_CHOICE', 'MULTIPLE_CHOICE'].includes(
+        String(entry.type),
+      ) &&
+      (!Array.isArray(entry.options) || entry.options.length < 2)
+    )
+      invalid();
     if (entry.options !== undefined) {
       if (
         !Array.isArray(entry.options) ||
@@ -140,11 +147,6 @@ export function validateSurveyQuestions(questions?: unknown[]) {
       if (
         new Set(options.map((value) => value.trim().toLowerCase())).size !==
         options.length
-      )
-        invalid();
-      if (
-        ['SINGLE_CHOICE', 'MULTIPLE_CHOICE'].includes(String(entry.type)) &&
-        options.length < 2
       )
         invalid();
     }

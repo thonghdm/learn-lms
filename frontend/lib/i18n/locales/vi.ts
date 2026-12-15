@@ -4857,6 +4857,7 @@ export const vi: Messages = {
     saveError: "Không thể lưu đánh giá. Vui lòng thử lại.",
     notCompletedError:
       "Bạn cần hoàn thành toàn bộ yêu cầu của khóa học trước khi đánh giá.",
+    commentTooLongError: "Nhận xét không được vượt quá 2.000 ký tự.",
     admin: {
       tabTitle: "Báo cáo đánh giá sao khóa học",
       tabSubtitle:
@@ -4909,6 +4910,10 @@ export const vi: Messages = {
     updateSuccess: "Đã cập nhật câu trả lời khảo sát.",
     saveError: "Không thể lưu khảo sát. Vui lòng thử lại.",
     notAttachedError: "Khóa học này hiện chưa được gắn mẫu khảo sát.",
+    enrollmentRequiredError:
+      "Bạn cần ghi danh đang hoạt động để gửi khảo sát này.",
+    templateChangedError:
+      "Mẫu khảo sát của khóa học đã thay đổi. Biểu mẫu đã được làm mới, vui lòng kiểm tra lại.",
     admin: {
       tabTitle: "Báo cáo khảo sát khóa học",
       tabSubtitle:

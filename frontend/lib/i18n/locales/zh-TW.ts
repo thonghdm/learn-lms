@@ -4539,6 +4539,7 @@ export const zhTW: Messages = {
     updateSuccess: "已更新您的課程評價。",
     saveError: "無法儲存評價，請稍後再試。",
     notCompletedError: "請先完成所有課程要求後再提交評價。",
+    commentTooLongError: "評論內容不得超過 2,000 個字元。",
     admin: {
       tabTitle: "課程星等評價報告",
       tabSubtitle: "彙整完課學員的滿意度評分、星等分佈與文字回饋。",
@@ -4587,6 +4588,8 @@ export const zhTW: Messages = {
     updateSuccess: "已更新您的問卷回覆。",
     saveError: "無法儲存問卷回覆，請稍後再試。",
     notAttachedError: "此課程目前尚未附加啟用的問卷。",
+    enrollmentRequiredError: "需要有效修課資格才能提交此問卷。",
+    templateChangedError: "課程問卷範本已更新，已重新載入最新題目，請再次確認。",
     admin: {
       tabTitle: "課程問卷報告",
       tabSubtitle: "彙整此課程附加問卷的各題統計與個別回覆。",

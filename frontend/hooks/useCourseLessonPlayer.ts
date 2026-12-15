@@ -696,6 +696,20 @@ export function useCourseLessonPlayer(courseId: string, lessonId: string) {
     hasPrimaryAudioAsset,
     effectiveVideoUrl,
     refreshHomework,
+    refreshReviewState: async () => {
+      if (!token) return;
+      const latest = await fetchLearnerCourseReview(courseId, token).catch(
+        () => null,
+      );
+      if (latest) setReviewState(latest);
+    },
+    refreshSurveyState: async () => {
+      if (!token) return;
+      const latest = await fetchLearnerCourseSurvey(courseId, token).catch(
+        () => null,
+      );
+      if (latest) setSurveyState(latest);
+    },
     completedLessons,
     totalLessons,
     currentIndex,

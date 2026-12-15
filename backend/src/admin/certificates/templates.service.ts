@@ -5,6 +5,7 @@ import {
 } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
+import { lockTransactionKey } from '../../prisma/transaction-lock';
 import { Db, RbacService } from '../../rbac/rbac.service';
 import { validateName } from '../roles/roles.service';
 import {
@@ -81,6 +82,9 @@ export class TemplatesService {
     const nameI18n =
       dto.nameI18n === undefined ? undefined : validateName(dto.nameI18n);
     return this.rbac.mutate(async (db) => {
+      if (kind === 'survey') {
+        await lockTransactionKey(db, 'survey-template', id);
+      }
       await this.get(kind, id, db);
       if (kind === 'certificate') {
         const c = dto as UpdateCertificateTemplateDto;
@@ -130,6 +134,9 @@ export class TemplatesService {
   }
   archive(kind: Kind, id: string) {
     return this.rbac.mutate(async (db) => {
+      if (kind === 'survey') {
+        await lockTransactionKey(db, 'survey-template', id);
+      }
       if ((await this.get(kind, id, db)).isDefault)
         throw new ConflictException('Default template cannot be archived');
       if (kind === 'certificate')
@@ -145,6 +152,9 @@ export class TemplatesService {
   }
   remove(kind: Kind, id: string) {
     return this.rbac.mutate(async (db) => {
+      if (kind === 'survey') {
+        await lockTransactionKey(db, 'survey-template', id);
+      }
       if ((await this.get(kind, id, db)).isDefault)
         throw new ConflictException('Default template cannot be deleted');
       const referenced = await db.course.count({
@@ -161,6 +171,17 @@ export class TemplatesService {
           : 0;
       if (referenced || programs)
         throw new ConflictException('Template is in use');
+      if (kind === 'survey') {
+        const [surveyResponses, reviewResponses] = await Promise.all([
+          db.courseSurveyResponse.count({ where: { surveyTemplateId: id } }),
+          db.courseReview.count({ where: { surveyTemplateId: id } }),
+        ]);
+        if (surveyResponses > 0 || reviewResponses > 0) {
+          throw new ConflictException(
+            'Template has existing survey responses and cannot be deleted',
+          );
+        }
+      }
       if (kind === 'certificate')
         await db.certificateTemplate.delete({ where: { id } });
       else await db.surveyTemplate.delete({ where: { id } });

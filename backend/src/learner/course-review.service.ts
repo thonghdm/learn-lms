@@ -5,6 +5,7 @@ import {
 } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
+import { lockTransactionKey } from '../prisma/transaction-lock';
 import {
   CourseCompletionService,
   type CourseCompletionFailureReason,
@@ -89,54 +90,67 @@ export class CourseReviewService {
     courseId: string,
     dto: UpsertCourseReviewDto,
   ) {
-    const course = await this.prisma.course.findFirst({
-      where: {
-        id: courseId,
-        organizationId: academic,
-        status: 'PUBLISHED',
-      },
-      select: { id: true },
-    });
-    if (!course) {
-      throw new NotFoundException('Course not found');
-    }
-
-    const [evaluation, existingReview] = await Promise.all([
-      this.completion.evaluateCourseCompletion(this.prisma, userId, courseId),
-      this.prisma.courseReview.findUnique({
-        where: { userId_courseId: { userId, courseId } },
-      }),
-    ]);
-
-    if (!evaluation.eligible && !existingReview) {
-      throw new ForbiddenException({
-        statusCode: 403,
-        error: 'Forbidden',
-        code: 'COURSE_NOT_COMPLETED',
-        message: 'Complete all course requirements before reviewing',
-      });
-    }
-
     const normalizedComment =
       typeof dto.comment === 'string' && dto.comment.trim()
         ? dto.comment.trim()
         : null;
     const anonymous = Boolean(dto.anonymous);
 
-    const saved = await this.prisma.courseReview.upsert({
-      where: { userId_courseId: { userId, courseId } },
-      create: {
-        courseId,
-        userId,
-        rating: dto.rating,
-        comment: normalizedComment,
-        anonymous,
-      },
-      update: {
-        rating: dto.rating,
-        comment: normalizedComment,
-        anonymous,
-      },
+    const saved = await this.prisma.$transaction(async (tx) => {
+      await lockTransactionKey(tx, 'course-review', userId, courseId);
+
+      const course = await tx.course.findFirst({
+        where: {
+          id: courseId,
+          organizationId: academic,
+          status: 'PUBLISHED',
+        },
+        select: { id: true },
+      });
+      if (!course) {
+        throw new NotFoundException('Course not found');
+      }
+
+      const [evaluation, existingReview] = await Promise.all([
+        this.completion.evaluateCourseCompletion(tx, userId, courseId),
+        tx.courseReview.findUnique({
+          where: { userId_courseId: { userId, courseId } },
+        }),
+      ]);
+
+      if (evaluation.reason === 'INACTIVE_USER') {
+        throw new ForbiddenException({
+          statusCode: 403,
+          error: 'Forbidden',
+          code: 'INACTIVE_USER',
+          message: 'Active academic account and membership required',
+        });
+      }
+
+      if (!evaluation.eligible && !existingReview) {
+        throw new ForbiddenException({
+          statusCode: 403,
+          error: 'Forbidden',
+          code: 'COURSE_NOT_COMPLETED',
+          message: 'Complete all course requirements before reviewing',
+        });
+      }
+
+      return tx.courseReview.upsert({
+        where: { userId_courseId: { userId, courseId } },
+        create: {
+          courseId,
+          userId,
+          rating: dto.rating,
+          comment: normalizedComment,
+          anonymous,
+        },
+        update: {
+          rating: dto.rating,
+          comment: normalizedComment,
+          anonymous,
+        },
+      });
     });
 
     return this.serializeLearnerReview(saved);

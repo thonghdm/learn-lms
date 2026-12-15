@@ -127,7 +127,9 @@ function ReportContent({
     [filters, setFilters] = useState(initial);
   const [page, setPage] = useState(1),
     [pageSize, setSize] = useState(10);
-  const cleanEntries = Object.entries(filters).filter(([, value]) => Boolean(value));
+  const cleanEntries = Object.entries(filters).filter(([, value]) =>
+    Boolean(value),
+  );
   const params = new URLSearchParams([
     ...cleanEntries,
     ["page", String(page)],
@@ -174,7 +176,8 @@ function ReportContent({
     key: "courseId" | "assessmentId",
     lookupResource: typeof courses,
   ) {
-    if (lookupResource.loading) return <SectionLoading variant="form" count={1} />;
+    if (lookupResource.loading)
+      return <SectionLoading variant="form" count={1} />;
     const items = lookupResource.data?.items;
     return items ? (
       select(
@@ -223,8 +226,7 @@ function ReportContent({
             })),
           )}
         {tab !== "units" && lookup("courseId", courses)}
-        {tab === "assessments" &&
-          lookup("assessmentId", assessments)}
+        {tab === "assessments" && lookup("assessmentId", assessments)}
         {tab === "progress" &&
           select(
             "enrollmentType",
@@ -293,7 +295,11 @@ function ReportContent({
       <EnterpriseState
         loading={resource.loading}
         isRefreshing={resource.isRefreshing}
-        columns={tab === "progress" && filters.mode !== "chapter" ? columns[tab].length - 1 : columns[tab].length}
+        columns={
+          tab === "progress" && filters.mode !== "chapter"
+            ? columns[tab].length - 1
+            : columns[tab].length
+        }
         error={resource.error}
         retry={resource.reload}
       >
@@ -334,7 +340,7 @@ function ReportContent({
             )}
             <EnterprisePagination
               pagination={resource.data.pagination}
-              disabled={resource.loading}
+              disabled={resource.loading || resource.isRefreshing}
               onPage={setPage}
               onSize={(n) => {
                 setSize(n);

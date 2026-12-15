@@ -4234,6 +4234,7 @@ export interface CourseReviewMessages {
   updateSuccess: string;
   saveError: string;
   notCompletedError: string;
+  commentTooLongError: string;
   admin: {
     tabTitle: string;
     tabSubtitle: string;
@@ -4283,6 +4284,8 @@ export interface CourseSurveyMessages {
   updateSuccess: string;
   saveError: string;
   notAttachedError: string;
+  enrollmentRequiredError: string;
+  templateChangedError: string;
   admin: {
     tabTitle: string;
     tabSubtitle: string;

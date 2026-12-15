@@ -1,6 +1,20 @@
-import { Body, Controller, Get, Header, HttpCode, Param, Post, Query, Req, UseGuards } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  Header,
+  HttpCode,
+  Param,
+  Post,
+  Query,
+  Req,
+  UseGuards,
+} from '@nestjs/common';
 import { CertificatesAdminService } from '../admin/certificates/certificates-admin.service';
-import { ApprovalsQueryDto, ReviewCertificateDto } from '../admin/certificates/template.dto';
+import {
+  ApprovalsQueryDto,
+  ReviewCertificateDto,
+} from '../admin/certificates/template.dto';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { courseDisplayOrder } from '../courses/course-display-order';
 import {
@@ -111,6 +125,7 @@ export class TeamCenterController {
   @UseGuards(TeamManagerGuard)
   @Header('Content-Type', 'text/csv; charset=utf-8')
   @Header('Content-Disposition', 'attachment; filename="satisfaction.csv"')
+  @Header('Cache-Control', 'private, no-store')
   satisfactionCsv(@Req() req: TeamRequest, @Query() q: TeamReportQueryDto) {
     return this.scoped(req, 'satisfaction', q, true);
   }
@@ -133,34 +148,73 @@ export class TeamCenterController {
 
   @Get('certificates')
   @UseGuards(TeamManagerGuard)
-  async certificateList(@Req() req: TeamRequest, @Query() q: ApprovalsQueryDto) {
-    return this.certificates.list(q, await this.certificateScope(req, q.orgUnitId));
+  async certificateList(
+    @Req() req: TeamRequest,
+    @Query() q: ApprovalsQueryDto,
+  ) {
+    return this.certificates.list(
+      q,
+      await this.certificateScope(req, q.orgUnitId),
+    );
   }
 
   @Get('certificates/:id/preview')
   @UseGuards(TeamManagerGuard)
-  async certificatePreview(@Req() req: TeamRequest, @Param('id') id: string, @Query() q: ApprovalsQueryDto) {
-    return this.certificates.preview(id, await this.certificateScope(req, q.orgUnitId));
+  async certificatePreview(
+    @Req() req: TeamRequest,
+    @Param('id') id: string,
+    @Query() q: ApprovalsQueryDto,
+  ) {
+    return this.certificates.preview(
+      id,
+      await this.certificateScope(req, q.orgUnitId),
+    );
   }
 
   @Post('certificates/:id/approve')
   @HttpCode(200)
   @UseGuards(TeamManagerGuard)
-  async certificateApprove(@Req() req: TeamRequest, @Param('id') id: string, @Body() dto: ReviewCertificateDto, @Query() q: ApprovalsQueryDto) {
-    return this.certificates.review(id, req.user.id, 'APPROVED', dto, await this.certificateScope(req, q.orgUnitId));
+  async certificateApprove(
+    @Req() req: TeamRequest,
+    @Param('id') id: string,
+    @Body() dto: ReviewCertificateDto,
+    @Query() q: ApprovalsQueryDto,
+  ) {
+    return this.certificates.review(
+      id,
+      req.user.id,
+      'APPROVED',
+      dto,
+      await this.certificateScope(req, q.orgUnitId),
+    );
   }
 
   @Post('certificates/:id/reject')
   @HttpCode(200)
   @UseGuards(TeamManagerGuard)
-  async certificateReject(@Req() req: TeamRequest, @Param('id') id: string, @Body() dto: ReviewCertificateDto, @Query() q: ApprovalsQueryDto) {
-    return this.certificates.review(id, req.user.id, 'REJECTED', dto, await this.certificateScope(req, q.orgUnitId));
+  async certificateReject(
+    @Req() req: TeamRequest,
+    @Param('id') id: string,
+    @Body() dto: ReviewCertificateDto,
+    @Query() q: ApprovalsQueryDto,
+  ) {
+    return this.certificates.review(
+      id,
+      req.user.id,
+      'REJECTED',
+      dto,
+      await this.certificateScope(req, q.orgUnitId),
+    );
   }
 
   private async certificateScope(req: TeamRequest, orgUnitId?: string) {
     const requestedOrgUnitId = filterValue(orgUnitId) ? orgUnitId : undefined;
     const allowedOrgUnitIds = requestedOrgUnitId
-      ? await this.scope.assertOrgUnitInScope(req.user.id, requestedOrgUnitId, req.managedOrgUnitIds)
+      ? await this.scope.assertOrgUnitInScope(
+          req.user.id,
+          requestedOrgUnitId,
+          req.managedOrgUnitIds,
+        )
       : req.managedOrgUnitIds;
     return {
       allowedOrgUnitIds,

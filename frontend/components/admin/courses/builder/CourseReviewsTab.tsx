@@ -76,7 +76,7 @@ export function CourseReviewsTab({ courseId }: { courseId: string }) {
     <EnterpriseState
       skeletonVariant="detail"
       loading={resource.loading}
-        isRefreshing={resource.isRefreshing}
+      isRefreshing={resource.isRefreshing}
       error={resource.error}
       retry={resource.reload}
     >
@@ -183,7 +183,9 @@ export function CourseReviewsTab({ courseId }: { courseId: string }) {
                     onClick={() => handleToggleStarFilter(star)}
                     className={cn(
                       "flex w-full items-center gap-3 rounded-xl px-3 py-2 text-left text-sm transition-colors hover:bg-surface-hover focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-ring focus-visible:outline-offset-2",
-                      active ? "bg-accent text-accent-foreground ring-1 ring-inset ring-accent-foreground/65" : "",
+                      active
+                        ? "bg-accent text-accent-foreground ring-1 ring-inset ring-accent-foreground/65"
+                        : "",
                     )}
                   >
                     <Badge
@@ -347,7 +349,7 @@ export function CourseReviewsTab({ courseId }: { courseId: string }) {
               </div>
 
               <PaginationBar
-                disabled={resource.loading}
+                disabled={resource.loading || resource.isRefreshing}
                 page={data.pagination.page}
                 totalPages={data.pagination.totalPages}
                 total={data.pagination.total}

@@ -18,6 +18,7 @@ import { ButtonLoading } from "@/components/ui/loading";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { submitLearnerCourseReview } from "@/lib/api";
+import { classifyApiError } from "@/lib/api-error";
 import { useLocale } from "@/lib/i18n/use-locale";
 import { cn } from "@/lib/utils";
 import type {
@@ -46,6 +47,7 @@ interface CourseReviewDialogProps {
   token?: string;
   reviewState: LearnerCourseReviewState | null;
   onSubmitted: (review: CourseReviewRecord) => void;
+  onRefreshState?: () => Promise<void> | void;
 }
 
 export function CourseReviewDialog({
@@ -56,6 +58,7 @@ export function CourseReviewDialog({
   token,
   reviewState,
   onSubmitted,
+  onRefreshState,
 }: CourseReviewDialogProps) {
   if (!open) return null;
   const existing = reviewState?.review ?? null;
@@ -70,6 +73,7 @@ export function CourseReviewDialog({
       token={token}
       existing={existing}
       onSubmitted={onSubmitted}
+      onRefreshState={onRefreshState}
     />
   );
 }
@@ -82,6 +86,7 @@ function CourseReviewDialogBody({
   token,
   existing,
   onSubmitted,
+  onRefreshState,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -90,6 +95,7 @@ function CourseReviewDialogBody({
   token?: string;
   existing: CourseReviewRecord | null;
   onSubmitted: (review: CourseReviewRecord) => void;
+  onRefreshState?: () => Promise<void> | void;
 }) {
   const { t } = useLocale();
   const r = t.courseReview;
@@ -117,6 +123,11 @@ function CourseReviewDialogBody({
       return;
     }
 
+    if (comment.trim().length > MAX_COMMENT_LENGTH) {
+      setValidationError(r.commentTooLongError);
+      return;
+    }
+
     setValidationError(null);
     submitLock.current = true;
     setSubmitting(true);
@@ -136,12 +147,17 @@ function CourseReviewDialogBody({
       onSubmitted(saved);
       onOpenChange(false);
     } catch (error) {
-      const code = (
-        error as { response?: { data?: { code?: string } } } | undefined
-      )?.response?.data?.code;
-      toast.error(
-        code === "COURSE_NOT_COMPLETED" ? r.notCompletedError : r.saveError,
-      );
+      if (classifyApiError(error).isUncertainOutcome) {
+        toast.error(t.common.loading.ambiguousOutcome);
+        void onRefreshState?.();
+      } else {
+        const code = (
+          error as { response?: { data?: { code?: string } } } | undefined
+        )?.response?.data?.code;
+        toast.error(
+          code === "COURSE_NOT_COMPLETED" ? r.notCompletedError : r.saveError,
+        );
+      }
     } finally {
       submitLock.current = false;
       setSubmitting(false);
@@ -149,8 +165,19 @@ function CourseReviewDialogBody({
   };
 
   return (
-    <Dialog open={open} onOpenChange={(next) => { if (!submitLock.current) onOpenChange(next); }}>
+    <Dialog
+      open={open}
+      onOpenChange={(next) => {
+        if (!submitLock.current) onOpenChange(next);
+      }}
+    >
       <DialogContent
+        onEscapeKeyDown={(event) => {
+          if (submitLock.current) event.preventDefault();
+        }}
+        onPointerDownOutside={(event) => {
+          if (submitLock.current) event.preventDefault();
+        }}
         closeLabel={t.common.admin.close}
         className="flex max-h-[90dvh] flex-col gap-0 overflow-hidden border-border/80 p-0 sm:max-w-lg"
       >
@@ -194,7 +221,10 @@ function CourseReviewDialogBody({
                   </legend>
                   {activeStar > 0 ? (
                     <Badge variant={RATING_BADGE_VARIANTS[activeStar]}>
-                      <Star aria-hidden="true" className="size-3 fill-current" />
+                      <Star
+                        aria-hidden="true"
+                        className="size-3 fill-current"
+                      />
                       {activeStar}/5 · {r.ratingWords[activeStar - 1]}
                     </Badge>
                   ) : null}

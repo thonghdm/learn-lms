@@ -71,6 +71,7 @@ export interface LearnerCourseSurveyState {
 }
 
 export interface UpsertCourseSurveyPayload {
+  surveyTemplateId?: string;
   anonymous?: boolean;
   answers: Array<{
     questionId: string;
@@ -141,6 +142,8 @@ export interface AdminCourseSurveyReportResponse {
   summary: {
     totalResponses: number;
     anonymousCount: number;
+    currentTemplateResponses?: number;
+    historicalTemplateResponses?: number;
   };
   questionStats: AdminCourseSurveyQuestionStat[];
   items: AdminCourseSurveyResponseItem[];

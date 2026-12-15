@@ -261,8 +261,8 @@ export class ReportDataService {
         SELECT r.id, r."userId", r."courseId", r.rating, r.comment,
           (r.anonymous OR COALESCE(s.anonymous, FALSE)) AS anonymous,
           COALESCE(
-            (SELECT (a.value->>'value')::int FROM jsonb_array_elements(s."answersJson") WITH ORDINALITY a(value, ord) WHERE a.value->>'type' = 'SCALE' ORDER BY a.ord LIMIT 1),
-            (SELECT (a.value->>'value')::int FROM jsonb_array_elements(r."answersJson") WITH ORDINALITY a(value, ord) WHERE a.value->>'type' = 'SCALE' ORDER BY a.ord LIMIT 1)
+            (SELECT CASE WHEN (a.value->>'value') ~ '^-?[0-9]+$' THEN (a.value->>'value')::int ELSE NULL END FROM jsonb_array_elements(s."answersJson") WITH ORDINALITY a(value, ord) WHERE a.value->>'type' = 'SCALE' ORDER BY a.ord LIMIT 1),
+            (SELECT CASE WHEN (a.value->>'value') ~ '^-?[0-9]+$' THEN (a.value->>'value')::int ELSE NULL END FROM jsonb_array_elements(r."answersJson") WITH ORDINALITY a(value, ord) WHERE a.value->>'type' = 'SCALE' ORDER BY a.ord LIMIT 1)
           ) AS scale_score,
           r."updatedAt" AS submitted_at
         FROM "CourseReview" r
@@ -270,8 +270,8 @@ export class ReportDataService {
         UNION ALL
         SELECT s.id, s."userId", s."courseId", NULL::int, NULL::text,
           s.anonymous,
-          (SELECT (a.value->>'value')::int FROM jsonb_array_elements(s."answersJson") WITH ORDINALITY a(value, ord) WHERE a.value->>'type' = 'SCALE' ORDER BY a.ord LIMIT 1),
-          s."createdAt"
+          (SELECT CASE WHEN (a.value->>'value') ~ '^-?[0-9]+$' THEN (a.value->>'value')::int ELSE NULL END FROM jsonb_array_elements(s."answersJson") WITH ORDINALITY a(value, ord) WHERE a.value->>'type' = 'SCALE' ORDER BY a.ord LIMIT 1),
+          s."updatedAt"
         FROM "CourseSurveyResponse" s
         LEFT JOIN "CourseReview" r ON r."userId" = s."userId" AND r."courseId" = s."courseId"
         WHERE r.id IS NULL
@@ -315,7 +315,7 @@ export class ReportDataService {
           CASE WHEN anonymous THEN NULL ELSE username END AS username,
           CASE WHEN anonymous THEN NULL ELSE email END AS email,
           CASE WHEN anonymous THEN NULL ELSE "employeeCode" END AS "employeeCode",
-          org_unit_name AS "orgUnitName", anonymous, "courseId", course_title AS "courseTitle",
+          CASE WHEN anonymous THEN NULL ELSE org_unit_name END AS "orgUnitName", anonymous, "courseId", course_title AS "courseTitle",
           rating, comment, nps_score AS "npsScore", nps_category AS "npsCategory",
           submitted_at AS "submittedAt"
         FROM visible ORDER BY submitted_at DESC, id ASC
@@ -439,8 +439,13 @@ export class ReportDataService {
     q: ReportQueryDto,
     scope?: ReportScope,
   ): Promise<Row[]> {
-    const userWhere = this.users(q, scope);
+    const userWhere = this.users({ ...q, search: undefined }, scope);
     const courseWhere = this.courses(q);
+    const reportUserSelect = {
+      ...reportLearner,
+      firstName: true,
+      lastName: true,
+    } as const;
     const [reviews, surveys] = await Promise.all([
       this.db.courseReview.findMany({
         where: { user: userWhere, course: courseWhere },
@@ -454,7 +459,7 @@ export class ReportDataService {
           updatedAt: true,
           userId: true,
           answersJson: true,
-          user: { select: reportLearner },
+          user: { select: reportUserSelect },
           course: { select: { id: true, title: true } },
         },
       }),
@@ -465,9 +470,10 @@ export class ReportDataService {
           id: true,
           anonymous: true,
           createdAt: true,
+          updatedAt: true,
           userId: true,
           answersJson: true,
-          user: { select: reportLearner },
+          user: { select: reportUserSelect },
           course: { select: { id: true, title: true } },
         },
       }),
@@ -490,29 +496,41 @@ export class ReportDataService {
       comment: string | null,
       scale: number | null,
       submittedAt: Date,
-    ): Row => ({
-      id,
-      userId: anonymous ? null : user.id,
-      username: anonymous ? null : user.username,
-      email: anonymous ? null : user.email,
-      employeeCode: anonymous ? null : user.employeeCode,
-      orgUnitName: user.orgUnit?.nameI18n ?? null,
-      anonymous,
-      courseId: course.id,
-      courseTitle: course.title,
-      rating,
-      comment,
-      npsScore: scale ?? (rating !== null ? rating : null),
-      npsCategory:
-        scale !== null
-          ? scaleNpsCategory(scale)
-          : rating !== null
-            ? ratingNpsCategory(rating)
-            : null,
-      submittedAt,
+    ): { row: Row; searchFields: string[] } => ({
+      row: {
+        id,
+        userId: anonymous ? null : user.id,
+        username: anonymous ? null : user.username,
+        email: anonymous ? null : user.email,
+        employeeCode: anonymous ? null : user.employeeCode,
+        orgUnitName: anonymous ? null : (user.orgUnit?.nameI18n ?? null),
+        anonymous,
+        courseId: course.id,
+        courseTitle: course.title,
+        rating,
+        comment,
+        npsScore: scale ?? (rating !== null ? rating : null),
+        npsCategory:
+          scale !== null
+            ? scaleNpsCategory(scale)
+            : rating !== null
+              ? ratingNpsCategory(rating)
+              : null,
+        submittedAt,
+      },
+      searchFields: anonymous
+        ? [course.title]
+        : [
+            user.username,
+            user.email,
+            user.firstName ?? '',
+            user.lastName ?? '',
+            user.employeeCode ?? '',
+            course.title,
+          ],
     });
     const reviewKeys = new Set<string>();
-    const rows: Row[] = reviews.map((r) => {
+    const entries: { row: Row; searchFields: string[] }[] = reviews.map((r) => {
       const key = `${r.userId}:${r.course.id}`;
       reviewKeys.add(key);
       const survey = surveyByKey.get(key);
@@ -531,7 +549,7 @@ export class ReportDataService {
     });
     for (const s of surveys) {
       if (reviewKeys.has(`${s.userId}:${s.course.id}`)) continue;
-      rows.push(
+      entries.push(
         toRow(
           s.id,
           s.user,
@@ -540,20 +558,18 @@ export class ReportDataService {
           null,
           null,
           scaleValue(s.answersJson),
-          s.createdAt,
+          s.updatedAt,
         ),
       );
     }
     const search = q.search?.trim().toLowerCase();
-    const visible = search
-      ? rows.filter((r) =>
-          [r.username, r.email, r.employeeCode, r.courseTitle].some((v) =>
-            String(v ?? '')
-              .toLowerCase()
-              .includes(search),
-          ),
-        )
-      : rows;
+    const visible = (
+      search
+        ? entries.filter((entry) =>
+            entry.searchFields.some((v) => v.toLowerCase().includes(search)),
+          )
+        : entries
+    ).map((entry) => entry.row);
     if (visible.length > REPORT_CSV_MAX_ROWS)
       throw new PayloadTooLargeException(
         `CSV export exceeds the ${REPORT_CSV_MAX_ROWS.toLocaleString()} row limit. Narrow the filters and try again.`,

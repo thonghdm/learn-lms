@@ -1,5 +1,6 @@
-import { Type } from 'class-transformer';
+import { Transform, Type } from 'class-transformer';
 import {
+  ArrayMaxSize,
   IsArray,
   IsBoolean,
   IsInt,
@@ -16,7 +17,9 @@ export interface SurveyAnswerInputDto {
 }
 
 export class UpsertCourseReviewDto {
-  @Type(() => Number)
+  @Transform(({ value }) =>
+    typeof value === 'string' && value.trim() !== '' ? Number(value) : value,
+  )
   @IsInt()
   @Min(1)
   @Max(5)
@@ -56,10 +59,15 @@ export class AdminCourseReviewsQueryDto {
 
 export class UpsertCourseSurveyDto {
   @IsOptional()
+  @IsString()
+  surveyTemplateId?: string;
+
+  @IsOptional()
   @IsBoolean()
   anonymous?: boolean;
 
   @IsArray()
+  @ArrayMaxSize(100)
   answers: SurveyAnswerInputDto[];
 }
 

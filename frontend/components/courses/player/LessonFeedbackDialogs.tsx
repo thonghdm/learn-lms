@@ -18,6 +18,8 @@ export function LessonFeedbackDialogs({
     | "setSurveyState"
     | "surveyDialogOpen"
     | "setSurveyDialogOpen"
+    | "refreshReviewState"
+    | "refreshSurveyState"
   >;
 }) {
   const {
@@ -32,6 +34,8 @@ export function LessonFeedbackDialogs({
     setSurveyState,
     surveyDialogOpen,
     setSurveyDialogOpen,
+    refreshReviewState,
+    refreshSurveyState,
   } = player;
   return (
     <>
@@ -42,6 +46,7 @@ export function LessonFeedbackDialogs({
         courseTitle={course.title}
         token={token}
         reviewState={reviewState}
+        onRefreshState={refreshReviewState}
         onSubmitted={(saved) =>
           setReviewState((prev) =>
             prev
@@ -62,6 +67,7 @@ export function LessonFeedbackDialogs({
         courseTitle={course.title}
         token={token}
         surveyState={surveyState}
+        onRefreshState={refreshSurveyState}
         onSubmitted={(saved) =>
           setSurveyState((prev) => (prev ? { ...prev, response: saved } : prev))
         }

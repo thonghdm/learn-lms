@@ -84,6 +84,7 @@ export class AdminOverviewController {
   @Get('reports/satisfaction/export.csv')
   @Header('Content-Type', 'text/csv; charset=utf-8')
   @Header('Content-Disposition', 'attachment; filename="satisfaction.csv"')
+  @Header('Cache-Control', 'private, no-store')
   satisfactionCsv(@Query() q: ReportQueryDto) {
     return this.reports.report('satisfaction', q, true);
   }

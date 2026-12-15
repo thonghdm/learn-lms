@@ -15,7 +15,12 @@ import { PrismaService } from '../prisma/prisma.service';
 import { createLegacyDefaultHomeworkAssignment } from '../homework/homework-default';
 import { CreateCourseDto } from '../courses/dto/create-course.dto';
 import { UpdateCourseDto } from '../courses/dto/update-course.dto';
-import { deleteUnusedAcademicCourse, lockAcademicCourse, publicationUpdate, resolveCourseStatus } from '../courses/academic-course-lifecycle';
+import {
+  deleteUnusedAcademicCourse,
+  lockAcademicCourse,
+  publicationUpdate,
+  resolveCourseStatus,
+} from '../courses/academic-course-lifecycle';
 import { courseDisplayOrder } from '../courses/course-display-order';
 import { CreateLessonDto } from '../lessons/dto/create-lesson.dto';
 import {
@@ -104,7 +109,10 @@ export class AdminService {
     const pendingRequests = course._count?.enrollmentRequests ?? 0;
     return {
       ...course,
-      _count: course._count && { ...course._count, enrollmentRequests: undefined },
+      _count: course._count && {
+        ...course._count,
+        enrollmentRequests: undefined,
+      },
       tags: course.courseTags.map((link) => link.tag),
       instructor: course.author,
       isPublished: course.status === CourseStatus.PUBLISHED,
@@ -292,6 +300,12 @@ export class AdminService {
     );
     const course = await this.rbac.mutate(async (db) => {
       await validateTags(db, tagIds);
+      if (courseData.surveyTemplateId) {
+        await this.validateActiveSurveyTemplate(
+          db,
+          courseData.surveyTemplateId,
+        );
+      }
       const created = await db.course.create({
         data: {
           code,
@@ -321,6 +335,21 @@ export class AdminService {
     });
 
     return this.formatAdminCourse(course);
+  }
+
+  private async validateActiveSurveyTemplate(db: Db, surveyTemplateId: string) {
+    const template = await db.surveyTemplate.findUnique({
+      where: { id: surveyTemplateId },
+      select: { id: true, status: true },
+    });
+    if (!template) {
+      throw new NotFoundException('Survey template not found');
+    }
+    if (template.status !== 'ACTIVE') {
+      throw new BadRequestException(
+        'Archived survey template cannot be attached to a course',
+      );
+    }
   }
 
   async updateCourse(id: string, updateDto: UpdateCourseDto) {
@@ -359,6 +388,15 @@ export class AdminService {
         'surveyTemplateId',
       ] as const) {
         if (rest[key] !== undefined) Object.assign(data, { [key]: rest[key] });
+      }
+      if (rest.surveyTemplateId) {
+        const currentCourse = await db.course.findUnique({
+          where: { id },
+          select: { surveyTemplateId: true },
+        });
+        if (rest.surveyTemplateId !== currentCourse?.surveyTemplateId) {
+          await this.validateActiveSurveyTemplate(db, rest.surveyTemplateId);
+        }
       }
       if (rest.title !== undefined) data.title = rest.title.trim();
       if (rest.description !== undefined)

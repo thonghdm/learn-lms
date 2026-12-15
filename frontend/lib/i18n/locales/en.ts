@@ -179,7 +179,8 @@ export const en: Messages = {
       roleAdmin: "Admin",
       roleAdminDesc: "Manages members, courses, and settings",
       inviteMember: "Invite a member",
-      inviteHint: "We'll create a link you can share. It's valid for seven days.",
+      inviteHint:
+        "We'll create a link you can share. It's valid for seven days.",
       email: "Email",
       orgRole: "Organization role",
       createInvitation: "Create invitation",
@@ -217,8 +218,7 @@ export const en: Messages = {
       noTeamsAdminHint:
         "Create a team below to assign training to a group at once.",
       noTeamsMemberHint: "An administrator can create teams.",
-      memberCount: (count) =>
-        `${count} ${count === 1 ? "member" : "members"}`,
+      memberCount: (count) => `${count} ${count === 1 ? "member" : "members"}`,
       noDepartment: "No department",
       editTeamLabel: (name) => `Edit team ${name}`,
       addDepartment: "Add department",
@@ -1164,7 +1164,8 @@ export const en: Messages = {
         grantCount: "Additional attempts (1–500)",
         grantReason: "Reason for granting attempts",
         grantButton: "Grant attempts",
-        conflict: "The submission changed. Your action was not saved. Check the submission after it reloads.",
+        conflict:
+          "The submission changed. Your action was not saved. Check the submission after it reloads.",
         grantSuccess: "Additional attempts granted",
         previousDecision: "Previous feedback",
       },
@@ -3750,7 +3751,8 @@ export const en: Messages = {
         resumeBannerDesc: (answered: number, total: number) =>
           `Auto-saved ${answered}/${total} answered questions and flagged items.`,
         resumeExpiredTitle: "Your previous draft ran out of time",
-        resumeExpiredDesc: "The deadline has passed. Unsubmitted drafts will not be graded.",
+        resumeExpiredDesc:
+          "The deadline has passed. Unsubmitted drafts will not be graded.",
         totalPointsStat: (points: number) => `${points} max pts`,
         unlimitedTime: "No time limit",
         ungradedBadge: "Ungraded",
@@ -3928,7 +3930,8 @@ export const en: Messages = {
       earnedCount: (count: number) => `${count} certificates`,
       emptyEarned: "No certificates yet.",
       browseCourses: "Browse courses",
-      metadataRequiredError: "Please enter both certificate name and issuing organization.",
+      metadataRequiredError:
+        "Please enter both certificate name and issuing organization.",
       fileRequiredError: "Please attach a certificate file (PDF, JPG, or PNG).",
       fileEmptyError: "The selected file is empty.",
       invalidFileTypeError: "Only PDF, JPG, or PNG files are supported.",
@@ -3979,7 +3982,8 @@ export const en: Messages = {
         `Complete "${courseTitle}" to unlock`,
       approvalRequiredBadge: "Approval required",
       assignedOnlyBadge: "Assigned only",
-      partialEnrollment: (active: number, total: number) => `Enrolled in ${active}/${total} courses`,
+      partialEnrollment: (active: number, total: number) =>
+        `Enrolled in ${active}/${total} courses`,
       noVisibleCourses: "No courses are currently available in this program.",
       pendingApprovalBadge: "Pending approval",
       rejectedBadge: "Rejected",
@@ -4036,7 +4040,8 @@ export const en: Messages = {
       pinnedGroup: "Pinned",
       shortSearch: "Search notifications",
       shortMarkAll: "Mark all read",
-      markAllScope: "Mark all notifications as read, including those outside the search results?",
+      markAllScope:
+        "Mark all notifications as read, including those outside the search results?",
       title: "Notifications",
       description:
         "Updates on assigned courses, deadlines, and homework reviews.",
@@ -4109,7 +4114,8 @@ export const en: Messages = {
   },
   learnerSupport: {
     cta: "Ready to start learning?",
-    intro: "Create a free account, save courses, and pick up where you left off.",
+    intro:
+      "Create a free account, save courses, and pick up where you left off.",
     help: "Help center",
     ways: "Ways to get help",
     contact: "Contact us",
@@ -4134,7 +4140,8 @@ export const en: Messages = {
     unavailable: "Email support unavailable",
     missing: "The administrator has not configured a support email address.",
     draft: "Check your email app",
-    draftHint: "Send the draft from your email app. If it did not open, write directly to",
+    draftHint:
+      "Send the draft from your email app. If it did not open, write directly to",
     invalidName: "Enter your first name.",
     missingEmail: "Enter your email address so we can reply.",
     invalidEmail: "Enter an email address in the format name@example.com.",
@@ -4143,25 +4150,77 @@ export const en: Messages = {
     subjectHint: "How can we help?",
     messageHint: "Describe your question or issue in detail…",
     faqs: [
-      { question: "How do I enroll in a course?", answer: "Sign in, choose a course in the catalog and check its enrollment conditions. Some courses require approval or assignment." },
-      { question: "Can I access courses offline?", answer: "You need an internet connection to access course content." },
-      { question: "How do I track my progress?", answer: "Check progress on your dashboard or in My courses." },
-      { question: "When do I get a certificate?", answer: "For courses offering certificates, complete all lessons, get required homework approved and pass all required assessments." },
-      { question: "How can I contact an instructor?", answer: "Send the course name and your question to support for guidance." },
-      { question: "Which payment methods can I use?", answer: "Contact billing to confirm which payment methods apply to your course." },
+      {
+        question: "How do I enroll in a course?",
+        answer:
+          "Sign in, choose a course in the catalog and check its enrollment conditions. Some courses require approval or assignment.",
+      },
+      {
+        question: "Can I access courses offline?",
+        answer: "You need an internet connection to access course content.",
+      },
+      {
+        question: "How do I track my progress?",
+        answer: "Check progress on your dashboard or in My courses.",
+      },
+      {
+        question: "When do I get a certificate?",
+        answer:
+          "For courses offering certificates, complete all lessons, get required homework approved and pass all required assessments.",
+      },
+      {
+        question: "How can I contact an instructor?",
+        answer:
+          "Send the course name and your question to support for guidance.",
+      },
+      {
+        question: "Which payment methods can I use?",
+        answer:
+          "Contact billing to confirm which payment methods apply to your course.",
+      },
     ],
     departments: [
-      { name: "General support", description: "Accounts, courses and general inquiries" },
-      { name: "Technical support", description: "Platform errors and technical issues" },
-      { name: "Billing and payments", description: "Payments, refunds and subscriptions" },
-      { name: "Course content", description: "Course materials and curriculum" },
-      { name: "Partnerships", description: "Business partnerships and collaboration" },
+      {
+        name: "General support",
+        description: "Accounts, courses and general inquiries",
+      },
+      {
+        name: "Technical support",
+        description: "Platform errors and technical issues",
+      },
+      {
+        name: "Billing and payments",
+        description: "Payments, refunds and subscriptions",
+      },
+      {
+        name: "Course content",
+        description: "Course materials and curriculum",
+      },
+      {
+        name: "Partnerships",
+        description: "Business partnerships and collaboration",
+      },
     ],
     topicsList: [
-      { title: "Getting started", description: "Create an account, find courses and use the dashboard." },
-      { title: "Courses and learning", description: "Enroll, study lessons, submit assignments and join discussions." },
-      { title: "Account and settings", description: "Update your profile, notifications, privacy and password." },
-      { title: "Billing and payments", description: "Payment methods, billing cycles, refunds and subscription management." },
+      {
+        title: "Getting started",
+        description: "Create an account, find courses and use the dashboard.",
+      },
+      {
+        title: "Courses and learning",
+        description:
+          "Enroll, study lessons, submit assignments and join discussions.",
+      },
+      {
+        title: "Account and settings",
+        description:
+          "Update your profile, notifications, privacy and password.",
+      },
+      {
+        title: "Billing and payments",
+        description:
+          "Payment methods, billing cycles, refunds and subscription management.",
+      },
     ],
   },
   homeLanding: {
@@ -4248,8 +4307,10 @@ export const en: Messages = {
       "The username and password did not match. Please check and try again.",
     connectionFailed: "Could not reach the server. Please try again.",
     rateLimited: "Too many attempts. Please wait a moment and try again.",
-    serverError: "The authentication service is temporarily unavailable. Please try again.",
-    timeoutError: "Sign-in timed out. Please check your connection and try again.",
+    serverError:
+      "The authentication service is temporarily unavailable. Please try again.",
+    timeoutError:
+      "Sign-in timed out. Please check your connection and try again.",
     usernameTooLong: "Username must be at most 80 characters.",
     passwordTooLong: "Password must not exceed 72 UTF-8 bytes.",
     emailTooLong: "Email must be at most 254 characters.",
@@ -4858,6 +4919,7 @@ export const en: Messages = {
     saveError: "Could not save your review. Please try again.",
     notCompletedError:
       "You must complete all required course items before submitting a review.",
+    commentTooLongError: "Comment must be 2,000 characters or less.",
     admin: {
       tabTitle: "Course ratings & reviews report",
       tabSubtitle:
@@ -4910,6 +4972,10 @@ export const en: Messages = {
     updateSuccess: "Your survey response has been updated.",
     saveError: "Could not save your survey response. Please try again.",
     notAttachedError: "This course does not currently have an active survey.",
+    enrollmentRequiredError:
+      "An active course enrollment is required to submit this survey.",
+    templateChangedError:
+      "The course survey template has changed. Please review the updated questions and try again.",
     admin: {
       tabTitle: "Course survey report",
       tabSubtitle:

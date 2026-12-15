@@ -1,7 +1,13 @@
 "use client";
 
 import { useState } from "react";
-import { ClipboardList, Eye, EyeOff, FileSpreadsheet, User } from "lucide-react";
+import {
+  ClipboardList,
+  Eye,
+  EyeOff,
+  FileSpreadsheet,
+  User,
+} from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { EmptyState } from "@/components/ui/empty-state";
 import { PaginationBar } from "@/components/ui/pagination-bar";
@@ -55,7 +61,7 @@ export function CourseSurveyTab({ courseId }: { courseId: string }) {
     <EnterpriseState
       skeletonVariant="detail"
       loading={resource.loading}
-        isRefreshing={resource.isRefreshing}
+      isRefreshing={resource.isRefreshing}
       error={resource.error}
       retry={resource.reload}
     >
@@ -186,7 +192,7 @@ export function CourseSurveyTab({ courseId }: { courseId: string }) {
                                     key={opt}
                                     className="flex items-center gap-3 text-xs"
                                   >
-                                    <span className="w-40 shrink-0 truncate font-medium text-foreground">
+                                    <span className="min-w-0 max-w-40 shrink-0 truncate font-medium text-foreground sm:w-40">
                                       {opt}
                                     </span>
                                     <div className="h-2 flex-1 overflow-hidden rounded-full bg-muted">
@@ -325,7 +331,7 @@ export function CourseSurveyTab({ courseId }: { courseId: string }) {
                   </div>
 
                   <PaginationBar
-                    disabled={resource.loading}
+                    disabled={resource.loading || resource.isRefreshing}
                     page={data.pagination.page}
                     totalPages={data.pagination.totalPages}
                     total={data.pagination.total}

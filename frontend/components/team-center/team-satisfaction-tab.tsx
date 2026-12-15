@@ -118,7 +118,7 @@ export function TeamSatisfactionTab({
       </TeamState>
       {resource.data ? (
         <TeamPagination
-          disabled={resource.loading}
+          disabled={resource.loading || resource.isRefreshing}
           pagination={resource.data.pagination}
           onPage={(page) => setQuery((q) => ({ ...q, page }))}
           onSize={(pageSize) => setQuery((q) => ({ ...q, page: 1, pageSize }))}
