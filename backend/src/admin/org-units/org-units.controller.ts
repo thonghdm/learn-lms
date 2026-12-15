@@ -3,6 +3,7 @@ import {
   Controller,
   Delete,
   Get,
+  Header,
   Param,
   Patch,
   Post,
@@ -17,7 +18,10 @@ import { ImportDto } from '../import.dto';
 import { UsersQueryDto } from '../enterprise-users/user.dto';
 import { OrgUnitsService } from './org-units.service';
 import { OrgUnitTransferService } from './org-unit-transfer.service';
-import { CreateOrgUnitTransferDto } from './dto/create-org-unit-transfer.dto';
+import {
+  CancelOrgUnitTransferDto,
+  CreateOrgUnitTransferDto,
+} from './dto/create-org-unit-transfer.dto';
 import {
   CreateOrgUnitDto,
   ReorderOrgUnitDto,
@@ -30,9 +34,10 @@ export class OrgUnitsController {
     private readonly service: OrgUnitsService,
     private readonly transfers: OrgUnitTransferService,
   ) {}
-  @Get(':id/members') @RequirePermission('org_unit', 'view') members(
-    @Param('id') id: string,
-  ) {
+  @Get(':id/members')
+  @RequirePermission('org_unit', 'view')
+  @Header('Cache-Control', 'private, no-store')
+  members(@Param('id') id: string) {
     return this.service.members(id);
   }
   @Post('transfers') @RequirePermission('org_unit', 'update') transfer(
@@ -41,9 +46,19 @@ export class OrgUnitsController {
   ) {
     return this.transfers.create(req.user.id, dto);
   }
-  @Get() @RequirePermission('org_unit', 'view') list(
-    @Query() query: UsersQueryDto,
+  @Post('transfers/:id/cancel')
+  @RequirePermission('org_unit', 'update')
+  cancelTransfer(
+    @Req() req,
+    @Param('id') id: string,
+    @Body() dto: CancelOrgUnitTransferDto,
   ) {
+    return this.transfers.cancel(req.user.id, id, dto.reason);
+  }
+  @Get()
+  @RequirePermission('org_unit', 'view')
+  @Header('Cache-Control', 'private, no-store')
+  list(@Query() query: UsersQueryDto) {
     return this.service.list(query);
   }
   @Post('import') @RequirePermission('org_unit', 'create') import(
@@ -59,20 +74,23 @@ export class OrgUnitsController {
     return this.service.create(req.user.id, dto);
   }
   @Patch(':id/reorder') @RequirePermission('org_unit', 'update') reorder(
+    @Req() req,
     @Param('id') id: string,
     @Body() dto: ReorderOrgUnitDto,
   ) {
-    return this.service.reorder(id, dto.direction);
+    return this.service.reorder(req.user.id, id, dto.direction);
   }
   @Patch(':id') @RequirePermission('org_unit', 'update') update(
+    @Req() req,
     @Param('id') id: string,
     @Body() dto: UpdateOrgUnitDto,
   ) {
-    return this.service.update(id, dto);
+    return this.service.update(req.user.id, id, dto);
   }
   @Delete(':id') @RequirePermission('org_unit', 'delete') remove(
+    @Req() req,
     @Param('id') id: string,
   ) {
-    return this.service.remove(id);
+    return this.service.remove(req.user.id, id);
   }
 }

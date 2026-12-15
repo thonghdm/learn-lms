@@ -2,6 +2,16 @@
 
 [Quay về tổng quan](../PROJECT_OVERVIEW.md#6-sơ-đồ-điều-hướng-toàn-app-và-các-flow)
 
+**COMPLETED — READY FOR MERGE** · [Bằng chứng kiểm tra](../FL-07-AUDIT-AND-IMPLEMENTATION-PLAN.md)
+
+Nhập FL-06 trước FL-07. Triển khai đồng bộ backend, frontend và client ngoài repo vì cả bốn thao tác bắt buộc gửi revision đang xem. Client cũ thiếu revision nhận 400. Giao diện hiện gọi review và grant-attempts, chưa có nơi gọi reopen hoặc extend-deadline.
+
+**Hồi quy P07-02 và P07-06**
+
+- [ ] Mở cùng bài ở hai tab, thay đổi revision rồi gửi từ tab cũ. Kiểm tra 409, thông báo, tải lại danh sách và không tự gửi lại. Theo dõi đúng ID dù đổi thứ tự. Giữ nháp nếu vẫn cùng lượt, bỏ nháp khi đổi lượt và đóng ngăn nếu bài ra khỏi trang lọc.
+- [ ] Mô phỏng mất ACK sau callback khi DB chưa thấy bản ghi. Giữ tệp bài nộp và tệp đính kèm khi chưa rõ kết quả commit, đối soát tệp dư theo FL-18. Nếu mất biên nhận, kiểm tra lịch sử trước khi nộp lại vì có thể phát sinh lượt mới.
+- [ ] Cho attempt của bài khác, attachment hoặc MediaAsset dùng chung driver/key. Kiểm tra xóa bù và purge giữ tệp khi còn tham chiếu hoặc truy vấn lỗi. Sau lỗi storage, tạo tham chiếu trước lần thử tiếp theo và kiểm tra worker dừng xóa. B2 thật chưa kiểm chứng.
+
 **Màn hình** [S-31](../PROJECT_OVERVIEW.md#s-31), [S-11](../PROJECT_OVERVIEW.md#s-11), [S-16](../PROJECT_OVERVIEW.md#s-16). **Phát hiện** [B-023](../BUGS.md#b-023), [B-024](../BUGS.md#b-024).
 
 ## Điều kiện và kết quả
@@ -92,3 +102,21 @@ Từ /dashboard/assessments chọn Bài tập. Trên mobile, chạm tên trạng
 ## Giao diện Phase 3
 
 Trong trang bài học, nhãn điều kiện dùng chữ đậm vừa, giữ nguyên cách viết của bản dịch. Kiểm tra bài bắt buộc đã nộp và bị trả lại. Đối chiếu trạng thái khóa chương sau với kết quả API.
+
+## Hồi quy liên quan [FL-06](FL-06-lesson.md)
+
+Trước sửa, GET danh sách và tải tệp theo ID có thể trả đề khi chưa mở chương. Kiểm tra khóa PUBLISHED, điều kiện chương và lịch trước khi trả đề hoặc tệp. Hồi quy bằng bài bắt buộc chưa nộp ở chương trước, sau đó SUBMITTED rồi RETURNED. Giữ lịch sử bài đã nộp.
+
+## Phạm vi và cấp lượt cho bài bị trả
+
+Xem [bảng quyền, trạng thái, thời hạn và kiểm thử](../FL-07-AUDIT-AND-IMPLEMENTATION-PLAN.md). Từ quản trị khóa → Bài tập → danh sách bài nộp, mở bài RETURNED có giới hạn. Người có quyền chấm bài này và quản đơn vị hiện tại của học viên (hoặc tổ tiên) được nhập số lượt và lý do. Chỉ System Admin có phạm vi toàn cục. Không quản đơn vị thì không được truy cập dữ liệu bài nộp, kể cả khi được gán chấm.
+
+POST `/admin/courses/:id/homework/submissions/:submissionId/grant-attempts` nhận `revision`, `additionalAttempts` nguyên 1–500 và `reason` có nội dung tối đa 1.000 ký tự. Dùng revision từ báo cáo cho cả review, reopen, extend-deadline. Thiếu dữ liệu trả 400, thiếu quyền 403, sai đối tượng 404, xung đột phiên bản hoặc trạng thái 409. Tải lại trước khi quyết định tiếp. Cấp lượt giữ RETURNED và hạn cũ, tăng tổng lượt và ghi HOMEWORK.ATTEMPTS_GRANTED. Hết hạn vẫn cần gia hạn riêng.
+
+### QA hồi quy
+
+- [ ] Gỡ đơn vị cuối khi đang xem, thử chấm, cấp lượt, tải tệp, CSV và ZIP. Không được thấy dữ liệu ngoài phạm vi.
+- [ ] Giữ hai cửa sổ ở cùng revision. Chấm hai lần hoặc cấp lượt đồng thời chỉ ghi một kết quả. Lý do trắng bị chặn, lỗi giữ nội dung đã nhập.
+- [ ] Trả lượt cuối không tự cấp lượt. Cấp lượt rồi xem lại phản hồi, tệp và hạn cũ. Nộp thành công mới chuyển SUBMITTED.
+- [ ] Đổi lịch hoặc khóa lại chương khi tải lên. Không tạo lượt, dọn tệp chưa tham chiếu. Lưu trữ bài giữ lịch sử cá nhân và ẩn đề.
+- [ ] Kiểm tra ở 390, 767 và 768 px, đổi tài khoản, xem PDF và gửi lại khi mạng lỗi.

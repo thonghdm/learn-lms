@@ -1,4 +1,12 @@
-import { Controller, Get, Put, Body, Param, Request, UseGuards } from '@nestjs/common';
+import {
+  Controller,
+  Get,
+  Put,
+  Body,
+  Param,
+  Request,
+  UseGuards,
+} from '@nestjs/common';
 import ProgressService from './progress.service';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { ApiTags, ApiBearerAuth } from '@nestjs/swagger';
@@ -12,23 +20,18 @@ export default class ProgressController {
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()
   @Get('course/:courseId')
-  getUserProgressForCourse(@Param('courseId') courseId: string, @Request() req) {
+  getUserProgressForCourse(
+    @Param('courseId') courseId: string,
+    @Request() req,
+  ) {
     return this.progressService.getUserProgress(req.user.id, courseId);
   }
 
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()
   @Put('course/:courseId')
-  updateProgress(
-    @Param('courseId') courseId: string,
-    @Body() progressData: { progress: number },
-    @Request() req,
-  ) {
-    return this.progressService.updateProgress(
-      req.user.id,
-      courseId,
-      progressData.progress,
-    );
+  updateProgress(@Param('courseId') courseId: string, @Request() req) {
+    return this.progressService.updateProgress(req.user.id, courseId);
   }
 
   @UseGuards(JwtAuthGuard)

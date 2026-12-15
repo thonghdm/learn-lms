@@ -31,6 +31,7 @@ import {
   DeleteHomeworkAttachmentDto,
   DeleteHomeworkSubmissionDto,
   ExtendHomeworkDeadlineDto,
+  GrantHomeworkAttemptsDto,
   HomeworkDto,
   HomeworkSubmissionsQueryDto,
   ReopenHomeworkDto,
@@ -41,7 +42,7 @@ import { HomeworkService } from './homework.service';
 import type { StorageFile } from '../media-storage/media-storage.service';
 import { createHomeworkZip } from './homework-zip';
 
-type AuthenticatedRequest = { user: { id: string } };
+type AuthenticatedRequest = { user: { id: string; sessionId: string } };
 
 @Controller('admin/courses')
 @UseGuards(JwtAuthGuard)
@@ -132,6 +133,7 @@ export class AdminHomeworkController {
       req.user.id,
       file,
       dto,
+      req.user.sessionId,
     );
   }
 
@@ -224,6 +226,23 @@ export class HomeworkReviewController {
       submissionId,
       req.user.id,
       dto,
+      req.user.sessionId,
+    );
+  }
+
+  @Post(':id/homework/submissions/:submissionId/grant-attempts')
+  grantAttempts(
+    @Param('id') courseId: string,
+    @Param('submissionId') submissionId: string,
+    @Body() dto: GrantHomeworkAttemptsDto,
+    @Req() req: AuthenticatedRequest,
+  ) {
+    return this.homework.grantAttempts(
+      courseId,
+      submissionId,
+      req.user.id,
+      dto,
+      req.user.sessionId,
     );
   }
 
@@ -239,6 +258,7 @@ export class HomeworkReviewController {
       submissionId,
       req.user.id,
       dto,
+      req.user.sessionId,
     );
   }
 
@@ -254,6 +274,7 @@ export class HomeworkReviewController {
       submissionId,
       req.user.id,
       dto,
+      req.user.sessionId,
     );
   }
 
@@ -329,6 +350,7 @@ export class HomeworkReviewController {
 
   @Get(':id/homework/submissions/:submissionId/file')
   async submissionFile(
+    @Query('attemptId') attemptId: string | undefined,
     @Param('id') courseId: string,
     @Param('submissionId') submissionId: string,
     @Req() req: AuthenticatedRequest,
@@ -338,6 +360,7 @@ export class HomeworkReviewController {
       courseId,
       submissionId,
       req.user.id,
+      attemptId,
     );
     if (file.storageDriver === 'b2') {
       const { url } = await this.media.signedUrl(file.storageKey, 300);

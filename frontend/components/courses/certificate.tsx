@@ -25,18 +25,17 @@ const cert = {
   body: '#1e3a5f',
 };
 import { 
-  fetchCourseById,
   fetchCompletionCertificate,
 } from '@/lib/api';
 
-interface Course {
+interface CertificateRecord {
   id: string;
-  title: string;
-  description: string;
-  author: {
-    id: string;
-    username: string;
-  };
+  courseId: string | null;
+  courseTitle: string;
+  instructorName?: string;
+  approvalStatus: 'PENDING' | 'APPROVED' | 'REJECTED';
+  issuedAt: string | null;
+  legacy: boolean;
 }
 
 interface CertificateProps {
@@ -50,8 +49,26 @@ export default function Certificate({ courseId }: CertificateProps) {
   const learnerName = session?.user?.name || copy.learnerName;
   const router = useRouter();
   const certificateRef = useRef<HTMLDivElement>(null);
+  const sessionUserId =
+    (session?.user as { id?: string } | undefined)?.id ?? session?.user?.email ?? '';
+  const token =
+    (session as { user?: { accessToken?: string }; accessToken?: string } | null)?.user
+      ?.accessToken ??
+    (session as { accessToken?: string } | null)?.accessToken ??
+    '';
+  const tokenRef = useRef(token);
+  const activeKey = sessionUserId ? `${sessionUserId}:${courseId}` : '';
+  const activeKeyRef = useRef(activeKey);
+
+  useEffect(() => {
+    tokenRef.current = token;
+  }, [token]);
+
+  useEffect(() => {
+    activeKeyRef.current = activeKey;
+  }, [activeKey]);
   
-  const [course, setCourse] = useState<Course | null>(null);
+  const [certificateData, setCertificateData] = useState<CertificateRecord | null>(null);
   const [redirecting, setRedirecting] = useState(false);
   const certificateRequest = useRef<AbortController | null>(null);
   const downloadLock = useRef(false);
@@ -65,22 +82,23 @@ export default function Certificate({ courseId }: CertificateProps) {
     const controller = new AbortController();
     certificateRequest.current = controller;
     const { signal } = controller;
+    const requestKey = `${sessionUserId}:${courseId}`;
     try {
       setIsLoading(true);
       setLoadError(false);
+      setRedirecting(false);
+      setCertificateData(null);
+      setCompletedAt('');
 
-      const token =
-        (session as { user?: { accessToken?: string }; accessToken?: string } | null)?.user
-          ?.accessToken ??
-        (session as { accessToken?: string } | null)?.accessToken ??
-        '';
-
-      const [courseData, record] = await Promise.all([
-        fetchCourseById(courseId, undefined, signal),
-        fetchCompletionCertificate(courseId, token, signal),
-      ]);
-      if (signal.aborted) return;
-      setCourse(courseData);
+      const record = await fetchCompletionCertificate(courseId, tokenRef.current, signal);
+      if (signal.aborted || activeKeyRef.current !== requestKey) return;
+      if (record.approvalStatus !== 'APPROVED') {
+        setRedirecting(true);
+        toast.error(t.learningCenter.certificates.emptyEarned);
+        router.push(`/courses/${courseId}`);
+        return;
+      }
+      setCertificateData(record);
       setCompletedAt(
         record.issuedAt
           ? new Intl.DateTimeFormat(intlTag, { dateStyle: 'long' }).format(
@@ -89,7 +107,7 @@ export default function Certificate({ courseId }: CertificateProps) {
           : '',
       );
     } catch (error) {
-      if (signal.aborted) return;
+      if (signal.aborted || activeKeyRef.current !== requestKey) return;
       const statusCode =
         error && typeof error === 'object' && 'response' in error
           ? (error as { response?: { status?: number } }).response?.status
@@ -103,9 +121,9 @@ export default function Certificate({ courseId }: CertificateProps) {
       console.error('Error loading certificate data:', error);
       setLoadError(true);
     } finally {
-      if (!signal.aborted) setIsLoading(false);
+      if (!signal.aborted && activeKeyRef.current === requestKey) setIsLoading(false);
     }
-  }, [courseId, session, router, intlTag, t.learningCenter.certificates.emptyEarned]);
+  }, [courseId, sessionUserId, router, intlTag, t.learningCenter.certificates.emptyEarned]);
 
   useEffect(() => {
     if (status === 'loading') return;
@@ -122,17 +140,19 @@ export default function Certificate({ courseId }: CertificateProps) {
       disposed = true;
       certificateRequest.current?.abort();
     };
-  }, [status, session, courseId, router, loadCertificateData]);
+  }, [status, session, sessionUserId, courseId, router, loadCertificateData]);
 
   const generateCertificate = async () => {
     const artwork = certificateRef.current;
-    if (!artwork || downloadLock.current) return;
+    if (!artwork || !certificateData || downloadLock.current) return;
+    const exportKey = `${sessionUserId}:${courseId}`;
     downloadLock.current = true;
     const style = document.createElement('style');
 
     setIsGenerating(true);
     
     try {
+      await document.fonts.ready;
       const html2canvas = (await import('html2canvas')).default;
       style.textContent = `
         .certificate-override,
@@ -154,7 +174,14 @@ export default function Certificate({ courseId }: CertificateProps) {
       });
       const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/png'));
       if (!blob) throw new Error();
-      downloadBlob(blob, `certificate-${course?.title.replace(/[^a-z0-9]/gi, '-').toLowerCase()}.png`);
+      if (activeKeyRef.current !== exportKey) return;
+      const slug = certificateData.courseTitle
+        .normalize('NFKD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .replace(/[^a-z0-9]+/gi, '-')
+        .replace(/^-+|-+$/g, '')
+        .toLowerCase();
+      downloadBlob(blob, `certificate-${slug || courseId}.png`);
       toast.success(copy.downloadSuccess);
     } catch (error) {
       artwork.classList.remove('certificate-override');
@@ -162,7 +189,6 @@ export default function Certificate({ courseId }: CertificateProps) {
       console.error('Error generating certificate:', error);
       toast.error(copy.downloadPrintFallback);
       
-      // Alternative: Try to print the certificate
       try {
         const printWindow = window.open('', '_blank');
         if (printWindow && certificateRef.current) {
@@ -173,8 +199,8 @@ export default function Certificate({ courseId }: CertificateProps) {
                 <style>
                   body { font-family: system-ui, -apple-system, Segoe UI, Arial, sans-serif; margin: 0; padding: 20px; }
                   .certificate { 
-                    background: linear-gradient(135deg, #f4faf7, #e3f1ea);
-                    border: 4px solid #a8d5c2;
+                    background: linear-gradient(135deg, ${cert.bgFrom}, ${cert.bgTo});
+                    border: 4px solid ${cert.border};
                     border-radius: 8px;
                     padding: 48px;
                     text-align: center;
@@ -184,7 +210,7 @@ export default function Certificate({ courseId }: CertificateProps) {
                     justify-content: center;
                   }
                   .icon { 
-                    background: #1b6b57;
+                    background: ${cert.accent};
                     color: white;
                     width: 80px;
                     height: 80px;
@@ -195,14 +221,14 @@ export default function Certificate({ courseId }: CertificateProps) {
                     margin: 0 auto 24px;
                     font-size: 24px;
                   }
-                  .title { font-size: 32px; font-weight: bold; color: #0f3d31; margin-bottom: 24px; }
-                  .text { font-size: 18px; color: #1f4f42; margin-bottom: 12px; }
-                  .name { font-size: 24px; font-weight: bold; color: #0f3d31; margin: 16px 0; }
-                  .course { font-size: 24px; font-weight: bold; color: #0f3d31; margin: 16px 0 24px; }
-                  .details { display: flex; justify-content: center; gap: 32px; color: #1f4f42; margin-top: 24px; }
+                  .title { font-size: 32px; font-weight: bold; color: ${cert.heading}; margin-bottom: 24px; }
+                  .text { font-size: 18px; color: ${cert.body}; margin-bottom: 12px; }
+                  .name { font-size: 24px; font-weight: bold; color: ${cert.heading}; margin: 16px 0; }
+                  .course { font-size: 24px; font-weight: bold; color: ${cert.heading}; margin: 16px 0 24px; }
+                  .details { display: flex; justify-content: center; gap: 32px; color: ${cert.body}; margin-top: 24px; }
                   .detail { text-align: center; }
                   .detail-label { font-weight: bold; margin-bottom: 4px; }
-                  .footer { margin-top: 32px; padding-top: 24px; border-top: 2px solid #a8d5c2; font-size: 14px; color: #1b6b57; }
+                  .footer { margin-top: 32px; padding-top: 24px; border-top: 2px solid ${cert.border}; font-size: 14px; color: ${cert.accent}; }
                 </style>
               </head>
               <body>
@@ -237,8 +263,8 @@ export default function Certificate({ courseId }: CertificateProps) {
           printWindow.document.close();
           const printFields = {
             name: learnerName,
-            course: course?.title ?? '',
-            instructor: course?.author.username ?? '',
+            course: certificateData.courseTitle,
+            instructor: certificateData.instructorName ?? '',
             date: completedAt,
           };
           for (const [field, value] of Object.entries(printFields)) {
@@ -286,7 +312,7 @@ export default function Certificate({ courseId }: CertificateProps) {
     );
   }
 
-  if (!course) {
+  if (!certificateData) {
     return (
       <EmptyState
         icon={FileQuestion}
@@ -319,7 +345,7 @@ export default function Certificate({ courseId }: CertificateProps) {
         <div>
           <h1 className='page-title'>{t.learningCenter.certificates.pageHeading}</h1>
           <p className='page-description mt-2'>
-            {t.learningCenter.certificates.congratsLine(course.title)}
+            {t.learningCenter.certificates.congratsLine(certificateData.courseTitle)}
           </p>
         </div>
         <ButtonLoading onClick={generateCertificate} loading={isGenerating} loadingText={t.learningCenter.certificates.downloading} size='lg'>
@@ -333,7 +359,7 @@ export default function Certificate({ courseId }: CertificateProps) {
         <div
           ref={certificateRef}
           role='img'
-          aria-label={`${t.learningCenter.certificates.artworkTitle}: ${learnerName} - ${course.title} (${completedAt}).`}
+          aria-label={`${t.learningCenter.certificates.artworkTitle}: ${learnerName} - ${certificateData.courseTitle} (${completedAt}).`}
           className='min-w-[36rem] rounded-xl border-4 p-8 text-center sm:p-12'
           style={{
             minHeight: '500px',
@@ -359,14 +385,14 @@ export default function Certificate({ courseId }: CertificateProps) {
               </p>
               <p className='mb-2'>{t.learningCenter.certificates.artworkCompleted}</p>
               <p className='mb-6 text-2xl font-bold' style={{ color: cert.heading }}>
-                {course.title}
+                {certificateData.courseTitle}
               </p>
             </div>
 
             <div className='flex items-center justify-center gap-8' style={{ color: cert.body }}>
               <div className='text-center'>
                 <p className='font-semibold'>{t.learningCenter.certificates.artworkInstructor}</p>
-                <p>{course.author.username}</p>
+                <p>{certificateData.instructorName || ''}</p>
               </div>
               <div className='text-center'>
                 <p className='font-semibold'>{t.learningCenter.certificates.artworkDate}</p>

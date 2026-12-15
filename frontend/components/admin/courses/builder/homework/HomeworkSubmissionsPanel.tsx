@@ -82,7 +82,7 @@ export function HomeworkSubmissionsPanel({
   const [orgUnitFilter, setOrgUnitFilter] = useState("ALL");
   const [exportingCsv, setExportingCsv] = useState(false);
   const [downloadingZip, setDownloadingZip] = useState(false);
-  const [reviewIndex, setReviewIndex] = useState<number | null>(null);
+  const [reviewId, setReviewId] = useState<string | null>(null);
 
   const assignmentsResource = useAdminResource<{
     items: AdminHomeworkAssignment[];
@@ -97,7 +97,8 @@ export function HomeworkSubmissionsPanel({
       page: String(list.page),
       pageSize: String(list.pageSize),
     });
-    if (assignmentFilter !== "ALL") params.set("assignmentId", assignmentFilter);
+    if (assignmentFilter !== "ALL")
+      params.set("assignmentId", assignmentFilter);
     if (statusFilter !== "ALL") params.set("status", statusFilter);
     if (debouncedSearch.trim()) params.set("search", debouncedSearch.trim());
     if (orgUnitFilter !== "ALL") params.set("orgUnitId", orgUnitFilter);
@@ -138,12 +139,11 @@ export function HomeworkSubmissionsPanel({
     [items],
   );
 
-  const openReviewForRow = (rowSubmissionId: string) => {
-    const idx = reviewableRows.findIndex(
-      (candidate) => candidate.submission?.id === rowSubmissionId,
-    );
-    if (idx >= 0) setReviewIndex(idx);
-  };
+  const reviewIndex = reviewableRows.findIndex(
+    (row) => row.submission?.id === reviewId,
+  );
+  const setReviewIndex = (index: number) =>
+    setReviewId(reviewableRows[index]?.submission?.id ?? null);
 
   const openQuickReview = () => {
     const firstPending = reviewableRows.findIndex(
@@ -159,7 +159,8 @@ export function HomeworkSubmissionsPanel({
 
   const buildFilterQuery = () => {
     const params = new URLSearchParams();
-    if (assignmentFilter !== "ALL") params.set("assignmentId", assignmentFilter);
+    if (assignmentFilter !== "ALL")
+      params.set("assignmentId", assignmentFilter);
     if (statusFilter !== "ALL") params.set("status", statusFilter);
     if (debouncedSearch.trim()) params.set("search", debouncedSearch.trim());
     if (orgUnitFilter !== "ALL") params.set("orgUnitId", orgUnitFilter);
@@ -256,8 +257,7 @@ export function HomeworkSubmissionsPanel({
 
         <div className="flex flex-wrap items-center gap-2">
           {STATUS_PILLS.map((key) => {
-            const count =
-              key === "ALL" ? totalCount : (counts?.[key] ?? 0);
+            const count = key === "ALL" ? totalCount : (counts?.[key] ?? 0);
             const active = statusFilter === key;
             return (
               <button
@@ -310,9 +310,7 @@ export function HomeworkSubmissionsPanel({
                   <SelectValue placeholder={hw.multi.allAssignments} />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="ALL">
-                    {hw.multi.allAssignments}
-                  </SelectItem>
+                  <SelectItem value="ALL">{hw.multi.allAssignments}</SelectItem>
                   {courseAssignments.map((item) => (
                     <SelectItem key={item.id} value={item.id}>
                       {item.assignmentKey === "legacy-default"
@@ -444,7 +442,10 @@ export function HomeworkSubmissionsPanel({
                                 {hw.statuses[row.status]}
                               </Badge>
                               {attempt && attempt.attemptNumber > 1 ? (
-                                <Badge variant="outline" className="text-[11px]">
+                                <Badge
+                                  variant="outline"
+                                  className="text-[11px]"
+                                >
                                   {t.courseHomework.attempt(
                                     attempt.attemptNumber,
                                   )}
@@ -471,7 +472,7 @@ export function HomeworkSubmissionsPanel({
                                     : "outline"
                                 }
                                 onClick={() =>
-                                  openReviewForRow(row.submission!.id)
+                                  setReviewId(row.submission!.id)
                                 }
                               >
                                 {row.status === "SUBMITTED"
@@ -503,14 +504,15 @@ export function HomeworkSubmissionsPanel({
         </EnterpriseState>
       </div>
 
-      {reviewIndex !== null && reviewableRows[reviewIndex] ? (
+      {reviewIndex >= 0 ? (
         <HomeworkReviewDrawer
-          key={reviewableRows[reviewIndex].submission?.id}
+          key={reviewableRows[reviewIndex].submission?.currentAttempt?.id}
           courseId={course.id}
           rows={reviewableRows}
           activeIndex={reviewIndex}
           onSelectIndex={setReviewIndex}
-          onClose={() => setReviewIndex(null)}
+          onClose={() => setReviewId(null)}
+          refreshing={resource.loading}
           onReviewed={resource.reload}
         />
       ) : null}

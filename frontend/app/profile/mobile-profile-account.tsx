@@ -1,8 +1,9 @@
 import { ButtonLoading } from "@/components/ui/loading";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { isAxiosError } from "axios";
 import { Fingerprint, ChevronRight, KeyRound, Save } from "lucide-react";
 import { toast } from "sonner";
+import { isCanceledError } from "@/lib/api-error";
 import { performSignOut } from "@/lib/auth-client";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -46,6 +47,15 @@ export function ProfileAccount({
   const [draft, setDraft] = useState({ firstName, lastName, phone });
   const [saving, setSaving] = useState(false);
   const submitLock = useRef(false);
+  const saveAbortRef = useRef<AbortController | null>(null);
+  const activeProfileIdRef = useRef<string | null>(profile.id);
+  useEffect(() => {
+    activeProfileIdRef.current = profile.id;
+    return () => {
+      activeProfileIdRef.current = null;
+      saveAbortRef.current?.abort();
+    };
+  }, [profile.id]);
   const dirty =
     firstName !== draft.firstName ||
     lastName !== draft.lastName ||
@@ -69,10 +79,35 @@ export function ProfileAccount({
           onSubmit={async (event) => {
             event.preventDefault();
             if (!dirty || submitLock.current) return;
+            const trimmedFirstName = draft.firstName.trim();
+            const trimmedLastName = draft.lastName.trim();
+            if (!trimmedFirstName || !trimmedLastName) {
+              toast.error(p.saveFailed);
+              return;
+            }
             submitLock.current = true;
             setSaving(true);
+            saveAbortRef.current?.abort();
+            const controller = new AbortController();
+            saveAbortRef.current = controller;
+            const ownerId = profile.id;
             try {
-              const { data } = await api.put<Profile>("/users/profile", draft);
+              const { data } = await api.put<Profile>(
+                "/users/profile",
+                {
+                  firstName: trimmedFirstName,
+                  lastName: trimmedLastName,
+                  phone: draft.phone.trim(),
+                },
+                { signal: controller.signal },
+              );
+              if (
+                controller.signal.aborted ||
+                activeProfileIdRef.current !== ownerId ||
+                data.id !== ownerId
+              ) {
+                return;
+              }
               setDraft({
                 firstName: data.firstName ?? "",
                 lastName: data.lastName ?? "",
@@ -80,11 +115,20 @@ export function ProfileAccount({
               });
               onSaved(data);
               toast.success(p.saved);
-            } catch {
+            } catch (err) {
+              if (
+                controller.signal.aborted ||
+                isCanceledError(err) ||
+                activeProfileIdRef.current !== ownerId
+              ) {
+                return;
+              }
               toast.error(p.saveFailed);
             } finally {
-              submitLock.current = false;
-              setSaving(false);
+              if (activeProfileIdRef.current === ownerId) {
+                submitLock.current = false;
+                setSaving(false);
+              }
             }
           }}
         >

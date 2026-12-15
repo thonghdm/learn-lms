@@ -48,9 +48,9 @@ export function questionData(
   return {
     type: q.type,
     prompt: q.prompt.trim(),
-    optionsJson: q.options,
+    optionsJson: q.options.map((o) => o.trim()),
     correctIndicesJson: q.correctIndices,
-    explanation: q.explanation,
+    explanation: q.explanation?.trim() || null,
     language: q.language,
     createdById: actorId,
     questionTags: { create: (q.tagIds ?? []).map((tagId) => ({ tagId })) },

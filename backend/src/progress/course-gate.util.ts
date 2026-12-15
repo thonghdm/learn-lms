@@ -193,19 +193,31 @@ export async function getCourseLessonLockChecker(
   userId: string,
   courseId: string,
 ): Promise<(lessonOrder: number) => boolean> {
-  const [course, requiredLinks, requiredHomework] = await Promise.all([
-    db.course.findUnique({
-      where: { id: courseId },
-      select: { homeworkEnabled: true },
+  const locked = await getCourseLocks(db, userId, [courseId]);
+  return (order) => locked(courseId, order);
+}
+
+export async function getCourseLocks(
+  db: DbLike,
+  userId: string,
+  courseIds: string[],
+) {
+  if (!courseIds.length)
+    return (_id: string, _order: number, _post?: boolean) => false;
+  const [courses, requiredLinks, requiredHomework] = await Promise.all([
+    db.course.findMany({
+      where: { id: { in: courseIds } },
+      select: { id: true, homeworkEnabled: true },
     }),
     db.courseAssessmentLink.findMany({
       where: {
-        courseId,
+        courseId: { in: courseIds },
         requiredForCompletion: true,
         assessment: { status: 'PUBLISHED' },
-        placement: { in: ['PRE_COURSE', 'CHAPTER'] },
+        placement: { in: ['PRE_COURSE', 'CHAPTER', 'SESSION'] },
       },
       select: {
+        courseId: true,
         assessmentId: true,
         placement: true,
         chapter: { select: { order: true } },
@@ -213,24 +225,24 @@ export async function getCourseLessonLockChecker(
     }),
     db.homeworkAssignment.findMany({
       where: {
-        courseId,
+        courseId: { in: courseIds },
         status: 'PUBLISHED',
         requiredForCompletion: true,
-        lessonId: { not: null },
+        OR: [{ lessonId: { not: null } }, { sessionId: { not: null } }],
       },
       select: {
+        courseId: true,
         id: true,
         lesson: { select: { order: true } },
       },
     }),
   ]);
 
-  const assessmentIds = [
-    ...new Set(requiredLinks.map((l) => l.assessmentId)),
-  ];
-  const hwIds = course?.homeworkEnabled
-    ? requiredHomework.map((hw) => hw.id)
-    : [];
+  const assessmentIds = [...new Set(requiredLinks.map((l) => l.assessmentId))];
+  const enabled = new Set(
+    courses.filter((c) => c.homeworkEnabled).map((c) => c.id),
+  );
+  const hwIds = enabled.size ? requiredHomework.map((hw) => hw.id) : [];
 
   const [passedAttempts, doneSubmissions] = await Promise.all([
     assessmentIds.length
@@ -258,28 +270,26 @@ export async function getCourseLessonLockChecker(
   const passedSet = new Set(passedAttempts.map((a) => a.assessmentId));
   const doneHwSet = new Set(doneSubmissions.map((s) => s.assignmentId));
 
-  let preCourseBlocked = false;
-  let earliestBlockingOrder = Number.POSITIVE_INFINITY;
-
+  const postBlocked = new Set<string>();
+  const blocked = new Set<string>();
+  const first = new Map<string, number>();
+  function blockAfter(id: string, order: number) {
+    first.set(id, Math.min(first.get(id) ?? Infinity, order));
+  }
   for (const link of requiredLinks) {
     if (passedSet.has(link.assessmentId)) continue;
-    if (link.placement === 'PRE_COURSE') {
-      preCourseBlocked = true;
-    } else if (link.placement === 'CHAPTER' && link.chapter) {
-      earliestBlockingOrder = Math.min(
-        earliestBlockingOrder,
-        link.chapter.order,
-      );
-    }
+    postBlocked.add(link.courseId);
+    if (link.placement === 'PRE_COURSE') blocked.add(link.courseId);
+    else if (link.placement === 'CHAPTER' && link.chapter)
+      blockAfter(link.courseId, link.chapter.order);
   }
-
-  if (course?.homeworkEnabled) {
-    for (const hw of requiredHomework) {
-      if (doneHwSet.has(hw.id) || !hw.lesson) continue;
-      earliestBlockingOrder = Math.min(earliestBlockingOrder, hw.lesson.order);
-    }
+  for (const hw of requiredHomework) {
+    if (!enabled.has(hw.courseId) || doneHwSet.has(hw.id)) continue;
+    postBlocked.add(hw.courseId);
+    if (hw.lesson) blockAfter(hw.courseId, hw.lesson.order);
   }
-
-  return (lessonOrder: number) =>
-    preCourseBlocked || lessonOrder > earliestBlockingOrder;
+  return (id: string, order: number, post = false) =>
+    post
+      ? postBlocked.has(id)
+      : blocked.has(id) || order > (first.get(id) ?? Infinity);
 }

@@ -60,7 +60,7 @@ export function AssessmentsTabPanel({
                         variant: "outline" as const,
                       };
           const locked =
-            item.status === "SCHEDULED" || item.status === "OVERDUE";
+            item.status === "SCHEDULED" || (!item.attemptCount && !item.canTake);
 
           const placementLabel =
             item.placement === "SESSION"
@@ -210,10 +210,10 @@ export function AssessmentsTabPanel({
                     <Lock aria-hidden="true" className="size-3.5" />
                     {a.lockedScheduled}
                   </Button>
-                ) : item.status === "OVERDUE" ? (
+                ) : locked ? (
                   <Button type="button" size="sm" variant="outline" disabled>
                     <Lock aria-hidden="true" className="size-3.5" />
-                    {a.lockedOverdue}
+                    {item.overdue ? a.lockedOverdue : item.remainingAttempts === 0 ? a.noRetake : a.lockedPrerequisite}
                   </Button>
                 ) : (
                   <Button

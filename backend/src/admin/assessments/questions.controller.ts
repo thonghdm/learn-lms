@@ -106,6 +106,11 @@ export class QuestionsController {
       skipDuplicates !== 'false',
     );
   }
+  @Get('ai-status')
+  @RequirePermission('quiz', 'view')
+  aiStatus() {
+    return this.service.aiStatus();
+  }
   @Post('ai-generate')
   @RequirePermission('quiz', 'create')
   generate(@Req() req, @Body() dto: GenerateQuestionsDto) {

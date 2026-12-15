@@ -70,6 +70,12 @@ export function HomeworkSettingsStudio({
             size="sm"
             variant={selectedId === "NEW" ? "secondary" : "default"}
             className="w-full"
+            disabled={Boolean(course.structureProtected)}
+            title={
+              course.structureProtected
+                ? t.courseBuilder.structureProtectedActionDisabled
+                : undefined
+            }
             onClick={() => setSelectedId("NEW")}
           >
             <Plus aria-hidden="true" className="size-4" />

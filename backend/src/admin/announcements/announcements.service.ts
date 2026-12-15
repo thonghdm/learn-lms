@@ -1,17 +1,30 @@
 import {
   BadRequestException,
   ConflictException,
+  ForbiddenException,
   Injectable,
   Logger,
   NotFoundException,
   OnModuleDestroy,
   OnModuleInit,
 } from '@nestjs/common';
-import { Announcement, AnnouncementStatus, Prisma } from '@prisma/client';
+import {
+  Announcement,
+  AnnouncementStatus,
+  AnnouncementTargetType,
+  AuditSource,
+  AuditStatus,
+  Prisma,
+} from '@prisma/client';
 import { ConfigService } from '@nestjs/config';
 import { PrismaService } from '../../prisma/prisma.service';
-import { Db, RbacService } from '../../rbac/rbac.service';
-import { EnrollmentTargetsService } from '../assignments/enrollment-targets.service';
+import {
+  Actor,
+  Db,
+  RbacService,
+  hasPermission,
+  roleInclude,
+} from '../../rbac/rbac.service';
 import { pagination, userSummary } from '../courses/course-builder.helpers';
 import {
   AnnouncementDto,
@@ -20,6 +33,20 @@ import {
 } from './announcement.dto';
 import { sanitizeAnnouncementHtml } from './sanitize-html';
 import { NotificationRealtimeService } from '../../learner/notification-realtime.service';
+import { AuditService } from '../../audit/audit.service';
+import {
+  ACADEMIC_ORGANIZATION_ID,
+  activeAcademicUser,
+  managedOrgUnitIds,
+} from '../../team-center/team-scope.service';
+
+type AnnouncementAction = 'view' | 'create' | 'update' | 'delete';
+
+interface AnnouncementScope {
+  actor: Actor;
+  isSystemAdmin: boolean;
+  allowedOrgUnitIds: string[] | null;
+}
 
 const targetsOf = (a: {
   targetOrgUnitIds?: unknown;
@@ -33,7 +60,7 @@ const targetsOf = (a: {
 
 const ids = (value: unknown): string[] =>
   Array.isArray(value)
-    ? value.filter((id): id is string => typeof id === 'string')
+    ? [...new Set(value.filter((id): id is string => typeof id === 'string'))]
     : [];
 
 const asDate = (value?: string | null) =>
@@ -48,9 +75,9 @@ export class AnnouncementsService implements OnModuleInit, OnModuleDestroy {
   constructor(
     private readonly db: PrismaService,
     private readonly rbac: RbacService,
-    private readonly targets: EnrollmentTargetsService,
     private readonly config: ConfigService,
     private readonly realtime: NotificationRealtimeService,
+    private readonly audit: AuditService,
   ) {}
 
   onModuleInit() {
@@ -78,6 +105,190 @@ export class AnnouncementsService implements OnModuleInit, OnModuleDestroy {
     return item;
   }
 
+  private async resolveScope(
+    db: Db,
+    actorId: string,
+    requiredActions: AnnouncementAction[],
+  ): Promise<AnnouncementScope> {
+    const actor = await db.user.findFirst({
+      where: { id: actorId, ...activeAcademicUser },
+      include: roleInclude,
+    });
+    if (!actor) {
+      throw new ForbiddenException('Active academic membership required');
+    }
+    const isSystemAdmin = actor.userRoles.some(
+      ({ role }) => role.isSystemAdmin,
+    );
+    if (isSystemAdmin) {
+      return { actor, isSystemAdmin: true, allowedOrgUnitIds: null };
+    }
+    if (
+      !actor.canAccessConsole ||
+      !requiredActions.every((action) =>
+        hasPermission(actor, 'announcement', action),
+      )
+    ) {
+      throw new ForbiddenException('Permission denied');
+    }
+    const allowedOrgUnitIds = await managedOrgUnitIds(db, actorId);
+    if (!allowedOrgUnitIds.length) {
+      throw new ForbiddenException('No managed units');
+    }
+    return { actor, isSystemAdmin: false, allowedOrgUnitIds };
+  }
+
+  private async validateTargetsForScope(
+    db: Db,
+    targetType: AnnouncementTargetType,
+    target: { orgUnitIds?: unknown; roleIds?: unknown; userIds?: unknown },
+    scope: AnnouncementScope,
+  ) {
+    if (targetType === 'ALL') {
+      if (!scope.isSystemAdmin) {
+        throw new ForbiddenException(
+          'Only System Admin can target all users',
+        );
+      }
+      return;
+    }
+
+    const orgUnitIds = ids(target.orgUnitIds);
+    const roleIds = ids(target.roleIds);
+    const userIds = ids(target.userIds);
+
+    if (!orgUnitIds.length && !roleIds.length && !userIds.length) {
+      throw new BadRequestException('At least one target is required');
+    }
+    if (!scope.isSystemAdmin && roleIds.length > 0) {
+      throw new ForbiddenException(
+        'Only System Admin can target roles',
+      );
+    }
+
+    const allowedSet = scope.allowedOrgUnitIds
+      ? new Set(scope.allowedOrgUnitIds)
+      : null;
+
+    if (orgUnitIds.length) {
+      const units = await db.orgUnit.findMany({
+        where: { id: { in: orgUnitIds }, active: true },
+        select: { id: true },
+      });
+      if (units.length !== orgUnitIds.length) {
+        throw new BadRequestException('Invalid or inactive target org units');
+      }
+      if (allowedSet && orgUnitIds.some((id) => !allowedSet.has(id))) {
+        throw new ForbiddenException(
+          'Target org unit is outside your managed scope',
+        );
+      }
+    }
+
+    if (roleIds.length) {
+      const roleCount = await db.role.count({
+        where: { id: { in: roleIds } },
+      });
+      if (roleCount !== roleIds.length) {
+        throw new BadRequestException('Invalid target roles');
+      }
+    }
+
+    if (userIds.length) {
+      const users = await db.user.findMany({
+        where: { id: { in: userIds }, ...activeAcademicUser },
+        select: { id: true, orgUnitId: true },
+      });
+      if (users.length !== userIds.length) {
+        throw new BadRequestException('Invalid or inactive target users');
+      }
+      if (
+        allowedSet &&
+        users.some((u) => !u.orgUnitId || !allowedSet.has(u.orgUnitId))
+      ) {
+        throw new ForbiddenException(
+          'Target user is outside your managed scope',
+        );
+      }
+    }
+  }
+
+  private async canAdministerAnnouncement(
+    db: Db,
+    item: Announcement,
+    scope: AnnouncementScope,
+  ): Promise<boolean> {
+    if (scope.isSystemAdmin) return true;
+    if (item.targetType !== 'CUSTOM' || !scope.allowedOrgUnitIds) return false;
+
+    const allowedSet = new Set(scope.allowedOrgUnitIds);
+    const orgUnitIds = ids(item.targetOrgUnitIds);
+    const roleIds = ids(item.targetRoleIds);
+    const userIds = ids(item.targetUserIds);
+
+    if (roleIds.length > 0 || (!orgUnitIds.length && !userIds.length)) {
+      return false;
+    }
+    if (orgUnitIds.some((id) => !allowedSet.has(id))) {
+      return false;
+    }
+
+    if (userIds.length) {
+      const targetUsers = await db.user.findMany({
+        where: { id: { in: userIds } },
+        select: { id: true, orgUnitId: true },
+      });
+      if (
+        targetUsers.length !== userIds.length ||
+        targetUsers.some((u) => !u.orgUnitId || !allowedSet.has(u.orgUnitId))
+      ) {
+        return false;
+      }
+    }
+
+    const historicalRecipients = await db.notification.findMany({
+      where: {
+        organizationId: ACADEMIC_ORGANIZATION_ID,
+        dedupeKey: { startsWith: 'announcement:' + item.id + ':' },
+      },
+      select: { userId: true },
+    });
+    if (historicalRecipients.length) {
+      if (historicalRecipients.some((r) => !r.userId)) return false;
+      const recipientIds = [
+        ...new Set(
+          historicalRecipients
+            .map((r) => r.userId)
+            .filter((id): id is string => Boolean(id)),
+        ),
+      ];
+      const recipientUsers = await db.user.findMany({
+        where: { id: { in: recipientIds } },
+        select: { id: true, orgUnitId: true },
+      });
+      if (
+        recipientUsers.length !== recipientIds.length ||
+        recipientUsers.some((u) => !u.orgUnitId || !allowedSet.has(u.orgUnitId))
+      ) {
+        return false;
+      }
+    }
+
+    return true;
+  }
+
+  private async assertCanAdminister(
+    db: Db,
+    item: Announcement,
+    scope: AnnouncementScope,
+  ) {
+    if (!(await this.canAdministerAnnouncement(db, item, scope))) {
+      throw new ForbiddenException(
+        'Announcement is outside your managed scope',
+      );
+    }
+  }
+
   private validateDates(
     scheduledAt: Date | null,
     expiresAt: Date | null,
@@ -92,31 +303,106 @@ export class AnnouncementsService implements OnModuleInit, OnModuleDestroy {
       );
   }
 
-  async list(query: AnnouncementsQueryDto) {
+  private async resolveEligibleRecipients(db: Db, item: Announcement) {
+    if (item.targetType === 'ALL') {
+      return db.user.findMany({
+        where: { ...activeAcademicUser },
+        select: { id: true, email: true },
+      });
+    }
+
+    const orgUnitIds = ids(item.targetOrgUnitIds);
+    const roleIds = ids(item.targetRoleIds);
+    const userIds = ids(item.targetUserIds);
+
+    const expandedUnits = new Set(orgUnitIds);
+    if (orgUnitIds.length) {
+      const activeUnits = await db.orgUnit.findMany({
+        where: { active: true },
+        select: { id: true, parentId: true },
+      });
+      const activeUnitIds = new Set(activeUnits.map((u) => u.id));
+      for (const id of [...expandedUnits]) {
+        if (!activeUnitIds.has(id)) expandedUnits.delete(id);
+      }
+      let changed = true;
+      while (changed) {
+        changed = false;
+        for (const unit of activeUnits) {
+          if (
+            unit.parentId &&
+            expandedUnits.has(unit.parentId) &&
+            !expandedUnits.has(unit.id)
+          ) {
+            expandedUnits.add(unit.id);
+            changed = true;
+          }
+        }
+      }
+    }
+
+    const orClauses: Prisma.UserWhereInput[] = [];
+    if (userIds.length) orClauses.push({ id: { in: userIds } });
+    if (expandedUnits.size)
+      orClauses.push({ orgUnitId: { in: [...expandedUnits] } });
+    if (roleIds.length)
+      orClauses.push({ userRoles: { some: { roleId: { in: roleIds } } } });
+
+    if (!orClauses.length) return [];
+
+    return db.user.findMany({
+      where: {
+        ...activeAcademicUser,
+        OR: orClauses,
+      },
+      select: { id: true, email: true },
+    });
+  }
+
+  async list(actorId: string, query: AnnouncementsQueryDto) {
     await this.syncScheduled();
+    const scope = await this.resolveScope(this.db, actorId, ['view']);
 
     const { page, pageSize, status, search } = query;
-    const searchOnlyWhere: Prisma.AnnouncementWhereInput = search?.trim()
-      ? { title: { contains: search.trim(), mode: 'insensitive' } }
-      : {};
-    const where: Prisma.AnnouncementWhereInput = {
-      ...searchOnlyWhere,
-      ...(status && status !== 'ALL' ? { status } : {}),
+    const searchOnlyWhere: Prisma.AnnouncementWhereInput = {
+      ...(search?.trim()
+        ? { title: { contains: search.trim(), mode: 'insensitive' } }
+        : {}),
+      ...(!scope.isSystemAdmin ? { targetType: 'CUSTOM' } : {}),
     };
-    const [rows, total, groupedCounts] = await this.db.$transaction([
-      this.db.announcement.findMany({
-        where,
-        skip: (page - 1) * pageSize,
-        take: pageSize,
-        orderBy: [{ pinned: 'desc' }, { createdAt: 'desc' }, { id: 'asc' }],
-      }),
-      this.db.announcement.count({ where }),
-      this.db.announcement.groupBy({
-        by: ['status'],
-        where: searchOnlyWhere,
-        _count: { _all: true },
-      }),
-    ]);
+
+    const allCandidates = await this.db.announcement.findMany({
+      where: searchOnlyWhere,
+      orderBy: [{ pinned: 'desc' }, { createdAt: 'desc' }, { id: 'asc' }],
+    });
+
+    const authorizedCandidates: Announcement[] = [];
+    if (scope.isSystemAdmin) {
+      authorizedCandidates.push(...allCandidates);
+    } else {
+      for (const candidate of allCandidates) {
+        if (await this.canAdministerAnnouncement(this.db, candidate, scope)) {
+          authorizedCandidates.push(candidate);
+        }
+      }
+    }
+
+    const counts: Record<AnnouncementStatus, number> = {
+      DRAFT: 0,
+      SCHEDULED: 0,
+      PUBLISHED: 0,
+      UNPUBLISHED: 0,
+    };
+    for (const item of authorizedCandidates) {
+      counts[item.status]++;
+    }
+
+    const filtered =
+      status && status !== 'ALL'
+        ? authorizedCandidates.filter((item) => item.status === status)
+        : authorizedCandidates;
+    const total = filtered.length;
+    const rows = filtered.slice((page - 1) * pageSize, page * pageSize);
 
     const orgUnitIds = [
       ...new Set(rows.flatMap((item) => ids(item.targetOrgUnitIds))),
@@ -124,7 +410,9 @@ export class AnnouncementsService implements OnModuleInit, OnModuleDestroy {
     const roleIds = [
       ...new Set(rows.flatMap((item) => ids(item.targetRoleIds))),
     ];
-    const userIds = [...new Set(rows.flatMap((item) => ids(item.targetUserIds)))];
+    const userIds = [
+      ...new Set(rows.flatMap((item) => ids(item.targetUserIds))),
+    ];
     const creatorIds = [
       ...new Set(
         rows.flatMap((item) => (item.createdById ? [item.createdById] : [])),
@@ -149,14 +437,6 @@ export class AnnouncementsService implements OnModuleInit, OnModuleDestroy {
     const orgUnitsById = new Map(orgUnits.map((unit) => [unit.id, unit]));
     const rolesById = new Map(roles.map((role) => [role.id, role]));
     const usersById = new Map(users.map((user) => [user.id, user]));
-    const counts: Record<AnnouncementStatus, number> = {
-      DRAFT: 0,
-      SCHEDULED: 0,
-      PUBLISHED: 0,
-      UNPUBLISHED: 0,
-    };
-    for (const group of groupedCounts)
-      counts[group.status] = group._count._all;
 
     return {
       items: rows.map((item) => {
@@ -206,21 +486,33 @@ export class AnnouncementsService implements OnModuleInit, OnModuleDestroy {
     };
   }
 
-  async targetOptions(search?: string) {
+  async targetOptions(actorId: string, search?: string) {
+    const scope = await this.resolveScope(this.db, actorId, ['view']);
     const term = search?.trim();
+
     const [orgUnits, roles, users] = await Promise.all([
       this.db.orgUnit.findMany({
-        where: { active: true },
+        where: {
+          active: true,
+          ...(!scope.isSystemAdmin && scope.allowedOrgUnitIds
+            ? { id: { in: scope.allowedOrgUnitIds } }
+            : {}),
+        },
         select: { id: true, code: true, nameI18n: true, parentId: true },
         orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }],
       }),
-      this.db.role.findMany({
-        select: { id: true, code: true, nameI18n: true, level: true },
-        orderBy: [{ level: 'asc' }, { id: 'asc' }],
-      }),
+      scope.isSystemAdmin
+        ? this.db.role.findMany({
+            select: { id: true, code: true, nameI18n: true, level: true },
+            orderBy: [{ level: 'asc' }, { id: 'asc' }],
+          })
+        : Promise.resolve([]),
       this.db.user.findMany({
         where: {
-          active: true,
+          ...activeAcademicUser,
+          ...(!scope.isSystemAdmin && scope.allowedOrgUnitIds
+            ? { orgUnitId: { in: scope.allowedOrgUnitIds } }
+            : {}),
           ...(term
             ? {
                 OR: [
@@ -243,21 +535,43 @@ export class AnnouncementsService implements OnModuleInit, OnModuleDestroy {
         take: 500,
       }),
     ]);
-    return { orgUnits, roles, users };
+
+    return {
+      orgUnits,
+      roles,
+      users,
+      capabilities: {
+        canTargetAll: scope.isSystemAdmin,
+        canTargetRoles: scope.isSystemAdmin,
+      },
+    };
   }
 
-  create(actorId: string, dto: AnnouncementDto) {
-    return this.rbac.mutate(async (db) => {
-      const { publishNow, scheduledAt: scheduledValue, expiresAt: expiresValue, ...input } =
-        dto;
+  async create(actorId: string, dto: AnnouncementDto) {
+    const result = await this.rbac.mutate(async (db) => {
+      const {
+        publishNow,
+        scheduledAt: scheduledValue,
+        expiresAt: expiresValue,
+        ...input
+      } = dto;
       const scheduledAt = publishNow ? null : asDate(scheduledValue);
       const expiresAt = asDate(expiresValue);
+      const requiredActions: AnnouncementAction[] =
+        publishNow || scheduledAt ? ['create', 'update'] : ['create'];
+      const scope = await this.resolveScope(db, actorId, requiredActions);
       this.validateDates(scheduledAt, expiresAt);
-      if (input.targetType === 'CUSTOM')
-        await this.targets.validate(db, targetsOf(input));
+      const targetType = input.targetType ?? 'ALL';
+      await this.validateTargetsForScope(
+        db,
+        targetType,
+        targetsOf(input),
+        scope,
+      );
       const item = await db.announcement.create({
         data: {
           ...input,
+          targetType,
           scheduledAt,
           expiresAt,
           status: scheduledAt ? 'SCHEDULED' : 'DRAFT',
@@ -266,14 +580,39 @@ export class AnnouncementsService implements OnModuleInit, OnModuleDestroy {
           createdById: actorId,
         },
       });
-      return publishNow ? this.publishInTransaction(db, item) : item;
+      if (item.status === 'SCHEDULED') {
+        await this.audit.recordInTransaction(db, {
+          actorId,
+          actorEmail: scope.actor.email,
+          action: 'ANNOUNCEMENT.SCHEDULE',
+          resourceType: 'Announcement',
+          resourceId: item.id,
+          resourceName: item.title,
+          source: AuditSource.HTTP,
+          status: AuditStatus.SUCCESS,
+          metadataJson: {
+            scheduledAt: item.scheduledAt?.toISOString() ?? null,
+            expiresAt: item.expiresAt?.toISOString() ?? null,
+            targetType: item.targetType,
+          },
+        });
+      }
+      return publishNow
+        ? this.publishInTransaction(db, item)
+        : { announcement: item, realtimeUserIds: [] as string[] };
     });
+    if (result.realtimeUserIds.length) {
+      this.realtime.emitLocalFallback(result.realtimeUserIds, 'announcement');
+    }
+    return result.announcement;
   }
 
-  async update(id: string, dto: UpdateAnnouncementDto) {
+  async update(actorId: string, id: string, dto: UpdateAnnouncementDto) {
     await this.syncScheduled();
-    return this.rbac.mutate(async (db) => {
+    const result = await this.rbac.mutate(async (db) => {
+      const scope = await this.resolveScope(db, actorId, ['update']);
       const old = await this.get(db, id);
+      await this.assertCanAdminister(db, old, scope);
       if (old.status === 'PUBLISHED')
         throw new ConflictException('Published announcement cannot be edited');
       const {
@@ -291,8 +630,27 @@ export class AnnouncementsService implements OnModuleInit, OnModuleDestroy {
       const effectiveExpiresAt =
         expiresValue === undefined ? old.expiresAt : asDate(expiresValue);
       this.validateDates(effectiveScheduledAt, effectiveExpiresAt);
-      if ((input.targetType ?? old.targetType) === 'CUSTOM')
-        await this.targets.validate(db, targetsOf({ ...old, ...input }));
+      const nextTargetType = input.targetType ?? old.targetType;
+      const mergedTargets = targetsOf({
+        targetOrgUnitIds:
+          input.targetOrgUnitIds !== undefined
+            ? input.targetOrgUnitIds
+            : old.targetOrgUnitIds,
+        targetRoleIds:
+          input.targetRoleIds !== undefined
+            ? input.targetRoleIds
+            : old.targetRoleIds,
+        targetUserIds:
+          input.targetUserIds !== undefined
+            ? input.targetUserIds
+            : old.targetUserIds,
+      });
+      await this.validateTargetsForScope(
+        db,
+        nextTargetType,
+        mergedTargets,
+        scope,
+      );
       const item = await db.announcement.update({
         where: { id },
         data: {
@@ -313,19 +671,57 @@ export class AnnouncementsService implements OnModuleInit, OnModuleDestroy {
               : sanitizeAnnouncementHtml(input.contentHtml),
         },
       });
-      return publishNow ? this.publishInTransaction(db, item) : item;
+      if (item.status === 'SCHEDULED') {
+        await this.audit.recordInTransaction(db, {
+          actorId,
+          actorEmail: scope.actor.email,
+          action: 'ANNOUNCEMENT.SCHEDULE',
+          resourceType: 'Announcement',
+          resourceId: item.id,
+          resourceName: item.title,
+          source: AuditSource.HTTP,
+          status: AuditStatus.SUCCESS,
+          metadataJson: {
+            scheduledAt: item.scheduledAt?.toISOString() ?? null,
+            expiresAt: item.expiresAt?.toISOString() ?? null,
+            targetType: item.targetType,
+          },
+        });
+      }
+      return publishNow
+        ? this.publishInTransaction(db, item)
+        : { announcement: item, realtimeUserIds: [] as string[] };
     });
+    if (result.realtimeUserIds.length) {
+      this.realtime.emitLocalFallback(result.realtimeUserIds, 'announcement');
+    }
+    return result.announcement;
   }
 
-  publish(id: string) {
-    return this.rbac.mutate(async (db) =>
-      this.publishInTransaction(db, await this.get(db, id)),
-    );
-  }
-
-  unpublish(id: string) {
-    return this.rbac.mutate(async (db) => {
+  async publish(actorId: string, id: string) {
+    const result = await this.rbac.mutate(async (db) => {
+      const scope = await this.resolveScope(db, actorId, ['update']);
       const item = await this.get(db, id);
+      await this.assertCanAdminister(db, item, scope);
+      await this.validateTargetsForScope(
+        db,
+        item.targetType,
+        targetsOf(item),
+        scope,
+      );
+      return this.publishInTransaction(db, item);
+    });
+    if (result.realtimeUserIds.length) {
+      this.realtime.emitLocalFallback(result.realtimeUserIds, 'announcement');
+    }
+    return result.announcement;
+  }
+
+  unpublish(actorId: string, id: string) {
+    return this.rbac.mutate(async (db) => {
+      const scope = await this.resolveScope(db, actorId, ['update']);
+      const item = await this.get(db, id);
+      await this.assertCanAdminister(db, item, scope);
       if (item.status !== 'PUBLISHED' && item.status !== 'SCHEDULED')
         throw new ConflictException(
           'Only published or scheduled announcements can be unpublished',
@@ -344,9 +740,17 @@ export class AnnouncementsService implements OnModuleInit, OnModuleDestroy {
     });
   }
 
-  duplicate(id: string, actorId: string) {
+  duplicate(actorId: string, id: string) {
     return this.rbac.mutate(async (db) => {
+      const scope = await this.resolveScope(db, actorId, ['create']);
       const item = await this.get(db, id);
+      await this.assertCanAdminister(db, item, scope);
+      await this.validateTargetsForScope(
+        db,
+        item.targetType,
+        targetsOf(item),
+        scope,
+      );
       return db.announcement.create({
         data: {
           title: item.title,
@@ -367,58 +771,206 @@ export class AnnouncementsService implements OnModuleInit, OnModuleDestroy {
     });
   }
 
+  private async rejectScheduledAnnouncement(
+    db: Db,
+    item: Announcement,
+    actorId: string | null,
+    reasonCode: string,
+    reasonMessage: string,
+  ) {
+    const announcement = await db.announcement.update({
+      where: { id: item.id },
+      data: { status: 'UNPUBLISHED', scheduledAt: null },
+    });
+    await this.audit.recordInTransaction(db, {
+      actorId,
+      action: 'ANNOUNCEMENT.SCHEDULE_REJECTED',
+      resourceType: 'Announcement',
+      resourceId: item.id,
+      resourceName: item.title,
+      source: AuditSource.SYSTEM,
+      status: AuditStatus.FAILED,
+      errorMessage: reasonMessage,
+      metadataJson: {
+        reasonCode,
+        scheduledAt: item.scheduledAt?.toISOString() ?? null,
+        expiresAt: item.expiresAt?.toISOString() ?? null,
+      },
+    });
+    return { announcement, realtimeUserIds: [] as string[] };
+  }
+
   syncScheduled(): Promise<void> {
     if (!this.syncInFlight) {
-      this.syncInFlight = this.rbac
-        .mutate(async (db) => {
-          const due = await db.announcement.findMany({
-            where: { status: 'SCHEDULED', scheduledAt: { lte: new Date() } },
-            orderBy: [{ scheduledAt: 'asc' }, { id: 'asc' }],
-          });
-          for (const item of due)
-            await this.publishInTransaction(db, item);
-        })
-        .finally(() => {
-          this.syncInFlight = undefined;
+      this.syncInFlight = (async () => {
+        const due = await this.db.announcement.findMany({
+          where: { status: 'SCHEDULED', scheduledAt: { lte: new Date() } },
+          select: { id: true },
+          orderBy: [{ scheduledAt: 'asc' }, { id: 'asc' }],
+          take: 100,
         });
+        for (const { id } of due) {
+          try {
+            const result = await this.rbac.mutate(async (db) => {
+              const item = await db.announcement.findUnique({ where: { id } });
+              const now = new Date();
+              if (
+                !item ||
+                item.status !== 'SCHEDULED' ||
+                !item.scheduledAt ||
+                item.scheduledAt > now
+              ) {
+                return null;
+              }
+
+              if (item.expiresAt && item.expiresAt <= now) {
+                return this.rejectScheduledAnnouncement(
+                  db,
+                  item,
+                  null,
+                  'ANNOUNCEMENT_EXPIRED',
+                  'Scheduled announcement expired before publication',
+                );
+              }
+
+              const latestSchedule = await db.auditLog.findFirst({
+                where: {
+                  resourceType: 'Announcement',
+                  resourceId: item.id,
+                  action: 'ANNOUNCEMENT.SCHEDULE',
+                  status: AuditStatus.SUCCESS,
+                },
+                orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+                select: { actorId: true },
+              });
+              const authActorId = latestSchedule?.actorId ?? item.createdById;
+              if (!authActorId) {
+                return this.rejectScheduledAnnouncement(
+                  db,
+                  item,
+                  null,
+                  'MISSING_SCHEDULING_ACTOR',
+                  'No persisted scheduling actor found',
+                );
+              }
+
+              let scope: AnnouncementScope;
+              try {
+                scope = await this.resolveScope(db, authActorId, ['update']);
+              } catch (error) {
+                if (error instanceof ForbiddenException) {
+                  return this.rejectScheduledAnnouncement(
+                    db,
+                    item,
+                    authActorId,
+                    'AUTHORITY_REVOKED',
+                    error.message,
+                  );
+                }
+                throw error;
+              }
+
+              try {
+                await this.validateTargetsForScope(
+                  db,
+                  item.targetType,
+                  targetsOf(item),
+                  scope,
+                );
+              } catch (error) {
+                if (
+                  error instanceof ForbiddenException ||
+                  error instanceof BadRequestException
+                ) {
+                  return this.rejectScheduledAnnouncement(
+                    db,
+                    item,
+                    authActorId,
+                    'INVALID_OR_OUT_OF_SCOPE_TARGETS',
+                    error.message,
+                  );
+                }
+                throw error;
+              }
+
+              try {
+                return await this.publishInTransaction(db, item);
+              } catch (error) {
+                if (error instanceof BadRequestException) {
+                  return this.rejectScheduledAnnouncement(
+                    db,
+                    item,
+                    authActorId,
+                    'NO_ELIGIBLE_RECIPIENTS',
+                    error.message,
+                  );
+                }
+                throw error;
+              }
+            });
+            if (result?.realtimeUserIds.length) {
+              this.realtime.emitLocalFallback(
+                result.realtimeUserIds,
+                'announcement',
+              );
+            }
+          } catch (error) {
+            this.logger.error(
+              `Scheduled announcement ${id} publish failed`,
+              error,
+            );
+          }
+        }
+      })().finally(() => {
+        this.syncInFlight = undefined;
+      });
     }
     return this.syncInFlight;
   }
 
   private async publishInTransaction(db: Db, item: Announcement) {
-    if (item.status === 'PUBLISHED') return item;
-    if (item.targetType === 'CUSTOM')
-      await this.targets.validate(db, targetsOf(item));
-    const matched =
-      item.targetType === 'CUSTOM'
-        ? await this.targets.users(db, targetsOf(item))
-        : null;
-    const users = await db.user.findMany({
-      where: {
-        active: true,
-        memberships: {
-          some: { organizationId: 'default-academic', active: true },
-        },
-        ...(matched ? { id: { in: matched.map((user) => user.id) } } : {}),
-      },
-      select: { id: true, email: true },
-    });
+    if (item.status === 'PUBLISHED') {
+      return { announcement: item, realtimeUserIds: [] as string[] };
+    }
+    if (item.expiresAt && item.expiresAt <= new Date()) {
+      throw new BadRequestException('Cannot publish an expired announcement');
+    }
+
+    const users = await this.resolveEligibleRecipients(db, item);
+    if (!users.length) {
+      throw new BadRequestException('No eligible recipients found');
+    }
+
     const settings = await db.notificationSettings.upsert({
       where: { id: 'default' },
       create: { id: 'default' },
       update: {},
     });
-    if (users.length) {
-      const plainPreview = item.contentHtml
-        .replace(/<[^>]*>/g, ' ')
-        .replace(/&amp;/g, '&')
-        .replace(/&lt;/g, '<')
-        .replace(/&gt;/g, '>')
-        .replace(/\s+/g, ' ')
-        .trim();
+
+    const plainPreview = item.contentHtml
+      .replace(/<[^>]*>/g, ' ')
+      .replace(/&amp;/g, '&')
+      .replace(/&lt;/g, '<')
+      .replace(/&gt;/g, '>')
+      .replace(/\s+/g, ' ')
+      .trim();
+
+    const dedupeKeys = users.map(
+      (user) => 'announcement:' + item.id + ':' + user.id,
+    );
+    const existingRows = await db.notification.findMany({
+      where: { dedupeKey: { in: dedupeKeys } },
+      select: { dedupeKey: true },
+    });
+    const existingKeys = new Set(existingRows.map((row) => row.dedupeKey));
+    const newUsers = users.filter(
+      (user) => !existingKeys.has('announcement:' + item.id + ':' + user.id),
+    );
+
+    if (newUsers.length) {
       await db.notification.createMany({
-        data: users.map((user) => ({
-          organizationId: 'default-academic',
+        data: newUsers.map((user) => ({
+          organizationId: ACADEMIC_ORGANIZATION_ID,
           userId: user.id,
           recipient: user.email,
           kind: 'announcement',
@@ -434,16 +986,14 @@ export class AnnouncementsService implements OnModuleInit, OnModuleDestroy {
         })),
         skipDuplicates: true,
       });
-      this.realtime.emitToUsers(
-        users.map((u) => u.id),
-        {
-          kind: 'announcement',
-          subject: item.title,
-          preview: plainPreview.slice(0, 140),
-        },
+      await this.realtime.notifyInTransaction(
+        db,
+        newUsers.map((u) => u.id),
+        'announcement',
       );
     }
-    return db.announcement.update({
+
+    const announcement = await db.announcement.update({
       where: { id: item.id },
       data: {
         status: 'PUBLISHED',
@@ -451,11 +1001,17 @@ export class AnnouncementsService implements OnModuleInit, OnModuleDestroy {
         scheduledAt: null,
       },
     });
+    return {
+      announcement,
+      realtimeUserIds: newUsers.map((u) => u.id),
+    };
   }
 
-  remove(id: string) {
+  remove(actorId: string, id: string) {
     return this.rbac.mutate(async (db) => {
-      await this.get(db, id);
+      const scope = await this.resolveScope(db, actorId, ['delete']);
+      const item = await this.get(db, id);
+      await this.assertCanAdminister(db, item, scope);
       await db.notification.updateMany({
         where: {
           dedupeKey: { startsWith: 'announcement:' + id + ':' },

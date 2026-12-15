@@ -81,7 +81,7 @@ export type RepeatViewsReportResponse = PagedTeamResponse<
   { total: number; totalViews: number }
 >;
 export interface SatisfactionItem {
-  id: string;
+  id: string | null;
   userId: string | null;
   username: string | null;
   email: string | null;
@@ -94,12 +94,22 @@ export interface SatisfactionItem {
   comment: string | null;
   npsScore: number | null;
   npsCategory: string | null;
-  submittedAt: string;
+  submittedAt: string | null;
 }
 export type SatisfactionReportResponse = PagedTeamResponse<
   SatisfactionItem,
-  { averageRating: number; npsScore: number; totalResponses: number }
->;
+  {
+    averageRating: number | null;
+    npsScore: number | null;
+    totalResponses: number | null;
+  }
+> & {
+  privacy?: {
+    minimumCohortSize: number;
+    anonymousSuppressed: boolean;
+    reason: "COHORT_TOO_SMALL" | null;
+  };
+};
 export type CertificateStatus = "PENDING" | "APPROVED" | "REJECTED";
 export type CertificateSource = "COURSE" | "EXTERNAL";
 export interface TeamCertificateItem {
@@ -128,6 +138,7 @@ export interface TeamCertificatesResponse {
   items: TeamCertificateItem[];
   pagination: TeamPagination;
   counts: Record<CertificateStatus, number>;
+  certificationsEnabled?: boolean;
 }
 export interface TeamCertificatePreview {
   template: {
@@ -137,6 +148,7 @@ export interface TeamCertificatePreview {
     configJson: unknown;
   } | null;
   approvalStatus: CertificateStatus;
+  certificationsEnabled?: boolean;
   values: {
     studentName: string;
     employeeCode: string | null;

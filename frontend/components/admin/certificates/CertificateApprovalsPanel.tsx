@@ -32,6 +32,7 @@ import {
 import { useAdminResource, useDebouncedValue } from "@/hooks/useAdminResource";
 import { useListPage } from "@/hooks/useCourseBuilder";
 import { enterpriseError, userName } from "@/lib/admin-enterprise";
+import { classifyApiError } from "@/lib/api-error";
 import api from "@/lib/api";
 import { useLocale } from "@/lib/i18n/use-locale";
 import {
@@ -83,9 +84,17 @@ export function CertificateApprovalsPanel() {
     } catch (error) {
       if (isAxiosError(error) && error.response?.status === 409) {
         toast.error(a.alreadyReviewed);
+        setReviewing(null);
+        setReviewNote("");
         resource.reload();
       } else {
-        toast.error(enterpriseError(error, t));
+        const { kind } = classifyApiError(error);
+        if (kind === "timeout" || kind === "network") {
+          toast.error(t.common.loading.ambiguousOutcome);
+          resource.reload();
+        } else {
+          toast.error(enterpriseError(error, t));
+        }
       }
     } finally {
       lock.current = false;
@@ -223,36 +232,46 @@ export function CertificateApprovalsPanel() {
                             {t.certificateStudio.preview}
                           </Button>
                           {item.approvalStatus === "PENDING" ? (
-                            <div className="inline-flex items-center gap-1.5">
-                              <Button
-                                type="button"
-                                size="sm"
-                                variant="outline"
-                                onClick={() => {
-                                  setReviewNote("");
-                                  setReviewing({ item, action: "approve" });
-                                }}
-                              >
-                                <Check
-                                  aria-hidden="true"
-                                  className="size-3.5"
-                                />
-                                {a.approve}
-                              </Button>
-                              <Button
-                                type="button"
-                                size="sm"
-                                variant="outline"
-                                className="text-destructive hover:bg-destructive-soft hover:text-destructive"
-                                onClick={() => {
-                                  setReviewNote("");
-                                  setReviewing({ item, action: "reject" });
-                                }}
-                              >
-                                <X aria-hidden="true" className="size-3.5" />
-                                {a.reject}
-                              </Button>
-                            </div>
+                            item.isSelf ? (
+                              <span className="text-xs text-warning">
+                                {t.teamCenter.cannotSelfReview}
+                              </span>
+                            ) : (
+                              <div className="inline-flex items-center gap-1.5">
+                                <Button
+                                  type="button"
+                                  size="sm"
+                                  variant="outline"
+                                  disabled={
+                                    resource.data?.certificationsEnabled ===
+                                    false
+                                  }
+                                  onClick={() => {
+                                    setReviewNote("");
+                                    setReviewing({ item, action: "approve" });
+                                  }}
+                                >
+                                  <Check
+                                    aria-hidden="true"
+                                    className="size-3.5"
+                                  />
+                                  {a.approve}
+                                </Button>
+                                <Button
+                                  type="button"
+                                  size="sm"
+                                  variant="outline"
+                                  className="text-destructive hover:bg-destructive-soft hover:text-destructive"
+                                  onClick={() => {
+                                    setReviewNote("");
+                                    setReviewing({ item, action: "reject" });
+                                  }}
+                                >
+                                  <X aria-hidden="true" className="size-3.5" />
+                                  {a.reject}
+                                </Button>
+                              </div>
+                            )
                           ) : (
                             <span className="text-xs text-muted-foreground">
                               {t.common.admin.none}
@@ -287,8 +306,12 @@ export function CertificateApprovalsPanel() {
         onOpenChange={(open) => !open && !lock.current && setReviewing(null)}
       >
         <DialogContent
-          onEscapeKeyDown={(event) => { if (lock.current) event.preventDefault(); }}
-          onPointerDownOutside={(event) => { if (lock.current) event.preventDefault(); }}
+          onEscapeKeyDown={(event) => {
+            if (lock.current) event.preventDefault();
+          }}
+          onPointerDownOutside={(event) => {
+            if (lock.current) event.preventDefault();
+          }}
           closeLabel={t.common.admin.close}
           className="sm:max-w-md"
         >
@@ -322,7 +345,9 @@ export function CertificateApprovalsPanel() {
             >
               {t.common.admin.cancel}
             </Button>
-            <ButtonLoading loading={busy} loadingText={t.common.loading.saving}
+            <ButtonLoading
+              loading={busy}
+              loadingText={t.common.loading.saving}
               type="button"
               variant={
                 reviewing?.action === "reject" ? "destructive" : "default"

@@ -1,6 +1,16 @@
 "use client";
 import { useCallback, useState } from "react";
-import { ListPlus, Paperclip, Pencil, Plus, Trash2 } from "lucide-react";
+import {
+  ArrowDown,
+  ArrowUp,
+  ListPlus,
+  Paperclip,
+  Pencil,
+  Plus,
+  Trash2,
+} from "lucide-react";
+import { toast } from "sonner";
+import { enterpriseError } from "@/lib/admin-enterprise";
 import { Button } from "@/components/ui/button";
 import {
   DragHandleBadge,
@@ -20,7 +30,9 @@ import type {
 import { BatchChaptersModal } from "./BatchChaptersModal";
 import { ChapterEditor } from "./ChapterEditor";
 
-function chapterTypeKey(chapter: Chapter): "article" | "video" | "pdf" | "audio" {
+function chapterTypeKey(
+  chapter: Chapter,
+): "article" | "video" | "pdf" | "audio" {
   const mime = chapter.primaryMedia?.mimeType ?? "";
   if (mime.startsWith("video/") || Boolean(chapter.videoUrl?.trim()))
     return "video";
@@ -47,9 +59,12 @@ export function ChaptersTab({
   const [dirty, setDirty] = useState(false);
   const [pending, setPending] = useState<(() => void) | null>(null);
   const [deleting, setDeleting] = useState<Chapter | null>(null);
+  const [reorderAnnouncement, setReorderAnnouncement] = useState("");
   const { busy, run } = useBuilderMutation();
 
-  const selectedIndex = course.lessons.findIndex((item) => item.id === selectedId);
+  const selectedIndex = course.lessons.findIndex(
+    (item) => item.id === selectedId,
+  );
   const chapter = selectedIndex >= 0 ? course.lessons[selectedIndex] : null;
 
   const reportDirty = useCallback(
@@ -84,13 +99,25 @@ export function ChaptersTab({
         api.put(`/admin/courses/${course.id}/chapters/reorder`, { orderedIds }),
       )
     ) {
+      const moved = course.lessons[fromIndex];
+      if (moved) {
+        setReorderAnnouncement(
+          b.reorderedAnnouncement(
+            moved.title,
+            toIndex + 1,
+            course.lessons.length,
+          ),
+        );
+      }
       onSaved();
     }
   };
 
+  const structureProtected = Boolean(course.structureProtected);
   const { getDragProps } = useDragReorder({
     onReorder: commitReorder,
-    disabled: busy || dirty || course.lessons.length <= 1,
+    disabled:
+      busy || dirty || structureProtected || course.lessons.length <= 1,
   });
 
   const editorKey = chapter
@@ -117,7 +144,10 @@ export function ChaptersTab({
             type="button"
             variant="outline"
             size="sm"
-            disabled={busy}
+            disabled={busy || structureProtected}
+            title={
+              structureProtected ? b.structureProtectedActionDisabled : undefined
+            }
             onClick={() => setBatchOpen(true)}
             className="h-9 rounded-xl px-3.5 text-xs font-medium sm:text-sm"
           >
@@ -127,6 +157,9 @@ export function ChaptersTab({
         </div>
       </div>
 
+      <div className="sr-only" aria-live="polite" aria-atomic="true">
+        {reorderAnnouncement}
+      </div>
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.08fr)]">
         <section className="min-w-0 space-y-3">
           {course.lessons.length === 0 ? (
@@ -147,7 +180,11 @@ export function ChaptersTab({
                   ? stripHtmlToText(item.description)
                   : "";
                 const typeLabel = b.chapterTypes[chapterTypeKey(item)];
-                const canReorder = !busy && !dirty && course.lessons.length > 1;
+                const canReorder =
+                  !busy &&
+                  !dirty &&
+                  !structureProtected &&
+                  course.lessons.length > 1;
 
                 return (
                   <li key={item.id}>
@@ -200,14 +237,41 @@ export function ChaptersTab({
                           </span>
                           {item.attachments.length > 0 ? (
                             <span className="inline-flex items-center gap-1 rounded-md bg-muted px-2 py-0.5 text-[11px] font-medium text-muted-foreground tabular-nums">
-                              <Paperclip aria-hidden="true" className="size-3" />
+                              <Paperclip
+                                aria-hidden="true"
+                                className="size-3"
+                              />
                               {item.attachments.length}
                             </span>
                           ) : null}
                         </div>
                       </button>
 
-                      <div className="flex shrink-0 items-center gap-1.5 pt-0.5">
+                      <div className="flex shrink-0 items-center gap-1 pt-0.5">
+                        <Button
+                          type="button"
+                          size="icon-sm"
+                          variant="ghost"
+                          disabled={!canReorder || index === 0}
+                          aria-label={b.moveUpLabel(item.title)}
+                          onClick={() => void commitReorder(index, index - 1)}
+                          className="size-8 rounded-full text-muted-foreground hover:text-foreground"
+                        >
+                          <ArrowUp aria-hidden="true" className="size-3.5" />
+                        </Button>
+                        <Button
+                          type="button"
+                          size="icon-sm"
+                          variant="ghost"
+                          disabled={
+                            !canReorder || index === course.lessons.length - 1
+                          }
+                          aria-label={b.moveDownLabel(item.title)}
+                          onClick={() => void commitReorder(index, index + 1)}
+                          className="size-8 rounded-full text-muted-foreground hover:text-foreground"
+                        >
+                          <ArrowDown aria-hidden="true" className="size-3.5" />
+                        </Button>
                         <Button
                           type="button"
                           size="icon-sm"
@@ -232,7 +296,12 @@ export function ChaptersTab({
                           type="button"
                           size="icon-sm"
                           variant="outline"
-                          disabled={busy || dirty}
+                          disabled={busy || dirty || structureProtected}
+                          title={
+                            structureProtected
+                              ? b.structureProtectedActionDisabled
+                              : undefined
+                          }
                           aria-label={`${t.common.admin.delete}: ${item.title}`}
                           onClick={() => setDeleting(item)}
                           className="size-8 rounded-full bg-card text-destructive/80 hover:border-destructive/40 hover:bg-destructive/5 hover:text-destructive"
@@ -247,7 +316,12 @@ export function ChaptersTab({
                         <div className="h-px w-full bg-transparent transition-colors group-hover/insert:bg-primary/40 group-focus-within/insert:bg-primary/40" />
                         <button
                           type="button"
-                          disabled={busy}
+                          disabled={busy || structureProtected}
+                          title={
+                            structureProtected
+                              ? b.structureProtectedActionDisabled
+                              : undefined
+                          }
                           onClick={() =>
                             choose(() => {
                               setSelectedId(null);
@@ -282,6 +356,7 @@ export function ChaptersTab({
           chapterNumber={selectedIndex >= 0 ? selectedIndex + 1 : undefined}
           insertIndex={insertIndex}
           existingIds={course.lessons.map((item) => item.id)}
+          structureProtected={structureProtected}
           onClearInsertIndex={() => setInsertIndex(null)}
           onCancelEdit={() =>
             choose(() => {
@@ -336,22 +411,21 @@ export function ChaptersTab({
         confirmLabel={t.common.admin.delete}
         cancelLabel={t.common.admin.cancel}
         onConfirm={async () => {
-          if (
-            deleting &&
-            (await run(
-              () =>
-                api.delete(
-                  `/admin/courses/${course.id}/chapters/${deleting.id}`,
-                ),
-              t.common.admin.deleted,
-            ))
-          ) {
+          if (!deleting) return;
+          try {
+            await api.delete(
+              `/admin/courses/${course.id}/chapters/${deleting.id}`,
+            );
+            toast.success(t.common.admin.deleted);
             if (selectedId === deleting.id) {
               setSelectedId(null);
               setFormResetKey((k) => k + 1);
             }
             onSaved();
-          } else throw new Error();
+          } catch (error) {
+            toast.error(enterpriseError(error, t));
+            throw error;
+          }
         }}
       />
     </div>

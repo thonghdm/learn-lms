@@ -24,6 +24,7 @@ export interface CourseSurveyAnswer {
 
 export interface CourseSurveyTemplate {
   id: string;
+  revision: string;
   nameI18n: SurveyTemplate["nameI18n"] | Record<string, unknown>;
   status?: "ACTIVE" | "ARCHIVED";
   questions: CourseSurveyQuestion[];
@@ -68,14 +69,27 @@ export interface LearnerCourseSurveyState {
   courseCompleted: boolean;
   surveyTemplate: CourseSurveyTemplate | null;
   response: CourseSurveyResponseRecord | null;
+  historicalResponseLocked?: boolean;
+  historicalResponse?: CourseSurveyResponseRecord | null;
 }
 
 export interface UpsertCourseSurveyPayload {
+  surveyTemplateId: string;
+  surveyTemplateRevision: string;
   anonymous?: boolean;
   answers: Array<{
     questionId: string;
     value: string | number | string[];
   }>;
+}
+
+export interface FeedbackPrivacyMeta {
+  minimumCohortSize: number;
+  anonymousSuppressed: boolean;
+  listAnonymousSuppressed?: boolean;
+  distributionSuppressed?: boolean;
+  templateBreakdownSuppressed?: boolean;
+  reason: "COHORT_TOO_SMALL" | null;
 }
 
 export interface AdminCoursePersonSummary {
@@ -88,25 +102,26 @@ export interface AdminCoursePersonSummary {
 }
 
 export interface AdminCourseReviewItem {
-  id: string;
+  id: string | null;
   courseId: string;
   rating: number;
   comment: string | null;
   anonymous: boolean;
   reviewer: AdminCoursePersonSummary | null;
-  createdAt: string;
-  updatedAt: string;
+  createdAt: string | null;
+  updatedAt: string | null;
 }
 
 export interface AdminCourseReviewsSummary {
-  totalReviews: number;
-  averageRating: number;
-  anonymousCount: number;
-  distribution: Record<"1" | "2" | "3" | "4" | "5", number>;
+  totalReviews: number | null;
+  averageRating: number | null;
+  anonymousCount: number | null;
+  distribution: Record<"1" | "2" | "3" | "4" | "5", number> | null;
 }
 
 export interface AdminCourseReviewsResponse {
   summary: AdminCourseReviewsSummary;
+  privacy?: FeedbackPrivacyMeta;
   items: AdminCourseReviewItem[];
   pagination: {
     page: number;
@@ -120,28 +135,33 @@ export interface AdminCourseSurveyQuestionStat {
   questionId: string;
   prompt: string;
   type: CourseSurveyQuestionType;
-  answerCount: number;
+  answerCount: number | null;
   averageScore: number | null;
   optionCounts: Record<string, number> | null;
+  suppressed?: boolean;
+  optionBreakdownSuppressed?: boolean;
 }
 
 export interface AdminCourseSurveyResponseItem {
-  id: string;
+  id: string | null;
   courseId: string;
-  surveyTemplateId: string;
+  surveyTemplateId: string | null;
   anonymous: boolean;
   answers: CourseSurveyAnswer[];
   respondent: AdminCoursePersonSummary | null;
-  createdAt: string;
-  updatedAt: string;
+  createdAt: string | null;
+  updatedAt: string | null;
 }
 
 export interface AdminCourseSurveyReportResponse {
   attachedTemplate: CourseSurveyTemplate | null;
   summary: {
-    totalResponses: number;
-    anonymousCount: number;
+    totalResponses: number | null;
+    anonymousCount: number | null;
+    currentTemplateResponses?: number | null;
+    historicalTemplateResponses?: number | null;
   };
+  privacy?: FeedbackPrivacyMeta;
   questionStats: AdminCourseSurveyQuestionStat[];
   items: AdminCourseSurveyResponseItem[];
   pagination: {

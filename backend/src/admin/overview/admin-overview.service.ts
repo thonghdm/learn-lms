@@ -1,3 +1,6 @@
+import { resultScope } from '../assessments/result-scope';
+import { ForbiddenException } from '@nestjs/common';
+import { reviewScope } from '../assignments/review-scope';
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
@@ -14,11 +17,6 @@ type VideoSummary = {
   audioSeconds: number;
   videoSeconds: number;
   activeViewers: number;
-};
-type AttemptAggregateRow = {
-  passed: boolean;
-  count: number;
-  averageScore: number | null;
 };
 type TopUnitRow = {
   id: string;
@@ -101,7 +99,68 @@ export class AdminOverviewService {
 
   constructor(private readonly db: PrismaService) {}
 
-  async summary(days = 7, refresh = false): Promise<OverviewSummary> {
+  async summary(
+    actorId: string,
+    days = 7,
+    refresh = false,
+  ): Promise<OverviewSummary> {
+    const summary = await this.sharedSummary(days, refresh);
+    const scope = await reviewScope(this.db, actorId, 'view').catch(
+      (error: unknown) => {
+        if (error instanceof ForbiddenException) return null;
+        throw error;
+      },
+    );
+    const pendingEnrollments = scope
+      ? await this.db.enrollmentRequest.count({
+          where: { ...scope, status: 'PENDING' },
+        })
+      : 0;
+    const examScope = await resultScope(this.db, actorId, 'view', 'dashboard').catch(
+      (error: unknown) => {
+        if (error instanceof ForbiddenException) return null;
+        throw error;
+      },
+    );
+    const [stats] = examScope
+      ? await this.db.$queryRaw<Array<{ total: number; passed: number; average: number }>>`
+          SELECT COUNT(*)::int AS total, COUNT(*) FILTER (WHERE aa.passed)::int AS passed,
+            AVG(aa.score)::float8 AS average
+          FROM "AssessmentAttempt" aa
+          JOIN "User" u ON u.id = aa."userId" AND u.active
+          JOIN "Membership" m ON m."userId" = u.id AND m.active
+            AND m."organizationId" = ${academic}
+          WHERE NOT EXISTS (
+            SELECT 1 FROM "CourseAssessmentLink" cal
+            JOIN "Course" c ON c.id = cal."courseId"
+            WHERE cal."assessmentId" = aa."assessmentId" AND c."organizationId" <> ${academic}
+          )
+          ${examScope.allowedOrgUnitIds
+            ? Prisma.sql`AND u."orgUnitId" IN (${Prisma.join(examScope.allowedOrgUnitIds)})`
+            : Prisma.empty}`
+      : [];
+    const totalAttempts = stats?.total ?? 0;
+    const passedAttempts = stats?.passed ?? 0;
+    const averageScore = stats?.average ?? 0;
+    return {
+      ...summary,
+      trainingKpis: {
+        ...summary.trainingKpis,
+        totalAttempts,
+        passedAttempts,
+        passRate: totalAttempts
+          ? this.roundRate(passedAttempts, totalAttempts)
+          : 0,
+        averageScore: Math.round(averageScore * 10) / 10,
+      },
+      actionAlerts: { ...summary.actionAlerts, pendingEnrollments },
+    };
+  }
+
+  private async sharedSummary(
+    days = 7,
+    refresh = false,
+  ): Promise<OverviewSummary> {
     const now = new Date();
     const cached = this.cache.get(days);
     if (!refresh && cached && cached.expiresAt > now.getTime())
@@ -139,10 +198,7 @@ export class AdminOverviewService {
       this.db.mediaAsset.groupBy({
         by: ['category'],
         where: {
-          OR: [
-            { ownerCourseId: null },
-            { ownerCourseId: { in: courseIds } },
-          ],
+          OR: [{ ownerCourseId: null }, { ownerCourseId: { in: courseIds } }],
         },
         _sum: { sizeBytes: true },
       }),
@@ -197,7 +253,13 @@ export class AdminOverviewService {
         ORDER BY bucket`;
     };
     const auditAggregates = this.db.$queryRaw<
-      [{ failedLogins24h: number; distinctFailedIps24h: number; writeEvents7d: number }]
+      [
+        {
+          failedLogins24h: number;
+          distinctFailedIps24h: number;
+          writeEvents7d: number;
+        },
+      ]
     >`
       SELECT
         COUNT(*) FILTER (
@@ -241,27 +303,20 @@ export class AdminOverviewService {
       FROM "AuditLog" a
       WHERE a."createdAt" >= ${weekAgo}`;
     const enrollmentWhere: Prisma.EnrollmentWhereInput = {
+      status: 'ACTIVE',
       course: { organizationId: academic },
       user: academicUser,
-    };
-    const pendingRequestWhere: Prisma.EnrollmentRequestWhereInput = {
-      status: 'PENDING',
-      AND: [
-        { user: academicUser },
-        {
-          OR: [
-            { courseId: null },
-            { course: { organizationId: academic } },
-          ],
-        },
-      ],
     };
     const topUnitsQuery = this.db.$queryRaw<TopUnitRow[]>`
       SELECT ou.id,
         ou."nameI18n" AS "nameI18n",
         COUNT(DISTINCT u.id)::int AS "memberCount",
         ROUND(
-          100.0 * COUNT(DISTINCT e.id) FILTER (WHERE e.progress >= 100)
+          100.0 * COUNT(DISTINCT e.id) FILTER (
+            WHERE e.progress >= 100 AND EXISTS (
+              SELECT 1 FROM "Lesson" l WHERE l."courseId" = e."courseId"
+            )
+          )
           / NULLIF(COUNT(DISTINCT e.id), 0),
           1
         )::float8 AS "completionRate"
@@ -269,7 +324,7 @@ export class AdminOverviewService {
       JOIN "User" u ON u."orgUnitId" = ou.id
       JOIN "Membership" m ON m."userId" = u.id
         AND m."organizationId" = ${academic}
-      LEFT JOIN "Enrollment" e ON e."userId" = u.id
+      LEFT JOIN "Enrollment" e ON e."userId" = u.id AND e."status" = 'ACTIVE'
         AND EXISTS (
           SELECT 1 FROM "Course" c
           WHERE c.id = e."courseId"
@@ -322,9 +377,7 @@ export class AdminOverviewService {
       activityMonth,
       enrollments,
       completedEnrollmentCount,
-      attemptGroups,
       pendingCertificates,
-      pendingEnrollments,
       topUnits,
     ] = await Promise.all([
       this.db.orgUnit.findMany({
@@ -384,35 +437,18 @@ export class AdminOverviewService {
         _count: { _all: true },
       }),
       this.db.enrollment.count({
-        where: { ...enrollmentWhere, progress: { gte: 100 } },
+        where: {
+          ...enrollmentWhere,
+          progress: { gte: 100 },
+          AND: { course: { lessons: { some: {} } } },
+        },
       }),
-      this.db.$queryRaw<AttemptAggregateRow[]>`
-        SELECT aa.passed,
-          COUNT(*)::int AS count,
-          AVG(aa.score)::float8 AS "averageScore"
-        FROM "AssessmentAttempt" aa
-        JOIN "Membership" m ON m."userId" = aa."userId"
-          AND m."organizationId" = ${academic}
-        WHERE
-          NOT EXISTS (
-            SELECT 1 FROM "CourseAssessmentLink" cal
-            WHERE cal."assessmentId" = aa."assessmentId"
-          )
-          OR EXISTS (
-            SELECT 1
-            FROM "CourseAssessmentLink" cal
-            JOIN "Course" c ON c.id = cal."courseId"
-            WHERE cal."assessmentId" = aa."assessmentId"
-              AND c."organizationId" = ${academic}
-          )
-        GROUP BY aa.passed`,
       this.db.certificate.count({
         where: {
           organizationId: academic,
           approvalStatus: 'PENDING',
         },
       }),
-      this.db.enrollmentRequest.count({ where: pendingRequestWhere }),
       topUnitsQuery,
     ]);
 
@@ -435,19 +471,6 @@ export class AdminOverviewService {
       (total, count) => total + count,
       0,
     );
-    const totalAttempts = attemptGroups.reduce(
-      (total, group) => total + group.count,
-      0,
-    );
-    const passedAttempts =
-      attemptGroups.find((group) => group.passed)?.count ?? 0;
-    const averageScore = totalAttempts
-      ? attemptGroups.reduce(
-          (total, group) =>
-            total + (group.averageScore ?? 0) * group.count,
-          0,
-        ) / totalAttempts
-      : 0;
     const activeUsersChart = {
       day: this.fillActivityChart(activityDay, 'day', 7, end),
       week: this.fillActivityChart(activityWeek, 'week', 8, end),
@@ -471,7 +494,9 @@ export class AdminOverviewService {
       return { date: key, points: trendByDate.get(key) ?? 0 };
     });
     const bytes = (category: string) =>
-      Number(media.find((row) => row.category === category)?._sum.sizeBytes ?? 0n);
+      Number(
+        media.find((row) => row.category === category)?._sum.sizeBytes ?? 0n,
+      );
     const totalBytes = media.reduce(
       (total, row) => total + Number(row._sum.sizeBytes ?? 0n),
       0,
@@ -483,7 +508,10 @@ export class AdminOverviewService {
         totalRoles: roles.length,
       },
       aiTokens: {
-        usedPoints: featureTotals.reduce((total, item) => total + item.points, 0),
+        usedPoints: featureTotals.reduce(
+          (total, item) => total + item.points,
+          0,
+        ),
         quotaPoints: 10000,
         breakdownByFeature: featureTotals,
         trend7d,
@@ -536,19 +564,17 @@ export class AdminOverviewService {
         totalEnrollments: enrollments._count._all,
         completedEnrollments: completedEnrollmentCount,
         completionRate,
-        totalAttempts,
-        passedAttempts,
-        passRate: totalAttempts
-          ? this.roundRate(passedAttempts, totalAttempts)
-          : 0,
-        averageScore: Math.round(averageScore * 10) / 10,
+        totalAttempts: 0,
+        passedAttempts: 0,
+        passRate: 0,
+        averageScore: 0,
         activeLearnersToday:
           activeUsersChart.day[activeUsersChart.day.length - 1]?.count ?? 0,
         topUnits,
       },
       actionAlerts: {
         pendingCertificates,
-        pendingEnrollments,
+        pendingEnrollments: 0,
         failedLogins24h,
       },
     };
@@ -568,12 +594,15 @@ export class AdminOverviewService {
       Date.UTC(end.getUTCFullYear(), end.getUTCMonth(), end.getUTCDate()),
     );
     if (period === 'week')
-      current.setUTCDate(current.getUTCDate() - ((current.getUTCDay() + 6) % 7));
+      current.setUTCDate(
+        current.getUTCDate() - ((current.getUTCDay() + 6) % 7),
+      );
     if (period === 'month') current.setUTCDate(1);
     const byDate = new Map(rows.map((row) => [dateKey(row.bucket), row.count]));
     return Array.from({ length: count }, (_, index) => {
       const bucket = new Date(current);
-      if (period === 'day') bucket.setUTCDate(bucket.getUTCDate() - count + 1 + index);
+      if (period === 'day')
+        bucket.setUTCDate(bucket.getUTCDate() - count + 1 + index);
       else if (period === 'week')
         bucket.setUTCDate(bucket.getUTCDate() - (count - 1 - index) * 7);
       else bucket.setUTCMonth(bucket.getUTCMonth() - count + 1 + index);

@@ -62,3 +62,15 @@ Danh sách giữ dữ liệu khi tải lại. Tải ảnh hiển thị tiến đ
 ### Ca hồi quy đã chạy trên worktree
 
 - [x] **PASS** · B-022 · Jest admin-tags-media.e2e-spec.ts kiểm category ATTENDANCE_SIGNATURE.
+
+## Hồi quy liên quan [FL-06](FL-06-lesson.md)
+
+Trước sửa, biết ID tệp có thể tải trực tiếp. Với tệp gắn bài qua videoUrl, nội dung, primaryMediaId hoặc attachmentMediaIds, kiểm tra quyền xem media quản trị hoặc quyền học ít nhất một bài tham chiếu trước khi gửi tệp hay ký URL. Thử khách, bài khóa, mất membership và bìa công khai. Bìa khóa công khai đã xuất bản, bìa chương trình đã xuất bản và hình cấu hình website vẫn công khai. URL đã ký có hiệu lực đến lúc hết hạn.
+
+## Hồi quy [FL-07](FL-07-homework.md)
+
+Khi nộp lỗi sau upload, kiểm tra tham chiếu trước khi xóa bù. Worker không xóa tệp còn do đối tượng khác tham chiếu. Thử lỗi storage và retry.
+
+## Hồi quy [FL-11](FL-11-external-certs.md)
+
+Chứng chỉ bên ngoài lưu cục bộ tại `uploads/external-certificates` với `commitPending` giữ tệp khi kết quả commit DB chưa xác định, không xóa tệp sẵn có khi `EEXIST`, kiểm tra `lstat` + `realpath` chống symlink ở thư mục cha, và chỉ xóa tệp sau commit xóa khi `certificate.count === 0`. Tệp orphan còn lại khi sập tiến trình giữa ghi tệp/xóa bản ghi cần được đối soát trong phạm vi FL-18.

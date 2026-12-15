@@ -109,7 +109,9 @@ export function LessonCurriculumSidebar({
                   </span>
                 </button>
               ) : null}
-              {surveyState?.eligible ? (
+              {surveyState?.eligible ||
+              (surveyState?.historicalResponseLocked &&
+                surveyState.historicalResponse) ? (
                 <button
                   type="button"
                   onClick={() => setSurveyDialogOpen(true)}
@@ -117,7 +119,8 @@ export function LessonCurriculumSidebar({
                 >
                   <ClipboardList aria-hidden="true" className="size-3" />
                   <span>
-                    {surveyState.response
+                    {surveyState.response ||
+                    surveyState.historicalResponseLocked
                       ? t.courseSurvey.submittedBadge
                       : t.courseSurvey.takeSurveyBtn}
                   </span>
@@ -140,6 +143,7 @@ export function LessonCurriculumSidebar({
           {course.lessons.map((lesson, index) => {
             const isCurrent = lesson.id === currentLesson.id;
             const isLockedByPrevQuiz =
+              lesson.locked ||
               unmetPreCourseAssessments.length > 0 ||
               (firstBlockingChapterIndex >= 0 &&
                 index > firstBlockingChapterIndex);

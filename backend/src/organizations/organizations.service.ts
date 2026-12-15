@@ -58,7 +58,7 @@ export class OrganizationsService {
     }));
   }
   async create(user: Actor, dto: OrganizationDto) {
-    if (user.role !== 'admin')
+    if (user.isSystemAdmin !== true)
       throw new ForbiddenException(
         'Only platform administrators can create organizations',
       );
@@ -241,6 +241,10 @@ export class OrganizationsService {
     });
   }
   async updateMember(ctx: OrganizationContext, id: string, dto: MembershipDto) {
+    if (ctx.organization.id === 'default-academic')
+      throw new ForbiddenException(
+        'Academic memberships are managed through admin users',
+      );
     if (dto.departmentId !== undefined && !ctx.modules.includes('teams'))
       throw new ForbiddenException('Teams module is disabled');
     return this.db.$transaction(async (tx) => {

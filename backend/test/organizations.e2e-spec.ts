@@ -10,6 +10,10 @@ import { PrismaService } from '../src/prisma/prisma.service';
 import { jwtConstants } from '../src/auth/constants';
 import { TrainingService } from '../src/organizations/training.service';
 import { NotificationsService } from '../src/organizations/notifications.service';
+import {
+  INTERNAL_API_KEY_HEADER,
+  resolveInternalApiKey,
+} from '../src/auth/internal-api-key.guard';
 import { DAY } from '../src/organizations/training-policy';
 import { createIsolatedPostgresTestDb, IsolatedPostgresTestDb } from './postgres-test-db';
 
@@ -18,7 +22,24 @@ describe('organization learning workflows', () => {
   let orgId: string; let otherOrgId: string; let admin: string; let employee: string; let manager: string; let outsider: string;
   let courseId: string; let cycleId: string; let assignmentId: string;
   const tokens: Record<string, string> = {};
-  const call = (who: string, method: string, path: string, body?: unknown) => request(app.getHttpServer())[method](path).set('Authorization', `Bearer ${tokens[who]}`).send(body);
+  const pub = (method: string, path: string, body?: unknown) => {
+    const req = request(app.getHttpServer())[method](path);
+    const internalKey = resolveInternalApiKey();
+    if (internalKey) {
+      req.set(INTERNAL_API_KEY_HEADER, internalKey);
+    }
+    return body === undefined ? req : req.send(body);
+  };
+  const call = (who: string, method: string, path: string, body?: unknown) => {
+    const req = request(app.getHttpServer())
+      [method](path)
+      .set('Authorization', `Bearer ${tokens[who]}`);
+    const internalKey = resolveInternalApiKey();
+    if (internalKey) {
+      req.set(INTERNAL_API_KEY_HEADER, internalKey);
+    }
+    return req.send(body);
+  };
   const url = (path = '') => `/organizations/${orgId}${path}`;
   const course = (renewalMode = 'full') => ({ title: '=Safety training', description: 'Annual safety training', lessons: [{ title: 'Safety basics', content: 'Always use protective equipment.' }], quiz: { passPercent: 80, maxAttempts: 3, questions: [{ type: 'boolean', prompt: 'Use protective equipment?', options: ['True', 'False'], correctIndex: 0 }] }, certificationEnabled: true, validityMonths: 12, renewalMode });
 
@@ -75,8 +96,8 @@ describe('organization learning workflows', () => {
     const response = await call('admin', 'post', url('/courses'), course()).expect(201); courseId = response.body.id;
     const catalog = await call('employee', 'get', url('/courses')).expect(200);
     expect(catalog.body[0].quiz.questions[0]).not.toHaveProperty('correctIndex');
-    expect((await request(app.getHttpServer()).get('/courses').expect(200)).body.map(c => c.id)).not.toContain(courseId);
-    await request(app.getHttpServer()).get(`/courses/${courseId}`).expect(404);
+    expect((await pub('get', '/courses').expect(200)).body.map(c => c.id)).not.toContain(courseId);
+    await pub('get', `/courses/${courseId}`).expect(404);
     await call('employee', 'get', `/lessons?courseId=${courseId}`).expect(404);
     await call('employee', 'post', '/enrollments', { courseId }).expect(404);
     await call('admin', 'patch', `/admin/courses/${courseId}`, { title: 'Leak' }).expect(404);
@@ -200,8 +221,8 @@ describe('organization learning workflows', () => {
     await call('employee', 'get', url('/training')).expect(403);
   });
   it('keeps registration and login working with a default academic membership', async () => {
-    await request(app.getHttpServer()).post('/auth/register').send({ username: 'new-student', email: 'new@example.test', password: 'password123', role: 'admin' }).expect(201);
-    const login = await request(app.getHttpServer()).post('/auth/login').send({ username: 'new-student', password: 'password123' }).expect(201);
+    await pub('post', '/auth/register', { username: 'new-student', email: 'new@example.test', password: 'password123', role: 'admin' }).expect(201);
+    const login = await pub('post', '/auth/login', { username: 'new-student', password: 'password123' }).expect(201);
     expect(login.body.user.role).toBe('student');
     expect(await db.membership.count({ where: { userId: login.body.user.id, organizationId: 'default-academic' } })).toBe(1);
   });

@@ -1,3 +1,4 @@
+import { visibleLearningCourse } from '../enrollments/active-enrollment';
 import {
   CallHandler,
   ExecutionContext,
@@ -19,16 +20,15 @@ export class LegacyAccessInterceptor implements NestInterceptor {
     if (path.startsWith('/organizations')) return next.handle();
     const writing = !['GET', 'HEAD', 'OPTIONS'].includes(req.method);
     const user = req.user;
-    const admin = user?.role === 'admin';
+    const admin = user?.isSystemAdmin === true;
     const selfService =
       path === '/users/profile' ||
       (path === '/users/profile/password' && req.method === 'PUT');
     if (/^\/users(?:\/|$)/.test(path) && !selfService) {
-      if (!admin && (path === '/users' || req.params.id !== user?.id))
+      if (path === '/users' || req.params.id !== user?.id)
         throw new ForbiddenException('You can only access your own profile');
       if (writing) {
         const fields = ['username', 'firstName', 'lastName'];
-        if (admin) fields.push('email', 'role');
         req.body = Object.fromEntries(
           fields
             .filter((key) => req.body[key] !== undefined)
@@ -67,14 +67,27 @@ export class LegacyAccessInterceptor implements NestInterceptor {
         courseId = courseParamMatch[1];
       let course: any;
       if (courseId) {
+        const isCertificateRead =
+          req.method === 'GET' &&
+          /^\/enrollments\/[^/]+\/certificate$/.test(path);
+        const learningAccess =
+          !writing ||
+          /^\/progress\//.test(path) ||
+          path === '/enrollments/progress' ||
+          (req.method === 'DELETE' && /^\/enrollments\/[^/]+$/.test(path));
         course = await this.db.course.findFirst({
-          where: isAdminLearningRoute
-            ? { id: String(courseId), organizationId: 'default-academic' }
-            : {
-                id: String(courseId),
-                organizationId: 'default-academic',
-                isPublic: true,
-              },
+          where:
+            isAdminLearningRoute ||
+            isCertificateRead ||
+            (writing && /^\/(?:courses|lessons)(?:\/|$)/.test(path))
+              ? { id: String(courseId), organizationId: 'default-academic' }
+              : learningAccess
+                ? { id: String(courseId), ...visibleLearningCourse(user?.id) }
+                : {
+                    id: String(courseId),
+                    organizationId: 'default-academic',
+                    isPublic: true,
+                  },
         });
         if (!course) throw new NotFoundException('Course not found');
       }
@@ -95,6 +108,7 @@ export class LegacyAccessInterceptor implements NestInterceptor {
         ) {
           if (
             !path.startsWith('/admin/courses') &&
+            !path.startsWith('/admin/lessons') &&
             !admin &&
             !(
               member.role === 'instructor' &&
@@ -150,23 +164,6 @@ export class LegacyAccessInterceptor implements NestInterceptor {
             );
           }
         }
-      }
-      if (
-        writing &&
-        /^\/(?:enrollments\/progress|progress\/course\/)/.test(path) &&
-        courseId &&
-        user
-      ) {
-        const total = await this.db.lesson.count({ where: { courseId } });
-        const complete = await this.db.videoProgress.count({
-          where: {
-            userId: user.id,
-            courseId,
-            completed: true,
-            lesson: { courseId },
-          },
-        });
-        req.body.progress = total ? (complete / total) * 100 : 0;
       }
     }
     if (

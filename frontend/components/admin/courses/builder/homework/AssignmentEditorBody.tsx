@@ -214,9 +214,15 @@ export function AssignmentEditorBody(
           <HomeworkAssignmentAttachments {...editor} />
         </section>
 
-        <HomeworkAssignmentSchedule {...editor} />
+        <HomeworkAssignmentSchedule
+          {...editor}
+          structureProtected={Boolean(course.structureProtected)}
+        />
         <HomeworkAssignmentGraders {...editor} />
-        <HomeworkAssignmentActions {...editor} />
+        <HomeworkAssignmentActions
+          {...editor}
+          structureProtected={Boolean(course.structureProtected)}
+        />
       </fieldset>
     </form>
   );

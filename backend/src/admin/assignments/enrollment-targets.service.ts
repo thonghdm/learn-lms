@@ -1,10 +1,15 @@
 import {
   BadRequestException,
   Injectable,
+  Logger,
   NotFoundException,
+  Optional,
 } from '@nestjs/common';
 import { AssignmentTargetType } from '@prisma/client';
+import { ancestorIdsFor } from '../../enrollments/mandatory-course';
+import { PrismaService } from '../../prisma/prisma.service';
 import { Db } from '../../rbac/rbac.service';
+import { activeAcademicMembership } from '../../team-center/team-scope.service';
 import { academicCourse } from '../courses/course-builder.helpers';
 export interface Targets {
   targetType?: AssignmentTargetType;
@@ -27,6 +32,116 @@ const ids = (value: unknown): string[] =>
     : [];
 @Injectable()
 export class EnrollmentTargetsService {
+  private readonly logger = new Logger(EnrollmentTargetsService.name);
+
+  constructor(@Optional() private readonly prisma?: PrismaService) {}
+
+  async reconcileAutoEnrollForUser(userId: string): Promise<number> {
+    if (!this.prisma) return 0;
+    const user = await this.prisma.user.findUnique({
+      where: { id: userId },
+      select: {
+        id: true,
+        active: true,
+        orgUnitId: true,
+        userRoles: { select: { roleId: true } },
+        memberships: { where: activeAcademicMembership, select: { id: true } },
+      },
+    });
+    if (!user || !user.active || !user.memberships.length) return 0;
+    const units = user.orgUnitId
+      ? await this.prisma.orgUnit.findMany({
+          select: { id: true, parentId: true },
+        })
+      : [];
+    const ancestors = ancestorIdsFor(
+      user.orgUnitId,
+      new Map(units.map((unit) => [unit.id, unit])),
+    );
+    const rules = await this.prisma.courseAssignmentRule.findMany({
+      where: {
+        policy: 'AUTO_ENROLL',
+        OR: [
+          { userIds: { array_contains: [userId] } },
+          ...user.userRoles.map(({ roleId }) => ({
+            roleIds: { array_contains: [roleId] },
+          })),
+          ...ancestors.map((id) => ({
+            orgUnitIds: { array_contains: [id] },
+          })),
+        ],
+      },
+      select: {
+        id: true,
+        courseId: true,
+        programId: true,
+        dueAt: true,
+        course: { select: { id: true, organizationId: true, status: true } },
+        program: {
+          select: {
+            id: true,
+            status: true,
+            courses: {
+              select: {
+                courseId: true,
+                course: { select: { organizationId: true, status: true } },
+              },
+            },
+          },
+        },
+      },
+    });
+    if (!rules.length) return 0;
+    return this.prisma.$transaction(async (tx) => {
+      let total = 0;
+      for (const rule of rules) {
+        const eligibleCourseIds =
+          rule.courseId && rule.course
+            ? rule.course.organizationId === 'default-academic' &&
+              rule.course.status === 'PUBLISHED'
+              ? [rule.course.id]
+              : []
+            : rule.programId &&
+                rule.program &&
+                rule.program.status === 'PUBLISHED'
+              ? rule.program.courses
+                  .filter(
+                    ({ course }) =>
+                      course.organizationId === 'default-academic' &&
+                      course.status === 'PUBLISHED',
+                  )
+                  .map(({ courseId }) => courseId)
+              : [];
+        if (eligibleCourseIds.length) {
+          total += await this.enroll(tx, [{ id: userId }], eligibleCourseIds, {
+            dueAt: rule.dueAt,
+            assignmentRuleId: rule.id,
+          });
+        }
+      }
+      return total;
+    });
+  }
+
+  async reconcileAutoEnrollForUsers(
+    userIds: Iterable<string>,
+  ): Promise<{ reconciled: number; failedUserIds: string[] }> {
+    const uniqueIds = [...new Set(userIds)];
+    let reconciled = 0;
+    const failedUserIds: string[] = [];
+    for (const userId of uniqueIds) {
+      try {
+        reconciled += await this.reconcileAutoEnrollForUser(userId);
+      } catch (error) {
+        failedUserIds.push(userId);
+        this.logger.error(
+          `Failed to reconcile AUTO_ENROLL assignments for user ${userId}`,
+          error,
+        );
+      }
+    }
+    return { reconciled, failedUserIds };
+  }
   async resolveContent(
     db: Db,
     selection: AssignmentSelection,
@@ -68,14 +183,15 @@ export class EnrollmentTargetsService {
       )
     )
       throw new NotFoundException('Program not found');
-    const programsById = new Map(programs.map((program) => [program.id, program]));
+    const programsById = new Map(
+      programs.map((program) => [program.id, program]),
+    );
     return selection.programIds.map((programId) => ({
       courseId: null,
       programId,
       courseIds:
-        programsById
-          .get(programId)
-          ?.courses.map(({ courseId }) => courseId) ?? [],
+        programsById.get(programId)?.courses.map(({ courseId }) => courseId) ??
+        [],
     }));
   }
   async courses(db: Db, courseId?: string | null, programId?: string | null) {
@@ -105,7 +221,9 @@ export class EnrollmentTargetsService {
       roleIds = ids(target.roleIds),
       userIds = ids(target.userIds);
     if (
-      (target.targetType === 'GROUP' && !orgUnitIds.length && !roleIds.length) ||
+      (target.targetType === 'GROUP' &&
+        !orgUnitIds.length &&
+        !roleIds.length) ||
       (target.targetType === 'INDIVIDUAL' && !userIds.length)
     )
       throw new BadRequestException('Assignment target is required');
@@ -160,7 +278,9 @@ export class EnrollmentTargetsService {
     rules: readonly (Targets & { id: string })[],
   ) {
     if (!rules.length) return new Map();
-    const orgUnitIds = [...new Set(rules.flatMap((rule) => ids(rule.orgUnitIds)))];
+    const orgUnitIds = [
+      ...new Set(rules.flatMap((rule) => ids(rule.orgUnitIds))),
+    ];
     const roleIds = [...new Set(rules.flatMap((rule) => ids(rule.roleIds)))];
     const userIds = [...new Set(rules.flatMap((rule) => ids(rule.userIds)))];
     const [allUnits, roles, users] = await Promise.all([
@@ -262,7 +382,7 @@ export class EnrollmentTargetsService {
     db: Db,
     users: { id: string }[],
     courses: string[],
-    options?: { dueAt?: Date | null; assignmentRuleId?: string | null; preserveEnrollmentStatus?: boolean },
+    options?: { dueAt?: Date | null; assignmentRuleId?: string | null },
   ) {
     if (!users.length || !courses.length) return 0;
     const userIds = users.map((u) => u.id);
@@ -321,7 +441,7 @@ export class EnrollmentTargetsService {
           await db.enrollment.update({
             where: { id: existing.id },
             data: {
-              status: options?.preserveEnrollmentStatus ? undefined : 'ACTIVE',
+              status: 'ACTIVE',
               dueAt: resolvedDueAt,
               assignmentRuleId: resolvedRuleId,
             },

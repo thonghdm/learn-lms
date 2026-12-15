@@ -1,5 +1,5 @@
 "use client";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   AlertCircle,
   CheckCircle2,
@@ -22,6 +22,11 @@ import {
 } from "@/components/ui/dialog";
 import { MediaPickerModal } from "@/components/admin/media/MediaPickerModal";
 import { enterpriseError } from "@/lib/admin-enterprise";
+import {
+  classifyApiError,
+  getLocalizedApiError,
+  isCanceledError,
+} from "@/lib/api-error";
 import { downloadBlob, extractFilename } from "@/lib/blob-utils";
 import { ProgressLoading } from "@/components/ui/loading";
 import api from "@/lib/api";
@@ -66,16 +71,36 @@ export function BatchChaptersModal({
   const [openingLibrary, setOpeningLibrary] = useState(false);
   const downloadLock = useRef(false);
   const libraryLock = useRef(false);
+  const openRef = useRef(open);
+  const abortRef = useRef<AbortController | null>(null);
+  const [uncertainOutcome, setUncertainOutcome] = useState(false);
   const [libraryFolders, setLibraryFolders] =
     useState<CourseMediaFolders | null>(null);
   const [libraryOpen, setLibraryOpen] = useState(false);
 
   const busy = analyzing || committing;
+  const anyLock = () =>
+    lock.current || libraryLock.current || downloadLock.current;
+
+  useEffect(() => {
+    openRef.current = open;
+    if (!open) {
+      abortRef.current?.abort();
+      abortRef.current = null;
+    }
+  }, [open]);
+
+  useEffect(() => {
+    return () => {
+      abortRef.current?.abort();
+    };
+  }, []);
 
   const resetState = () => {
     setFile(null);
     setPreview(null);
     setDragging(false);
+    setUncertainOutcome(false);
     if (fileInputRef.current) fileInputRef.current.value = "";
   };
 
@@ -83,7 +108,10 @@ export function BatchChaptersModal({
     if (lock.current) return;
     lock.current = true;
     setProgress(null);
+    setUncertainOutcome(false);
     setAnalyzing(true);
+    const controller = new AbortController();
+    abortRef.current = controller;
     try {
       const form = new FormData();
       form.append("file", targetFile);
@@ -91,18 +119,24 @@ export function BatchChaptersModal({
         `/admin/courses/${courseId}/chapters/import/preview`,
         form,
         {
+          signal: controller.signal,
           headers: { "Content-Type": "multipart/form-data" },
           onUploadProgress: ({ loaded, total }) => {
-            if (total && total > 0) setProgress(Math.round(loaded * 100 / total));
+            if (total && total > 0)
+              setProgress(Math.round((loaded * 100) / total));
           },
         },
       );
+      if (!openRef.current) return;
       setFile(targetFile);
       setPreview(data);
       setLibraryFolders(data.folders);
     } catch (error) {
-      toast.error(enterpriseError(error, t));
+      if (!isCanceledError(error)) {
+        toast.error(enterpriseError(error, t));
+      }
     } finally {
+      if (abortRef.current === controller) abortRef.current = null;
       lock.current = false;
       setAnalyzing(false);
     }
@@ -154,6 +188,7 @@ export function BatchChaptersModal({
       const { data } = await api.post<CourseMediaFolders>(
         `/admin/courses/${courseId}/chapters/import/folders`,
       );
+      if (!openRef.current) return;
       setLibraryFolders(data);
       setLibraryOpen(true);
     } catch (error) {
@@ -165,7 +200,7 @@ export function BatchChaptersModal({
   };
 
   const handleCommit = async () => {
-    if (!file || !preview?.canCommit) return;
+    if (!file || !preview?.canCommit || uncertainOutcome) return;
     if (lock.current) return;
     lock.current = true;
     setProgress(null);
@@ -179,7 +214,8 @@ export function BatchChaptersModal({
         {
           headers: { "Content-Type": "multipart/form-data" },
           onUploadProgress: ({ loaded, total }) => {
-            if (total && total > 0) setProgress(Math.round(loaded * 100 / total));
+            if (total && total > 0)
+              setProgress(Math.round((loaded * 100) / total));
           },
         },
       );
@@ -188,7 +224,12 @@ export function BatchChaptersModal({
       onOpenChange(false);
       onCreated();
     } catch (error) {
-      toast.error(enterpriseError(error, t));
+      toast.error(
+        getLocalizedApiError(error, t, { isCriticalNonIdempotent: true }),
+      );
+      if (classifyApiError(error).isUncertainOutcome) {
+        setUncertainOutcome(true);
+      }
     } finally {
       lock.current = false;
       setCommitting(false);
@@ -200,14 +241,18 @@ export function BatchChaptersModal({
       <Dialog
         open={open}
         onOpenChange={(next) => {
-          if (lock.current) return;
+          if (anyLock()) return;
           if (!next) resetState();
           onOpenChange(next);
         }}
       >
         <DialogContent
-          onEscapeKeyDown={(event) => { if (lock.current) event.preventDefault(); }}
-          onPointerDownOutside={(event) => { if (lock.current) event.preventDefault(); }}
+          onEscapeKeyDown={(event) => {
+            if (anyLock()) event.preventDefault();
+          }}
+          onPointerDownOutside={(event) => {
+            if (anyLock()) event.preventDefault();
+          }}
           closeLabel={t.common.admin.close}
           className={cn(
             "max-h-[90dvh] overflow-y-auto rounded-xl p-6",
@@ -226,7 +271,11 @@ export function BatchChaptersModal({
             <ProgressLoading
               value={progress}
               indeterminate={progress === 100}
-              label={progress === 100 ? t.common.loading.processing : t.common.loading.uploading}
+              label={
+                progress === 100
+                  ? t.common.loading.processing
+                  : t.common.loading.uploading
+              }
             />
           )}
 
@@ -517,6 +566,27 @@ export function BatchChaptersModal({
             )}
           </div>
 
+          {uncertainOutcome ? (
+            <div
+              role="alert"
+              className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-destructive/40 bg-destructive/10 px-3 py-2 text-xs text-destructive"
+            >
+              <span>{b.importCommitUncertain}</span>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                onClick={() => {
+                  resetState();
+                  onOpenChange(false);
+                  onCreated();
+                }}
+              >
+                {b.importRefreshCourse}
+              </Button>
+            </div>
+          ) : null}
+
           <DialogFooter className="pt-2">
             <Button
               type="button"
@@ -535,7 +605,7 @@ export function BatchChaptersModal({
                 type="button"
                 loading={committing}
                 loadingText={m.creating}
-                disabled={analyzing || !preview.canCommit}
+                disabled={analyzing || !preview.canCommit || uncertainOutcome}
                 onClick={() => void handleCommit()}
                 className="h-10 rounded-xl px-5 font-medium"
               >

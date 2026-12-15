@@ -71,6 +71,7 @@ export function settingsFor(
     price: course?.price ?? 0,
     instructorId: course?.authorId ?? "",
     status: course?.status ?? "DRAFT",
+    isPublic: course?.isPublic ?? false,
     enrollmentMode: course?.enrollmentMode ?? "PUBLIC",
     primaryLanguage: course?.primaryLanguage ?? "vi",
     trainingHours: course?.trainingHours ?? null,

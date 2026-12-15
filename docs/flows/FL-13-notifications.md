@@ -2,7 +2,7 @@
 
 [Quay về tổng quan](../PROJECT_OVERVIEW.md#6-sơ-đồ-điều-hướng-toàn-app-và-các-flow)
 
-**Màn hình** [S-19](../PROJECT_OVERVIEW.md#s-19), [S-35](../PROJECT_OVERVIEW.md#s-35), [S-38](../PROJECT_OVERVIEW.md#s-38), [S-40](../PROJECT_OVERVIEW.md#s-40). **Phát hiện** —.
+**Màn hình** [S-19](../PROJECT_OVERVIEW.md#s-19), [S-35](../PROJECT_OVERVIEW.md#s-35), [S-38](../PROJECT_OVERVIEW.md#s-38), [S-40](../PROJECT_OVERVIEW.md#s-40). **Báo cáo kiểm toán** [FL-13-AUDIT-AND-IMPLEMENTATION-PLAN.md](../FL-13-AUDIT-AND-IMPLEMENTATION-PLAN.md).
 
 ## Điều kiện và kết quả
 
@@ -86,3 +86,13 @@ Trước đây khi chạm dấu ba chấm của tin chưa đọc, nút vẫn cù
 
 - [ ] Trên mobile sáng và tối, chạm nút ba chấm, kiểm tra nền nút và vùng chạm tối thiểu 44px. Đóng menu mà không chọn, xác nhận màu trở về ban đầu và tin vẫn chưa đọc.
 - [ ] Mở lại và chọn Đánh dấu đã đọc. Xác nhận chỉ một yêu cầu được gửi, dấu ba chấm biến mất và tin vẫn nằm trong danh sách Tất cả.
+
+## Hồi quy [FL-07](FL-07-homework.md)
+
+Khi nộp bài, chỉ gửi thông báo cho người được gán chấm đang hoạt động, có membership và đúng phạm vi học viên. Cấp lượt không tạo loại thông báo mới.
+
+## Bổ sung kiểm toán FL-13 (2026-12-15)
+
+- **Phạm vi & quyền thông báo (`D13-01`, `D13-02`)**: Chỉ `Role.isSystemAdmin` được chọn `ALL` hoặc `targetRoleIds` (bao gồm audience hỗn hợp). Actor theo đơn vị cần quyền `announcement` tương ứng (tách quyền soạn `create` cho `DRAFT` khỏi quyền phát/đặt lịch `update`) và `managedOrgUnitIds` khác rỗng, bị chặn `403` với target ngoài cây hoặc nhân sự đã chuyển đơn vị lịch sử. `syncScheduled()` tái kiểm tra quyền của actor đã đặt lịch (không phụ thuộc phiên đăng nhập còn sống), chuyển `UNPUBLISHED` + ghi `AuditLog` (`ANNOUNCEMENT.SCHEDULE_REJECTED`) khi hết hạn, rỗng người nhận hoặc mất quyền để không làm nghẽn batch `100` bản ghi.
+- **SSE & thu hồi phiên (`NotificationRealtimeService`, BFF)**: Kết nối `GET /learner/notifications/stream` tái kiểm tra `AuthSession` (`revokedAt: null`, `expiresAt > now`) và `activeAcademicUser` (`User.active` + `Membership` học thuật active) ngay khi subscribe và mỗi `25_000 ms` (fail-closed khi lỗi DB), nhận tín hiệu hủy tức thì từ `AuthService.logout`, đổi mật khẩu, vô hiệu hóa tài khoản và `LeaveDateService`, phát `event: auth-error` rồi đóng stream; SSE chỉ phát tín hiệu vô hiệu hóa tối giản `{ kind, createdAt }` (không chứa nội dung riêng tư). `NotificationRealtimeProvider` chống ghi đè bằng sequence/abort, làm mới `refreshUnreadCount` khi nhận sự kiện/reconnect và đối soát định kỳ `60_000 ms` khi tab hiển thị (làm mới cả số chưa đọc lẫn danh sách thông báo đang hiển thị qua `lastEventAt`). **Trạng thái đa instance**: Single-instance SSE **READY**; Multi-instance SSE **NOT READY** (backlog F13-06 riêng: `LISTEN/NOTIFY`, vô hiệu hóa chéo instance, reconnect/đối soát listener, kiểm thử hai instance; không Redis, không migration mới; chưa có replay bền vững). Chặn môi trường: thiếu `eslint-plugin-import` (khôi phục dependency theo lockfile khi registry sẵn sàng, không sửa luật lint). Xem `docs/FL-13-AUDIT-AND-IMPLEMENTATION-PLAN.md` mục 5-6.
+- **Hàng đợi SMTP & gửi lại (`D13-03`, `D13-04`)**: Khi `EMAIL_ENABLED=false`, bản ghi `pending` được giữ nguyên không claim và `retry` trả `409`; khi bật lại chỉ gửi bản ghi `pending` còn hợp lệ và hủy bản ghi hết hạn/unpublish. Lease quá hạn (kể cả `attempts < 5`), timeout sau `sendMail` hoặc lỗi DB sau khi SMTP đã chấp nhận chuyển sang `emailStatus = 'failed'` với mã `DELIVERY_UNCERTAIN` trong `lastError` và không tự động gửi lại. `GET /admin/email-logs*` lọc theo phạm vi đơn vị quản lý (chỉ `Role.isSystemAdmin` xem toàn cục); `POST /admin/email-logs/:id/retry` chỉ dành cho `Role.isSystemAdmin`, chỉ nhận `failed` còn đủ điều kiện, yêu cầu `acknowledgeDuplicateRisk: true` với bản ghi `DELIVERY_UNCERTAIN` và ghi `AuditLog` (`EMAIL_LOG.RETRY`). Cấu hình `EMAIL_ENABLED` phải đồng bộ trên mọi worker; PostgreSQL + SMTP không đảm bảo exactly-once.

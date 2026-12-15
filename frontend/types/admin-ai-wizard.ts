@@ -132,6 +132,7 @@ export interface AiWizardFinalizeRequest {
   primaryLanguage?: AiWizardLanguage;
   enrollmentMode?: EnrollmentMode;
   status?: AiWizardCourseStatus;
+  isPublic?: boolean;
   tagIds?: string[];
   chapters: {
     title: string;
@@ -153,6 +154,7 @@ export interface AiWizardFinalizeResponse {
   id: string;
   title: string;
   status: AiWizardCourseStatus;
+  isPublic?: boolean;
   chapterCount: number;
   questionCount: number;
 }

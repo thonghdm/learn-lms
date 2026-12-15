@@ -35,7 +35,9 @@ export function openBlobInNewTab(blob: Blob, revokeAfterMs = 60000): void {
   const url = URL.createObjectURL(blob);
   try {
     window.open(url, "_blank", "noopener,noreferrer");
-  } finally {
-    window.setTimeout(() => URL.revokeObjectURL(url), revokeAfterMs);
+  } catch (error) {
+    URL.revokeObjectURL(url);
+    throw error;
   }
+  window.setTimeout(() => URL.revokeObjectURL(url), revokeAfterMs);
 }

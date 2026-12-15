@@ -74,8 +74,8 @@ export function AssessmentsCenterToolbar({
           size="sm"
           surface="muted"
           options={[
-            { value: "assessments", label: a.tabLabel, count: aCounts.ALL, icon: <ClipboardCheck /> },
-            { value: "homework", label: hw.tabLabel, count: hwCounts.ALL, icon: <FilePenLine /> },
+            { value: "assessments", label: a.tabLabel, count: aCounts?.ALL, icon: <ClipboardCheck /> },
+            { value: "homework", label: hw.tabLabel, count: hwCounts?.ALL, icon: <FilePenLine /> },
           ]}
           value={activeTab}
           onValueChange={switchMainTab}

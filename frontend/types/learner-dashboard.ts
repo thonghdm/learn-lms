@@ -78,6 +78,7 @@ export interface LearnerDashboard {
     nextLessonId: string | null;
     lessonCount: number;
     completedLessonCount: number;
+    hasCertificate: boolean;
   }>;
   skillDistribution: Array<{
     tagId: string;
@@ -109,6 +110,7 @@ export interface LearnerDashboard {
     placement: string | null;
     status: AssessmentStatus;
     overdue?: boolean;
+    canTake?: boolean;
     questionCount?: number;
     totalPoints?: number;
     timeLimitMinutes?: number | null;
@@ -177,6 +179,7 @@ export interface LearnerCertificatesResponse {
     external: number;
     pending: number;
   };
+  certificationsEnabled?: boolean;
 }
 
 export interface LearnerAssessmentRow {
@@ -193,6 +196,9 @@ export interface LearnerAssessmentRow {
   canTake: boolean;
   allowRetake: boolean;
   attemptCount: number;
+  remainingAttempts: number | null;
+  maxAttempts: number | null;
+  additionalAttemptsGranted: number;
   questionCount: number;
   totalPoints?: number;
   timeLimitMinutes: number | null;
@@ -417,6 +423,7 @@ export interface LearnerProgramDetail {
     enrollmentMode?: CourseEnrollmentMode;
     order: number;
     isRequired: boolean;
+    pendingApproval?: boolean;
     enrolled: boolean;
     locked: boolean;
     lockedByCourseTitle: string | null;
@@ -430,6 +437,8 @@ export interface LearnerProgramDetail {
 }
 
 export interface LearnerMyCourseItem {
+  mandatory: boolean;
+  hasCertificate: boolean;
   kind: "course";
   courseId: string;
   code: string | null;
@@ -444,6 +453,7 @@ export interface LearnerMyCourseItem {
 }
 
 export interface LearnerMyProgramItem {
+  waiting: "APPROVAL" | "ASSIGNMENT" | null;
   kind: "program";
   programId: string;
   code: string | null;

@@ -1,15 +1,19 @@
 import {
   ConflictException,
+  ForbiddenException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
-import { RbacService } from '../../rbac/rbac.service';
+import { hasPermission, RbacService } from '../../rbac/rbac.service';
 import { AiJsonService } from '../../ai/ai-json.service';
 import { aiArray, aiField, aiObject } from '../../ai/ai-json.helpers';
 import { pagination, validateTags } from '../courses/course-builder.helpers';
-import { checkPassScore } from './assessment.helpers';
+import {
+  assertAssessmentsUnprotected,
+  validateAssessmentConfig,
+} from './assessment.helpers';
 import {
   CreateQuestionDto,
   GenerateQuestionsDto,
@@ -18,6 +22,7 @@ import {
 } from './question.dto';
 import {
   hasFilter,
+  normalizePrompt,
   questionData,
   questionInclude,
   questionView,
@@ -31,6 +36,9 @@ export class QuestionsService {
     private readonly rbac: RbacService,
     private readonly ai: AiJsonService,
   ) {}
+  aiStatus() {
+    return this.ai.status();
+  }
   async list(query: QuestionsQueryDto) {
     const { page, pageSize, type, language, tagId } = query,
       search = query.search?.trim();
@@ -76,6 +84,26 @@ export class QuestionsService {
       if (!question) throw new NotFoundException('Question not found');
       const next = { ...questionView(question), ...dto };
       validateQuestion(next);
+      const materialChanged =
+        (dto.type !== undefined && dto.type !== question.type) ||
+        (dto.prompt !== undefined && dto.prompt.trim() !== question.prompt) ||
+        (dto.options !== undefined &&
+          JSON.stringify(dto.options.map((o) => o.trim())) !==
+            JSON.stringify(question.optionsJson)) ||
+        (dto.correctIndices !== undefined &&
+          JSON.stringify(dto.correctIndices) !==
+            JSON.stringify(question.correctIndicesJson));
+      if (materialChanged) {
+        const links = await db.assessmentQuestion.findMany({
+          where: { questionId: id },
+          select: { assessmentId: true },
+        });
+        await assertAssessmentsUnprotected(
+          db,
+          links.map((link) => link.assessmentId),
+          'Cannot modify a question used in an assessment with attempts or active sessions',
+        );
+      }
       await validateTags(db, dto.tagIds);
       if (dto.tagIds)
         await db.questionTag.deleteMany({ where: { questionId: id } });
@@ -85,9 +113,12 @@ export class QuestionsService {
           data: {
             type: dto.type,
             prompt: dto.prompt?.trim(),
-            optionsJson: dto.options,
+            optionsJson: dto.options?.map((o) => o.trim()),
             correctIndicesJson: dto.correctIndices,
-            explanation: dto.explanation,
+            explanation:
+              dto.explanation === undefined
+                ? undefined
+                : dto.explanation?.trim() || null,
             language: dto.language,
             questionTags: dto.tagIds
               ? { create: dto.tagIds.map((tagId) => ({ tagId })) }
@@ -107,19 +138,36 @@ export class QuestionsService {
       if (links.length && !force)
         throw new ConflictException('Question is linked to an assessment');
       if (links.length) {
+        await assertAssessmentsUnprotected(
+          db,
+          links.map((link) => link.assessmentId),
+          'Cannot delete a question used in an assessment with attempts or active sessions',
+        );
         const totals = await db.assessmentQuestion.groupBy({
           by: ['assessmentId'],
           where: {
             assessmentId: { in: links.map((link) => link.assessmentId) },
             questionId: { not: id },
           },
+          _count: { _all: true },
           _sum: { points: true },
         });
-        const points = new Map(
-          totals.map((total) => [total.assessmentId, total._sum.points ?? 0]),
+        const remaining = new Map(
+          totals.map((total) => [
+            total.assessmentId,
+            {
+              count: total._count._all,
+              points: total._sum.points ?? 0,
+            },
+          ]),
         );
-        for (const { assessment } of links)
-          checkPassScore(assessment, points.get(assessment.id) ?? 0);
+        for (const { assessment } of links) {
+          const stats = remaining.get(assessment.id) ?? {
+            count: 0,
+            points: 0,
+          };
+          validateAssessmentConfig(assessment, stats.count, stats.points);
+        }
       }
       await db.question.delete({ where: { id } });
       return { deleted: true };
@@ -128,6 +176,7 @@ export class QuestionsService {
   async generate(actorId: string, dto: GenerateQuestionsDto) {
     this.ai.requireConfiguration();
     await validateTags(this.db, dto.tagIds);
+    const seenPrompts = new Set<string>();
     const { result, usage } = await this.ai.generate(
       actorId,
       'QUESTION_GEN',
@@ -145,6 +194,10 @@ export class QuestionsService {
             });
             if (dto.type && dto.type !== q.type) throw new Error();
             validateQuestion(q);
+            const normalized = normalizePrompt(q.prompt);
+            if (seenPrompts.has(normalized))
+              throw new Error('Duplicate generated question');
+            seenPrompts.add(normalized);
             return q;
           },
           dto.count,
@@ -152,6 +205,9 @@ export class QuestionsService {
         ),
     );
     const questions = await this.rbac.mutate(async (db) => {
+      const actor = await this.rbac.user(actorId, db);
+      if (!hasPermission(actor, 'quiz', 'create'))
+        throw new ForbiddenException('Permission denied');
       await validateTags(db, dto.tagIds);
       const saved = [];
       for (const q of result)

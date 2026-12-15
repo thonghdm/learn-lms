@@ -1,5 +1,7 @@
 "use client";
 import { useRef, useState } from "react";
+import { isAxiosError } from "axios";
+import { useSession } from "next-auth/react";
 import { Plus, Search, Upload } from "lucide-react";
 import { toast } from "sonner";
 import { AdminPageHeader } from "@/components/admin/admin-ui";
@@ -44,18 +46,28 @@ function reorderTreeNode(
 }
 
 export default function OrgUnitsPage() {
+  const { data: session } = useSession();
+  const accountId = session?.user?.id ?? "anon";
+  return <OrgUnitsWorkspace key={accountId} />;
+}
+
+function OrgUnitsWorkspace() {
   const { locale, t } = useLocale();
   const c = t.common.admin,
     d = t.orgUnits;
   const [search, setSearch] = useState("");
   const debounced = useDebouncedValue(search);
-  const resource = useAdminResource<OrgUnitsResponse>(
-    `/admin/org-units?search=${encodeURIComponent(debounced)}&pageSize=100`,
-    { keepPreviousData: true },
-  );
   const all = useAdminResource<OrgUnitsResponse>(
     "/admin/org-units?pageSize=100",
+    { keepPreviousData: true },
   );
+  const filtered = useAdminResource<OrgUnitsResponse>(
+    debounced
+      ? `/admin/org-units?search=${encodeURIComponent(debounced)}&pageSize=100`
+      : null,
+    { keepPreviousData: true },
+  );
+  const resource = debounced ? filtered : all;
   const [editing, setEditing] = useState<OrgUnit | "new" | null>(null);
   const [deleting, setDeleting] = useState<OrgUnit | null>(null);
   const [importing, setImporting] = useState(false);
@@ -164,6 +176,7 @@ export default function OrgUnitsPage() {
           onEdit={setEditing}
           onDelete={setDeleting}
           onReorder={(unit, delta) => void reorder(unit, delta)}
+          onRefresh={reload}
         />
       </EnterpriseState>
       {total ? (
@@ -217,7 +230,14 @@ export default function OrgUnitsPage() {
             toast.success(c.deleted);
             reload();
           } catch (error) {
-            toast.error(enterpriseError(error, t));
+            const code = isAxiosError(error)
+              ? error.response?.data?.code
+              : undefined;
+            toast.error(
+              code === "ORG_UNIT_IN_USE"
+                ? d.unitInUse
+                : enterpriseError(error, t),
+            );
             throw error;
           }
         }}

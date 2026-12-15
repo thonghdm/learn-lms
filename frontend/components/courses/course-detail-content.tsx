@@ -20,7 +20,6 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Skeleton } from "@/components/ui/skeleton";
 import { StickyBottomBar } from "@/components/ui/sticky-bottom-bar";
 import { EmptyState } from "@/components/ui/empty-state";
 import { SafeRichText } from "@/components/ui/safe-rich-text";
@@ -32,6 +31,8 @@ import {
   fetchLearnerCourseReview,
   fetchLearnerCourseSurvey,
 } from "@/lib/api";
+import { getLocalizedApiError } from "@/lib/api-error";
+import { buildAuthHref } from "@/lib/callback-url";
 import { useLocale } from "@/lib/i18n/use-locale";
 import { CourseCover } from "@/components/courses/course-cover";
 import { CourseEnrollmentActions } from "@/components/courses/CourseEnrollmentActions";
@@ -74,6 +75,28 @@ interface Course {
 const MINUTES_PER_LESSON = 15;
 
 export default function CourseDetailContent({ course }: { course: Course }) {
+  const auth = useSession();
+  return (
+    <CourseDetailSession
+      key={JSON.stringify([
+        course.id,
+        auth.data?.user?.id,
+        auth.data?.accessTokenExpires,
+      ])}
+      course={course}
+      auth={auth}
+    />
+  );
+}
+
+function CourseDetailSession({
+  course,
+  auth,
+}: {
+  course: Course;
+  auth: ReturnType<typeof useSession>;
+}) {
+  const { data: session, status } = auth;
   const { t } = useLocale();
   const c = t.learningCenter.catalog;
   const cd = t.courseDetail;
@@ -88,22 +111,36 @@ export default function CourseDetailContent({ course }: { course: Course }) {
   } | null>(null);
   const [enrollmentRevision, setEnrollmentRevision] = useState(0);
   const enrollmentLock = useRef(false);
-  const [lessonsData, setLessonsData] = useState<Lesson[]>(course.lessons);
+  const active = useRef(false);
+  useEffect(() => {
+    active.current = true;
+    return () => {
+      active.current = false;
+    };
+  }, []);
+  const [lessonsOverride, setLessonsOverride] = useState<{
+    courseId: string;
+    lessons: Lesson[];
+  } | null>(null);
   const [reviewState, setReviewState] =
     useState<LearnerCourseReviewState | null>(null);
   const [reviewDialogOpen, setReviewDialogOpen] = useState(false);
   const [surveyState, setSurveyState] =
     useState<LearnerCourseSurveyState | null>(null);
   const [surveyDialogOpen, setSurveyDialogOpen] = useState(false);
-  const { data: session, status } = useSession();
   const router = useRouter();
+
+  const accessToken = session?.accessToken;
+  const lessonsData =
+    accessToken && lessonsOverride?.courseId === course.id
+      ? lessonsOverride.lessons
+      : course.lessons;
 
   const lessons = useMemo(
     () => [...lessonsData].sort((a, b) => a.order - b.order),
     [lessonsData],
   );
 
-  const accessToken = session?.user.accessToken;
   const checkKey = accessToken
     ? `${course.id}:${accessToken}:${enrollmentRevision}`
     : null;
@@ -111,9 +148,15 @@ export default function CourseDetailContent({ course }: { course: Course }) {
     checkKey && enrollmentCheck?.key === checkKey ? enrollmentCheck : null;
   const checkingEnrollment =
     status === "loading" || Boolean(checkKey && !currentCheck);
+  const effectiveIsEnrolled = Boolean(accessToken && isEnrolled);
+  const effectiveRequestStatus = accessToken ? requestStatus : null;
+  const effectiveReviewState = accessToken ? reviewState : null;
+  const effectiveSurveyState = accessToken ? surveyState : null;
 
   useEffect(() => {
-    if (!accessToken || !checkKey) return;
+    if (!accessToken || !checkKey) {
+      return;
+    }
     const controller = new AbortController();
     const { signal } = controller;
     checkEnrollmentStatus(course.id, accessToken, signal)
@@ -126,7 +169,10 @@ export default function CourseDetailContent({ course }: { course: Course }) {
           void fetchCourseById(course.id, accessToken, signal)
             .then((fresh) => {
               if (!signal.aborted && Array.isArray(fresh?.lessons)) {
-                setLessonsData(fresh.lessons);
+                setLessonsOverride({
+                  courseId: course.id,
+                  lessons: fresh.lessons,
+                });
               }
             })
             .catch(() => {});
@@ -140,6 +186,9 @@ export default function CourseDetailContent({ course }: { course: Course }) {
               if (!signal.aborted) setSurveyState(surveyData);
             })
             .catch(() => {});
+        } else {
+          setReviewState(null);
+          setSurveyState(null);
         }
       })
       .catch((error) => {
@@ -149,43 +198,42 @@ export default function CourseDetailContent({ course }: { course: Course }) {
   }, [accessToken, checkKey, course.id]);
 
   const handleEnroll = async () => {
-    if (!session) {
-      router.push(`/auth/signin?callbackUrl=/courses/${course.id}`);
+    if (!session || !accessToken) {
+      router.push(
+        buildAuthHref(
+          "/auth/signin",
+          `/courses/${encodeURIComponent(course.id)}`,
+        ),
+      );
       return;
     }
 
-    if (enrollmentLock.current) return;
+    if (!currentCheck || currentCheck.error || enrollmentLock.current) return;
     enrollmentLock.current = true;
     try {
       setIsEnrolling(true);
-      const result = await enrollInCourse(course.id, session.user.accessToken);
+      const result = await enrollInCourse(course.id, accessToken);
+      if (!active.current) return;
       if (result?.pendingApproval) {
         toast.success(c.requestSent);
         setRequestStatus("PENDING");
       } else {
         toast.success(cd.enrollSuccess);
-        setIsEnrolled(true);
-        const fresh = await fetchCourseById(
-          course.id,
-          session.user.accessToken,
-        ).catch(() => null);
-        if (Array.isArray(fresh?.lessons)) {
-          setLessonsData(fresh.lessons);
-        }
+        setEnrollmentRevision((value) => value + 1);
       }
     } catch (error) {
-      console.error("Error enrolling in course:", error);
+      if (!active.current) return;
+      setEnrollmentRevision((value) => value + 1);
       const statusCode =
         error && typeof error === "object" && "response" in error
           ? (error as { response?: { status: number } }).response?.status
           : undefined;
-      if (statusCode === 409) {
-        toast.info(cd.alreadyEnrolled);
-        setIsEnrolled(true);
-      } else if (statusCode === 403) {
+      if (statusCode === 403) {
         toast.error(c.assignedOnlyNotice);
       } else {
-        toast.error(cd.enrollError);
+        toast.error(
+          getLocalizedApiError(error, t, { fallback: cd.enrollError }),
+        );
       }
     } finally {
       enrollmentLock.current = false;
@@ -194,7 +242,8 @@ export default function CourseDetailContent({ course }: { course: Course }) {
   };
 
   const firstLesson = lessons[0];
-  const continueLesson = lessons.find((lesson) => !lesson.locked) ?? firstLesson;
+  const continueLesson =
+    lessons.find((lesson) => !lesson.locked) ?? firstLesson;
   const configuredMinutes = lessons.reduce(
     (sum, lesson) => sum + (lesson.minReadMinutes ?? 0),
     0,
@@ -205,7 +254,8 @@ export default function CourseDetailContent({ course }: { course: Course }) {
       : lessons.length * MINUTES_PER_LESSON;
 
   const showSecondaryActions =
-    isEnrolled && Boolean(reviewState?.eligible || surveyState?.eligible);
+    effectiveIsEnrolled &&
+    Boolean(effectiveReviewState?.eligible || effectiveSurveyState?.eligible);
 
   return (
     <div className="container-page pt-3 pb-28 sm:pt-6 md:pt-10 lg:pb-10">
@@ -229,9 +279,13 @@ export default function CourseDetailContent({ course }: { course: Course }) {
                 title={course.title}
                 className="aspect-[16/7] w-full rounded-none border-0"
               />
-              {isEnrolled ? (
+              {effectiveIsEnrolled ? (
                 <div className="absolute top-3.5 left-3.5">
-                  <Badge variant="success" dot className="bg-card px-3 py-1 text-xs font-semibold">
+                  <Badge
+                    variant="success"
+                    dot
+                    className="bg-card px-3 py-1 text-xs font-semibold"
+                  >
                     {cd.enrolledBadge}
                   </Badge>
                 </div>
@@ -245,14 +299,22 @@ export default function CourseDetailContent({ course }: { course: Course }) {
 
               <div className="grid grid-cols-2 gap-2 text-xs sm:flex sm:flex-wrap sm:items-center">
                 <span className="inline-flex items-center gap-1.5 rounded-lg border bg-muted/40 px-2.5 py-1.5 font-medium text-foreground">
-                  <User aria-hidden="true" className="size-3.5 shrink-0 text-muted-foreground" />
+                  <User
+                    aria-hidden="true"
+                    className="size-3.5 shrink-0 text-muted-foreground"
+                  />
                   <span className="min-w-0 [overflow-wrap:anywhere]">
-                    <span className="text-muted-foreground">{cd.byInstructor}: </span>
+                    <span className="text-muted-foreground">
+                      {cd.byInstructor}:{" "}
+                    </span>
                     {course.author.username}
                   </span>
                 </span>
                 <span className="inline-flex items-center gap-1.5 rounded-lg border bg-muted/40 px-2.5 py-1.5 font-medium text-foreground">
-                  <Users aria-hidden="true" className="size-3.5 text-muted-foreground" />
+                  <Users
+                    aria-hidden="true"
+                    className="size-3.5 text-muted-foreground"
+                  />
                   <span>{cd.learnersCount(course._count.enrollments)}</span>
                 </span>
                 <span className="inline-flex items-center gap-1.5 rounded-lg border bg-muted/40 px-2.5 py-1.5 font-medium text-foreground">
@@ -263,7 +325,10 @@ export default function CourseDetailContent({ course }: { course: Course }) {
                   <span>{cd.lessonsCount(lessons.length)}</span>
                 </span>
                 <span className="inline-flex items-center gap-1.5 rounded-lg border bg-muted/40 px-2.5 py-1.5 font-medium text-foreground">
-                  <Clock aria-hidden="true" className="size-3.5 text-muted-foreground" />
+                  <Clock
+                    aria-hidden="true"
+                    className="size-3.5 text-muted-foreground"
+                  />
                   <span>{cd.estimatedMinutes(totalMinutes)}</span>
                 </span>
               </div>
@@ -320,7 +385,7 @@ export default function CourseDetailContent({ course }: { course: Course }) {
                   <ol className="divide-y">
                     {lessons.map((lesson, index) => {
                       const chapterLocked =
-                        isEnrolled && lesson.locked === true;
+                        effectiveIsEnrolled && lesson.locked === true;
                       const body = (
                         <>
                           <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-muted text-xs font-semibold tabular-nums text-muted-foreground">
@@ -359,20 +424,15 @@ export default function CourseDetailContent({ course }: { course: Course }) {
                                 )}
                               </span>
                               {chapterLocked ? (
-                                <span>
-                                  · {cd.chapterLockedNotice}
-                                </span>
+                                <span>· {cd.chapterLockedNotice}</span>
                               ) : null}
                             </span>
                           </span>
-                          {isEnrolled ? (
+                          {effectiveIsEnrolled ? (
                             chapterLocked ? (
                               <>
                                 <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-muted text-muted-foreground">
-                                  <Lock
-                                    aria-hidden="true"
-                                    className="size-4"
-                                  />
+                                  <Lock aria-hidden="true" className="size-4" />
                                 </span>
                                 <span className="sr-only">
                                   {cd.chapterLockedBadge}
@@ -399,7 +459,7 @@ export default function CourseDetailContent({ course }: { course: Course }) {
                       );
                       return (
                         <li key={lesson.id}>
-                          {isEnrolled ? (
+                          {effectiveIsEnrolled ? (
                             <Link
                               href={`/courses/${course.id}/lessons/${lesson.id}`}
                               className="interactive-row group flex items-center gap-3.5 px-5 py-3.5 focus-visible:-outline-offset-2"
@@ -436,7 +496,7 @@ export default function CourseDetailContent({ course }: { course: Course }) {
         >
           <div className="interactive-card overflow-hidden rounded-xl border bg-card">
             <div className="border-b bg-card px-5 py-4 sm:px-6 sm:py-5">
-              {isEnrolled ? (
+              {effectiveIsEnrolled ? (
                 <Badge variant="success" dot className="mb-2.5">
                   {cd.enrolledBadge}
                 </Badge>
@@ -446,14 +506,14 @@ export default function CourseDetailContent({ course }: { course: Course }) {
                 className="text-lg font-semibold tracking-tight text-foreground"
               >
                 <span className="lg:hidden">
-                  {isEnrolled ? cd.enrolledTitle : cd.summaryCardTitle}
+                  {effectiveIsEnrolled ? cd.enrolledTitle : cd.summaryCardTitle}
                 </span>
                 <span className="hidden lg:inline">
-                  {isEnrolled ? cd.enrolledTitle : cd.joinTitle}
+                  {effectiveIsEnrolled ? cd.enrolledTitle : cd.joinTitle}
                 </span>
               </h2>
               <p className="mt-1 hidden text-xs leading-relaxed text-muted-foreground lg:block">
-                {isEnrolled ? cd.enrolledSubtitle : cd.joinSubtitle}
+                {effectiveIsEnrolled ? cd.enrolledSubtitle : cd.joinSubtitle}
               </p>
             </div>
 
@@ -493,16 +553,16 @@ export default function CourseDetailContent({ course }: { course: Course }) {
                     onRetry={() => {
                       setEnrollmentRevision((value) => value + 1);
                     }}
-                    isEnrolled={isEnrolled}
+                    isEnrolled={effectiveIsEnrolled}
                     continueLessonId={continueLesson?.id}
                     enrollmentMode={course.enrollmentMode}
-                    requestStatus={requestStatus}
+                    requestStatus={effectiveRequestStatus}
                     isAuthenticated={Boolean(session)}
                     isEnrolling={isEnrolling}
                     onEnroll={handleEnroll}
                   />
                 </div>
-                {reviewState?.eligible ? (
+                {effectiveReviewState?.eligible ? (
                   <Button
                     type="button"
                     size="lg"
@@ -514,22 +574,31 @@ export default function CourseDetailContent({ course }: { course: Course }) {
                       <Star
                         aria-hidden="true"
                         className="size-4 text-warning"
-                        fill={reviewState.review ? "currentColor" : "none"}
+                        fill={
+                          effectiveReviewState.review ? "currentColor" : "none"
+                        }
                       />
                       <span>
-                        {reviewState.review
+                        {effectiveReviewState.review
                           ? t.courseReview.editReviewBtn
                           : t.courseReview.rateCourseBtn}
                       </span>
                     </span>
-                    {reviewState.review ? (
-                      <Badge variant="secondary" className="text-[11px] font-semibold">
-                        {t.courseReview.ratedBadge(reviewState.review.rating)}
+                    {effectiveReviewState.review ? (
+                      <Badge
+                        variant="secondary"
+                        className="text-[11px] font-semibold"
+                      >
+                        {t.courseReview.ratedBadge(
+                          effectiveReviewState.review.rating,
+                        )}
                       </Badge>
                     ) : null}
                   </Button>
                 ) : null}
-                {surveyState?.eligible ? (
+                {effectiveSurveyState?.eligible ||
+                (effectiveSurveyState?.historicalResponseLocked &&
+                  effectiveSurveyState.historicalResponse) ? (
                   <Button
                     type="button"
                     size="lg"
@@ -538,19 +607,33 @@ export default function CourseDetailContent({ course }: { course: Course }) {
                     onClick={() => setSurveyDialogOpen(true)}
                   >
                     <span className="inline-flex items-center gap-2">
-                      <ClipboardList aria-hidden="true" className="size-4 text-muted-foreground" />
+                      <ClipboardList
+                        aria-hidden="true"
+                        className="size-4 text-muted-foreground"
+                      />
                       <span>
-                        {surveyState.response
-                          ? t.courseSurvey.editSurveyBtn
-                          : t.courseSurvey.takeSurveyBtn}
+                        {effectiveSurveyState.historicalResponseLocked
+                          ? t.courseSurvey.viewHistoricalBtn
+                          : effectiveSurveyState.response
+                            ? t.courseSurvey.editSurveyBtn
+                            : t.courseSurvey.takeSurveyBtn}
                       </span>
                     </span>
                     <Badge
-                      variant={surveyState.response ? "success" : "secondary"}
-                      dot={Boolean(surveyState.response)}
+                      variant={
+                        effectiveSurveyState.response ||
+                        effectiveSurveyState.historicalResponseLocked
+                          ? "success"
+                          : "secondary"
+                      }
+                      dot={Boolean(
+                        effectiveSurveyState.response ||
+                        effectiveSurveyState.historicalResponseLocked,
+                      )}
                       className="text-[11px] font-semibold"
                     >
-                      {surveyState.response
+                      {effectiveSurveyState.response ||
+                      effectiveSurveyState.historicalResponseLocked
                         ? t.courseSurvey.submittedBadge
                         : t.courseSurvey.pendingBadge}
                     </Badge>
@@ -571,29 +654,33 @@ export default function CourseDetailContent({ course }: { course: Course }) {
           onRetry={() => {
             setEnrollmentRevision((value) => value + 1);
           }}
-          isEnrolled={isEnrolled}
+          isEnrolled={effectiveIsEnrolled}
           continueLessonId={continueLesson?.id}
           enrollmentMode={course.enrollmentMode}
-          requestStatus={requestStatus}
+          requestStatus={effectiveRequestStatus}
           isAuthenticated={Boolean(session)}
           isEnrolling={isEnrolling}
           onEnroll={handleEnroll}
         />
       </StickyBottomBar>
 
-      {isEnrolled && session ? (
+      {effectiveIsEnrolled && accessToken ? (
         <>
-          <CourseHomeworkPanel
-            courseId={course.id}
-            token={session.user.accessToken}
-          />
+          <CourseHomeworkPanel courseId={course.id} token={accessToken} />
           <CourseReviewDialog
             open={reviewDialogOpen}
             onOpenChange={setReviewDialogOpen}
             courseId={course.id}
             courseTitle={course.title}
-            token={session.user.accessToken}
-            reviewState={reviewState}
+            token={accessToken}
+            reviewState={effectiveReviewState}
+            onRefreshState={async () => {
+              const latest = await fetchLearnerCourseReview(
+                course.id,
+                accessToken,
+              ).catch(() => null);
+              if (latest && active.current) setReviewState(latest);
+            }}
             onSubmitted={(saved) =>
               setReviewState((prev) =>
                 prev
@@ -612,8 +699,15 @@ export default function CourseDetailContent({ course }: { course: Course }) {
             onOpenChange={setSurveyDialogOpen}
             courseId={course.id}
             courseTitle={course.title}
-            token={session.user.accessToken}
-            surveyState={surveyState}
+            token={accessToken}
+            surveyState={effectiveSurveyState}
+            onRefreshState={async () => {
+              const latest = await fetchLearnerCourseSurvey(
+                course.id,
+                accessToken,
+              ).catch(() => null);
+              if (latest && active.current) setSurveyState(latest);
+            }}
             onSubmitted={(saved) =>
               setSurveyState((prev) =>
                 prev ? { ...prev, response: saved } : prev,

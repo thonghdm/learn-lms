@@ -2,8 +2,16 @@ const assert = require('node:assert/strict');
 const { randomUUID } = require('node:crypto');
 const { JwtService } = require('@nestjs/jwt');
 const { signSessionToken } = require('./test-auth-token.cjs');
+const {
+  INTERNAL_API_KEY_HEADER,
+  resolveInternalApiKey,
+} = require('../dist/auth/internal-api-key.guard');
 async function verifyPhase3(app, db, secret) {
   const base = await app.getUrl();
+  const internalKey = resolveInternalApiKey();
+  const internalHeaders = internalKey
+    ? { [INTERNAL_API_KEY_HEADER]: internalKey }
+    : {};
   const admin = await db.user.create({
     data: {
       username: 'p3admin',
@@ -22,6 +30,7 @@ async function verifyPhase3(app, db, secret) {
     const res = await fetch(base + path, {
       method,
       headers: {
+        ...internalHeaders,
         ...(bearer ? { Authorization: `Bearer ${bearer}` } : {}),
         ...(body === undefined ? {} : { 'Content-Type': 'application/json' }),
       },
@@ -58,6 +67,12 @@ async function verifyPhase3(app, db, secret) {
     await api('GET', path, undefined, 403, viewerToken);
   const tag = await db.tag.create({ data: { nameI18n: { en: 'Builder' } } });
   const tag2 = await db.tag.create({ data: { nameI18n: { en: 'Second' } } });
+  const courseCertificate = await db.certificateTemplate.create({
+    data: { nameI18n: { en: 'Course certificate' } },
+  });
+  const courseSurvey = await db.surveyTemplate.create({
+    data: { nameI18n: { en: 'Course survey' }, status: 'ACTIVE' },
+  });
   const courseBody = {
     title: 'Builder',
     description: 'Details',
@@ -66,8 +81,8 @@ async function verifyPhase3(app, db, secret) {
     enrollmentMode: 'APPROVAL_REQUIRED',
     primaryLanguage: 'en',
     certificationEnabled: true,
-    certificateTemplateId: 'cert',
-    surveyTemplateId: 'survey',
+    certificateTemplateId: courseCertificate.id,
+    surveyTemplateId: courseSurvey.id,
     tagIds: [tag.id],
     imageUrl: '/images/test.png',
   };
@@ -1012,6 +1027,7 @@ async function verifyPhase3(app, db, secret) {
         {
           method: 'POST',
           headers: {
+            ...internalHeaders,
             Authorization: `Bearer ${token}`,
             'Content-Type': 'application/json',
           },

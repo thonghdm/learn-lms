@@ -192,8 +192,9 @@ export function DataTable({
           {rows.map((r, i) => (
             <TableRow
               key={
-                String(r.id ?? r.enrollmentId ?? r.unitId ?? i) +
-                String(r.chapterId ?? "")
+                String(r.id ?? r.enrollmentId ?? r.unitId ?? `row-${i}`) +
+                String(r.chapterId ?? "") +
+                `-${i}`
               }
             >
               {columns.map((c) => {

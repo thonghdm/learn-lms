@@ -23,10 +23,32 @@ const errorDetails = new Map<
 ]);
 
 export function enterpriseError(error: unknown, t: Messages): string {
-  const response = isAxiosError<{ message?: unknown }>(error)
+  const response = isAxiosError<{
+    message?: unknown;
+    code?: unknown;
+    emptyChapters?: unknown;
+  }>(error)
     ? error.response
     : undefined;
   const status = response?.status;
+  const code =
+    typeof response?.data?.code === "string" ? response.data.code : undefined;
+  if (code === "COURSE_STRUCTURE_PROTECTED")
+    return t.courseBuilder.structureProtectedError;
+  if (code === "COURSE_PUBLISH_NO_CHAPTERS")
+    return t.courseBuilder.publishNoChaptersError;
+  if (code === "COURSE_PUBLISH_EMPTY_CHAPTERS") {
+    const chapters = Array.isArray(response?.data?.emptyChapters)
+      ? response.data.emptyChapters.filter(
+          (item): item is string => typeof item === "string",
+        )
+      : [];
+    return t.courseBuilder.publishEmptyChaptersError(chapters);
+  }
+  if (code === "COURSE_DUPLICATE_MEDIA_RESTRICTED")
+    return t.courses.toasts.duplicateMediaRestricted;
+  if (code === "COURSE_PUBLIC_REQUIRES_PUBLISHED")
+    return t.courseBuilder.publicRequiresPublishedError;
   if (status === 400 || status === 409) {
     const message = response?.data?.message;
     if (message === "Session has linked coursework")

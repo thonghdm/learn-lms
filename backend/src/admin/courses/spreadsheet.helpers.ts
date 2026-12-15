@@ -338,7 +338,13 @@ export function parseSpreadsheetBuffer(
     return parseXlsx(buffer);
   }
   if (lower.endsWith('.csv') || lower.endsWith('.txt')) {
-    return parseCsv(buffer.toString('utf8'));
+    try {
+      const text = new TextDecoder('utf-8', { fatal: true }).decode(buffer);
+      return parseCsv(text);
+    } catch (error) {
+      if (error instanceof BadRequestException) throw error;
+      throw new BadRequestException('Invalid UTF-8 encoding in CSV file');
+    }
   }
   throw new BadRequestException('Only CSV and XLSX files are supported');
 }

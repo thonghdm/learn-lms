@@ -18,9 +18,10 @@ import { RequestsQueryDto, ReviewRequestDto } from './assignment.dto';
 export class EnrollmentRequestsController {
   constructor(private readonly service: EnrollmentRequestsService) {}
   @Get() @RequirePermission('course_assignment', 'view') list(
+    @Req() req,
     @Query() query: RequestsQueryDto,
   ) {
-    return this.service.list(query);
+    return this.service.list(req.user.id, query);
   }
   @Post(':id/approve')
   @RequirePermission('course_assignment', 'update')

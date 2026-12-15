@@ -85,3 +85,26 @@ Trang /dashboard/certificates dùng bộ chọn nguồn gạch chân, cho phép 
 ## Giao diện Phase 3
 
 Thanh thao tác chứng chỉ dùng token theo giao diện. Rê chuột vào nút tải PNG và nút in của tổ chức. Cả hai đổi nền tại chỗ rồi trở về màu ban đầu khi rời chuột, kể cả khi giảm chuyển động. Bảng màu bản vẽ chứng chỉ khóa học được giữ nguyên. Khi tải chứng chỉ tổ chức ở chiều rộng 320px, khung chờ trước đây có thể rộng 440px. Kiểm tra khung chờ vừa màn hình, tải PNG khóa học và in chứng chỉ tổ chức ở cả hai chế độ sáng tối.
+
+## Hồi quy liên quan [FL-06](FL-06-lesson.md)
+
+Khi nhiều điều kiện cuối được ghi đồng thời, đối soát phải khóa hàng ghi danh trước khi đọc lại. Kiểm tra không cấp trùng, không cấp cho khóa chưa xuất bản, không tự thu hồi và không điều hướng từ trình phát khi chưa APPROVED.
+
+## Đối chiếu FL-06 ngày 15/12/2026
+
+Đối soát khóa không bài có tiến độ 100% không cấp mới và giữ lịch sử chứng chỉ. Kiểm tra một chứng chỉ khi bài cuối và lượt thi đạt cùng commit. Xem [QA bài học](FL-06-lesson.md).
+
+## Hồi quy [FL-07](FL-07-homework.md)
+
+Chấm đạt đồng thời với bài học cuối phải tạo tối đa một chứng chỉ. Tắt chứng chỉ vẫn hoàn thành khóa. Mở lại giữ chứng chỉ đã cấp.
+
+## Kiểm toán và khắc phục FL-10 ngày 15/12/2026
+
+Xem chi tiết phát hiện, bảng chuyển trạng thái và 8 bảng chuẩn hóa tại [Báo cáo kiểm toán FL-10](../FL-10-AUDIT-AND-IMPLEMENTATION-PLAN.md).
+
+- **Truy cập chứng chỉ học viên (`FL10-01`, `FL10-02`, `FL10-05`, `D10-03`)**: `GET /enrollments/:courseId/certificate` chỉ trả chứng chỉ `source = 'COURSE'` ở trạng thái `APPROVED`, gắn `Cache-Control: private, no-store`, trả kèm `instructorName` và bảo toàn quyền xem chứng chỉ `APPROVED` lịch sử ngay cả khi khóa đã `ARCHIVED` hoặc khi `certificationEnabled`/module `certifications` bị tắt (không cấp mới hay duyệt `PENDING` mới). `GET /learner/certificates/:id/file` phân quyền theo chủ sở hữu, `Role.isSystemAdmin` hoặc cây `OrgUnit` quản lý (`D10-01`).
+- **Khóa giao dịch, phạm vi quản trị, tái kiểm tra hoàn thành và chống tự duyệt (`FL10-03`, `FL10-04`, `D10-01`, `D10-02`, `D10-04`)**: `CertificatesAdminService` áp dụng phạm vi từ chối mặc định (chỉ `Role.isSystemAdmin` xem toàn cục `default-academic`; người khác cần quyền `certificate` + cây `OrgUnit` quản lý khác rỗng). `review` giữ thứ tự khóa `TenantConfig -> Enrollment -> Certificate` (`FOR UPDATE`), tái kiểm tra phạm vi/quyền sống, chặn tự duyệt (`userId === actorId` -> `403`) cho mọi vai trò kể cả System Admin, tái kiểm tra `CourseCompletionService.evaluateCourseCompletion` + trạng thái `PUBLISHED` + `certificationEnabled` + module `certifications` trước khi duyệt `COURSE` (`409` nếu chưa đủ), bảo toàn `issuedAt` gốc cho `EXTERNAL`, và luôn ghi `AuditLog`.
+- **Mẫu chứng chỉ và giao diện (`FL10-06`, `FL10-07`, `FL10-08`, `FL10-09`)**: `preview` ưu tiên `Course.certificateTemplateId` trước mẫu mặc định `ACTIVE`; `/dashboard/certificates` (desktop & mobile) ẩn nút mở chứng chỉ khóa khi chưa `APPROVED` và hiện badge trạng thái; `certificate.tsx` tách tải theo `sessionUserId:courseId` không tải lại khi refresh token, chờ `document.fonts.ready`, khóa xuất PNG theo `exportKey`, chuẩn hóa tên tệp và màu fallback in; khung chờ chứng chỉ tổ chức vừa viewport `320px`.
+- **Thiết kế tương lai (`D10-05` — Design-Only)**: Đã lập tài liệu thiết kế [Snapshot Chứng chỉ Bất biến](../superpowers/specs/2026-12-15-certificate-snapshot-design.md) (chỉ thiết kế, không thêm migration hay cài đặt snapshot trong FL-10; riêng việc giữ nguyên `issuedAt` gốc cho chứng chỉ `EXTERNAL` khi duyệt đã được áp dụng trong FL-10).
+- **Kiểm chứng trên worktree**: `certificates-fl10.verify.cjs` (PostgreSQL thật trên `fl08pg:55438` gồm đồng thời `reopenSubmission` vs `review`, `D10-01`–`D10-04`) PASS; `course-gates-completion.verify.cjs` (9/9) PASS; backend `nest build` + `tsc --noEmit` PASS; frontend `eslint`, `tsc --noEmit`, `next build` và Playwright `tests/fl10-certificates.spec.ts` (4/4 ca trên Chromium, API mock, xuất PNG `html2canvas` thật, viewport 320px) PASS.
+- **Liên kết FL-11**: Xóa chứng chỉ ngoài (`removeExternal`) dùng chung thứ tự khóa `TenantConfig -> Certificate FOR UPDATE` với `CertificatesAdminService.review` để tránh xung đột duyệt-vs-xóa; `review` đồng thời kiểm tra `D11-01` (chặn duyệt `EXTERNAL` có `issuedAt` tương lai `409`) và `D11-02` (chặn duyệt `EXTERNAL` khi tắt module `certifications` `409`). Xem [FL-11](FL-11-external-certs.md).

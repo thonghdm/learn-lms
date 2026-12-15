@@ -78,6 +78,7 @@ export function ProgramsTab() {
   );
   const { run } = useBuilderMutation();
   const { isBusy, runKeyed } = useKeyedBusy();
+  const { runKeyed: runRow } = useKeyedBusy();
   const query = new URLSearchParams({
     search,
     page: String(list.page),
@@ -108,7 +109,7 @@ export function ProgramsTab() {
       day: "numeric",
     }).format(new Date(value));
 
-  const togglePin = (program: LearningProgram) => runKeyed(`${program.id}:pin`, async () => {
+  const togglePin = (program: LearningProgram) => runRow(program.id, () => runKeyed(`${program.id}:pin`, async () => {
     try {
       await api.patch(`/admin/programs/${program.id}/pin`, { pinned: !program.pinned });
       toast.success(t.common.admin.saved);
@@ -116,9 +117,9 @@ export function ProgramsTab() {
     } catch (error) {
       toast.error(enterpriseError(error, t));
     }
-  });
+  }));
 
-  const duplicateProgram = (program: LearningProgram) => runKeyed(`${program.id}:duplicate`, async () => {
+  const duplicateProgram = (program: LearningProgram) => runRow(program.id, () => runKeyed(`${program.id}:duplicate`, async () => {
     try {
       const { data } = await api.post<LearningProgram>(`/admin/programs/${program.id}/duplicate`);
       toast.success(t.common.admin.saved);
@@ -127,7 +128,7 @@ export function ProgramsTab() {
     } catch (error) {
       toast.error(enterpriseError(error, t));
     }
-  });
+  }));
 
   return (
     <div className="space-y-4">
@@ -379,7 +380,7 @@ export function ProgramsTab() {
                                   aria-label={p.duplicateAction(program.title)}
                                   title={p.duplicateAction(program.title)}
                                   loading={isBusy(`${program.id}:duplicate`)}
-                    disabled={isBusy(`${program.id}:pin`)}
+                                  disabled={isBusy(`${program.id}:pin`)}
                                   onClick={() =>
                                     void duplicateProgram(program)
                                   }
@@ -391,6 +392,7 @@ export function ProgramsTab() {
                                   variant="outline"
                                   size="icon-sm"
                                   className="size-8 rounded-full text-muted-foreground hover:text-primary"
+                                  disabled={isBusy(`${program.id}:pin`) || isBusy(`${program.id}:duplicate`)}
                                   aria-label={p.editAction(program.title)}
                                   title={p.editAction(program.title)}
                                   onClick={() => setEditing(program)}
@@ -402,6 +404,7 @@ export function ProgramsTab() {
                                   variant="outline"
                                   size="icon-sm"
                                   className="size-8 rounded-full text-destructive hover:bg-destructive-soft"
+                                  disabled={isBusy(`${program.id}:pin`) || isBusy(`${program.id}:duplicate`)}
                                   aria-label={p.deleteAction(program.title)}
                                   title={p.deleteAction(program.title)}
                                   onClick={() => setDeleting(program)}

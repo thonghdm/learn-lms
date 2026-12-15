@@ -59,7 +59,8 @@ type Filter = "ALL" | "UNREAD";
 
 export function NotificationsCenterView() {
   const router = useRouter();
-  const { status: sessionStatus } = useSession();
+  const { data: session, status: sessionStatus } = useSession();
+  const userId = session?.user?.id ?? null;
   const { lastEventAt, setUnreadCount } = useNotificationRealtime();
   const { t, intlTag } = useLocale();
   const d = t.learningCenter;
@@ -75,6 +76,14 @@ export function NotificationsCenterView() {
   const [selected, setSelected] = useState<LearnerNotificationItem | null>(
     null,
   );
+  const [prevUserId, setPrevUserId] = useState(userId);
+  if (prevUserId !== userId) {
+    setPrevUserId(userId);
+    setSelected(null);
+    setFilter("ALL");
+    setQuery("");
+    setPage(1);
+  }
 
   useEffect(() => {
     if (sessionStatus === "unauthenticated") router.replace("/auth/signin");
@@ -86,8 +95,11 @@ export function NotificationsCenterView() {
         { status: filter, q: debouncedQuery || undefined, page, pageSize },
         signal,
       ),
-    [filter, debouncedQuery, page, pageSize, lastEventAt],
-    { enabled: sessionStatus === "authenticated", keepPreviousData: true },
+    [userId, filter, debouncedQuery, page, pageSize, lastEventAt],
+    {
+      enabled: sessionStatus === "authenticated" && Boolean(userId),
+      keepPreviousData: true,
+    },
   );
 
   const items = data?.items ?? [];

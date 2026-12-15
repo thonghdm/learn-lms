@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Globe, Users } from "lucide-react";
@@ -35,6 +35,7 @@ export default function NewCoursePage() {
   const [value, setValue] = useState(() => settingsFor());
   const { busy, run } = useBuilderMutation();
   const [navigating, setNavigating] = useState(false);
+  const stableAutoCodeRef = useRef<string | null>(null);
   const saving = busy || navigating;
   useDirtyForm(Boolean(value.title || value.description));
   return (
@@ -132,6 +133,7 @@ export default function NewCoursePage() {
           className={`${panelClass} space-y-5`}
           onSubmit={async (e) => {
             e.preventDefault();
+            if (saving || navigating) return;
             const instructorId = value.instructorId || user?.id || "";
             if (
               !value.title.trim() ||
@@ -145,7 +147,10 @@ export default function NewCoursePage() {
               toast.error(t.courses.modal.validation.imageUrlInvalid);
               return;
             }
-            const autoCode = value.code.trim() || generateCourseCode();
+            if (!value.code.trim() && !stableAutoCodeRef.current) {
+              stableAutoCodeRef.current = generateCourseCode();
+            }
+            const autoCode = value.code.trim() || stableAutoCodeRef.current!;
             await run(async () => {
               const response = await api.post<CourseBuilderItem>(
                 "/admin/courses",
@@ -171,7 +176,12 @@ export default function NewCoursePage() {
               >
                 {t.common.admin.back}
               </Button>
-              <ButtonLoading type="submit" disabled={saving} loading={saving} loadingText={t.common.admin.saving}>
+              <ButtonLoading
+                type="submit"
+                disabled={saving}
+                loading={saving}
+                loadingText={t.common.admin.saving}
+              >
                 {b.create}
               </ButtonLoading>
             </div>

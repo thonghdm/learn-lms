@@ -1,29 +1,37 @@
-import type { MultiLangValue } from '@/components/admin/shared/MultiLangInput';
+import type { MultiLangValue } from "@/components/admin/shared/MultiLangInput";
 
-export type RbacAction = 'view' | 'create' | 'update' | 'review' | 'publish' | 'delete';
+export type RbacAction =
+  | "view"
+  | "create"
+  | "update"
+  | "review"
+  | "publish"
+  | "delete";
 export type RbacModule =
-  | 'employee'
-  | 'org_unit'
-  | 'role'
-  | 'course'
-  | 'course_assignment'
-  | 'course_homework'
-  | 'quiz'
-  | 'quiz_assignment'
-  | 'tag'
-  | 'media'
-  | 'site_settings'
-  | 'notification_settings'
-  | 'audit_log'
-  | 'email_log'
-  | 'certificate'
-  | 'announcement'
-  | 'dashboard'
-  | 'personality_question'
-  | 'personality_assessment'
-  | 'personality_report'
-  | 'personality_settings';
-export type PermissionMatrix = Partial<Record<RbacModule, Partial<Record<RbacAction, boolean>>>>;
+  | "employee"
+  | "org_unit"
+  | "role"
+  | "course"
+  | "course_assignment"
+  | "course_homework"
+  | "quiz"
+  | "quiz_assignment"
+  | "tag"
+  | "media"
+  | "site_settings"
+  | "notification_settings"
+  | "audit_log"
+  | "email_log"
+  | "certificate"
+  | "announcement"
+  | "dashboard"
+  | "personality_question"
+  | "personality_assessment"
+  | "personality_report"
+  | "personality_settings";
+export type PermissionMatrix = Partial<
+  Record<RbacModule, Partial<Record<RbacAction, boolean>>>
+>;
 export type ModuleMatrix = Record<RbacModule, RbacAction[]>;
 export interface Pagination {
   page: number;
@@ -49,7 +57,7 @@ export interface OrgUnit {
   id: string;
   code: string;
   nameI18n: MultiLangValue;
-  type: 'DEPARTMENT' | 'BRANCH';
+  type: "DEPARTMENT" | "BRANCH";
   parentId: string | null;
   address: string | null;
   phone: string | null;
@@ -77,7 +85,20 @@ export interface OrgUnitTransfer {
   toOrgUnitId: string;
   startDate: string;
   endDate: string | null;
-  status: 'SCHEDULED' | 'ACTIVE' | 'COMPLETED' | 'CANCELLED';
+  status: "SCHEDULED" | "ACTIVE" | "COMPLETED" | "CANCELLED";
+  note?: string | null;
+  fromOrgUnit?: {
+    id: string;
+    code: string;
+    nameI18n: MultiLangValue;
+    active?: boolean;
+  } | null;
+  toOrgUnit?: {
+    id: string;
+    code: string;
+    nameI18n: MultiLangValue;
+    active?: boolean;
+  } | null;
 }
 export interface OrgUnitMember {
   id: string;
@@ -90,6 +111,7 @@ export interface OrgUnitMember {
   active: boolean;
   activeTransfer: OrgUnitTransfer | null;
   scheduledTransfer?: OrgUnitTransfer | null;
+  scheduledTransfers?: OrgUnitTransfer[];
 }
 export interface OrgUnitMembersResponse {
   orgUnitId: string;
@@ -110,7 +132,7 @@ export interface EnterpriseUser {
   hireDate: string | null;
   birthDate: string | null;
   leaveDate: string | null;
-  contentLanguage: 'ALL' | 'vi' | 'zh-TW' | 'en';
+  contentLanguage: "ALL" | "vi" | "zh-TW" | "en";
   mbtiType: string | null;
   canAccessConsole: boolean;
   active: boolean;
@@ -139,7 +161,7 @@ export interface UsersResponse {
   };
 }
 export interface UserPayload {
-  role?: 'student' | 'instructor' | 'admin';
+  role?: "student" | "instructor" | "admin";
   username?: string;
   email?: string;
   password?: string;
@@ -151,7 +173,7 @@ export interface UserPayload {
   hireDate?: string | null;
   birthDate?: string | null;
   leaveDate?: string | null;
-  contentLanguage?: EnterpriseUser['contentLanguage'];
+  contentLanguage?: EnterpriseUser["contentLanguage"];
   mbtiType?: string | null;
   canAccessConsole?: boolean;
   active?: boolean;
@@ -166,28 +188,28 @@ export interface ImportResult {
   failed: number;
 }
 export const RBAC_ACTIONS: RbacAction[] = [
-  'view',
-  'create',
-  'update',
-  'review',
-  'publish',
-  'delete',
+  "view",
+  "create",
+  "update",
+  "review",
+  "publish",
+  "delete",
 ];
 export const MBTI_TYPES = [
-  'INTJ',
-  'INTP',
-  'ENTJ',
-  'ENTP',
-  'INFJ',
-  'INFP',
-  'ENFJ',
-  'ENFP',
-  'ISTJ',
-  'ISFJ',
-  'ESTJ',
-  'ESFJ',
-  'ISTP',
-  'ISFP',
-  'ESTP',
-  'ESFP',
+  "INTJ",
+  "INTP",
+  "ENTJ",
+  "ENTP",
+  "INFJ",
+  "INFP",
+  "ENFJ",
+  "ENFP",
+  "ISTJ",
+  "ISFJ",
+  "ESTJ",
+  "ESFJ",
+  "ISTP",
+  "ISFP",
+  "ESTP",
+  "ESFP",
 ];

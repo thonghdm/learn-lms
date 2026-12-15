@@ -56,7 +56,7 @@ PASS fixture production. Nest từ chối khởi động với JWT_SECRET trốn
 
 Submit trước đây chấm cả khi chưa có phiên. Start tạo hoặc trả lại cùng phiên cho cùng học viên/đề, chặn lộ câu trước start, lưu hạn theo giờ server và chặn nộp quá hạn. Phiên hết hạn tính vào quota với đề giới hạn lượt. Gửi lại sessionId đã chấm trả attempt cũ. Nháp timed chỉ dùng lại cho cùng phiên. `backend/src/learner/learner-work.service.ts:530`, `backend/src/learner/learner-work.service.ts:737`, `backend/test/admin-courses.e2e-spec.ts:243`, `backend/test/migration.e2e-spec.ts:64`.
 
-Ca trước sửa trả 201 thay cho 403 khi nộp thiếu phiên. PASS API thiếu/sai/hết hạn session, start đồng thời, cấp thêm lượt, chống chấm lặp. Migration PASS trên schema sạch và fixture có attempt sẵn. PASS Playwright mock start, reload, resume cùng mã phiên và hết hạn.
+Ca trước sửa trả 201 thay cho 403 khi nộp thiếu phiên. PASS API thiếu/sai/hết hạn session, start đồng thời, cấp thêm lượt, chống chấm lặp. Migration PASS trên schema sạch và fixture có attempt sẵn. PASS Playwright mock start, reload, resume cùng mã phiên và hết hạn. Đợt tiếp tục FL-08 bổ sung kiểm chứng `resultScope` theo cây `OrgUnit`, thu hồi quyền khi chờ khóa giao dịch, `AFTER_PERFECT` điểm thô, 4 chế độ `AnswerRevealRule`, hết hạn đề untimed không tự nộp và đồng thời duyệt bài tập + thi đạt cuối khóa ([FL-08](FL-08-AUDIT-AND-IMPLEMENTATION-PLAN.md)).
 
 ### B-005
 
@@ -74,13 +74,13 @@ Ca API kiểm ARCHIVED, isPublic=false và không còn trong GET /courses.
 
 Settings trước đây không gửi form. PUT /users/profile lấy ID từ JWT, cập nhật firstName/lastName. Email hiển thị chỉ đọc. NextAuth lấy tên từ backend khi làm mới phiên. `backend/src/users/users.controller.ts:17`, `frontend/app/profile/page.tsx:132`, `backend/test/admin-courses.e2e-spec.ts:113`.
 
-API kiểm ghi/truy xuất tên, bỏ qua email/role/id gửi kèm và trả 401 khi thiếu JWT. PASS Playwright với API/session mock, lưu và tải lại trang hiện tên mới.
+API kiểm ghi/truy xuất tên, bỏ qua email/role/id gửi kèm và trả 401 khi thiếu JWT. PASS Playwright với API/session mock, lưu và tải lại trang hiện tên mới. Đợt kiểm toán FL-05 bổ sung chặn tên toàn khoảng trắng (`400`) và kiểm tra cô lập hồ sơ khi đổi tài khoản ([FL-05](FL-05-AUDIT-AND-IMPLEMENTATION-PLAN.md)).
 
 ### B-008
 
 Route khóa từng quy mọi lỗi sang notFound. Dữ liệu vắng hoặc HTTP 404 đi đúng trang not-found, lỗi hạ tầng được giữ để boundary xử lý. `frontend/app/courses/[id]/page.tsx:12`, `frontend/app/error.tsx:10`.
 
-PASS Playwright với upstream 404, 500 và timeout. Chỉ 404 hiển thị trang khóa vắng, hai lỗi còn lại hiện nút thử lại.
+PASS Playwright với upstream 404, 500 và timeout. Chỉ 404 hiển thị trang khóa vắng, hai lỗi còn lại hiện nút thử lại. Đã kiểm tra lại ở đợt FL-02 với Next.js + NestJS + PostgreSQL thật cho khóa `DRAFT`/`ARCHIVED`.
 
 ### B-009
 
@@ -104,13 +104,13 @@ Ca API gửi bốn yêu cầu đồng thời trên từng target và kiểm mộ
 
 Hồ sơ dùng completedLessonCount trong projections enrollment, lọc theo người gọi. Lỗi tải enrollment đi qua trạng thái lỗi có retry, toàn bộ số liệu không bị quy về 0. `backend/src/enrollments/enrollments.service.ts:125`, `frontend/app/profile/page.tsx:178`, `backend/test/admin-courses.e2e-spec.ts:157`.
 
-Ca API đối chiếu hai học viên cùng bài. PASS Playwright với API 503 hiện lỗi/thử lại và không hiển thị thống kê rỗng.
+Ca API đối chiếu hai học viên cùng bài. PASS Playwright với API 503 hiện lỗi/thử lại và không hiển thị thống kê rỗng. Đợt kiểm toán FL-05 bổ sung tính trạng thái hoàn thành qua `computeCourseProgress` trên `/enrollments/my-courses` và lazy-load theo tab trên desktop `/profile` ([FL-05](FL-05-AUDIT-AND-IMPLEMENTATION-PLAN.md)).
 
 ### B-013
 
 PostgreSQL lọc scope, tìm kiếm, đếm và chọn trang. API tải card đã chọn trong cùng snapshot. Thứ tự chữ dùng collation của DB, ID làm thứ tự phụ cố định. `backend/src/learner/catalog-page.ts:8`, `backend/src/learner/learner-catalog.service.ts:41`, `backend/test/admin-courses.e2e-spec.ts:157`.
 
-Ca API kiểm từ khóa qua HTML, khóa ASSIGNED_ONLY, counts, lọc enrolled và clamp trang. PASS benchmark HTTP trên 5.000 khóa: trả 5 mục và chỉ đọc chi tiết 5 ID. Một request đã làm nóng mất 50,7 ms, heap Node tăng khoảng 1.013 KiB và Prisma ghi 8 truy vấn.
+Ca API kiểm từ khóa qua HTML, khóa ASSIGNED_ONLY, counts, lọc enrolled và clamp trang. PASS benchmark HTTP trên 5.000 khóa: trả 5 mục và chỉ đọc chi tiết 5 ID. Một request đã làm nóng mất 50,7 ms, heap Node tăng khoảng 1.013 KiB và Prisma ghi 8 truy vấn. Ở đợt kiểm toán FL-02 (`CAT-09`), đã bỏ subquery đếm bài học/lượt ghi danh khi không sort theo `lessons`/`popular`, giảm thời gian xuống 23,78–28,67 ms trên 5.000 khóa (`pageSize=5`).
 
 ### B-014
 
@@ -146,13 +146,13 @@ PASS Playwright đọc HTML lang và mở form ở vi và zh-TW từ giao diện
 
 Metadata mặc định dùng tên hệ thống. Provider cập nhật phần tên thương hiệu của title khi khớp template và giữ phần tên khóa. `frontend/app/layout.tsx:28`, `frontend/lib/site-settings-context.tsx:75`.
 
-PASS Playwright với hai khóa và thương hiệu thay đổi. Cả hai title mang tên từng khóa.
+PASS Playwright với hai khóa và thương hiệu thay đổi. Cả hai title mang tên từng khóa. Đợt kiểm toán FL-02 đã sửa đồng bộ `<title>` streaming trong `SiteSettingsProvider` (theo dõi thêm `document.body` và `usePathname()`) để `document.title` luôn giữ tên khóa kèm tên thương hiệu động từ `site-settings/public`.
 
 ### B-020
 
 git grep không thấy import runtime của module. Giữ đường dẫn và export cho consumer chưa biết, đổi kiểu ID khóa, enrollment và tài khoản thành string theo Prisma. `frontend/lib/api-client.ts:3`, `frontend/lib/api-client.ts:129`.
 
-PASS đối chiếu `git grep -n api-client -- frontend` và TypeScript frontend.
+PASS đối chiếu `git grep -n api-client -- frontend` và TypeScript frontend (module đã được gỡ bỏ và không còn tham chiếu).
 
 ### B-021
 
@@ -176,7 +176,7 @@ Fixture giữ bài riêng đã publish khi tắt legacy và giữ lịch sử kh
 
 Fixture kỳ vọng cấp chứng chỉ nhưng khóa dùng mặc định false. Bật certificationEnabled cho các khóa fixture cần cấp. Ca tắt cờ vẫn nằm trong script kiểm hoàn thành khóa. `backend/test/homework.e2e-spec.ts:1209`, `backend/test/course-gates-completion.verify.cjs:418`.
 
-Kiểm bằng suite homework và script course-gates-completion.
+Kiểm bằng suite homework và script course-gates-completion. Đã tái xác nhận ở đợt kiểm toán FL-10 (`backend/test/certificates-fl10.verify.cjs`, [FL-10](FL-10-AUDIT-AND-IMPLEMENTATION-PLAN.md)): hoàn thành khóa với `certificationEnabled=false` vẫn hợp lệ và không cấp chứng chỉ mới; chứng chỉ `APPROVED` lịch sử vẫn xem/tải được khi tắt cờ hoặc tắt module `certifications` (`D10-03`).
 
 ### B-025
 
@@ -245,3 +245,39 @@ Xem chi tiết toàn bộ 24 phát hiện và kết quả kiểm chứng trong [
 - **Migration E2E (`backend/test/migration.e2e-spec.ts`):** Đã đồng bộ 9 bảng `Personality*` từ migration `20261210120000_personality_assessment` và bảng `AuthSession` từ `20261225100000_auth_sessions` vào `EXPECTED_TABLES` để suite kiểm tra drift bảng đạt PASS đầy đủ.
 - **AUTH-03 / BFF / Production Docker (`fix/fl-01-authentication-lifecycle`):** Node `24.24.0` (khớp `.nvmrc` `24`), pnpm `10.28.2`. Backend unit 13 suite / 47 ca PASS; Jest E2E PostgreSQL cổng `55439` 12 suite / 55 ca PASS; frontend lint (0 lỗi, 3 cảnh báo sẵn có), `tsc --noEmit`, `next build` PASS; `docker-compose.prod.yml` + Playwright đa thiết bị thực tế PASS (CSRF 403, `X-Internal-API-Key` 403/200, outbound egress 200 từ `backend`, cô lập `postgres`, logout từng phiên và thu hồi toàn bộ phiên khi đổi mật khẩu).
 
+
+### Kiểm lại FL-03 ngày 14/12/2026
+
+B-005 và B-011 đã qua kiểm thử PostgreSQL riêng. [Báo cáo FL-03](FL-03-AUDIT-AND-IMPLEMENTATION-PLAN.md) ghi E01–E05 đã sửa ở 17fb662. E10–E12 đã được phê duyệt và triển khai. Trước sửa người ngoài phạm vi có thể duyệt, hủy làm mất enrollment và chương trình rỗng trả thành công. Đã kiểm chứng phạm vi, hủy mềm, tái kích hoạt, từ chối 0/0 và E02 cho phép học nội bộ theo ACTIVE.
+
+## Kiểm toán FL-04 ngày 14/12/2026
+
+Xem [phát hiện và kiểm thử](FL-04-AUDIT-AND-IMPLEMENTATION-PLAN.md) và [luồng tái hiện](flows/FL-04-program.md).
+
+- P04-01, P04-02 · High. Liên kết cũ sang tổ chức riêng có thể lộ qua quản trị. Đổi người dùng có thể giữ danh sách của phiên trước. Đã giới hạn chương trình quản trị và tách dữ liệu theo phiên.
+- P04-03 đến P04-06 · Medium. Chi tiết từng trả ID bài cho khách, dùng lịch sử đã hủy, hoàn thành lộ trình toàn tự chọn ở 0%, bỏ sót trạng thái chờ và hiển thị sai hành động. Đã đồng bộ tiến độ, điều kiện chờ và nhãn.
+- P04-07 đến P04-09 · Low. Đã giới hạn truy vấn lộ trình, ổn định thứ tự, đồng bộ bộ lọc và khóa thao tác cùng hàng. Đối chiếu B-005, B-010 và B-011 trong báo cáo.
+
+- [P04-05](flows/FL-04-program.md) · Medium. Một khóa dùng chung đang chờ duyệt từng kéo theo mọi lộ trình chứa khóa đó. Đã sửa điều kiện chung của danh sách và tổng số, giữ nguyên hiển thị dựa trên ACTIVE.
+
+## Hồi quy FL-06
+
+Xem [bằng chứng và giới hạn](FL-06-AUDIT-AND-IMPLEMENTATION-PLAN.md) và [QA bài học](flows/FL-06-lesson.md).
+
+- P06-01/02 · Cao · Đã sửa. Tải asset theo ID hoặc đọc đề ở chương khóa từng bỏ qua điều kiện mở bài. Kiểm tra quyền trước khi phục vụ tệp, ký URL và trả nội dung.
+- P06-03/04 · Cao · Đã sửa. Ghi đồng thời có thể giảm thời gian, đảo completed hoặc xét chứng chỉ trên dữ liệu chưa đồng bộ. Khóa theo enrollment và kiểm tra kết quả cuối trong PostgreSQL.
+- P06-05/06/07 · Trung bình · Đã sửa. Trình phát từng có thể chuyển tới chứng chỉ chưa được duyệt, chờ mãi khi YouTube lỗi hoặc mất thời gian chưa lưu. Ngữ cảnh AI từng gồm khóa đã hủy.
+
+## Hồi quy FL-07
+
+[Bằng chứng](FL-07-AUDIT-AND-IMPLEMENTATION-PLAN.md) · [QA](flows/FL-07-homework.md#checklist-qa)
+
+- P07-01 · Cao. Người chấm không quản đơn vị từng thấy toàn bộ bài nộp. Chỉ System Admin toàn cục, người khác phải quản đơn vị của học viên hoặc đơn vị cha.
+- P07-02/03 · Cao. Chấm từ màn hình cũ hoặc nộp lúc điều kiện thay đổi từng có thể ghi sai lượt hoặc vượt điều kiện. Đối chiếu revision, phiên, chương, lịch và dữ liệu sau khóa.
+- P07-04/05 · Trung bình. Trung tâm từng báo có thể nộp khi hết lượt. Bản xem và phản hồi có thể gắn với lượt cũ. Dùng chính sách chung, khóa theo danh tính và lượt.
+- P07-06 · Cao. Khi giao dịch trả lỗi sau commit hoặc khóa lưu trữ bị dùng chung, xóa bù có thể làm mất tệp. Kiểm tra tham chiếu trước xóa.
+- B-023/B-024 giữ nguyên quy tắc công tắc legacy và điều kiện chứng chỉ.
+
+## Hồi quy FL-14 (15/12/2026)
+
+B-014, B-022, B-026 giữ nguyên trạng thái đã sửa. Các phát hiện bảo mật & phân quyền mới (F14-01..F14-05) đã được khắc phục và kiểm chứng trên PostgreSQL cô lập; chi tiết xem [FL-14-AUDIT-AND-IMPLEMENTATION-PLAN.md](FL-14-AUDIT-AND-IMPLEMENTATION-PLAN.md).

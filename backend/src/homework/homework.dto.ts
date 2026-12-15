@@ -14,6 +14,7 @@ import {
   IsOptional,
   IsString,
   IsUUID,
+  Matches,
   Max,
   MaxLength,
   Min,
@@ -188,7 +189,25 @@ export class HomeworkSubmissionsQueryDto {
   pageSize?: number;
 }
 
-export class ReviewHomeworkDto {
+class HomeworkRevisionDto {
+  @IsInt()
+  @Min(0)
+  revision: number;
+}
+
+export class GrantHomeworkAttemptsDto extends HomeworkRevisionDto {
+  @IsInt()
+  @Min(1)
+  @Max(500)
+  additionalAttempts: number;
+
+  @IsString()
+  @Matches(/\S/)
+  @MaxLength(1000)
+  reason: string;
+}
+
+export class ReviewHomeworkDto extends HomeworkRevisionDto {
   @IsIn(['APPROVED', 'RETURNED', 'FAILED'])
   status: 'APPROVED' | 'RETURNED' | 'FAILED';
 
@@ -198,12 +217,12 @@ export class ReviewHomeworkDto {
   reviewNote?: string;
 }
 
-export class ReopenHomeworkDto {
+export class ReopenHomeworkDto extends HomeworkRevisionDto {
   @IsDateString()
   resubmitDueAt: string;
 
   @IsString()
-  @IsNotEmpty()
+  @Matches(/\S/)
   @MaxLength(1000)
   reason: string;
 
@@ -215,26 +234,26 @@ export class ReopenHomeworkDto {
   additionalAttempts?: number;
 }
 
-export class ExtendHomeworkDeadlineDto {
+export class ExtendHomeworkDeadlineDto extends HomeworkRevisionDto {
   @IsDateString()
   resubmitDueAt: string;
 
   @IsString()
-  @IsNotEmpty()
+  @Matches(/\S/)
   @MaxLength(1000)
   reason: string;
 }
 
 export class DeleteHomeworkSubmissionDto {
   @IsString()
-  @IsNotEmpty()
+  @Matches(/\S/)
   @MaxLength(1000)
   reason: string;
 }
 
 export class DeleteHomeworkAttachmentDto {
   @IsString()
-  @IsNotEmpty()
+  @Matches(/\S/)
   @MaxLength(1000)
   reason: string;
 }

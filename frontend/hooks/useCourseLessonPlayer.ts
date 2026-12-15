@@ -26,13 +26,38 @@ import { useStudyClock } from "@/hooks/useStudyClock";
 import { type WatermarkIdentity } from "@/components/learning/ContentWatermarkOverlay";
 import {
   getLessonPlayerRules,
+  videoThreshold,
   type StudioTab,
 } from "@/components/courses/player/lesson-player-rules";
 
 const HEARTBEAT_MS = 15_000;
+function pendingWatch(key: string) {
+  try {
+    const value = Number(sessionStorage.getItem(key));
+    return Number.isInteger(value) && value > 0 && value <= 86400 ? value : 0;
+  } catch {
+    return 0;
+  }
+}
+
+function recordWatch(key: string, value: number, confirmed = false) {
+  try {
+    if (confirmed) {
+      if (pendingWatch(key) <= value) sessionStorage.removeItem(key);
+    } else if (value > pendingWatch(key))
+      sessionStorage.setItem(key, String(value));
+  } catch {}
+}
+
 export function useCourseLessonPlayer(courseId: string, lessonId: string) {
   const { data: session, status } = useSession();
   const token = session?.accessToken;
+  const watchKey = JSON.stringify([
+    "lesson-watch",
+    session?.user?.id,
+    courseId,
+    lessonId,
+  ]);
   const router = useRouter();
   const { t } = useLocale();
   const d = t.learningUi;
@@ -53,6 +78,8 @@ export function useCourseLessonPlayer(courseId: string, lessonId: string) {
   const dataRequest = useRef<AbortController | null>(null);
   const completionLock = useRef(false);
   const [isLoading, setIsLoading] = useState(true);
+  const [hasCertificate, setHasCertificate] = useState(false);
+  const [initialWatch, setInitialWatch] = useState<number | null>(null);
   const [overallProgress, setOverallProgress] = useState(0);
   const [isMarkingComplete, setIsMarkingComplete] = useState(false);
   const [loadError, setLoadError] = useState(false);
@@ -95,7 +122,7 @@ export function useCourseLessonPlayer(courseId: string, lessonId: string) {
   const effectiveVideoDuration = dbVideoDuration ?? videoDuration;
 
   const studySeconds = useStudyClock(
-    Boolean(currentLesson) &&
+    Boolean(currentLesson && !currentLesson.locked) &&
       (hasVideoLesson
         ? videoPlaying
         : hasPrimaryAudioAsset
@@ -103,32 +130,46 @@ export function useCourseLessonPlayer(courseId: string, lessonId: string) {
           : true),
   );
   const serverWatchSeconds = currentLesson?.watchTime ?? 0;
-  const totalSeconds = serverWatchSeconds + studySeconds;
+  const totalSeconds = Math.min(
+    86400,
+    Math.max(serverWatchSeconds, (initialWatch ?? 0) + studySeconds),
+  );
   const lessonAlreadyCompleted = Boolean(currentLesson?.completed);
   const activeLessonId = currentLesson?.id;
 
   const totalRef = useRef(0);
-  const savedRef = useRef(0);
 
   useEffect(() => {
     totalRef.current = totalSeconds;
   }, [totalSeconds]);
 
   useEffect(() => {
-    if (!token || !activeLessonId || lessonAlreadyCompleted) return;
-    savedRef.current = serverWatchSeconds;
+    if (
+      !token ||
+      !activeLessonId ||
+      currentLesson?.locked ||
+      lessonAlreadyCompleted
+    )
+      return;
+    let confirmed = serverWatchSeconds;
+    const pending = new Set<number>();
 
     const flush = () => {
       const value = totalRef.current;
-      if (value <= savedRef.current) return;
-      const previous = savedRef.current;
-      savedRef.current = value;
+      if (value <= confirmed || pending.has(value)) return;
+      recordWatch(watchKey, value);
+      pending.add(value);
       void updateVideoProgress(
         { lessonId: activeLessonId, courseId, watchTime: value },
         token,
-      ).catch(() => {
-        savedRef.current = Math.min(savedRef.current, previous);
-      });
+      )
+        .then((row) => {
+          if (!Number.isFinite(row?.watchTime)) return;
+          confirmed = Math.max(confirmed, row.watchTime);
+          recordWatch(watchKey, confirmed, true);
+        })
+        .catch(() => undefined)
+        .finally(() => pending.delete(value));
     };
     const onVisibility = () => {
       if (document.hidden) flush();
@@ -136,14 +177,18 @@ export function useCourseLessonPlayer(courseId: string, lessonId: string) {
 
     const timer = window.setInterval(flush, HEARTBEAT_MS);
     document.addEventListener("visibilitychange", onVisibility);
+    window.addEventListener("pagehide", flush);
     return () => {
       window.clearInterval(timer);
       document.removeEventListener("visibilitychange", onVisibility);
+      window.removeEventListener("pagehide", flush);
       flush();
     };
   }, [
+    watchKey,
     token,
     activeLessonId,
+    currentLesson?.locked,
     courseId,
     serverWatchSeconds,
     lessonAlreadyCompleted,
@@ -203,6 +248,7 @@ export function useCourseLessonPlayer(courseId: string, lessonId: string) {
         ...courseData,
         lessons: sortedLessons,
       });
+      setHasCertificate(progressData.hasCertificate === true);
       setOverallProgress(progressData.overallProgress);
       setHomework(homeworkData as CourseHomeworkResponse | null);
       setReviewState(reviewData);
@@ -218,6 +264,16 @@ export function useCourseLessonPlayer(courseId: string, lessonId: string) {
       const current = sortedLessons.find(
         (l: LessonWithProgress) => l.id === lessonId,
       );
+      setInitialWatch(
+        (previous) =>
+          previous ??
+          Math.max(
+            current?.watchTime ?? 0,
+            current && !current.locked && !current.completed
+              ? pendingWatch(watchKey)
+              : 0,
+          ),
+      );
       setCurrentLesson(current || null);
       autoCompleteRetryAtRef.current = 0;
     } catch (error) {
@@ -227,7 +283,7 @@ export function useCourseLessonPlayer(courseId: string, lessonId: string) {
     } finally {
       if (!signal.aborted) setIsLoading(false);
     }
-  }, [courseId, lessonId, token, router, d.enrollmentRequired]);
+  }, [courseId, lessonId, token, router, d.enrollmentRequired, watchKey]);
 
   useEffect(() => {
     if (status === "loading") return;
@@ -248,11 +304,29 @@ export function useCourseLessonPlayer(courseId: string, lessonId: string) {
 
   const refreshHomework = async () => {
     if (!token) return;
-    const updated: CourseHomeworkResponse | null = await fetchCourseHomework(
-      courseId,
-      token,
-    ).catch(() => null);
+    const signal = dataRequest.current?.signal;
+    const [updated, latest] = await Promise.all([
+      fetchCourseHomework(courseId, token, signal).catch(() => null),
+      fetchCourseById(courseId, token, signal).catch(() => null),
+    ]);
+    if (signal?.aborted) return;
     if (updated) setHomework(updated);
+    if (latest) {
+      const locks = new Map<string, boolean>(
+        latest.lessons.map((l: Lesson) => [l.id, Boolean(l.locked)]),
+      );
+      setCourse((prev) =>
+        prev
+          ? {
+              ...prev,
+              lessons: prev.lessons.map((l) => ({
+                ...l,
+                locked: locks.get(l.id) ?? true,
+              })),
+            }
+          : prev,
+      );
+    }
   };
 
   const maybeAutoOpenReview = useCallback(
@@ -274,12 +348,14 @@ export function useCourseLessonPlayer(courseId: string, lessonId: string) {
       suppressAutoPrompt?: boolean;
     }): Promise<{
       saved: boolean;
+      approved?: boolean;
       reviewState: LearnerCourseReviewState | null;
     }> => {
       if (!currentLesson || !token || completionLock.current) {
         return { saved: false, reviewState: null };
       }
 
+      const request = dataRequest.current;
       completionLock.current = true;
       try {
         setIsMarkingComplete(true);
@@ -297,6 +373,8 @@ export function useCourseLessonPlayer(courseId: string, lessonId: string) {
           token,
         );
 
+        if (request?.signal.aborted) return { saved: false, reviewState: null };
+        recordWatch(watchKey, 86400, true);
         setCurrentLesson((lesson) =>
           lesson ? { ...lesson, completed: true } : lesson,
         );
@@ -304,6 +382,8 @@ export function useCourseLessonPlayer(courseId: string, lessonId: string) {
           getCourseVideosProgress(courseId, token).catch(() => null),
           fetchLearnerCourseReview(courseId, token).catch(() => null),
         ]);
+        if (request?.signal.aborted) return { saved: false, reviewState: null };
+        setHasCertificate(refreshed?.hasCertificate === true);
         setCourse((prev) =>
           prev
             ? {
@@ -323,8 +403,13 @@ export function useCourseLessonPlayer(courseId: string, lessonId: string) {
         }
         autoCompleteRetryAtRef.current = 0;
         toast.success(d.lessonSaved);
-        return { saved: true, reviewState: refreshedReview };
+        return {
+          saved: true,
+          approved: refreshed?.hasCertificate === true,
+          reviewState: refreshedReview,
+        };
       } catch (error) {
+        if (request?.signal.aborted) return { saved: false, reviewState: null };
         autoCompletedRef.current = false;
         autoCompleteRetryAtRef.current = Date.now() + 15_000;
         console.error("Error marking lesson as completed:", error);
@@ -349,6 +434,7 @@ export function useCourseLessonPlayer(courseId: string, lessonId: string) {
     [
       courseId,
       currentLesson,
+      watchKey,
       d.assessmentRequiredToast,
       d.conditionsNotMetToast,
       d.homeworkRequiredToast,
@@ -403,23 +489,23 @@ export function useCourseLessonPlayer(courseId: string, lessonId: string) {
     if (
       !hasVideoLesson ||
       !currentLesson ||
+      currentLesson.locked ||
       currentLesson.completed ||
       currentHasUnmetRequiredQuiz ||
       currentHasUnmetRequiredHw ||
-      !effectiveVideoDuration ||
-      effectiveVideoDuration <= 0 ||
       autoCompletedRef.current ||
       completionLock.current ||
       Date.now() < autoCompleteRetryAtRef.current
     ) {
       return;
     }
-    const pct = currentLesson.videoCompletionPercent ?? 100;
-    const videoReq = Math.ceil((effectiveVideoDuration * pct) / 100);
-    const required = dbVideoDuration
-      ? videoReq
-      : Math.max(videoReq, (currentLesson.minReadMinutes ?? 0) * 60);
-    if (totalSeconds >= required) {
+    const required = videoThreshold(
+      dbVideoDuration,
+      effectiveVideoDuration,
+      currentLesson.videoCompletionPercent ?? 100,
+      currentLesson.minReadMinutes ?? 0,
+    );
+    if (required > 0 && totalSeconds >= required) {
       const timer = window.setTimeout(() => {
         if (completionLock.current) return;
         autoCompletedRef.current = true;
@@ -480,7 +566,7 @@ export function useCourseLessonPlayer(courseId: string, lessonId: string) {
     chapterRequiredAssessmentState,
     chapterAssessmentState,
     courseRequiredAssessmentState,
-    certificateReady,
+    certificateReady: meetsRequirements,
     tabs,
     effectiveTab,
     incompleteReason,
@@ -500,12 +586,15 @@ export function useCourseLessonPlayer(courseId: string, lessonId: string) {
     totalSeconds,
   });
 
+  const certificateReady = hasCertificate && meetsRequirements;
   const handleNavigateToLesson = async (targetLessonId: string) => {
     if (isMarkingComplete || targetLessonId === currentLesson.id) return;
     const targetIndex = course.lessons.findIndex(
       (l) => l.id === targetLessonId,
     );
     const targetLocked =
+      targetIndex < 0 ||
+      course.lessons[targetIndex].locked ||
       unmetPreCourseAssessments.length > 0 ||
       (firstBlockingChapterIndex >= 0 &&
         targetIndex > firstBlockingChapterIndex);
@@ -547,7 +636,11 @@ export function useCourseLessonPlayer(courseId: string, lessonId: string) {
       return;
     }
     if (canComplete) {
-      const { saved, reviewState: latestReview } = await markAsCompleted({
+      const {
+        saved,
+        approved,
+        reviewState: latestReview,
+      } = await markAsCompleted({
         suppressAutoPrompt: true,
       });
       if (!saved) return;
@@ -555,7 +648,7 @@ export function useCourseLessonPlayer(courseId: string, lessonId: string) {
         router.push(`/courses/${courseId}/lessons/${nextLesson.id}`);
       } else if (maybeAutoOpenReview(latestReview)) {
         return;
-      } else if (certificationEnabled) {
+      } else if (approved && certificationEnabled) {
         router.push(`/courses/${courseId}/certificate`);
       }
       return;
@@ -603,6 +696,20 @@ export function useCourseLessonPlayer(courseId: string, lessonId: string) {
     hasPrimaryAudioAsset,
     effectiveVideoUrl,
     refreshHomework,
+    refreshReviewState: async () => {
+      if (!token) return;
+      const latest = await fetchLearnerCourseReview(courseId, token).catch(
+        () => null,
+      );
+      if (latest) setReviewState(latest);
+    },
+    refreshSurveyState: async () => {
+      if (!token) return;
+      const latest = await fetchLearnerCourseSurvey(courseId, token).catch(
+        () => null,
+      );
+      if (latest) setSurveyState(latest);
+    },
     completedLessons,
     totalLessons,
     currentIndex,

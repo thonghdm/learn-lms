@@ -1,58 +1,90 @@
+import { CourseCompletionService } from '../progress/course-completion.service';
+import { computeCourseProgress } from '../learner/learning-progress.util';
+import { RbacService } from '../rbac/rbac.service';
+import { isMandatoryCourse } from './mandatory-course';
+import {
+  activeEnrollment,
+  enrollmentFields,
+  updateActiveProgress,
+} from './active-enrollment';
 import {
   ConflictException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import {
-  CourseEnrollmentMode,
-  EnrollmentRequestStatus,
-} from '@prisma/client';
+import { CourseEnrollmentMode, EnrollmentRequestStatus } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
-import { ensurePendingEnrollmentRequest, lockEnrollmentRequestTarget } from './pending-enrollment-request';
-import { assertCourseRegistrationAllowed, loadPublishedCourseRegistrationMode } from './course-registration-policy';
+import {
+  ensurePendingEnrollmentRequest,
+  lockEnrollmentRequestTarget,
+} from './pending-enrollment-request';
+import {
+  requireAcademicLearner,
+  assertCourseRegistrationAllowed,
+  loadPublishedCourseRegistrationMode,
+} from './course-registration-policy';
 
 @Injectable()
 export class EnrollmentsService {
-  constructor(private prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly completion: CourseCompletionService,
+    private readonly rbac: RbacService,
+  ) {}
 
   async enroll(userId: string, courseId: string) {
     return this.prisma.$transaction(async (db) => {
+      await requireAcademicLearner(db, userId);
       const mode = await loadPublishedCourseRegistrationMode(db, courseId);
       await lockEnrollmentRequestTarget(db, userId, { courseId });
       const where = { userId, courseId };
       const existing = await db.enrollment.findUnique({
         where: { userId_courseId: where },
-        select: { id: true },
+        select: { id: true, status: true },
       });
-      if (existing)
+      if (existing?.status === 'ACTIVE')
         throw new ConflictException('User is already enrolled in this course');
       assertCourseRegistrationAllowed(mode);
 
       if (mode === CourseEnrollmentMode.APPROVAL_REQUIRED) {
         await ensurePendingEnrollmentRequest(db, userId, { courseId });
-        return { pendingApproval: true, requestStatus: EnrollmentRequestStatus.PENDING, courseId };
+        return {
+          pendingApproval: true,
+          requestStatus: EnrollmentRequestStatus.PENDING,
+          courseId,
+        };
       }
-      const inserted = await db.enrollment.createMany({ data: where, skipDuplicates: true });
-      if (!inserted.count)
+      const granted = existing
+        ? await db.enrollment.updateMany({
+            where: { id: existing.id, status: 'CANCELLED' },
+            data: { status: 'ACTIVE' },
+          })
+        : await db.enrollment.createMany({ data: where, skipDuplicates: true });
+      if (!granted.count)
         throw new ConflictException('User is already enrolled in this course');
-      return db.enrollment.findUniqueOrThrow({ where: { userId_courseId: where }, include: { course: true } });
+      return db.enrollment.findUniqueOrThrow({
+        where: { userId_courseId: where },
+        select: {
+          ...enrollmentFields,
+          course: { select: { id: true, title: true } },
+        },
+      });
     });
   }
 
-  async getEnrollmentStatus(userId: number, courseId: string) {
+  async getEnrollmentStatus(userId: string, courseId: string) {
     const [enrollment, latestRequest] = await Promise.all([
       this.prisma.enrollment.findFirst({
-        where: {
-          userId: userId.toString(),
-          courseId: courseId,
-        },
+        where: activeEnrollment(userId, courseId),
+        select: enrollmentFields,
       }),
       this.prisma.enrollmentRequest.findFirst({
         where: {
-          userId: userId.toString(),
-          courseId: courseId,
+          userId,
+          courseId,
+          course: { organizationId: 'default-academic' },
         },
-        orderBy: { createdAt: 'desc' },
+        orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
         select: { status: true },
       }),
     ]);
@@ -66,10 +98,22 @@ export class EnrollmentsService {
 
   async getUserEnrollments(userId: string) {
     const enrollments = await this.prisma.enrollment.findMany({
-      where: { userId, course: { organizationId: 'default-academic', isPublic: true } },
-      include: {
+      where: {
+        userId,
+        status: 'ACTIVE',
         course: {
-          include: {
+          organizationId: 'default-academic',
+          status: 'PUBLISHED',
+        },
+      },
+      select: {
+        ...enrollmentFields,
+        course: {
+          select: {
+            id: true,
+            title: true,
+            description: true,
+            imageUrl: true,
             author: {
               select: {
                 id: true,
@@ -84,7 +128,9 @@ export class EnrollmentsService {
                 title: true,
                 order: true,
                 _count: {
-                  select: { videoProgress: { where: { userId, completed: true } } },
+                  select: {
+                    videoProgress: { where: { userId, completed: true } },
+                  },
                 },
               },
               orderBy: {
@@ -95,56 +141,175 @@ export class EnrollmentsService {
         },
       },
     });
-    return enrollments.map(({ course, ...enrollment }) => ({
-      ...enrollment,
-      completedLessonCount: course.lessons.reduce((count, lesson) => count + lesson._count.videoProgress, 0),
-      course: {
-        ...course,
-        lessons: course.lessons.map(({ id, title, order }) => ({ id, title, order })),
-      },
-    }));
-  }
+    const courseIds = enrollments.map((e) => e.courseId);
+    const [requiredHomework, requiredAssessmentLinks] =
+      courseIds.length > 0
+        ? await Promise.all([
+            this.prisma.homeworkAssignment.findMany({
+              where: {
+                courseId: { in: courseIds },
+                status: 'PUBLISHED',
+                requiredForCompletion: true,
+              },
+              select: {
+                courseId: true,
+                submissions: {
+                  where: { userId, currentStatus: 'APPROVED' },
+                  select: { id: true },
+                },
+              },
+            }),
+            this.prisma.courseAssessmentLink.findMany({
+              where: {
+                courseId: { in: courseIds },
+                requiredForCompletion: true,
+                assessment: { status: 'PUBLISHED' },
+              },
+              select: { courseId: true, assessmentId: true },
+            }),
+          ])
+        : [[], []];
 
-  async updateProgress(userId: number, courseId: string, progress: number) {
-    const enrollment = await this.prisma.enrollment.findFirst({
-      where: {
-        userId: userId.toString(),
-        courseId: courseId,
-      },
-    });
+    const requiredAssessmentIds = [
+      ...new Set(requiredAssessmentLinks.map((l) => l.assessmentId)),
+    ];
+    const passedAssessments =
+      requiredAssessmentIds.length > 0
+        ? await this.prisma.assessmentAttempt.findMany({
+            where: {
+              userId,
+              assessmentId: { in: requiredAssessmentIds },
+              passed: true,
+            },
+            select: { assessmentId: true },
+          })
+        : [];
+    const passedAssessmentSet = new Set(
+      passedAssessments.map((a) => a.assessmentId),
+    );
 
-    if (!enrollment) {
-      throw new NotFoundException('Enrollment not found');
+    const hwByCourse = new Map<string, { total: number; approved: number }>();
+    for (const row of requiredHomework) {
+      const entry = hwByCourse.get(row.courseId) ?? { total: 0, approved: 0 };
+      entry.total += 1;
+      if (row.submissions.length > 0) entry.approved += 1;
+      hwByCourse.set(row.courseId, entry);
     }
 
-    return this.prisma.enrollment.update({
-      where: { id: enrollment.id },
-      data: { progress },
+    const quizByCourse = new Map<string, Set<string>>();
+    for (const link of requiredAssessmentLinks) {
+      const set = quizByCourse.get(link.courseId) ?? new Set<string>();
+      set.add(link.assessmentId);
+      quizByCourse.set(link.courseId, set);
+    }
+
+    return enrollments.map(({ course, ...enrollment }) => {
+      const completedLessonIds = new Set(
+        course.lessons
+          .filter((lesson) => lesson._count.videoProgress > 0)
+          .map((lesson) => lesson.id),
+      );
+      const hw = hwByCourse.get(enrollment.courseId);
+      const quizIds = quizByCourse.get(enrollment.courseId);
+      let quizPassed = 0;
+      if (quizIds) {
+        for (const id of quizIds) {
+          if (passedAssessmentSet.has(id)) quizPassed += 1;
+        }
+      }
+      const stats = computeCourseProgress({
+        lessonIds: course.lessons.map((l) => l.id),
+        completedLessonIds,
+        enrollmentProgress: enrollment.progress,
+        requiredHomeworkTotal: hw?.total ?? 0,
+        requiredHomeworkApproved: hw?.approved ?? 0,
+        requiredAssessmentsTotal: quizIds?.size ?? 0,
+        requiredAssessmentsPassed: quizPassed,
+      });
+      return {
+        ...enrollment,
+        progress: stats.progress,
+        completed: stats.completed,
+        learningStatus: stats.status,
+        completedLessonCount: stats.completedLessonCount,
+        course: {
+          ...course,
+          lessons: course.lessons.map(({ id, title, order }) => ({
+            id,
+            title,
+            order,
+          })),
+        },
+      };
     });
+  }
+
+  updateProgress(userId: string, courseId: string) {
+    return updateActiveProgress(this.prisma, userId, courseId);
   }
 
   async certificate(userId: string, courseId: string) {
-    const organization = await this.prisma.organization.findUnique({ where: { id: 'default-academic' } });
-    if (!organization || !JSON.parse(organization.modules).includes('certifications')) throw new NotFoundException('Certification module unavailable');
-    const certificate = await this.prisma.certificate.findFirst({ where: { organizationId: 'default-academic', userId, courseId } });
-    if (!certificate) throw new NotFoundException('Complete the course to receive a certificate');
-    return certificate;
-  }
-
-  async unenroll(userId: number, courseId: string) {
-    const enrollment = await this.prisma.enrollment.findFirst({
+    const certificate = await this.prisma.certificate.findFirst({
       where: {
-        userId: userId.toString(),
-        courseId: courseId,
+        organizationId: 'default-academic',
+        userId,
+        courseId,
+        source: 'COURSE',
+        approvalStatus: 'APPROVED',
       },
     });
+    if (!certificate)
+      throw new NotFoundException(
+        'Complete the course to receive a certificate',
+      );
+    const course = await this.prisma.course.findFirst({
+      where: { id: courseId, organizationId: 'default-academic' },
+      select: { author: { select: { username: true } } },
+    });
+    return {
+      ...certificate,
+      instructorName: course?.author?.username ?? '',
+    };
+  }
 
-    if (!enrollment) {
-      throw new NotFoundException('Enrollment not found');
-    }
-
-    return this.prisma.enrollment.delete({
-      where: { id: enrollment.id },
+  async unenroll(userId: string, courseId: string) {
+    const where = activeEnrollment(userId, courseId);
+    return this.rbac.mutate(async (db) => {
+      await requireAcademicLearner(db, userId);
+      await lockEnrollmentRequestTarget(db, userId, { courseId });
+      const [entry] = await db.$queryRaw<Array<{ id: string }>>`
+        SELECT "id" FROM "Enrollment"
+        WHERE "userId" = ${userId} AND "courseId" = ${courseId} AND "status" = 'ACTIVE'
+        FOR UPDATE
+      `;
+      if (!entry) throw new NotFoundException('Enrollment not found');
+      const completion = await this.completion.evaluateCourseCompletion(
+        db,
+        userId,
+        courseId,
+      );
+      if (completion.reason === 'COURSE_NOT_FOUND')
+        throw new NotFoundException('Course not found');
+      if (
+        completion.eligible ||
+        (await db.certificate.findFirst({
+          where: {
+            organizationId: 'default-academic',
+            userId,
+            courseId,
+            approvalStatus: 'APPROVED',
+          },
+          select: { id: true },
+        }))
+      )
+        throw new ConflictException('Completed courses cannot be cancelled');
+      if (await isMandatoryCourse(db, userId, courseId))
+        throw new ConflictException('Mandatory courses cannot be cancelled');
+      return db.enrollment.update({
+        where: { ...where, id: entry.id },
+        data: { status: 'CANCELLED' },
+        select: enrollmentFields,
+      });
     });
   }
 }

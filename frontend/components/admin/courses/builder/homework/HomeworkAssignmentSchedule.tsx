@@ -10,6 +10,7 @@ export function HomeworkAssignmentSchedule({
   hw,
   presets,
   isLegacyDefault,
+  structureProtected,
   value,
   dueReason,
   setDueReason,
@@ -26,7 +27,7 @@ export function HomeworkAssignmentSchedule({
   | "setDueReason"
   | "dueAtChangedWithSubmissions"
   | "set"
->) {
+> & { structureProtected?: boolean }) {
   return (
     <section className="space-y-4 rounded-xl border bg-card p-5">
       <div className="flex items-center gap-2.5">
@@ -178,6 +179,7 @@ export function HomeworkAssignmentSchedule({
           <Switch
             aria-label={b.homeworkRequired}
             checked={value.requiredForCompletion}
+            disabled={structureProtected}
             onCheckedChange={(checked) => set("requiredForCompletion", checked)}
           />
         </div>

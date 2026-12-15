@@ -42,6 +42,7 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
             lastName: true,
             employeeCode: true,
             active: true,
+            userRoles: { select: { role: { select: { isSystemAdmin: true } } } },
           },
         },
       },
@@ -49,8 +50,10 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
     if (!session?.user?.active) {
       throw new UnauthorizedException('Session invalid or expired');
     }
+    const { userRoles, ...user } = session.user;
     return {
-      ...session.user,
+      ...user,
+      isSystemAdmin: userRoles.some((link) => link.role.isSystemAdmin),
       sessionId: session.id,
     };
   }

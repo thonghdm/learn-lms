@@ -184,6 +184,7 @@ export interface AssessmentAssignment {
 }
 
 export interface AssessmentDetail extends Assessment {
+  protectedFromMaterialEdit?: boolean;
   questions: AssessmentQuestionLink[];
   courseLinks: CourseAssessmentLink[];
   assignments: AssessmentAssignment[];

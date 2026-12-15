@@ -15,6 +15,7 @@ export function HomeworkAssignmentActions({
   submittingAction,
   dirty,
   handleArchive,
+  structureProtected,
 }: Pick<
   HomeworkAssignmentEditorState,
   | "assignment"
@@ -29,7 +30,7 @@ export function HomeworkAssignmentActions({
   | "submittingAction"
   | "dirty"
   | "handleArchive"
->) {
+> & { structureProtected?: boolean }) {
   return (
     <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-card px-5 py-3.5">
       <div>
@@ -44,7 +45,9 @@ export function HomeworkAssignmentActions({
             variant="ghost"
             size="sm"
             className="text-muted-foreground hover:text-destructive"
-            disabled={busy}
+            disabled={
+              busy || Boolean(structureProtected && assignment?.requiredForCompletion)
+            }
             onClick={() => void handleArchive()}
           >
             <Archive aria-hidden="true" className="size-3.5" />
@@ -57,7 +60,9 @@ export function HomeworkAssignmentActions({
           <Button
             type="button"
             variant="outline"
-            disabled={busy}
+            disabled={
+              busy || Boolean(structureProtected && assignment?.requiredForCompletion)
+            }
             onClick={onCancelCreate}
           >
             {t.common.admin.cancel}
@@ -66,7 +71,9 @@ export function HomeworkAssignmentActions({
           <Button
             type="button"
             variant="ghost"
-            disabled={busy}
+            disabled={
+              busy || Boolean(structureProtected && assignment?.requiredForCompletion)
+            }
             onClick={() => setValue(initial)}
           >
             <RotateCcw aria-hidden="true" className="size-3.5" />

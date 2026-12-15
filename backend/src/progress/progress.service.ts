@@ -1,4 +1,10 @@
 import {
+  activeEnrollment,
+  updateActiveProgress,
+  lockLearningEnrollment,
+  refreshLessonProgress,
+} from '../enrollments/active-enrollment';
+import {
   BadRequestException,
   Injectable,
   NotFoundException,
@@ -11,6 +17,7 @@ import { assertCoursePrerequisitesMet } from './course-gate.util';
 
 /** Tolerance for client timer drift when accumulating study time. */
 const STUDY_TIME_SLACK_SECONDS = 5;
+const INITIAL_STUDY_SECONDS = 20;
 
 @Injectable()
 export default class ProgressService {
@@ -19,12 +26,9 @@ export default class ProgressService {
     private readonly completion: CourseCompletionService,
   ) {}
 
-  async getUserProgress(userId: number, courseId: string) {
+  async getUserProgress(userId: string, courseId: string) {
     const enrollment = await this.prisma.enrollment.findFirst({
-      where: {
-        userId: userId.toString(),
-        courseId: courseId.toString(),
-      },
+      where: activeEnrollment(userId, courseId),
     });
 
     if (!enrollment) {
@@ -37,29 +41,19 @@ export default class ProgressService {
     };
   }
 
-  async updateProgress(userId: number, courseId: string, progress: number) {
-    const enrollment = await this.prisma.enrollment.findFirst({
-      where: {
-        userId: userId.toString(),
-        courseId: courseId,
-      },
-    });
-
-    if (!enrollment) {
-      throw new NotFoundException('Enrollment not found');
-    }
-
-    return this.prisma.enrollment.update({
-      where: { id: enrollment.id },
-      data: { progress },
-    });
+  updateProgress(userId: string, courseId: string) {
+    return updateActiveProgress(this.prisma, userId, courseId);
   }
 
-  async getCoursesProgress(userId: number) {
+  async getCoursesProgress(userId: string) {
     const enrollments = await this.prisma.enrollment.findMany({
       where: {
-        userId: userId.toString(),
-        course: { organizationId: 'default-academic', isPublic: true },
+        userId,
+        status: 'ACTIVE',
+        course: {
+          organizationId: 'default-academic',
+          status: 'PUBLISHED',
+        },
       },
       include: {
         course: {
@@ -79,9 +73,20 @@ export default class ProgressService {
     }));
   }
 
-  async updateVideoProgress(userId: number, dto: UpdateVideoProgressDto) {
+  async updateVideoProgress(userId: string, dto: UpdateVideoProgressDto) {
     return this.prisma.$transaction(async (tx) => {
+      const enrollment = await lockLearningEnrollment(tx, userId, dto.courseId);
+
       const lesson = await tx.lesson.findUnique({
+        select: {
+          courseId: true,
+          order: true,
+          videoUrl: true,
+          primaryMediaId: true,
+          minReadMinutes: true,
+          videoCompletionPercent: true,
+          videoDurationSeconds: true,
+        },
         where: { id: dto.lessonId },
       });
 
@@ -89,21 +94,10 @@ export default class ProgressService {
         throw new NotFoundException('Lesson not found');
       }
 
-      const enrollment = await tx.enrollment.findFirst({
-        where: {
-          userId: userId.toString(),
-          courseId: dto.courseId,
-        },
-      });
-
-      if (!enrollment) {
-        throw new NotFoundException('User is not enrolled in this course');
-      }
-
       // Enforce prerequisite required assessments & homework (PRE_COURSE and earlier chapters)
       await assertCoursePrerequisitesMet(
         tx,
-        userId.toString(),
+        userId,
         dto.courseId,
         lesson.order,
       );
@@ -111,7 +105,7 @@ export default class ProgressService {
       const existing = await tx.videoProgress.findUnique({
         where: {
           userId_lessonId: {
-            userId: userId.toString(),
+            userId,
             lessonId: dto.lessonId,
           },
         },
@@ -123,9 +117,16 @@ export default class ProgressService {
       const elapsedSeconds = existing
         ? Math.max(0, Math.floor((now - existing.updatedAt.getTime()) / 1000))
         : 0;
-      const ceiling = existing
-        ? previousSeconds + elapsedSeconds + STUDY_TIME_SLACK_SECONDS
-        : STUDY_TIME_SLACK_SECONDS * 4;
+      const age = existing
+        ? Math.max(0, Math.floor((now - existing.createdAt.getTime()) / 1000))
+        : 0;
+      const ceiling = Math.min(
+        Math.max(
+          INITIAL_STUDY_SECONDS,
+          previousSeconds + elapsedSeconds + STUDY_TIME_SLACK_SECONDS,
+        ),
+        INITIAL_STUDY_SECONDS + age,
+      );
       const nextWatchTime =
         dto.watchTime === undefined
           ? previousSeconds
@@ -134,17 +135,20 @@ export default class ProgressService {
               Math.min(Math.floor(dto.watchTime), ceiling),
             );
 
-      if (dto.completed === true && !existing?.completed) {
+      const completing = dto.completed === true && !existing?.completed;
+      if (existing && !completing && nextWatchTime === previousSeconds)
+        return existing;
+      if (completing) {
         await this.assertLessonConditions(tx, lesson, dto, nextWatchTime);
         await this.assertRequiredChapterAssessments(
           tx,
-          userId.toString(),
+          userId,
           dto.courseId,
           dto.lessonId,
         );
         await this.assertRequiredChapterHomework(
           tx,
-          userId.toString(),
+          userId,
           dto.courseId,
           dto.lessonId,
         );
@@ -153,16 +157,16 @@ export default class ProgressService {
       const videoProgress = await tx.videoProgress.upsert({
         where: {
           userId_lessonId: {
-            userId: userId.toString(),
+            userId,
             lessonId: dto.lessonId,
           },
         },
         update: {
           ...(dto.watchTime !== undefined && { watchTime: nextWatchTime }),
-          ...(dto.completed !== undefined && { completed: dto.completed }),
+          ...(completing && { completed: true }),
         },
         create: {
-          userId: userId.toString(),
+          userId,
           lessonId: dto.lessonId,
           courseId: dto.courseId,
           watchTime: nextWatchTime,
@@ -170,24 +174,16 @@ export default class ProgressService {
         },
       });
 
-      const totalLessons = await tx.lesson.count({
-        where: { courseId: dto.courseId },
-      });
-      const completedLessons = await tx.videoProgress.count({
-        where: {
-          userId: userId.toString(),
-          courseId: dto.courseId,
-          completed: true,
-        },
-      });
-      const progress =
-        totalLessons > 0 ? (completedLessons / totalLessons) * 100 : 0;
-
-      await tx.enrollment.update({
-        where: { id: enrollment.id },
-        data: { progress },
-      });
-      await this.completion.reconcileEnrollment(tx, enrollment.id);
+      if (completing) {
+        const updated = await refreshLessonProgress(
+          tx,
+          userId,
+          dto.courseId,
+          enrollment.id,
+        );
+        if (updated.progress === 100)
+          await this.completion.reconcileEnrollment(tx, enrollment.id);
+      }
       return videoProgress;
     });
   }
@@ -241,7 +237,10 @@ export default class ProgressService {
       requiredSeconds = Math.max(videoRequiredSeconds, minReadSeconds);
     }
 
-    if (watchedSeconds < requiredSeconds) {
+    if (
+      (hasVideo && requiredSeconds <= 0) ||
+      watchedSeconds < requiredSeconds
+    ) {
       throw new BadRequestException({
         statusCode: 400,
         error: 'Bad Request',
@@ -331,22 +330,27 @@ export default class ProgressService {
     }
   }
 
-  async getVideoProgress(userId: number, lessonId: string) {
+  async getVideoProgress(userId: string, lessonId: string) {
     return this.prisma.videoProgress.findUnique({
       where: {
+        course: {
+          organizationId: 'default-academic',
+          enrollments: { some: { userId, status: 'ACTIVE' } },
+        },
         userId_lessonId: {
-          userId: userId.toString(),
+          userId,
           lessonId,
         },
       },
     });
   }
 
-  async getCourseVideosProgress(userId: number, courseId: string) {
+  async getCourseVideosProgress(userId: string, courseId: string) {
     const enrollment = await this.prisma.enrollment.findFirst({
-      where: {
-        userId: userId.toString(),
-        courseId,
+      where: activeEnrollment(userId, courseId),
+      select: {
+        progress: true,
+        course: { select: { organization: { select: { modules: true } } } },
       },
     });
 
@@ -370,7 +374,7 @@ export default class ProgressService {
       }),
       this.prisma.videoProgress.findMany({
         where: {
-          userId: userId.toString(),
+          userId,
           courseId,
         },
       }),
@@ -386,7 +390,7 @@ export default class ProgressService {
     const passedAttempts = linkedAssessmentIds.length
       ? await this.prisma.assessmentAttempt.findMany({
           where: {
-            userId: userId.toString(),
+            userId,
             assessmentId: { in: linkedAssessmentIds },
             passed: true,
           },
@@ -397,8 +401,9 @@ export default class ProgressService {
       ...new Set(passedAttempts.map((a) => a.assessmentId)),
     ];
 
+    const byLesson = new Map(videoProgress.map((row) => [row.lessonId, row]));
     const lessonsWithProgress = lessons.map((lesson) => {
-      const progress = videoProgress.find((p) => p.lessonId === lesson.id) || {
+      const progress = byLesson.get(lesson.id) || {
         completed: false,
         watchTime: 0,
       };
@@ -411,6 +416,21 @@ export default class ProgressService {
     });
 
     return {
+      hasCertificate:
+        JSON.parse(enrollment.course.organization.modules).includes(
+          'certifications',
+        ) &&
+        Boolean(
+          await this.prisma.certificate.findFirst({
+            where: {
+              userId,
+              courseId,
+              organizationId: 'default-academic',
+              approvalStatus: 'APPROVED',
+            },
+            select: { id: true },
+          }),
+        ),
       overallProgress: enrollment.progress,
       lessons: lessonsWithProgress,
       passedAssessmentIds,

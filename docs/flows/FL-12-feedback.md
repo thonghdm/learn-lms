@@ -2,7 +2,7 @@
 
 [Quay về tổng quan](../PROJECT_OVERVIEW.md#6-sơ-đồ-điều-hướng-toàn-app-và-các-flow)
 
-**Màn hình** [S-10](../PROJECT_OVERVIEW.md#s-10), [S-11](../PROJECT_OVERVIEW.md#s-11), [S-31](../PROJECT_OVERVIEW.md#s-31), [S-37](../PROJECT_OVERVIEW.md#s-37). **Phát hiện** —.
+**Màn hình** [S-10](../PROJECT_OVERVIEW.md#s-10), [S-11](../PROJECT_OVERVIEW.md#s-11), [S-31](../PROJECT_OVERVIEW.md#s-31), [S-37](../PROJECT_OVERVIEW.md#s-37). **Báo cáo kiểm toán** [FL-12 Audit & Implementation Plan](../FL-12-AUDIT-AND-IMPLEMENTATION-PLAN.md).
 
 ## Điều kiện và kết quả
 
@@ -30,20 +30,20 @@ flowchart TD
 
 | Bước | Xử lý | Nhánh lỗi và việc cần đối soát | Bằng chứng |
 | --- | --- | --- | --- |
-| 1 | Tính quyền hiện form và bản ghi hiện tại | Khóa không tồn tại hoặc chưa đủ điều kiện. | `backend/src/learner/course-review.service.ts:49` |
-| 2 | Validate và ghi review theo learner/khóa | Kiểm phạm vi và điểm. | `backend/src/learner/course-review.service.ts:87` |
-| 3 | Validate đáp án theo template và ghi response | Giá trị sai hoặc thiếu câu bắt buộc bị chặn. | `backend/src/learner/course-survey.service.ts:352` |
-| 4 | Tổng hợp báo cáo phía quản trị | Kiểm giữa các phiên bản mẫu và danh tính nếu ẩn danh. | `backend/src/learner/course-survey.service.ts:438` |
+| 1 | Tính quyền hiện form và bản ghi hiện tại | Khóa không thuộc `default-academic` hoặc chưa `PUBLISHED` trả `404`; review đòi hoàn thành khóa (`COURSE_NOT_COMPLETED`) hoặc đã có review từ trước (chặn `INACTIVE_USER`); khảo sát đòi enrollment `ACTIVE` + mẫu `ACTIVE` gắn trên khóa. | `backend/src/learner/course-review.service.ts:49`, `backend/src/learner/course-survey.service.ts:305` |
+| 2 | Validate và ghi review theo learner/khóa | Khóa giao dịch `course-review` (`userId`, `courseId`), tái kiểm tra điều kiện và `INACTIVE_USER` trong transaction, từ chối rating boolean/thập phân/ngoài `1..5` và comment `> 2000` ký tự; khóa bất biến `anonymous` sau lần gửi đầu (`409 ANONYMITY_IMMUTABLE`, bỏ qua giữ nguyên giá trị cũ). | `backend/src/learner/course-review.dto.ts`, `backend/src/learner/course-review.service.ts` |
+| 3 | Validate đáp án theo template và ghi response | Khóa giao dịch `course-survey` và khóa chia sẻ `survey-template` (đọc lại `Course` sau khóa), bắt buộc `surveyTemplateId` + `surveyTemplateRevision` (`409 SURVEY_TEMPLATE_CHANGED` khi lệch hoặc sửa câu hỏi), khóa bất biến `anonymous` (`409 ANONYMITY_IMMUTABLE`), bảo toàn phản hồi lịch sử khi khóa đổi mẫu (`409 HISTORICAL_SURVEY_RESPONSE_LOCKED`), chặn sửa cấu trúc mẫu đang dùng (`409 SURVEY_TEMPLATE_IN_USE`), không cho xóa mẫu còn phản hồi (`409`) và không gắn mẫu `ARCHIVED` vào khóa (`400`). | `backend/src/learner/course-survey.service.ts`, `backend/src/learner/survey-template-revision.ts`, `backend/src/admin/certificates/templates.service.ts`, `backend/src/admin/admin.service.ts` |
+| 4 | Tổng hợp báo cáo và xuất CSV phía quản trị | Áp phạm vi `OrgUnit` từ chối mặc định (`feedbackScope` / `resultScope` / `TeamManagerGuard`), áp ngưỡng tối thiểu **5 học viên ẩn danh riêng biệt** (`COHORT_TOO_SMALL`, ẩn small-cell & tách cặp review/survey khác chế độ ẩn danh), ẩn `id`, PII, `orgUnitName` và timestamp trên bản ghi ẩn danh đạt ngưỡng, chặn `search` khớp PII trên bản ghi ẩn danh, cô lập `questionStats` theo `surveyTemplateId` + `type`, trung hòa công thức CSV và gắn `Cache-Control: private, no-store` cho cả 6 endpoint JSON/CSV. | `backend/src/learner/feedback-privacy.ts`, `backend/src/admin/courses/course-builder.controller.ts`, `backend/src/admin/overview/admin-overview.controller.ts`, `backend/src/admin/overview/report-data.service.ts`, `backend/src/team-center/team-center.controller.ts` |
 
-**Dữ liệu biên** Template bị archive, không đủ điều kiện, update response, báo cáo 0 mục.
+**Dữ liệu biên** Nhóm ẩn danh `1..4` người (kèm hoặc không kèm phản hồi công khai), lọc sao/tìm kiếm thu hẹp nhóm ẩn danh dưới 5, cặp review+survey khác cờ `anonymous`, template bị archive/sửa cấu trúc/chuyển mẫu, đổi `anonymous` sau khi gửi, tài khoản quản trị không quản lý `OrgUnit`.
 
 ## Trạng thái tải ở màn học viên
 
-Khi học viên đủ điều kiện gửi nhận xét hoặc khảo sát, biểu mẫu khóa trường nhập và đóng hộp thoại trong khi gửi. Lỗi giữ biểu mẫu để người dùng sửa hoặc thử lại.
+Khi học viên đủ điều kiện gửi nhận xét hoặc khảo sát, biểu mẫu giải thích trước khi gửi rằng lựa chọn ẩn danh không thể đổi về sau và khóa công tắc ẩn danh ở chế độ chỉ đọc khi chỉnh sửa; khóa trường nhập và khóa nút đóng/Escape/bấm ngoài hộp thoại trong khi gửi; khảo sát gửi kèm `surveyTemplateId` và `surveyTemplateRevision`. Nếu khóa đã đổi sang mẫu khác sau khi học viên nộp trước đó, hộp thoại hiển thị phản hồi lịch sử ở chế độ chỉ đọc. Lỗi giữ nguyên dữ liệu đã nhập; khi timeout/mất phản hồi hiển thị `ambiguousOutcome` và làm mới trạng thái từ server thay vì tự gửi lại; lỗi `SURVEY_TEMPLATE_CHANGED` / `HISTORICAL_SURVEY_RESPONSE_LOCKED` / `ANONYMITY_IMMUTABLE` / `ENROLLMENT_REQUIRED` / `SURVEY_NOT_ATTACHED` hiển thị thông báo đa ngôn ngữ (`vi`/`zh-TW`/`en`) và đồng bộ lại trạng thái.
 
 ## Trạng thái tải ở màn hình quản trị
 
-Báo cáo giữ nội dung khi đổi trang và tạm khóa phân trang trong lúc tải. [Trạng thái tải và lỗi dùng chung ở frontend](../PROJECT_OVERVIEW.md#trạng-thái-tải-và-lỗi-dùng-chung-ở-frontend).
+Báo cáo giữ nội dung khi đổi trang và tạm khóa phân trang (`loading || isRefreshing`) trong lúc tải. [Trạng thái tải và lỗi dùng chung ở frontend](../PROJECT_OVERVIEW.md#trạng-thái-tải-và-lỗi-dùng-chung-ở-frontend).
 
 ## Checklist QA
 

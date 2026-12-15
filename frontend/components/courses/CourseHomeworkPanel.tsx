@@ -1,7 +1,7 @@
 "use client";
 
 import { LoadingRegion } from "@/components/ui/loading";
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { CheckCircle2, Clock3, FilePenLine } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -32,6 +32,10 @@ export function CourseHomeworkPanel({
 }) {
   const { t, intlTag } = useLocale();
   const copy = t.courseHomework;
+  const [owner, setOwner] = useState({ token, courseId, generation: 0 });
+  if (owner.token !== token || owner.courseId !== courseId) {
+    setOwner({ token, courseId, generation: owner.generation + 1 });
+  }
   const { resource, data } = useCourseHomework(courseId, token, initialData);
 
   const visibleItems = useMemo(() => {
@@ -145,7 +149,7 @@ export function CourseHomeworkPanel({
 
           return (
             <HomeworkItem
-              key={assignment.id}
+              key={`${owner.generation}-${assignment.id}-${assignment.submission?.currentAttemptNumber ?? 0}`}
               courseId={courseId}
               homeworkEnabled={data.homeworkEnabled}
               assignment={assignment}

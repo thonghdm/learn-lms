@@ -208,16 +208,19 @@ export interface CertificateApprovalItem {
   reviewNote: string | null;
   issuedAt: string | null;
   expiresAt: string | null;
+  isSelf?: boolean;
 }
 
 export type CertificateApprovalsResponse =
   PageResponse<CertificateApprovalItem> & {
     counts: Record<CertificateApprovalStatus, number>;
+    certificationsEnabled?: boolean;
   };
 
 export interface CertificatePreviewResponse {
   template: CertificateTemplate | null;
   approvalStatus: CertificateApprovalStatus;
+  certificationsEnabled?: boolean;
   values: {
     studentName: string;
     employeeCode: string | null;
@@ -277,6 +280,10 @@ export interface AnnouncementTargetOptions {
     level: number;
   }[];
   users: AnnouncementTargetUser[];
+  capabilities?: {
+    canTargetAll: boolean;
+    canTargetRoles: boolean;
+  };
 }
 
 export interface AnnouncementPayload {

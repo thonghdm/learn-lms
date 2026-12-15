@@ -1,12 +1,7 @@
 "use client";
 
 import { useId, useRef, useState } from "react";
-import {
-  ClipboardList,
-  Eye,
-  EyeOff,
-  Star,
-} from "lucide-react";
+import { ClipboardList, Eye, EyeOff, Star } from "lucide-react";
 import { toast } from "sonner";
 import {
   Dialog,
@@ -24,6 +19,7 @@ import { ButtonLoading } from "@/components/ui/loading";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { submitLearnerCourseSurvey } from "@/lib/api";
+import { classifyApiError } from "@/lib/api-error";
 import { resolveMultiLang } from "@/components/admin/shared/MultiLangInput";
 import { useLocale } from "@/lib/i18n/use-locale";
 import { choiceQuestion } from "@/lib/survey-builder";
@@ -45,6 +41,7 @@ interface CourseSurveyDialogProps {
   token?: string;
   surveyState: LearnerCourseSurveyState | null;
   onSubmitted: (response: CourseSurveyResponseRecord) => void;
+  onRefreshState?: () => Promise<void> | void;
 }
 
 type AnswerValue = string | number | string[];
@@ -84,13 +81,28 @@ export function CourseSurveyDialog({
   token,
   surveyState,
   onSubmitted,
+  onRefreshState,
 }: CourseSurveyDialogProps) {
-  if (!open || !surveyState?.surveyTemplate) return null;
+  const historicalLocked = Boolean(
+    surveyState?.historicalResponseLocked && surveyState?.historicalResponse,
+  );
+  if (!open || (!surveyState?.surveyTemplate && !historicalLocked)) return null;
+  if (historicalLocked && surveyState?.historicalResponse) {
+    return (
+      <HistoricalCourseSurveyDialog
+        open={open}
+        onOpenChange={onOpenChange}
+        courseTitle={courseTitle}
+        response={surveyState.historicalResponse}
+      />
+    );
+  }
+  if (!surveyState?.surveyTemplate) return null;
   const existing = surveyState.response ?? null;
 
   return (
     <CourseSurveyDialogBody
-      key={`${courseId}:${surveyState.surveyTemplate.id}:${existing?.id ?? "new"}:${existing?.updatedAt ?? ""}`}
+      key={`${courseId}:${surveyState.surveyTemplate.id}:${surveyState.surveyTemplate.revision}:${existing?.id ?? "new"}:${existing?.updatedAt ?? ""}`}
       open={open}
       onOpenChange={onOpenChange}
       courseId={courseId}
@@ -99,7 +111,92 @@ export function CourseSurveyDialog({
       template={surveyState.surveyTemplate}
       existing={existing}
       onSubmitted={onSubmitted}
+      onRefreshState={onRefreshState}
     />
+  );
+}
+
+function HistoricalCourseSurveyDialog({
+  open,
+  onOpenChange,
+  courseTitle,
+  response,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  courseTitle: string;
+  response: CourseSurveyResponseRecord;
+}) {
+  const { t, intlTag } = useLocale();
+  const s = t.courseSurvey;
+  const formattedDate = new Intl.DateTimeFormat(intlTag, {
+    dateStyle: "medium",
+    timeStyle: "short",
+  }).format(new Date(response.updatedAt));
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent
+        closeLabel={t.common.admin.close}
+        className="flex max-h-[90dvh] flex-col gap-0 overflow-hidden border-border/80 p-0 sm:max-w-xl"
+      >
+        <div className="shrink-0 border-b bg-card px-4 pt-5 pb-4 pr-14 sm:px-6 sm:pt-6 sm:pb-5 sm:pr-14">
+          <DialogHeader className="space-y-2.5 text-left">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="inline-flex size-9 items-center justify-center rounded-xl bg-muted text-muted-foreground">
+                <ClipboardList aria-hidden="true" className="size-4.5" />
+              </span>
+              <Badge variant="secondary">
+                {response.anonymous
+                  ? s.anonymousOnBadge
+                  : s.anonymousOffBadge}
+              </Badge>
+              <Badge variant="info">{formattedDate}</Badge>
+            </div>
+            <DialogTitle className="text-xl font-semibold tracking-tight">
+              {s.historicalLockedTitle}
+            </DialogTitle>
+            <DialogDescription className="space-y-1">
+              <span className="block font-semibold text-foreground">
+                {courseTitle}
+              </span>
+              <span className="block text-xs leading-relaxed text-muted-foreground">
+                {s.historicalLockedDescription}
+              </span>
+            </DialogDescription>
+          </DialogHeader>
+        </div>
+
+        <div className="min-h-0 flex-1 space-y-3 overflow-y-auto px-4 py-4 sm:px-6 sm:py-5">
+          {response.answers.map((ans, index) => (
+            <div
+              key={`${ans.questionId}-${index}`}
+              className="space-y-1 rounded-xl border border-border bg-muted/30 p-3.5"
+            >
+              <p className="text-xs font-medium text-muted-foreground">
+                {ans.prompt || ans.questionId}
+              </p>
+              <p className="text-sm font-semibold text-foreground">
+                {Array.isArray(ans.value)
+                  ? ans.value.join(", ")
+                  : String(ans.value)}
+              </p>
+            </div>
+          ))}
+        </div>
+
+        <DialogFooter className="shrink-0 border-t bg-card px-4 pt-4 pb-[max(1rem,env(safe-area-inset-bottom))] sm:px-6">
+          <Button
+            type="button"
+            variant="outline"
+            className="rounded-xl"
+            onClick={() => onOpenChange(false)}
+          >
+            {s.closeBtn}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 }
 
@@ -112,6 +209,7 @@ function CourseSurveyDialogBody({
   template,
   existing,
   onSubmitted,
+  onRefreshState,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -121,6 +219,7 @@ function CourseSurveyDialogBody({
   template: CourseSurveyTemplate;
   existing: CourseSurveyResponseRecord | null;
   onSubmitted: (response: CourseSurveyResponseRecord) => void;
+  onRefreshState?: () => Promise<void> | void;
 }) {
   const { t, locale } = useLocale();
   const s = t.courseSurvey;
@@ -172,7 +271,9 @@ function CourseSurveyDialogBody({
       const saved = await submitLearnerCourseSurvey(
         courseId,
         {
-          anonymous,
+          surveyTemplateId: template.id,
+          surveyTemplateRevision: template.revision,
+          ...(existing ? {} : { anonymous }),
           answers: formattedAnswers,
         },
         token,
@@ -182,12 +283,32 @@ function CourseSurveyDialogBody({
       onSubmitted(saved);
       onOpenChange(false);
     } catch (error) {
-      const code = (
-        error as { response?: { data?: { code?: string } } } | undefined
-      )?.response?.data?.code;
-      toast.error(
-        code === "SURVEY_NOT_ATTACHED" ? s.notAttachedError : s.saveError,
-      );
+      if (classifyApiError(error).isUncertainOutcome) {
+        toast.error(t.common.loading.ambiguousOutcome);
+        void onRefreshState?.();
+      } else {
+        const code = (
+          error as { response?: { data?: { code?: string } } } | undefined
+        )?.response?.data?.code;
+        if (code === "SURVEY_TEMPLATE_CHANGED") {
+          toast.error(s.templateChangedError);
+          void onRefreshState?.();
+        } else if (code === "HISTORICAL_SURVEY_RESPONSE_LOCKED") {
+          toast.error(s.historicalLockedError);
+          void onRefreshState?.();
+        } else if (code === "ANONYMITY_IMMUTABLE") {
+          toast.error(s.anonymityImmutableError);
+          void onRefreshState?.();
+        } else if (code === "ENROLLMENT_REQUIRED") {
+          toast.error(s.enrollmentRequiredError);
+          void onRefreshState?.();
+        } else if (code === "SURVEY_NOT_ATTACHED") {
+          toast.error(s.notAttachedError);
+          void onRefreshState?.();
+        } else {
+          toast.error(s.saveError);
+        }
+      }
     } finally {
       submitLock.current = false;
       setSubmitting(false);
@@ -195,8 +316,19 @@ function CourseSurveyDialogBody({
   };
 
   return (
-    <Dialog open={open} onOpenChange={(next) => { if (!submitLock.current) onOpenChange(next); }}>
+    <Dialog
+      open={open}
+      onOpenChange={(next) => {
+        if (!submitLock.current) onOpenChange(next);
+      }}
+    >
       <DialogContent
+        onEscapeKeyDown={(event) => {
+          if (submitLock.current) event.preventDefault();
+        }}
+        onPointerDownOutside={(event) => {
+          if (submitLock.current) event.preventDefault();
+        }}
         closeLabel={t.common.admin.close}
         className="flex max-h-[90dvh] flex-col gap-0 overflow-hidden border-border/80 p-0 sm:max-w-xl"
       >
@@ -207,9 +339,7 @@ function CourseSurveyDialogBody({
                 <ClipboardList aria-hidden="true" className="size-4.5" />
               </span>
               {templateTitle ? (
-                <Badge variant="secondary">
-                  {templateTitle}
-                </Badge>
+                <Badge variant="secondary">{templateTitle}</Badge>
               ) : null}
               {existing ? (
                 <Badge variant="success" dot>
@@ -250,14 +380,20 @@ function CourseSurveyDialogBody({
                           <span className="mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-lg bg-muted text-xs font-semibold tabular-nums text-muted-foreground">
                             {index + 1}
                           </span>
-                          <span className="leading-snug">{question.prompt}</span>
+                          <span className="leading-snug">
+                            {question.prompt}
+                          </span>
                         </legend>
                         <Badge
-                          variant={question.required ? "destructive" : "secondary"}
+                          variant={
+                            question.required ? "destructive" : "secondary"
+                          }
                           dot={question.required}
                           className="shrink-0"
                         >
-                          {question.required ? s.requiredBadge : s.optionalBadge}
+                          {question.required
+                            ? s.requiredBadge
+                            : s.optionalBadge}
                         </Badge>
                       </div>
 
@@ -446,10 +582,16 @@ function CourseSurveyDialogBody({
                   <p className="text-xs leading-relaxed text-muted-foreground">
                     {s.anonymousHint}
                   </p>
+                  <p className="text-xs leading-relaxed text-muted-foreground">
+                    {existing
+                      ? s.anonymousLockedHint
+                      : s.anonymousImmutableHint}
+                  </p>
                 </div>
                 <Switch
                   id={anonSwitchId}
                   checked={anonymous}
+                  disabled={Boolean(existing) || submitting}
                   onCheckedChange={setAnonymous}
                 />
               </div>

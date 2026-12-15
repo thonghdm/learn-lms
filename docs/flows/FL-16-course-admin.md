@@ -45,7 +45,7 @@ flowchart TD
 
 ## Hành vi trên worktree
 
-Legacy và admin dùng cùng kiểm tra xóa Course trong transaction và cùng đồng bộ status/isPublic. Khóa có dữ liệu học trả 409 và có thể archive. Admin create/update trả 400 khi bật cờ hoàn thành theo điểm danh. Form bài legacy giữ UUID, tạo bài thêm cuối khóa, sửa nội dung qua content. [B-001](../BUGS.md#b-001), [B-006](../BUGS.md#b-006), [B-014](../BUGS.md#b-014), [B-017](../BUGS.md#b-017), [B-027](../BUGS.md#b-027).
+Legacy và admin dùng chung `lockAcademicCourse`, `publicationUpdate`, `assertCourseReadyForPublish`, `assertCourseStructureEditable`, `deleteUnusedAcademicCourse` và `deleteAcademicLessonSafe` trong transaction (`TenantConfig FOR UPDATE` → `Course FOR UPDATE`). Theo `D16-01`, `DRAFT`/`ARCHIVED` luôn có `isPublic = false`, còn `PUBLISHED` mặc định ở chế độ nội bộ (`isPublic = false`) trừ khi chọn công khai tường minh và không tự đổi `enrollmentMode`. Theo `D16-02`, khóa `ONLINE` bắt buộc có ít nhất 1 chương và không chương nào rỗng nội dung/media khi xuất bản. Theo `D16-03`, khóa đã từng xuất bản có lịch sử `Enrollment` (kể cả `CANCELLED`) hoặc có hoạt động học tập thực tế bị khóa chỉnh sửa cấu trúc (`409 COURSE_STRUCTURE_PROTECTED`) trên mọi đường admin, legacy, import, bài tập bắt buộc và liên kết bài kiểm tra (vẫn cho sửa metadata, hiển thị, chính sách ghi danh, khảo sát/chứng chỉ, chấm bài và gia hạn; khóa `DRAFT` chưa từng xuất bản chỉ có phân công trước vẫn sửa được); thiết kế dài hạn tách riêng tại [Course Versioning Design](../superpowers/specs/2026-12-15-course-versioning-design.md). Theo `D16-04`, `duplicateCourse` tạo bản `DRAFT` nội bộ mới, sao chép tệp vật lý cho `MediaAsset` thuộc khóa nguồn, từ chối `409 COURSE_DUPLICATE_MEDIA_RESTRICTED` nếu tham chiếu media riêng khóa khác, và không sao chép bài tập tùy chỉnh, liên kết bài kiểm tra hay dữ liệu học viên. Lưu ý: chứng chỉ `APPROVED` được bảo toàn theo FL-10 (không tự thu hồi), trong khi đóng băng nội dung hiển thị chứng chỉ là thiết kế `Certificate Snapshot` (`D10-05`). Khóa có bất kỳ phụ thuộc học tập/cấu trúc nào (`Enrollment`, `TrainingAssignment`, `CourseAssignmentRule`, `EnrollmentRequest`, `Certificate`, `VideoProgress`, `HomeworkSubmission`/tệp đính kèm, `CourseReview`, `CourseSurveyResponse`, `LearningProgramCourse`, `OfflineAttendance`, `OfflineSession` đã mở/đóng/ký, `TrainingCycle`, hoặc `CourseAssessmentLink` có lịch sử thi của học viên thuộc khóa) trả `409`. [B-001](../BUGS.md#b-001), [B-006](../BUGS.md#b-006), [B-014](../BUGS.md#b-014), [B-017](../BUGS.md#b-017), [B-027](../BUGS.md#b-027), [Báo cáo kiểm toán FL-16](../FL-16-AUDIT-AND-IMPLEMENTATION-PLAN.md).
 
 ## Trạng thái tải ở màn hình quản trị
 
@@ -65,8 +65,8 @@ Bài học đợi danh sách khóa trước khi chọn hành động cho trạng
 
 ### Ca hồi quy đã chạy trên worktree
 
-- [x] **PASS** · B-001/B-006 · Jest admin-courses.e2e-spec.ts kiểm hai đường xóa 409, giữ enrollment/VideoProgress và archive rời danh mục.
-- [x] **PASS** · B-017/B-027 · Jest admin-courses.e2e-spec.ts kiểm true bị từ chối và tạo/sửa bài bằng UUID.
+- [x] **PASS** · B-001/B-006/B-017/B-027 (`admin-courses.e2e-spec.ts`) · **19/19 PASS** trên PostgreSQL 16 cô lập (`fl16pg:55439`, `InternalApiKeyGuard` bật).
+- [x] **PASS** · FL-16 (`course-lifecycle-fl16.verify.cjs`) · PostgreSQL 16 cô lập (`fl16pg:55439`) với `InternalApiKeyGuard`: RBAC `/admin/lessons`, quyền tác giả legacy, cô lập tổ chức riêng `404`, `D16-01`..`D16-04` (xuất bản nội bộ mặc định, kiểm sẵn sàng `ONLINE`, bảo vệ cấu trúc `409 COURSE_STRUCTURE_PROTECTED`, nhân bản bảo thủ + cô lập/sao chép media thuộc khóa), safety follow-ups và **7 ca concurrency chồng lấn thật** (Cases A–G).
 
 
 ## Giao diện Phase 4B
@@ -74,3 +74,7 @@ Bài học đợi danh sách khóa trước khi chọn hành động cho trạng
 Chuyển `/admin/courses*` và `/admin/lessons` sang Brand v2 (`data-brand="v2"`), bỏ `admin-console-theme`, chuẩn hóa bảng, builder, bài tập, đánh giá/khảo sát và giữ `Sparkles` riêng cho AI Wizard.
 
 - [ ] Kiểm tra Light/Dark, bảng khóa học, builder chương, bài tập và AI Wizard trên trình duyệt (chưa kiểm chứng).
+
+## Hồi quy [FL-07](FL-07-homework.md)
+
+Khi sửa đề đồng thời với lần nộp đầu, kiểm tra số bài nộp sau khi khóa assignment. Không thay tiêu đề, đề hoặc tệp sau lần nộp đầu.

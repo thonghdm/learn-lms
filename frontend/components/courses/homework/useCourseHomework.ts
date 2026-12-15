@@ -10,7 +10,7 @@ export function useCourseHomework(
   const resource = useAsyncResource<CourseHomeworkResponse>(
     (signal) => fetchCourseHomework(courseId, token, signal),
     [courseId, token],
-    { enabled: initialData === undefined, keepPreviousData: true },
+    { enabled: initialData === undefined },
   );
   const data = initialData ?? resource.data;
   return { resource, data };
