@@ -3511,6 +3511,7 @@ export interface LearningCenterMessages {
     available: string;
     due: string;
     openCourse: string;
+    lockedPrerequisite: string;
     lockedScheduled: string;
     lockedOverdue: string;
     submitTest: string;
@@ -3538,7 +3539,6 @@ export interface LearningCenterMessages {
       resumeBannerDesc: (answered: number, total: number) => string;
       resumeExpiredTitle: string;
       resumeExpiredDesc: string;
-      submitExpiredDraft: string;
       totalPointsStat: (points: number) => string;
       unlimitedTime: string;
       ungradedBadge: string;
@@ -3576,7 +3576,6 @@ export interface LearningCenterMessages {
       timeWarning5m: string;
       timeWarning1m: string;
       timedSessionExpired: string;
-      timeUpAutoSubmit: string;
       deadlineCappedNotice: string;
       questionOf: (index: number, total: number) => string;
       typeSingle: string;

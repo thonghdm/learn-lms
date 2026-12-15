@@ -1,4 +1,14 @@
-import { pendingSubmissionIds, submissionPolicy } from '../homework/submission-policy';
+import { activeAcademicUser } from '../team-center/team-scope.service';
+import {
+  accessibleAssessmentIds,
+  academicAssessment,
+  assessmentEligibility,
+  expiredTimedAttempts,
+} from './assessment-policy';
+import {
+  pendingSubmissionIds,
+  submissionPolicy,
+} from '../homework/submission-policy';
 import { getCourseLocks } from '../progress/course-gate.util';
 import { ancestorIdsFor } from '../enrollments/mandatory-course';
 import { visibleLearningCourse } from '../enrollments/active-enrollment';
@@ -37,6 +47,7 @@ type RuleSnapshot = {
 };
 
 type AssessmentSnapshot = {
+  visibility: string;
   id: string;
   title: string;
   availableFrom: Date | null;
@@ -89,6 +100,10 @@ export class LearnerDashboardService {
         where: { id: userId },
         select: {
           id: true,
+          memberships: {
+            where: activeAcademicUser.memberships.some,
+            select: { active: true },
+          },
           firstName: true,
           lastName: true,
           username: true,
@@ -284,7 +299,10 @@ export class LearnerDashboardService {
         : Promise.resolve([]),
       this.db.assessmentAssignment.findMany({
         where: {
-          AND: [{ assessment: { status: 'PUBLISHED' } }, audienceFilter],
+          AND: [
+            { assessment: { ...academicAssessment, status: 'PUBLISHED' } },
+            audienceFilter,
+          ],
         },
         select: {
           dueAt: true,
@@ -298,6 +316,7 @@ export class LearnerDashboardService {
               availableFrom: true,
               passScore: true,
               graded: true,
+              visibility: true,
               allowRetake: true,
               timeLimitEnabled: true,
               timeLimitMinutes: true,
@@ -320,7 +339,7 @@ export class LearnerDashboardService {
         ? this.db.courseAssessmentLink.findMany({
             where: {
               courseId: { in: courseIds },
-              assessment: { status: 'PUBLISHED' },
+              assessment: { ...academicAssessment, status: 'PUBLISHED' },
             },
             select: {
               courseId: true,
@@ -335,6 +354,7 @@ export class LearnerDashboardService {
                   availableFrom: true,
                   passScore: true,
                   graded: true,
+                  visibility: true,
                   allowRetake: true,
                   timeLimitEnabled: true,
                   timeLimitMinutes: true,
@@ -512,7 +532,14 @@ export class LearnerDashboardService {
       const hasActiveEnrollment = enrollmentByCourse.has(courseId);
       mandatoryById.set(
         courseId,
-        this.mandatoryItem(course, stats, dueAt, now, dueSoonLimit, hasActiveEnrollment),
+        this.mandatoryItem(
+          course,
+          stats,
+          dueAt,
+          now,
+          dueSoonLimit,
+          hasActiveEnrollment,
+        ),
       );
     }
 
@@ -539,7 +566,7 @@ export class LearnerDashboardService {
 
     const certsEnabled = Boolean(
       organization &&
-        JSON.parse(organization.modules).includes('certifications'),
+      JSON.parse(organization.modules).includes('certifications'),
     );
     const certifiedSet = new Set(certificates.map((c) => c.courseId));
 
@@ -570,24 +597,28 @@ export class LearnerDashboardService {
     const locked = await getCourseLocks(this.db, userId, courseIds);
     const pendingHomework = this.pendingHomework(
       homework.filter(
-        (row) => !locked(row.courseId, row.lesson?.order ?? -Infinity) &&
+        (row) =>
+          !locked(row.courseId, row.lesson?.order ?? -Infinity) &&
           !pending.has(row.submissions[0]?.id) &&
           !submissionPolicy(row, row.submissions[0], now).reason,
       ),
       now,
     );
-    const assessments = this.assessmentItems(
-      assessmentAssignments,
-      linkedAssessments,
-      attempts,
-      grants,
-      timers,
-      userId,
-      roleIds,
-      ancestorIds,
-      courseIds,
-      now,
-    );
+    const assessments = learner.memberships.length
+      ? this.assessmentItems(
+          assessmentAssignments,
+          linkedAssessments,
+          accessibleAssessmentIds(linkedAssessments, locked),
+          attempts,
+          grants,
+          timers,
+          userId,
+          roleIds,
+          ancestorIds,
+          courseIds,
+          now,
+        )
+      : [];
     const todayFocus = this.todayFocus(
       mandatoryByDue,
       pendingHomework,
@@ -892,6 +923,7 @@ export class LearnerDashboardService {
       chapter: { title: string; order: number } | null;
       assessment: AssessmentSnapshot;
     }>,
+    accessible: Set<string>,
     attempts: Array<{
       assessmentId: string;
       score: number;
@@ -917,8 +949,7 @@ export class LearnerDashboardService {
     const expiredByAssessment = new Map(
       timers.map((timer) => [
         timer.assessmentId,
-        timer.expiredCount +
-          Number(Boolean(timer.expiresAt && timer.expiresAt <= now)),
+        expiredTimedAttempts(timer, now),
       ]),
     );
     const attemptMap = new Map<string, typeof attempts>();
@@ -995,6 +1026,7 @@ export class LearnerDashboardService {
           ancestorIds.includes(id),
         );
       if (!matches) continue;
+      accessible.add(assignment.assessment.id);
       const links = assignment.assessment.courseLinks.filter((link) =>
         courseIds.includes(link.courseId),
       );
@@ -1038,13 +1070,6 @@ export class LearnerDashboardService {
             assessmentAttempts.length +
             (expiredByAssessment.get(assessment.id) ?? 0);
           const additionalAttemptsGranted = grantMap.get(assessment.id) ?? 0;
-          const maxAttempts = assessment.allowRetake
-            ? null
-            : 1 + additionalAttemptsGranted;
-          const remainingAttempts =
-            maxAttempts !== null
-              ? Math.max(0, maxAttempts - usedAttempts)
-              : null;
           const bestScore = assessmentAttempts.length
             ? Math.max(
                 ...assessmentAttempts.map((attempt) =>
@@ -1055,16 +1080,19 @@ export class LearnerDashboardService {
               )
             : null;
           const passed = assessmentAttempts.some((attempt) => attempt.passed);
-          const isScheduled = Boolean(
-            assessment.availableFrom && assessment.availableFrom > now,
+          const {
+            isScheduled,
+            overdue,
+            maxAttempts,
+            remainingAttempts,
+            canTake: eligible,
+          } = assessmentEligibility(
+            assessment,
+            dueAt,
+            usedAttempts,
+            additionalAttemptsGranted,
+            now,
           );
-          const overdue = Boolean(dueAt && dueAt < now && !passed);
-          const canTake =
-            !isScheduled &&
-            !overdue &&
-            (assessment.allowRetake
-              ? assessmentAttempts.length === 0 || !passed
-              : usedAttempts < 1 + additionalAttemptsGranted);
           const status: AssessmentStatus = isScheduled
             ? 'SCHEDULED'
             : passed
@@ -1082,7 +1110,7 @@ export class LearnerDashboardService {
             placement,
             status,
             overdue,
-            canTake,
+            canTake: eligible && accessible.has(assessment.id),
             questionCount: assessment._count.questions,
             totalPoints: assessment.questions.reduce((s, q) => s + q.points, 0),
             timeLimitMinutes: assessment.timeLimitEnabled

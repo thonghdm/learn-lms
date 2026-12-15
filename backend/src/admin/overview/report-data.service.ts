@@ -1,3 +1,4 @@
+import { academicAssessment } from '../../learner/assessment-policy';
 import { Injectable, PayloadTooLargeException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
@@ -166,14 +167,14 @@ export class ReportDataService {
     return {
       user: this.users(q, scope),
       course: this.courses(q),
-      lesson: filterValue(q.courseId)
-        ? { courseId: q.courseId }
-        : undefined,
+      lesson: filterValue(q.courseId) ? { courseId: q.courseId } : undefined,
       viewCount: { gte: q.minViews },
     };
   }
   private repeatViewsCount(q: ReportQueryDto, scope?: ReportScope) {
-    return this.db.videoProgress.count({ where: this.repeatViewsWhere(q, scope) });
+    return this.db.videoProgress.count({
+      where: this.repeatViewsWhere(q, scope),
+    });
   }
   private async repeatViewsPage(q: ReportQueryDto, scope?: ReportScope) {
     const where = this.repeatViewsWhere(q, scope);
@@ -216,25 +217,30 @@ export class ReportDataService {
       pagination: pagination(q.page, q.pageSize, total),
     };
   }
-  private satisfactionCte(
-    q: ReportQueryDto,
-    scope?: ReportScope,
-  ): Prisma.Sql {
+  private satisfactionCte(q: ReportQueryDto, scope?: ReportScope): Prisma.Sql {
     const filters: Prisma.Sql[] = [
       Prisma.sql`c."organizationId" = ${academic}`,
     ];
     if (scope?.allowedOrgUnitIds) {
-      filters.push(scope.allowedOrgUnitIds.length
-        ? Prisma.sql`u."orgUnitId" IN (${Prisma.join(scope.allowedOrgUnitIds)})`
-        : Prisma.sql`FALSE`);
+      filters.push(
+        scope.allowedOrgUnitIds.length
+          ? Prisma.sql`u."orgUnitId" IN (${Prisma.join(scope.allowedOrgUnitIds)})`
+          : Prisma.sql`FALSE`,
+      );
       filters.push(Prisma.sql`u."active" = TRUE`);
-      filters.push(Prisma.sql`EXISTS (SELECT 1 FROM "Membership" m WHERE m."userId" = u.id AND m."organizationId" = ${academic} AND m.active = TRUE)`);
+      filters.push(
+        Prisma.sql`EXISTS (SELECT 1 FROM "Membership" m WHERE m."userId" = u.id AND m."organizationId" = ${academic} AND m.active = TRUE)`,
+      );
     } else {
-      filters.push(Prisma.sql`EXISTS (SELECT 1 FROM "Membership" m WHERE m."userId" = u.id AND m."organizationId" = ${academic})`);
+      filters.push(
+        Prisma.sql`EXISTS (SELECT 1 FROM "Membership" m WHERE m."userId" = u.id AND m."organizationId" = ${academic})`,
+      );
     }
-    if (filterValue(q.orgUnitId)) filters.push(Prisma.sql`u."orgUnitId" = ${q.orgUnitId}`);
+    if (filterValue(q.orgUnitId))
+      filters.push(Prisma.sql`u."orgUnitId" = ${q.orgUnitId}`);
     if (filterValue(q.courseId)) filters.push(Prisma.sql`c.id = ${q.courseId}`);
-    if (filterValue(q.enrollmentType)) filters.push(Prisma.sql`c."enrollmentMode" = ${q.enrollmentType}`);
+    if (filterValue(q.enrollmentType))
+      filters.push(Prisma.sql`c."enrollmentMode" = ${q.enrollmentType}`);
     const search = q.search?.trim();
     if (search)
       filters.push(
@@ -314,7 +320,15 @@ export class ReportDataService {
           submitted_at AS "submittedAt"
         FROM visible ORDER BY submitted_at DESC, id ASC
         OFFSET ${(q.page - 1) * q.pageSize} LIMIT ${q.pageSize}`),
-      this.db.$queryRaw<{ total: bigint; averageRating: number | null; promoters: bigint; detractors: bigint; ratedNps: bigint }[]>(Prisma.sql`${responseCte}
+      this.db.$queryRaw<
+        {
+          total: bigint;
+          averageRating: number | null;
+          promoters: bigint;
+          detractors: bigint;
+          ratedNps: bigint;
+        }[]
+      >(Prisma.sql`${responseCte}
         SELECT COUNT(*) AS total, AVG(rating)::float AS "averageRating",
           COUNT(*) FILTER (WHERE nps_category = 'PROMOTER') AS promoters,
           COUNT(*) FILTER (WHERE nps_category = 'DETRACTOR') AS detractors,
@@ -328,7 +342,11 @@ export class ReportDataService {
       summary: {
         averageRating: Math.round((stats.averageRating ?? 0) * 100) / 100,
         npsScore: ratedNps
-          ? Math.round(((Number(stats.promoters) - Number(stats.detractors)) / ratedNps) * 100)
+          ? Math.round(
+              ((Number(stats.promoters) - Number(stats.detractors)) /
+                ratedNps) *
+                100,
+            )
           : 0,
         totalResponses: total,
       },
@@ -684,7 +702,7 @@ export class ReportDataService {
     }
     if (name === 'assessments') {
       const users = await this.db.user.findMany({
-        where: this.users(q, scope),
+        where: { ...this.users(q, scope), ...activeAcademicUser },
         select: reportLearner,
       });
       const userMap = new Map(users.map((u) => [u.id, u]));
@@ -697,6 +715,7 @@ export class ReportDataService {
           ? { passed: ['PASS', 'PASSED'].includes(q.status!.toUpperCase()) }
           : {}),
         assessment: {
+          ...academicAssessment,
           AND: [
             {
               OR: [

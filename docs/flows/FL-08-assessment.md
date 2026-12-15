@@ -1,6 +1,6 @@
 # FL-08 — Làm bài kiểm tra và cấp thêm lượt
 
-[Quay về tổng quan](../PROJECT_OVERVIEW.md#6-sơ-đồ-điều-hướng-toàn-app-và-các-flow)
+[Quay về tổng quan](../PROJECT_OVERVIEW.md#6-sơ-đồ-điều-hướng-toàn-app-và-các-flow) · [Báo cáo kiểm toán FL-08](../FL-08-AUDIT-AND-IMPLEMENTATION-PLAN.md) · [Thiết kế Versioning (D08-02)](../superpowers/specs/2026-12-15-assessment-versioning-design.md)
 
 **Màn hình** [S-16](../PROJECT_OVERVIEW.md#s-16), [S-17](../PROJECT_OVERVIEW.md#s-17), [S-33](../PROJECT_OVERVIEW.md#s-33). **Phát hiện** [B-004](../BUGS.md#b-004).
 
@@ -49,7 +49,7 @@ sequenceDiagram
 
 ## Hành vi trên worktree
 
-Đề timed dùng POST /start để nhận câu hỏi, sessionId và mốc server. Hai lần start trả chung phiên khi còn hạn. Submit mang sessionId, sau hạn trả 403. Mã phiên đã chấm trả attempt cũ. Lượt hết hạn tính vào quota khi đề giới hạn lượt. Khi hết giờ, giao diện kết thúc phiên và nạp lại lobby. [B-004](../BUGS.md#b-004).
+Đề timed dùng POST /start để nhận câu hỏi, sessionId và mốc server (`expiresAt = min(startedAt + timeLimit, dueAt)`). Hai lần start trả chung phiên khi còn hạn. Submit mang sessionId, sau hạn trả 403. Mã phiên đã chấm trả attempt cũ. Lượt hết hạn tính vào quota khi đề giới hạn lượt. Khi hết giờ, giao diện kết thúc phiên và nạp lại lobby; với đề không giới hạn giờ (D08-05), hết hạn `dueAt` đưa học viên về lobby, giữ nguyên nháp trong `localStorage`, không tự động gửi `POST /submit`. Áp dụng 4 chế độ tiết lộ đáp án (`ALWAYS`, `AFTER_PASS`, `AFTER_PERFECT` theo điểm thô `maxScore > 0 && score == maxScore`, `NEVER`). Kết quả, báo cáo, xuất CSV và cấp thêm lượt của quản trị viên bị giới hạn theo cây `OrgUnit` quản lý (`result-scope.ts`) và tái xác thực sau khi lấy khóa giao dịch. [B-004](../BUGS.md#b-004).
 
 ## Trạng thái tải ở màn học viên
 
@@ -80,13 +80,14 @@ Trước đây hai tầng chọn đẩy danh sách xuống và nút Vào làm b�
 - [ ] **Thao tác lặp** — Bấm nộp hai lần hoặc hai tab.
 - [ ] **Dữ liệu cũ hoặc rỗng** — Thi cũ, grant cũ, đề không câu.
 - [ ] **Ca đặc thù** — Kiểm tra time limit server và window trước/sau.
-- [ ] **Ca đặc thù** — Kiểm tra 3 chế độ reveal và lịch sử attempt sau grant.
+- [ ] **Ca đặc thù** — Kiểm tra 4 chế độ reveal (`ALWAYS`, `AFTER_PASS`, `AFTER_PERFECT` điểm thô, `NEVER`), hạn `dueAt` kể cả khi đã đạt, hết hạn đề untimed không tự nộp và phạm vi `OrgUnit` khi cấp thêm lượt/xem kết quả.
 
 ### Ca hồi quy đã chạy trên worktree
 
-- [x] **PASS** · B-004 · Jest admin-courses.e2e-spec.ts kiểm thiếu/sai/hết hạn phiên, cấp thêm lượt và không tạo attempt trùng.
-- [x] **PASS** · B-004 · Playwright mock start, khôi phục nháp cùng mã phiên sau reload và kết thúc đúng hạn server.
-- [x] **PASS** · assessment-exam-rules.verify.cjs · 5 ca, gồm đề không timed và quyền xem kết quả.
+- [x] **PASS** · B-004 · Jest `admin-courses.e2e-spec.ts` kiểm thiếu/sai/hết hạn phiên, cấp thêm lượt, không tạo attempt trùng và phạm vi `OrgUnit` + thu hồi quyền khi chờ khóa giao dịch (2/2 ca trên `fl08pg:55438`).
+- [x] **PASS** · B-004 · Playwright `fl08-exam.spec.ts` (3/3 ca mock) kiểm khôi phục nháp theo chủ sở hữu cho timed/untimed, hết hạn untimed về lobby không tự nộp, giới hạn đồng hồ theo `dueAt` và giữ nháp khi làm mới token cùng tài khoản.
+- [x] **PASS** · `assessment-exam-rules.verify.cjs` (7/7 nhóm) & `assessment-attempt-grants.verify.cjs` (6/6 nhóm) trên `fl08pg:55438`.
+- [x] **PASS** · `homework.e2e-spec.ts` kiểm duyệt bài tập đồng thời với thi đạt `POST_COURSE` trên `fl08pg:55438` (đúng 1 chứng chỉ).
 
 ## Giao diện Phase 3
 

@@ -1,3 +1,4 @@
+import { lockTransactionKey } from '../src/prisma/transaction-lock';
 import { ConflictException } from '@nestjs/common';
 import { EnrollmentTargetsService } from '../src/admin/assignments/enrollment-targets.service';
 import { INestApplication, ValidationPipe } from '@nestjs/common';
@@ -743,6 +744,75 @@ describe('admin course management (e2e)', () => {
     }
   });
 
+  it('scopes assessment results, exports and grants to managed descendants', async () => {
+    const exam = await db.assessment.create({ data: { title: 'Scope', status: 'PUBLISHED', allowRetake: false } });
+    const role = await db.role.create({ data: {
+      code: 'exam-reviewer', level: 8, nameI18n: {},
+      permissions: { quiz: { view: true, update: true }, dashboard: { view: true } },
+    } });
+    await db.user.update({ where: { id: instructorId }, data: {
+      canAccessConsole: true, userRoles: { create: { roleId: role.id } },
+    } });
+    const jwt = new JwtService({ secret: jwtConstants.secret });
+    const token = await signSessionToken(db, jwt, { sub: instructorId });
+    const auth = `Bearer ${token}`;
+    const api = request(app.getHttpServer());
+    const path = `/admin/assessments/${exam.id}`;
+    const report = '/admin/overview/reports/assessments';
+    const list = () => api.get(path + '/attempts').set('Authorization', auth);
+    const grant = (userId: string) => api.post(path + '/attempt-grants').set('Authorization', auth)
+      .send({ userId, additionalAttempts: 1, reason: 'Scope test' });
+    const root = await db.orgUnit.create({ data: { code: 'exam-root', nameI18n: {} } });
+    const child = await db.orgUnit.create({ data: { parentId: root.id, code: 'exam-child', nameI18n: {} } });
+    try {
+      await db.user.update({ where: { id: studentId }, data: { orgUnitId: child.id } });
+      await db.assessmentAttempt.createMany({ data: [studentId, adminId].map(userId => ({
+        assessmentId: exam.id, userId, answersJson: {}, score: 0, maxScore: 1, passed: false,
+      })) });
+      await list().expect(403);
+      await grant(studentId).expect(403);
+      await api.get(report + '/export.csv').set('Authorization', auth).expect(403);
+      await db.orgUnit.update({ where: { id: root.id }, data: { managerUserId: instructorId } });
+      expect((await list().expect(200)).body.items.map(item => item.userId)).toEqual([studentId]);
+      const csv = await api.get(report + '/export.csv').set('Authorization', auth).expect(200);
+      expect(csv.text).toContain(studentId);
+      expect(csv.text).not.toContain(adminId);
+      const summary = await api.get(report).set('Authorization', auth).expect(200);
+      expect(summary.body.summary.totalAttempts).toBe(1);
+      await grant(adminId).expect(404);
+      await grant(studentId).expect(201);
+      const blocked = await db.$transaction(async tx => {
+        await lockTransactionKey(tx, 'assessment-timer', studentId, exam.id);
+        const response = grant(studentId).then(r => r.status);
+        for (let i = 0; i < 100; i++) {
+          const waiting = await tx.$queryRaw<{ pid: number }[]>`
+            SELECT pid FROM pg_locks WHERE locktype = 'advisory' AND NOT granted
+              AND pg_backend_pid() = ANY(pg_blocking_pids(pid))`;
+          if (waiting.length) {
+            await tx.orgUnit.update({ where: { id: root.id }, data: { managerUserId: null } });
+            return { response };
+          }
+          await new Promise(resolve => setTimeout(resolve, 20));
+        }
+        throw new Error('Grant did not wait for the exam lock');
+      });
+      expect(await blocked.response).toBe(403);
+      expect(await db.assessmentAttemptGrant.findFirst({ where: { assessmentId: exam.id } }))
+        .toMatchObject({ additionalAttemptsGranted: 1 });
+      await grant(studentId).expect(403);
+      expect((await api.get(path + '/attempts').set('Authorization', `Bearer ${adminToken}`).expect(200)).body.items).toHaveLength(2);
+    } finally {
+      await db.assessmentAttempt.deleteMany({ where: { assessmentId: exam.id } });
+      await db.assessment.delete({ where: { id: exam.id } });
+      await db.user.update({ where: { id: studentId }, data: { orgUnitId: null } });
+      await db.user.update({ where: { id: instructorId }, data: { canAccessConsole: false } });
+      await db.userRole.deleteMany({ where: { roleId: role.id } });
+      await db.role.delete({ where: { id: role.id } });
+      await db.orgUnit.delete({ where: { id: child.id } });
+      await db.orgUnit.delete({ where: { id: root.id } });
+    }
+  });
+
   it('requires and enforces a server session before grading a timed assessment', async () => {
     const question = await db.question.create({
       data: { type: 'SINGLE_CHOICE', prompt: 'Choose A', optionsJson: ['A', 'B'], correctIndicesJson: [0] },
@@ -750,6 +820,8 @@ describe('admin course management (e2e)', () => {
     const assessment = await db.assessment.create({
       data: {
         title: 'Timed assessment',
+        passScore: 1,
+        visibility: 'ASSIGNED_ONLY',
         status: 'PUBLISHED',
         timeLimitEnabled: true,
         timeLimitMinutes: 5,
@@ -764,12 +836,15 @@ describe('admin course management (e2e)', () => {
     const submit = (sessionId?: string) => request(app.getHttpServer())
       .post(`${path}/submit`).set('Authorization', auth).send({ sessionId, answers: { [question.id]: [0] } });
     try {
+      await request(app.getHttpServer()).get(path).set('Authorization', `Bearer ${adminToken}`).expect(403);
       await submit().expect(403);
       const lobby = await request(app.getHttpServer()).get(path).set('Authorization', auth).expect(200);
       expect(lobby.body.questions).toEqual([]);
       const [first, duplicate] = await Promise.all([start(), start()]);
       expect(first.body.session).toEqual(duplicate.body.session);
       expect(first.body.questions).toHaveLength(1);
+      expect(Object.keys(first.body.questions[0]).sort()).toEqual(['id', 'options', 'order', 'points', 'prompt', 'type']);
+      await submit(assessment.id).expect(403);
       expect(Date.parse(first.body.session.expiresAt) - Date.parse(first.body.session.startedAt)).toBe(300_000);
       await request(app.getHttpServer()).post(`${path}/submit`)
         .set('Authorization', `Bearer ${adminToken}`)
@@ -786,11 +861,52 @@ describe('admin course management (e2e)', () => {
       });
       const next = await start();
       expect(next.body.session.id).not.toBe(first.body.session.id);
-      const [graded, replay] = await Promise.all([submit(next.body.session.id).expect(201), submit(next.body.session.id).expect(201)]);
+      for (const answers of [{ other: [0] }, ...[[null], [0, 0], [2], ['0'], [0, 1], false].map(value => ({ [question.id]: value }))]) {
+        await request(app.getHttpServer()).post(`${path}/submit`).set('Authorization', auth)
+          .send({ sessionId: next.body.session.id, answers }).expect(400);
+      }
+      const { submissions, overlap } = await db.$transaction(async tx => {
+        await lockTransactionKey(tx, 'assessment-timer', studentId, assessment.id);
+        const submissions = Promise.all([submit(next.body.session.id), submit(next.body.session.id)]);
+        for (let i = 0; i < 100; i++) {
+          const [locks] = await tx.$queryRaw<{ n: number }[]>`
+            SELECT count(*)::int AS n FROM pg_locks waiting JOIN pg_locks held
+            USING (locktype, database, classid, objid, objsubid)
+            WHERE held.pid = pg_backend_pid() AND held.locktype = 'advisory'
+              AND NOT waiting.granted`;
+          if (locks.n === 2) return { submissions, overlap: true };
+          await new Promise(resolve => setTimeout(resolve, 20));
+        }
+        return { submissions, overlap: false };
+      });
+      const [graded, replay] = await submissions;
+      expect(overlap).toBe(true);
+      expect([graded.status, replay.status]).toEqual([201, 201]);
       expect(graded.body.attemptId).toBe(next.body.session.id);
       expect(replay.body.attemptId).toBe(graded.body.attemptId);
+      expect(graded.body).toMatchObject({ passed: true, remainingAttempts: 0 });
+      await db.assessment.update({ where: { id: assessment.id }, data: { allowRetake: true } });
+      const read = (url: string) => request(app.getHttpServer()).get(url).set('Authorization', auth).expect(200);
+      for (const open of [true, false]) {
+        if (!open) await db.assessmentAssignment.updateMany({
+          where: { assessmentId: assessment.id }, data: { dueAt: new Date(Date.now() - 1000) },
+        });
+        const expected = { id: assessment.id, canTake: open, remainingAttempts: null };
+        expect((await read(path)).body).toMatchObject(expected);
+        expect((await read('/learner/assessments')).body.items).toContainEqual(expect.objectContaining(expected));
+        expect((await read('/learner/dashboard')).body.assessments).toContainEqual(expect.objectContaining(expected));
+      }
+      await request(app.getHttpServer()).post(`${path}/start`).set('Authorization', auth).expect(403);
+      const historical = await request(app.getHttpServer()).post(`${path}/submit`).set('Authorization', auth)
+        .send({ sessionId: next.body.session.id, answers: {} }).expect(201);
+      expect(historical.body).toMatchObject({ passed: true, canRetake: false, score: graded.body.score });
+      await db.assessment.update({ where: { id: assessment.id }, data: { timeLimitEnabled: false } });
+      await submit().expect(403);
+      await db.membership.updateMany({ where: { userId: studentId }, data: { active: false } });
+      await submit(next.body.session.id).expect(403);
       expect(await db.assessmentAttempt.count({ where: { assessmentId: assessment.id } })).toBe(1);
     } finally {
+      await db.membership.updateMany({ where: { userId: studentId }, data: { active: true } });
       await db.assessmentAttempt.deleteMany({ where: { assessmentId: assessment.id } });
       await db.assessment.delete({ where: { id: assessment.id } });
       await db.question.delete({ where: { id: question.id } });

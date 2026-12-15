@@ -1423,13 +1423,48 @@ describe('admin course homework assignments (e2e)', () => {
           contentType: 'application/pdf',
         })
         .expect(201);
-      await request(app.getHttpServer())
-        .post(
-          `/admin/courses/${course.body.id}/homework/submissions/${submission.body.submissionId}/review`,
-        )
-        .set('Authorization', `Bearer ${adminToken}`)
-        .send({ revision: 1, status: 'APPROVED' })
-        .expect(201);
+      const final = await db.assessment.create({
+        data: {
+          title: 'Concurrent final',
+          status: 'PUBLISHED',
+          visibility: 'ASSIGNED_ONLY',
+          passScore: 1,
+          questions: { create: { points: 1, question: { create: {
+            type: 'SINGLE_CHOICE', prompt: 'Choose A', optionsJson: ['A', 'B'], correctIndicesJson: [0],
+          } } } },
+          courseLinks: { create: { courseId: course.body.id, placement: 'POST_COURSE', requiredForCompletion: true, order: 1 } },
+        },
+        include: { questions: true },
+      });
+      const { requests, waiting } = await db.$transaction(async tx => {
+        await tx.$queryRaw`SELECT id FROM "Enrollment" WHERE id = ${enrollment.id} FOR UPDATE`;
+        const requests = Promise.allSettled([
+          request(app.getHttpServer())
+            .post(`/admin/courses/${course.body.id}/homework/submissions/${submission.body.submissionId}/review`)
+            .set('Authorization', `Bearer ${adminToken}`)
+            .send({ revision: 1, status: 'APPROVED' }).expect(201),
+          request(app.getHttpServer())
+            .post(`/learner/assessments/${final.id}/submit`)
+            .set('Authorization', `Bearer ${learnerToken}`)
+            .send({ answers: { [final.questions[0].questionId]: [0] } }).expect(201),
+        ]);
+        const deadline = Date.now() + 3000;
+        while (Date.now() < deadline) {
+          const [locks] = await tx.$queryRaw<{ n: number }[]>`
+            SELECT COUNT(DISTINCT pid)::int AS n FROM pg_locks
+            WHERE relation = '"Enrollment"'::regclass AND mode = 'RowShareLock'
+              AND pid <> pg_backend_pid() AND cardinality(pg_blocking_pids(pid)) > 0
+          `;
+          if (locks.n === 2) return { requests, waiting: true };
+          await new Promise(resolve => setTimeout(resolve, 20));
+        }
+        return { requests, waiting: false };
+      });
+      for (const result of await requests)
+        if (result.status === 'rejected') throw result.reason;
+      expect(waiting).toBe(true);
+      expect(await db.assessmentAttempt.count({ where: { assessmentId: final.id, userId: learner.id, passed: true } })).toBe(1);
+      expect(await db.homeworkSubmission.findUnique({ where: { id: submission.body.submissionId } })).toMatchObject({ currentStatus: 'APPROVED' });
       const issued = await db.certificate.findMany({
         where: {
           organizationId: 'default-academic',

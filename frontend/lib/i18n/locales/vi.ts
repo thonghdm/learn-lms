@@ -3111,8 +3111,7 @@ export const vi: Messages = {
         descriptionPlaceholder: "Mô tả ngắn gọn mục đích của bài kiểm tra này",
         languageLabel: "Ngôn ngữ",
         timeLimitLabel: "Giới hạn thời gian làm bài",
-        timeLimitHint:
-          "Khi bật, việc làm bài có giới hạn thời gian, hết giờ tự động nộp",
+        timeLimitHint: "Học viên phải nộp bài trước khi hết giờ.",
         timeLimitMinutesLabel: "Thời gian làm bài (phút)",
         gradedLabel: "Tính điểm bài kiểm tra",
         gradedHint:
@@ -3708,6 +3707,7 @@ export const vi: Messages = {
       available: "Mở từ",
       due: "Hết hạn",
       openCourse: "Vào làm bài",
+      lockedPrerequisite: "Chưa đủ điều kiện",
       lockedScheduled: "Chưa đến giờ mở",
       lockedOverdue: "Đã quá hạn",
       submitTest: "Nộp bài kiểm tra",
@@ -3736,9 +3736,7 @@ export const vi: Messages = {
         resumeBannerDesc: (answered: number, total: number) =>
           `Đã lưu tự động ${answered}/${total} câu trả lời và các câu đã đánh dấu nháp.`,
         resumeExpiredTitle: "Bản nháp trước đó đã hết thời gian làm bài",
-        resumeExpiredDesc:
-          "Thời gian quy định cho lượt làm nháp trước đã kết thúc. Bạn có thể nộp ngay bản nháp đã lưu hoặc xóa nháp để làm mới (nếu còn lượt).",
-        submitExpiredDraft: "Nộp bản nháp đã lưu",
+        resumeExpiredDesc: "Đã hết hạn. Bản nháp chưa nộp sẽ không được chấm.",
         totalPointsStat: (points: number) => `${points} điểm tối đa`,
         unlimitedTime: "Không giới hạn",
         ungradedBadge: "Không tính điểm đạt",
@@ -3752,7 +3750,7 @@ export const vi: Messages = {
         backToList: "Danh sách bài kiểm tra",
         attemptNumber: (n: number) => `Lượt thi #${n}`,
         ruleTimeLimit: (minutes: number) =>
-          `Giới hạn ${minutes} phút; đồng hồ bắt đầu tính khi bấm Bắt đầu và tự động nộp khi hết giờ.`,
+          `Bạn có ${minutes} phút từ lúc bắt đầu. Hãy nộp bài trước khi hết giờ.`,
         ruleNoTimeLimit:
           "Không giới hạn thời gian làm bài; hệ thống vẫn lưu nháp tự động trong khi bạn làm.",
         ruleGraded: (passScore: number, totalPoints: number, pct: number) =>
@@ -3783,11 +3781,9 @@ export const vi: Messages = {
         draftSaved: "Đã lưu nháp",
         elapsedTime: "Thời gian đã làm",
         timeWarning5m: "Còn 5 phút nữa sẽ hết thời gian làm bài.",
-        timeWarning1m: "Chỉ còn 1 phút! Hệ thống sẽ tự động nộp khi hết giờ.",
+        timeWarning1m: "Chỉ còn 1 phút! Hãy nộp bài ngay.",
         timedSessionExpired:
           "Phiên làm bài đã hết giờ. Bài chưa nộp sẽ không được chấm.",
-        timeUpAutoSubmit:
-          "Đã hết thời gian làm bài. Hệ thống đang tự động nộp bài...",
         deadlineCappedNotice:
           "Thời gian còn lại được rút ngắn theo hạn chót nộp bài.",
         questionOf: (index: number, total: number) => `Câu ${index} / ${total}`,

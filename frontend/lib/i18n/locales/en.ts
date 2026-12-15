@@ -3115,8 +3115,7 @@ export const en: Messages = {
           "Briefly describe the purpose of this assessment",
         languageLabel: "Language",
         timeLimitLabel: "Time limit",
-        timeLimitHint:
-          "When enabled, attempts are timed and auto-submitted when time runs out",
+        timeLimitHint: "Learners must submit before the timer expires.",
         timeLimitMinutesLabel: "Time limit (minutes)",
         gradedLabel: "Graded assessment",
         gradedHint:
@@ -3711,6 +3710,7 @@ export const en: Messages = {
       available: "Opens",
       due: "Due",
       openCourse: "Open test",
+      lockedPrerequisite: "Prerequisites not met",
       lockedScheduled: "Not open yet",
       lockedOverdue: "Overdue",
       submitTest: "Submit test",
@@ -3739,9 +3739,7 @@ export const en: Messages = {
         resumeBannerDesc: (answered: number, total: number) =>
           `Auto-saved ${answered}/${total} answered questions and flagged items.`,
         resumeExpiredTitle: "Your previous draft ran out of time",
-        resumeExpiredDesc:
-          "The time limit for your saved draft has expired. You can submit your saved draft now or discard it to start fresh (if attempts remain).",
-        submitExpiredDraft: "Submit saved draft",
+        resumeExpiredDesc: "The deadline has passed. Unsubmitted drafts will not be graded.",
         totalPointsStat: (points: number) => `${points} max pts`,
         unlimitedTime: "No time limit",
         ungradedBadge: "Ungraded",
@@ -3755,7 +3753,7 @@ export const en: Messages = {
         backToList: "All tests",
         attemptNumber: (n: number) => `Attempt #${n}`,
         ruleTimeLimit: (minutes: number) =>
-          `${minutes}-minute limit; countdown begins when you start and auto-submits at 00:00.`,
+          `You have ${minutes} minutes from the start. Submit before time runs out.`,
         ruleNoTimeLimit:
           "No time limit; your progress is automatically saved as a draft while you work.",
         ruleGraded: (passScore: number, totalPoints: number, pct: number) =>
@@ -3785,12 +3783,9 @@ export const en: Messages = {
         draftSaved: "Draft saved",
         elapsedTime: "Elapsed",
         timeWarning5m: "5 minutes remaining in your test.",
-        timeWarning1m:
-          "1 minute remaining! The test will auto-submit when time runs out.",
+        timeWarning1m: "1 minute left! Submit your answers now.",
         timedSessionExpired:
           "Time is up. Answers that were not submitted will not be graded.",
-        timeUpAutoSubmit:
-          "Time is up! Submitting your answers automatically...",
         deadlineCappedNotice:
           "Remaining time is capped to match the upcoming deadline.",
         questionOf: (index: number, total: number) =>

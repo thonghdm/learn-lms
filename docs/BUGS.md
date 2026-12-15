@@ -56,7 +56,7 @@ PASS fixture production. Nest từ chối khởi động với JWT_SECRET trốn
 
 Submit trước đây chấm cả khi chưa có phiên. Start tạo hoặc trả lại cùng phiên cho cùng học viên/đề, chặn lộ câu trước start, lưu hạn theo giờ server và chặn nộp quá hạn. Phiên hết hạn tính vào quota với đề giới hạn lượt. Gửi lại sessionId đã chấm trả attempt cũ. Nháp timed chỉ dùng lại cho cùng phiên. `backend/src/learner/learner-work.service.ts:530`, `backend/src/learner/learner-work.service.ts:737`, `backend/test/admin-courses.e2e-spec.ts:243`, `backend/test/migration.e2e-spec.ts:64`.
 
-Ca trước sửa trả 201 thay cho 403 khi nộp thiếu phiên. PASS API thiếu/sai/hết hạn session, start đồng thời, cấp thêm lượt, chống chấm lặp. Migration PASS trên schema sạch và fixture có attempt sẵn. PASS Playwright mock start, reload, resume cùng mã phiên và hết hạn.
+Ca trước sửa trả 201 thay cho 403 khi nộp thiếu phiên. PASS API thiếu/sai/hết hạn session, start đồng thời, cấp thêm lượt, chống chấm lặp. Migration PASS trên schema sạch và fixture có attempt sẵn. PASS Playwright mock start, reload, resume cùng mã phiên và hết hạn. Đợt tiếp tục FL-08 bổ sung kiểm chứng `resultScope` theo cây `OrgUnit`, thu hồi quyền khi chờ khóa giao dịch, `AFTER_PERFECT` điểm thô, 4 chế độ `AnswerRevealRule`, hết hạn đề untimed không tự nộp và đồng thời duyệt bài tập + thi đạt cuối khóa ([FL-08](FL-08-AUDIT-AND-IMPLEMENTATION-PLAN.md)).
 
 ### B-005
 

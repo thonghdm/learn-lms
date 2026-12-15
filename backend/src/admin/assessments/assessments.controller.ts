@@ -116,8 +116,12 @@ export class AssessmentsController {
   }
   @Get(':id/attempts')
   @RequirePermission('quiz', 'view')
-  listAttempts(@Param('id') id: string, @Query('search') search?: string) {
-    return this.service.listLearnerAttempts(id, search);
+  listAttempts(
+    @Req() req: { user: { id: string } },
+    @Param('id') id: string,
+    @Query('search') search?: string,
+  ) {
+    return this.service.listLearnerAttempts(id, req.user.id, search);
   }
   @Post(':id/attempt-grants')
   @RequirePermission('quiz', 'update')

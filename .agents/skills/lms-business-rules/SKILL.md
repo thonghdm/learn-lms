@@ -51,3 +51,11 @@ description: Dùng khi sửa hoặc rà soát đăng ký và phân công chươn
 - Chỉ Role.isSystemAdmin được xem bài nộp toàn cục. Người khác cần quyền course_homework theo thao tác hoặc được gán chấm bài tương ứng cho view/review, đồng thời phải quản lý OrgUnit. Hợp các cây đang quản, xét User.orgUnitId hiện tại. Không quản đơn vị nào thì không có quyền trên bài nộp. Gán chấm không cấp quyền xóa.
 - RETURNED giữ nguyên số lượt. Người chấm đúng phạm vi có thể cấp riêng 1–500 lượt mỗi yêu cầu cho bài có giới hạn, kèm lý do không trắng và revision hiện tại. Cộng additionalAttemptsGranted, tăng revision và ghi audit trong cùng giao dịch. Giữ hạn nộp, lượt cũ, tệp và phản hồi. Gia hạn là thao tác riêng. Chỉ chuyển sang SUBMITTED khi nộp mới thành công.
 - Chấm, mở lại, cấp lượt và gia hạn phải khớp revision của bài đang xem. Mở lại APPROVED/FAILED vẫn cần hạn tương lai và lý do, chỉ cấp kèm lượt khi đã hết hạn mức.
+
+## FL-08 · Bài kiểm tra, phiên thi, đáp án và cấp thêm lượt
+
+- Chỉ `Role.isSystemAdmin` xem kết quả, báo cáo/CSV và cấp thêm lượt bài kiểm tra toàn cục trong `default-academic`. Người khác cần quyền (`quiz`/`dashboard`) và tập `managedOrgUnitIds` khác rỗng; tái kiểm tra quyền sau khi giữ khóa giao dịch; KPI kiểm tra không dùng cache chung.
+- Hạn mở (`availableFrom`) và hạn nộp (`dueAt`) luôn có hiệu lực kể cả khi học viên đã `passed`; cấp thêm lượt không tự gia hạn `dueAt`; giữ nguyên kết quả/chứng chỉ cũ và quyền xem lại theo `answerRevealRule`.
+- Có 4 chế độ `AnswerRevealRule`: `ALWAYS`, `AFTER_PASS`, `AFTER_PERFECT`, `NEVER`. `AFTER_PERFECT` bắt buộc `maxScore > 0` và `score` bằng chính xác `maxScore` theo điểm thô (`Decimal`), không dùng phần trăm làm tròn.
+- Đề không giới hạn giờ khi hết `dueAt` không tự động nộp: quay về lobby, giữ nháp `localStorage` theo tài khoản, không tạo `AssessmentAttempt` hay trừ lượt; đề timed giữ nguyên quy tắc phiên `AssessmentTimer` (`B-004`) với `expiresAt = min(startedAt + timeLimit, dueAt)`.
+- Thiết kế Assessment Versioning (`D08-02`) tách riêng, chưa thêm migration trong FL-08.

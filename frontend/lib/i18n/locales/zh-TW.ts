@@ -2889,7 +2889,7 @@ export const zhTW: Messages = {
         descriptionPlaceholder: "簡短說明此測驗的目的",
         languageLabel: "語言",
         timeLimitLabel: "作答時間限制",
-        timeLimitHint: "開啟後將限時作答，時間到自動交卷",
+        timeLimitHint: "學員須在時間結束前交卷。",
         timeLimitMinutesLabel: "作答時間（分鐘）",
         gradedLabel: "測驗計分",
         gradedHint: "啟用計分，需達到及格分數才算通過",
@@ -3452,6 +3452,7 @@ export const zhTW: Messages = {
       available: "開放時間",
       due: "截止時間",
       openCourse: "前往測驗",
+      lockedPrerequisite: "尚未符合先修條件",
       lockedScheduled: "尚未開放",
       lockedOverdue: "已逾期",
       submitTest: "提交測驗",
@@ -3480,9 +3481,7 @@ export const zhTW: Messages = {
         resumeBannerDesc: (answered: number, total: number) =>
           `系統已自動暫存 ${answered}/${total} 題作答與標記題目。`,
         resumeExpiredTitle: "先前的作答草稿已超過時限",
-        resumeExpiredDesc:
-          "該次暫存的考試時間已結束，您可以立即提交已儲存的草稿，或捨棄草稿重新開始（若仍有作答次數）。",
-        submitExpiredDraft: "提交已暫存草稿",
+        resumeExpiredDesc: "作答時間已結束，未提交的草稿不會評分。",
         totalPointsStat: (points: number) => `滿分 ${points} 分`,
         unlimitedTime: "不限時間",
         ungradedBadge: "不計分測驗",
@@ -3496,7 +3495,7 @@ export const zhTW: Messages = {
         backToList: "返回測驗列表",
         attemptNumber: (n: number) => `第 ${n} 次作答`,
         ruleTimeLimit: (minutes: number) =>
-          `限時 ${minutes} 分鐘；點擊開始作答後立即倒數，時間結束將自動提交。`,
+          `開始後限時 ${minutes} 分鐘，請於倒數結束前交卷。`,
         ruleNoTimeLimit: "不限作答時間；作答過程中系統會自動在瀏覽器暫存進度。",
         ruleGraded: (passScore: number, totalPoints: number, pct: number) =>
           `計分規則：須取得至少 ${passScore}/${totalPoints} 分（${pct}%）才算通過。`,
@@ -3520,9 +3519,8 @@ export const zhTW: Messages = {
         draftSaved: "已儲存草稿",
         elapsedTime: "已作答時間",
         timeWarning5m: "測驗時間僅剩 5 分鐘。",
-        timeWarning1m: "僅剩最後 1 分鐘！時間到系統將自動交卷。",
+        timeWarning1m: "僅剩 1 分鐘，請立即交卷！",
         timedSessionExpired: "作答時間已結束。未提交的答案不會評分。",
-        timeUpAutoSubmit: "作答時間已結束，正在自動提交試卷...",
         deadlineCappedNotice: "剩餘作答時間已依測驗截止期限自動調整。",
         questionOf: (index: number, total: number) =>
           `第 ${index} / ${total} 題`,

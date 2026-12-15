@@ -1,3 +1,5 @@
+import { resultScope } from '../assessments/result-scope';
+import { PrismaService } from '../../prisma/prisma.service';
 import {
   Controller,
   Get,
@@ -20,6 +22,7 @@ import { OverviewQueryDto, ReportQueryDto } from './overview.dto';
 export class AdminOverviewController {
   constructor(
     private readonly service: AdminOverviewService,
+    private readonly db: PrismaService,
     private readonly reports: ReportDataService,
   ) {}
   @Get('summary')
@@ -35,14 +38,27 @@ export class AdminOverviewController {
   progressCsv(@Query() q: ReportQueryDto) {
     return this.reports.report('progress', q, true);
   }
-  @Get('reports/assessments') assessments(@Query() q: ReportQueryDto) {
-    return this.reports.report('assessments', q);
+  @Get('reports/assessments') async assessments(
+    @Req() req,
+    @Query() q: ReportQueryDto,
+  ) {
+    return this.reports.report(
+      'assessments',
+      q,
+      false,
+      await resultScope(this.db, req.user.id, 'view', 'dashboard'),
+    );
   }
   @Get('reports/assessments/export.csv')
   @Header('Content-Type', 'text/csv; charset=utf-8')
   @Header('Content-Disposition', 'attachment; filename="assessments.csv"')
-  assessmentsCsv(@Query() q: ReportQueryDto) {
-    return this.reports.report('assessments', q, true);
+  async assessmentsCsv(@Req() req, @Query() q: ReportQueryDto) {
+    return this.reports.report(
+      'assessments',
+      q,
+      true,
+      await resultScope(this.db, req.user.id, 'view', 'dashboard'),
+    );
   }
   @Get('reports/units') units(@Query() q: ReportQueryDto) {
     return this.reports.report('units', q);

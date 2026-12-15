@@ -1,5 +1,16 @@
-import { pendingSubmissionIds, submissionPolicy } from '../homework/submission-policy';
-﻿import {
+import { activeAcademicUser } from '../team-center/team-scope.service';
+import {
+  accessibleAssessmentIds,
+  academicAssessment,
+  assessmentEligibility,
+  expiredTimedAttempts,
+  validateExamAnswers,
+} from './assessment-policy';
+import {
+  pendingSubmissionIds,
+  submissionPolicy,
+} from '../homework/submission-policy';
+import {
   ConflictException,
   ForbiddenException,
   Injectable,
@@ -24,13 +35,6 @@ import type {
 
 const ACADEMIC_ORGANIZATION_ID = 'default-academic';
 
-function expiredTimedAttempts(
-  timer: { expiredCount: number; expiresAt: Date | null } | null | undefined,
-  now: Date,
-) {
-  return (timer?.expiredCount ?? 0) + Number(Boolean(timer?.expiresAt && timer.expiresAt <= now));
-}
-
 @Injectable()
 export class LearnerWorkService {
   constructor(
@@ -41,7 +45,7 @@ export class LearnerWorkService {
   async listAssessments(userId: string, query: LearnerAssessmentsQueryDto) {
     const [learner, orgUnits, enrollments] = await Promise.all([
       this.db.user.findUnique({
-        where: { id: userId },
+        where: { id: userId, ...activeAcademicUser },
         select: {
           orgUnitId: true,
           userRoles: { select: { roleId: true } },
@@ -52,12 +56,17 @@ export class LearnerWorkService {
         where: {
           userId,
           status: 'ACTIVE',
-          course: { organizationId: ACADEMIC_ORGANIZATION_ID, status: 'PUBLISHED' },
+          course: {
+            organizationId: ACADEMIC_ORGANIZATION_ID,
+            status: 'PUBLISHED',
+          },
         },
         select: { courseId: true },
       }),
     ]);
 
+    if (!learner)
+      throw new ForbiddenException('Active academic membership required');
     const courseIds = enrollments.map((e) => e.courseId);
     const roleIds = learner?.userRoles.map((r) => r.roleId) ?? [];
     const ancestorIds = this.ancestorIds(
@@ -65,89 +74,101 @@ export class LearnerWorkService {
       new Map(orgUnits.map((u) => [u.id, u])),
     );
 
-    const [assignments, linkedRows, attempts, grants, timers] = await Promise.all([
-      this.db.assessmentAssignment.findMany({
-        where: { assessment: { status: 'PUBLISHED' } },
-        select: {
-          dueAt: true,
-          orgUnitIds: true,
-          roleIds: true,
-          userIds: true,
-          assessment: {
-            select: {
-              id: true,
-              title: true,
-              availableFrom: true,
-              passScore: true,
-              graded: true,
-              allowRetake: true,
-              timeLimitEnabled: true,
-              timeLimitMinutes: true,
-              _count: { select: { questions: true } },
-              questions: { select: { points: true } },
-              courseLinks: {
-                where: {
-                  course: {
-                    organizationId: ACADEMIC_ORGANIZATION_ID,
-                    status: 'PUBLISHED',
+    const [assignments, linkedRows, attempts, grants, timers] =
+      await Promise.all([
+        this.db.assessmentAssignment.findMany({
+          where: { assessment: { ...academicAssessment, status: 'PUBLISHED' } },
+          select: {
+            dueAt: true,
+            orgUnitIds: true,
+            roleIds: true,
+            userIds: true,
+            assessment: {
+              select: {
+                id: true,
+                title: true,
+                availableFrom: true,
+                passScore: true,
+                graded: true,
+                allowRetake: true,
+                timeLimitEnabled: true,
+                timeLimitMinutes: true,
+                _count: { select: { questions: true } },
+                questions: { select: { points: true } },
+                courseLinks: {
+                  where: {
+                    course: {
+                      organizationId: ACADEMIC_ORGANIZATION_ID,
+                      status: 'PUBLISHED',
+                    },
                   },
-                },
-                select: {
-                  courseId: true,
-                  placement: true,
-                  course: { select: { title: true } },
-                  chapter: { select: { id: true, title: true, order: true } },
-                  session: { select: { title: true } },
+                  select: {
+                    courseId: true,
+                    placement: true,
+                    course: { select: { title: true } },
+                    chapter: { select: { id: true, title: true, order: true } },
+                    session: { select: { title: true } },
+                  },
                 },
               },
             },
           },
-        },
-      }),
-      courseIds.length > 0
-        ? this.db.courseAssessmentLink.findMany({
-            where: {
-              courseId: { in: courseIds },
-              assessment: { status: 'PUBLISHED' },
-            },
-            select: {
-              courseId: true,
-              placement: true,
-              course: { select: { title: true } },
-              chapter: { select: { id: true, title: true, order: true } },
-              session: { select: { title: true } },
-              assessment: {
-                select: {
-                  id: true,
-                  title: true,
-                  availableFrom: true,
-                  passScore: true,
-                  graded: true,
-                  allowRetake: true,
-                  timeLimitEnabled: true,
-                  timeLimitMinutes: true,
-                  _count: { select: { questions: true } },
-                  questions: { select: { points: true } },
+        }),
+        courseIds.length > 0
+          ? this.db.courseAssessmentLink.findMany({
+              where: {
+                courseId: { in: courseIds },
+                assessment: { ...academicAssessment, status: 'PUBLISHED' },
+              },
+              select: {
+                courseId: true,
+                placement: true,
+                course: { select: { title: true } },
+                chapter: { select: { id: true, title: true, order: true } },
+                session: { select: { title: true } },
+                assessment: {
+                  select: {
+                    id: true,
+                    title: true,
+                    availableFrom: true,
+                    passScore: true,
+                    graded: true,
+                    visibility: true,
+                    allowRetake: true,
+                    timeLimitEnabled: true,
+                    timeLimitMinutes: true,
+                    _count: { select: { questions: true } },
+                    questions: { select: { points: true } },
+                  },
                 },
               },
-            },
-          })
-        : Promise.resolve([]),
-      this.db.assessmentAttempt.findMany({
-        where: { userId },
-        select: { assessmentId: true, score: true, maxScore: true, passed: true, submittedAt: true },
-        orderBy: { submittedAt: 'desc' },
-      }),
-      this.db.assessmentAttemptGrant.findMany({
-        where: { userId },
-        select: { assessmentId: true, additionalAttemptsGranted: true },
-      }),
-      this.db.assessmentTimer.findMany({
-        where: { userId },
-        select: { assessmentId: true, expiresAt: true, expiredCount: true },
-      }),
-    ]);
+            })
+          : Promise.resolve([]),
+        this.db.assessmentAttempt.findMany({
+          where: { userId },
+          select: {
+            assessmentId: true,
+            score: true,
+            maxScore: true,
+            passed: true,
+            submittedAt: true,
+          },
+          orderBy: { submittedAt: 'desc' },
+        }),
+        this.db.assessmentAttemptGrant.findMany({
+          where: { userId },
+          select: { assessmentId: true, additionalAttemptsGranted: true },
+        }),
+        this.db.assessmentTimer.findMany({
+          where: { userId },
+          select: { assessmentId: true, expiresAt: true, expiredCount: true },
+        }),
+      ]);
 
+    const accessible = accessibleAssessmentIds(
+      linkedRows,
+      await getCourseLocks(this.db, userId, courseIds),
+    );
     const grantMap = new Map(
       grants.map((g) => [g.assessmentId, g.additionalAttemptsGranted]),
     );
@@ -221,8 +242,11 @@ export class LearnerWorkService {
       const matches =
         this.stringIds(assignment.userIds).includes(userId) ||
         this.stringIds(assignment.roleIds).some((id) => roleIds.includes(id)) ||
-        this.stringIds(assignment.orgUnitIds).some((id) => ancestorIds.includes(id));
+        this.stringIds(assignment.orgUnitIds).some((id) =>
+          ancestorIds.includes(id),
+        );
       if (!matches) continue;
+      accessible.add(assignment.assessment.id);
       const enrolledLinks = assignment.assessment.courseLinks.filter((l) =>
         courseIds.includes(l.courseId),
       );
@@ -254,72 +278,93 @@ export class LearnerWorkService {
     }
 
     const now = new Date();
-    const expiredByAssessment = new Map(timers.map((timer) => [
-      timer.assessmentId, expiredTimedAttempts(timer, now),
-    ]));
+    const expiredByAssessment = new Map(
+      timers.map((timer) => [
+        timer.assessmentId,
+        expiredTimedAttempts(timer, now),
+      ]),
+    );
     const mapped = [...merged.values()]
-      .map(({ assessment, courseId, courseTitle, chapterTitle, sessionTitle, chapterOrder, placement, dueAt }) => {
-        const list = attemptMap.get(assessment.id) ?? [];
-        const usedAttempts = list.length + (expiredByAssessment.get(assessment.id) ?? 0);
-        const passed = list.some((a) => a.passed);
-        const bestScore = list.length
-          ? Math.round(
-              Math.max(
-                ...list.map((a) => (a.maxScore > 0 ? (a.score / a.maxScore) * 100 : 0)),
-              ) * 10,
-            ) / 10
-          : null;
-        const isScheduled = Boolean(assessment.availableFrom && assessment.availableFrom > now);
-        const overdue = Boolean(!passed && dueAt && dueAt < now);
-        const status = isScheduled
-          ? ('SCHEDULED' as const)
-          : passed
-            ? ('PASSED' as const)
-            : usedAttempts > 0
-              ? ('FAILED' as const)
-              : overdue
-                ? ('OVERDUE' as const)
-                : ('NOT_STARTED' as const);
-        const additionalAttemptsGranted = grantMap.get(assessment.id) ?? 0;
-        const maxAttempts = assessment.allowRetake
-          ? null
-          : 1 + additionalAttemptsGranted;
-        const remainingAttempts =
-          maxAttempts !== null ? Math.max(0, maxAttempts - usedAttempts) : null;
-        const canTake =
-          !isScheduled &&
-          !overdue &&
-          (assessment.allowRetake
-            ? list.length === 0 || !passed
-            : usedAttempts < 1 + additionalAttemptsGranted);
-
-        return {
-          id: assessment.id,
-          title: assessment.title,
+      .map(
+        ({
+          assessment,
           courseId,
           courseTitle,
           chapterTitle,
           sessionTitle,
           chapterOrder,
           placement,
-          status,
-          overdue,
-          canTake,
-          allowRetake: assessment.allowRetake,
-          attemptCount: list.length,
-          additionalAttemptsGranted,
-          maxAttempts,
-          remainingAttempts,
-          questionCount: assessment._count.questions,
-          totalPoints: assessment.questions.reduce((sum, q) => sum + q.points, 0),
-          timeLimitMinutes: assessment.timeLimitEnabled ? assessment.timeLimitMinutes : null,
-          availableFrom: assessment.availableFrom?.toISOString() ?? null,
-          dueAt: dueAt?.toISOString() ?? null,
-          bestScore,
-          passScore: assessment.passScore,
-          graded: assessment.graded,
-        };
-      })
+          dueAt,
+        }) => {
+          const list = attemptMap.get(assessment.id) ?? [];
+          const usedAttempts =
+            list.length + (expiredByAssessment.get(assessment.id) ?? 0);
+          const passed = list.some((a) => a.passed);
+          const bestScore = list.length
+            ? Math.round(
+                Math.max(
+                  ...list.map((a) =>
+                    a.maxScore > 0 ? (a.score / a.maxScore) * 100 : 0,
+                  ),
+                ) * 10,
+              ) / 10
+            : null;
+          const additionalAttemptsGranted = grantMap.get(assessment.id) ?? 0;
+          const {
+            isScheduled,
+            overdue,
+            maxAttempts,
+            remainingAttempts,
+            canTake: eligible,
+          } = assessmentEligibility(
+            assessment,
+            dueAt,
+            usedAttempts,
+            additionalAttemptsGranted,
+            now,
+          );
+          const status = isScheduled
+            ? ('SCHEDULED' as const)
+            : passed
+              ? ('PASSED' as const)
+              : usedAttempts > 0
+                ? ('FAILED' as const)
+                : overdue
+                  ? ('OVERDUE' as const)
+                  : ('NOT_STARTED' as const);
+          return {
+            id: assessment.id,
+            title: assessment.title,
+            courseId,
+            courseTitle,
+            chapterTitle,
+            sessionTitle,
+            chapterOrder,
+            placement,
+            status,
+            overdue,
+            canTake: eligible && accessible.has(assessment.id),
+            allowRetake: assessment.allowRetake,
+            attemptCount: list.length,
+            additionalAttemptsGranted,
+            maxAttempts,
+            remainingAttempts,
+            questionCount: assessment._count.questions,
+            totalPoints: assessment.questions.reduce(
+              (sum, q) => sum + q.points,
+              0,
+            ),
+            timeLimitMinutes: assessment.timeLimitEnabled
+              ? assessment.timeLimitMinutes
+              : null,
+            availableFrom: assessment.availableFrom?.toISOString() ?? null,
+            dueAt: dueAt?.toISOString() ?? null,
+            bestScore,
+            passScore: assessment.passScore,
+            graded: assessment.graded,
+          };
+        },
+      )
       .sort((a, b) => {
         if (a.overdue !== b.overdue) return a.overdue ? -1 : 1;
         if (!a.dueAt && !b.dueAt) return a.title.localeCompare(b.title);
@@ -346,12 +391,15 @@ export class LearnerWorkService {
       OVERDUE: searched.filter((i) => i.status === 'OVERDUE').length,
     };
 
-    const statusFilter = query.status && query.status !== 'ALL' ? query.status : null;
+    const statusFilter =
+      query.status && query.status !== 'ALL' ? query.status : null;
     const filtered = statusFilter
       ? searched.filter((i) => i.status === statusFilter)
       : searched;
 
-    const { items, pagination } = paginateArray(filtered, query, { defaultPageSize: 12 });
+    const { items, pagination } = paginateArray(filtered, query, {
+      defaultPageSize: 12,
+    });
     return { items, pagination, counts };
   }
 
@@ -426,8 +474,12 @@ export class LearnerWorkService {
         const sub = row.submissions[0];
         const latest = sub?.attempts[0];
         const attemptCount = sub?.currentAttemptNumber ?? 0;
-        const { scheduled: isScheduled, effectiveDue, maxAttempts, reason } =
-          submissionPolicy(row, sub, now);
+        const {
+          scheduled: isScheduled,
+          effectiveDue,
+          maxAttempts,
+          reason,
+        } = submissionPolicy(row, sub, now);
         const overdue = Boolean(
           effectiveDue &&
           effectiveDue < now &&
@@ -451,7 +503,9 @@ export class LearnerWorkService {
         else if (overdue) status = 'OVERDUE';
         else status = 'NOT_STARTED';
 
-        const canSubmit = !reason && !pending.has(sub?.id) &&
+        const canSubmit =
+          !reason &&
+          !pending.has(sub?.id) &&
           !locked(row.courseId, row.lesson?.order ?? -Infinity);
 
         return {
@@ -490,10 +544,8 @@ export class LearnerWorkService {
                     : 5;
         if (rank(a.status) !== rank(b.status))
           return rank(a.status) - rank(b.status);
-        const aDue =
-          a.status === 'RETURNED' ? a.resubmitDueAt : a.dueAt;
-        const bDue =
-          b.status === 'RETURNED' ? b.resubmitDueAt : b.dueAt;
+        const aDue = a.status === 'RETURNED' ? a.resubmitDueAt : a.dueAt;
+        const bDue = b.status === 'RETURNED' ? b.resubmitDueAt : b.dueAt;
         if (!aDue && !bDue) return a.title.localeCompare(b.title);
         if (!aDue) return 1;
         if (!bDue) return -1;
@@ -521,7 +573,9 @@ export class LearnerWorkService {
       SCHEDULED: searched.filter((i) => i.status === 'SCHEDULED').length,
       OVERDUE: searched.filter((i) => i.status === 'OVERDUE').length,
       actionNeeded: searched.filter(
-        (i) => i.canSubmit && (i.status === 'RETURNED' || i.status === 'NOT_STARTED'),
+        (i) =>
+          i.canSubmit &&
+          (i.status === 'RETURNED' || i.status === 'NOT_STARTED'),
       ).length,
     };
 
@@ -545,21 +599,35 @@ export class LearnerWorkService {
   async startAssessment(userId: string, assessmentId: string) {
     return this.db.$transaction(async (db) => {
       await lockTransactionKey(db, 'assessment-timer', userId, assessmentId);
-      const context = await this.loadAccessibleAssessment(userId, assessmentId, db);
+      const context = await this.loadAccessibleAssessment(
+        userId,
+        assessmentId,
+        db,
+      );
+      validateExamAnswers(context.assessment.questions, {});
       const detail = this.assessmentDetail(context);
-      if (!detail.canTake) throw new ForbiddenException('This assessment is locked');
+      if (!detail.canTake)
+        throw new ForbiddenException('This assessment is locked');
       if (!detail.timeLimitEnabled || detail.session) return detail;
       if (!detail.timeLimitMinutes || !detail.questionCount)
         throw new ForbiddenException('Timed assessment is unavailable');
 
       const startedAt = new Date();
-      const timeLimitEnd = startedAt.getTime() + detail.timeLimitMinutes * 60_000;
-      const dueAt = context.attempts.some((attempt) => attempt.passed) ? null : context.dueAt;
-      const expiresAt = new Date(Math.min(timeLimitEnd, dueAt?.getTime() ?? Infinity));
+      const timeLimitEnd =
+        startedAt.getTime() + detail.timeLimitMinutes * 60_000;
+      const dueAt = context.dueAt;
+      const expiresAt = new Date(
+        Math.min(timeLimitEnd, dueAt?.getTime() ?? Infinity),
+      );
       if (expiresAt <= startedAt)
         throw new ForbiddenException('Assessment deadline has passed');
       const expiredCount = expiredTimedAttempts(context.timer, startedAt);
-      const timerData = { sessionId: randomUUID(), startedAt, expiresAt, expiredCount };
+      const timerData = {
+        sessionId: randomUUID(),
+        startedAt,
+        expiresAt,
+        expiredCount,
+      };
       const timer = await db.assessmentTimer.upsert({
         where: { assessmentId_userId: { assessmentId, userId } },
         create: { assessmentId, userId, ...timerData },
@@ -569,7 +637,11 @@ export class LearnerWorkService {
     });
   }
 
-  private assessmentDetail(context: Awaited<ReturnType<LearnerWorkService['loadAccessibleAssessment']>>) {
+  private assessmentDetail(
+    context: Awaited<
+      ReturnType<LearnerWorkService['loadAccessibleAssessment']>
+    >,
+  ) {
     const {
       assessment,
       dueAt,
@@ -579,21 +651,26 @@ export class LearnerWorkService {
       timer,
     } = context;
     const now = new Date();
-    const isScheduled = Boolean(assessment.availableFrom && assessment.availableFrom > now);
-    const passed = attempts.some((a) => a.passed);
-    const overdue = Boolean(!passed && dueAt && dueAt < now);
-    const maxAttempts = assessment.allowRetake
-      ? null
-      : 1 + additionalAttemptsGranted;
     const activeTimer = Boolean(timer?.expiresAt && timer.expiresAt > now);
     const usedAttempts = attempts.length + expiredTimedAttempts(timer, now);
-    const remainingAttempts =
-      maxAttempts !== null ? Math.max(0, maxAttempts - usedAttempts) : null;
+    const { isScheduled, overdue, maxAttempts, remainingAttempts } =
+      assessmentEligibility(
+        assessment,
+        dueAt,
+        usedAttempts,
+        additionalAttemptsGranted,
+        now,
+      );
     const noRetake = remainingAttempts === 0;
     const timeLimitEnabled = assessment.timeLimitEnabled || activeTimer;
-    const session = activeTimer && timer?.sessionId && timer.startedAt && timer.expiresAt
-      ? { id: timer.sessionId, startedAt: timer.startedAt.toISOString(), expiresAt: timer.expiresAt.toISOString() }
-      : null;
+    const session =
+      activeTimer && timer?.sessionId && timer.startedAt && timer.expiresAt
+        ? {
+            id: timer.sessionId,
+            startedAt: timer.startedAt.toISOString(),
+            expiresAt: timer.expiresAt.toISOString(),
+          }
+        : null;
 
     const lockedReason = isScheduled
       ? ('SCHEDULED' as const)
@@ -608,18 +685,19 @@ export class LearnerWorkService {
       0,
     );
 
-    const questions = isScheduled || (timeLimitEnabled && (lockedReason || !session))
-      ? []
-      : assessment.questions.map((aq) => ({
-          id: aq.question.id,
-          order: aq.order,
-          points: aq.points,
-          type: aq.question.type,
-          prompt: aq.question.prompt,
-          options: Array.isArray(aq.question.optionsJson)
-            ? aq.question.optionsJson.map((opt) => String(opt))
-            : [],
-        }));
+    const questions =
+      isScheduled || (timeLimitEnabled && (lockedReason || !session))
+        ? []
+        : assessment.questions.map((aq) => ({
+            id: aq.question.id,
+            order: aq.order,
+            points: aq.points,
+            type: aq.question.type,
+            prompt: aq.question.prompt,
+            options: Array.isArray(aq.question.optionsJson)
+              ? aq.question.optionsJson.map((opt) => String(opt))
+              : [],
+          }));
 
     return {
       id: assessment.id,
@@ -656,7 +734,8 @@ export class LearnerWorkService {
           revealAnswers: this.shouldRevealAnswers(
             assessment.answerRevealRule,
             a.passed,
-            percent,
+            a.score,
+            a.maxScore,
           ),
           submittedAt: a.submittedAt.toISOString(),
         };
@@ -719,17 +798,17 @@ export class LearnerWorkService {
     const revealAnswers = this.shouldRevealAnswers(
       assessment.answerRevealRule,
       attempt.passed,
-      percent,
+      attempt.score,
+      attempt.maxScore,
     );
-    const maxAttempts = assessment.allowRetake
-      ? null
-      : 1 + additionalAttemptsGranted;
-    const usedAttempts = attempts.length + expiredTimedAttempts(timer, new Date());
-    const remainingAttempts =
-      maxAttempts !== null ? Math.max(0, maxAttempts - usedAttempts) : null;
-    const canRetake =
-      assessment.allowRetake ||
-      (remainingAttempts !== null && remainingAttempts > 0);
+    const now = new Date();
+    const { remainingAttempts, canTake: canRetake } = assessmentEligibility(
+      assessment,
+      context.dueAt,
+      attempts.length + expiredTimedAttempts(timer, now),
+      additionalAttemptsGranted,
+      now,
+    );
 
     return {
       attemptId: attempt.id,
@@ -754,27 +833,65 @@ export class LearnerWorkService {
     assessmentId: string,
     dto: SubmitAssessmentDto,
   ) {
-    const context = await this.loadAccessibleAssessment(userId, assessmentId);
-    const { assessment, dueAt, attempts, additionalAttemptsGranted } = context;
-    const now = new Date();
-    const sessionId = dto.sessionId;
+    try {
+      const result = await this.db.$transaction(async (tx) => {
+        await lockTransactionKey(tx, 'assessment-timer', userId, assessmentId);
+        return this.gradeAssessment(tx, userId, assessmentId, dto);
+      });
+      if ('replay' in result)
+        return this.getAttemptReview(userId, assessmentId, result.replay);
+      return result;
+    } catch (error) {
+      if (
+        error instanceof Prisma.PrismaClientKnownRequestError &&
+        error.code === 'P2034'
+      ) {
+        throw new ConflictException(
+          'Concurrent assessment submission detected, please retry',
+        );
+      }
+      throw error;
+    }
+  }
+
+  private async gradeAssessment(
+    tx: Prisma.TransactionClient,
+    userId: string,
+    assessmentId: string,
+    dto: SubmitAssessmentDto,
+  ) {
+    const { assessment, dueAt, attempts, additionalAttemptsGranted, timer } =
+      await this.loadAccessibleAssessment(userId, assessmentId, tx);
+    const { sessionId, answers: answersInput } = dto;
     if (sessionId && attempts.some((attempt) => attempt.id === sessionId))
-      return this.getAttemptReview(userId, assessmentId, sessionId);
+      return { replay: sessionId };
 
-    if (assessment.availableFrom && assessment.availableFrom > now) {
+    const now = new Date();
+    const activeTimer = Boolean(timer?.expiresAt && timer.expiresAt > now);
+    if (
+      (assessment.timeLimitEnabled || sessionId || activeTimer) &&
+      (!sessionId || timer?.sessionId !== sessionId || !activeTimer)
+    )
+      throw new ForbiddenException(
+        'Timed assessment session is unavailable or expired',
+      );
+    const used = attempts.length + expiredTimedAttempts(timer, now);
+    const policy = assessmentEligibility(
+      assessment,
+      dueAt,
+      used,
+      additionalAttemptsGranted,
+      now,
+    );
+    if (policy.isScheduled)
       throw new ForbiddenException('Assessment is not open yet');
-    }
-    const alreadyPassed = attempts.some((a) => a.passed);
-    if (!alreadyPassed && dueAt && dueAt < now) {
+    if (policy.overdue)
       throw new ForbiddenException('Assessment deadline has passed');
-    }
-    if (!assessment.allowRetake && attempts.length >= 1 + additionalAttemptsGranted) {
-      throw new ForbiddenException('Retakes are not allowed for this assessment');
-    }
-    if (assessment.timeLimitEnabled && !sessionId)
-      throw new ForbiddenException('Start the timed assessment before submitting');
-
-    const answersInput = dto.answers ?? {};
+    if (!policy.canTake)
+      throw new ForbiddenException(
+        'Retakes are not allowed for this assessment',
+      );
+    validateExamAnswers(assessment.questions, answersInput);
     let score = 0;
     let maxScore = 0;
 
@@ -803,130 +920,61 @@ export class LearnerWorkService {
       maxScore > 0 ? Math.round((score / maxScore) * 1000) / 10 : 100;
     const passed = !assessment.graded || score >= assessment.passScore;
 
-    let txResult: {
-      attempt: { id: string; submittedAt: Date };
-      allowedAttempts: number | null;
-      nextAttemptCount: number;
-      replay?: boolean;
-    };
-    try {
-      txResult = await this.db.$transaction(
-        async (tx) => {
-          await lockTransactionKey(tx, 'assessment-timer', userId, assessmentId);
-          const timer = await tx.assessmentTimer.findUnique({
-            where: { assessmentId_userId: { assessmentId, userId } },
-          });
-          if (sessionId) {
-            const existing = await tx.assessmentAttempt.findFirst({
-              where: { id: sessionId, assessmentId, userId },
-            });
-            if (existing)
-              return { attempt: existing, nextAttemptCount: 0, allowedAttempts: null, replay: true };
-          }
-          const checkedAt = new Date();
-          const activeTimer = Boolean(timer?.expiresAt && timer.expiresAt > checkedAt);
-          if (
-            (assessment.timeLimitEnabled || sessionId || activeTimer) &&
-            (!sessionId || timer?.sessionId !== sessionId || !activeTimer)
-          ) {
-            throw new ForbiddenException('Timed assessment session is unavailable or expired');
-          }
-          let allowedAttempts: number | null = null;
-          let existingCount = 0;
-          if (!assessment.allowRetake) {
-            const [count, grant] = await Promise.all([
-              tx.assessmentAttempt.count({
-                where: { userId, assessmentId: assessment.id },
-              }),
-              tx.assessmentAttemptGrant.findUnique({
-                where: {
-                  assessmentId_userId: { assessmentId: assessment.id, userId },
-                },
-                select: { additionalAttemptsGranted: true },
-              }),
-            ]);
-            existingCount = count + expiredTimedAttempts(timer, checkedAt);
-            allowedAttempts = 1 + (grant?.additionalAttemptsGranted ?? 0);
-            if (existingCount >= allowedAttempts) {
-              throw new ForbiddenException(
-                'Retakes are not allowed for this assessment',
-              );
-            }
-          }
-          const attempt = await tx.assessmentAttempt.create({
-            data: {
-              id: sessionId,
-              assessmentId: assessment.id,
-              userId,
-              answersJson: answersInput,
-              score,
-              maxScore,
-              passed,
-            },
-          });
-          if (timer?.sessionId) {
-            await tx.assessmentTimer.update({
-              where: { assessmentId_userId: { assessmentId, userId } },
-              data: {
-                sessionId: null, startedAt: null, expiresAt: null,
-                ...(activeTimer ? {} : { expiredCount: { increment: 1 } }),
-              },
-            });
-          }
-          if (passed && assessment.courseLinks.length) {
-            const linkedCourseIds = [
-              ...new Set(assessment.courseLinks.map((l) => l.courseId)),
-            ];
-            const enrollments = await tx.enrollment.findMany({
-              where: {
-                userId,
-                courseId: { in: linkedCourseIds },
-                status: 'ACTIVE',
-              },
-              orderBy: { id: 'asc' },
-              select: { id: true },
-            });
-            for (const enrollment of enrollments) {
-              await this.completion.reconcileEnrollment(tx, enrollment.id);
-            }
-          }
-          return {
-            attempt,
-            allowedAttempts,
-            nextAttemptCount: existingCount + 1,
-          };
+    const attempt = await tx.assessmentAttempt.create({
+      data: {
+        id: sessionId,
+        assessmentId: assessment.id,
+        userId,
+        answersJson: answersInput,
+        score,
+        maxScore,
+        passed,
+      },
+    });
+    if (timer?.sessionId) {
+      await tx.assessmentTimer.update({
+        where: { assessmentId_userId: { assessmentId, userId } },
+        data: {
+          sessionId: null,
+          startedAt: null,
+          expiresAt: null,
+          ...(activeTimer ? {} : { expiredCount: { increment: 1 } }),
         },
-      );
-    } catch (error) {
-      if (
-        error instanceof Prisma.PrismaClientKnownRequestError &&
-        error.code === 'P2034'
-      ) {
-        throw new ConflictException(
-          'Concurrent assessment submission detected, please retry',
-        );
-      }
-      throw error;
+      });
     }
-    const created = txResult.attempt;
-    if (txResult.replay) return this.getAttemptReview(userId, assessmentId, created.id);
-    const canRetake =
-      assessment.allowRetake ||
-      (txResult.allowedAttempts !== null &&
-        txResult.nextAttemptCount < txResult.allowedAttempts);
-    const remainingAttempts =
-      txResult.allowedAttempts !== null
-        ? Math.max(0, txResult.allowedAttempts - txResult.nextAttemptCount)
-        : null;
-
+    if (passed && assessment.courseLinks.length) {
+      const linkedCourseIds = [
+        ...new Set(assessment.courseLinks.map((l) => l.courseId)),
+      ];
+      const enrollments = await tx.enrollment.findMany({
+        where: {
+          userId,
+          courseId: { in: linkedCourseIds },
+          status: 'ACTIVE',
+        },
+        orderBy: { id: 'asc' },
+        select: { id: true },
+      });
+      for (const enrollment of enrollments) {
+        await this.completion.reconcileEnrollment(tx, enrollment.id);
+      }
+    }
+    const { remainingAttempts, canTake: canRetake } = assessmentEligibility(
+      assessment,
+      dueAt,
+      used + 1,
+      additionalAttemptsGranted,
+      now,
+    );
     const revealAnswers = this.shouldRevealAnswers(
       assessment.answerRevealRule,
       passed,
-      percent,
+      score,
+      maxScore,
     );
 
     return {
-      attemptId: created.id,
+      attemptId: attempt.id,
       score,
       maxScore,
       percent,
@@ -938,15 +986,27 @@ export class LearnerWorkService {
       remainingAttempts,
       answerRevealRule: assessment.answerRevealRule,
       revealAnswers,
-      submittedAt: created.submittedAt.toISOString(),
+      submittedAt: attempt.submittedAt.toISOString(),
       results: this.formatResultItems(gradedDetails, revealAnswers),
     };
   }
 
-  private async loadAccessibleAssessment(userId: string, assessmentId: string, db: Prisma.TransactionClient = this.db) {
-    const [assessment, learner, orgUnits, enrollments, attempts, attemptGrant, timer] = await Promise.all([
+  private async loadAccessibleAssessment(
+    userId: string,
+    assessmentId: string,
+    db: Prisma.TransactionClient = this.db,
+  ) {
+    const [
+      assessment,
+      learner,
+      orgUnits,
+      enrollments,
+      attempts,
+      attemptGrant,
+      timer,
+    ] = await Promise.all([
       db.assessment.findFirst({
-        where: { id: assessmentId, status: 'PUBLISHED' },
+        where: { ...academicAssessment, id: assessmentId, status: 'PUBLISHED' },
         select: {
           id: true,
           title: true,
@@ -988,12 +1048,17 @@ export class LearnerWorkService {
             },
           },
           assignments: {
-            select: { dueAt: true, orgUnitIds: true, roleIds: true, userIds: true },
+            select: {
+              dueAt: true,
+              orgUnitIds: true,
+              roleIds: true,
+              userIds: true,
+            },
           },
         },
       }),
       db.user.findUnique({
-        where: { id: userId },
+        where: { id: userId, ...activeAcademicUser },
         select: { orgUnitId: true, userRoles: { select: { roleId: true } } },
       }),
       db.orgUnit.findMany({ select: { id: true, parentId: true } }),
@@ -1001,14 +1066,23 @@ export class LearnerWorkService {
         where: {
           userId,
           status: 'ACTIVE',
-          course: { organizationId: ACADEMIC_ORGANIZATION_ID, status: 'PUBLISHED' },
+          course: {
+            organizationId: ACADEMIC_ORGANIZATION_ID,
+            status: 'PUBLISHED',
+          },
         },
         select: { courseId: true },
       }),
       db.assessmentAttempt.findMany({
         where: { userId, assessmentId },
         orderBy: { submittedAt: 'desc' },
-        select: { id: true, score: true, maxScore: true, passed: true, submittedAt: true },
+        select: {
+          id: true,
+          score: true,
+          maxScore: true,
+          passed: true,
+          submittedAt: true,
+        },
       }),
       db.assessmentAttemptGrant.findUnique({
         where: { assessmentId_userId: { assessmentId, userId } },
@@ -1019,6 +1093,8 @@ export class LearnerWorkService {
       }),
     ]);
 
+    if (!learner)
+      throw new ForbiddenException('Active academic membership required');
     if (!assessment) {
       throw new NotFoundException('Assessment not found');
     }
@@ -1075,13 +1151,13 @@ export class LearnerWorkService {
             try {
               if (link.placement === 'POST_COURSE') {
                 await assertPostCoursePrerequisitesMet(
-                  this.db,
+                  db,
                   userId,
                   link.courseId,
                 );
               } else {
                 await assertCoursePrerequisitesMet(
-                  this.db,
+                  db,
                   userId,
                   link.courseId,
                   link.chapter!.order,
@@ -1132,11 +1208,13 @@ export class LearnerWorkService {
   private shouldRevealAnswers(
     rule: AnswerRevealRule,
     passed: boolean,
-    percent: number,
+    score: number,
+    maxScore: number,
   ): boolean {
     if (rule === 'ALWAYS') return true;
     if (rule === 'AFTER_PASS') return passed;
-    if (rule === 'AFTER_PERFECT') return percent >= 100;
+    if (rule === 'AFTER_PERFECT')
+      return maxScore > 0 && new Prisma.Decimal(score).equals(maxScore);
     return false;
   }
 

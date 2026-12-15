@@ -92,6 +92,12 @@ async function runBehaviorChecks(pass) {
       data: { username: 'grant_racer', email: 'grant_racer@test.invalid', password: 'h', role: 'user' },
     });
 
+    await db.membership.createMany({
+      data: [admin, learner, racer].map(({ id }) => ({ userId: id, organizationId: 'default-academic', role: 'learner' })),
+    });
+    const system = await db.role.findFirstOrThrow({ where: { isSystemAdmin: true } });
+    await db.userRole.create({ data: { userId: admin.id, roleId: system.id } });
+
     const question = await db.question.create({
       data: {
         type: 'SINGLE_CHOICE',
@@ -248,7 +254,7 @@ async function runBehaviorChecks(pass) {
     pass('(4) Concurrent retake submissions enforce strict 1+granted cap via Serializable tx');
 
     // (5) listLearnerAttempts returns full summary + history + grant reason
-    const adminList = await adminAssessments.listLearnerAttempts(assessment.id, 'grant_learner');
+    const adminList = await adminAssessments.listLearnerAttempts(assessment.id, admin.id, 'grant_learner');
     assert.equal(adminList.items.length, 1);
     assert.equal(adminList.items[0].attemptCount, 2);
     assert.equal(adminList.items[0].passed, true);

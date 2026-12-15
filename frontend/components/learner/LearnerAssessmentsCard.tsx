@@ -116,7 +116,9 @@ function AssessmentRow({
   const isOverdue = Boolean(
     assessment.overdue && assessment.status !== "PASSED",
   );
-  const locked = isScheduled || isOverdue;
+  const locked = isScheduled || (!assessment.attemptCount && (isOverdue || assessment.canTake === false));
+  const lockLabel = isScheduled ? a.lockedScheduled : isOverdue ? a.lockedOverdue :
+    assessment.remainingAttempts === 0 ? a.noRetake : a.lockedPrerequisite;
   const status = isOverdue
     ? { label: a.overdue, variant: "destructive" as const }
     : statusCopy(assessment.status, a);
@@ -265,7 +267,7 @@ function AssessmentRow({
             className="w-full rounded-lg text-xs sm:w-auto lg:w-full"
           >
             <Lock aria-hidden="true" className="size-3.5" />
-            <span>{isScheduled ? a.lockedScheduled : a.lockedOverdue}</span>
+            <span>{lockLabel}</span>
           </Button>
         ) : (
           <Button

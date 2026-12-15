@@ -195,6 +195,9 @@ export interface LearnerAssessmentRow {
   canTake: boolean;
   allowRetake: boolean;
   attemptCount: number;
+  remainingAttempts: number | null;
+  maxAttempts: number | null;
+  additionalAttemptsGranted: number;
   questionCount: number;
   totalPoints?: number;
   timeLimitMinutes: number | null;

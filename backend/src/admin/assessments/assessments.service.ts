@@ -1,3 +1,10 @@
+import { resultUsers } from './result-scope';
+import { lockTransactionKey } from '../../prisma/transaction-lock';
+import {
+  attemptQuota,
+  academicAssessment,
+  expiredTimedAttempts,
+} from '../../learner/assessment-policy';
 import {
   BadRequestException,
   ConflictException,
@@ -54,7 +61,11 @@ export class AssessmentsService {
         deliveryMode: true,
         offlineSessions: {
           where: { status: { not: 'CANCELLED' } },
-          orderBy: [{ displayOrder: 'asc' }, { startsAt: 'asc' }, { id: 'asc' }],
+          orderBy: [
+            { displayOrder: 'asc' },
+            { startsAt: 'asc' },
+            { id: 'asc' },
+          ],
           select: { id: true, title: true },
         },
         lessons: {
@@ -230,14 +241,20 @@ export class AssessmentsService {
       const course = await academicCourse(db, dto.courseId);
       if (dto.placement === 'SESSION') {
         if (!dto.sessionId)
-          throw new BadRequestException('sessionId is required for session placement');
+          throw new BadRequestException(
+            'sessionId is required for session placement',
+          );
         await requireCourseSession(db, dto.courseId, dto.sessionId);
       } else if (dto.sessionId) {
-        throw new BadRequestException('sessionId is only valid for session placement');
+        throw new BadRequestException(
+          'sessionId is only valid for session placement',
+        );
       }
       if (dto.placement === 'CHAPTER') {
         if (course.deliveryMode === 'OFFLINE')
-          throw new BadRequestException('Choose an offline session instead of a chapter');
+          throw new BadRequestException(
+            'Choose an offline session instead of a chapter',
+          );
         if (!dto.chapterId)
           throw new BadRequestException(
             'chapterId is required for chapter placement',
@@ -292,11 +309,26 @@ export class AssessmentsService {
     });
   }
 
-  async listLearnerAttempts(id: string, search?: string) {
-    const assessment = await requireAssessment(this.db, id);
-    const [attempts, grants] = await Promise.all([
+  private async resultAssessment(db: Prisma.TransactionClient, id: string) {
+    const assessment = await db.assessment.findFirst({
+      where: { id, ...academicAssessment },
+    });
+    if (!assessment) throw new NotFoundException('Assessment not found');
+    return assessment;
+  }
+
+  async listLearnerAttempts(id: string, actorId: string, search?: string) {
+    const assessment = await this.resultAssessment(this.db, id);
+    const userScope = await resultUsers(this.db, actorId, 'view');
+    const targets = await this.db.user.findMany({
+      where: userScope,
+      select: { id: true },
+    });
+    const where = { assessmentId: id, userId: { in: targets.map(t => t.id) } };
+    const now = new Date();
+    const [attempts, grants, timers] = await Promise.all([
       this.db.assessmentAttempt.findMany({
-        where: { assessmentId: id },
+        where,
         orderBy: [{ submittedAt: 'desc' }, { id: 'desc' }],
         select: {
           id: true,
@@ -308,7 +340,7 @@ export class AssessmentsService {
         },
       }),
       this.db.assessmentAttemptGrant.findMany({
-        where: { assessmentId: id },
+        where,
         select: {
           userId: true,
           additionalAttemptsGranted: true,
@@ -316,17 +348,24 @@ export class AssessmentsService {
           lastGrantedAt: true,
         },
       }),
+      this.db.assessmentTimer.findMany({
+        where,
+        select: { userId: true, expiredCount: true, expiresAt: true },
+      }),
     ]);
-
+    const expired = new Map(
+      timers.map((t) => [t.userId, expiredTimedAttempts(t, now)]),
+    );
     const userIds = Array.from(
       new Set([
         ...attempts.map((a) => a.userId),
         ...grants.map((g) => g.userId),
+        ...timers.filter((t) => expired.get(t.userId)).map((t) => t.userId),
       ]),
     );
     const users = userIds.length
       ? await this.db.user.findMany({
-          where: { id: { in: userIds } },
+          where: { ...userScope, id: { in: userIds } },
           select: {
             id: true,
             username: true,
@@ -347,21 +386,18 @@ export class AssessmentsService {
 
     const q = search?.trim().toLowerCase() ?? '';
     const rows = userIds
+      .filter((id) => userMap.has(id))
       .map((userId) => {
         const user = userMap.get(userId);
         const list = attemptsByUser.get(userId) ?? [];
         const grant = grantMap.get(userId);
         const additionalAttemptsGranted = grant?.additionalAttemptsGranted ?? 0;
+        const used = list.length + (expired.get(userId) ?? 0);
         const passed = list.some((a) => a.passed);
-        const maxAttempts = assessment.allowRetake
-          ? null
-          : 1 + additionalAttemptsGranted;
-        const remainingAttempts =
-          maxAttempts !== null ? Math.max(0, maxAttempts - list.length) : null;
-        const exhausted =
-          !assessment.allowRetake &&
-          !passed &&
-          list.length >= 1 + additionalAttemptsGranted;
+        const { maxAttempts, remainingAttempts } = attemptQuota(
+          assessment.allowRetake, used, additionalAttemptsGranted,
+        );
+        const exhausted = !passed && remainingAttempts === 0;
         const bestAttempt = list.reduce<(typeof list)[number] | null>(
           (best, cur) => {
             const curPct = cur.maxScore > 0 ? cur.score / cur.maxScore : 1;
@@ -399,7 +435,9 @@ export class AssessmentsService {
             score: a.score,
             maxScore: a.maxScore,
             percent:
-              a.maxScore > 0 ? Math.round((a.score / a.maxScore) * 1000) / 10 : 100,
+              a.maxScore > 0
+                ? Math.round((a.score / a.maxScore) * 1000) / 10
+                : 100,
             passed: a.passed,
             submittedAt: a.submittedAt.toISOString(),
           })),
@@ -443,11 +481,17 @@ export class AssessmentsService {
     }
 
     return this.db.$transaction(async (tx) => {
-      const assessment = await requireAssessment(tx, id);
-      const user = await tx.user.findUnique({
-        where: { id: dto.userId },
-        select: { id: true, username: true, email: true },
-      });
+      await lockTransactionKey(tx, 'assessment-timer', dto.userId, id);
+      const assessment = await this.resultAssessment(tx, id);
+      const target = async () =>
+        tx.user.findFirst({
+          where: {
+            id: dto.userId,
+            ...(await resultUsers(tx, actorId, 'update')),
+          },
+          select: { id: true, username: true, email: true },
+        });
+      const user = await target();
       if (!user) throw new NotFoundException('User not found');
 
       const now = new Date();
@@ -493,9 +537,14 @@ export class AssessmentsService {
         }),
       });
 
-      const maxAttempts = assessment.allowRetake
-        ? null
-        : 1 + grant.additionalAttemptsGranted;
+      const timer = await tx.assessmentTimer.findUnique({
+        where: { assessmentId_userId: { assessmentId: id, userId: user.id } },
+      });
+      if (!(await target())) throw new NotFoundException('User not found');
+      const used = attemptCount + expiredTimedAttempts(timer, new Date());
+      const { maxAttempts, remainingAttempts } = attemptQuota(
+        assessment.allowRetake, used, grant.additionalAttemptsGranted,
+      );
 
       return {
         id: grant.id,
@@ -504,8 +553,7 @@ export class AssessmentsService {
         additionalAttemptsGranted: grant.additionalAttemptsGranted,
         attemptCount,
         maxAttempts,
-        remainingAttempts:
-          maxAttempts !== null ? Math.max(0, maxAttempts - attemptCount) : null,
+        remainingAttempts,
         lastReason: grant.lastReason,
         lastGrantedAt: grant.lastGrantedAt?.toISOString() ?? null,
       };

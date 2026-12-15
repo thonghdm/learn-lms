@@ -1,3 +1,4 @@
+import { resultScope } from '../assessments/result-scope';
 import { ForbiddenException } from '@nestjs/common';
 import { reviewScope } from '../assignments/review-scope';
 import { Injectable } from '@nestjs/common';
@@ -16,11 +17,6 @@ type VideoSummary = {
   audioSeconds: number;
   videoSeconds: number;
   activeViewers: number;
-};
-type AttemptAggregateRow = {
-  passed: boolean;
-  count: number;
-  averageScore: number | null;
 };
 type TopUnitRow = {
   id: string;
@@ -120,8 +116,43 @@ export class AdminOverviewService {
           where: { ...scope, status: 'PENDING' },
         })
       : 0;
+    const examScope = await resultScope(this.db, actorId, 'view', 'dashboard').catch(
+      (error: unknown) => {
+        if (error instanceof ForbiddenException) return null;
+        throw error;
+      },
+    );
+    const [stats] = examScope
+      ? await this.db.$queryRaw<Array<{ total: number; passed: number; average: number }>>`
+          SELECT COUNT(*)::int AS total, COUNT(*) FILTER (WHERE aa.passed)::int AS passed,
+            AVG(aa.score)::float8 AS average
+          FROM "AssessmentAttempt" aa
+          JOIN "User" u ON u.id = aa."userId" AND u.active
+          JOIN "Membership" m ON m."userId" = u.id AND m.active
+            AND m."organizationId" = ${academic}
+          WHERE NOT EXISTS (
+            SELECT 1 FROM "CourseAssessmentLink" cal
+            JOIN "Course" c ON c.id = cal."courseId"
+            WHERE cal."assessmentId" = aa."assessmentId" AND c."organizationId" <> ${academic}
+          )
+          ${examScope.allowedOrgUnitIds
+            ? Prisma.sql`AND u."orgUnitId" IN (${Prisma.join(examScope.allowedOrgUnitIds)})`
+            : Prisma.empty}`
+      : [];
+    const totalAttempts = stats?.total ?? 0;
+    const passedAttempts = stats?.passed ?? 0;
+    const averageScore = stats?.average ?? 0;
     return {
       ...summary,
+      trainingKpis: {
+        ...summary.trainingKpis,
+        totalAttempts,
+        passedAttempts,
+        passRate: totalAttempts
+          ? this.roundRate(passedAttempts, totalAttempts)
+          : 0,
+        averageScore: Math.round(averageScore * 10) / 10,
+      },
       actionAlerts: { ...summary.actionAlerts, pendingEnrollments },
     };
   }
@@ -346,7 +377,6 @@ export class AdminOverviewService {
       activityMonth,
       enrollments,
       completedEnrollmentCount,
-      attemptGroups,
       pendingCertificates,
       topUnits,
     ] = await Promise.all([
@@ -413,26 +443,6 @@ export class AdminOverviewService {
           AND: { course: { lessons: { some: {} } } },
         },
       }),
-      this.db.$queryRaw<AttemptAggregateRow[]>`
-        SELECT aa.passed,
-          COUNT(*)::int AS count,
-          AVG(aa.score)::float8 AS "averageScore"
-        FROM "AssessmentAttempt" aa
-        JOIN "Membership" m ON m."userId" = aa."userId"
-          AND m."organizationId" = ${academic}
-        WHERE
-          NOT EXISTS (
-            SELECT 1 FROM "CourseAssessmentLink" cal
-            WHERE cal."assessmentId" = aa."assessmentId"
-          )
-          OR EXISTS (
-            SELECT 1
-            FROM "CourseAssessmentLink" cal
-            JOIN "Course" c ON c.id = cal."courseId"
-            WHERE cal."assessmentId" = aa."assessmentId"
-              AND c."organizationId" = ${academic}
-          )
-        GROUP BY aa.passed`,
       this.db.certificate.count({
         where: {
           organizationId: academic,
@@ -461,18 +471,6 @@ export class AdminOverviewService {
       (total, count) => total + count,
       0,
     );
-    const totalAttempts = attemptGroups.reduce(
-      (total, group) => total + group.count,
-      0,
-    );
-    const passedAttempts =
-      attemptGroups.find((group) => group.passed)?.count ?? 0;
-    const averageScore = totalAttempts
-      ? attemptGroups.reduce(
-          (total, group) => total + (group.averageScore ?? 0) * group.count,
-          0,
-        ) / totalAttempts
-      : 0;
     const activeUsersChart = {
       day: this.fillActivityChart(activityDay, 'day', 7, end),
       week: this.fillActivityChart(activityWeek, 'week', 8, end),
@@ -566,12 +564,10 @@ export class AdminOverviewService {
         totalEnrollments: enrollments._count._all,
         completedEnrollments: completedEnrollmentCount,
         completionRate,
-        totalAttempts,
-        passedAttempts,
-        passRate: totalAttempts
-          ? this.roundRate(passedAttempts, totalAttempts)
-          : 0,
-        averageScore: Math.round(averageScore * 10) / 10,
+        totalAttempts: 0,
+        passedAttempts: 0,
+        passRate: 0,
+        averageScore: 0,
         activeLearnersToday:
           activeUsersChart.day[activeUsersChart.day.length - 1]?.count ?? 0,
         topUnits,

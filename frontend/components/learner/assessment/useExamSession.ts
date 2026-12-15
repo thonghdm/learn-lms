@@ -62,6 +62,11 @@ export function useExamSession(assessmentId: string) {
   const [elapsedSeconds, setElapsedSeconds] = useState<number | null>(null);
   const [loadingAttemptId, setLoadingAttemptId] = useState<string | null>(null);
 
+  useEffect(() => {
+    mounted.current = true;
+    return () => { mounted.current = false; };
+  }, []);
+
   const answersRef = useRef(answers);
   const startedAtRef = useRef(startedAt);
   const submittingRef = useRef(false);
@@ -69,7 +74,8 @@ export function useExamSession(assessmentId: string) {
   const loadRequest = useRef<AbortController | null>(null);
   const reviewRequest = useRef<AbortController | null>(null);
   const serverOffset = useRef(0);
-  const autoSubmittedRef = useRef(false);
+  const mounted = useRef(false);
+  const expiredRef = useRef(false);
   const warned5mRef = useRef(false);
   const warned1mRef = useRef(false);
 
@@ -103,10 +109,11 @@ export function useExamSession(assessmentId: string) {
         : 0;
       const validIds = new Set(data.questions.map((q) => q.id));
       const draft = data.canTake
-        ? loadExamDraft(userId, assessmentId, validIds)
+        ? loadExamDraft(userId, assessmentId, validIds, data.session?.id ?? data.attempts[0]?.id)
         : null;
       setExistingDraft(
-        draft?.sessionId === data.session?.id &&
+        draft && draft.sessionId === data.session?.id &&
+          (data.session || draft.previousAttemptId === data.attempts[0]?.id) &&
           (!data.timeLimitEnabled || data.session)
           ? draft
           : null,
@@ -120,7 +127,7 @@ export function useExamSession(assessmentId: string) {
   }, [assessmentId, userId]);
 
   useEffect(() => {
-    if (sessionStatus !== "authenticated") return;
+    if (sessionStatus !== "authenticated" || userId === "anon") return;
     let disposed = false;
     void Promise.resolve().then(() => {
       if (!disposed) return load();
@@ -131,31 +138,14 @@ export function useExamSession(assessmentId: string) {
       reviewRequest.current?.abort();
       reviewRequest.current = null;
     };
-  }, [load, sessionStatus]);
-
-  const alreadyPassed = useMemo(
-    () => Boolean(detail?.attempts.some((att) => att.passed)),
-    [detail],
-  );
+  }, [load, sessionStatus, userId]);
 
   const deadlineInfo = useMemo(() => {
     if (!detail || startedAt === null) {
       return { deadlineMs: null, cappedByDueAt: false };
     }
-    if (detail.session) {
-      const deadlineMs = Date.parse(detail.session.expiresAt);
-      return {
-        deadlineMs,
-        cappedByDueAt: detail.dueAt === detail.session.expiresAt,
-      };
-    }
-    return computeEffectiveDeadlineMs(
-      startedAt,
-      detail.timeLimitMinutes,
-      detail.dueAt,
-      alreadyPassed,
-    );
-  }, [alreadyPassed, detail, startedAt]);
+    return computeEffectiveDeadlineMs(detail.session?.expiresAt, detail.dueAt);
+  }, [detail, startedAt]);
 
   const remainingSeconds = useMemo(() => {
     if (phase !== "taking" || deadlineInfo.deadlineMs === null) return null;
@@ -174,7 +164,6 @@ export function useExamSession(assessmentId: string) {
     ) => {
       if (!detail || submittingRef.current) return;
       submittingRef.current = true;
-      if (!detail.session) autoSubmittedRef.current = true;
       setSubmitting(true);
       setExitDialogOpen(false);
       try {
@@ -183,8 +172,9 @@ export function useExamSession(assessmentId: string) {
           payloadAnswers,
           detail.session?.id,
         );
+        if (!mounted.current) return;
         setSubmitDialogOpen(false);
-        clearExamDraft(userId, detail.id);
+        clearExamDraft(userId, detail.id, detail.session?.id ?? detail.attempts[0]?.id);
         setExistingDraft(null);
         setResult(res);
         setElapsedSeconds(
@@ -201,9 +191,11 @@ export function useExamSession(assessmentId: string) {
         const refreshed = await fetchLearnerAssessmentDetail(detail.id).catch(
           () => null,
         );
+        if (!mounted.current) return;
         if (refreshed) setDetail(refreshed);
         window.scrollTo({ top: 0, behavior: "smooth" });
       } catch (error) {
+        if (!mounted.current) return;
         toast.error(
           getLocalizedApiError(error, t, {
             isCriticalNonIdempotent: !detail.session,
@@ -247,20 +239,15 @@ export function useExamSession(assessmentId: string) {
       toast.warning(ex.timeWarning1m);
     }
 
-    if (remainingSeconds <= 0 && !autoSubmittedRef.current) {
-      autoSubmittedRef.current = true;
-      if (detail?.session) {
-        const timer = window.setTimeout(() => {
-          toast.error(ex.timedSessionExpired);
-          clearExamDraft(userId, detail.id);
-          setPhase("lobby");
-          void load();
-        }, 0);
-        return () => window.clearTimeout(timer);
-      }
-      toast.info(ex.timeUpAutoSubmit);
+    if (remainingSeconds <= 0 && detail && !expiredRef.current) {
       const timer = window.setTimeout(() => {
-        void submitAnswers(answersRef.current, startedAtRef.current);
+        expiredRef.current = true;
+        toast.error(detail.session ? ex.timedSessionExpired : a.lockedOverdue);
+        if (detail.session) clearExamDraft(userId, detail.id, detail.session.id);
+        setSubmitDialogOpen(false);
+        setExitDialogOpen(false);
+        setPhase("lobby");
+        void load();
       }, 0);
       return () => window.clearTimeout(timer);
     }
@@ -268,13 +255,12 @@ export function useExamSession(assessmentId: string) {
   }, [
     detail,
     ex.timedSessionExpired,
-    ex.timeUpAutoSubmit,
+    a.lockedOverdue,
     ex.timeWarning1m,
     ex.timeWarning5m,
     load,
     phase,
     remainingSeconds,
-    submitAnswers,
     submitting,
     userId,
   ]);
@@ -286,6 +272,7 @@ export function useExamSession(assessmentId: string) {
       assessmentId: detail.id,
       startedAt,
       sessionId: detail.session?.id,
+      previousAttemptId: detail.attempts[0]?.id,
       answers,
       flaggedIds,
       pageSize,
@@ -410,6 +397,7 @@ export function useExamSession(assessmentId: string) {
       setStarting(true);
       try {
         exam = await startLearnerAssessment(detail.id);
+        if (!mounted.current) return;
         if (!exam.session || !exam.canTake) {
           toast.error(d.common.loadError);
           return;
@@ -419,6 +407,7 @@ export function useExamSession(assessmentId: string) {
           : 0;
         setDetail(exam);
       } catch {
+        if (!mounted.current) return;
         toast.error(d.common.loadError);
         void load();
         return;
@@ -428,7 +417,7 @@ export function useExamSession(assessmentId: string) {
       }
     }
     const now = Date.now() + serverOffset.current;
-    clearExamDraft(userId, detail.id);
+    clearExamDraft(userId, detail.id, detail.session?.id ?? detail.attempts[0]?.id);
     setExistingDraft(null);
     setAnswers({});
     setFlaggedIds([]);
@@ -438,7 +427,7 @@ export function useExamSession(assessmentId: string) {
     setElapsedSeconds(null);
     setStartedAt(exam.session ? Date.parse(exam.session.startedAt) : now);
     setNowMs(now);
-    autoSubmittedRef.current = false;
+    expiredRef.current = false;
     warned5mRef.current = false;
     warned1mRef.current = false;
     setPhase("taking");
@@ -460,7 +449,7 @@ export function useExamSession(assessmentId: string) {
         : existingDraft.startedAt,
     );
     setNowMs(Date.now() + serverOffset.current);
-    autoSubmittedRef.current = false;
+    expiredRef.current = false;
     warned5mRef.current = false;
     warned1mRef.current = false;
     setPhase("taking");
@@ -469,13 +458,8 @@ export function useExamSession(assessmentId: string) {
 
   const discardDraft = () => {
     if (!detail) return;
-    clearExamDraft(userId, detail.id);
+    clearExamDraft(userId, detail.id, detail.session?.id ?? detail.attempts[0]?.id);
     setExistingDraft(null);
-  };
-
-  const handleSubmitExpiredDraft = () => {
-    if (!existingDraft) return;
-    void submitAnswers(existingDraft.answers, existingDraft.startedAt);
   };
 
   const handleReviewAttempt = async (attemptId: string) => {
@@ -623,6 +607,7 @@ export function useExamSession(assessmentId: string) {
         assessmentId: detail.id,
         startedAt,
         sessionId: detail.session?.id,
+        previousAttemptId: detail.attempts[0]?.id,
         answers,
         flaggedIds,
         pageSize,
@@ -681,7 +666,6 @@ export function useExamSession(assessmentId: string) {
     beginFreshExam,
     resumeDraftExam,
     discardDraft,
-    handleSubmitExpiredDraft,
     handleReviewAttempt,
     handleSelectOption,
     handleClearSelection,

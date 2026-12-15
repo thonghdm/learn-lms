@@ -1,5 +1,7 @@
 "use client";
 
+import { useSession } from "next-auth/react";
+
 import { LoadingOverlay } from "@/components/ui/loading";
 import { AlertTriangle } from "lucide-react";
 import { ErrorState } from "@/components/ui/error-state";
@@ -21,6 +23,16 @@ interface AssessmentTakerViewProps {
 export function AssessmentTakerView({
   assessmentId,
 }: AssessmentTakerViewProps) {
+  const { data } = useSession();
+  return (
+    <AccountView
+      key={JSON.stringify([data?.user?.id, assessmentId])}
+      assessmentId={assessmentId}
+    />
+  );
+}
+
+function AccountView({ assessmentId }: AssessmentTakerViewProps) {
   const exam = useExamSession(assessmentId);
   const {
     sessionStatus,
@@ -45,7 +57,6 @@ export function AssessmentTakerView({
     beginFreshExam,
     resumeDraftExam,
     discardDraft,
-    handleSubmitExpiredDraft,
     handleReviewAttempt,
   } = exam;
 
@@ -87,11 +98,9 @@ export function AssessmentTakerView({
             existingDraft={existingDraft}
             referenceNowMs={nowMs}
             loadingAttemptId={loadingAttemptId}
-            submittingExpiredDraft={submitting}
             starting={starting}
             onStartExam={beginFreshExam}
             onResumeDraft={resumeDraftExam}
-            onSubmitExpiredDraft={handleSubmitExpiredDraft}
             onDiscardDraft={discardDraft}
             onReviewAttempt={handleReviewAttempt}
           />

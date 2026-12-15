@@ -144,53 +144,34 @@ export function useAssessmentsCenter() {
     setPage(1);
   };
 
-  const aCounts = assessmentsData?.counts ??
-    assessmentCounts ?? {
-      ALL: 0,
-      NOT_STARTED: 0,
-      SCHEDULED: 0,
-      PASSED: 0,
-      FAILED: 0,
-      OVERDUE: 0,
-    };
-  const hwCounts = homeworkData?.counts ??
-    homeworkCounts ?? {
-      ALL: 0,
-      NOT_STARTED: 0,
-      RETURNED: 0,
-      SUBMITTED: 0,
-      APPROVED: 0,
-      FAILED: 0,
-      SCHEDULED: 0,
-      OVERDUE: 0,
-      actionNeeded: 0,
-    };
+  const aCounts = assessmentsData?.counts ?? assessmentCounts;
+  const hwCounts = homeworkData?.counts ?? homeworkCounts;
 
   const assessmentTabs: {
     value: AssessmentFilter;
     label: string;
-    count: number;
+    count?: number;
   }[] = [
-    { value: "ALL", label: a.all, count: aCounts.ALL },
-    { value: "NOT_STARTED", label: a.notStarted, count: aCounts.NOT_STARTED },
-    { value: "SCHEDULED", label: a.scheduled, count: aCounts.SCHEDULED },
-    { value: "OVERDUE", label: a.overdue, count: aCounts.OVERDUE },
-    { value: "PASSED", label: a.passed, count: aCounts.PASSED },
-    { value: "FAILED", label: a.failed, count: aCounts.FAILED },
+    { value: "ALL", label: a.all, count: aCounts?.ALL },
+    { value: "NOT_STARTED", label: a.notStarted, count: aCounts?.NOT_STARTED },
+    { value: "SCHEDULED", label: a.scheduled, count: aCounts?.SCHEDULED },
+    { value: "OVERDUE", label: a.overdue, count: aCounts?.OVERDUE },
+    { value: "PASSED", label: a.passed, count: aCounts?.PASSED },
+    { value: "FAILED", label: a.failed, count: aCounts?.FAILED },
   ];
 
   const homeworkTabs: {
     value: HomeworkFilter;
     label: string;
-    count: number;
+    count?: number;
   }[] = [
-    { value: "ALL", label: hw.all, count: hwCounts.ALL },
-    { value: "NOT_STARTED", label: hw.notStarted, count: hwCounts.NOT_STARTED },
-    { value: "RETURNED", label: hw.returned, count: hwCounts.RETURNED },
-    { value: "SUBMITTED", label: hw.submitted, count: hwCounts.SUBMITTED },
-    { value: "APPROVED", label: hw.approved, count: hwCounts.APPROVED },
-    { value: "OVERDUE", label: hw.overdue, count: hwCounts.OVERDUE },
-    { value: "SCHEDULED", label: hw.scheduled, count: hwCounts.SCHEDULED },
+    { value: "ALL", label: hw.all, count: hwCounts?.ALL },
+    { value: "NOT_STARTED", label: hw.notStarted, count: hwCounts?.NOT_STARTED },
+    { value: "RETURNED", label: hw.returned, count: hwCounts?.RETURNED },
+    { value: "SUBMITTED", label: hw.submitted, count: hwCounts?.SUBMITTED },
+    { value: "APPROVED", label: hw.approved, count: hwCounts?.APPROVED },
+    { value: "OVERDUE", label: hw.overdue, count: hwCounts?.OVERDUE },
+    { value: "SCHEDULED", label: hw.scheduled, count: hwCounts?.SCHEDULED },
   ];
 
   const currentPagination =
