@@ -122,13 +122,14 @@ export interface RepeatViewRow extends LearnerRow {
   completed: boolean;
 }
 export interface SatisfactionRow {
+  id?: string | null;
   courseId: string;
   courseTitle: string;
   employeeCode: string | null;
   orgUnitName: MultiName | null;
-  rating: number;
-  npsScore: number;
-  submittedAt: string;
+  rating: number | null;
+  npsScore: number | null;
+  submittedAt: string | null;
 }
 export interface ReportMap {
   progress: {
@@ -146,15 +147,25 @@ export interface ReportMap {
   };
   satisfaction: {
     summary: {
-      averageRating: number;
-      npsScore: number;
-      totalResponses: number;
+      averageRating: number | null;
+      npsScore: number | null;
+      totalResponses: number | null;
+    };
+    privacy?: {
+      minimumCohortSize: number;
+      anonymousSuppressed: boolean;
+      reason: "COHORT_TOO_SMALL" | null;
     };
     items: SatisfactionRow[];
   };
 }
 export type LearningReport<T extends ReportTab = ReportTab> = ReportMap[T] & {
   pagination: Pagination;
+  privacy?: {
+    minimumCohortSize: number;
+    anonymousSuppressed: boolean;
+    reason: "COHORT_TOO_SMALL" | null;
+  };
 };
 export type EmailStatus =
   "pending" | "sending" | "sent" | "failed" | "cancelled" | "disabled";

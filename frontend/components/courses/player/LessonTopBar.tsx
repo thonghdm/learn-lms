@@ -104,7 +104,9 @@ export function LessonTopBar({
           </button>
         ) : null}
 
-        {surveyState?.eligible ? (
+        {surveyState?.eligible ||
+        (surveyState?.historicalResponseLocked &&
+          surveyState.historicalResponse) ? (
           <Button
             type="button"
             variant="outline"
@@ -114,16 +116,24 @@ export function LessonTopBar({
           >
             <ClipboardList aria-hidden="true" className="size-3.5" />
             <span>
-              {surveyState.response
-                ? t.courseSurvey.editSurveyBtn
-                : t.courseSurvey.takeSurveyBtn}
+              {surveyState.historicalResponseLocked
+                ? t.courseSurvey.viewHistoricalBtn
+                : surveyState.response
+                  ? t.courseSurvey.editSurveyBtn
+                  : t.courseSurvey.takeSurveyBtn}
             </span>
             <Badge
-              dot={Boolean(surveyState.response)}
-              variant={surveyState.response ? "success" : "secondary"}
+              dot={Boolean(
+                surveyState.response || surveyState.historicalResponseLocked,
+              )}
+              variant={
+                surveyState.response || surveyState.historicalResponseLocked
+                  ? "success"
+                  : "secondary"
+              }
               className="px-1.5 py-0 text-[11px] leading-tight"
             >
-              {surveyState.response
+              {surveyState.response || surveyState.historicalResponseLocked
                 ? t.courseSurvey.submittedBadge
                 : t.courseSurvey.pendingBadge}
             </Badge>

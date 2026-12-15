@@ -4,7 +4,7 @@
 - **Baseline:** `b8cb961e34e3ce9a0976891507cc13655e6a205a` (`fix/fl-11-external-certificates`)
 - **Branch:** `fix/fl-12-course-review-survey`
 - **Merge order:** `FL-02 → FL-03 → FL-04 → FL-05 → FL-06 → FL-07 → FL-08 → FL-09 → FL-10 → FL-11 → FL-12`
-- **Status:** `NEEDS BUSINESS APPROVAL` (code fixes & verification completed; policy decisions `D12-01`–`D12-04` pending business sign-off)
+- **Status:** `COMPLETED — READY FOR MERGE` (all business decisions `D12-01`–`D12-04` implemented & verified; `SurveyTemplateVersion` documented as separate future design)
 
 ---
 
@@ -18,7 +18,7 @@
 | `F12-04` | 🟠 High | Fixed | `CONFIRMED` | SRV-05, SRV-07, SRV-09 | `upsertLearnerSurveyResponse` silently ignored unknown/stale `questionId`s, lacked `surveyTemplateId` stale-form conflict detection, and lacked transactional advisory locks (`course-review`, `course-survey`, `survey-template`) |
 | `F12-05` | 🟡 Medium | Fixed | `CONFIRMED` | SRV-02, SRV-04, SRV-06 | `UpsertCourseReviewDto` `@Type(() => Number)` coerced booleans (`true`/`false`) to `1`/`0`; `upsertLearnerReview` allowed deactivated (`INACTIVE_USER`) learners to edit existing reviews; `validateSurveyQuestions` allowed choice questions without `options`; `AdminService` allowed attaching `ARCHIVED` survey templates to courses |
 | `F12-06` | 🟡 Medium | Fixed | `CONFIRMED` | SRV-14, SRV-16, SRV-17, SRV-18 | Missing `Cache-Control: private, no-store` on satisfaction CSV endpoints; frontend dialogs lacked `Escape`/outside-click lock during submission, uncertain-timeout `ambiguousOutcome` recovery, and `SURVEY_TEMPLATE_CHANGED` refresh; admin/team pagination only checked `loading` instead of `loading || isRefreshing`; `CourseSurveyTab` option labels risked mobile horizontal overflow |
-| `F12-07` | 🔵 Info | Open | `NEEDS BUSINESS DECISION` | SRV-10, SRV-11 | Anonymous cohort/small-cell suppression, OrgUnit scoping for `/admin/courses/:id/reviews` & `/admin/overview/reports/satisfaction`, and immutable template versioning (`D12-01`–`D12-04`) |
+| `F12-07` | 🔵 Info | Fixed / Designed | `APPROVED & IMPLEMENTED` | SRV-10, SRV-11 | Implemented `D12-01` (5-distinct-respondent cohort + small-cell suppression, timestamp/ID redaction, `Cache-Control: private, no-store`), `D12-02` (deny-by-default `OrgUnit` scope on Course Builder & satisfaction reports), `D12-03` (immutable `anonymous` after initial submission), and `D12-04` (structural template lock, `surveyTemplateRevision` stale check, read-only historical preservation, and separate `SurveyTemplateVersion` design spec) |
 | `F12-08` | 🟢 Low | Verified | `VERIFIED AS-IS` | SRV-01, SRV-03, SRV-04, SRV-14 | JWT + `AuthSession` + `default-academic` isolation (`404` on private-org courses), optional survey non-blocking for completion/certificates, React text escaping (no `dangerouslySetInnerHTML`), and `csvCell` formula neutralization |
 
 ---
@@ -35,7 +35,7 @@
   - `satisfactionCte`: guarded `::int` cast with `~ '^-?[0-9]+$'` and used `s."updatedAt"`.
   - `satisfactionRows`: called `this.users({ ...q, search: undefined }, scope)`, set `orgUnitName: anonymous ? null : (user.orgUnit?.nameI18n ?? null)`, used `s.updatedAt`, and filtered `search` in memory using `searchFields` (`[course.title]` when anonymous; user PII + `course.title` when non-anonymous).
 - **Verification:** `backend/test/fl12-review-survey.verify.cjs` (PASS on real PostgreSQL: anonymous `orgUnitName === null` in JSON & CSV, searching anonymous email returns 0 rows in JSON & CSV, searching `courseTitle` returns rows with PII/orgUnit redacted).
-- **Remaining Limitations:** Free-text `comment` or `TEXT` survey answers may still contain voluntarily typed PII; timestamps (`updatedAt`) and `courseId` remain visible.
+- **Remaining Limitations:** Free-text `comment` or `TEXT` survey answers may still contain voluntarily typed PII; `userId` is retained in DB for ownership and uniqueness; minimum cohort size reduces re-identification risk but does not provide mathematical anonymity guarantees against arbitrary overlapping queries or historical exports.
 
 ### `F12-02` — Survey Template Deletion Could Cascade-Destroy Historical Responses
 - **Severity:** 🟠 High · **Classification:** `CONFIRMED` · **SRV:** SRV-06, SRV-07, SRV-15
@@ -117,6 +117,7 @@
 | `UpsertCourseReviewDto.rating` | Integer `1..5` (rejects booleans, floats, strings not integer, `null`) | `400 Bad Request` |
 | `UpsertCourseReviewDto.comment` | Optional string, trimmed, max `2000` chars; whitespace-only -> `null` | `400 Bad Request` |
 | `UpsertCourseReviewDto.anonymous` | Optional boolean (defaults `false`) | `400 Bad Request` |
+| `UpsertCourseSurveyDto.surveyTemplateId` & `surveyTemplateRevision` | Both required non-empty strings; validated against authoritative template inside transaction (`409 SURVEY_TEMPLATE_CHANGED` on mismatch; `400` if omitted). **Coordinated FE/BE deployment required** for survey submission clients. | `400` / `409` |
 | `UpsertCourseSurveyDto.answers` | Array, max `100` entries; each entry `{ questionId, value }`, no duplicate/unknown `questionId` | `400 Bad Request` (`SURVEY_TEMPLATE_CHANGED` for unknown `questionId`) |
 | `RATING` answer | Integer `1..5` | `400 Bad Request` |
 | `SCALE` / `NPS` answer | Integer `1..10` | `400 Bad Request` |
@@ -138,31 +139,31 @@
 ### Table 5: Submission Uniqueness & Permitted Updates
 | Entity | DB Uniqueness Key | Update Policy |
 | --- | --- | --- |
-| `CourseReview` | `@@unique([userId, courseId])` | Upsert by `(userId, courseId)`; learner may update rating, comment, and `anonymous` flag while active |
-| `CourseSurveyResponse` | `@@unique([userId, courseId])` | Upsert by `(userId, courseId)`; learner may update answers and `anonymous` flag when active template matches; if course switches template, `getLearnerSurveyState` returns `response: null` until re-submitted |
+| `CourseReview` | `@@unique([userId, courseId])` | Upsert by `(userId, courseId)`; learner may update `rating` and `comment` while active (`INACTIVE_USER` blocked `403`). `anonymous` is **immutable after initial submission** (`409 ANONYMITY_IMMUTABLE` on explicit change; omitting `anonymous` preserves stored value). |
+| `CourseSurveyResponse` | `@@unique([userId, courseId])` | Upsert by `(userId, courseId)`; learner may update answers for the **same** `surveyTemplateId` + `surveyTemplateRevision` while enrolled/active; `anonymous` is **immutable after initial submission** (`409 ANONYMITY_IMMUTABLE`). If course switches to another template, existing historical response is preserved **read-only** and cross-template overwrite is rejected (`409 HISTORICAL_SURVEY_RESPONSE_LOCKED`). |
 
 ### Table 6: Anonymous vs Identified Data Visibility (Field-Level Matrix)
 
 | Field | Learner (Own `GET`) | Admin Course Reviews (`GET /admin/courses/:id/reviews`) | Admin Course Survey (`GET /admin/courses/:id/survey-responses`) | Admin / Team Satisfaction (`GET .../reports/satisfaction`) | Satisfaction CSV (`.../satisfaction/export.csv`) |
 | --- | --- | --- | --- | --- | --- |
-| `id` (record UUID) | Returned | Returned | Returned | Returned | Returned (as `id` column) |
+| `id` (record UUID) | Returned | `null` if `anonymous` | `null` if `anonymous` | `null` if `anonymous` | Empty if `anonymous` |
 | `userId` | Omitted | Omitted (inside `reviewer`) | Omitted (inside `respondent`) | `null` if `anonymous` | Empty if `anonymous` |
 | `username` | Omitted | `null` (`reviewer: null`) if `anonymous` | `null` (`respondent: null`) if `anonymous` | `null` if `anonymous` | Empty if `anonymous` |
 | `email` | Omitted | `null` (`reviewer: null`) if `anonymous` | `null` (`respondent: null`) if `anonymous` | `null` if `anonymous` | Empty if `anonymous` |
 | `firstName` / `lastName` | Omitted | `null` (`reviewer: null`) if `anonymous` | `null` (`respondent: null`) if `anonymous` | Omitted | Omitted |
 | `employeeCode` | Omitted | `null` (`reviewer: null`) if `anonymous` | `null` (`respondent: null`) if `anonymous` | `null` if `anonymous` | Empty if `anonymous` |
 | `orgUnitName` | Omitted | Omitted | Omitted | `null` if `anonymous` | Empty if `anonymous` |
-| `rating` / `comment` / `answers` | Returned | Returned | Returned | Returned (`rating`, `comment`, `npsScore`, `npsCategory`) | Returned (CSV-formula neutralized) |
-| `createdAt` / `updatedAt` | Returned | Returned | Returned | Returned (`submittedAt`) | Returned (`submittedAt`) |
+| `rating` / `comment` / `answers` | Returned | Returned (suppressed if distinct anon `< 5`) | Returned (suppressed if distinct anon `< 5`) | Returned (suppressed if distinct anon `< 5`) | Returned (CSV-formula neutralized; suppressed if `< 5`) |
+| `createdAt` / `updatedAt` | Returned | `null` if `anonymous` | `null` if `anonymous` | `null` (`submittedAt`) if `anonymous` | Empty (`submittedAt`) if `anonymous` |
 
 ### Table 7: Reporting & Export Authorization
 | Endpoint | Guard / Permission | Data Scope | Cache Header |
 | --- | --- | --- | --- |
-| `GET /admin/courses/:id/reviews` | `JwtAuthGuard`, `PermissionsGuard`, `@RequirePermission('course', 'view')` | `default-academic` course (`404` private-org); no OrgUnit filter (`D12-02`) | Default |
-| `GET /admin/courses/:id/survey-responses` | `JwtAuthGuard`, `PermissionsGuard`, `@RequirePermission('course', 'view')` | `default-academic` course (`404` private-org); no OrgUnit filter (`D12-02`) | Default |
-| `GET /admin/overview/reports/satisfaction` | `JwtAuthGuard`, `PermissionsGuard`, `@RequirePermission('dashboard', 'view')` | `default-academic`; global (`D12-02`) | Default |
-| `GET /admin/overview/reports/satisfaction/export.csv` | `JwtAuthGuard`, `PermissionsGuard`, `@RequirePermission('dashboard', 'view')` | `default-academic`; max `10,000` rows (`413`) | `private, no-store` |
-| `GET /team-center/reports/satisfaction` | `JwtAuthGuard`, `TeamManagerGuard` | `managedOrgUnitIds` subtree + active academic users (`403` outside scope) | Default |
+| `GET /admin/courses/:id/reviews` | `JwtAuthGuard`, `PermissionsGuard`, `@RequirePermission('course', 'view')` | `default-academic` course (`404` private-org); `feedbackScope` (`isSystemAdmin` global, others require `course:view` + non-empty `managedOrgUnitIds`) | `private, no-store` |
+| `GET /admin/courses/:id/survey-responses` | `JwtAuthGuard`, `PermissionsGuard`, `@RequirePermission('course', 'view')` | `default-academic` course (`404` private-org); `feedbackScope` (`isSystemAdmin` global, others require `course:view` + non-empty `managedOrgUnitIds`) | `private, no-store` |
+| `GET /admin/overview/reports/satisfaction` | `JwtAuthGuard`, `PermissionsGuard`, `@RequirePermission('dashboard', 'view')` | `default-academic`; `resultScope` (`isSystemAdmin` global, others require `dashboard:view` + non-empty `managedOrgUnitIds`; `403` on out-of-scope `orgUnitId`) | `private, no-store` |
+| `GET /admin/overview/reports/satisfaction/export.csv` | `JwtAuthGuard`, `PermissionsGuard`, `@RequirePermission('dashboard', 'view')` | `default-academic`; `resultScope`; max `10,000` rows (`413`) | `private, no-store` |
+| `GET /team-center/reports/satisfaction` | `JwtAuthGuard`, `TeamManagerGuard` | `managedOrgUnitIds` subtree + active academic users (`403` outside scope) | `private, no-store` |
 | `GET /team-center/reports/satisfaction/export.csv` | `JwtAuthGuard`, `TeamManagerGuard` | `managedOrgUnitIds` subtree + active academic users; max `10,000` rows (`413`) | `private, no-store` |
 
 ### Table 8: Statistical Aggregation & Cross-Version Behavior
@@ -183,11 +184,29 @@
 
 ---
 
-## 4. Business Decisions Requiring Approval (`NEEDS BUSINESS DECISION`)
+## 4. Approved Business Decisions (`D12-01`–`D12-04`)
 
-| Decision ID | Topic | Current Behavior | Options / Recommendation |
-| --- | --- | --- | --- |
-| `D12-01` | Small-cohort suppression for anonymous feedback | Anonymous rows strip `userId`, `username`, `email`, `employeeCode`, and `orgUnitName`, but are still returned individually with `createdAt`/`updatedAt` even when `totalResponses < 5` or an OrgUnit has 1–2 learners | **Option A (Recommended):** Keep current behavior for course-level feedback, or **Option B:** Suppress individual anonymous rows / OrgUnit breakdown when cohort size `< N` (e.g. `5`) |
-| `D12-02` | OrgUnit scope on `/admin/courses/:id/reviews`, `/admin/courses/:id/survey-responses`, and `/admin/overview/reports/satisfaction` | `course:view` and `dashboard:view` on Admin Console grant global `default-academic` visibility (whereas `/team-center/reports/satisfaction` enforces `managedOrgUnitIds`) | **Option A:** Align `/admin/overview/reports/satisfaction` with FL-08 `resultScope` (`isSystemAdmin` global, others scoped to `managedOrgUnitIds`), keeping course-builder tabs course-scoped; or **Option B:** Keep Admin Console reports global |
-| `D12-03` | Editing submitted survey responses & changing `anonymous` flag | Learners can update their `CourseReview` and `CourseSurveyResponse` indefinitely (including toggling `anonymous` true ↔ false) | Confirm whether post-submission editing and anonymity toggling should remain permitted |
-| `D12-04` | Immutable `SurveyTemplateVersion` | `SurveyTemplate` questions are stored in mutable `questionsJson`; editing a template in place without creating a new template row alters `questionStats` matching for existing responses | Separate schema/migration design required if admins need in-place editing with immutable historical versions |
+| Decision ID | Topic | Implemented Behavior |
+| --- | --- | --- |
+| `D12-01` | Anonymous Feedback Privacy & Minimum Cohort Size (`5`) | Enforces `MIN_ANONYMOUS_COHORT = 5` distinct anonymous respondents per scope/course/template/filter (including small-cell bucket/option suppression and subtraction prevention; `null` explicit suppressed state, never `0`). Redacts `id`, PII, `orgUnitName`, and timestamps on eligible anonymous rows; isolates mixed identified/anonymous review+survey pairs; applies `Cache-Control: private, no-store`; no exception for `Role.isSystemAdmin`. |
+| `D12-02` | Scoped Administrative Feedback Reports | Enforces deny-by-default `OrgUnit` scope (`feedbackScope` / `resultScope` / `TeamManagerGuard`): only `Role.isSystemAdmin` has global `default-academic` scope; others require RBAC permission + non-empty `managedOrgUnitIds` subtree. |
+| `D12-03` | Editable Feedback with Immutable Anonymity Choice | Preserves review/survey editability while making `anonymous` immutable after initial submission (`409 ANONYMITY_IMMUTABLE` on explicit change; omitted preserves stored value). Frontend explains immutability pre-submit and locks the switch on edit. |
+| `D12-04` | Historical Survey Integrity & Versioning Design | Blocks material question edits on attached/referenced templates (`409 SURVEY_TEMPLATE_IN_USE`), requires `surveyTemplateId` + `surveyTemplateRevision` on survey submit (`409 SURVEY_TEMPLATE_CHANGED`), preserves historical cross-template responses read-only (`409 HISTORICAL_SURVEY_RESPONSE_LOCKED`), and documents future `SurveyTemplateVersion` architecture in [2026-12-15-survey-template-versioning-design.md](superpowers/specs/2026-12-15-survey-template-versioning-design.md) (no schema/migration changes in FL-12). |
+
+---
+
+## 5. Final Verification & Deployment Notes
+
+- **Runtime Environment:** Node `v24.24.0` (matches `.nvmrc` `24`), pnpm `10.28.2`.
+- **Static & Build Checks:**
+  - Backend: `pnpm --filter lets-learn build` (`nest build`) — **PASS**; `npx tsc --noEmit` in `backend/` — **PASS**.
+  - Frontend: `npx tsc --noEmit` in `frontend/` — **PASS**; `pnpm --filter lets-learn-web-frontend lint` (`eslint .`) — **PASS** (0 errors, 2 pre-existing warnings in `theme-toggle.tsx` and `site-settings-context.tsx`).
+- **Real PostgreSQL Integration (Isolated Temporary Schemas):**
+  - `node backend/test/fl12-review-survey.verify.cjs` — **PASS** (12/12 checks: `D12-01` 4-suppressed vs 5-redacted cohort, small-cell suppression, mixed review/survey isolation, `Cache-Control: private, no-store` on all 6 endpoints; `D12-02` deny-by-default `OrgUnit` scope; `D12-03` `409 ANONYMITY_IMMUTABLE` & omit-preserves; `D12-04` `409 SURVEY_TEMPLATE_IN_USE`, `409 SURVEY_TEMPLATE_CHANGED` on stale revision, `409 HISTORICAL_SURVEY_RESPONSE_LOCKED`, concurrent upsert serialization, safe numeric parsing).
+  - `node backend/test/team-reports.verify.cjs` — **PASS** (7/7 scenarios with `InternalApiKeyGuard` intact via `INTERNAL_API_KEY_HEADER`, verifying Team Center satisfaction `< 5` suppression and `>= 5` redacted anonymous JSON & CSV export).
+- **Browser Runtime Smoke Test (Chromium / Mocked APIs):** **chưa kiểm chứng** (standalone `next dev` scratch harness timed out waiting for client hydration; dialog locking, timeout `ambiguousOutcome` recovery, immutable anonymity switch, stale-template refresh, read-only historical dialog, and suppressed report states verified via TypeScript, ESLint, and source inspection).
+- **Coordinated FE/BE Deployment Requirement:** `PUT /learner/courses/:courseId/survey` now requires `surveyTemplateId` and `surveyTemplateRevision` (returns `400` if omitted). Deploy frontend and backend together so all survey submission clients send both fields.
+- **Privacy & Residual Risk Caveats:**
+  - The database retains `userId` on `CourseReview` and `CourseSurveyResponse` for ownership and uniqueness (`@@unique([userId, courseId])`).
+  - Free-text `comment` and `TEXT` survey answers may contain voluntarily identifying information.
+  - Minimum cohort size (`5` distinct anonymous respondents) reduces re-identification risk but does not provide mathematically guaranteed anonymity against arbitrary overlapping queries or historical exports.

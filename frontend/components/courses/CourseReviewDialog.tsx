@@ -138,7 +138,7 @@ function CourseReviewDialogBody({
         {
           rating,
           comment: comment.trim() || undefined,
-          anonymous,
+          ...(existing ? {} : { anonymous }),
         },
         token,
       );
@@ -154,9 +154,16 @@ function CourseReviewDialogBody({
         const code = (
           error as { response?: { data?: { code?: string } } } | undefined
         )?.response?.data?.code;
-        toast.error(
-          code === "COURSE_NOT_COMPLETED" ? r.notCompletedError : r.saveError,
-        );
+        if (code === "ANONYMITY_IMMUTABLE") {
+          toast.error(r.anonymityImmutableError);
+          void onRefreshState?.();
+        } else {
+          toast.error(
+            code === "COURSE_NOT_COMPLETED"
+              ? r.notCompletedError
+              : r.saveError,
+          );
+        }
       }
     } finally {
       submitLock.current = false;
@@ -324,10 +331,16 @@ function CourseReviewDialogBody({
                   <p className="text-xs leading-relaxed text-muted-foreground">
                     {r.anonymousHint}
                   </p>
+                  <p className="text-xs leading-relaxed text-muted-foreground">
+                    {existing
+                      ? r.anonymousLockedHint
+                      : r.anonymousImmutableHint}
+                  </p>
                 </div>
                 <Switch
                   id={anonSwitchId}
                   checked={anonymous}
+                  disabled={Boolean(existing) || submitting}
                   onCheckedChange={setAnonymous}
                 />
               </div>

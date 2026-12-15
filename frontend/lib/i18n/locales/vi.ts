@@ -602,6 +602,10 @@ export const vi: Messages = {
       "Xem và duyệt chứng chỉ của nhân viên trong phạm vi quản lý.",
     noTemplate: "Chưa có mẫu chứng chỉ mặc định",
     unknown: "—",
+    satisfactionSuppressedBanner: (minCohort) =>
+      `Phản hồi ẩn danh được ẩn cho đến khi có ít nhất ${minCohort} học viên ẩn danh riêng biệt trong phạm vi và bộ lọc hiện tại.`,
+    suppressedValue: "Đã ẩn",
+    timestampHidden: "Ẩn để bảo vệ danh tính",
     scopeSummary: (employees, units) =>
       `Nhóm của tôi · ${employees} người · ${units} đơn vị`,
     total: (count) => `Tổng ${count}`,
@@ -746,6 +750,10 @@ export const vi: Messages = {
     clear: "Xóa bộ lọc",
     noData: "Không có dữ liệu phù hợp",
     noSurvey: "Chưa có phản hồi khảo sát.",
+    satisfactionSuppressedBanner: (minCohort) =>
+      `Phản hồi ẩn danh được ẩn cho đến khi có ít nhất ${minCohort} học viên ẩn danh riêng biệt trong phạm vi và bộ lọc hiện tại.`,
+    suppressedValue: "Đã ẩn",
+    timestampHidden: "Ẩn để bảo vệ danh tính",
     minutes: "Phút",
     unknown: "Không có",
     COURSE_WIZARD: "Trình tạo khóa học",
@@ -4516,6 +4524,8 @@ export const vi: Messages = {
     duplicateQuestion: "Nhân bản câu hỏi",
     surveyAnswer: "Nhập câu trả lời thử…",
     surveyReplace: "Thay danh sách câu hỏi bằng mẫu đã chọn?",
+    templateStructureLockedHint:
+      "Không thể sửa cấu trúc câu hỏi khi mẫu đang được gắn vào khóa học hoặc đã có phản hồi lịch sử. Hãy tạo mẫu mới nếu cần thay đổi.",
     maxElements: "Tối đa 100 phần tử hoặc câu hỏi.",
     positionX: "Vị trí X (%)",
     positionY: "Vị trí Y (%)",
@@ -4846,6 +4856,10 @@ export const vi: Messages = {
     anonymousLabel: "Gửi đánh giá ẩn danh",
     anonymousHint:
       "Quản trị viên sẽ chỉ xem được số sao và nội dung góp ý, không hiển thị tên, email hay mã nhân viên của bạn.",
+    anonymousImmutableHint:
+      "Lựa chọn ẩn danh không thể thay đổi sau khi bạn gửi lần đầu.",
+    anonymousLockedHint:
+      "Chế độ ẩn danh đã được khóa từ lần gửi đầu tiên và không thể thay đổi.",
     anonymousOnBadge: "Ẩn danh",
     anonymousOffBadge: "Hiện tên",
     laterBtn: "Để sau",
@@ -4858,6 +4872,8 @@ export const vi: Messages = {
     notCompletedError:
       "Bạn cần hoàn thành toàn bộ yêu cầu của khóa học trước khi đánh giá.",
     commentTooLongError: "Nhận xét không được vượt quá 2.000 ký tự.",
+    anonymityImmutableError:
+      "Không thể thay đổi chế độ ẩn danh sau khi đã gửi lần đầu.",
     admin: {
       tabTitle: "Báo cáo đánh giá sao khóa học",
       tabSubtitle:
@@ -4866,6 +4882,12 @@ export const vi: Messages = {
       totalReviews: "Tổng lượt đánh giá",
       anonymousReviews: "Đánh giá ẩn danh",
       distributionTitle: "Phân bổ theo số sao",
+      suppressedBanner: (minCohort) =>
+        `Chi tiết hoặc phân bổ phản hồi ẩn danh được ẩn cho đến khi có ít nhất ${minCohort} học viên ẩn danh riêng biệt trong phạm vi hiện tại.`,
+      suppressedValue: "Đã ẩn",
+      distributionSuppressed:
+        "Phân bổ theo số sao tạm ẩn để bảo vệ nhóm phản hồi ẩn danh quy mô nhỏ.",
+      timestampHidden: "Ẩn thời gian để bảo vệ danh tính",
       starRowLabel: (stars) => `${stars} ★`,
       filterByStar: (stars) => `Lọc đánh giá ${stars} sao`,
       clearFilter: "Xem tất cả",
@@ -4884,12 +4906,16 @@ export const vi: Messages = {
   courseSurvey: {
     takeSurveyBtn: "Làm khảo sát",
     editSurveyBtn: "Xem / sửa khảo sát",
+    viewHistoricalBtn: "Xem khảo sát đã gửi",
     submittedBadge: "Đã gửi",
     pendingBadge: "Chưa làm",
     dialogTitle: "Khảo sát khóa học",
     dialogEditTitle: "Cập nhật khảo sát khóa học",
     dialogSubtitle:
       "Trả lời biểu mẫu khảo sát được gắn cho khóa học này để giúp cải thiện chất lượng đào tạo.",
+    historicalLockedTitle: "Phản hồi khảo sát lịch sử (chỉ đọc)",
+    historicalLockedDescription:
+      "Khóa học đã chuyển sang mẫu khảo sát mới sau khi bạn gửi. Phản hồi trước đó của bạn được giữ nguyên ở chế độ chỉ đọc và không thể bị ghi đè.",
     requiredBadge: "Bắt buộc",
     optionalBadge: "Tùy chọn",
     requiredError: "Vui lòng trả lời đầy đủ các câu hỏi bắt buộc.",
@@ -4900,6 +4926,10 @@ export const vi: Messages = {
     anonymousLabel: "Gửi khảo sát ẩn danh",
     anonymousHint:
       "Khi bật, quản trị viên chỉ xem được câu trả lời khảo sát mà không thấy danh tính của bạn.",
+    anonymousImmutableHint:
+      "Lựa chọn ẩn danh không thể thay đổi sau khi bạn gửi lần đầu.",
+    anonymousLockedHint:
+      "Chế độ ẩn danh đã được khóa từ lần gửi đầu tiên và không thể thay đổi.",
     anonymousOnBadge: "Ẩn danh",
     anonymousOffBadge: "Hiện tên",
     closeBtn: "Đóng",
@@ -4914,6 +4944,10 @@ export const vi: Messages = {
       "Bạn cần ghi danh đang hoạt động để gửi khảo sát này.",
     templateChangedError:
       "Mẫu khảo sát của khóa học đã thay đổi. Biểu mẫu đã được làm mới, vui lòng kiểm tra lại.",
+    anonymityImmutableError:
+      "Không thể thay đổi chế độ ẩn danh sau khi đã gửi lần đầu.",
+    historicalLockedError:
+      "Phản hồi khảo sát trước đó của bạn được bảo toàn và không thể ghi đè bằng mẫu khảo sát khác.",
     admin: {
       tabTitle: "Báo cáo khảo sát khóa học",
       tabSubtitle:
@@ -4925,6 +4959,14 @@ export const vi: Messages = {
         "Hãy chọn một mẫu khảo sát trong tab Cài đặt cơ bản để hiển thị nút Làm khảo sát cho học viên.",
       totalResponses: "Tổng lượt phản hồi",
       anonymousResponses: "Phản hồi ẩn danh",
+      suppressedBanner: (minCohort) =>
+        `Chi tiết hoặc thống kê phản hồi ẩn danh được ẩn cho đến khi có ít nhất ${minCohort} học viên ẩn danh riêng biệt trong phạm vi hiện tại.`,
+      suppressedValue: "Đã ẩn",
+      optionBreakdownSuppressed:
+        "Phân bổ lựa chọn tạm ẩn để bảo vệ nhóm phản hồi ẩn danh quy mô nhỏ.",
+      timestampHidden: "Ẩn thời gian để bảo vệ danh tính",
+      historicalTemplateNotice:
+        "Phản hồi lịch sử thuộc các mẫu cũ được giữ nguyên và tách khỏi thống kê từng câu hỏi của mẫu hiện tại.",
       questionCountLabel: (count) => `${count} câu hỏi`,
       questionSummaryTitle: "Thống kê theo câu hỏi",
       responsesListTitle: "Chi tiết từng phản hồi",

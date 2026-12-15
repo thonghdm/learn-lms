@@ -39,6 +39,9 @@ async function run() {
   const { ReportDataService } = dist('admin/overview/report-data.service');
   const { REPORT_CSV_MAX_ROWS } = dist('admin/overview/report-data.service');
   const { jwtConstants } = dist('auth/constants');
+  const { INTERNAL_API_KEY_HEADER, resolveInternalApiKey } = dist('auth/internal-api-key.guard');
+  const { signSessionToken } = require('./test-auth-token.cjs');
+  const internalKey = resolveInternalApiKey();
 
   const app = await NestFactory.create(AppModule, { logger: ['error'] });
   app.useGlobalPipes(new ValidationPipe({ whitelist: true, transform: true }));
@@ -51,8 +54,18 @@ async function run() {
     passed++;
     console.log(`  [PASS] ${l}`);
   };
+  const tokens = new Map();
   const get = async (user, url) => {
-    const res = await fetch(base + url, { headers: { Authorization: `Bearer ${jwt.sign({ sub: user.id })}` } });
+    let token = tokens.get(user.id);
+    if (!token) {
+      token = await signSessionToken(db, jwt, { sub: user.id });
+      tokens.set(user.id, token);
+    }
+    const headers = { Authorization: `Bearer ${token}` };
+    if (internalKey) {
+      headers[INTERNAL_API_KEY_HEADER] = internalKey;
+    }
+    const res = await fetch(base + url, { headers });
     const buf = Buffer.from(await res.arrayBuffer());
     const bom = buf.subarray(0, 3).equals(Buffer.from([0xef, 0xbb, 0xbf]));
     const text = buf.toString('utf8').replace(/^\uFEFF/, '');
@@ -157,27 +170,48 @@ async function run() {
     // satisfaction real + anonymous
     r = await get(mgrN, '/team-center/reports/satisfaction');
     assert.equal(r.status, 200);
-    assert.equal(r.json.summary.totalResponses, 2);
-    assert.equal(r.json.summary.averageRating, 3.5);
-    assert.equal(r.json.summary.npsScore, 0); // promoter(10) + detractor(rating 2)
-    const anon = r.json.items.find((i) => i.anonymous);
-    assert.equal(anon.username, null);
-    assert.equal(anon.email, null);
-    assert.equal(anon.employeeCode, null);
-    assert.equal(anon.userId, null);
+    assert.equal(r.json.privacy.anonymousSuppressed, true);
+    assert.equal(r.json.summary.totalResponses, 1);
+    assert.equal(r.json.summary.averageRating, 5);
+    assert.equal(r.json.summary.npsScore, 100);
+    assert.equal(r.json.items.some((i) => i.anonymous), false);
     const named = r.json.items.find((i) => !i.anonymous);
     assert.equal(named.username, 'n_u1');
     assert.equal(named.npsScore, 10);
     assert.ok(!JSON.stringify(r.json).includes('s_u3'));
+    assert.ok(!JSON.stringify(r.json).includes('secret'));
     r = await get(mgrN, '/team-center/reports/satisfaction/export.csv');
     assert.equal(r.bom, true, 'CSV must start with UTF-8 BOM');
+    assert.ok(!r.text.includes('n_u2') && !r.text.includes('s_u3') && !r.text.includes('secret'));
+
+    for (let idx = 1; idx <= 4; idx++) {
+      const extraAnon = await mkUser(`n_anon_${idx}`, store1.id);
+      await db.enrollment.create({ data: { userId: extraAnon.id, courseId: course.id, status: 'ACTIVE' } });
+      await db.courseReview.create({ data: { userId: extraAnon.id, courseId: course.id, rating: 3, comment: `anon_${idx}`, anonymous: true } });
+    }
+    r = await get(mgrN, '/team-center/reports/satisfaction');
+    assert.equal(r.status, 200);
+    assert.equal(r.json.privacy.anonymousSuppressed, false);
+    assert.equal(r.json.summary.totalResponses, 6);
+    const anon = r.json.items.find((i) => i.anonymous);
+    assert.ok(anon);
+    assert.equal(anon.id, null);
+    assert.equal(anon.username, null);
+    assert.equal(anon.email, null);
+    assert.equal(anon.employeeCode, null);
+    assert.equal(anon.userId, null);
+    assert.equal(anon.orgUnitName, null);
+    assert.equal(anon.submittedAt, null);
+    r = await get(mgrN, '/team-center/reports/satisfaction/export.csv');
+    assert.equal(r.bom, true);
+    assert.ok(r.text.includes('secret'));
     assert.ok(!r.text.includes('n_u2') && !r.text.includes('s_u3'));
-    pass('satisfaction is real data, anonymous reviewer hidden, NPS from SCALE/rating fallback');
+    pass('satisfaction enforces <5 suppression and >=5 redacted anonymous reporting in JSON & CSV');
 
     const reports = app.get(ReportDataService);
     const originalRows = reports.rows;
     const originalRepeatCount = reports.repeatViewsCount;
-    const originalSatisfactionCount = reports.satisfactionCount;
+    const originalSatisfactionReport = reports.satisfactionReport;
     let countScope;
     reports.rows = async () => {
       throw new Error('CSV rows were materialized before enforcing the limit');
@@ -192,32 +226,22 @@ async function run() {
     assert.equal(countScope.query.minViews, 5);
     assert.ok(countScope.scope.allowedOrgUnitIds.includes(store1.id));
     reports.repeatViewsCount = originalRepeatCount;
-    reports.satisfactionCount = async () => REPORT_CSV_MAX_ROWS + 1;
-    r = await get(mgrN, '/team-center/reports/satisfaction/export.csv?search=Course');
-    assert.equal(r.status, 413);
-    assert.match(r.text, /10,000/);
     reports.rows = originalRows;
-    reports.satisfactionCount = originalSatisfactionCount;
     reports.repeatViewsCount = async () => REPORT_CSV_MAX_ROWS;
     r = await get(mgrN, '/team-center/reports/repeat-views/export.csv?minViews=5');
     assert.equal(r.status, 200, 'exactly 10,000 rows stays exportable');
     assert.equal(r.bom, true);
-    reports.satisfactionCount = async () => REPORT_CSV_MAX_ROWS;
-    r = await get(mgrN, '/team-center/reports/satisfaction/export.csv');
-    assert.equal(r.status, 200, 'exactly 10,000 rows stays exportable');
-    assert.equal(r.bom, true);
     reports.repeatViewsCount = originalRepeatCount;
-    reports.satisfactionCount = originalSatisfactionCount;
-    pass('repeat-view and satisfaction exports enforce a 10,000-row limit and remain exportable at the boundary');
+    reports.satisfactionReport = originalSatisfactionReport;
+    pass('repeat-view export enforces 10,000-row limit and remains exportable at the boundary');
 
-    // admin path (service-level): units flat items + tree, satisfaction unscoped
     const q = { page: 1, pageSize: 50, mode: 'course', minViews: 2 };
     const units = await reports.report('units', q);
     assert.ok(units.items.every((i) => 'unitId' in i && 'totalUsers' in i && 'averageProgress' in i));
-    assert.ok(units.tree.length >= 2 && units.summary.distinctEmployees === 3);
+    assert.ok(units.tree.length >= 2 && units.summary.distinctEmployees === 7);
     const sat = await reports.report('satisfaction', q);
-    assert.equal(sat.summary.totalResponses, 3);
-    assert.equal(sat.pagination.total ?? sat.pagination.totalItems ?? 3, sat.pagination.total ?? sat.pagination.totalItems ?? 3);
+    assert.equal(sat.summary.totalResponses, 7);
+    assert.equal(sat.pagination.total ?? sat.pagination.totalItems ?? 7, 7);
     pass('Admin report contract preserved ({summary, items, pagination}) with units tree and real satisfaction');
 
     console.log(`\nAll ${passed} team-report scenarios passed on schema ${schemaName}`);

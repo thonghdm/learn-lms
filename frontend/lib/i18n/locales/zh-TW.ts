@@ -560,6 +560,10 @@ export const zhTW: Messages = {
     certificateHint: "檢視並審核管理範圍內的員工證書。",
     noTemplate: "尚無預設證書範本",
     unknown: "—",
+    satisfactionSuppressedBanner: (minCohort) =>
+      `在目前範圍與篩選條件下，須至少有 ${minCohort} 位不同的匿名學員回覆後，才會顯示匿名回饋。`,
+    suppressedValue: "已隱藏",
+    timestampHidden: "為保護匿名已隱藏",
     scopeSummary: (employees, units) =>
       `我的團隊 · ${employees} 人 · ${units} 個單位`,
     total: (count) => `共 ${count} 筆`,
@@ -701,6 +705,10 @@ export const zhTW: Messages = {
     clear: "清除篩選",
     noData: "沒有符合的資料",
     noSurvey: "目前尚無問卷回覆。",
+    satisfactionSuppressedBanner: (minCohort) =>
+      `在目前範圍與篩選條件下，須至少有 ${minCohort} 位不同的匿名學員回覆後，才會顯示匿名回饋。`,
+    suppressedValue: "已隱藏",
+    timestampHidden: "為保護匿名已隱藏",
     minutes: "分鐘",
     unknown: "無資料",
     COURSE_WIZARD: "課程精靈",
@@ -4217,6 +4225,8 @@ export const zhTW: Messages = {
     duplicateQuestion: "複製題目",
     surveyAnswer: "試填答案…",
     surveyReplace: "以此範本取代目前題目？",
+    templateStructureLockedHint:
+      "當問卷範本已附加於課程或已有歷史回覆時，無法修改題目結構；如需變更請建立新範本。",
     maxElements: "最多 100 個元素或題目。",
     positionX: "X 位置（%）",
     positionY: "Y 位置（%）",
@@ -4529,6 +4539,8 @@ export const zhTW: Messages = {
     anonymousLabel: "匿名提交評價",
     anonymousHint:
       "管理員僅會看到評分與意見內容，不會顯示您的姓名、電子郵件或員工編號。",
+    anonymousImmutableHint: "首次提交後，匿名設定將無法變更。",
+    anonymousLockedHint: "匿名設定已於首次提交時鎖定，無法變更。",
     anonymousOnBadge: "匿名",
     anonymousOffBadge: "顯示姓名",
     laterBtn: "稍後再說",
@@ -4540,6 +4552,7 @@ export const zhTW: Messages = {
     saveError: "無法儲存評價，請稍後再試。",
     notCompletedError: "請先完成所有課程要求後再提交評價。",
     commentTooLongError: "評論內容不得超過 2,000 個字元。",
+    anonymityImmutableError: "首次提交後無法變更匿名設定。",
     admin: {
       tabTitle: "課程星等評價報告",
       tabSubtitle: "彙整完課學員的滿意度評分、星等分佈與文字回饋。",
@@ -4547,6 +4560,11 @@ export const zhTW: Messages = {
       totalReviews: "評價總數",
       anonymousReviews: "匿名評價數",
       distributionTitle: "星等分佈",
+      suppressedBanner: (minCohort) =>
+        `在目前範圍內須至少有 ${minCohort} 位不同的匿名學員提交評價後，才會顯示匿名明細或分佈。`,
+      suppressedValue: "已隱藏",
+      distributionSuppressed: "為保護少數匿名學員群體，星等分佈暫時隱藏。",
+      timestampHidden: "為保護匿名已隱藏時間",
       starRowLabel: (stars) => `${stars} ★`,
       filterByStar: (stars) => `篩選 ${stars} 星評價`,
       clearFilter: "顯示全部",
@@ -4564,11 +4582,15 @@ export const zhTW: Messages = {
   courseSurvey: {
     takeSurveyBtn: "填寫問卷",
     editSurveyBtn: "檢視／修改問卷",
+    viewHistoricalBtn: "檢視已提交問卷",
     submittedBadge: "已填寫",
     pendingBadge: "未填寫",
     dialogTitle: "課程問卷",
     dialogEditTitle: "更新課程問卷",
     dialogSubtitle: "請填寫本課程附加的問卷，協助我們持續優化培訓內容。",
+    historicalLockedTitle: "歷史問卷回覆（唯讀）",
+    historicalLockedDescription:
+      "您提交後本課程已更換為新的問卷範本。系統保留您原本的回覆為唯讀狀態，無法覆寫。",
     requiredBadge: "必填",
     optionalBadge: "選填",
     requiredError: "請完成所有必填的問卷題目。",
@@ -4578,6 +4600,8 @@ export const zhTW: Messages = {
     scaleLabel: (score) => `${score} 分（滿分 10 分）`,
     anonymousLabel: "匿名提交問卷",
     anonymousHint: "開啟後，管理員僅會看到您的問卷作答內容，不會顯示您的身分。",
+    anonymousImmutableHint: "首次提交後，匿名設定將無法變更。",
+    anonymousLockedHint: "匿名設定已於首次提交時鎖定，無法變更。",
     anonymousOnBadge: "匿名",
     anonymousOffBadge: "顯示姓名",
     closeBtn: "關閉",
@@ -4590,6 +4614,8 @@ export const zhTW: Messages = {
     notAttachedError: "此課程目前尚未附加啟用的問卷。",
     enrollmentRequiredError: "需要有效修課資格才能提交此問卷。",
     templateChangedError: "課程問卷範本已更新，已重新載入最新題目，請再次確認。",
+    anonymityImmutableError: "首次提交後無法變更匿名設定。",
+    historicalLockedError: "系統已保留您先前的問卷回覆，無法以其他問卷範本覆寫。",
     admin: {
       tabTitle: "課程問卷報告",
       tabSubtitle: "彙整此課程附加問卷的各題統計與個別回覆。",
@@ -4600,6 +4626,13 @@ export const zhTW: Messages = {
         "請至基本設定選擇問卷範本，學員端即會顯示獨立的「填寫問卷」按鈕。",
       totalResponses: "回覆總數",
       anonymousResponses: "匿名回覆數",
+      suppressedBanner: (minCohort) =>
+        `在目前範圍內須至少有 ${minCohort} 位不同的匿名學員回覆後，才會顯示匿名明細或統計。`,
+      suppressedValue: "已隱藏",
+      optionBreakdownSuppressed: "為保護少數匿名學員群體，選項分佈暫時隱藏。",
+      timestampHidden: "為保護匿名已隱藏時間",
+      historicalTemplateNotice:
+        "舊版問卷範本的歷史回覆已完整保留，且不併入目前範本的各題統計。",
       questionCountLabel: (count) => `${count} 題`,
       questionSummaryTitle: "各題統計",
       responsesListTitle: "個別回覆列表",

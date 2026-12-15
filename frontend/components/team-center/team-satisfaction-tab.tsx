@@ -1,5 +1,6 @@
 "use client";
 import { TableSkeleton } from "@/components/ui/loading";
+import { ShieldAlert } from "lucide-react";
 import { useState } from "react";
 import {
   TableHeader,
@@ -53,12 +54,41 @@ export function TeamSatisfactionTab({
         skeleton={<TableSkeleton columns={7} />}
         retry={resource.reload}
       >
+        {resource.data?.privacy?.anonymousSuppressed ? (
+          <div
+            role="status"
+            className="mb-4 flex items-start gap-2.5 rounded-xl border border-warning/40 bg-warning-soft px-4 py-3 text-xs font-medium text-foreground"
+          >
+            <ShieldAlert
+              aria-hidden="true"
+              className="mt-0.5 size-4 shrink-0 text-warning"
+            />
+            <span>
+              {d.satisfactionSuppressedBanner(
+                resource.data.privacy.minimumCohortSize,
+              )}
+            </span>
+          </div>
+        ) : null}
         {s ? (
           <TeamKpis
             items={[
-              { label: d.averageRating, value: s.averageRating },
-              { label: d.npsScore, value: s.npsScore },
-              { label: d.totalResponses, value: s.totalResponses },
+              {
+                label: d.averageRating,
+                value:
+                  s.averageRating === null ? d.suppressedValue : s.averageRating,
+              },
+              {
+                label: d.npsScore,
+                value: s.npsScore === null ? d.suppressedValue : s.npsScore,
+              },
+              {
+                label: d.totalResponses,
+                value:
+                  s.totalResponses === null
+                    ? d.suppressedValue
+                    : s.totalResponses,
+              },
             ]}
           />
         ) : null}
@@ -84,10 +114,10 @@ export function TeamSatisfactionTab({
               </TableRow>
             </TableHeader>
             <TableBody>
-              {resource.data?.items.map((item) => (
+              {resource.data?.items.map((item, index) => (
                 <TableRow
                   className="interactive-row hover:bg-surface-hover"
-                  key={item.id}
+                  key={item.id ?? `anon-sat-${index}`}
                 >
                   <TableCell>
                     {item.anonymous ? d.anonymous : item.username || d.unknown}
@@ -106,9 +136,11 @@ export function TeamSatisfactionTab({
                     {item.comment || d.unknown}
                   </TableCell>
                   <TableCell>
-                    {new Intl.DateTimeFormat(intlTag, {
-                      dateStyle: "medium",
-                    }).format(new Date(item.submittedAt))}
+                    {item.submittedAt
+                      ? new Intl.DateTimeFormat(intlTag, {
+                          dateStyle: "medium",
+                        }).format(new Date(item.submittedAt))
+                      : d.timestampHidden}
                   </TableCell>
                 </TableRow>
               ))}

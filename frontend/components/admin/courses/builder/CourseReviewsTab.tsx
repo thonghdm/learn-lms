@@ -1,7 +1,14 @@
 "use client";
 
 import { useState } from "react";
-import { Eye, EyeOff, MessageSquareQuote, Star, User } from "lucide-react";
+import {
+  Eye,
+  EyeOff,
+  MessageSquareQuote,
+  ShieldAlert,
+  Star,
+  User,
+} from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -90,6 +97,23 @@ export function CourseReviewsTab({ courseId }: { courseId: string }) {
             <p className="text-sm text-muted-foreground">{r.tabSubtitle}</p>
           </div>
 
+          {data.privacy?.anonymousSuppressed ||
+          data.privacy?.listAnonymousSuppressed ||
+          data.privacy?.distributionSuppressed ? (
+            <div
+              role="status"
+              className="flex items-start gap-2.5 rounded-xl border border-warning/40 bg-warning-soft px-4 py-3 text-xs font-medium text-foreground"
+            >
+              <ShieldAlert
+                aria-hidden="true"
+                className="mt-0.5 size-4 shrink-0 text-warning"
+              />
+              <span>
+                {r.suppressedBanner(data.privacy.minimumCohortSize)}
+              </span>
+            </div>
+          ) : null}
+
           <div className="grid gap-4 sm:grid-cols-3">
             <div className={panelClass}>
               <p className="text-sm font-medium text-muted-foreground">
@@ -97,30 +121,36 @@ export function CourseReviewsTab({ courseId }: { courseId: string }) {
               </p>
               <div className="mt-2 flex items-baseline gap-2.5">
                 <span className="text-3xl font-bold tabular-nums text-foreground">
-                  {data.summary.totalReviews > 0
-                    ? data.summary.averageRating.toFixed(1)
-                    : "0.0"}
+                  {data.summary.averageRating === null
+                    ? r.suppressedValue
+                    : data.summary.totalReviews
+                      ? data.summary.averageRating.toFixed(1)
+                      : "0.0"}
                 </span>
-                <span className="text-sm font-medium text-muted-foreground">
-                  / 5
-                </span>
+                {data.summary.averageRating !== null ? (
+                  <span className="text-sm font-medium text-muted-foreground">
+                    / 5
+                  </span>
+                ) : null}
               </div>
-              <div
-                className="mt-2 flex items-center gap-0.5 text-warning"
-                aria-hidden="true"
-              >
-                {[1, 2, 3, 4, 5].map((star) => (
-                  <Star
-                    key={star}
-                    className="size-4"
-                    fill={
-                      data.summary.averageRating >= star - 0.25
-                        ? "currentColor"
-                        : "none"
-                    }
-                  />
-                ))}
-              </div>
+              {data.summary.averageRating !== null ? (
+                <div
+                  className="mt-2 flex items-center gap-0.5 text-warning"
+                  aria-hidden="true"
+                >
+                  {[1, 2, 3, 4, 5].map((star) => (
+                    <Star
+                      key={star}
+                      className="size-4"
+                      fill={
+                        (data.summary.averageRating ?? 0) >= star - 0.25
+                          ? "currentColor"
+                          : "none"
+                      }
+                    />
+                  ))}
+                </div>
+              ) : null}
             </div>
 
             <div className={panelClass}>
@@ -128,7 +158,9 @@ export function CourseReviewsTab({ courseId }: { courseId: string }) {
                 {r.totalReviews}
               </p>
               <p className="mt-2 text-3xl font-bold tabular-nums text-foreground">
-                {data.summary.totalReviews}
+                {data.summary.totalReviews === null
+                  ? r.suppressedValue
+                  : data.summary.totalReviews}
               </p>
             </div>
 
@@ -137,7 +169,9 @@ export function CourseReviewsTab({ courseId }: { courseId: string }) {
                 {r.anonymousReviews}
               </p>
               <p className="mt-2 text-3xl font-bold tabular-nums text-foreground">
-                {data.summary.anonymousCount}
+                {data.summary.anonymousCount === null
+                  ? r.suppressedValue
+                  : data.summary.anonymousCount}
               </p>
             </div>
           </div>
@@ -163,56 +197,65 @@ export function CourseReviewsTab({ courseId }: { courseId: string }) {
               ) : null}
             </div>
 
-            <div className="space-y-2">
-              {([5, 4, 3, 2, 1] as const).map((star) => {
-                const count =
-                  data.summary.distribution[
-                    String(star) as keyof typeof data.summary.distribution
-                  ] ?? 0;
-                const percent =
-                  data.summary.totalReviews > 0
-                    ? Math.round((count / data.summary.totalReviews) * 100)
-                    : 0;
-                const active = ratingFilter === star;
-                return (
-                  <button
-                    key={star}
-                    type="button"
-                    aria-pressed={active}
-                    aria-label={r.filterByStar(star)}
-                    onClick={() => handleToggleStarFilter(star)}
-                    className={cn(
-                      "flex w-full items-center gap-3 rounded-xl px-3 py-2 text-left text-sm transition-colors hover:bg-surface-hover focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-ring focus-visible:outline-offset-2",
-                      active
-                        ? "bg-accent text-accent-foreground ring-1 ring-inset ring-accent-foreground/65"
-                        : "",
-                    )}
-                  >
-                    <Badge
-                      variant="outline"
+            {data.summary.distribution === null ? (
+              <p className="text-sm text-muted-foreground">
+                {r.distributionSuppressed}
+              </p>
+            ) : (
+              <div className="space-y-2">
+                {([5, 4, 3, 2, 1] as const).map((star) => {
+                  const count =
+                    data.summary.distribution?.[
+                      String(star) as keyof NonNullable<
+                        typeof data.summary.distribution
+                      >
+                    ] ?? 0;
+                  const totalForPercent = data.summary.totalReviews ?? 0;
+                  const percent =
+                    totalForPercent > 0
+                      ? Math.round((count / totalForPercent) * 100)
+                      : 0;
+                  const active = ratingFilter === star;
+                  return (
+                    <button
+                      key={star}
+                      type="button"
+                      aria-pressed={active}
+                      aria-label={r.filterByStar(star)}
+                      onClick={() => handleToggleStarFilter(star)}
                       className={cn(
-                        "w-14 shrink-0 justify-center text-xs font-bold tabular-nums",
-                        STAR_PILL_COLORS[star],
+                        "flex w-full items-center gap-3 rounded-xl px-3 py-2 text-left text-sm transition-colors hover:bg-surface-hover focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-ring focus-visible:outline-offset-2",
+                        active
+                          ? "bg-accent text-accent-foreground ring-1 ring-inset ring-accent-foreground/65"
+                          : "",
                       )}
                     >
-                      {r.starRowLabel(star)}
-                    </Badge>
-                    <div className="h-2.5 flex-1 overflow-hidden rounded-full bg-muted">
-                      <div
+                      <Badge
+                        variant="outline"
                         className={cn(
-                          "h-full rounded-full transition-[width]",
-                          STAR_BAR_COLORS[star],
+                          "w-14 shrink-0 justify-center text-xs font-bold tabular-nums",
+                          STAR_PILL_COLORS[star],
                         )}
-                        style={{ width: `${percent}%` }}
-                      />
-                    </div>
-                    <span className="w-20 shrink-0 text-right text-xs font-medium tabular-nums text-muted-foreground">
-                      {count} ({percent}%)
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
+                      >
+                        {r.starRowLabel(star)}
+                      </Badge>
+                      <div className="h-2.5 flex-1 overflow-hidden rounded-full bg-muted">
+                        <div
+                          className={cn(
+                            "h-full rounded-full transition-[width]",
+                            STAR_BAR_COLORS[star],
+                          )}
+                          style={{ width: `${percent}%` }}
+                        />
+                      </div>
+                      <span className="w-20 shrink-0 text-right text-xs font-medium tabular-nums text-muted-foreground">
+                        {count} ({percent}%)
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
           </div>
 
           {/* Reviews List */}
@@ -249,11 +292,11 @@ export function CourseReviewsTab({ courseId }: { courseId: string }) {
               </p>
 
               <div className="space-y-3">
-                {data.items.map((item) => {
+                {data.items.map((item, index) => {
                   const isAnon = item.anonymous || !item.reviewer;
                   return (
                     <article
-                      key={item.id}
+                      key={item.id ?? `anon-review-${index}`}
                       className="space-y-3 rounded-xl border bg-card p-4 sm:p-5"
                     >
                       <div className="flex flex-wrap items-start justify-between gap-3">
@@ -325,12 +368,18 @@ export function CourseReviewsTab({ courseId }: { courseId: string }) {
                             />
                             {item.rating} / 5
                           </Badge>
-                          <time
-                            dateTime={item.updatedAt}
-                            className="text-xs text-muted-foreground"
-                          >
-                            {dateFormatter.format(new Date(item.updatedAt))}
-                          </time>
+                          {item.updatedAt ? (
+                            <time
+                              dateTime={item.updatedAt}
+                              className="text-xs text-muted-foreground"
+                            >
+                              {dateFormatter.format(new Date(item.updatedAt))}
+                            </time>
+                          ) : (
+                            <span className="text-xs text-muted-foreground">
+                              {r.timestampHidden}
+                            </span>
+                          )}
                         </div>
                       </div>
 

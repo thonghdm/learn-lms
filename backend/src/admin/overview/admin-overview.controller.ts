@@ -2,6 +2,7 @@ import { resultScope } from '../assessments/result-scope';
 import { PrismaService } from '../../prisma/prisma.service';
 import {
   Controller,
+  ForbiddenException,
   Get,
   Header,
   Param,
@@ -14,7 +15,7 @@ import { JwtAuthGuard } from '../../auth/jwt-auth.guard';
 import { PermissionsGuard } from '../../rbac/permissions.guard';
 import { RequirePermission } from '../../rbac/permissions.decorator';
 import { AdminOverviewService } from './admin-overview.service';
-import { ReportDataService } from './report-data.service';
+import { filterValue, ReportDataService } from './report-data.service';
 import { OverviewQueryDto, ReportQueryDto } from './overview.dto';
 @Controller('admin/overview')
 @UseGuards(JwtAuthGuard, PermissionsGuard)
@@ -78,14 +79,36 @@ export class AdminOverviewController {
   repeat_viewsCsv(@Query() q: ReportQueryDto) {
     return this.reports.report('repeat-views', q, true);
   }
-  @Get('reports/satisfaction') satisfaction(@Query() q: ReportQueryDto) {
-    return this.reports.report('satisfaction', q);
+  @Get('reports/satisfaction')
+  @Header('Cache-Control', 'private, no-store')
+  async satisfaction(@Req() req, @Query() q: ReportQueryDto) {
+    const scope = await resultScope(this.db, req.user.id, 'view', 'dashboard');
+    if (
+      scope.allowedOrgUnitIds &&
+      filterValue(q.orgUnitId) &&
+      !scope.allowedOrgUnitIds.includes(q.orgUnitId!)
+    ) {
+      throw new ForbiddenException(
+        'Organization unit is outside your managed scope',
+      );
+    }
+    return this.reports.report('satisfaction', q, false, scope);
   }
   @Get('reports/satisfaction/export.csv')
   @Header('Content-Type', 'text/csv; charset=utf-8')
   @Header('Content-Disposition', 'attachment; filename="satisfaction.csv"')
   @Header('Cache-Control', 'private, no-store')
-  satisfactionCsv(@Query() q: ReportQueryDto) {
-    return this.reports.report('satisfaction', q, true);
+  async satisfactionCsv(@Req() req, @Query() q: ReportQueryDto) {
+    const scope = await resultScope(this.db, req.user.id, 'view', 'dashboard');
+    if (
+      scope.allowedOrgUnitIds &&
+      filterValue(q.orgUnitId) &&
+      !scope.allowedOrgUnitIds.includes(q.orgUnitId!)
+    ) {
+      throw new ForbiddenException(
+        'Organization unit is outside your managed scope',
+      );
+    }
+    return this.reports.report('satisfaction', q, true, scope);
   }
 }

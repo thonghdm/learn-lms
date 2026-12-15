@@ -12,6 +12,7 @@ import {
 } from '@nestjs/common';
 import { CourseStatus, Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
+import { lockTransactionKeyShared } from '../prisma/transaction-lock';
 import { createLegacyDefaultHomeworkAssignment } from '../homework/homework-default';
 import { CreateCourseDto } from '../courses/dto/create-course.dto';
 import { UpdateCourseDto } from '../courses/dto/update-course.dto';
@@ -338,6 +339,7 @@ export class AdminService {
   }
 
   private async validateActiveSurveyTemplate(db: Db, surveyTemplateId: string) {
+    await lockTransactionKeyShared(db, 'survey-template', surveyTemplateId);
     const template = await db.surveyTemplate.findUnique({
       where: { id: surveyTemplateId },
       select: { id: true, status: true },

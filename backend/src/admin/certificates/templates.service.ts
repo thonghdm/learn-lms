@@ -7,6 +7,7 @@ import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
 import { lockTransactionKey } from '../../prisma/transaction-lock';
 import { Db, RbacService } from '../../rbac/rbac.service';
+import { computeSurveyTemplateRevision } from '../../learner/survey-template-revision';
 import { validateName } from '../roles/roles.service';
 import {
   CertificateTemplateDto,
@@ -85,7 +86,7 @@ export class TemplatesService {
       if (kind === 'survey') {
         await lockTransactionKey(db, 'survey-template', id);
       }
-      await this.get(kind, id, db);
+      const existing = await this.get(kind, id, db);
       if (kind === 'certificate') {
         const c = dto as UpdateCertificateTemplateDto;
         return db.certificateTemplate.update({
@@ -97,12 +98,39 @@ export class TemplatesService {
           },
         });
       }
+      const surveyDto = dto as UpdateSurveyTemplateDto;
+      if (surveyDto.questionsJson !== undefined) {
+        const currentRevision = computeSurveyTemplateRevision(
+          (existing as { questionsJson: unknown }).questionsJson,
+        );
+        const nextRevision = computeSurveyTemplateRevision(
+          surveyDto.questionsJson,
+        );
+        if (currentRevision !== nextRevision) {
+          const [courseCount, surveyResponseCount, reviewCount] =
+            await Promise.all([
+              db.course.count({ where: { surveyTemplateId: id } }),
+              db.courseSurveyResponse.count({
+                where: { surveyTemplateId: id },
+              }),
+              db.courseReview.count({ where: { surveyTemplateId: id } }),
+            ]);
+          if (courseCount > 0 || surveyResponseCount > 0 || reviewCount > 0) {
+            throw new ConflictException({
+              statusCode: 409,
+              error: 'Conflict',
+              code: 'SURVEY_TEMPLATE_IN_USE',
+              message:
+                'Survey template questions cannot be modified while attached to a course or referenced by existing responses. Create a new template instead.',
+            });
+          }
+        }
+      }
       return db.surveyTemplate.update({
         where: { id },
         data: {
           nameI18n,
-          questionsJson: (dto as UpdateSurveyTemplateDto)
-            .questionsJson as Prisma.InputJsonValue,
+          questionsJson: surveyDto.questionsJson as Prisma.InputJsonValue,
         },
       });
     });

@@ -604,6 +604,10 @@ export const en: Messages = {
     certificateHint: "View and review certificates within your managed units.",
     noTemplate: "No default certificate template",
     unknown: "—",
+    satisfactionSuppressedBanner: (minCohort) =>
+      `Anonymous responses are suppressed until at least ${minCohort} distinct anonymous learners respond within the current scope and filter.`,
+    suppressedValue: "Suppressed",
+    timestampHidden: "Hidden for anonymity",
     scopeSummary: (employees, units) =>
       `My team · ${employees} employees · ${units} units`,
     total: (count) => `Total ${count}`,
@@ -749,6 +753,10 @@ export const en: Messages = {
     clear: "Clear filters",
     noData: "No matching data",
     noSurvey: "No survey responses are available yet.",
+    satisfactionSuppressedBanner: (minCohort) =>
+      `Anonymous feedback is suppressed until at least ${minCohort} distinct anonymous learners respond within the current scope and filter.`,
+    suppressedValue: "Suppressed",
+    timestampHidden: "Hidden for anonymity",
     minutes: "Minutes",
     unknown: "Not available",
     COURSE_WIZARD: "Course wizard",
@@ -4579,6 +4587,8 @@ export const en: Messages = {
     duplicateQuestion: "Duplicate question",
     surveyAnswer: "Try an answer…",
     surveyReplace: "Replace questions with this starter?",
+    templateStructureLockedHint:
+      "Question structure cannot be edited while this template is attached to a course or referenced by historical responses. Create a new template instead.",
     maxElements: "Maximum 100 elements or questions.",
     positionX: "X position (%)",
     positionY: "Y position (%)",
@@ -4908,6 +4918,10 @@ export const en: Messages = {
     anonymousLabel: "Submit anonymously",
     anonymousHint:
       "Administrators will see your rating and feedback without your name, email, or employee code.",
+    anonymousImmutableHint:
+      "This anonymity choice cannot be changed after your initial submission.",
+    anonymousLockedHint:
+      "Anonymity was locked when you first submitted and cannot be changed.",
     anonymousOnBadge: "Anonymous",
     anonymousOffBadge: "With your name",
     laterBtn: "Maybe later",
@@ -4920,6 +4934,8 @@ export const en: Messages = {
     notCompletedError:
       "You must complete all required course items before submitting a review.",
     commentTooLongError: "Comment must be 2,000 characters or less.",
+    anonymityImmutableError:
+      "The anonymity setting cannot be changed after initial submission.",
     admin: {
       tabTitle: "Course ratings & reviews report",
       tabSubtitle:
@@ -4928,6 +4944,12 @@ export const en: Messages = {
       totalReviews: "Total reviews",
       anonymousReviews: "Anonymous reviews",
       distributionTitle: "Rating breakdown",
+      suppressedBanner: (minCohort) =>
+        `Anonymous feedback details or breakdowns are suppressed until at least ${minCohort} distinct anonymous learners respond within this scope.`,
+      suppressedValue: "Suppressed",
+      distributionSuppressed:
+        "Star breakdown is suppressed to protect small anonymous cohorts.",
+      timestampHidden: "Timestamp hidden for anonymity",
       starRowLabel: (stars) => `${stars} ★`,
       filterByStar: (stars) => `Filter by ${stars} stars`,
       clearFilter: "Show all",
@@ -4946,12 +4968,16 @@ export const en: Messages = {
   courseSurvey: {
     takeSurveyBtn: "Take survey",
     editSurveyBtn: "Update survey",
+    viewHistoricalBtn: "View submitted survey",
     submittedBadge: "Completed",
     pendingBadge: "Pending",
     dialogTitle: "Course survey",
     dialogEditTitle: "Update your survey response",
     dialogSubtitle:
       "Answer the survey attached to this course to help instructors and administrators improve training.",
+    historicalLockedTitle: "Historical survey response (read-only)",
+    historicalLockedDescription:
+      "This course switched to a new survey template after your submission. Your original response is preserved in read-only mode and cannot be overwritten.",
     requiredBadge: "Required",
     optionalBadge: "Optional",
     requiredError: "Please answer all required survey questions.",
@@ -4962,6 +4988,10 @@ export const en: Messages = {
     anonymousLabel: "Submit survey anonymously",
     anonymousHint:
       "When enabled, administrators only see your survey answers without your identity.",
+    anonymousImmutableHint:
+      "This anonymity choice cannot be changed after your initial submission.",
+    anonymousLockedHint:
+      "Anonymity was locked when you first submitted and cannot be changed.",
     anonymousOnBadge: "Anonymous",
     anonymousOffBadge: "With your name",
     closeBtn: "Close",
@@ -4976,6 +5006,10 @@ export const en: Messages = {
       "An active course enrollment is required to submit this survey.",
     templateChangedError:
       "The course survey template has changed. Please review the updated questions and try again.",
+    anonymityImmutableError:
+      "The anonymity setting cannot be changed after initial submission.",
+    historicalLockedError:
+      "Your previous survey response is preserved and cannot be overwritten by a different survey template.",
     admin: {
       tabTitle: "Course survey report",
       tabSubtitle:
@@ -4987,6 +5021,14 @@ export const en: Messages = {
         "Attach a survey template in Basic Settings to display a dedicated Survey button to enrolled learners.",
       totalResponses: "Total responses",
       anonymousResponses: "Anonymous responses",
+      suppressedBanner: (minCohort) =>
+        `Anonymous survey details or breakdowns are suppressed until at least ${minCohort} distinct anonymous learners respond within this scope.`,
+      suppressedValue: "Suppressed",
+      optionBreakdownSuppressed:
+        "Option breakdown is suppressed to protect small anonymous cohorts.",
+      timestampHidden: "Timestamp hidden for anonymity",
+      historicalTemplateNotice:
+        "Historical responses from earlier templates are preserved read-only and excluded from current-template question statistics.",
       questionCountLabel: (count) =>
         count === 1 ? "1 question" : `${count} questions`,
       questionSummaryTitle: "Question breakdown",

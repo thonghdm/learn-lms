@@ -6,6 +6,7 @@ import {
   Eye,
   EyeOff,
   FileSpreadsheet,
+  ShieldAlert,
   User,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
@@ -95,6 +96,23 @@ export function CourseSurveyTab({ courseId }: { courseId: string }) {
             )}
           </div>
 
+          {data.privacy?.anonymousSuppressed ||
+          data.privacy?.listAnonymousSuppressed ||
+          data.privacy?.templateBreakdownSuppressed ? (
+            <div
+              role="status"
+              className="flex items-start gap-2.5 rounded-xl border border-warning/40 bg-warning-soft px-4 py-3 text-xs font-medium text-foreground"
+            >
+              <ShieldAlert
+                aria-hidden="true"
+                className="mt-0.5 size-4 shrink-0 text-warning"
+              />
+              <span>
+                {s.suppressedBanner(data.privacy.minimumCohortSize)}
+              </span>
+            </div>
+          ) : null}
+
           {!data.attachedTemplate && data.summary.totalResponses === 0 ? (
             <EmptyState
               size="sm"
@@ -110,7 +128,9 @@ export function CourseSurveyTab({ courseId }: { courseId: string }) {
                     {s.totalResponses}
                   </p>
                   <p className="mt-2 text-3xl font-bold tabular-nums text-foreground">
-                    {data.summary.totalResponses}
+                    {data.summary.totalResponses === null
+                      ? s.suppressedValue
+                      : data.summary.totalResponses}
                   </p>
                 </div>
 
@@ -119,7 +139,9 @@ export function CourseSurveyTab({ courseId }: { courseId: string }) {
                     {s.anonymousResponses}
                   </p>
                   <p className="mt-2 text-3xl font-bold tabular-nums text-foreground">
-                    {data.summary.anonymousCount}
+                    {data.summary.anonymousCount === null
+                      ? s.suppressedValue
+                      : data.summary.anonymousCount}
                   </p>
                 </div>
 
@@ -172,17 +194,23 @@ export function CourseSurveyTab({ courseId }: { courseId: string }) {
                               variant="info"
                               className="text-xs font-semibold tabular-nums"
                             >
-                              {s.answeredCountLabel(stat.answerCount)}
+                              {stat.answerCount === null
+                                ? s.suppressedValue
+                                : s.answeredCountLabel(stat.answerCount)}
                             </Badge>
                           </div>
                         </div>
 
-                        {stat.optionCounts ? (
+                        {stat.optionBreakdownSuppressed ? (
+                          <p className="text-xs text-muted-foreground">
+                            {s.optionBreakdownSuppressed}
+                          </p>
+                        ) : stat.optionCounts ? (
                           <div className="space-y-1.5 pt-1">
                             {Object.entries(stat.optionCounts).map(
                               ([opt, count]) => {
                                 const pct =
-                                  stat.answerCount > 0
+                                  stat.answerCount && stat.answerCount > 0
                                     ? Math.round(
                                         (count / stat.answerCount) * 100,
                                       )
@@ -236,11 +264,11 @@ export function CourseSurveyTab({ courseId }: { courseId: string }) {
                   </div>
 
                   <div className="space-y-3">
-                    {data.items.map((item) => {
+                    {data.items.map((item, index) => {
                       const isAnon = item.anonymous || !item.respondent;
                       return (
                         <article
-                          key={item.id}
+                          key={item.id ?? `anon-survey-${index}`}
                           className="space-y-3 rounded-xl border bg-card p-4 sm:p-5"
                         >
                           <div className="flex flex-wrap items-start justify-between gap-3">
@@ -300,12 +328,18 @@ export function CourseSurveyTab({ courseId }: { courseId: string }) {
                               </div>
                             </div>
 
-                            <time
-                              dateTime={item.updatedAt}
-                              className="text-xs text-muted-foreground"
-                            >
-                              {dateFormatter.format(new Date(item.updatedAt))}
-                            </time>
+                            {item.updatedAt ? (
+                              <time
+                                dateTime={item.updatedAt}
+                                className="text-xs text-muted-foreground"
+                              >
+                                {dateFormatter.format(new Date(item.updatedAt))}
+                              </time>
+                            ) : (
+                              <span className="text-xs text-muted-foreground">
+                                {s.timestampHidden}
+                              </span>
+                            )}
                           </div>
 
                           <dl className="grid gap-2.5 rounded-xl bg-muted/20 p-3.5 sm:grid-cols-2">

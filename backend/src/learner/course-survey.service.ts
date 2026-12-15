@@ -21,94 +21,27 @@ import {
   type AdminCourseSurveyQueryDto,
   type UpsertCourseSurveyDto,
 } from './course-review.dto';
+import {
+  MIN_ANONYMOUS_COHORT,
+  type FeedbackPrivacyMeta,
+  type FeedbackScope,
+  isAnonymousCohortSuppressed,
+  scopedFeedbackUserWhere,
+} from './feedback-privacy';
+import {
+  computeSurveyTemplateRevision,
+  type NormalizedSurveyQuestion,
+  type NormalizedSurveyQuestionType,
+  normalizeStoredAnswers,
+  normalizeSurveyQuestions,
+  type StoredSurveyAnswer,
+} from './survey-template-revision';
 
-export type NormalizedSurveyQuestionType =
-  'RATING' | 'SCALE' | 'SINGLE_CHOICE' | 'MULTIPLE_CHOICE' | 'TEXT';
-
-export interface NormalizedSurveyQuestion {
-  id: string;
-  prompt: string;
-  type: NormalizedSurveyQuestionType;
-  required: boolean;
-  options: string[];
-}
-
-export interface StoredSurveyAnswer {
-  questionId: string;
-  prompt: string;
-  type: NormalizedSurveyQuestionType;
-  value: string | number | string[];
-}
-
-const VALID_TYPES: ReadonlySet<string> = new Set([
-  'RATING',
-  'SCALE',
-  'SINGLE_CHOICE',
-  'MULTIPLE_CHOICE',
-  'TEXT',
-]);
-
-function normalizeSurveyQuestions(raw: unknown): NormalizedSurveyQuestion[] {
-  if (!Array.isArray(raw)) return [];
-  const seenIds = new Set<string>();
-  return raw.slice(0, 100).map((value, index) => {
-    const item =
-      value && typeof value === 'object'
-        ? (value as Record<string, unknown>)
-        : {};
-    const baseId =
-      typeof item.id === 'string' && item.id.trim()
-        ? item.id.trim()
-        : `q-${index + 1}`;
-    const id = seenIds.has(baseId) ? `${baseId}-${index + 1}` : baseId;
-    seenIds.add(id);
-
-    const mappedType =
-      item.type === 'CHOICE'
-        ? 'SINGLE_CHOICE'
-        : item.type === 'NPS'
-          ? 'SCALE'
-          : item.type;
-    const type: NormalizedSurveyQuestionType =
-      typeof mappedType === 'string' && VALID_TYPES.has(mappedType)
-        ? (mappedType as NormalizedSurveyQuestionType)
-        : 'RATING';
-
-    return {
-      id,
-      prompt: typeof item.prompt === 'string' ? item.prompt : '',
-      type,
-      required: item.required !== false,
-      options: Array.isArray(item.options)
-        ? item.options.filter(
-            (option): option is string => typeof option === 'string',
-          )
-        : [],
-    };
-  });
-}
-
-function normalizeStoredAnswers(raw: unknown): StoredSurveyAnswer[] {
-  if (!Array.isArray(raw)) return [];
-  return raw
-    .filter(
-      (item): item is Record<string, unknown> =>
-        Boolean(item) && typeof item === 'object' && !Array.isArray(item),
-    )
-    .filter(
-      (item) =>
-        typeof item.questionId === 'string' &&
-        typeof item.prompt === 'string' &&
-        typeof item.type === 'string' &&
-        item.value !== undefined,
-    )
-    .map((item) => ({
-      questionId: item.questionId as string,
-      prompt: item.prompt as string,
-      type: item.type as NormalizedSurveyQuestionType,
-      value: item.value as string | number | string[],
-    }));
-}
+export type {
+  NormalizedSurveyQuestion,
+  NormalizedSurveyQuestionType,
+  StoredSurveyAnswer,
+};
 
 @Injectable()
 export class CourseSurveyService {
@@ -132,6 +65,7 @@ export class CourseSurveyService {
 
     return {
       id: template.id,
+      revision: computeSurveyTemplateRevision(template.questionsJson),
       nameI18n: template.nameI18n,
       questions,
     };
@@ -357,15 +291,26 @@ export class CourseSurveyService {
       Boolean(user?.active) &&
       Boolean(user?.memberships.length);
 
+    const hasHistoricalLock = Boolean(
+      existingResponse &&
+      (!surveyTemplate ||
+        existingResponse.surveyTemplateId !== surveyTemplate.id),
+    );
+
     return {
       attached: Boolean(surveyTemplate),
-      eligible: Boolean(surveyTemplate && activeEnrolled),
+      eligible: Boolean(surveyTemplate && activeEnrolled && !hasHistoricalLock),
       courseCompleted: evaluation.eligible,
       surveyTemplate,
       response:
         existingResponse &&
         surveyTemplate &&
         existingResponse.surveyTemplateId === surveyTemplate.id
+          ? this.serializeLearnerResponse(existingResponse)
+          : null,
+      historicalResponseLocked: hasHistoricalLock,
+      historicalResponse:
+        hasHistoricalLock && existingResponse
           ? this.serializeLearnerResponse(existingResponse)
           : null,
     };
@@ -376,10 +321,31 @@ export class CourseSurveyService {
     courseId: string,
     dto: UpsertCourseSurveyDto,
   ) {
-    const anonymous = Boolean(dto.anonymous);
-
     const saved = await this.prisma.$transaction(async (tx) => {
       await lockTransactionKey(tx, 'course-survey', userId, courseId);
+
+      const initialCourse = await tx.course.findFirst({
+        where: {
+          id: courseId,
+          organizationId: academic,
+          status: 'PUBLISHED',
+        },
+        select: {
+          id: true,
+          surveyTemplateId: true,
+        },
+      });
+      if (!initialCourse) {
+        throw new NotFoundException('Course not found');
+      }
+
+      if (initialCourse.surveyTemplateId) {
+        await lockTransactionKeyShared(
+          tx,
+          'survey-template',
+          initialCourse.surveyTemplateId,
+        );
+      }
 
       const course = await tx.course.findFirst({
         where: {
@@ -396,7 +362,10 @@ export class CourseSurveyService {
         throw new NotFoundException('Course not found');
       }
 
-      if (course.surveyTemplateId) {
+      if (
+        course.surveyTemplateId &&
+        course.surveyTemplateId !== initialCourse.surveyTemplateId
+      ) {
         await lockTransactionKeyShared(
           tx,
           'survey-template',
@@ -404,24 +373,28 @@ export class CourseSurveyService {
         );
       }
 
-      const [enrollment, user, surveyTemplate] = await Promise.all([
-        tx.enrollment.findUnique({
-          where: { userId_courseId: { userId, courseId } },
-          select: { status: true },
-        }),
-        tx.user.findUnique({
-          where: { id: userId },
-          select: {
-            active: true,
-            memberships: {
-              where: { organizationId: academic, active: true },
-              select: { id: true },
-              take: 1,
+      const [enrollment, user, existingResponse, surveyTemplate] =
+        await Promise.all([
+          tx.enrollment.findUnique({
+            where: { userId_courseId: { userId, courseId } },
+            select: { status: true },
+          }),
+          tx.user.findUnique({
+            where: { id: userId },
+            select: {
+              active: true,
+              memberships: {
+                where: { organizationId: academic, active: true },
+                select: { id: true },
+                take: 1,
+              },
             },
-          },
-        }),
-        this.resolveAttachedSurvey(tx, course.surveyTemplateId),
-      ]);
+          }),
+          tx.courseSurveyResponse.findUnique({
+            where: { userId_courseId: { userId, courseId } },
+          }),
+          this.resolveAttachedSurvey(tx, course.surveyTemplateId),
+        ]);
 
       if (
         enrollment?.status !== 'ACTIVE' ||
@@ -445,7 +418,23 @@ export class CourseSurveyService {
         });
       }
 
-      if (dto.surveyTemplateId && dto.surveyTemplateId !== surveyTemplate.id) {
+      if (
+        existingResponse &&
+        existingResponse.surveyTemplateId !== surveyTemplate.id
+      ) {
+        throw new ConflictException({
+          statusCode: 409,
+          error: 'Conflict',
+          code: 'HISTORICAL_SURVEY_RESPONSE_LOCKED',
+          message:
+            'Your previous survey response for an earlier template is preserved and cannot be overwritten by a different survey template.',
+        });
+      }
+
+      if (
+        dto.surveyTemplateId !== surveyTemplate.id ||
+        dto.surveyTemplateRevision !== surveyTemplate.revision
+      ) {
         throw new ConflictException({
           statusCode: 409,
           error: 'Conflict',
@@ -454,6 +443,24 @@ export class CourseSurveyService {
             'The attached survey template has changed. Please reload and try again.',
         });
       }
+
+      if (
+        existingResponse &&
+        dto.anonymous !== undefined &&
+        dto.anonymous !== existingResponse.anonymous
+      ) {
+        throw new ConflictException({
+          statusCode: 409,
+          error: 'Conflict',
+          code: 'ANONYMITY_IMMUTABLE',
+          message:
+            'Anonymity setting cannot be changed after initial submission',
+        });
+      }
+
+      const effectiveAnonymous = existingResponse
+        ? existingResponse.anonymous
+        : Boolean(dto.anonymous);
 
       const validatedAnswers = this.validateAndBuildAnswers(
         surveyTemplate.questions,
@@ -466,12 +473,12 @@ export class CourseSurveyService {
           courseId,
           userId,
           surveyTemplateId: surveyTemplate.id,
-          anonymous,
+          anonymous: effectiveAnonymous,
           answersJson: validatedAnswers as unknown as Prisma.InputJsonValue,
         },
         update: {
           surveyTemplateId: surveyTemplate.id,
-          anonymous,
+          anonymous: effectiveAnonymous,
           answersJson: validatedAnswers as unknown as Prisma.InputJsonValue,
         },
       });
@@ -483,13 +490,14 @@ export class CourseSurveyService {
   async getAdminCourseSurveyReport(
     courseId: string,
     query: AdminCourseSurveyQueryDto,
+    scope?: FeedbackScope,
   ) {
     const course = await academicCourse(this.prisma, courseId);
 
     const page = Math.max(1, query.page ?? 1);
     const pageSize = Math.min(50, Math.max(1, query.pageSize ?? 10));
 
-    const [attachedTemplate, allResponses, pagedRows] = await Promise.all([
+    const [attachedTemplate, allResponses] = await Promise.all([
       course.surveyTemplateId
         ? this.prisma.surveyTemplate.findUnique({
             where: { id: course.surveyTemplateId },
@@ -502,20 +510,13 @@ export class CourseSurveyService {
           })
         : Promise.resolve(null),
       this.prisma.courseSurveyResponse.findMany({
-        where: { courseId },
-        select: {
-          surveyTemplateId: true,
-          anonymous: true,
-          answersJson: true,
+        where: {
+          courseId,
+          user: scopedFeedbackUserWhere(scope),
         },
-      }),
-      this.prisma.courseSurveyResponse.findMany({
-        where: { courseId },
-        orderBy: [{ updatedAt: 'desc' }, { id: 'asc' }],
-        skip: (page - 1) * pageSize,
-        take: pageSize,
         select: {
           id: true,
+          userId: true,
           courseId: true,
           surveyTemplateId: true,
           anonymous: true,
@@ -536,62 +537,242 @@ export class CourseSurveyService {
       }),
     ]);
 
-    const totalCount = allResponses.length;
     const normalizedTemplate = attachedTemplate
       ? {
           id: attachedTemplate.id,
+          revision: computeSurveyTemplateRevision(
+            attachedTemplate.questionsJson,
+          ),
           nameI18n: attachedTemplate.nameI18n,
           status: attachedTemplate.status,
           questions: normalizeSurveyQuestions(attachedTemplate.questionsJson),
         }
       : null;
 
-    const anonymousCount = allResponses.filter((r) => r.anonymous).length;
-    const currentTemplateResponses = normalizedTemplate
-      ? allResponses.filter((r) => r.surveyTemplateId === normalizedTemplate.id)
-          .length
+    const identified = allResponses.filter((r) => !r.anonymous);
+    const anonymous = allResponses.filter((r) => r.anonymous);
+    const distinctAnonTotal = new Set(anonymous.map((r) => r.userId)).size;
+    const overallAnonSuppressed =
+      isAnonymousCohortSuppressed(distinctAnonTotal);
+
+    const anonByTemplate = new Map<string, Set<string>>();
+    for (const row of anonymous) {
+      let bucket = anonByTemplate.get(row.surveyTemplateId);
+      if (!bucket) {
+        bucket = new Set<string>();
+        anonByTemplate.set(row.surveyTemplateId, bucket);
+      }
+      bucket.add(row.userId);
+    }
+
+    const currentTemplateId = normalizedTemplate?.id ?? null;
+    const distinctAnonCurrent = currentTemplateId
+      ? (anonByTemplate.get(currentTemplateId)?.size ?? 0)
       : 0;
-    const historicalTemplateResponses = totalCount - currentTemplateResponses;
-    const currentResponses = normalizedTemplate
-      ? allResponses.filter((r) => r.surveyTemplateId === normalizedTemplate.id)
+    const distinctAnonHistorical = new Set(
+      anonymous
+        .filter((r) => r.surveyTemplateId !== currentTemplateId)
+        .map((r) => r.userId),
+    ).size;
+
+    const templateBreakdownSuppressed =
+      !overallAnonSuppressed &&
+      (isAnonymousCohortSuppressed(distinctAnonCurrent) ||
+        isAnonymousCohortSuppressed(distinctAnonHistorical));
+
+    const identifiedCurrent = currentTemplateId
+      ? identified.filter((r) => r.surveyTemplateId === currentTemplateId)
       : [];
+    const identifiedHistorical = identified.filter(
+      (r) => r.surveyTemplateId !== currentTemplateId,
+    );
+    const anonCurrent = currentTemplateId
+      ? anonymous.filter((r) => r.surveyTemplateId === currentTemplateId)
+      : [];
+    const anonHistorical = anonymous.filter(
+      (r) => r.surveyTemplateId !== currentTemplateId,
+    );
+
+    let summary: {
+      totalResponses: number | null;
+      anonymousCount: number | null;
+      currentTemplateResponses: number | null;
+      historicalTemplateResponses: number | null;
+    };
+
+    if (overallAnonSuppressed) {
+      if (identified.length === 0) {
+        summary = {
+          totalResponses: null,
+          anonymousCount: null,
+          currentTemplateResponses: null,
+          historicalTemplateResponses: null,
+        };
+      } else {
+        summary = {
+          totalResponses: identified.length,
+          anonymousCount: null,
+          currentTemplateResponses: identifiedCurrent.length,
+          historicalTemplateResponses: identifiedHistorical.length,
+        };
+      }
+    } else {
+      summary = {
+        totalResponses: identified.length + anonymous.length,
+        anonymousCount: distinctAnonTotal,
+        currentTemplateResponses: templateBreakdownSuppressed
+          ? null
+          : identifiedCurrent.length + anonCurrent.length,
+        historicalTemplateResponses: templateBreakdownSuppressed
+          ? null
+          : identifiedHistorical.length + anonHistorical.length,
+      };
+    }
+
+    const currentAnonSuppressed =
+      overallAnonSuppressed || isAnonymousCohortSuppressed(distinctAnonCurrent);
 
     const questionStats = (normalizedTemplate?.questions ?? []).map((q) => {
-      let answerCount = 0;
-      let numericSum = 0;
-      const optionCounts: Record<string, number> = {};
-      if (q.type === 'SINGLE_CHOICE' || q.type === 'MULTIPLE_CHOICE') {
-        for (const opt of q.options) optionCounts[opt] = 0;
+      const collect = (subset: typeof allResponses) => {
+        let answerCount = 0;
+        let numericSum = 0;
+        const optionCounts: Record<string, number> = {};
+        const optionUsers = new Map<string, Set<string>>();
+        if (q.type === 'SINGLE_CHOICE' || q.type === 'MULTIPLE_CHOICE') {
+          for (const opt of q.options) {
+            optionCounts[opt] = 0;
+            optionUsers.set(opt, new Set<string>());
+          }
+        }
+        const answeredUsers = new Set<string>();
+
+        for (const resp of subset) {
+          const answers = normalizeStoredAnswers(resp.answersJson);
+          const match = answers.find(
+            (a) => a.questionId === q.id && a.type === q.type,
+          );
+          if (!match) continue;
+          if (q.type === 'RATING' || q.type === 'SCALE') {
+            if (
+              typeof match.value !== 'number' ||
+              !Number.isFinite(match.value)
+            ) {
+              continue;
+            }
+            answerCount++;
+            numericSum += match.value;
+            answeredUsers.add(resp.userId);
+          } else if (q.type === 'SINGLE_CHOICE') {
+            if (typeof match.value !== 'string') continue;
+            answerCount++;
+            optionCounts[match.value] = (optionCounts[match.value] ?? 0) + 1;
+            let optSet = optionUsers.get(match.value);
+            if (!optSet) {
+              optSet = new Set<string>();
+              optionUsers.set(match.value, optSet);
+            }
+            optSet.add(resp.userId);
+            answeredUsers.add(resp.userId);
+          } else if (q.type === 'MULTIPLE_CHOICE') {
+            if (!Array.isArray(match.value) || match.value.length === 0) {
+              continue;
+            }
+            const validStrings = match.value.filter(
+              (v): v is string => typeof v === 'string',
+            );
+            if (validStrings.length === 0) continue;
+            answerCount++;
+            for (const opt of validStrings) {
+              optionCounts[opt] = (optionCounts[opt] ?? 0) + 1;
+              let optSet = optionUsers.get(opt);
+              if (!optSet) {
+                optSet = new Set<string>();
+                optionUsers.set(opt, optSet);
+              }
+              optSet.add(resp.userId);
+            }
+            answeredUsers.add(resp.userId);
+          } else if (q.type === 'TEXT') {
+            if (typeof match.value !== 'string' || !match.value.trim()) {
+              continue;
+            }
+            answerCount++;
+            answeredUsers.add(resp.userId);
+          }
+        }
+
+        return {
+          answerCount,
+          numericSum,
+          optionCounts,
+          optionUsers,
+          answeredUsers,
+        };
+      };
+
+      const idStats = collect(identifiedCurrent);
+      const anonStats = collect(anonCurrent);
+      const qAnonSuppressed =
+        currentAnonSuppressed ||
+        isAnonymousCohortSuppressed(anonStats.answeredUsers.size);
+
+      if (qAnonSuppressed) {
+        if (idStats.answerCount === 0) {
+          return {
+            questionId: q.id,
+            prompt: q.prompt,
+            type: q.type,
+            answerCount: null,
+            averageScore: null,
+            optionCounts: null,
+            suppressed: true,
+            optionBreakdownSuppressed: false,
+          };
+        }
+        return {
+          questionId: q.id,
+          prompt: q.prompt,
+          type: q.type,
+          answerCount: idStats.answerCount,
+          averageScore:
+            q.type === 'RATING' || q.type === 'SCALE'
+              ? Math.round((idStats.numericSum / idStats.answerCount) * 100) /
+                100
+              : null,
+          optionCounts:
+            q.type === 'SINGLE_CHOICE' || q.type === 'MULTIPLE_CHOICE'
+              ? idStats.optionCounts
+              : null,
+          suppressed: true,
+          optionBreakdownSuppressed: false,
+        };
       }
 
-      for (const resp of currentResponses) {
-        const answers = normalizeStoredAnswers(resp.answersJson);
-        const match = answers.find(
-          (a) => a.questionId === q.id && a.type === q.type,
-        );
-        if (!match) continue;
-        if (q.type === 'RATING' || q.type === 'SCALE') {
-          if (
-            typeof match.value !== 'number' ||
-            !Number.isFinite(match.value)
-          ) {
-            continue;
+      const totalAnswered = idStats.answerCount + anonStats.answerCount;
+      const totalNumeric = idStats.numericSum + anonStats.numericSum;
+      let optionCounts: Record<string, number> | null = null;
+      let optionBreakdownSuppressed = false;
+
+      if (q.type === 'SINGLE_CHOICE' || q.type === 'MULTIPLE_CHOICE') {
+        if (anonStats.answeredUsers.size >= MIN_ANONYMOUS_COHORT) {
+          for (const users of anonStats.optionUsers.values()) {
+            if (isAnonymousCohortSuppressed(users.size)) {
+              optionBreakdownSuppressed = true;
+              break;
+            }
           }
-          answerCount++;
-          numericSum += match.value;
-        } else if (q.type === 'SINGLE_CHOICE') {
-          if (typeof match.value !== 'string') continue;
-          answerCount++;
-          optionCounts[match.value] = (optionCounts[match.value] ?? 0) + 1;
-        } else if (q.type === 'MULTIPLE_CHOICE') {
-          if (!Array.isArray(match.value) || match.value.length === 0) continue;
-          answerCount++;
-          for (const opt of match.value) {
-            optionCounts[opt] = (optionCounts[opt] ?? 0) + 1;
+        }
+        if (!optionBreakdownSuppressed) {
+          optionCounts = {};
+          const keys = new Set([
+            ...Object.keys(idStats.optionCounts),
+            ...Object.keys(anonStats.optionCounts),
+          ]);
+          for (const key of keys) {
+            optionCounts[key] =
+              (idStats.optionCounts[key] ?? 0) +
+              (anonStats.optionCounts[key] ?? 0);
           }
-        } else if (q.type === 'TEXT') {
-          if (typeof match.value !== 'string' || !match.value.trim()) continue;
-          answerCount++;
         }
       }
 
@@ -599,38 +780,90 @@ export class CourseSurveyService {
         questionId: q.id,
         prompt: q.prompt,
         type: q.type,
-        answerCount,
+        answerCount: totalAnswered,
         averageScore:
-          (q.type === 'RATING' || q.type === 'SCALE') && answerCount > 0
-            ? Math.round((numericSum / answerCount) * 100) / 100
+          (q.type === 'RATING' || q.type === 'SCALE') && totalAnswered > 0
+            ? Math.round((totalNumeric / totalAnswered) * 100) / 100
             : null,
-        optionCounts:
-          q.type === 'SINGLE_CHOICE' || q.type === 'MULTIPLE_CHOICE'
-            ? optionCounts
-            : null,
+        optionCounts,
+        suppressed: false,
+        optionBreakdownSuppressed,
       };
     });
 
+    const eligibleAnonymous = anonymous.filter(
+      (row) =>
+        distinctAnonTotal >= MIN_ANONYMOUS_COHORT &&
+        (anonByTemplate.get(row.surveyTemplateId)?.size ?? 0) >=
+          MIN_ANONYMOUS_COHORT,
+    );
+    const listAnonymousSuppressed =
+      eligibleAnonymous.length < anonymous.length || overallAnonSuppressed;
+
+    const orderedIdentified = [...identified].sort(
+      (a, b) =>
+        b.updatedAt.getTime() - a.updatedAt.getTime() ||
+        a.id.localeCompare(b.id),
+    );
+    const orderedAnonymous = [...eligibleAnonymous].sort((a, b) =>
+      a.surveyTemplateId.localeCompare(b.surveyTemplateId),
+    );
+
+    const visibleItems = [...orderedIdentified, ...orderedAnonymous];
+    const pagedRows = visibleItems.slice(
+      (page - 1) * pageSize,
+      page * pageSize,
+    );
+
+    const anyQuestionSuppressed = questionStats.some(
+      (stat) => stat.suppressed || stat.optionBreakdownSuppressed,
+    );
+
+    const privacy: FeedbackPrivacyMeta = {
+      minimumCohortSize: MIN_ANONYMOUS_COHORT,
+      anonymousSuppressed: overallAnonSuppressed,
+      listAnonymousSuppressed,
+      templateBreakdownSuppressed,
+      reason:
+        overallAnonSuppressed ||
+        listAnonymousSuppressed ||
+        templateBreakdownSuppressed ||
+        anyQuestionSuppressed
+          ? 'COHORT_TOO_SMALL'
+          : null,
+    };
+
     return {
       attachedTemplate: normalizedTemplate,
-      summary: {
-        totalResponses: totalCount,
-        anonymousCount,
-        currentTemplateResponses,
-        historicalTemplateResponses,
-      },
+      summary,
+      privacy,
       questionStats,
-      items: pagedRows.map((row) => ({
-        id: row.id,
-        courseId: row.courseId,
-        surveyTemplateId: row.surveyTemplateId,
-        anonymous: row.anonymous,
-        answers: normalizeStoredAnswers(row.answersJson),
-        respondent: row.anonymous ? null : row.user,
-        createdAt: row.createdAt.toISOString(),
-        updatedAt: row.updatedAt.toISOString(),
-      })),
-      pagination: pagination(page, pageSize, totalCount),
+      items: pagedRows.map((row) =>
+        row.anonymous
+          ? {
+              id: null,
+              courseId: row.courseId,
+              surveyTemplateId: templateBreakdownSuppressed
+                ? null
+                : row.surveyTemplateId,
+              anonymous: true,
+              answers: normalizeStoredAnswers(row.answersJson),
+              respondent: null,
+              createdAt: null,
+              updatedAt: null,
+            }
+          : {
+              id: row.id,
+              courseId: row.courseId,
+              surveyTemplateId: row.surveyTemplateId,
+              anonymous: false,
+              answers: normalizeStoredAnswers(row.answersJson),
+              respondent: row.user,
+              createdAt: row.createdAt.toISOString(),
+              updatedAt: row.updatedAt.toISOString(),
+            },
+      ),
+      pagination: pagination(page, pageSize, visibleItems.length),
     };
   }
 }

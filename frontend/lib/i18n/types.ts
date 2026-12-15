@@ -984,6 +984,9 @@ export interface Messages {
     clear: string;
     noData: string;
     noSurvey: string;
+    satisfactionSuppressedBanner: (minCohort: number) => string;
+    suppressedValue: string;
+    timestampHidden: string;
     minutes: string;
     unknown: string;
     COURSE_WIZARD: string;
@@ -3967,6 +3970,7 @@ export interface CertificateStudioMessages {
   duplicateQuestion: string;
   surveyAnswer: string;
   surveyReplace: string;
+  templateStructureLockedHint: string;
   maxElements: string;
   positionX: string;
   positionY: string;
@@ -4224,6 +4228,8 @@ export interface CourseReviewMessages {
   charCount: (current: number, max: number) => string;
   anonymousLabel: string;
   anonymousHint: string;
+  anonymousImmutableHint: string;
+  anonymousLockedHint: string;
   anonymousOnBadge: string;
   anonymousOffBadge: string;
   laterBtn: string;
@@ -4235,6 +4241,7 @@ export interface CourseReviewMessages {
   saveError: string;
   notCompletedError: string;
   commentTooLongError: string;
+  anonymityImmutableError: string;
   admin: {
     tabTitle: string;
     tabSubtitle: string;
@@ -4242,6 +4249,10 @@ export interface CourseReviewMessages {
     totalReviews: string;
     anonymousReviews: string;
     distributionTitle: string;
+    suppressedBanner: (minCohort: number) => string;
+    suppressedValue: string;
+    distributionSuppressed: string;
+    timestampHidden: string;
     starRowLabel: (stars: number) => string;
     filterByStar: (stars: number) => string;
     clearFilter: string;
@@ -4260,11 +4271,14 @@ export interface CourseReviewMessages {
 export interface CourseSurveyMessages {
   takeSurveyBtn: string;
   editSurveyBtn: string;
+  viewHistoricalBtn: string;
   submittedBadge: string;
   pendingBadge: string;
   dialogTitle: string;
   dialogEditTitle: string;
   dialogSubtitle: string;
+  historicalLockedTitle: string;
+  historicalLockedDescription: string;
   requiredBadge: string;
   optionalBadge: string;
   requiredError: string;
@@ -4274,6 +4288,8 @@ export interface CourseSurveyMessages {
   scaleLabel: (score: number) => string;
   anonymousLabel: string;
   anonymousHint: string;
+  anonymousImmutableHint: string;
+  anonymousLockedHint: string;
   anonymousOnBadge: string;
   anonymousOffBadge: string;
   closeBtn: string;
@@ -4286,6 +4302,8 @@ export interface CourseSurveyMessages {
   notAttachedError: string;
   enrollmentRequiredError: string;
   templateChangedError: string;
+  anonymityImmutableError: string;
+  historicalLockedError: string;
   admin: {
     tabTitle: string;
     tabSubtitle: string;
@@ -4295,6 +4313,11 @@ export interface CourseSurveyMessages {
     notAttachedDescription: string;
     totalResponses: string;
     anonymousResponses: string;
+    suppressedBanner: (minCohort: number) => string;
+    suppressedValue: string;
+    optionBreakdownSuppressed: string;
+    timestampHidden: string;
+    historicalTemplateNotice: string;
     questionCountLabel: (count: number) => string;
     questionSummaryTitle: string;
     responsesListTitle: string;
@@ -4387,6 +4410,9 @@ export interface TeamCenterMessages {
   certificateHint: string;
   noTemplate: string;
   unknown: string;
+  satisfactionSuppressedBanner: (minCohort: number) => string;
+  suppressedValue: string;
+  timestampHidden: string;
   scopeSummary: (employees: number, units: number) => string;
   total: (count: number) => string;
 }

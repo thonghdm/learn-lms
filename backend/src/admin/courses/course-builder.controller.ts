@@ -3,6 +3,7 @@ import {
   Controller,
   Delete,
   Get,
+  Header,
   Param,
   Patch,
   Post,
@@ -21,6 +22,8 @@ import { PermissionsGuard } from '../../rbac/permissions.guard';
 import { RequirePermission } from '../../rbac/permissions.decorator';
 import type { StorageFile } from '../../media-storage/media-storage.service';
 import { ChapterImportService } from './chapter-import.service';
+import { PrismaService } from '../../prisma/prisma.service';
+import { feedbackScope } from '../../learner/feedback-privacy';
 import { CourseBuilderService } from './course-builder.service';
 import { CourseReviewService } from '../../learner/course-review.service';
 import { CourseSurveyService } from '../../learner/course-survey.service';
@@ -40,6 +43,7 @@ import {
 @UseGuards(JwtAuthGuard, PermissionsGuard)
 export class CourseBuilderController {
   constructor(
+    private readonly db: PrismaService,
     private readonly service: CourseBuilderService,
     private readonly chapterImport: ChapterImportService,
     private readonly reviews: CourseReviewService,
@@ -132,21 +136,27 @@ export class CourseBuilderController {
   }
 
   @Get(':id/reviews')
+  @Header('Cache-Control', 'private, no-store')
   @RequirePermission('course', 'view')
-  courseReviews(
+  async courseReviews(
+    @Req() req: { user: { id: string } },
     @Param('id') id: string,
     @Query() query: AdminCourseReviewsQueryDto,
   ) {
-    return this.reviews.getAdminCourseReviews(id, query);
+    const scope = await feedbackScope(this.db, req.user.id, 'course');
+    return this.reviews.getAdminCourseReviews(id, query, scope);
   }
 
   @Get(':id/survey-responses')
+  @Header('Cache-Control', 'private, no-store')
   @RequirePermission('course', 'view')
-  courseSurveyResponses(
+  async courseSurveyResponses(
+    @Req() req: { user: { id: string } },
     @Param('id') id: string,
     @Query() query: AdminCourseSurveyQueryDto,
   ) {
-    return this.surveys.getAdminCourseSurveyReport(id, query);
+    const scope = await feedbackScope(this.db, req.user.id, 'course');
+    return this.surveys.getAdminCourseSurveyReport(id, query, scope);
   }
 
   @Get(':id/assessment-links')

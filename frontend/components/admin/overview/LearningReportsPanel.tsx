@@ -305,14 +305,29 @@ function ReportContent({
       >
         {resource.data && (
           <>
+            {tab === "satisfaction" &&
+            resource.data.privacy?.anonymousSuppressed ? (
+              <p
+                role="status"
+                className="rounded-xl border border-warning/40 bg-warning-soft px-4 py-3 text-xs font-medium text-foreground"
+              >
+                {d.satisfactionSuppressedBanner(
+                  resource.data.privacy.minimumCohortSize,
+                )}
+              </p>
+            ) : null}
             <dl className="grid gap-3 sm:grid-cols-3">
               {Object.entries(resource.data.summary).map(([key, value]) => (
                 <Metric
                   key={key}
                   label={d[key as CopyKey]}
-                  value={Number(value).toLocaleString(intlTag, {
-                    maximumFractionDigits: 2,
-                  })}
+                  value={
+                    value === null || value === undefined
+                      ? d.suppressedValue
+                      : Number(value).toLocaleString(intlTag, {
+                          maximumFractionDigits: 2,
+                        })
+                  }
                 />
               ))}
             </dl>

@@ -596,7 +596,9 @@ function CourseDetailSession({
                     ) : null}
                   </Button>
                 ) : null}
-                {effectiveSurveyState?.eligible ? (
+                {effectiveSurveyState?.eligible ||
+                (effectiveSurveyState?.historicalResponseLocked &&
+                  effectiveSurveyState.historicalResponse) ? (
                   <Button
                     type="button"
                     size="lg"
@@ -610,19 +612,28 @@ function CourseDetailSession({
                         className="size-4 text-muted-foreground"
                       />
                       <span>
-                        {effectiveSurveyState.response
-                          ? t.courseSurvey.editSurveyBtn
-                          : t.courseSurvey.takeSurveyBtn}
+                        {effectiveSurveyState.historicalResponseLocked
+                          ? t.courseSurvey.viewHistoricalBtn
+                          : effectiveSurveyState.response
+                            ? t.courseSurvey.editSurveyBtn
+                            : t.courseSurvey.takeSurveyBtn}
                       </span>
                     </span>
                     <Badge
                       variant={
-                        effectiveSurveyState.response ? "success" : "secondary"
+                        effectiveSurveyState.response ||
+                        effectiveSurveyState.historicalResponseLocked
+                          ? "success"
+                          : "secondary"
                       }
-                      dot={Boolean(effectiveSurveyState.response)}
+                      dot={Boolean(
+                        effectiveSurveyState.response ||
+                        effectiveSurveyState.historicalResponseLocked,
+                      )}
                       className="text-[11px] font-semibold"
                     >
-                      {effectiveSurveyState.response
+                      {effectiveSurveyState.response ||
+                      effectiveSurveyState.historicalResponseLocked
                         ? t.courseSurvey.submittedBadge
                         : t.courseSurvey.pendingBadge}
                     </Badge>

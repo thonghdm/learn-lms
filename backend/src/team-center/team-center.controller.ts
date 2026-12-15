@@ -117,6 +117,7 @@ export class TeamCenterController {
 
   @Get('reports/satisfaction')
   @UseGuards(TeamManagerGuard)
+  @Header('Cache-Control', 'private, no-store')
   satisfaction(@Req() req: TeamRequest, @Query() q: TeamReportQueryDto) {
     return this.scoped(req, 'satisfaction', q, false);
   }

@@ -123,7 +123,9 @@ export function SurveyEditor({
             <DialogTitle>
               {template ? s.editTemplate : s.addTemplate}
             </DialogTitle>
-            <DialogDescription>{d.surveyPreview}</DialogDescription>
+            <DialogDescription>
+              {template ? d.templateStructureLockedHint : d.surveyPreview}
+            </DialogDescription>
           </DialogHeader>
           <div className="grid items-start gap-5 lg:grid-cols-12">
             <form onSubmit={save} className="min-w-0 space-y-4 lg:col-span-7">
