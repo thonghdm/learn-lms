@@ -3142,6 +3142,8 @@ export const en: Messages = {
           "Add at least 1 question before publishing this assessment.",
         publishedEditWarning:
           "This assessment is published. Editing its questions or scoring configuration may affect active learners or historical attempt reviews.",
+        protectedEditNotice:
+          "This assessment already has historical attempts or active timed sessions: question, answer, point, passing score, and timing changes are locked (harmless metadata, status, schedule, and reveal settings remain editable). Note: active untimed sessions cannot be reliably detected prior to submission.",
         saveBasic: "Save",
         createAndContinue: "Create & continue",
       },

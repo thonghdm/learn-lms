@@ -1,6 +1,6 @@
 # FL-09 — Báo cáo Kiểm toán & Triển khai: Soạn đề, Ngân hàng câu hỏi, Nhập CSV & Giao bài kiểm tra
 
-Ngày: 2026-12-15 · Nhánh: `fix/fl-09-assessment-authoring-import` · Mốc cơ sở FL-08: `289f41520233beccd8d9dabcea772c50fcf28991` · Trạng thái: **NEEDS BUSINESS APPROVAL** (3 quyết định nghiệp vụ `D09-01`, `D09-02`, `D09-03` chờ Product Owner phê duyệt).
+Ngày: 2026-12-15 · Nhánh: `fix/fl-09-assessment-authoring-import` · Mốc cơ sở FL-08: `289f41520233beccd8d9dabcea772c50fcf28991` · Trạng thái: **COMPLETED — READY FOR MERGE** (đã chốt và triển khai `D09-01`, `D09-02`, `D09-03`).
 
 ---
 
@@ -21,13 +21,13 @@ Ngày: 2026-12-15 · Nhánh: `fix/fl-09-assessment-authoring-import` · Mốc c�
 
 ---
 
-## 2. Quyết định nghiệp vụ cần phê duyệt (NEEDS BUSINESS DECISION)
+## 2. Quyết định nghiệp vụ đã phê duyệt & triển khai (`D09-01`, `D09-02`, `D09-03`)
 
-| Mã | Chủ đề | Hiện trạng trong code | Phương án đề xuất |
+| Mã | Chủ đề | Quyết định đã duyệt & hành vi triển khai | Giới hạn còn lại |
 | --- | --- | --- | --- |
-| `D09-01` | Chỉnh sửa đề `PUBLISHED` & câu hỏi dùng chung (QST-06, QST-07) | Cho phép sửa trực tiếp `Assessment`, `AssessmentQuestion`, `Question` kể cả khi đã xuất bản, có phiên đang thi hoặc có `AssessmentAttempt` lịch sử (hiển thị cảnh báo UI). Chưa triển khai `AssessmentVersion` (`D08-02`). | Giữ nguyên cho phép sửa kèm cảnh báo UI cho đến khi triển khai giai đoạn Assessment Versioning (`D08-02`), **hoặc** phê duyệt khóa chỉnh sửa nội dung/điểm số khi đã có `AssessmentAttempt` / phiên đang mở. |
-| `D09-02` | Phạm vi `quiz_assignment` theo `OrgUnit` (QST-02, QST-13) | `AssessmentsController` chỉ kiểm tra quyền `quiz_assignment:view/create/delete` toàn cục, chưa giới hạn `OrgUnit` quản lý của người giao bài như `result-scope.ts` (FL-08). | Giữ quyền `quiz_assignment` toàn cục cho bộ phận đào tạo, **hoặc** giới hạn theo cây `OrgUnit` quản lý tương tự `result-scope.ts` / `course_assignment`. |
-| `D09-03` | Xác định trùng lặp khi nhập CSV (QST-09, QST-11) | `QuestionImportService.analyze` phát hiện trùng hoàn toàn theo `normalizePrompt(prompt)` (không phân biệt `options`/`correctIndices`), không tạo bản ghi mới nếu `skipDuplicates !== false`. Không có khóa idempotency theo request trên schema. | Giữ quy tắc so trùng theo `normalizePrompt(prompt)` (phù hợp ngân hàng câu hỏi hiện hành), **hoặc** đổi sang khóa kết hợp `(type, normalizePrompt, options, correctIndices)` + thêm cột idempotency key ở migration sau. |
+| `D09-01` | Bảo vệ tạm thời đề đã sử dụng & câu hỏi dùng chung (QST-06, QST-07) | **Đã chốt & triển khai:** Chặn `409 Conflict` mọi thay đổi trọng yếu (câu hỏi, lựa chọn, đáp án đúng, thêm/xóa/sắp xếp câu, điểm từng câu, `passScore`, `graded`, `timeLimitEnabled`, `timeLimitMinutes`, và sửa/xóa cưỡng bức `Question` dùng chung) khi bất kỳ bài kiểm tra liên quan có `AssessmentAttempt` hoặc `AssessmentTimer` còn hạn (`expiresAt > now`). Khóa advisory `assessment-structure` (shared khi `startAssessment`/`submitAssessment`, exclusive khi sửa/xóa) chống race condition. Vẫn cho phép sửa metadata vô hại (`title`, `description`, `language`, `status`, `availableFrom`, `visibility`, `answerRevealRule`, `allowRetake`, `tagIds`, `explanation`). | Phiên làm bài **không giới hạn giờ (`untimed`)** đang mở trước khi học viên nộp chưa thể phát hiện tin cậy trên schema hiện tại; giữ cảnh báo trên `AssessmentEditDrawer` cho tới khi triển khai `AssessmentVersion` (`D08-02`). |
+| `D09-02` | Phạm vi `OrgUnit` cho giao bài kiểm tra (QST-02, QST-13) | **Đã chốt & triển khai (deny-by-default):** Chỉ `Role.isSystemAdmin` có phạm vi giao bài toàn cục. Actor khác cần quyền `quiz_assignment` tương ứng (`view`/`create`/`delete`) và cây `OrgUnit` đang quản lý khác rỗng (`managedOrgUnitIds`), tái kiểm tra quyền + phạm vi sau khi lấy khóa giao dịch. Chặn actor theo đơn vị xem/tạo/xóa giao bài theo `roleIds`, hỗn hợp, hoặc ngoài cây đơn vị/học viên `default-academic` đang quản lý (`403`). Giữ nguyên logic so khớp phía học viên (`learner-work.service.ts`). | Không tạo vai trò/schema mới; giao bài theo `Role` chỉ dành cho `Role.isSystemAdmin`. |
+| `D09-03` | Chính sách trùng lặp khi nhập CSV (QST-09, QST-11) | **Đã chốt & giữ nguyên:** Giữ so khớp trùng theo `normalizePrompt(prompt)` và cờ `skipDuplicates` (tái kiểm tra trong transaction `rbac.mutate`). Không tự động thử lại khi commit mất kết nối/timeout; UI xóa preview và yêu cầu đối chiếu Ngân hàng câu hỏi. | Khi bật `skipDuplicates=false` hoặc gửi lại sau khi mất phản hồi HTTP, thao tác không có idempotency key cấp request trên DB (không đảm bảo exactly-once). |
 
 ---
 
@@ -42,7 +42,7 @@ Ngày: 2026-12-15 · Nhánh: `fix/fl-09-assessment-authoring-import` · Mốc c�
 | Xem / tạo / sửa / xóa ngân hàng câu | `GET/POST/PATCH/DELETE /admin/questions*` | `quiz:view` / `create` / `update` / `delete` | Dùng chung |
 | Preview & Commit CSV/XLSX | `POST /admin/questions/import/(preview\|commit)*` | `quiz:create` (re-check trong `commitRows`) | Dùng chung |
 | Trạng thái & sinh câu AI | `GET /admin/questions/ai-status`, `POST /admin/questions/ai-generate` | `quiz:view` / `quiz:create` (re-check trong `mutate`) | Dùng chung |
-| Xem / tạo / xóa giao bài | `GET/POST/DELETE /admin/assessments/:id/assignments*`, `GET assignment-options` | `quiz_assignment:view/create/delete` | `default-academic` (`D09-02`) |
+| Xem / tạo / xóa giao bài | `GET/POST/DELETE /admin/assessments/:id/assignments*`, `GET assignment-options` | `quiz_assignment:view/create/delete` + `assignmentScope` | `default-academic` + cây `OrgUnit` quản lý (`Role.isSystemAdmin` toàn cục, `D09-02`) |
 | Xem kết quả & cấp thêm lượt | `GET :id/attempts`, `POST :id/attempt-grants` | `quiz:view/update` + `resultScope` (`OrgUnit` tree) | `default-academic` + `OrgUnit` (FL-08) |
 
 ### 3.2 Vòng đời Đề kiểm tra & Thay đổi hợp lệ (`QST-03`, `QST-05`)
@@ -87,7 +87,7 @@ Ngày: 2026-12-15 · Nhánh: `fix/fl-09-assessment-authoring-import` · Mốc c�
 - **Backend build & typecheck:** `pnpm --filter lets-learn build` & `tsc --noEmit` — **PASS**.
 - **Frontend lint, typecheck & build:** `pnpm --filter lets-learn-web-frontend lint` (0 errors, 2 pre-existing warnings), `tsc --noEmit`, `pnpm --filter lets-learn-web-frontend build` — **PASS**.
 - **PostgreSQL isolated (`fl08pg:55438`, temporary schema):**
-  - `node backend/test/assessment-fl09.verify.cjs` (12 nhóm kịch bản, bao gồm mock AI provider và preset 08:00) — **PASS**.
-  - `node backend/test/assessment-exam-rules.verify.cjs` — **PASS** (đang/đã xác nhận hồi quy FL-08).
-  - `node backend/test/assessment-attempt-grants.verify.cjs` — **PASS** (đang/đã xác nhận hồi quy FL-08).
-- **Chưa kiểm chứng:** kiểm thử trình duyệt tương tác trực tiếp (Chromium/Playwright) trên `/admin/assessments` và `/admin/assessments/import` sau các chỉnh sửa UI FL-09.
+  - `node backend/test/assessment-fl09.verify.cjs` (14/14 nhóm kịch bản: RBAC, cô lập workspace, validation, shared-question, D09-01 bảo vệ đề/câu hỏi dùng chung & tranh chấp đồng thời `startAssessment` vs `update`, D09-02 phạm vi `OrgUnit` giao bài, CSV BOM/UTF-8/trùng lặp, liên kết khóa/session, mock AI provider, preset 08:00) — **PASS**.
+  - `node backend/test/assessment-exam-rules.verify.cjs` (7/7) — **PASS**.
+  - `node backend/test/assessment-attempt-grants.verify.cjs` (6/6) — **PASS**.
+- **Chromium smoke test (Next.js dev server + API mock):** `/admin/assessments` (cảnh báo `protectedEditNotice`), `/admin/assessments?tab=assignments` (giao bài theo phạm vi), `/admin/assessments/import` (preview CSV & banner kết quả chưa xác định khi commit lỗi mạng không tự retry) — **PASS (3/3)**.

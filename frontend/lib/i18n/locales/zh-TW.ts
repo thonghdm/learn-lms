@@ -2913,6 +2913,8 @@ export const zhTW: Messages = {
         emptyPublishBlockedHint: "發布測驗前須至少包含 1 道題目。",
         publishedEditWarning:
           "此測驗目前已發布。修改題目或評分設定可能會影響進行中的作答或歷史紀錄檢視。",
+        protectedEditNotice:
+          "此測驗已有作答紀錄或進行中的計時場次：題目、答案、配分、及格分數與計時設定已鎖定（仍可編輯標題、說明、狀態、開放時間或檢視規則）。注意：未限時的進行中作答在交卷前無法可靠偵測。",
         saveBasic: "儲存",
         createAndContinue: "建立並繼續",
       },

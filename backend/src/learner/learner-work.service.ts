@@ -19,7 +19,10 @@ import {
 import { AnswerRevealRule, Prisma } from '@prisma/client';
 import { randomUUID } from 'node:crypto';
 import { PrismaService } from '../prisma/prisma.service';
-import { lockTransactionKey } from '../prisma/transaction-lock';
+import {
+  lockTransactionKey,
+  lockTransactionKeyShared,
+} from '../prisma/transaction-lock';
 import { paginateArray } from '../common/pagination';
 import { CourseCompletionService } from '../progress/course-completion.service';
 import {
@@ -598,6 +601,7 @@ export class LearnerWorkService {
 
   async startAssessment(userId: string, assessmentId: string) {
     return this.db.$transaction(async (db) => {
+      await lockTransactionKeyShared(db, 'assessment-structure', assessmentId);
       await lockTransactionKey(db, 'assessment-timer', userId, assessmentId);
       const context = await this.loadAccessibleAssessment(
         userId,
@@ -835,6 +839,7 @@ export class LearnerWorkService {
   ) {
     try {
       const result = await this.db.$transaction(async (tx) => {
+        await lockTransactionKeyShared(tx, 'assessment-structure', assessmentId);
         await lockTransactionKey(tx, 'assessment-timer', userId, assessmentId);
         return this.gradeAssessment(tx, userId, assessmentId, dto);
       });

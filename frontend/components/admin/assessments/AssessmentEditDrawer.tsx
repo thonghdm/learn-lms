@@ -211,7 +211,18 @@ function BasicSettingsForm({
 
   return (
     <form onSubmit={handleSubmit} className="space-y-4">
-      {!isNew && detail?.status === "PUBLISHED" ? (
+      {!isNew && detail?.protectedFromMaterialEdit ? (
+        <div
+          role="note"
+          className="flex items-start gap-2.5 rounded-xl border border-warning/30 bg-warning-soft px-4 py-3 text-xs leading-relaxed text-warning"
+        >
+          <AlertTriangle
+            aria-hidden="true"
+            className="mt-0.5 size-4 shrink-0"
+          />
+          <span>{b.protectedEditNotice}</span>
+        </div>
+      ) : !isNew && detail?.status === "PUBLISHED" ? (
         <div
           role="note"
           className="flex items-start gap-2.5 rounded-xl border border-warning/30 bg-warning-soft px-4 py-3 text-xs leading-relaxed text-warning"

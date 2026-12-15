@@ -44,6 +44,8 @@ const { QuestionsService } = require(path.join(BACKEND_ROOT, 'dist/admin/assessm
 const { QuestionsController } = require(path.join(BACKEND_ROOT, 'dist/admin/assessments/questions.controller'));
 const { QuestionImportService } = require(path.join(BACKEND_ROOT, 'dist/admin/assessments/question-import.service'));
 const { AiJsonService } = require(path.join(BACKEND_ROOT, 'dist/ai/ai-json.service'));
+const { CourseCompletionService } = require(path.join(BACKEND_ROOT, 'dist/progress/course-completion.service'));
+const { LearnerWorkService } = require(path.join(BACKEND_ROOT, 'dist/learner/learner-work.service'));
 const { ConfigService } = require(path.join(BACKEND_ROOT, 'dist/node_modules/@nestjs/config').replace('\\dist\\node_modules', '\\node_modules'));
 
 function buildOpenPresetAt(now, preset) {
@@ -97,16 +99,8 @@ async function main() {
         permissions: { quiz: { view: true } },
       },
     });
-    const roleAuthor = await db.role.create({
-      data: {
-        code: 'QUIZ_AUTHOR',
-        nameI18n: { vi: 'Quiz Author' },
-        level: 40,
-        permissions: {
-          quiz: { view: true, create: true, update: true, delete: true },
-          quiz_assignment: { view: true, create: true, delete: true },
-        },
-      },
+    const roleAuthor = await db.role.findFirstOrThrow({
+      where: { isSystemAdmin: true },
     });
 
     const viewer = await db.user.create({
@@ -184,6 +178,8 @@ async function main() {
         AssessmentAssignmentsService,
         AssessmentsService,
         AiJsonService,
+        CourseCompletionService,
+        LearnerWorkService,
         QuestionsService,
         QuestionImportService,
       ],
@@ -540,6 +536,242 @@ async function main() {
     assert.equal(aiRes.body.questions.length, 1);
     assert.equal(aiRes.body.questions[0].prompt, 'AI Valid Q?');
     console.log('PASS [12] Mocked AI validation, error mapping, and persistence');
+
+    const detailProtected = await http.get(`/admin/assessments/${attemptExam.id}`).expect(200);
+    assert.equal(detailProtected.body.protectedFromMaterialEdit, true);
+
+    await http.patch(`/admin/assessments/${attemptExam.id}`).send({ passScore: 10 }).expect(409);
+    await http.patch(`/admin/assessments/${attemptExam.id}`).send({ graded: false }).expect(409);
+    await http.patch(`/admin/assessments/${attemptExam.id}`).send({ timeLimitEnabled: true, timeLimitMinutes: 15 }).expect(409);
+    await http.put(`/admin/assessments/${attemptExam.id}/questions`).send({
+      items: [{ questionId: q1.id, points: 10, order: 0 }],
+    }).expect(409);
+
+    await http.patch(`/admin/assessments/${attemptExam.id}`).send({
+      title: 'Attempt Exam Renamed',
+      status: 'DRAFT',
+      answerRevealRule: 'NEVER',
+      allowRetake: false,
+    }).expect(200);
+    await http.patch(`/admin/assessments/${attemptExam.id}`).send({ passScore: 5 }).expect(409);
+    await http.patch(`/admin/assessments/${attemptExam.id}`).send({ status: 'ARCHIVED' }).expect(200);
+    await http.patch(`/admin/assessments/${attemptExam.id}`).send({ graded: false }).expect(409);
+
+    const sharedQ = (await http.post('/admin/questions').send({
+      type: 'SINGLE_CHOICE',
+      prompt: 'Shared Protected Q?',
+      options: ['Yes', 'No'],
+      correctIndices: [0],
+    }).expect(201)).body;
+    const examWithAttemptAndShared = (await http.post('/admin/assessments').send({
+      title: 'Protected Shared Exam',
+      status: 'DRAFT',
+      passScore: 10,
+    }).expect(201)).body;
+    await http.put(`/admin/assessments/${examWithAttemptAndShared.id}/questions`).send({
+      items: [{ questionId: sharedQ.id, points: 10, order: 0 }],
+    }).expect(200);
+    await http.patch(`/admin/assessments/${examWithAttemptAndShared.id}`).send({ status: 'PUBLISHED' }).expect(200);
+    await db.assessmentAttempt.create({
+      data: {
+        assessmentId: examWithAttemptAndShared.id,
+        userId: learnerActive.id,
+        answersJson: {},
+        score: 10,
+        maxScore: 10,
+        passed: true,
+      },
+    });
+    await http.patch(`/admin/questions/${sharedQ.id}`).send({ prompt: 'Tampered?' }).expect(409);
+    await http.patch(`/admin/questions/${sharedQ.id}`).send({ options: ['Y', 'N'] }).expect(409);
+    await http.patch(`/admin/questions/${sharedQ.id}`).send({ correctIndices: [1] }).expect(409);
+    await http.delete(`/admin/questions/${sharedQ.id}?force=true`).expect(409);
+    await http.patch(`/admin/questions/${sharedQ.id}`).send({ explanation: 'Updated harmlessly' }).expect(200);
+
+    const raceExam = (await http.post('/admin/assessments').send({
+      title: 'Race Exam',
+      status: 'DRAFT',
+      passScore: 10,
+      timeLimitEnabled: true,
+      timeLimitMinutes: 30,
+      visibility: 'PUBLIC',
+    }).expect(201)).body;
+    await http.put(`/admin/assessments/${raceExam.id}/questions`).send({
+      items: [{ questionId: q2.id, points: 10, order: 0 }],
+    }).expect(200);
+    await http.patch(`/admin/assessments/${raceExam.id}`).send({ status: 'PUBLISHED' }).expect(200);
+
+    const learnerWork = moduleRef.get(LearnerWorkService);
+    const [startOutcome, editOutcome] = await Promise.allSettled([
+      learnerWork.startAssessment(learnerActive.id, raceExam.id),
+      http.patch(`/admin/assessments/${raceExam.id}`).send({ passScore: 5 }),
+    ]);
+    assert.equal(startOutcome.status, 'fulfilled');
+    assert.equal(editOutcome.status, 'fulfilled');
+    const timerCount = await db.assessmentTimer.count({ where: { assessmentId: raceExam.id } });
+    assert.equal(timerCount, 1);
+    if (editOutcome.value.status === 200) {
+      await http.patch(`/admin/assessments/${raceExam.id}`).send({ passScore: 8 }).expect(409);
+    } else {
+      assert.equal(editOutcome.value.status, 409);
+    }
+    console.log('PASS [13] D09-01 protected assessments, shared-question guards, and lock concurrency');
+
+    const unitParent = await db.orgUnit.create({
+      data: { code: 'U-PAR', nameI18n: { vi: 'Parent Unit' }, active: true },
+    });
+    const unitChild = await db.orgUnit.create({
+      data: { code: 'U-CHD', nameI18n: { vi: 'Child Unit' }, parentId: unitParent.id, active: true },
+    });
+    const unitOther = await db.orgUnit.create({
+      data: { code: 'U-OTH', nameI18n: { vi: 'Other Unit' }, active: true },
+    });
+    const roleScopedAssign = await db.role.create({
+      data: {
+        code: 'SCOPED_ASSIGN',
+        nameI18n: { vi: 'Scoped Assigner' },
+        level: 45,
+        permissions: {
+          quiz: { view: true },
+          quiz_assignment: { view: true, create: true, delete: true },
+        },
+      },
+    });
+    const scopedAdmin = await db.user.create({
+      data: {
+        username: 'fl09_scoped_admin',
+        email: 'fl09_scoped@test.invalid',
+        password: 'h',
+        role: 'user',
+        canAccessConsole: true,
+        orgUnitId: unitParent.id,
+      },
+    });
+    const emptyScopeAdmin = await db.user.create({
+      data: {
+        username: 'fl09_empty_scope',
+        email: 'fl09_empty@test.invalid',
+        password: 'h',
+        role: 'user',
+        canAccessConsole: true,
+        orgUnitId: unitOther.id,
+      },
+    });
+    const learnerChild = await db.user.create({
+      data: {
+        username: 'fl09_child_learner',
+        email: 'fl09_child@test.invalid',
+        password: 'h',
+        role: 'user',
+        active: true,
+        orgUnitId: unitChild.id,
+      },
+    });
+    const learnerOther = await db.user.create({
+      data: {
+        username: 'fl09_other_learner',
+        email: 'fl09_other@test.invalid',
+        password: 'h',
+        role: 'user',
+        active: true,
+        orgUnitId: unitOther.id,
+      },
+    });
+    const learnerNonAcademic = await db.user.create({
+      data: {
+        username: 'fl09_nonacad_learner',
+        email: 'fl09_nonacad@test.invalid',
+        password: 'h',
+        role: 'user',
+        active: true,
+        orgUnitId: unitChild.id,
+      },
+    });
+    await db.membership.createMany({
+      data: [scopedAdmin, emptyScopeAdmin, learnerChild, learnerOther].map((u) => ({
+        userId: u.id,
+        organizationId: 'default-academic',
+        role: 'learner',
+      })),
+    });
+    await db.membership.create({
+      data: { userId: learnerNonAcademic.id, organizationId: privateOrg.id, role: 'learner' },
+    });
+    await db.userRole.createMany({
+      data: [
+        { userId: scopedAdmin.id, roleId: roleScopedAssign.id },
+        { userId: emptyScopeAdmin.id, roleId: roleScopedAssign.id },
+      ],
+    });
+    await db.orgUnit.update({
+      where: { id: unitParent.id },
+      data: { managerUserId: scopedAdmin.id },
+    });
+
+    currentActorId = author.id;
+    const globalRoleAssign = (await http.post(`/admin/assessments/${schedExam.id}/assignments`).send({
+      targetType: 'GROUP',
+      roleIds: [roleView.id],
+    }).expect(201)).body;
+    const outOfScopeAssign = (await http.post(`/admin/assessments/${schedExam.id}/assignments`).send({
+      targetType: 'GROUP',
+      orgUnitIds: [unitOther.id],
+    }).expect(201)).body;
+
+    currentActorId = emptyScopeAdmin.id;
+    await http.get('/admin/assessments/assignment-options').expect(403);
+    await http.get(`/admin/assessments/${schedExam.id}/assignments`).expect(403);
+    await http.post(`/admin/assessments/${schedExam.id}/assignments`).send({
+      targetType: 'GROUP',
+      orgUnitIds: [unitOther.id],
+    }).expect(403);
+
+    currentActorId = scopedAdmin.id;
+    const scopedOpts = (await http.get('/admin/assessments/assignment-options').expect(200)).body;
+    assert.equal(scopedOpts.roles.length, 0);
+    assert.ok(scopedOpts.orgUnits.some((u) => u.id === unitChild.id));
+    assert.ok(!scopedOpts.orgUnits.some((u) => u.id === unitOther.id));
+    assert.ok(scopedOpts.users.some((u) => u.id === learnerChild.id));
+    assert.ok(!scopedOpts.users.some((u) => u.id === learnerOther.id));
+    assert.ok(!scopedOpts.users.some((u) => u.id === learnerNonAcademic.id));
+
+    await http.post(`/admin/assessments/${schedExam.id}/assignments`).send({
+      targetType: 'GROUP',
+      roleIds: [roleView.id],
+    }).expect(403);
+    await http.post(`/admin/assessments/${schedExam.id}/assignments`).send({
+      targetType: 'GROUP',
+      orgUnitIds: [unitOther.id],
+    }).expect(403);
+    await http.post(`/admin/assessments/${schedExam.id}/assignments`).send({
+      targetType: 'INDIVIDUAL',
+      userIds: [learnerOther.id],
+    }).expect(403);
+    await http.post(`/admin/assessments/${schedExam.id}/assignments`).send({
+      targetType: 'INDIVIDUAL',
+      userIds: [learnerNonAcademic.id],
+    }).expect(400);
+
+    const inScopeGroup = (await http.post(`/admin/assessments/${schedExam.id}/assignments`).send({
+      targetType: 'GROUP',
+      orgUnitIds: [unitChild.id],
+    }).expect(201)).body;
+    const inScopeIndiv = (await http.post(`/admin/assessments/${schedExam.id}/assignments`).send({
+      targetType: 'INDIVIDUAL',
+      userIds: [learnerChild.id],
+    }).expect(201)).body;
+
+    const scopedList = (await http.get(`/admin/assessments/${schedExam.id}/assignments`).expect(200)).body;
+    assert.equal(scopedList.length, 2);
+    assert.ok(scopedList.some((a) => a.id === inScopeGroup.id));
+    assert.ok(scopedList.some((a) => a.id === inScopeIndiv.id));
+    assert.ok(!scopedList.some((a) => a.id === globalRoleAssign.id));
+    assert.ok(!scopedList.some((a) => a.id === outOfScopeAssign.id));
+
+    await http.delete(`/admin/assessments/${schedExam.id}/assignments/${globalRoleAssign.id}`).expect(403);
+    await http.delete(`/admin/assessments/${schedExam.id}/assignments/${outOfScopeAssign.id}`).expect(403);
+    await http.delete(`/admin/assessments/${schedExam.id}/assignments/${inScopeGroup.id}`).expect(200);
+    console.log('PASS [14] D09-02 scoped assessment assignments & deny-by-default OrgUnit tree');
   } finally {
     global.fetch = originalFetch;
     if (app) await app.close().catch(() => {});

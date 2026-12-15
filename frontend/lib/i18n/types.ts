@@ -2539,6 +2539,7 @@ export interface AssessmentsMessages {
       publishBlockedHint: string;
       emptyPublishBlockedHint: string;
       publishedEditWarning: string;
+      protectedEditNotice: string;
       saveBasic: string;
       createAndContinue: string;
     };
@@ -2889,6 +2890,7 @@ export interface AssessmentsMessages {
       publishBlockedHint: string;
       emptyPublishBlockedHint: string;
       publishedEditWarning: string;
+      protectedEditNotice: string;
       saveBasic: string;
       createAndContinue: string;
     };

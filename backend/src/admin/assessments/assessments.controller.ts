@@ -14,7 +14,6 @@ import {
 import { JwtAuthGuard } from '../../auth/jwt-auth.guard';
 import { PermissionsGuard } from '../../rbac/permissions.guard';
 import { RequirePermission } from '../../rbac/permissions.decorator';
-import { hasPermission, RbacService } from '../../rbac/rbac.service';
 import {
   AssessmentAssignmentDto,
   AssessmentQuestionsDto,
@@ -33,12 +32,11 @@ export class AssessmentsController {
   constructor(
     private readonly service: AssessmentsService,
     private readonly assignments: AssessmentAssignmentsService,
-    private readonly rbac: RbacService,
   ) {}
   @Get()
   @RequirePermission('quiz', 'view')
-  list(@Query() query: AssessmentsQueryDto) {
-    return this.service.list(query);
+  list(@Req() req, @Query() query: AssessmentsQueryDto) {
+    return this.service.list(query, req.user.id);
   }
   @Get('course-options')
   @RequirePermission('quiz', 'view')
@@ -47,20 +45,13 @@ export class AssessmentsController {
   }
   @Get('assignment-options')
   @RequirePermission('quiz_assignment', 'view')
-  assignmentOptions() {
-    return this.assignments.options();
+  assignmentOptions(@Req() req) {
+    return this.assignments.options(req.user.id);
   }
   @Get(':id')
   @RequirePermission('quiz', 'view')
-  async detail(@Req() req, @Param('id') id: string) {
-    return this.service.detail(
-      id,
-      hasPermission(
-        await this.rbac.user(req.user.id),
-        'quiz_assignment',
-        'view',
-      ),
-    );
+  detail(@Req() req, @Param('id') id: string) {
+    return this.service.detail(id, req.user.id);
   }
   @Post()
   @RequirePermission('quiz', 'create')
@@ -94,8 +85,8 @@ export class AssessmentsController {
   }
   @Get(':id/assignments')
   @RequirePermission('quiz_assignment', 'view')
-  listAssignments(@Param('id') id: string) {
-    return this.assignments.list(id);
+  listAssignments(@Req() req, @Param('id') id: string) {
+    return this.assignments.list(id, req.user.id);
   }
   @Post(':id/assignments')
   @RequirePermission('quiz_assignment', 'create')
@@ -109,10 +100,11 @@ export class AssessmentsController {
   @Delete(':id/assignments/:assignmentId')
   @RequirePermission('quiz_assignment', 'delete')
   removeAssignment(
+    @Req() req,
     @Param('id') id: string,
     @Param('assignmentId') assignmentId: string,
   ) {
-    return this.assignments.remove(id, assignmentId);
+    return this.assignments.remove(id, assignmentId, req.user.id);
   }
   @Get(':id/attempts')
   @RequirePermission('quiz', 'view')

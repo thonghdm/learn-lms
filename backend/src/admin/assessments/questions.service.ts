@@ -10,7 +10,10 @@ import { hasPermission, RbacService } from '../../rbac/rbac.service';
 import { AiJsonService } from '../../ai/ai-json.service';
 import { aiArray, aiField, aiObject } from '../../ai/ai-json.helpers';
 import { pagination, validateTags } from '../courses/course-builder.helpers';
-import { validateAssessmentConfig } from './assessment.helpers';
+import {
+  assertAssessmentsUnprotected,
+  validateAssessmentConfig,
+} from './assessment.helpers';
 import {
   CreateQuestionDto,
   GenerateQuestionsDto,
@@ -81,6 +84,26 @@ export class QuestionsService {
       if (!question) throw new NotFoundException('Question not found');
       const next = { ...questionView(question), ...dto };
       validateQuestion(next);
+      const materialChanged =
+        (dto.type !== undefined && dto.type !== question.type) ||
+        (dto.prompt !== undefined && dto.prompt.trim() !== question.prompt) ||
+        (dto.options !== undefined &&
+          JSON.stringify(dto.options.map((o) => o.trim())) !==
+            JSON.stringify(question.optionsJson)) ||
+        (dto.correctIndices !== undefined &&
+          JSON.stringify(dto.correctIndices) !==
+            JSON.stringify(question.correctIndicesJson));
+      if (materialChanged) {
+        const links = await db.assessmentQuestion.findMany({
+          where: { questionId: id },
+          select: { assessmentId: true },
+        });
+        await assertAssessmentsUnprotected(
+          db,
+          links.map((link) => link.assessmentId),
+          'Cannot modify a question used in an assessment with attempts or active sessions',
+        );
+      }
       await validateTags(db, dto.tagIds);
       if (dto.tagIds)
         await db.questionTag.deleteMany({ where: { questionId: id } });
@@ -115,6 +138,11 @@ export class QuestionsService {
       if (links.length && !force)
         throw new ConflictException('Question is linked to an assessment');
       if (links.length) {
+        await assertAssessmentsUnprotected(
+          db,
+          links.map((link) => link.assessmentId),
+          'Cannot delete a question used in an assessment with attempts or active sessions',
+        );
         const totals = await db.assessmentQuestion.groupBy({
           by: ['assessmentId'],
           where: {

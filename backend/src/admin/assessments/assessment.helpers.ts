@@ -1,6 +1,11 @@
-import { BadRequestException, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  NotFoundException,
+} from '@nestjs/common';
 import { Assessment } from '@prisma/client';
 import { academicAssessment } from '../../learner/assessment-policy';
+import { lockTransactionKey } from '../../prisma/transaction-lock';
 import { Db } from '../../rbac/rbac.service';
 
 export function validateAssessmentConfig(
@@ -42,6 +47,43 @@ export function checkPassScore(
     throw new BadRequestException(
       'Total question points cannot be less than passing score',
     );
+}
+
+export async function lockAssessmentStructures(
+  db: Db,
+  assessmentIds: string[],
+) {
+  const uniqueIds = [...new Set(assessmentIds)].sort();
+  for (const id of uniqueIds) {
+    await lockTransactionKey(db, 'assessment-structure', id);
+  }
+}
+
+export async function isAssessmentProtected(db: Db, assessmentIds: string[]) {
+  if (!assessmentIds.length) return false;
+  const [attemptCount, activeTimerCount] = await Promise.all([
+    db.assessmentAttempt.count({
+      where: { assessmentId: { in: assessmentIds } },
+    }),
+    db.assessmentTimer.count({
+      where: {
+        assessmentId: { in: assessmentIds },
+        expiresAt: { gt: new Date() },
+      },
+    }),
+  ]);
+  return attemptCount > 0 || activeTimerCount > 0;
+}
+
+export async function assertAssessmentsUnprotected(
+  db: Db,
+  assessmentIds: string[],
+  message: string,
+) {
+  await lockAssessmentStructures(db, assessmentIds);
+  if (await isAssessmentProtected(db, assessmentIds)) {
+    throw new ConflictException(message);
+  }
 }
 
 export async function requireAssessment(db: Db, id: string) {

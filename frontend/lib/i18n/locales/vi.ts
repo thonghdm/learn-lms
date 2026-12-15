@@ -3137,6 +3137,8 @@ export const vi: Messages = {
         emptyPublishBlockedHint: "Cần thêm ít nhất 1 câu hỏi để xuất bản bài kiểm tra.",
         publishedEditWarning:
           "Bài kiểm tra đang ở trạng thái Đã xuất bản. Thay đổi nội dung hoặc cấu hình chấm điểm có thể ảnh hưởng đến học viên đang làm bài hoặc phần xem lại lịch sử.",
+        protectedEditNotice:
+          "Bài kiểm tra đã có lượt thi hoặc phiên tính giờ đang mở: các thay đổi về câu hỏi, đáp án, điểm, ngưỡng đạt và thời gian làm bài bị khóa (vẫn có thể sửa tiêu đề, mô tả, trạng thái, lịch mở hoặc quyền xem lại). Lưu ý: phiên làm bài không giới hạn giờ đang mở chưa thể phát hiện trước khi học viên nộp bài.",
         saveBasic: "Lưu",
         createAndContinue: "Tạo & tiếp tục",
       },

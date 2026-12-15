@@ -8,6 +8,7 @@ import {
 import {
   BadRequestException,
   ConflictException,
+  ForbiddenException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
@@ -31,6 +32,8 @@ import {
   UpdateAssessmentDto,
 } from './assessment.dto';
 import {
+  assertAssessmentsUnprotected,
+  isAssessmentProtected,
   requireAssessment,
   validateAssessmentConfig,
 } from './assessment.helpers';
@@ -78,7 +81,7 @@ export class AssessmentsService {
       },
     });
   }
-  async list(query: AssessmentsQueryDto) {
+  async list(query: AssessmentsQueryDto, actorId: string) {
     const { page, pageSize, status, visibility, language } = query,
       search = query.search?.trim();
     const where: Prisma.AssessmentWhereInput = {
@@ -102,7 +105,7 @@ export class AssessmentsService {
         take: pageSize,
         orderBy: assessmentOrder,
         include: {
-          _count: { select: { questions: true, assignments: true } },
+          _count: { select: { questions: true } },
           courseLinks: {
             where: { course: { organizationId: academic } },
             include: courseLinkInclude,
@@ -112,13 +115,17 @@ export class AssessmentsService {
       }),
       this.db.assessment.count({ where }),
     ]);
-    const sums = items.length
-      ? await this.db.assessmentQuestion.groupBy({
-          by: ['assessmentId'],
-          where: { assessmentId: { in: items.map((a) => a.id) } },
-          _sum: { points: true },
-        })
-      : [];
+    const assessmentIds = items.map((a) => a.id);
+    const [sums, assignmentCounts] = await Promise.all([
+      assessmentIds.length
+        ? this.db.assessmentQuestion.groupBy({
+            by: ['assessmentId'],
+            where: { assessmentId: { in: assessmentIds } },
+            _sum: { points: true },
+          })
+        : Promise.resolve([]),
+      this.assignments.countByAssessment(assessmentIds, actorId),
+    ]);
     const totals = new Map(sums.map((s) => [s.assessmentId, s._sum.points]));
     return {
       items: items.map(({ _count, courseLinks, ...a }) => ({
@@ -127,12 +134,12 @@ export class AssessmentsService {
         totalPoints: totals.get(a.id) ?? 0,
         linkedCourseCount: new Set(courseLinks.map((l) => l.courseId)).size,
         courseLinks,
-        assignmentCount: _count.assignments,
+        assignmentCount: assignmentCounts.get(a.id) ?? 0,
       })),
       pagination: pagination(page, pageSize, total),
     };
   }
-  async detail(id: string, showAssignments: boolean) {
+  async detail(id: string, actorId: string) {
     const assessment = await this.db.assessment.findFirst({
       where: { id, ...academicAssessment },
       include: {
@@ -149,9 +156,19 @@ export class AssessmentsService {
     });
     if (!assessment) throw new NotFoundException('Assessment not found');
     const { questions, courseLinks, ...fields } = assessment;
-    const assignments = showAssignments ? await this.assignments.list(id) : [];
+    let assignments: Awaited<ReturnType<AssessmentAssignmentsService['list']>> =
+      [];
+    try {
+      assignments = await this.assignments.list(id, actorId);
+    } catch (error) {
+      if (!(error instanceof ForbiddenException)) throw error;
+    }
+    const protectedFromMaterialEdit = await isAssessmentProtected(this.db, [
+      id,
+    ]);
     return {
       ...fields,
+      protectedFromMaterialEdit,
       questions: questions.map((q) => ({
         ...q,
         question: questionView(q.question),
@@ -190,6 +207,21 @@ export class AssessmentsService {
   update(id: string, dto: UpdateAssessmentDto) {
     return this.rbac.mutate(async (db) => {
       const current = await requireAssessment(db, id);
+      const materialChanged =
+        (dto.passScore !== undefined && dto.passScore !== current.passScore) ||
+        (dto.graded !== undefined && dto.graded !== current.graded) ||
+        (dto.timeLimitEnabled !== undefined &&
+          dto.timeLimitEnabled !== current.timeLimitEnabled) ||
+        (dto.timeLimitMinutes !== undefined &&
+          (dto.timeLimitMinutes ?? null) !==
+            (current.timeLimitMinutes ?? null));
+      if (materialChanged) {
+        await assertAssessmentsUnprotected(
+          db,
+          [id],
+          'Cannot modify scoring or timing of an assessment with attempts or active sessions',
+        );
+      }
       const total = await db.assessmentQuestion.aggregate({
         where: { assessmentId: id },
         _count: { _all: true },
@@ -219,16 +251,11 @@ export class AssessmentsService {
   remove(id: string) {
     return this.rbac.mutate(async (db) => {
       await requireAssessment(db, id);
-      const [attemptCount, activeTimerCount] = await Promise.all([
-        db.assessmentAttempt.count({ where: { assessmentId: id } }),
-        db.assessmentTimer.count({
-          where: { assessmentId: id, expiresAt: { gt: new Date() } },
-        }),
-      ]);
-      if (attemptCount || activeTimerCount)
-        throw new ConflictException(
-          'Assessment has attempts or active sessions',
-        );
+      await assertAssessmentsUnprotected(
+        db,
+        [id],
+        'Assessment has attempts or active sessions',
+      );
       await db.assessment.delete({ where: { id } });
       return { deleted: true };
     });
@@ -236,6 +263,26 @@ export class AssessmentsService {
   replaceQuestions(id: string, { items }: AssessmentQuestionsDto) {
     return this.rbac.mutate(async (db) => {
       const assessment = await requireAssessment(db, id);
+      const existing = await db.assessmentQuestion.findMany({
+        where: { assessmentId: id },
+        orderBy: [{ order: 'asc' }, { questionId: 'asc' }],
+        select: { questionId: true, points: true, order: true },
+      });
+      const changed =
+        existing.length !== items.length ||
+        items.some(
+          (item, index) =>
+            item.questionId !== existing[index]?.questionId ||
+            item.points !== existing[index]?.points ||
+            item.order !== existing[index]?.order,
+        );
+      if (changed) {
+        await assertAssessmentsUnprotected(
+          db,
+          [id],
+          'Cannot modify questions of an assessment with attempts or active sessions',
+        );
+      }
       const totalPoints = items.reduce((total, item) => total + item.points, 0);
       validateAssessmentConfig(assessment, items.length, totalPoints);
       if (
