@@ -317,6 +317,7 @@ export function AssignmentStudioTargetsPicker<
                 (mode === "program"
                   ? copy.programGroupDescription
                   : copy.groupDescription)}
+              {!groupDescriptionOverride && <> {a.groupUnionHint}</>}
             </span>
           </div>
 

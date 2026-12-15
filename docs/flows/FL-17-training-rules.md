@@ -80,7 +80,7 @@ Từ `/admin/courses` chọn tab chương trình, giao khóa, giao chương trì
 3. Thẻ mô tả khóa và câu hỏi, không quyết định quyền. Xóa thẻ chỉ gỡ liên kết. Trùng tên chuẩn hóa trả 409.
 4. Chọn đúng một loại nội dung. GROUP lấy hợp các cây đơn vị và vai trò, bỏ userIds. INDIVIDUAL chỉ lấy userIds hợp lệ. Chặn mục tiêu rỗng, tài khoản riêng, đơn vị đích ngừng hoạt động và giao mới ARCHIVED. Rule trùng hoàn toàn trả 409 kể cả đảo thứ tự ID. DRAFT được giao trước theo FL-03.
 5. AUTO_ENROLL cấp theo gói, dùng lại enrollment và giữ lịch sử. SELF_ENROLL và APPROVAL_REQUIRED không tự ghi danh. Học viên tự đăng ký hoặc được duyệt theo chính sách từng khóa. Hạn bắt buộc là hạn sớm nhất còn áp dụng. Có AUTO_ENROLL không hạn vẫn chặn hủy.
-6. Tạo nhân viên, kích hoạt lại, đổi vai trò hoặc đơn vị chạy đồng bộ sau commit theo trạng thái hiện hành. Lỗi được ghi log, không hoàn tác nhân sự. Chuyển cây tối đa 100 người theo FL-15. Không có endpoint đồng bộ thủ công. Khi mất kết nối lúc lưu, kiểm tra danh sách đã tải lại trước khi gửi lại.
+6. Tạo nhân viên, kích hoạt lại, đổi vai trò hoặc đơn vị chạy đồng bộ sau commit theo trạng thái hiện hành. Lỗi được ghi log, không hoàn tác nhân sự. Chuyển cây tối đa 100 người theo FL-15. Dùng Đồng bộ theo từng quy tắc để bù phần còn thiếu. Khi mất kết nối lúc lưu, kiểm tra danh sách đã tải lại trước khi gửi lại.
 
 ### Hồi quy FL-17
 
@@ -90,3 +90,25 @@ Từ `/admin/courses` chọn tab chương trình, giao khóa, giao chương trì
 - [x] Sửa tiêu đề giữ quota, đổi thứ tự bằng phím, thử gửi hai lần khi mất mạng trên Chrome với API giả lập.
 - [x] Đổi tab lúc options đang chờ và kiểm tra khôi phục gói có hoặc thiếu quyền giao.
 - [ ] QA phát hành kiểm tra đổi tài khoản thực, màn hình nhỏ và hai giao diện sáng/tối.
+
+## D17-07 · Xuất bản và phục hồi ghi danh
+
+Trước khi sửa, giao AUTO_ENROLL theo vai trò lúc nội dung còn DRAFT rồi thêm nhân viên vào vai trò đó. HR bỏ qua bản nháp và xuất bản thành công vẫn thiếu ghi danh đến lần thay đổi nhân sự sau. Gói DRAFT có khóa đã xuất bản còn có thể cấp quyền quá sớm.
+
+- Giao trực tiếp khóa DRAFT vẫn được ghi danh trước theo FL-03. Gói DRAFT chỉ lưu quy tắc. Khi chuyển sang PUBLISHED, khóa xét quy tắc trực tiếp và gói đã xuất bản chứa khóa đó. Chương trình xét toàn bộ thành viên của gói đang xuất bản. Sửa metadata đơn thuần không chạy đối soát.
+- Sau khóa TenantConfig, kiểm lại phiên, quyền, nội dung và đối tượng đang hoạt động trong default-academic. GROUP là hợp cây đơn vị HOẶC vai trò. Nếu cần thêm hoặc kích hoạt lại ghi danh thì bắt buộc course_assignment:create, thiếu trả 403 và hoàn tác cả xuất bản. D17-04/06 vẫn yêu cầu quyền giao khi thêm khóa hoặc khôi phục gói AUTO_ENROLL. Khôi phục về DRAFT chờ xuất bản mới cấp.
+- Chỉ AUTO_ENROLL cấp tự động. Không sửa hàng ACTIVE khi đối soát. Kích hoạt lại giữ ID và tiến độ. Không xóa chứng chỉ, không thu hồi nguồn độc lập. Khi lưu trữ gói, nghĩa vụ của gói chấm dứt. Lỗi giao dịch xuất bản cần sửa nguyên nhân và xuất bản lại.
+
+### Đồng bộ thủ công
+
+Trong danh sách phân công khóa hoặc gói, người có quyền xem và tạo chọn **Đồng bộ** trên dòng AUTO_ENROLL. API `POST /admin/course-assignments/:id/sync` cần course_assignment:create. Gửi `{}` rồi `{"after":"<nextAfter>"}` cho từng trang tới khi nextAfter là null. Chỉ xét nội dung PUBLISHED, gồm cả gói nếu có. Ngoài học viện trả 404.
+
+Mỗi trang tối đa 100 người theo ID, giảm theo số khóa để xử lý khoảng 1.000 cặp người–khóa, tối thiểu một người nếu có kết quả. success đếm cặp tạo hoặc kích hoạt lại, skipped đếm cặp đã ACTIVE, failed bằng 0 khi thành công. INELIGIBLE hoặc NO_MATCH giải thích trang trống. Lỗi thực thi 503 SYNC_FAILED hoàn tác cả trang, failed bằng 1 trang, thử lại với retryAfterCursor. Mất kết nối thì kiểm tra lại và có thể lặp trang an toàn. Không tự thử lại.
+
+Dùng thao tác này sau lỗi HR hoặc chuyển cây vượt 100 người. Mỗi trang đọc lại đối tượng. Nếu dữ liệu thay đổi ở phần đã đi qua, chạy lại từ đầu. Không có tác vụ nền bù tự động.
+
+### QA D17-07
+
+- [ ] Giao trước rồi thêm hoặc đổi vai trò, chuyển đơn vị, xuất bản khóa và gói lần đầu. Người đã rời nhóm không nhận thêm.
+- [ ] Kiểm 403 khi cần cấp thêm, 409 khi giao trùng, gói lưu trữ hết nghĩa vụ, SELF_ENROLL và APPROVAL_REQUIRED không tự cấp.
+- [ ] Đồng bộ qua mốc 100, đổi đối tượng giữa hai trang và chạy lặp. So ID, tiến độ, phạm vi workspace và AuditLog.

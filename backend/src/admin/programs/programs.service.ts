@@ -1,20 +1,14 @@
+import { reconcileGrants } from '../assignments/assignment-reconciliation';
 import {
   BadRequestException,
   ConflictException,
-  ForbiddenException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
 import { EnrollmentTargetsService } from '../assignments/enrollment-targets.service';
-import {
-  Actor,
-  Db,
-  hasPermission,
-  RbacService,
-  SessionActor,
-} from '../../rbac/rbac.service';
+import { RbacService, SessionActor } from '../../rbac/rbac.service';
 import { academic, pagination } from '../courses/course-builder.helpers';
 import {
   CreateProgramDto,
@@ -314,11 +308,21 @@ export class ProgramsService {
             const previous = new Set(
               current.courses.map((link) => link.courseId),
             );
-            const grants = (courses ?? current.courses)
-              .map((link) => link.courseId)
-              .filter((cid) => restoring || !previous.has(cid));
-            if (restoring || grants.length)
-              await this.syncProgramGrants(db, actorUser, id, grants, status);
+            const members = (courses ?? current.courses).map(
+              (link) => link.courseId,
+            );
+            const added = members.filter((id) => !previous.has(id));
+            const publishing =
+              status === 'PUBLISHED' && current.status !== 'PUBLISHED';
+            if (restoring || publishing || added.length)
+              await reconcileGrants(
+                db,
+                this.targets,
+                actorUser,
+                { programId: id },
+                status !== 'PUBLISHED' ? [] : publishing ? members : added,
+                restoring || added.length > 0,
+              );
           }
           if (courses)
             await db.learningProgramCourse.deleteMany({
@@ -358,47 +362,6 @@ export class ProgramsService {
       },
     );
   }
-  private async syncProgramGrants(
-    db: Db,
-    actor: Actor,
-    programId: string,
-    added: string[],
-    status: string,
-  ) {
-    const rules = await db.courseAssignmentRule.findMany({
-      where: { programId, courseId: null, policy: 'AUTO_ENROLL' },
-      orderBy: [{ dueAt: { sort: 'asc', nulls: 'last' } }, { id: 'asc' }],
-    });
-    if (!rules.length) return;
-    if (!hasPermission(actor, 'course_assignment', 'create'))
-      throw new ForbiddenException('Assignment permission required');
-    if (status === 'ARCHIVED' || !added.length) return;
-    const eligible = await db.course.findMany({
-      where: {
-        id: { in: added },
-        status: { not: 'ARCHIVED' },
-        organizationId: academic,
-      },
-      select: { id: true },
-    });
-    const ids = eligible.map((c) => c.id);
-    const recipients = new Map<string, { id: string }[]>();
-    const seen = new Set<string>();
-    await this.targets.resolveListTargets(db, rules, (id, users) => {
-      const pending = users.filter((user) => !seen.has(user.id));
-      for (const user of pending) seen.add(user.id);
-      if (pending.length) recipients.set(id, pending);
-    });
-    for (const rule of rules) {
-      const users = recipients.get(rule.id);
-      if (users)
-        await this.targets.enroll(db, users, ids, {
-          dueAt: rule.dueAt,
-          assignmentRuleId: rule.id,
-        });
-    }
-  }
-
   remove(actor: SessionActor, id: string) {
     return this.rbac.mutateAcademic(actor, 'course', 'delete', async (db) => {
       const program = await db.learningProgram.findUnique({

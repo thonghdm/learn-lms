@@ -63,3 +63,5 @@ Chuyển `/admin/org-units` sang Brand v2 (`data-brand="v2"`), bỏ `admin-conso
 ### Đối chiếu [FL-17](FL-17-training-rules.md)
 
 Đồng bộ sau commit đọc lại tài khoản, membership, cây và vai trò trong giao dịch FOR SHARE trên TenantConfig theo từng người. Kiểm trường hợp mất đơn vị trong lúc chờ, nhóm theo vai trò còn khớp và tạo tài khoản quản lý cùng đơn vị. Giữ giới hạn 100 người cho cây chuyển vị trí.
+
+[FL-17 · D17-07](FL-17-training-rules.md) · Sau chuyển cây vượt 100 người hoặc lỗi sau commit, dùng Đồng bộ trên quy tắc AUTO_ENROLL đến hết trang. Kiểm người đã rời nhóm giữa hai trang.

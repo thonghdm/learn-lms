@@ -89,3 +89,11 @@ export class ReviewRequestDto {
   @MaxLength(10000)
   reviewNote?: string;
 }
+
+export class SyncAssignmentDto {
+  @ValidateIf((_object, value) => value !== undefined)
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(100)
+  after?: string;
+}

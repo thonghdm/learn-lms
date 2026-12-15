@@ -2,6 +2,7 @@ import {
   Body,
   Controller,
   Header,
+  HttpCode,
   Delete,
   Get,
   Param,
@@ -21,6 +22,7 @@ import {
   AssignmentOptionsQueryDto,
   AssignmentsQueryDto,
   CreateAssignmentDto,
+  SyncAssignmentDto,
 } from './assignment.dto';
 @Controller('admin/course-assignments')
 @AcademicAccess()
@@ -47,6 +49,12 @@ export class AssignmentsController {
     @Body() dto: CreateAssignmentDto,
   ) {
     return this.service.create(req.user, dto);
+  }
+  @Post(':id/sync')
+  @HttpCode(200)
+  @RequirePermission('course_assignment', 'create')
+  sync(@Req() req, @Param('id') id: string, @Body() dto: SyncAssignmentDto) {
+    return this.service.sync(req.user, id, dto?.after);
   }
   @Delete(':id') @RequirePermission('course_assignment', 'delete') remove(
     @Req() req,

@@ -1506,6 +1506,13 @@ export const vi: Messages = {
     deleteTitle: "Xóa quy tắc phân công?",
     deleteHint: "Các Lượt đăng ký đã tạo được giữ lại.",
     targetRequired: "Chọn ít nhất một đơn vị, vai trò hoặc người học.",
+    groupUnionHint: "Thuộc đơn vị đã chọn (kể cả đơn vị con) HOẶC có ít nhất một vai trò đã chọn là đủ. Mỗi người chỉ tính một lần.",
+    sync: "Đồng bộ",
+    syncNext: "Đồng bộ trang tiếp",
+    syncEmpty: "Không còn người phù hợp trên trang này.",
+    syncIneligible: "Quy tắc không tự ghi danh hoặc chưa có nội dung đã xuất bản.",
+    syncFailed: "Đồng bộ thất bại. Kiểm tra quyền và thử lại trang này.",
+    syncResult: (s, k, f) => `Đã ghi danh ${s}, bỏ qua ${k}, lỗi ${f}.`,
     unionHint:
       "Người học đang hoạt động thuộc bất kỳ đối tượng đã chọn sẽ được phân công; mỗi người chỉ tính một lần.",
     policies: {

@@ -1417,6 +1417,13 @@ export const zhTW: Messages = {
     deleteTitle: "刪除指派規則？",
     deleteHint: "已建立的報名紀錄將會保留。",
     targetRequired: "請至少選擇一個單位、角色或學員。",
+    groupUnionHint: "屬於所選單位（含下屬單位）或具有任一所選角色即可。每人只計算一次。",
+    sync: "同步",
+    syncNext: "同步下一頁",
+    syncEmpty: "本頁已無符合條件的學員。",
+    syncIneligible: "此規則不是自動註冊，或沒有符合條件的已發布內容。",
+    syncFailed: "同步失敗。請確認權限後重試本頁。",
+    syncResult: (s, k, f) => `已註冊 ${s} 筆，略過 ${k} 筆，失敗 ${f} 筆。`,
     unionHint: "符合任一所選條件的啟用中學員都會被指派，每人僅計算一次。",
     policies: {
       AUTO_ENROLL: "指派後立即報名",

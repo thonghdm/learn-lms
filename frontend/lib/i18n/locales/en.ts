@@ -1507,6 +1507,13 @@ export const en: Messages = {
     deleteTitle: "Delete assignment rule?",
     deleteHint: "Existing enrollments will be preserved.",
     targetRequired: "Select at least one org unit, role or learner.",
+    groupUnionHint: "A selected unit (including its subunits) OR any selected role qualifies a learner. Each person counts once.",
+    sync: "Sync",
+    syncNext: "Sync next page",
+    syncEmpty: "No matching learners remain on this page.",
+    syncIneligible: "This rule is not automatic or has no eligible published content.",
+    syncFailed: "Sync failed. Check permissions and retry this page.",
+    syncResult: (s, k, f) => `Enrolled ${s}, skipped ${k}, failed ${f}.`,
     unionHint:
       "Active learners matching any selected target are included, with each learner counted once.",
     policies: {

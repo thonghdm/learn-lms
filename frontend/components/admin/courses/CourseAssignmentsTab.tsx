@@ -28,6 +28,7 @@ import type {
   AssignmentRule,
   PageResponse,
 } from "@/types/admin-course-builder";
+import { AssignmentSyncButton } from "./AssignmentSyncButton";
 import { AssignmentForm } from "./AssignmentForm";
 
 type AssignmentView = "create" | "list";
@@ -191,6 +192,9 @@ export function CourseAssignmentsTab({ mode }: { mode: "course" | "program" }) {
                                 : t.common.admin.none}
                             </TableCell>
                             <TableCell>
+                              {permissions?.create && rule.policy === "AUTO_ENROLL" && (
+                                <AssignmentSyncButton id={rule.id} reload={resource.reload} />
+                              )}
                               <Button
                                 variant="outline"
                                 size="icon-sm"

@@ -123,26 +123,32 @@ export class RbacService {
     work: (db: Db, current: Actor) => Promise<T>,
   ) {
     return this.mutate(async (db) => {
-      const current = await db.user.findFirst({
-        where: {
-          id: actor.id,
-          memberships: {
-            some: { organizationId: 'default-academic', active: true },
-          },
-          authSessions: {
-            some: {
-              id: actor.sessionId,
-              revokedAt: null,
-              expiresAt: { gt: new Date() },
-            },
-          },
-        },
-        include: roleInclude,
-      });
-      if (!current || !hasPermission(current, module, action))
+      const current = await this.sessionActor(db, actor);
+      if (!hasPermission(current, module, action))
         throw new ForbiddenException('Permission denied');
       return work(db, current);
     });
+  }
+
+  async sessionActor(db: Db, actor: SessionActor) {
+    const current = await db.user.findFirst({
+      where: {
+        id: actor.id,
+        memberships: {
+          some: { organizationId: 'default-academic', active: true },
+        },
+        authSessions: {
+          some: {
+            id: actor.sessionId,
+            revokedAt: null,
+            expiresAt: { gt: new Date() },
+          },
+        },
+      },
+      include: roleInclude,
+    });
+    if (!current?.active) throw new ForbiddenException('Permission denied');
+    return current;
   }
 
   async mutate<T>(work: (db: Db) => Promise<T>): Promise<T> {

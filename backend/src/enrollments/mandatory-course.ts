@@ -77,7 +77,7 @@ export const applicableRules = {
     {
       OR: [
         { course: { status: { not: 'ARCHIVED' } } },
-        { program: { status: { not: 'ARCHIVED' } } },
+        { program: { status: 'PUBLISHED' } },
       ],
     },
   ],

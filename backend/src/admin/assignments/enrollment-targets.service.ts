@@ -1,3 +1,4 @@
+import { recordAssignment } from './assignment-reconciliation';
 import {
   BadRequestException,
   Injectable,
@@ -89,10 +90,22 @@ export class EnrollmentTargetsService {
                   .map(({ courseId }) => courseId)
               : [];
         if (eligibleCourseIds.length) {
-          total += await this.enroll(tx, [{ id: userId }], eligibleCourseIds, {
-            dueAt: rule.dueAt,
-            assignmentRuleId: rule.id,
-          });
+          const changed = await this.enroll(
+            tx,
+            [{ id: userId }],
+            eligibleCourseIds,
+            {
+              dueAt: rule.dueAt,
+              assignmentRuleId: rule.id,
+              onlyMissing: true,
+            },
+          );
+          if (changed)
+            await recordAssignment(tx, null, rule.id, 'RECONCILE', {
+              changed,
+              trigger: 'HR',
+            });
+          total += changed;
         }
       }
       return total;
@@ -142,6 +155,7 @@ export class EnrollmentTargetsService {
     const programs = await db.learningProgram.findMany({
       where: { id: { in: selection.programIds }, status: { not: 'ARCHIVED' } },
       select: {
+        status: true,
         id: true,
         courses: {
           select: {
@@ -167,10 +181,12 @@ export class EnrollmentTargetsService {
       courseId: null,
       programId,
       courseIds:
-        programsById
-          .get(programId)
-          ?.courses.filter(({ course }) => course.status !== 'ARCHIVED')
-          .map(({ courseId }) => courseId) ?? [],
+        programsById.get(programId)?.status !== 'PUBLISHED'
+          ? []
+          : (programsById
+              .get(programId)
+              ?.courses.filter(({ course }) => course.status !== 'ARCHIVED')
+              .map(({ courseId }) => courseId) ?? []),
     }));
   }
   async courses(db: Db, courseId?: string | null, programId?: string | null) {
@@ -222,7 +238,11 @@ export class EnrollmentTargetsService {
     )
       throw new BadRequestException('Invalid assignment targets');
   }
-  async users(db: Db, target: Targets) {
+  async users(
+    db: Db,
+    target: Targets,
+    page?: { after?: string; take: number },
+  ) {
     const units = await db.orgUnit.findMany({
       select: { id: true, parentId: true },
     });
@@ -245,6 +265,7 @@ export class EnrollmentTargetsService {
     return db.user.findMany({
       where: {
         ...activeAcademicUser,
+        ...(page?.after ? { id: { gt: page.after } } : {}),
         OR: [
           {
             id: {
@@ -267,6 +288,8 @@ export class EnrollmentTargetsService {
         ],
       },
       select: { id: true },
+      orderBy: { id: 'asc' },
+      take: page?.take,
     });
   }
   async resolveListTargets(
@@ -386,12 +409,16 @@ export class EnrollmentTargetsService {
     db: Db,
     users: { id: string }[],
     courses: string[],
-    options?: { dueAt?: Date | null; assignmentRuleId?: string | null },
+    options?: {
+      dueAt?: Date | null;
+      assignmentRuleId?: string | null;
+      onlyMissing?: boolean;
+    },
   ) {
     if (!users.length || !courses.length) return 0;
     const userIds = [...new Set(users.map((u) => u.id))];
     const courseIds = [...new Set(courses)];
-    await db.$executeRaw`
+    return db.$executeRaw`
       INSERT INTO "Enrollment" AS e
         ("id", "userId", "courseId", "status", "dueAt", "assignmentRuleId", "updatedAt")
       SELECT gen_random_uuid()::text, u, c, 'ACTIVE', (${options?.dueAt ?? null}::timestamptz AT TIME ZONE 'UTC'),
@@ -408,10 +435,9 @@ export class EnrollmentTargetsService {
           ELSE e."assignmentRuleId" END,
         "updatedAt" = timezone('UTC', CURRENT_TIMESTAMP)
       WHERE e."status" <> 'ACTIVE'
-         OR e."assignmentRuleId" IS NULL AND EXCLUDED."assignmentRuleId" IS NOT NULL
-         OR EXCLUDED."dueAt" IS NOT NULL AND (e."dueAt" IS NULL OR EXCLUDED."dueAt" < e."dueAt")
+         OR (${!options?.onlyMissing} AND (e."assignmentRuleId" IS NULL AND EXCLUDED."assignmentRuleId" IS NOT NULL
+         OR EXCLUDED."dueAt" IS NOT NULL AND (e."dueAt" IS NULL OR EXCLUDED."dueAt" < e."dueAt")))
     `;
-    return userIds.length * courseIds.length;
   }
 
   async enrollApproved(

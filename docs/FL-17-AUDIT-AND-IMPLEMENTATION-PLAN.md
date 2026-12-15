@@ -36,7 +36,7 @@ JWT có sub và jti, AuthSession còn hiệu lực, account và membership học
 |---|---|---|
 | programs, course-options | course:view | create và duplicate dùng course:create, sửa trạng thái/pin/reorder dùng update, xóa dùng delete |
 | tags | tag:view | tag:create/update/delete tương ứng. Nối thẻ trong builder theo quyền sửa nội dung |
-| course-assignments, options | course_assignment:view | create toàn học viện, delete theo quyền delete. Không có PATCH, detail hoặc sync HTTP |
+| course-assignments, options | course_assignment:view | create toàn học viện, delete theo quyền delete. POST :id/sync cần quyền create. Không có PATCH hoặc detail |
 | enrollment-requests | course_assignment:view và phạm vi | update để duyệt/từ chối. System Admin toàn cục, người khác theo cây quản lý hiện tại, không quản lý trả 403, ID ngoài phạm vi trả 404 |
 
 ## 2–4. Chương trình, tiến độ và lịch sử
@@ -75,7 +75,7 @@ Chỉ một trường courseId, courseIds, programId hoặc programIds. Mảng n
 
 | Đường cấp | Tác động |
 |---|---|
-| AUTO_ENROLL mặc định | Giao hành chính cả bắt buộc và tự chọn, kể cả nội bộ hoặc ASSIGNED_ONLY và ghi danh trước DRAFT, bỏ qua thành viên ARCHIVED. Không tự duyệt PENDING. |
+| AUTO_ENROLL mặc định | Giao hành chính cả bắt buộc và tự chọn, kể cả nội bộ hoặc ASSIGNED_ONLY và ghi danh trước khóa DRAFT (gói DRAFT chỉ lưu rule), bỏ qua thành viên ARCHIVED. Không tự duyệt PENDING. |
 | SELF_ENROLL hoặc AssignmentPolicy.APPROVAL_REQUIRED hiện có | Không tự cấp enrollment hay nghĩa vụ. Không biến rule thành đơn chờ duyệt. |
 | Tự đăng ký hoặc duyệt gói FL-03 | Chỉ khóa công khai đã xuất bản đủ điều kiện. PUBLIC cấp, APPROVAL_REQUIRED tạo yêu cầu riêng, ASSIGNED_ONLY cần giao. Giữ lịch SELF_ENROLL khi duyệt theo FL-03. |
 
@@ -88,7 +88,7 @@ Chỉ một trường courseId, courseIds, programId hoặc programIds. Mảng n
 | Đã xong | Đơn vị và gói AUTO | khớp cả hai | PUBLISHED, cần duyệt | dùng chung | một khóa, xong không quá hạn | giữ VideoProgress |
 | ACTIVE | Hai gói AUTO | mất một nhóm | PUBLISHED bất kỳ | giữ | hạn sớm nhất nguồn còn khớp | giữ |
 | ACTIVE | AUTO cuối bị xóa | không còn | PUBLISHED bất kỳ | giữ | hết bắt buộc | giữ |
-| Đang chờ | Gói AUTO | khớp | DRAFT | ghi danh trước | chưa hiện để học | giữ PENDING |
+| Đang chờ | Gói AUTO đã xuất bản | khớp | khóa DRAFT | ghi danh trước | chưa hiện để học | giữ PENDING |
 | Chưa có | Nhóm SELF | khớp | PUBLISHED cần duyệt | chưa cấp | không | giữ |
 | Chưa có | Nhóm AUTO | đã chuyển ra | PUBLISHED bất kỳ | không tạo | không | giữ |
 | ACTIVE | Gói ARCHIVED | từng khớp | PUBLISHED | giữ | bỏ nguồn lưu trữ | giữ |
@@ -101,8 +101,8 @@ Dashboard gộp theo courseId, lấy min dueAt khác null. Nguồn không hạn 
 |---|---|
 | POST giao hoặc thêm khóa vào gói AUTO | TenantConfig FOR UPDATE rồi kiểm lại quyền, khóa chương trình khi sửa, xác định đối tượng và upsert theo thứ tự userId, courseId. Một giao dịch 20 giây, lỗi rollback cả rule và enrollment. Ghi theo tập để tránh truy vấn từng cặp. Khôi phục xử lý mọi khóa đủ điều kiện, tải cây và ứng viên một lần, xét rule theo hạn tăng dần, mỗi người chỉ ghi một lần. Cần tuần tự với HR, FL-16 và hủy FL-03. Tập lớn vẫn có thể chờ hoặc timeout. |
 | Tạo/import nhân viên, tạo manager kèm đơn vị, đổi role, chuyển quyền admin, bật lại, đổi đơn vị, chuyển tạm hoặc hoàn trả | Sau commit, mỗi user một transaction FOR SHARE trên TenantConfig, đọc lại account, membership, role, cây và rule. Chỉ đồng bộ chương trình và khóa PUBLISHED. Không khóa toàn bộ cây trong một transaction. |
-| Di chuyển cây | Theo FL-15 chỉ 100 thành viên active đầu theo id. Lỗi từng người ghi log và trả failedUserIds trong service, không rollback nhân sự. Không có nút sync hay worker bù. Vận hành có thể gọi lại reconcileAutoEnrollForUsers cho ID thiếu với ngữ cảnh backend được phép. |
-| Gỡ rule, rời nhóm, đổi quota/thứ tự | Đọc lại nghĩa vụ, giữ enrollment. Xuất bản lại từng khóa, đăng ký công khai và sửa trực tiếp DB không có trigger quét lại mọi rule. Giao trước đã có enrollment mở học theo trạng thái khóa. |
+| Di chuyển cây | Theo FL-15 chỉ 100 thành viên active đầu theo id. Lỗi từng người ghi log và trả failedUserIds trong service, không rollback nhân sự. Dùng Đồng bộ theo từng rule và tiếp tục đến hết trang (D17-07). |
+| Gỡ rule, rời nhóm, đổi quota/thứ tự | Đọc lại nghĩa vụ, giữ enrollment. Xuất bản lại từng khóa chỉ xét rule liên quan. Sửa trực tiếp DB không chạy đồng bộ. Giao trước đã có enrollment mở học theo trạng thái khóa. |
 | Timeout giao diện | Xem lại danh sách có thẩm quyền trước khi gửi lại. Không tự retry. Giao và thêm khóa là nguyên tử. Lỗi đồng bộ HR sau commit độc lập với kết quả lưu HR. |
 
 ## API và phát hành
@@ -146,4 +146,22 @@ Rà soát độc lập ghi nhận ba điểm. Rủi ro cao nhất là gói lưu 
 
 ### Chưa kiểm chứng
 
-Chưa benchmark nhóm cực lớn, tranh chấp xóa thẻ với gắn thẻ, đua xóa chương trình với tạo yêu cầu mới, toàn bộ nhánh nhập HR và thu hồi riêng AuthSession. Chưa kiểm chứng giao diện trên thiết bị thật, đổi tài khoản thật, mọi locale và theme, HTTP timeout sau khi máy chủ đã commit hoặc đối chiếu đầy đủ AuditLog. Giữ cơ chế audit sẵn có và createdById, không thêm nhật ký thành công riêng. Không có quyết định bắt buộc còn chờ. Nếu cần giới hạn độ dài tên thẻ, đồng bộ tự động khi xuất bản khóa đơn lẻ hoặc mở sync HTTP, cần chốt yêu cầu riêng.
+Chưa benchmark nhóm cực lớn, tranh chấp xóa thẻ với gắn thẻ, đua xóa chương trình với tạo yêu cầu mới, toàn bộ nhánh nhập HR và thu hồi riêng AuthSession. Chưa kiểm chứng giao diện trên thiết bị thật, đổi tài khoản thật, mọi locale và theme, HTTP timeout sau khi máy chủ đã commit hoặc đối chiếu đầy đủ AuditLog. D17-07 bổ sung log thành công, đồng bộ lúc xuất bản và HTTP như dưới đây.
+
+## D17-07 · Đối soát khi xuất bản, 15/12/2026
+
+Đã tái hiện trước sửa trên PostgreSQL 16.16 tại mốc 6dae16c. Khi đổi vai trò sau giao trước, HR bỏ qua nội dung nháp và PATCH xuất bản trả 200 nhưng thiếu Enrollment cho cả khóa và gói. Giao gói nháp chứa khóa đã xuất bản còn có thể cấp sớm. Xem [quy trình và cách phục hồi](flows/FL-17-training-rules.md).
+
+Các đường PATCH /admin/courses/:id, /admin/courses/:id/status và /courses/:id dùng reconcileCoursePublication. ProgramsService.save dùng chung reconcileGrants. Sau khóa TenantConfig và kiểm tra lại phiên, quyền và đối tượng, giao dịch chỉ đối soát AUTO_ENROLL liên quan khi chuyển sang PUBLISHED hoặc theo D17-04/06. Gói nháp chưa cấp quyền. Nếu phải tạo hoặc kích hoạt lại ghi danh, thiếu course_assignment:create làm giao dịch xuất bản thất bại. Giao trước khóa đơn và chính sách FL-03 giữ nguyên.
+
+AuditLog ghi COURSE_ASSIGNMENT.CREATE theo rule, RECONCILE theo nguồn cấp khi xuất bản hoặc cập nhật gói và khi HR cấp bù, SYNC theo trang. Ghi cùng giao dịch, actor HTTP hoặc SYSTEM cho HR. Khôi phục bằng xuất bản lại nếu rollback, hoặc Đồng bộ từng trang cho nội dung đã xuất bản. Mỗi trang đọc lại đối tượng, dùng after theo ID, không có ảnh chụp xuyên trang. Giới hạn 100 người mỗi trang thủ công khác với xuất bản nguyên tử toàn nhóm. Nhóm rất lớn vẫn có thể gặp timeout.
+
+### Standards
+
+Rà soát phát hiện thiếu kiểm thử phạm vi workspace của sync. Đã bổ sung gọi bằng người có quyền với rule khóa riêng, xác nhận 404 và không có ghi danh. Giao diện dùng Button, thông báo và hướng dẫn GROUP theo vi, en, zh-TW.
+
+### Spec
+
+Rà soát giới hạn trong diff D17-07. `pnpm --filter lets-learn test:e2e --runInBand fl17-publication` đạt 6/6, InternalApiKeyGuard bật, schema PostgreSQL 16.16 cô lập trên 55417. Có kiểm tra từ chối thiếu khóa nội bộ, đổi vai trò và đơn vị, 403 khi cấp thêm, giữ giao trước, lưu trữ, 409 trùng, loại chính sách khác, 102 người đổi điều kiện giữa trang, lặp với tiến độ 100 và log CREATE, RECONCILE, SYNC. `pnpm exec tsc --noEmit` đạt ở backend và frontend, Node v24.24.0 đúng .nvmrc 24, pnpm 10.28.2.
+
+Chưa kiểm chứng giao diện thực tế, tải lớn, lỗi mạng sau commit, mô phỏng lỗi 503 và đối chiếu chứng chỉ trực tiếp trong đợt này. Không chạy lại toàn bộ luồng, lint hay build production. Không thêm migration, queue hoặc worker.

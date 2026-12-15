@@ -1,8 +1,11 @@
+import { recordAssignment, syncRulePage } from './assignment-reconciliation';
 import { academicRules } from '../../enrollments/mandatory-course';
 import {
   BadRequestException,
   ConflictException,
   Injectable,
+  HttpException,
+  ServiceUnavailableException,
   NotFoundException,
 } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
@@ -221,6 +224,10 @@ export class AssignmentsService {
             },
             include,
           });
+          await recordAssignment(db, actor.id, rule.id, 'CREATE', {
+            matched: users.length,
+            policy: rule.policy,
+          });
           rules.push(rule);
           if (rule.policy === 'AUTO_ENROLL') {
             const pending = item.courseIds.filter((id) => !granted.has(id));
@@ -240,6 +247,25 @@ export class AssignmentsService {
         };
       },
     );
+  }
+  async sync(actor: SessionActor, id: string, after?: string) {
+    try {
+      return await this.rbac.mutateAcademic(
+        actor,
+        'course_assignment',
+        'create',
+        (db) => syncRulePage(db, this.targets, actor.id, id, after),
+      );
+    } catch (error) {
+      if (error instanceof HttpException) throw error;
+      throw new ServiceUnavailableException({
+        code: 'SYNC_FAILED',
+        success: 0,
+        skipped: 0,
+        failed: 1,
+        retryAfterCursor: after ?? null,
+      });
+    }
   }
   remove(actor: SessionActor, id: string) {
     return this.rbac.mutateAcademic(

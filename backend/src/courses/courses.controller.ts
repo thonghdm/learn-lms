@@ -39,8 +39,8 @@ export class CoursesController {
 
   @UseGuards(JwtAuthGuard)
   @Patch(':id')
-  update(@Param('id') id: string, @Body() updateCourseDto: any) {
-    return this.coursesService.update(id, updateCourseDto);
+  update(@Param('id') id: string, @Body() updateCourseDto: any, @Request() req) {
+    return this.coursesService.update(id, updateCourseDto,req.user);
   }
 
   @UseGuards(JwtAuthGuard)

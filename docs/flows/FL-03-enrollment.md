@@ -100,3 +100,5 @@ Gửi hủy cùng lúc với hoàn thành bài cuối từng có nguy cơ đọc
 ### Đối chiếu [FL-17](FL-17-training-rules.md)
 
 Từ FL-17, danh sách và trạng thái enrollment trả hạn bắt buộc theo các rule đang khớp. Khi gỡ nguồn có hạn sớm nhất, kiểm hạn kế tiếp. Khi còn AUTO_ENROLL không hạn vẫn chặn hủy. Duyệt gói chỉ áp dụng lịch của từng khóa tương ứng hoặc của gói.
+
+[FL-17 · D17-07](FL-17-training-rules.md) · Kiểm giao trước khóa DRAFT và xuất bản sau khi đổi vai trò. Đối soát chỉ thêm quyền AUTO_ENROLL còn thiếu, giữ ID và tiến độ, không tự duyệt yêu cầu.

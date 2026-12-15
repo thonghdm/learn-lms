@@ -78,3 +78,5 @@ Chuyển `/admin/courses*` và `/admin/lessons` sang Brand v2 (`data-brand="v2"`
 ## Hồi quy [FL-07](FL-07-homework.md)
 
 Khi sửa đề đồng thời với lần nộp đầu, kiểm tra số bài nộp sau khi khóa assignment. Không thay tiêu đề, đề hoặc tệp sau lần nộp đầu.
+
+[FL-17 · D17-07](FL-17-training-rules.md) · Kiểm xuất bản sau giao trước tại cả PATCH khóa và PATCH trạng thái. Nếu cần cấp thêm AUTO_ENROLL mà thiếu course_assignment:create, trả 403 và giữ trạng thái cũ.

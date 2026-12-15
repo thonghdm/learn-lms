@@ -89,9 +89,10 @@ export class AuditInterceptor implements NestInterceptor {
     }
 
     const { action, resourceType } = deriveActionAndResource(method, path);
-    const hasDomainAudit = /^\/admin\/courses\/[^/]+\/homework(?:\/|$)/.test(
-      path,
-    );
+    const hasDomainAudit =
+      (method === 'POST' &&
+        /^\/admin\/course-assignments(?:\/[^/]+\/sync)?\/?$/.test(path)) ||
+      /^\/admin\/courses\/[^/]+\/homework(?:\/|$)/.test(path);
     const ipAddress = extractClientIp(req);
     const actor = req.user as
       { id?: string; email?: string; username?: string } | undefined;

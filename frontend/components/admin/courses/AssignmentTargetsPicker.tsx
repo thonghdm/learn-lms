@@ -80,7 +80,7 @@ function LegacyAssignmentTargetsPicker<T extends AssignmentTargetsSelection>({
   return (
     <div className="space-y-4">
       <p className="rounded-lg border bg-info-soft p-3 text-sm text-info">
-        {hint ?? a.unionHint}
+        {group && !exclusiveGroup ? a.groupUnionHint : hint ?? a.unionHint}
       </p>
       {group ? (
         <div className="grid gap-4 sm:grid-cols-2">

@@ -2223,6 +2223,13 @@ export interface CourseAssignmentsMessages {
   deleteHint: string;
   targetRequired: string;
   unionHint: string;
+  groupUnionHint: string;
+  sync: string;
+  syncNext: string;
+  syncEmpty: string;
+  syncIneligible: string;
+  syncFailed: string;
+  syncResult: (success: number, skipped: number, failed: number) => string;
   policies: Record<"AUTO_ENROLL" | "SELF_ENROLL" | "APPROVAL_REQUIRED", string>;
   studio: {
     tabs: {

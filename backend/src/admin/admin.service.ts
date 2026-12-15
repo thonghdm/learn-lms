@@ -1,5 +1,7 @@
+import { reconcileCoursePublication } from './assignments/assignment-reconciliation';
+import { EnrollmentTargetsService } from './assignments/enrollment-targets.service';
 import { CourseBuilderService } from './courses/course-builder.service';
-import { Db, RbacService } from '../rbac/rbac.service';
+import { Db, RbacService, SessionActor } from '../rbac/rbac.service';
 import {
   contentSnapshot,
   validateTags,
@@ -140,6 +142,7 @@ export class AdminService {
     private readonly builder: CourseBuilderService,
     private readonly rbac: RbacService,
     private readonly mediaFiles: MediaFilesService,
+    private readonly targets: EnrollmentTargetsService,
   ) {}
 
   private formatAdminCourse<
@@ -494,138 +497,165 @@ export class AdminService {
     }
   }
 
-  async updateCourse(actorId: string, id: string, updateDto: UpdateCourseDto) {
-    return this.rbac.mutate(async (db) => {
-      await requireAcademicCourseActor(db, actorId, 'course', 'update');
-      const course = await lockAcademicCourse(db, id);
+  async updateCourse(
+    session: SessionActor,
+    id: string,
+    updateDto: UpdateCourseDto,
+  ) {
+    return this.rbac.mutateAcademic(
+      session,
+      'course',
+      'update',
+      async (db, actor) => {
+        const course = await lockAcademicCourse(db, id);
 
-      const {
-        instructorId,
-        isPublished,
-        status: requestedStatus,
-        isPublic: requestedIsPublic,
-        code: rawCode,
-        imageUrl,
-        tagIds,
-        deliveryMode,
-        ...rest
-      } = updateDto;
+        const {
+          instructorId,
+          isPublished,
+          status: requestedStatus,
+          isPublic: requestedIsPublic,
+          code: rawCode,
+          imageUrl,
+          tagIds,
+          deliveryMode,
+          ...rest
+        } = updateDto;
 
-      if (deliveryMode !== undefined && deliveryMode !== course.deliveryMode)
-        throw new BadRequestException('deliveryMode is immutable');
-      if (rest.requireAttendanceForCompletion)
-        throw new BadRequestException(
-          'Attendance-based course completion is not enabled',
-        );
-      if (rest.trainingHours != null && course.deliveryMode !== 'OFFLINE')
-        throw new BadRequestException(
-          'Training hours require an OFFLINE course',
-        );
-      assertSafeCourseUrl(imageUrl, 'image');
-      if (rest.title !== undefined && !rest.title.trim()) {
-        throw new BadRequestException('Course title cannot be empty');
-      }
-      if (rest.description !== undefined && !rest.description.trim()) {
-        throw new BadRequestException('Course description cannot be empty');
-      }
-      const data: Prisma.CourseUpdateInput = {};
-      if (rest.trainingHours !== undefined)
-        data.trainingHours = rest.trainingHours;
-      for (const key of [
-        'enrollmentMode',
-        'primaryLanguage',
-        'certificationEnabled',
-        'certificateTemplateId',
-        'surveyTemplateId',
-      ] as const) {
-        if (rest[key] !== undefined) Object.assign(data, { [key]: rest[key] });
-      }
-      if (rest.certificateTemplateId || rest.surveyTemplateId) {
-        const currentCourse = await db.course.findUnique({
-          where: { id },
-          select: { certificateTemplateId: true, surveyTemplateId: true },
-        });
+        if (deliveryMode !== undefined && deliveryMode !== course.deliveryMode)
+          throw new BadRequestException('deliveryMode is immutable');
+        if (rest.requireAttendanceForCompletion)
+          throw new BadRequestException(
+            'Attendance-based course completion is not enabled',
+          );
+        if (rest.trainingHours != null && course.deliveryMode !== 'OFFLINE')
+          throw new BadRequestException(
+            'Training hours require an OFFLINE course',
+          );
+        assertSafeCourseUrl(imageUrl, 'image');
+        if (rest.title !== undefined && !rest.title.trim()) {
+          throw new BadRequestException('Course title cannot be empty');
+        }
+        if (rest.description !== undefined && !rest.description.trim()) {
+          throw new BadRequestException('Course description cannot be empty');
+        }
+        const data: Prisma.CourseUpdateInput = {};
+        if (rest.trainingHours !== undefined)
+          data.trainingHours = rest.trainingHours;
+        for (const key of [
+          'enrollmentMode',
+          'primaryLanguage',
+          'certificationEnabled',
+          'certificateTemplateId',
+          'surveyTemplateId',
+        ] as const) {
+          if (rest[key] !== undefined)
+            Object.assign(data, { [key]: rest[key] });
+        }
+        if (rest.certificateTemplateId || rest.surveyTemplateId) {
+          const currentCourse = await db.course.findUnique({
+            where: { id },
+            select: { certificateTemplateId: true, surveyTemplateId: true },
+          });
+          if (
+            rest.certificateTemplateId &&
+            rest.certificateTemplateId !== currentCourse?.certificateTemplateId
+          ) {
+            await this.validateActiveCertificateTemplate(
+              db,
+              rest.certificateTemplateId,
+            );
+          }
+          if (
+            rest.surveyTemplateId &&
+            rest.surveyTemplateId !== currentCourse?.surveyTemplateId
+          ) {
+            await this.validateActiveSurveyTemplate(db, rest.surveyTemplateId);
+          }
+        }
+        if (rest.title !== undefined) data.title = rest.title.trim();
+        if (rest.description !== undefined)
+          data.description = rest.description.trim();
+        if (rest.price !== undefined) data.price = rest.price;
+        if (imageUrl !== undefined) data.imageUrl = imageUrl.trim() || null;
+
+        if (rawCode !== undefined) {
+          const normalizedCode = normalizeCourseCode(rawCode);
+          await this.ensureUniqueCourseCode(db, normalizedCode, id);
+          data.code = normalizedCode;
+        }
+
+        if (instructorId !== undefined) {
+          await this.validateActiveAcademicUser(db, instructorId);
+          data.author = { connect: { id: instructorId } };
+        }
+
         if (
-          rest.certificateTemplateId &&
-          rest.certificateTemplateId !== currentCourse?.certificateTemplateId
+          requestedStatus !== undefined ||
+          isPublished !== undefined ||
+          requestedIsPublic !== undefined
         ) {
-          await this.validateActiveCertificateTemplate(
-            db,
-            rest.certificateTemplateId,
+          const nextStatus = resolveCourseStatus(
+            requestedStatus,
+            isPublished,
+            course.status,
+          );
+          Object.assign(
+            data,
+            await publicationUpdate(db, course, nextStatus, requestedIsPublic),
           );
         }
-        if (
-          rest.surveyTemplateId &&
-          rest.surveyTemplateId !== currentCourse?.surveyTemplateId
-        ) {
-          await this.validateActiveSurveyTemplate(db, rest.surveyTemplateId);
+
+        await validateTags(db, tagIds);
+        if (tagIds !== undefined) {
+          await db.courseTag.deleteMany({ where: { courseId: id } });
+          data.courseTags = { create: tagIds.map((tagId) => ({ tagId })) };
         }
-      }
-      if (rest.title !== undefined) data.title = rest.title.trim();
-      if (rest.description !== undefined)
-        data.description = rest.description.trim();
-      if (rest.price !== undefined) data.price = rest.price;
-      if (imageUrl !== undefined) data.imageUrl = imageUrl.trim() || null;
-
-      if (rawCode !== undefined) {
-        const normalizedCode = normalizeCourseCode(rawCode);
-        await this.ensureUniqueCourseCode(db, normalizedCode, id);
-        data.code = normalizedCode;
-      }
-
-      if (instructorId !== undefined) {
-        await this.validateActiveAcademicUser(db, instructorId);
-        data.author = { connect: { id: instructorId } };
-      }
-
-      if (
-        requestedStatus !== undefined ||
-        isPublished !== undefined ||
-        requestedIsPublic !== undefined
-      ) {
-        const nextStatus = resolveCourseStatus(
-          requestedStatus,
-          isPublished,
-          course.status,
-        );
-        Object.assign(
+        const updated = await db.course.update({
+          where: { id },
           data,
-          await publicationUpdate(db, course, nextStatus, requestedIsPublic),
+          include: ADMIN_COURSE_INCLUDE,
+        });
+
+        await reconcileCoursePublication(
+          db,
+          this.targets,
+          actor,
+          course,
+          updated.status,
         );
-      }
-
-      await validateTags(db, tagIds);
-      if (tagIds !== undefined) {
-        await db.courseTag.deleteMany({ where: { courseId: id } });
-        data.courseTags = { create: tagIds.map((tagId) => ({ tagId })) };
-      }
-      const updated = await db.course.update({
-        where: { id },
-        data,
-        include: ADMIN_COURSE_INCLUDE,
-      });
-
-      return this.formatAdminCourse(updated);
-    });
+        return this.formatAdminCourse(updated);
+      },
+    );
   }
 
   async updateCourseStatus(
-    actorId: string,
+    session: SessionActor,
     id: string,
     status: CourseStatus,
     isPublic?: boolean,
   ) {
-    return this.rbac.mutate(async (db) => {
-      await requireAcademicCourseActor(db, actorId, 'course', 'update');
-      const course = await lockAcademicCourse(db, id);
-      const updated = await db.course.update({
-        where: { id },
-        data: await publicationUpdate(db, course, status, isPublic),
-        include: ADMIN_COURSE_INCLUDE,
-      });
+    return this.rbac.mutateAcademic(
+      session,
+      'course',
+      'update',
+      async (db, actor) => {
+        const course = await lockAcademicCourse(db, id);
+        const updated = await db.course.update({
+          where: { id },
+          data: await publicationUpdate(db, course, status, isPublic),
+          include: ADMIN_COURSE_INCLUDE,
+        });
 
-      return this.formatAdminCourse(updated);
-    });
+        await reconcileCoursePublication(
+          db,
+          this.targets,
+          actor,
+          course,
+          updated.status,
+        );
+        return this.formatAdminCourse(updated);
+      },
+    );
   }
 
   async duplicateCourse(actorId: string, id: string) {
@@ -662,7 +692,10 @@ export class AdminService {
     >();
     try {
       for (const asset of preAssets) {
-        if (asset.category === 'MEDIA' && asset.ownerCourseId === preSource.id) {
+        if (
+          asset.category === 'MEDIA' &&
+          asset.ownerCourseId === preSource.id
+        ) {
           const stored = await this.mediaFiles.copy(asset);
           copiedFiles.set(asset.id, { stored, source: asset });
         }
@@ -717,7 +750,10 @@ export class AdminService {
                 'Cannot duplicate course because referenced media is outside the allowed media library.',
             });
           }
-          if (asset.ownerCourseId !== null && asset.ownerCourseId !== source.id) {
+          if (
+            asset.ownerCourseId !== null &&
+            asset.ownerCourseId !== source.id
+          ) {
             throw new ConflictException({
               code: 'COURSE_DUPLICATE_MEDIA_RESTRICTED',
               message:
@@ -828,9 +864,7 @@ export class AdminService {
         for (const lesson of source.lessons) {
           const nextAttachments = Array.isArray(lesson.attachmentMediaIds)
             ? lesson.attachmentMediaIds.map((raw) =>
-                typeof raw === 'string'
-                  ? (clonedIdMap.get(raw) ?? raw)
-                  : raw,
+                typeof raw === 'string' ? (clonedIdMap.get(raw) ?? raw) : raw,
               )
             : [];
           await db.lesson.create({
