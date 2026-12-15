@@ -4,7 +4,9 @@ import {
   ForbiddenException,
   Injectable,
   NotFoundException,
+  Optional,
 } from '@nestjs/common';
+import { NotificationRealtimeService } from '../../learner/notification-realtime.service';
 import { Prisma } from '@prisma/client';
 import * as bcrypt from 'bcrypt';
 import { randomUUID } from 'crypto';
@@ -48,6 +50,7 @@ export class EnterpriseUsersService {
   constructor(
     private readonly db: PrismaService,
     private readonly rbac: RbacService,
+    @Optional() private readonly realtime?: NotificationRealtimeService,
   ) {}
 
   async list(query: UsersQueryDto = {}) {
@@ -290,6 +293,11 @@ export class EnterpriseUsersService {
         });
       }
       return safeProfile(result);
+    }).then((profile) => {
+      if (dto.password !== undefined || dto.active === false) {
+        this.realtime?.invalidateUser(id);
+      }
+      return profile;
     });
   }
 

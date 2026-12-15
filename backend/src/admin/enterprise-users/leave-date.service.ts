@@ -3,15 +3,20 @@ import {
   Logger,
   OnModuleDestroy,
   OnModuleInit,
+  Optional,
 } from '@nestjs/common';
 import { RbacService } from '../../rbac/rbac.service';
+import { NotificationRealtimeService } from '../../learner/notification-realtime.service';
 
 @Injectable()
 export class LeaveDateService implements OnModuleInit, OnModuleDestroy {
   private timer?: NodeJS.Timeout;
   private running = false;
   private readonly logger = new Logger(LeaveDateService.name);
-  constructor(private readonly rbac: RbacService) {}
+  constructor(
+    private readonly rbac: RbacService,
+    @Optional() private readonly realtime?: NotificationRealtimeService,
+  ) {}
 
   onModuleInit() {
     if (process.env.ENTERPRISE_USER_WORKER_ENABLED === 'false') return;
@@ -27,7 +32,7 @@ export class LeaveDateService implements OnModuleInit, OnModuleDestroy {
     if (this.running) return;
     this.running = true;
     try {
-      await this.rbac.mutate(async (db) => {
+      const suspendedUserIds = await this.rbac.mutate(async (db) => {
         const users = await db.user.findMany({
           where: { active: true, leaveDate: { lte: new Date() } },
           include: { userRoles: { include: { role: true } } },
@@ -42,6 +47,7 @@ export class LeaveDateService implements OnModuleInit, OnModuleDestroy {
             ],
           },
         });
+        const suspended: string[] = [];
         for (const user of users) {
           const admin =
             user.role === 'admin' ||
@@ -55,9 +61,14 @@ export class LeaveDateService implements OnModuleInit, OnModuleDestroy {
             where: { userId: user.id, revokedAt: null },
             data: { revokedAt: new Date() },
           });
+          suspended.push(user.id);
           if (admin) admins--;
         }
+        return suspended;
       });
+      for (const userId of suspendedUserIds) {
+        this.realtime?.invalidateUser(userId);
+      }
     } catch (error) {
       this.logger.error('Leave-date suspension failed', error);
     } finally {

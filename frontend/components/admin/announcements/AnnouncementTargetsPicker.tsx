@@ -19,7 +19,7 @@ const MAX_VISIBLE = 30;
 let targetOptionsCache: AnnouncementTargetOptions | null = null;
 let targetOptionsRequest: Promise<AnnouncementTargetOptions> | null = null;
 
-function fetchTargetOptions() {
+export function fetchAnnouncementTargetOptions() {
   if (targetOptionsCache) return Promise.resolve(targetOptionsCache);
   if (!targetOptionsRequest) {
     targetOptionsRequest = api
@@ -221,7 +221,7 @@ export function AnnouncementTargetsPicker({
 
   useEffect(() => {
     let active = true;
-    void fetchTargetOptions()
+    void fetchAnnouncementTargetOptions()
       .then((result) => {
         if (active) setOptions(result);
       })
@@ -339,20 +339,22 @@ export function AnnouncementTargetsPicker({
           selectedLabel={m.selectedCount(formatCount(value.orgUnitIds.length))}
           summaryLabel={summaryLabel}
         />
-        <TargetChecklistGroup
-          label={t.announcementsAdmin.targets.roles}
-          search={roleSearch}
-          selectedIds={value.roleIds}
-          allItems={allRoleItems}
-          filteredItems={roleItems}
-          tone="role"
-          onSearch={setRoleSearch}
-          onToggle={(id) => toggle("roleIds", id)}
-          noResults={m.noTargetResults}
-          searchLabel={m.searchWithin(t.announcementsAdmin.targets.roles)}
-          selectedLabel={m.selectedCount(formatCount(value.roleIds.length))}
-          summaryLabel={summaryLabel}
-        />
+        {options.capabilities?.canTargetRoles !== false ? (
+          <TargetChecklistGroup
+            label={t.announcementsAdmin.targets.roles}
+            search={roleSearch}
+            selectedIds={value.roleIds}
+            allItems={allRoleItems}
+            filteredItems={roleItems}
+            tone="role"
+            onSearch={setRoleSearch}
+            onToggle={(id) => toggle("roleIds", id)}
+            noResults={m.noTargetResults}
+            searchLabel={m.searchWithin(t.announcementsAdmin.targets.roles)}
+            selectedLabel={m.selectedCount(formatCount(value.roleIds.length))}
+            summaryLabel={summaryLabel}
+          />
+        ) : null}
         <TargetChecklistGroup
           label={t.announcementsAdmin.targets.users}
           search={userSearch}

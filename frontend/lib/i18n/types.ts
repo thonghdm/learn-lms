@@ -978,6 +978,10 @@ export interface Messages {
     retry: string;
     retryConflict: string;
     retrySuccess: string;
+    uncertainDelivery: string;
+    uncertainRetryTitle: string;
+    uncertainRetryDescription: string;
+    uncertainRetryConfirm: string;
     refresh: string;
     exportCsv: string;
     apply: string;

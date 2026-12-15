@@ -2,8 +2,16 @@ const assert = require('node:assert/strict');
 const { randomUUID } = require('node:crypto');
 const { JwtService } = require('@nestjs/jwt');
 const { signSessionToken } = require('./test-auth-token.cjs');
+const {
+  INTERNAL_API_KEY_HEADER,
+  resolveInternalApiKey,
+} = require('../dist/auth/internal-api-key.guard');
 async function verifyPhase3(app, db, secret) {
   const base = await app.getUrl();
+  const internalKey = resolveInternalApiKey();
+  const internalHeaders = internalKey
+    ? { [INTERNAL_API_KEY_HEADER]: internalKey }
+    : {};
   const admin = await db.user.create({
     data: {
       username: 'p3admin',
@@ -22,6 +30,7 @@ async function verifyPhase3(app, db, secret) {
     const res = await fetch(base + path, {
       method,
       headers: {
+        ...internalHeaders,
         ...(bearer ? { Authorization: `Bearer ${bearer}` } : {}),
         ...(body === undefined ? {} : { 'Content-Type': 'application/json' }),
       },
@@ -1012,6 +1021,7 @@ async function verifyPhase3(app, db, secret) {
         {
           method: 'POST',
           headers: {
+            ...internalHeaders,
             Authorization: `Bearer ${token}`,
             'Content-Type': 'application/json',
           },

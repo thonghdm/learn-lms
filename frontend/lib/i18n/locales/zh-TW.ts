@@ -699,6 +699,11 @@ export const zhTW: Messages = {
     retry: "重試",
     retryConflict: "此郵件目前無法重試，請重新整理。",
     retrySuccess: "郵件已加入重試佇列。",
+    uncertainDelivery: "投遞結果未明",
+    uncertainRetryTitle: "確認重試結果未明之郵件",
+    uncertainRetryDescription:
+      "此郵件因連線異常或逾時而無法確認是否已寄出。重新寄送可能導致收件者收到重複郵件。確定要繼續嗎？",
+    uncertainRetryConfirm: "我了解重複寄送風險，仍要重試",
     refresh: "重新整理",
     exportCsv: "匯出 CSV",
     apply: "套用篩選",

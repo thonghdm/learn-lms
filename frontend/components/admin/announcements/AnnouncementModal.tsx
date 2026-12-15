@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useId, useState } from "react";
+import { useEffect, useRef, useId, useState } from "react";
 import { Send } from "lucide-react";
 import { isAxiosError } from "axios";
 import { toast } from "sonner";
@@ -16,7 +16,10 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import { AnnouncementTargetsPicker } from "@/components/admin/announcements/AnnouncementTargetsPicker";
+import {
+  AnnouncementTargetsPicker,
+  fetchAnnouncementTargetOptions,
+} from "@/components/admin/announcements/AnnouncementTargetsPicker";
 import { AdminRichTextEditor } from "@/components/admin/shared/AdminRichTextEditor";
 import { TextField } from "@/components/admin/shared/EnterpriseUI";
 import { enterpriseError } from "@/lib/admin-enterprise";
@@ -81,11 +84,27 @@ export function AnnouncementModal({
     toLocalDateTime(announcement?.expiresAt),
   );
   const [pinned, setPinned] = useState(announcement?.pinned ?? false);
-  const [sendEmail, setSendEmail] = useState(
-    announcement?.sendEmail ?? false,
-  );
+  const [sendEmail, setSendEmail] = useState(announcement?.sendEmail ?? false);
   const lock = useRef(false);
   const [busyMode, setBusyMode] = useState<"draft" | "publish" | null>(null);
+  const [canTargetAll, setCanTargetAll] = useState(true);
+
+  useEffect(() => {
+    let active = true;
+    void fetchAnnouncementTargetOptions()
+      .then((options) => {
+        if (!active) return;
+        const allowedAll = options.capabilities?.canTargetAll !== false;
+        setCanTargetAll(allowedAll);
+        if (!allowedAll && !announcement) {
+          setTargetType("CUSTOM");
+        }
+      })
+      .catch(() => undefined);
+    return () => {
+      active = false;
+    };
+  }, [announcement]);
 
   const busy = busyMode !== null;
   const selectedTotal =
@@ -113,9 +132,8 @@ export function AnnouncementModal({
     }
 
     const now = new Date();
-    const scheduledDate = publishNow || !scheduledAt
-      ? null
-      : new Date(scheduledAt);
+    const scheduledDate =
+      publishNow || !scheduledAt ? null : new Date(scheduledAt);
     const expiryDate = expiresAt ? new Date(expiresAt) : null;
     if (scheduledDate && scheduledDate <= now) {
       toast.error(m.scheduleInPast);
@@ -166,8 +184,12 @@ export function AnnouncementModal({
   return (
     <Dialog open onOpenChange={(open) => !open && !lock.current && onClose()}>
       <DialogContent
-        onEscapeKeyDown={(event) => { if (lock.current) event.preventDefault(); }}
-        onPointerDownOutside={(event) => { if (lock.current) event.preventDefault(); }}
+        onEscapeKeyDown={(event) => {
+          if (lock.current) event.preventDefault();
+        }}
+        onPointerDownOutside={(event) => {
+          if (lock.current) event.preventDefault();
+        }}
         closeLabel={t.common.admin.close}
         className="max-h-[90dvh] gap-0 overflow-hidden p-0 sm:max-w-3xl"
       >
@@ -213,12 +235,12 @@ export function AnnouncementModal({
                 aria-label={m.audienceLabel}
                 className="grid grid-cols-2 gap-2 rounded-xl bg-muted p-1"
               >
-                {(
-                  [
-                    { value: "ALL", label: a.targets.allCompany },
-                    { value: "CUSTOM", label: a.targets.custom },
-                  ] as const
-                ).map((option) => {
+                {[
+                  ...(canTargetAll
+                    ? [{ value: "ALL" as const, label: a.targets.allCompany }]
+                    : []),
+                  { value: "CUSTOM" as const, label: a.targets.custom },
+                ].map((option) => {
                   const active = targetType === option.value;
                   return (
                     <button
@@ -275,9 +297,7 @@ export function AnnouncementModal({
                   value={expiresAt}
                   onChange={(event) => setExpiresAt(event.target.value)}
                 />
-                <p className="text-xs text-muted-foreground">
-                  {m.expiryHint}
-                </p>
+                <p className="text-xs text-muted-foreground">{m.expiryHint}</p>
               </div>
             </div>
 
@@ -318,7 +338,9 @@ export function AnnouncementModal({
           >
             {t.common.admin.cancel}
           </Button>
-          <ButtonLoading loading={busyMode === "draft"} loadingText={t.common.loading.saving}
+          <ButtonLoading
+            loading={busyMode === "draft"}
+            loadingText={t.common.loading.saving}
             type="button"
             variant="secondary"
             disabled={busy || !ready}
@@ -327,7 +349,9 @@ export function AnnouncementModal({
             {scheduledAt ? m.saveScheduled : m.saveDraft}
           </ButtonLoading>
           <div className="space-y-1">
-            <ButtonLoading loading={busyMode === "publish"} loadingText={m.publishing}
+            <ButtonLoading
+              loading={busyMode === "publish"}
+              loadingText={m.publishing}
               type="button"
               disabled={busy || !ready}
               onClick={() => void submit(true)}

@@ -747,6 +747,11 @@ export const en: Messages = {
     retryConflict:
       "This email can no longer be retried. Refresh to see its current state.",
     retrySuccess: "Email queued for retry.",
+    uncertainDelivery: "Uncertain delivery",
+    uncertainRetryTitle: "Confirm retry for uncertain delivery",
+    uncertainRetryDescription:
+      "This email may or may not have been delivered due to a timeout or connection interruption. Retrying may send a duplicate email to the recipient. Are you sure you want to continue?",
+    uncertainRetryConfirm: "I understand the duplicate risk, retry",
     refresh: "Refresh",
     exportCsv: "Export CSV",
     apply: "Apply filters",

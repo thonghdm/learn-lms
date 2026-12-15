@@ -1469,14 +1469,23 @@ export class LearnerDashboardService {
 
     for (const rawLine of lines) {
       const trimmed = rawLine.trim();
-      if (/^\/(courses|dashboard|admin|organizations)\b/.test(trimmed)) {
+      if (/[\u0000-\u001f\u007f]/.test(trimmed)) {
+        keptLines.push(rawLine);
+        continue;
+      }
+      if (
+        !trimmed.startsWith('//') &&
+        /^\/(courses|dashboard|admin|organizations)(?:\/[^\s<>"]*)?$/.test(
+          trimmed,
+        )
+      ) {
         extractedPath ??= trimmed;
         continue;
       }
       const urlMatch = trimmed.match(
-        /^https?:\/\/[^/\s]+(\/(courses|dashboard|admin|organizations)[^\s]*)$/,
+        /^https?:\/\/[^/\s]+(\/(courses|dashboard|admin|organizations)(?:\/[^\s<>"]*)?)$/,
       );
-      if (urlMatch) {
+      if (urlMatch && !urlMatch[1].startsWith('//')) {
         extractedPath ??= urlMatch[1];
         continue;
       }

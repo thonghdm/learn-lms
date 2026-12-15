@@ -280,6 +280,10 @@ export interface AnnouncementTargetOptions {
     level: number;
   }[];
   users: AnnouncementTargetUser[];
+  capabilities?: {
+    canTargetAll: boolean;
+    canTargetRoles: boolean;
+  };
 }
 
 export interface AnnouncementPayload {

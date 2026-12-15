@@ -193,6 +193,8 @@ export interface EmailLog {
 }
 export interface EmailLogsResponse {
   summary: { sent: number; failed: number; delivered: number; bounced: number };
+  canRetry?: boolean;
+  emailEnabled?: boolean;
   items: EmailLog[];
   pagination: Pagination;
 }

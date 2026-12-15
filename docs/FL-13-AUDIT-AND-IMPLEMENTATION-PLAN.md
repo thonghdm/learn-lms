@@ -2,7 +2,7 @@
 
 **Branch:** `fix/fl-13-notifications-realtime-email`  
 **Verified Baseline:** `f63240b936c7307b65481901ffb11b2011d1ad2b` (FL-12)  
-**Status:** `NEEDS BUSINESS APPROVAL` (code fixes implemented & verified; 4 policy decisions D13-01..D13-04 documented for approval)
+**Status:** `COMPLETED (SINGLE-INSTANCE SSE READY / MULTI-INSTANCE SSE NOT READY)` — D13-01..D13-04 implemented & verified; PostgreSQL `LISTEN/NOTIFY` deferred because `pg` package installation failed (`registry.npmjs.org` `ECONNRESET`)
 
 ---
 
@@ -15,12 +15,12 @@
 | **F13-03** | 🔴 Critical | NOT-11 | **CONFIRMED → FIXED** | `GET /learner/notifications/stream` (`JwtAuthGuard`) only validated `AuthSession` on connect; revoked sessions and deactivated accounts kept receiving private SSE events indefinitely. Added periodic `AuthSession` + `User.active` revalidation (every `25_000 ms`) and immediate `AuthService.logout` invalidation emitting `auth-error` + completing stream. |
 | **F13-04** | 🟠 High | NOT-11, NOT-12 | **CONFIRMED → FIXED** | Next.js BFF (`frontend/app/api/bff/[...path]/route.ts`) did not forward `request.signal` abort to upstream `fetch` and did not enforce `X-Accel-Buffering: no` / `no-transform` on `text/event-stream` responses. Added abort propagation, SSE buffering headers, and `499` handling on client abort. |
 | **F13-05** | 🟠 High | NOT-14, NOT-15 | **CONFIRMED → FIXED** | `NotificationsService.dispatch` recovered stale `sending` rows (`lockedAt < now - 5m`) back to `pending` even at `attempts >= 5` (exceeding max 5 attempts), and updated `sent`/`cancelled`/retry rows by `id` alone without checking `lockedAt: claimTime`. Added conditional `updateMany` with `lockedAt: claimTime`, capped stale recovery at `attempts >= 5 -> failed`, and classified 5xx SMTP rejections as terminal `failed` immediately. |
-| **F13-06** | 🟡 Medium | NOT-12 | **CONFIRMED → LIMITATION DOCUMENTED** | `NotificationRealtimeService` uses an in-process RxJS `Subject`; cross-instance SSE delivery (worker on Instance A, SSE on Instance B) is **not supported** in multi-instance deployments without a shared DB/broker mechanism. Documented limitation and PostgreSQL `LISTEN/NOTIFY` proposal below. |
+| **F13-06** | 🟡 Medium | NOT-12 | **CONFIRMED → SINGLE-INSTANCE READY / MULTI-INSTANCE NOT READY** | `NotificationRealtimeService` uses an in-process RxJS `Subject` (`emitLocalFallback`). `pg` driver installation failed due to `registry.npmjs.org` `ECONNRESET` and Prisma Client does not support persistent `LISTEN`; cross-instance SSE propagation remains unsupported. |
 | **F13-07** | 🟡 Medium | NOT-09, NOT-10 | **CONFIRMED → FIXED** | `LearnerDashboardService.getDashboard` counted expired announcements in `unreadNotifications` while `getNotifications` excluded them; `markAllNotificationsRead` had no `createdAt <= cutoff` bound; `OrganizationsController.read` overwrote `readAt` on repeated calls. Fixed all three. |
 | **F13-08** | 🟡 Medium | NOT-11, NOT-12 | **CONFIRMED → FIXED** | `NotificationRealtimeProvider.tsx` ignored `auth-error` SSE events and did not reconcile `refreshUnreadCount` after reconnecting from a network drop; also depended on `hasAccessToken` boolean rather than `accessToken` string (so token rotation did not reconnect). Fixed while preserving B7 (same-token session refresh keeps connection). |
 | **F13-09** | 🟡 Medium | NOT-10, NOT-17, NOT-18 | **CONFIRMED → FIXED** | Desktop `NotificationsCenterView.tsx` lacked previous-page fallback when marking the last unread item on page > 1 and lacked `window.confirm(n.markAllScope)` when marking all with an active search query; both Desktop and Mobile lacked `userId` state reset on account switch. Fixed both. |
 | **F13-10** | 🟢 Low | NOT-01, NOT-16 | **CONFIRMED → FIXED** | `AdminLogsController` (`GET /admin/email-logs` and `export.csv`) lacked `Cache-Control: private, no-store`. Added `@Header('Cache-Control', 'private, no-store')`. |
-| **F13-11** | — | NOT-02, NOT-03, NOT-13, NOT-16 | **NEEDS BUSINESS DECISION** | Policy ambiguities **D13-01..D13-04** (see Section 4). |
+| **F13-11** | — | NOT-02, NOT-03, NOT-13, NOT-16 | **APPROVED & IMPLEMENTED** | Business decisions **D13-01..D13-04** implemented and verified (Section 4). |
 
 *(Additional checks verified as-is: `sanitizeAnnouncementHtml` & `sanitizeRichHtml` strip `<script>`, event handlers, `javascript:` URLs; `Notification.dedupeKey` `@unique` + `skipDuplicates: true` prevents duplicate records; `EnrollmentTargetsService.users` expands OrgUnit descendants and deduplicates unioned users; `NotificationRealtimeProvider` B1/B7/B10 patterns.)*
 
@@ -171,9 +171,30 @@
 
 ---
 
-## 4. Business Decisions Requiring Approval
+## 4. Approved Business Decisions (D13-01..D13-04) & Deployment Notes
 
-1. **D13-01 — Announcement OrgUnit / SystemAdmin Targeting Scope (`NOT-02`, `NOT-03`):** Currently, any actor with `announcement:create` or `announcement:update` can target `ALL` academic users or any `OrgUnit`/`Role`/`User`. Should `ALL` and `Role`-based targeting be restricted to `Role.isSystemAdmin`, with OrgUnit managers restricted to their managed OrgUnit subtree (consistent with FL-03, FL-07, FL-08, FL-09, FL-10, FL-12)?
-2. **D13-02 — Scheduled Recipient Resolution & Creator Permission Drift (`NOT-03`, `NOT-06`):** Currently, `CUSTOM` recipients are resolved at *publication time* (not scheduling time), and creator permissions are not re-checked when `syncScheduled()` runs. Confirm whether publication-time resolution should remain and whether `syncScheduled()` should skip/fail if the creator was deactivated or lost scope.
-3. **D13-03 — Email Log Retry Permission & Scope (`NOT-16`):** Currently, `POST /admin/email-logs/:id/retry` only requires `email_log:view` (because `RBAC_MODULES.email_log` only defines `['view']`) and grants global `default-academic` visibility. Confirm whether `retry` should require `Role.isSystemAdmin` or a dedicated `update`/`retry` RBAC action.
-4. **D13-04 — `EMAIL_ENABLED=false` Queue Handling & `uncertain` Delivery Status (`NOT-13`, `NOT-14`, `NOT-15`):** Currently, disabling `EMAIL_ENABLED` stops `dispatch()` from processing existing `pending` rows (they remain `pending`), and uncertain outcomes after SMTP timeout/crash are recorded as `failed`/`pending` with an explanatory `lastError`. Confirm whether a dedicated `uncertain` status or migration is desired in a future phase.
+1. **D13-01 — Scoped Announcement Administration (`NOT-02`, `NOT-03`):**
+   - Deny-by-default authorization within `default-academic`. Only `Role.isSystemAdmin` may target `ALL` or use `targetRoleIds` (including mixed `CUSTOM` audiences).
+   - Scoped actors require active academic membership, `canAccessConsole`, applicable `announcement` RBAC permission (`view`/`create`/`update`/`delete`), and non-empty `managedOrgUnitIds(db, actorId)`.
+   - Authoring (`announcement:create` for `DRAFT`) is separated from publication/scheduling (`announcement:update` required for `publishNow`, `scheduledAt`, `update`, `publish`, `unpublish`).
+   - Unauthorized targets are rejected (`403`/`400`), never silently trimmed; `list`, `targetOptions`, `update`, `publish`, `unpublish`, `duplicate`, and `remove` inspect both target config and historical `Notification` recipients to prevent post-transfer leaks.
+   - `GET /admin/announcements/target-options` returns `capabilities: { canTargetAll, canTargetRoles }` so `AnnouncementModal` and `AnnouncementTargetsPicker` hide unauthorized controls.
+2. **D13-02 — Publication-Time Recipient Resolution & Scheduled Authority (`NOT-03`, `NOT-06`):**
+   - `CUSTOM` recipients are resolved at publication time from active `default-academic` users and active OrgUnits.
+   - `create`/`update` record `ANNOUNCEMENT.SCHEDULE` in `AuditLog` when `status === 'SCHEDULED'`.
+   - `syncScheduled()` (`take: 100`, isolated per-item `rbac.mutate` transaction) revalidates the persisted authorizing actor (latest `ANNOUNCEMENT.SCHEDULE` audit or `createdById`) without requiring an active `AuthSession` (logout does not invalidate a scheduled announcement) and without using an unrelated `list()` caller's identity.
+   - Permanently invalid, expired, empty-audience, or authority-revoked schedules transition to `UNPUBLISHED` (`scheduledAt: null`) and record `ANNOUNCEMENT.SCHEDULE_REJECTED` in `AuditLog`, preventing starvation of other due items. Transient DB/infra errors roll back and leave `SCHEDULED` intact for recovery.
+   - Republishing after `UNPUBLISHED` deduplicates against existing `Notification` rows so historical emails/notifications are not resent or recreated.
+3. **D13-03 — Email Log Scope & System-Admin-Only Retry (`NOT-16`):**
+   - `GET /admin/email-logs` and `export.csv` enforce `Role.isSystemAdmin` for global academic visibility, or `email_log:view` + non-empty `managedOrgUnitIds` scoped to active academic learners in the managed subtree (excluding `userId: null`). Scope is applied before filtering, aggregation, pagination, and export.
+   - `POST /admin/email-logs/:id/retry` requires `Role.isSystemAdmin` (in addition to `email_log:view`), `EMAIL_ENABLED=true`, `FOR UPDATE` row lock, `emailStatus === 'failed'` (blocking `sent`/`sending`/`pending`/`disabled`/`cancelled`), and live `isEligibleForDelivery()` revalidation (blocking unpublished/expired announcements or inactive recipients).
+   - Uncertain delivery records (`lastError` containing `DELIVERY_UNCERTAIN`) require `{ acknowledgeDuplicateRisk: true }` (`409 DUPLICATE_EMAIL_RISK_ACK_REQUIRED` otherwise) and are confirmed via `ConfirmActionDialog` in the UI. Every retry writes `EMAIL_LOG.RETRY` to `AuditLog` with previous status, attempt count, and `lastError`.
+   - `GET /admin/email-logs` returns `canRetry` and `emailEnabled` so the frontend hides unauthorized retry actions.
+4. **D13-04 — Email Disable Policy & Uncertain Delivery (`NOT-13`, `NOT-14`, `NOT-15`):**
+   - When `EMAIL_ENABLED=false`, in-app notifications remain operational, new emails are created as `disabled`, existing `pending` records stay queued without being claimed, and manual retry returns `409`. Re-enabling processes only eligible `pending` records and cancels obsolete/unpublished/expired ones without touching `disabled`/`cancelled`/`failed`.
+   - Uncertain outcomes (expired `sending` lease regardless of `attempts`, post-DATA SMTP timeout/connection drop, or DB completion update failure after SMTP acceptance) transition to `emailStatus: 'failed'` with `DELIVERY_UNCERTAIN` in `lastError` and never auto-retry. Post-SMTP DB update failures run in a separate `try/catch` from SMTP sending so they never enter the transient retry branch.
+   - **Deployment & Protocol Guarantees:** `EMAIL_ENABLED` and SMTP config must be consistent across all backend/worker instances. PostgreSQL and SMTP do not provide atomic exactly-once delivery; `emailStatus = 'sent'` means SMTP accepted the message, not that the recipient received or opened it.
+5. **SSE Authorization & Multi-Instance Status (`NOT-11`, `NOT-12`):**
+   - `NotificationRealtimeService` revalidates `AuthSession` (`revokedAt: null`, `expiresAt > now`) and `activeAcademicUser` (`User.active` + active `default-academic` `Membership`) immediately on subscribe and every `25_000 ms` (failing closed on DB errors), with immediate same-instance invalidation on logout, password change, deactivation, and leave-date suspension.
+   - SSE `notification` events carry only `{ kind, createdAt }` (no private content); `NotificationRealtimeProvider` reconciles unread counts via `refreshUnreadCount()` with sequence/abort guards and `60_000 ms` visibility-aware polling fallback.
+   - **Readiness:** Single-instance SSE is **READY**. Multi-instance SSE is **NOT READY** (`pg` package could not be installed due to `registry.npmjs.org` `ECONNRESET`; no durable event replay).

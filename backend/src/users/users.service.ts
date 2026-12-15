@@ -3,11 +3,13 @@ import {
   ConflictException,
   ForbiddenException,
   Injectable,
+  Optional,
 } from '@nestjs/common';
 import { AuditSource, AuditStatus } from '@prisma/client';
 import * as bcrypt from 'bcrypt';
 import { PrismaService } from '../prisma/prisma.service';
 import { AuditService } from '../audit/audit.service';
+import { NotificationRealtimeService } from '../learner/notification-realtime.service';
 import { erasePersonalityAccount } from '../personality/personality-erasure';
 import { ChangePasswordDto } from './dto/change-password.dto';
 import { UpdateProfileDto } from './dto/update-profile.dto';
@@ -33,6 +35,7 @@ export class UsersService {
   constructor(
     private prisma: PrismaService,
     private auditService: AuditService,
+    @Optional() private readonly realtime?: NotificationRealtimeService,
   ) {}
 
   getProfile(id: string) {
@@ -126,6 +129,7 @@ export class UsersService {
       recordAudit(AuditStatus.FAILED, 'Conflict');
       throw new ConflictException();
     }
+    this.realtime?.invalidateUser(id);
     recordAudit(AuditStatus.SUCCESS);
     return { success: true };
   }
@@ -160,7 +164,7 @@ export class UsersService {
   async update(id: string, updateUserDto: UpdateUserDto) {
     const shouldRevokeSessions =
       updateUserDto.password !== undefined || updateUserDto.active === false;
-    return this.prisma.$transaction(async (tx) => {
+    const updated = await this.prisma.$transaction(async (tx) => {
       const updated = await tx.user.update({
         where: { id },
         data: updateUserDto,
@@ -181,6 +185,10 @@ export class UsersService {
       }
       return updated;
     });
+    if (shouldRevokeSessions) {
+      this.realtime?.invalidateUser(id);
+    }
+    return updated;
   }
 
   async remove(id: string) {

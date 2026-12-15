@@ -1,4 +1,10 @@
-import { IsDateString, IsIn, IsOptional, IsString } from 'class-validator';
+import {
+  IsBoolean,
+  IsDateString,
+  IsIn,
+  IsOptional,
+  IsString,
+} from 'class-validator';
 import { PageQueryDto } from '../programs/program.dto';
 export class EmailLogsQueryDto extends PageQueryDto {
   @IsOptional() @IsDateString() startDate?: string;
@@ -20,4 +26,10 @@ export class EmailLogsQueryDto extends PageQueryDto {
   @IsIn(['', 'ALL', 'delivered', 'bounced', 'complained'])
   deliveryStatus?: string;
   @IsOptional() @IsString() recipient?: string;
+}
+
+export class RetryEmailLogDto {
+  @IsOptional()
+  @IsBoolean()
+  acknowledgeDuplicateRisk?: boolean;
 }

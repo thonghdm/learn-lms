@@ -221,6 +221,8 @@ export function NotificationRealtimeProvider({
   const setUnreadCount = useCallback(
     (count: number) => {
       if (status !== "authenticated" || !userId) return;
+      unreadSeqRef.current += 1;
+      unreadAbortRef.current?.abort();
       setUnreadState((prev) => ({
         userId,
         count,
@@ -327,21 +329,24 @@ export function NotificationRealtimeProvider({
       }
       try {
         const payload = JSON.parse(rawData) as {
+          kind?: string;
+          createdAt?: string;
           subject?: string;
           preview?: string;
         };
-        if (!payload.subject) return;
+        if (!payload.kind && !payload.subject) return;
         setUnreadState((prev) => ({
           userId: targetUserId,
-          count: (prev.userId === targetUserId ? prev.count : 0) + 1,
+          count: prev.userId === targetUserId ? prev.count : 0,
           lastEventAt: Date.now(),
         }));
+        void refreshUnreadCount();
 
         if (prefsRef.current.soundEnabled) {
           playNotificationChime();
         }
         if (prefsRef.current.toastEnabled) {
-          toast.info(payload.subject, {
+          toast.info(payload.subject || toastLabelsRef.current.title, {
             description: payload.preview || toastLabelsRef.current.title,
             action: {
               label: toastLabelsRef.current.viewNow,
@@ -418,6 +423,15 @@ export function NotificationRealtimeProvider({
               void handleUnauthorizedResponse();
               return;
             }
+            if (eventType === "sync") {
+              void refreshUnreadCount();
+              setUnreadState((prev) => ({
+                userId: targetUserId,
+                count: prev.userId === targetUserId ? prev.count : 0,
+                lastEventAt: Date.now(),
+              }));
+              continue;
+            }
             if (eventType === "notification" && dataLines.length > 0) {
               handleIncomingEvent(dataLines.join("\n"));
             }
@@ -442,11 +456,25 @@ export function NotificationRealtimeProvider({
 
     void connect();
 
+    const reconcileIfVisible = () => {
+      if (
+        !cancelled &&
+        document.visibilityState === "visible" &&
+        activeUserIdRef.current === targetUserId
+      ) {
+        void refreshUnreadCount();
+      }
+    };
+    const reconcileTimer = window.setInterval(reconcileIfVisible, 60_000);
+    document.addEventListener("visibilitychange", reconcileIfVisible);
+
     return () => {
       cancelled = true;
       controller.abort();
       void activeReader?.cancel().catch(() => undefined);
       if (reconnectTimer !== null) window.clearTimeout(reconnectTimer);
+      window.clearInterval(reconcileTimer);
+      document.removeEventListener("visibilitychange", reconcileIfVisible);
     };
   }, [
     status,

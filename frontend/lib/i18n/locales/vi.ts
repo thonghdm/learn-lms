@@ -744,6 +744,11 @@ export const vi: Messages = {
     retryConflict:
       "Email này không thể thử lại ở trạng thái hiện tại. Hãy làm mới.",
     retrySuccess: "Đã xếp hàng gửi lại email.",
+    uncertainDelivery: "Chưa rõ kết quả gửi",
+    uncertainRetryTitle: "Xác nhận gửi lại email chưa rõ kết quả",
+    uncertainRetryDescription:
+      "Email này có thể đã được gửi hoặc chưa gửi do sự cố kết nối hoặc quá thời gian xử lý. Gửi lại có thể khiến người nhận nhận được email trùng lặp. Bạn có chắc chắn muốn tiếp tục?",
+    uncertainRetryConfirm: "Tôi hiểu rủi ro trùng lặp, gửi lại",
     refresh: "Làm mới",
     exportCsv: "Xuất CSV",
     apply: "Áp dụng bộ lọc",

@@ -1,4 +1,5 @@
 import { Global, Injectable, Module } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
 import {
   Observable,
   Subject,
@@ -7,15 +8,15 @@ import {
   interval,
   map,
   merge,
+  startWith,
   switchMap,
 } from 'rxjs';
 import { PrismaService } from '../prisma/prisma.service';
+import { activeAcademicUser } from '../team-center/team-scope.service';
 
 export interface RealtimeNotificationPayload {
   userId: string;
   kind: string;
-  subject: string;
-  preview?: string;
   createdAt: string;
 }
 
@@ -36,19 +37,22 @@ export class NotificationRealtimeService {
 
   constructor(private readonly db: PrismaService) {}
 
-  emitToUsers(
-    userIds: string[],
-    payload: { kind: string; subject: string; preview?: string },
-  ) {
+  async notifyInTransaction(
+    _db: Prisma.TransactionClient,
+    _userIds: string[],
+    _kind: string,
+  ): Promise<void> {
+    return;
+  }
+
+  emitLocalFallback(userIds: string[], kind: string) {
     if (!userIds.length) return;
     const createdAt = new Date().toISOString();
     const uniqueIds = new Set(userIds);
     for (const userId of uniqueIds) {
       this.stream$.next({
         userId,
-        kind: payload.kind,
-        subject: payload.subject,
-        preview: payload.preview,
+        kind,
         createdAt,
       });
     }
@@ -69,11 +73,11 @@ export class NotificationRealtimeService {
     sessionId?: string,
   ): Promise<boolean> {
     if (!sessionId) {
-      const user = await this.db.user.findUnique({
-        where: { id: userId },
-        select: { active: true },
+      const user = await this.db.user.findFirst({
+        where: { id: userId, ...activeAcademicUser },
+        select: { id: true },
       });
-      return Boolean(user?.active);
+      return Boolean(user);
     }
     const session = await this.db.authSession.findFirst({
       where: {
@@ -81,7 +85,7 @@ export class NotificationRealtimeService {
         userId,
         revokedAt: null,
         expiresAt: { gt: new Date() },
-        user: { active: true },
+        user: activeAcademicUser,
       },
       select: { id: true },
     });
@@ -100,14 +104,13 @@ export class NotificationRealtimeService {
           type: 'notification',
           data: JSON.stringify({
             kind: event.kind,
-            subject: event.subject,
-            preview: event.preview ?? '',
             createdAt: event.createdAt,
           }),
         })),
       );
 
       const heartbeat$ = interval(revalidateIntervalMs).pipe(
+        startWith(-1),
         switchMap(() =>
           from(this.isSessionValid(userId, sessionId).catch(() => false)),
         ),

@@ -1,4 +1,5 @@
 import { AdminLogsService } from './logs/admin-logs.service';
+import { NotificationsModule } from '../organizations/notifications.module';
 import { AdminLogsController } from './logs/admin-logs.controller';
 import { AdminOverviewModule } from './overview/admin-overview.module';
 import { AdminOverviewService } from './overview/admin-overview.service';
@@ -70,6 +71,7 @@ import { MediaCleanupWorker } from './media/media-cleanup.worker';
     AssessmentsModule,
     AiModule,
     LearnerModule,
+    NotificationsModule,
   ],
   controllers: [
     OfflineSessionsAdminController,
