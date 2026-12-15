@@ -43,6 +43,7 @@ export interface HomeworkAttachment {
 }
 
 export interface CourseHomeworkAssignment {
+  locked?: boolean;
   id: string;
   lessonId: string | null;
   sessionId?: string | null;
@@ -123,6 +124,9 @@ export interface AdminHomeworkSubmissionRow {
     id: string;
     currentAttemptNumber: number;
     revision: number;
+    canReview: boolean;
+    maxAttempts: number | null;
+    additionalAttemptsGranted: number;
     currentAttempt: HomeworkAttempt | null;
   } | null;
 }

@@ -1909,6 +1909,10 @@ export interface CourseBuilderMessages {
       returnButton: string;
       failButton: string;
       savedToast: string;
+      grantCount: string;
+      grantReason: string;
+      grantButton: string;
+      grantSuccess: string;
       previousDecision: string;
     };
     multi: {

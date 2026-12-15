@@ -97,7 +97,8 @@ export function HomeworkSubmissionsPanel({
       page: String(list.page),
       pageSize: String(list.pageSize),
     });
-    if (assignmentFilter !== "ALL") params.set("assignmentId", assignmentFilter);
+    if (assignmentFilter !== "ALL")
+      params.set("assignmentId", assignmentFilter);
     if (statusFilter !== "ALL") params.set("status", statusFilter);
     if (debouncedSearch.trim()) params.set("search", debouncedSearch.trim());
     if (orgUnitFilter !== "ALL") params.set("orgUnitId", orgUnitFilter);
@@ -159,7 +160,8 @@ export function HomeworkSubmissionsPanel({
 
   const buildFilterQuery = () => {
     const params = new URLSearchParams();
-    if (assignmentFilter !== "ALL") params.set("assignmentId", assignmentFilter);
+    if (assignmentFilter !== "ALL")
+      params.set("assignmentId", assignmentFilter);
     if (statusFilter !== "ALL") params.set("status", statusFilter);
     if (debouncedSearch.trim()) params.set("search", debouncedSearch.trim());
     if (orgUnitFilter !== "ALL") params.set("orgUnitId", orgUnitFilter);
@@ -256,8 +258,7 @@ export function HomeworkSubmissionsPanel({
 
         <div className="flex flex-wrap items-center gap-2">
           {STATUS_PILLS.map((key) => {
-            const count =
-              key === "ALL" ? totalCount : (counts?.[key] ?? 0);
+            const count = key === "ALL" ? totalCount : (counts?.[key] ?? 0);
             const active = statusFilter === key;
             return (
               <button
@@ -310,9 +311,7 @@ export function HomeworkSubmissionsPanel({
                   <SelectValue placeholder={hw.multi.allAssignments} />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="ALL">
-                    {hw.multi.allAssignments}
-                  </SelectItem>
+                  <SelectItem value="ALL">{hw.multi.allAssignments}</SelectItem>
                   {courseAssignments.map((item) => (
                     <SelectItem key={item.id} value={item.id}>
                       {item.assignmentKey === "legacy-default"
@@ -444,7 +443,10 @@ export function HomeworkSubmissionsPanel({
                                 {hw.statuses[row.status]}
                               </Badge>
                               {attempt && attempt.attemptNumber > 1 ? (
-                                <Badge variant="outline" className="text-[11px]">
+                                <Badge
+                                  variant="outline"
+                                  className="text-[11px]"
+                                >
                                   {t.courseHomework.attempt(
                                     attempt.attemptNumber,
                                   )}
@@ -505,7 +507,7 @@ export function HomeworkSubmissionsPanel({
 
       {reviewIndex !== null && reviewableRows[reviewIndex] ? (
         <HomeworkReviewDrawer
-          key={reviewableRows[reviewIndex].submission?.id}
+          key={reviewableRows[reviewIndex].submission?.currentAttempt?.id}
           courseId={course.id}
           rows={reviewableRows}
           activeIndex={reviewIndex}

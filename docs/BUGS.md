@@ -267,3 +267,13 @@ Xem [bằng chứng và giới hạn](FL-06-AUDIT-AND-IMPLEMENTATION-PLAN.md) v�
 - P06-01/02 · Cao · Đã sửa. Tải asset theo ID hoặc đọc đề ở chương khóa từng bỏ qua điều kiện mở bài. Kiểm tra quyền trước khi phục vụ tệp, ký URL và trả nội dung.
 - P06-03/04 · Cao · Đã sửa. Ghi đồng thời có thể giảm thời gian, đảo completed hoặc xét chứng chỉ trên dữ liệu chưa đồng bộ. Khóa theo enrollment và kiểm tra kết quả cuối trong PostgreSQL.
 - P06-05/06/07 · Trung bình · Đã sửa. Trình phát từng có thể chuyển tới chứng chỉ chưa được duyệt, chờ mãi khi YouTube lỗi hoặc mất thời gian chưa lưu. Ngữ cảnh AI từng gồm khóa đã hủy.
+
+## Hồi quy FL-07
+
+[Bằng chứng](FL-07-AUDIT-AND-IMPLEMENTATION-PLAN.md) · [QA](flows/FL-07-homework.md#checklist-qa)
+
+- P07-01 · Cao. Người chấm không quản đơn vị từng thấy toàn bộ bài nộp. Chỉ System Admin toàn cục, người khác phải quản đơn vị của học viên hoặc đơn vị cha.
+- P07-02/03 · Cao. Chấm từ màn hình cũ hoặc nộp lúc điều kiện thay đổi từng có thể ghi sai lượt hoặc vượt điều kiện. Đối chiếu revision, phiên, chương, lịch và dữ liệu sau khóa.
+- P07-04/05 · Trung bình. Trung tâm từng báo có thể nộp khi hết lượt. Bản xem và phản hồi có thể gắn với lượt cũ. Dùng chính sách chung, khóa theo danh tính và lượt.
+- P07-06 · Cao. Khi giao dịch trả lỗi sau commit hoặc khóa lưu trữ bị dùng chung, xóa bù có thể làm mất tệp. Kiểm tra tham chiếu trước xóa.
+- B-023/B-024 giữ nguyên quy tắc công tắc legacy và điều kiện chứng chỉ.

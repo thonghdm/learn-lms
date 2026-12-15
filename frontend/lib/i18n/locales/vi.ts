@@ -1161,6 +1161,10 @@ export const vi: Messages = {
         returnButton: "Trả lại nộp lại",
         failButton: "Không đạt",
         savedToast: "Đã lưu kết quả duyệt bài.",
+        grantCount: "Số lượt cấp thêm (1–500)",
+        grantReason: "Lý do cấp thêm lượt",
+        grantButton: "Cấp thêm lượt",
+        grantSuccess: "Đã cấp thêm lượt nộp bài",
         previousDecision: "Nhận xét đã duyệt",
       },
       multi: {

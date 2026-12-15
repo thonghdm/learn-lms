@@ -74,3 +74,7 @@ Bài học đợi danh sách khóa trước khi chọn hành động cho trạng
 Chuyển `/admin/courses*` và `/admin/lessons` sang Brand v2 (`data-brand="v2"`), bỏ `admin-console-theme`, chuẩn hóa bảng, builder, bài tập, đánh giá/khảo sát và giữ `Sparkles` riêng cho AI Wizard.
 
 - [ ] Kiểm tra Light/Dark, bảng khóa học, builder chương, bài tập và AI Wizard trên trình duyệt (chưa kiểm chứng).
+
+## Hồi quy [FL-07](FL-07-homework.md)
+
+Khi sửa đề đồng thời với lần nộp đầu, kiểm tra số bài nộp sau khi khóa assignment. Không thay tiêu đề, đề hoặc tệp sau lần nộp đầu.

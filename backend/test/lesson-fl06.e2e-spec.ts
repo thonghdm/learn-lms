@@ -325,7 +325,7 @@ describe('FL-06 lesson (e2e)', () => {
   });
 
   it('protects locked chapter content, homework and local media', async () => {
-    const { api, auth, courseId, lessonId, save } = await fixture('gate');
+    const { api, auth, courseId, lessonId, save, userId } = await fixture('gate');
     const asset = await db.mediaAsset.create({
       data: {
         storageKey: 'test-key',
@@ -408,6 +408,22 @@ describe('FL-06 lesson (e2e)', () => {
         expect(r.text).not.toContain('locked-prompt');
         expect(r.text).not.toContain('private-file');
       });
+    const gate = await db.homeworkAssignment.findFirstOrThrow({ where: { lessonId } });
+    const checkCenter = async (canSubmit: boolean) => {
+      const result = await api.get('/learner/homework').set(auth).expect(200);
+      expect(result.body.items).toContainEqual(expect.objectContaining({
+        assignmentId: assignment.id, canSubmit,
+      }));
+    };
+    await checkCenter(false);
+    const work = await db.homeworkSubmission.create({
+      data: { assignmentId: gate.id, userId, currentStatus: 'SUBMITTED', currentAttemptNumber: 1 },
+    });
+    await checkCenter(true);
+    await api.get('/lessons/' + second.id).set(auth).expect(200);
+    await db.homeworkSubmission.update({ where: { id: work.id }, data: { currentStatus: 'RETURNED' } });
+    await checkCenter(false);
+    await api.get('/lessons/' + second.id).set(auth).expect(403);
     await db.course.update({
       where: { id: courseId },
       data: { imageUrl: '/media/assets/' + asset.id },

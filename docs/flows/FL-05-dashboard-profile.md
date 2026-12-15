@@ -145,3 +145,7 @@ Xem chi tiết tại [Báo cáo kiểm toán FL-05](../FL-05-AUDIT-AND-IMPLEMENT
 ## Đối chiếu FL-06 ngày 15/12/2026
 
 Khóa không bài từng được tính hoàn thành từ 100% lịch sử. Kiểm tra giữ tỷ lệ hiển thị, trạng thái IN_PROGRESS và KPI hoàn thành không tăng. Xem [QA bài học](FL-06-lesson.md).
+
+## Hồi quy [FL-07](FL-07-homework.md)
+
+Bài bị trả chỉ xuất hiện trong việc cần làm khi còn lượt, đúng lịch, chương đã mở và không chờ xóa. Kiểm tra trước và sau khi cấp thêm lượt.

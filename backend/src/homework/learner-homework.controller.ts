@@ -22,7 +22,7 @@ import type { StorageFile } from '../media-storage/media-storage.service';
 import { SubmitHomeworkDto } from './homework.dto';
 import { HomeworkService } from './homework.service';
 
-type LearnerRequest = { user: { id: string } };
+type LearnerRequest = { user: { id: string; sessionId: string } };
 
 @Controller('courses')
 @UseGuards(JwtAuthGuard)
@@ -50,7 +50,7 @@ export class LearnerHomeworkController {
     @Body() dto: SubmitHomeworkDto,
     @Req() req: LearnerRequest,
   ) {
-    return this.homework.submit(courseId, assignmentId, req.user.id, file, dto);
+    return this.homework.submit(courseId, assignmentId, req.user.id, file, dto, req.user.sessionId);
   }
 
   @Get(':id/homework/attempts/:attemptId/file')

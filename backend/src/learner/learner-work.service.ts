@@ -1,3 +1,4 @@
+import { pendingSubmissionIds, submissionPolicy } from '../homework/submission-policy';
 ﻿import {
   ConflictException,
   ForbiddenException,
@@ -11,6 +12,7 @@ import { lockTransactionKey } from '../prisma/transaction-lock';
 import { paginateArray } from '../common/pagination';
 import { CourseCompletionService } from '../progress/course-completion.service';
 import {
+  getCourseLocks,
   assertCoursePrerequisitesMet,
   assertPostCoursePrerequisitesMet,
 } from '../progress/course-gate.util';
@@ -358,7 +360,17 @@ export class LearnerWorkService {
       where: {
         userId,
         status: 'ACTIVE',
-        course: { organizationId: ACADEMIC_ORGANIZATION_ID, status: 'PUBLISHED' },
+        user: {
+          active: true,
+          memberships: {
+            some: { organizationId: ACADEMIC_ORGANIZATION_ID, active: true },
+          },
+        },
+        course: {
+          organizationId: ACADEMIC_ORGANIZATION_ID,
+          status: 'PUBLISHED',
+          homeworkEnabled: true,
+        },
       },
       select: { courseId: true },
     });
@@ -380,15 +392,20 @@ export class LearnerWorkService {
               dueAt: true,
               requiredForCompletion: true,
               maxAttempts: true,
+              allowResubmitBeforeReview: true,
               course: { select: { title: true } },
               lesson: { select: { id: true, title: true, order: true } },
               session: { select: { title: true } },
               submissions: {
                 where: { userId },
                 select: {
+                  id: true,
                   currentStatus: true,
+                  currentAttemptNumber: true,
+                  additionalAttemptsGranted: true,
                   attempts: {
                     orderBy: { attemptNumber: 'desc' },
+                    take: 1,
                     select: {
                       attemptNumber: true,
                       resubmitDueAt: true,
@@ -401,22 +418,21 @@ export class LearnerWorkService {
           })
         : [];
 
+    const pending = await pendingSubmissionIds(this.db, assignments);
+    const locked = await getCourseLocks(this.db, userId, courseIds);
     const now = new Date();
     const mapped = assignments
       .map((row) => {
         const sub = row.submissions[0];
         const latest = sub?.attempts[0];
-        const attemptCount = sub?.attempts.length ?? 0;
-        const isScheduled = Boolean(row.availableFrom && row.availableFrom > now);
-        const effectiveDue =
-          sub?.currentStatus === 'RETURNED'
-            ? (latest?.resubmitDueAt ?? row.dueAt)
-            : row.dueAt;
+        const attemptCount = sub?.currentAttemptNumber ?? 0;
+        const { scheduled: isScheduled, effectiveDue, maxAttempts, reason } =
+          submissionPolicy(row, sub, now);
         const overdue = Boolean(
           effectiveDue &&
-            effectiveDue < now &&
-            sub?.currentStatus !== 'APPROVED' &&
-            sub?.currentStatus !== 'SUBMITTED',
+          effectiveDue < now &&
+          sub?.currentStatus !== 'APPROVED' &&
+          sub?.currentStatus !== 'SUBMITTED',
         );
 
         let status:
@@ -435,15 +451,8 @@ export class LearnerWorkService {
         else if (overdue) status = 'OVERDUE';
         else status = 'NOT_STARTED';
 
-        const attemptsExhausted = Boolean(
-          row.maxAttempts && attemptCount >= row.maxAttempts && status !== 'RETURNED',
-        );
-        const canSubmit =
-          !isScheduled &&
-          !overdue &&
-          !attemptsExhausted &&
-          status !== 'APPROVED' &&
-          status !== 'FAILED';
+        const canSubmit = !reason && !pending.has(sub?.id) &&
+          !locked(row.courseId, row.lesson?.order ?? -Infinity);
 
         return {
           assignmentId: row.id,
@@ -459,7 +468,7 @@ export class LearnerWorkService {
           canSubmit,
           requiredForCompletion: row.requiredForCompletion,
           attemptCount,
-          maxAttempts: row.maxAttempts,
+          maxAttempts,
           availableFrom: row.availableFrom?.toISOString() ?? null,
           dueAt: row.dueAt?.toISOString() ?? null,
           resubmitDueAt: latest?.resubmitDueAt?.toISOString() ?? null,
@@ -479,9 +488,12 @@ export class LearnerWorkService {
                   : s === 'SCHEDULED'
                     ? 4
                     : 5;
-        if (rank(a.status) !== rank(b.status)) return rank(a.status) - rank(b.status);
-        const aDue = a.status === 'RETURNED' ? (a.resubmitDueAt ?? a.dueAt) : a.dueAt;
-        const bDue = b.status === 'RETURNED' ? (b.resubmitDueAt ?? b.dueAt) : b.dueAt;
+        if (rank(a.status) !== rank(b.status))
+          return rank(a.status) - rank(b.status);
+        const aDue =
+          a.status === 'RETURNED' ? a.resubmitDueAt : a.dueAt;
+        const bDue =
+          b.status === 'RETURNED' ? b.resubmitDueAt : b.dueAt;
         if (!aDue && !bDue) return a.title.localeCompare(b.title);
         if (!aDue) return 1;
         if (!bDue) return -1;
@@ -509,16 +521,19 @@ export class LearnerWorkService {
       SCHEDULED: searched.filter((i) => i.status === 'SCHEDULED').length,
       OVERDUE: searched.filter((i) => i.status === 'OVERDUE').length,
       actionNeeded: searched.filter(
-        (i) => i.status === 'RETURNED' || i.status === 'NOT_STARTED',
+        (i) => i.canSubmit && (i.status === 'RETURNED' || i.status === 'NOT_STARTED'),
       ).length,
     };
 
-    const statusFilter = query.status && query.status !== 'ALL' ? query.status : null;
+    const statusFilter =
+      query.status && query.status !== 'ALL' ? query.status : null;
     const filtered = statusFilter
       ? searched.filter((i) => i.status === statusFilter)
       : searched;
 
-    const { items, pagination } = paginateArray(filtered, query, { defaultPageSize: 12 });
+    const { items, pagination } = paginateArray(filtered, query, {
+      defaultPageSize: 12,
+    });
     return { items, pagination, counts };
   }
 

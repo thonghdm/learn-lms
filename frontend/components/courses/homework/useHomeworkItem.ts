@@ -1,6 +1,6 @@
 import { useKeyedBusy } from "@/hooks/useAsyncLifecycle";
 import { useBlobUrl } from "@/hooks/useBlobUrl";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   AlertCircle,
   CheckCircle2,
@@ -61,6 +61,11 @@ export function useHomeworkItem({
     clear: clearPreview,
   } = useBlobUrl();
   const { isBusy: isDownloading, runKeyed } = useKeyedBusy();
+  const mounted = useRef(false);
+  useEffect(() => {
+    mounted.current = true;
+    return () => { mounted.current = false; };
+  }, []);
   const submitLock = useRef(false);
   const [uploadProgress, setUploadProgress] = useState<number | null>(null);
   const [nowTs] = useState(() => Date.now());
@@ -97,8 +102,9 @@ export function useHomeworkItem({
         file,
         note,
         token,
-        setUploadProgress,
+        (progress) => { if (mounted.current) setUploadProgress(progress); },
       );
+      if (!mounted.current) return;
       clearPreview();
       setFile(null);
       setNote("");
@@ -106,10 +112,10 @@ export function useHomeworkItem({
       toast.success(copy.submitSuccess);
       await onSubmitted();
     } catch (error) {
-      toast.error(enterpriseError(error, t) || copy.submitError);
+      if (mounted.current) toast.error(enterpriseError(error, t) || copy.submitError);
     } finally {
       submitLock.current = false;
-      setBusy(false);
+      if (mounted.current) setBusy(false);
     }
   };
 

@@ -3,12 +3,14 @@ import { randomBytes } from 'crypto';
 import { mkdtemp, readdir, rm } from 'fs/promises';
 import { resolve, join } from 'path';
 import { tmpdir } from 'os';
-import { INestApplication, ValidationPipe } from '@nestjs/common';
+import { AuditService } from '../src/audit/audit.service';
+import { ConflictException, INestApplication, ValidationPipe } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { signSessionToken } from './test-auth-token';
 import { Test } from '@nestjs/testing';
 import * as bcrypt from 'bcrypt';
 import request from 'supertest';
+import { CourseCompletionService } from '../src/progress/course-completion.service';
 import { AppModule } from '../src/app.module';
 import { MediaFilesService } from '../src/admin/media/media-files.service';
 import { jwtConstants } from '../src/auth/constants';
@@ -221,6 +223,12 @@ describe('admin course homework assignments (e2e)', () => {
         memberships: {
           create: { organizationId: 'default-academic', role: 'admin' },
         },
+      },
+    });
+    await db.userRole.create({
+      data: {
+        user: { connect: { id: admin.id } },
+        role: { create: { code: 'hw-system', level: 1, nameI18n: {}, permissions: {}, isSystemAdmin: true } },
       },
     });
     adminToken = await signSessionToken(
@@ -517,6 +525,7 @@ describe('admin course homework assignments (e2e)', () => {
       .set('Authorization', `Bearer ${adminToken}`)
       .send({
         title: 'Private homework course',
+        status: 'PUBLISHED',
         description: 'Learner submission test.',
         price: 0,
         instructorId: author.id,
@@ -669,10 +678,23 @@ describe('admin course homework assignments (e2e)', () => {
       )
       .set('Authorization', `Bearer ${strangerToken}`)
       .expect(200);
+
+    const base = '/admin/courses/' + course.body.id + '/homework/submissions';
+    const target = base + '/' + submitted.body.submissionId;
+    for (const path of [base, base + '/export', base + '/download-bulk', target + '/file']) {
+      await request(app.getHttpServer()).get(path)
+        .set('Authorization', 'Bearer ' + strangerToken).expect(403);
+    }
+    await request(app.getHttpServer()).post(target + '/review')
+      .set('Authorization', 'Bearer ' + strangerToken)
+      .send({ status: 'FAILED', revision: 1 }).expect(403);
+    await request(app.getHttpServer()).post(target + '/review')
+      .set('Authorization', 'Bearer ' + managerToken)
+      .send({ status: 'FAILED', revision: 0 }).expect(409);
     const report = await request(app.getHttpServer())
       .get(`/admin/courses/${course.body.id}/homework/submissions`)
       .query({ assignmentId: assignment.body.id, status: 'SUBMITTED' })
-      .set('Authorization', `Bearer ${strangerToken}`)
+      .set('Authorization', `Bearer ${adminToken}`)
       .expect(200);
     expect(report.body.items).toHaveLength(1);
     expect(report.body.items[0]).toMatchObject({
@@ -692,6 +714,7 @@ describe('admin course homework assignments (e2e)', () => {
       .query({ assignmentId: assignment.body.id })
       .set('Authorization', `Bearer ${managerToken}`)
       .expect(200);
+    expect(managerReport.body.counts.total).toBe(1);
     expect(
       managerReport.body.items.map(
         (item: { learner: { id: string } }) => item.learner.id,
@@ -706,12 +729,21 @@ describe('admin course homework assignments (e2e)', () => {
       .get(`/admin/courses/${course.body.id}/homework/grader-options`)
       .set('Authorization', `Bearer ${adminToken}`)
       .expect(200);
+    await request(app.getHttpServer()).get(target + '/file')
+      .query({ attemptId: 'obsolete' }).set('Authorization', 'Bearer ' + managerToken).expect(404);
+    expect(await db.notification.count({
+      where: { userId: stranger.id, kind: 'homework-submission' },
+    })).toBe(0);
+    expect(await db.notification.count({
+      where: { userId: manager.id, kind: 'homework-submission' },
+    })).toBe(1);
     const reviewed = await request(app.getHttpServer())
       .post(
         `/admin/courses/${course.body.id}/homework/submissions/${submitted.body.submissionId}/review`,
       )
-      .set('Authorization', `Bearer ${strangerToken}`)
+      .set('Authorization', `Bearer ${managerToken}`)
       .send({
+        revision: 1,
         status: 'RETURNED',
         reviewNote: 'Please correct the calculation.',
       })
@@ -724,7 +756,7 @@ describe('admin course homework assignments (e2e)', () => {
       .get(
         `/admin/courses/${course.body.id}/homework/submissions/${submitted.body.submissionId}/file`,
       )
-      .set('Authorization', `Bearer ${strangerToken}`)
+      .set('Authorization', `Bearer ${managerToken}`)
       .expect(200);
     await request(app.getHttpServer())
       .get(
@@ -735,7 +767,7 @@ describe('admin course homework assignments (e2e)', () => {
     const csv = await request(app.getHttpServer())
       .get(`/admin/courses/${course.body.id}/homework/submissions/export`)
       .query({ assignmentId: assignment.body.id, status: 'RETURNED' })
-      .set('Authorization', `Bearer ${strangerToken}`)
+      .set('Authorization', `Bearer ${managerToken}`)
       .expect(200);
     expect(csv.text.startsWith('\ufeff')).toBe(true);
     expect(csv.text).toContain('"Employee code"');
@@ -745,7 +777,7 @@ describe('admin course homework assignments (e2e)', () => {
         `/admin/courses/${course.body.id}/homework/submissions/download-bulk`,
       )
       .query({ assignmentId: assignment.body.id, status: 'RETURNED' })
-      .set('Authorization', `Bearer ${strangerToken}`)
+      .set('Authorization', `Bearer ${managerToken}`)
       .buffer(true)
       .parse((response, callback) => {
         const chunks: Buffer[] = [];
@@ -760,8 +792,8 @@ describe('admin course homework assignments (e2e)', () => {
       .post(
         `/admin/courses/${course.body.id}/homework/submissions/${submitted.body.submissionId}/review`,
       )
-      .set('Authorization', `Bearer ${strangerToken}`)
-      .send({ status: 'APPROVED' })
+      .set('Authorization', `Bearer ${managerToken}`)
+      .send({ revision: 1, status: 'APPROVED' })
       .expect(409);
     await request(app.getHttpServer())
       .post(
@@ -864,7 +896,7 @@ describe('admin course homework assignments (e2e)', () => {
     await request(app.getHttpServer())
       .get(`/admin/courses/${course.body.id}/homework/submissions`)
       .query({ assignmentId: limitedAssignment.body.id })
-      .set('Authorization', `Bearer ${strangerToken}`)
+      .set('Authorization', `Bearer ${managerToken}`)
       .expect(404);
     const submitPdf = (assignmentId: string, name: string) =>
       request(app.getHttpServer())
@@ -883,14 +915,14 @@ describe('admin course homework assignments (e2e)', () => {
         `/admin/courses/${course.body.id}/homework/submissions/${submitted.body.submissionId}/extend-deadline`,
       )
       .set('Authorization', `Bearer ${adminToken}`)
-      .send({ resubmitDueAt: laterDeadline(2) })
+      .send({ revision: 2, resubmitDueAt: laterDeadline(2) })
       .expect(400);
     const extended = await request(app.getHttpServer())
       .post(
         `/admin/courses/${course.body.id}/homework/submissions/${submitted.body.submissionId}/extend-deadline`,
       )
       .set('Authorization', `Bearer ${adminToken}`)
-      .send({
+      .send({ revision: 2,
         resubmitDueAt: laterDeadline(5),
         reason: 'Provide additional time for the requested corrections.',
       })
@@ -901,7 +933,7 @@ describe('admin course homework assignments (e2e)', () => {
         `/admin/courses/${course.body.id}/homework/submissions/${submitted.body.submissionId}/extend-deadline`,
       )
       .set('Authorization', `Bearer ${adminToken}`)
-      .send({
+      .send({ revision: 3,
         resubmitDueAt: extended.body.resubmitDueAt,
         reason: 'A deadline must move later.',
       })
@@ -914,49 +946,49 @@ describe('admin course homework assignments (e2e)', () => {
       .post(
         `/admin/courses/${course.body.id}/homework/submissions/${submitted.body.submissionId}/review`,
       )
-      .set('Authorization', `Bearer ${strangerToken}`)
-      .send({ status: 'APPROVED' })
+      .set('Authorization', `Bearer ${managerToken}`)
+      .send({ revision: approvedRetry.body.revision, status: 'APPROVED' })
       .expect(201);
     await request(app.getHttpServer())
       .post(
         `/admin/courses/${course.body.id}/homework/submissions/${submitted.body.submissionId}/reopen`,
       )
       .set('Authorization', `Bearer ${adminToken}`)
-      .send({ resubmitDueAt: laterDeadline(10) })
+      .send({ revision: 5, resubmitDueAt: laterDeadline(10) })
       .expect(400);
     await request(app.getHttpServer())
       .post(
         `/admin/courses/${course.body.id}/homework/submissions/${submitted.body.submissionId}/reopen`,
       )
       .set('Authorization', `Bearer ${adminToken}`)
-      .send({ reason: 'Reopen with a required deadline.' })
+      .send({ revision: 5, reason: 'Reopen with a required deadline.' })
       .expect(400);
     const reopenedApproved = await request(app.getHttpServer())
       .post(
         `/admin/courses/${course.body.id}/homework/submissions/${submitted.body.submissionId}/reopen`,
       )
       .set('Authorization', `Bearer ${adminToken}`)
-      .send({
+      .send({ revision: 5,
         resubmitDueAt: laterDeadline(10),
         reason: 'Allow a second review after approval.',
       })
       .expect(201);
     expect(reopenedApproved.body.currentStatus).toBe('RETURNED');
     expect(reopenedApproved.body.additionalAttemptsGranted).toBe(0);
-    await submitPdf(assignment.body.id, 'failed-retry').expect(201);
+    const failedRetry = await submitPdf(assignment.body.id, 'failed-retry').expect(201);
     await request(app.getHttpServer())
       .post(
         `/admin/courses/${course.body.id}/homework/submissions/${submitted.body.submissionId}/review`,
       )
-      .set('Authorization', `Bearer ${strangerToken}`)
-      .send({ status: 'FAILED' })
+      .set('Authorization', `Bearer ${managerToken}`)
+      .send({ revision: failedRetry.body.revision, status: 'FAILED' })
       .expect(201);
     await request(app.getHttpServer())
       .post(
         `/admin/courses/${course.body.id}/homework/submissions/${submitted.body.submissionId}/reopen`,
       )
       .set('Authorization', `Bearer ${adminToken}`)
-      .send({
+      .send({ revision: 8,
         resubmitDueAt: laterDeadline(15),
         reason: 'Permit one final attempt after failure.',
       })
@@ -1055,14 +1087,14 @@ describe('admin course homework assignments (e2e)', () => {
         `/admin/courses/${course.body.id}/homework/submissions/${limitedInitial.body.submissionId}/review`,
       )
       .set('Authorization', `Bearer ${adminToken}`)
-      .send({ status: 'FAILED' })
+      .send({ revision: 1, status: 'FAILED' })
       .expect(201);
     await request(app.getHttpServer())
       .post(
         `/admin/courses/${course.body.id}/homework/submissions/${limitedInitial.body.submissionId}/reopen`,
       )
       .set('Authorization', `Bearer ${adminToken}`)
-      .send({
+      .send({ revision: 2,
         resubmitDueAt: laterDeadline(10),
         reason: 'The configured attempt limit requires a grant.',
       })
@@ -1072,7 +1104,7 @@ describe('admin course homework assignments (e2e)', () => {
         `/admin/courses/${course.body.id}/homework/submissions/${limitedInitial.body.submissionId}/reopen`,
       )
       .set('Authorization', `Bearer ${adminToken}`)
-      .send({
+      .send({ revision: 2,
         resubmitDueAt: laterDeadline(10),
         additionalAttempts: 1,
         reason: 'Grant one additional attempt after review.',
@@ -1085,6 +1117,43 @@ describe('admin course homework assignments (e2e)', () => {
       beforeLimitedAttempt.length + 2,
     );
 
+    const limitedPath = base + '/' + limitedInitial.body.submissionId;
+    const returned = await request(app.getHttpServer()).post(limitedPath + '/review')
+      .set('Authorization', 'Bearer ' + adminToken)
+      .send({ revision: reopenedLimited.body.revision + 1, status: 'RETURNED', reviewNote: 'Revise page two' })
+      .expect(201);
+    await submitPdf(limitedAssignment.body.id, 'no-auto-grant').expect(409);
+    const checkEligibility = async (canSubmit: boolean) => {
+      const response = await request(app.getHttpServer()).get('/learner/homework')
+        .set('Authorization', 'Bearer ' + learnerToken).expect(200);
+      expect(response.body.items).toContainEqual(expect.objectContaining({
+        assignmentId: limitedAssignment.body.id, canSubmit,
+      }));
+    };
+    await checkEligibility(false);
+    const grant = (token: string, reason: string) => request(app.getHttpServer())
+      .post(limitedPath + '/grant-attempts').set('Authorization', 'Bearer ' + token)
+      .send({ revision: returned.body.revision, additionalAttempts: 1, reason });
+    await grant(adminToken, '   ').expect(400);
+    await grant(strangerToken, 'No scope').expect(403);
+    const grants = await Promise.all([grant(adminToken, 'Revise'), grant(adminToken, 'Revise')]);
+    expect(grants.map(r => r.status).sort()).toEqual([201, 409]);
+    await grant(adminToken, 'Revise').expect(409);
+    const afterGrant = await db.homeworkSubmission.findUniqueOrThrow({
+      where: { id: limitedInitial.body.submissionId },
+      include: { attempts: { orderBy: { attemptNumber: 'asc' } } },
+    });
+    expect(afterGrant).toMatchObject({ currentStatus: 'RETURNED', additionalAttemptsGranted: 2 });
+    expect(afterGrant.attempts).toHaveLength(2);
+    expect(afterGrant.attempts[1].reviewNote).toBe('Revise page two');
+    expect(afterGrant.attempts[1].resubmitDueAt?.toISOString() ?? null)
+      .toBe(returned.body.currentAttempt.resubmitDueAt);
+    expect(await db.auditLog.count({ where: {
+      resourceId: afterGrant.id, action: 'HOMEWORK.ATTEMPTS_GRANTED',
+    } })).toBe(1);
+    await checkEligibility(true);
+    await submitPdf(limitedAssignment.body.id, 'after-grant').expect(201);
+
     const concurrentAssignment = await request(app.getHttpServer())
       .post(`/admin/courses/${course.body.id}/homework/assignments`)
       .set('Authorization', `Bearer ${adminToken}`)
@@ -1094,6 +1163,48 @@ describe('admin course homework assignments (e2e)', () => {
         status: 'PUBLISHED',
       })
       .expect(201);
+    const beforeRollback = await readdir(uploadRoot);
+    const upload = media.upload.bind(media);
+    const uploadSpy = jest.spyOn(media, 'upload').mockImplementationOnce(async file => {
+      const stored = await upload(file);
+      await db.homeworkAssignment.update({ where: { id: concurrentAssignment.body.id },
+        data: { availableFrom: new Date(Date.now() + 60000) } });
+      return stored;
+    });
+    await submitPdf(concurrentAssignment.body.id, 'scheduled-during-upload').expect(403);
+    uploadSpy.mockRestore();
+    expect(await readdir(uploadRoot)).toEqual(beforeRollback);
+    await db.homeworkAssignment.update({ where: { id: concurrentAssignment.body.id },
+      data: { availableFrom: null } });
+    await db.homeworkAssignment.update({ where: { id: concurrentAssignment.body.id },
+      data: { dueAt: new Date(Date.now() - 1000) } });
+    await submitPdf(concurrentAssignment.body.id, 'expired').expect(409);
+    await db.homeworkAssignment.update({ where: { id: concurrentAssignment.body.id },
+      data: { dueAt: null } });
+    const auditFailure = jest.spyOn(app.get(AuditService), 'recordInTransaction')
+      .mockRejectedValueOnce(new ConflictException('Audit write failed'));
+    await submitPdf(concurrentAssignment.body.id, 'db-rollback').expect(409);
+    expect(auditFailure).toHaveBeenCalledTimes(1);
+    auditFailure.mockRestore();
+    expect(await db.homeworkSubmission.count({
+      where: { assignmentId: concurrentAssignment.body.id },
+    })).toBe(0);
+    expect(await readdir(uploadRoot)).toEqual(beforeRollback);
+
+    const temporaryToken = await signSessionToken(db, jwt, { sub: learner.id });
+    const revoked = jest.spyOn(media, 'upload').mockImplementationOnce(async file => {
+      const stored = await upload(file);
+      await db.authSession.update({
+        where: { id: jwt.verify(temporaryToken).jti },
+        data: { revokedAt: new Date() },
+      });
+      return stored;
+    });
+    await submitPdf(concurrentAssignment.body.id, 'revoked')
+      .set('Authorization', 'Bearer ' + temporaryToken).expect(403);
+    revoked.mockRestore();
+    expect(await readdir(uploadRoot)).toEqual(beforeRollback);
+
     const beforeConcurrentSubmissions = await readdir(uploadRoot);
     const concurrentResults = await Promise.all([
       submitPdf(concurrentAssignment.body.id, 'concurrent-one'),
@@ -1115,6 +1226,29 @@ describe('admin course homework assignments (e2e)', () => {
         where: { submission: { assignmentId: concurrentAssignment.body.id } },
       }),
     ).toBe(1);
+    const winner = concurrentResults.find(r => r.status === 201)!.body;
+    const decide = (status: string) => request(app.getHttpServer())
+      .post(base + '/' + winner.submissionId + '/review')
+      .set('Authorization', 'Bearer ' + adminToken)
+      .send({ status, revision: winner.revision });
+    let decisions!: Promise<request.Response[]>;
+    await db.$transaction(async tx => {
+      await tx.$queryRaw`SELECT id FROM "Enrollment" WHERE "courseId" = ${course.body.id} AND "userId" = ${learner.id} FOR UPDATE`;
+      decisions = Promise.all([decide('APPROVED'), decide('RETURNED')]);
+      for (let i = 0; i < 80; i++) {
+        const [row] = await tx.$queryRaw<{ waiting: number }[]>`
+          SELECT count(*)::int AS waiting FROM pg_stat_activity
+          WHERE wait_event_type = 'Lock' AND query LIKE '%FOR UPDATE OF e%'
+        `;
+        if (row.waiting >= 2) return;
+        await new Promise(resolve => setTimeout(resolve, 25));
+        await tx.$executeRaw`SELECT pg_stat_clear_snapshot()`;
+      }
+      throw new Error('Concurrent review requests did not overlap');
+    });
+    expect((await decisions).map(r => r.status).sort()).toEqual([201, 409]);
+    expect(await db.auditLog.count({ where: { resourceId: winner.submissionId,
+      action: 'HOMEWORK.SUBMISSION_REVIEWED' } })).toBe(1);
     await request(app.getHttpServer())
       .post(
         `/admin/courses/${course.body.id}/homework/assignments/${concurrentAssignment.body.id}/archive`,
@@ -1174,7 +1308,7 @@ describe('admin course homework assignments (e2e)', () => {
       )
       .set('Authorization', `Bearer ${learnerToken}`)
       .expect(404);
-  });
+  }, 30000);
 
   it('does not issue a certificate while required homework is unapproved', async () => {
     const author = await db.user.create({
@@ -1294,7 +1428,7 @@ describe('admin course homework assignments (e2e)', () => {
           `/admin/courses/${course.body.id}/homework/submissions/${submission.body.submissionId}/review`,
         )
         .set('Authorization', `Bearer ${adminToken}`)
-        .send({ status: 'APPROVED' })
+        .send({ revision: 1, status: 'APPROVED' })
         .expect(201);
       const issued = await db.certificate.findMany({
         where: {
@@ -1310,7 +1444,7 @@ describe('admin course homework assignments (e2e)', () => {
           `/admin/courses/${course.body.id}/homework/submissions/${submission.body.submissionId}/reopen`,
         )
         .set('Authorization', `Bearer ${adminToken}`)
-        .send({
+        .send({ revision: 2,
           resubmitDueAt: new Date(
             Date.now() + 10 * 24 * 60 * 60 * 1000,
           ).toISOString(),
@@ -1413,6 +1547,33 @@ describe('admin course homework assignments (e2e)', () => {
       return enrollment.id;
     };
     try {
+      for (const certificationEnabled of [false, true]) {
+        const courseId = await createCourse('Review and final lesson ' + certificationEnabled, true);
+        await db.course.update({ where: { id: courseId }, data: { certificationEnabled } });
+        const lesson = await db.lesson.create({ data: { courseId, title: 'Final lesson', order: 1 } });
+        await db.enrollment.create({ data: { userId: learner.id, courseId } });
+        const assignment = await db.homeworkAssignment.create({
+          data: { courseId, status: 'PUBLISHED', requiredForCompletion: true, title: 'Final work', prompt: 'Upload' },
+        });
+        const receipt = await request(app.getHttpServer())
+          .post('/courses/' + courseId + '/homework/assignments/' + assignment.id + '/submissions')
+          .set('Authorization', 'Bearer ' + learnerToken)
+          .attach('file', Buffer.from('%PDF-1.7\nfinal'), { filename: 'final.pdf', contentType: 'application/pdf' })
+          .expect(201);
+        await Promise.all([
+          request(app.getHttpServer()).put('/progress/video')
+            .set('Authorization', 'Bearer ' + learnerToken)
+            .send({ courseId, lessonId: lesson.id, completed: true }).expect(200),
+          request(app.getHttpServer())
+            .post('/admin/courses/' + courseId + '/homework/submissions/' + receipt.body.submissionId + '/review')
+            .set('Authorization', 'Bearer ' + adminToken)
+            .send({ revision: receipt.body.revision, status: 'APPROVED' }).expect(201),
+        ]);
+        expect(await app.get(CourseCompletionService).evaluateCourseCompletion(db, learner.id, courseId))
+          .toMatchObject({ eligible: true });
+        expect(await db.certificate.count({ where: { userId: learner.id, courseId } }))
+          .toBe(certificationEnabled ? 1 : 0);
+      }
       const disabledCourseId = await createCourse(
         'Homework disabled releases gate',
         true,

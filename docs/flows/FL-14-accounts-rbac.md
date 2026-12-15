@@ -74,3 +74,7 @@ Chuyển `/admin/users`, `/admin/users/[id]`, `/admin/roles` và `/admin/roles/[
 ### Đối chiếu đăng ký và duyệt
 
 Quyền duyệt toàn cục dựa vào Role.isSystemAdmin. Người duyệt theo đơn vị cần quyền course_assignment theo thao tác và cây đơn vị quản lý. Thử đổi User.orgUnitId và kiểm lại danh sách, đếm và duyệt bằng phiên hiện có. Xem [FL-03](FL-03-enrollment.md).
+
+## Hồi quy [FL-07](FL-07-homework.md)
+
+Gỡ đơn vị quản lý cuối cùng phải chặn dữ liệu bài nộp, kể cả với người được gán chấm. Chỉ Role.isSystemAdmin có phạm vi toàn cục.

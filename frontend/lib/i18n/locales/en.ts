@@ -1161,6 +1161,10 @@ export const en: Messages = {
         returnButton: "Return for resubmit",
         failButton: "Mark failed",
         savedToast: "Review saved.",
+        grantCount: "Additional attempts (1–500)",
+        grantReason: "Reason for granting attempts",
+        grantButton: "Grant attempts",
+        grantSuccess: "Additional attempts granted",
         previousDecision: "Previous feedback",
       },
       multi: {

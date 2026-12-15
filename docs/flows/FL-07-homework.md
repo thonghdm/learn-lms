@@ -96,3 +96,17 @@ Trong trang bài học, nhãn điều kiện dùng chữ đậm vừa, giữ ngu
 ## Hồi quy liên quan [FL-06](FL-06-lesson.md)
 
 Trước sửa, GET danh sách và tải tệp theo ID có thể trả đề khi chưa mở chương. Kiểm tra khóa PUBLISHED, điều kiện chương và lịch trước khi trả đề hoặc tệp. Hồi quy bằng bài bắt buộc chưa nộp ở chương trước, sau đó SUBMITTED rồi RETURNED. Giữ lịch sử bài đã nộp.
+
+## Phạm vi và cấp lượt cho bài bị trả
+
+Xem [bảng quyền, trạng thái, thời hạn và kiểm thử](../FL-07-AUDIT-AND-IMPLEMENTATION-PLAN.md). Từ quản trị khóa → Bài tập → danh sách bài nộp, mở bài RETURNED có giới hạn. Người có quyền chấm bài này và quản đơn vị hiện tại của học viên (hoặc tổ tiên) được nhập số lượt và lý do. Chỉ System Admin có phạm vi toàn cục. Không quản đơn vị thì không được truy cập dữ liệu bài nộp, kể cả khi được gán chấm.
+
+POST `/admin/courses/:id/homework/submissions/:submissionId/grant-attempts` nhận `revision`, `additionalAttempts` nguyên 1–500 và `reason` có nội dung tối đa 1.000 ký tự. Dùng revision từ báo cáo cho cả review, reopen, extend-deadline. Thiếu dữ liệu trả 400, thiếu quyền 403, sai đối tượng 404, xung đột phiên bản hoặc trạng thái 409. Tải lại trước khi quyết định tiếp. Cấp lượt giữ RETURNED và hạn cũ, tăng tổng lượt và ghi HOMEWORK.ATTEMPTS_GRANTED. Hết hạn vẫn cần gia hạn riêng.
+
+### QA hồi quy
+
+- [ ] Gỡ đơn vị cuối khi đang xem, thử chấm, cấp lượt, tải tệp, CSV và ZIP. Không được thấy dữ liệu ngoài phạm vi.
+- [ ] Giữ hai cửa sổ ở cùng revision. Chấm hai lần hoặc cấp lượt đồng thời chỉ ghi một kết quả. Lý do trắng bị chặn, lỗi giữ nội dung đã nhập.
+- [ ] Trả lượt cuối không tự cấp lượt. Cấp lượt rồi xem lại phản hồi, tệp và hạn cũ. Nộp thành công mới chuyển SUBMITTED.
+- [ ] Đổi lịch hoặc khóa lại chương khi tải lên. Không tạo lượt, dọn tệp chưa tham chiếu. Lưu trữ bài giữ lịch sử cá nhân và ẩn đề.
+- [ ] Kiểm tra ở 390, 767 và 768 px, đổi tài khoản, xem PDF và gửi lại khi mạng lỗi.

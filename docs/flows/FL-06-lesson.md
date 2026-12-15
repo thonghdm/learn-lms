@@ -102,3 +102,7 @@ Video chỉ hoàn thành khi ngưỡng tính được dương. Khi chưa có ng�
 - P06-04. Cho bài cuối và lần thi POST_COURSE bắt buộc cùng chờ khóa Enrollment rồi nhả khóa. Kiểm tra cả hai giao dịch thành công, một bài hoàn thành, một lượt đạt, tiến độ 100% và đúng một chứng chỉ.
 
 [Tổng quan](../PROJECT_OVERVIEW.md) · [Kiểm toán](../FL-06-AUDIT-AND-IMPLEMENTATION-PLAN.md)
+
+## Hồi quy [FL-07](FL-07-homework.md)
+
+Trung tâm bài tập dùng cùng điều kiện chương. Hồi quy SUBMITTED mở chương, RETURNED khóa lại, cấp lượt không tự mở chương.

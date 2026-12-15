@@ -93,3 +93,7 @@ Khi nhiều điều kiện cuối được ghi đồng thời, đối soát ph�
 ## Đối chiếu FL-06 ngày 15/12/2026
 
 Đối soát khóa không bài có tiến độ 100% không cấp mới và giữ lịch sử chứng chỉ. Kiểm tra một chứng chỉ khi bài cuối và lượt thi đạt cùng commit. Xem [QA bài học](FL-06-lesson.md).
+
+## Hồi quy [FL-07](FL-07-homework.md)
+
+Chấm đạt đồng thời với bài học cuối phải tạo tối đa một chứng chỉ. Tắt chứng chỉ vẫn hoàn thành khóa. Mở lại giữ chứng chỉ đã cấp.

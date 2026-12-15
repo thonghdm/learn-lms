@@ -1091,6 +1091,10 @@ export const zhTW: Messages = {
         returnButton: "退回重交",
         failButton: "標記未通過",
         savedToast: "已儲存審核結果。",
+        grantCount: "增加的繳交次數（1–500）",
+        grantReason: "增加次數的原因",
+        grantButton: "增加繳交次數",
+        grantSuccess: "已增加繳交次數",
         previousDecision: "先前審核意見",
       },
       multi: {

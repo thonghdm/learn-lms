@@ -86,3 +86,7 @@ Trước đây khi chạm dấu ba chấm của tin chưa đọc, nút vẫn cù
 
 - [ ] Trên mobile sáng và tối, chạm nút ba chấm, kiểm tra nền nút và vùng chạm tối thiểu 44px. Đóng menu mà không chọn, xác nhận màu trở về ban đầu và tin vẫn chưa đọc.
 - [ ] Mở lại và chọn Đánh dấu đã đọc. Xác nhận chỉ một yêu cầu được gửi, dấu ba chấm biến mất và tin vẫn nằm trong danh sách Tất cả.
+
+## Hồi quy [FL-07](FL-07-homework.md)
+
+Khi nộp bài, chỉ gửi thông báo cho người được gán chấm đang hoạt động, có membership và đúng phạm vi học viên. Cấp lượt không tạo loại thông báo mới.

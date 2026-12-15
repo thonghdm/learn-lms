@@ -1,3 +1,5 @@
+import { pendingSubmissionIds, submissionPolicy } from '../homework/submission-policy';
+import { getCourseLocks } from '../progress/course-gate.util';
 import { ancestorIdsFor } from '../enrollments/mandatory-course';
 import { visibleLearningCourse } from '../enrollments/active-enrollment';
 import { Injectable, NotFoundException } from '@nestjs/common';
@@ -258,13 +260,18 @@ export class LearnerDashboardService {
               title: true,
               availableFrom: true,
               dueAt: true,
+              maxAttempts: true,
+              allowResubmitBeforeReview: true,
               requiredForCompletion: true,
               course: { select: { title: true } },
               lesson: { select: { title: true, order: true } },
               submissions: {
                 where: { userId },
                 select: {
+                  id: true,
                   currentStatus: true,
+                  currentAttemptNumber: true,
+                  additionalAttemptsGranted: true,
                   attempts: {
                     orderBy: { attemptNumber: 'desc' },
                     take: 1,
@@ -559,7 +566,16 @@ export class LearnerDashboardService {
       enrollments.map(({ course }) => course as CourseSnapshot),
       courseHistory,
     );
-    const pendingHomework = this.pendingHomework(homework, now);
+    const pending = await pendingSubmissionIds(this.db, homework);
+    const locked = await getCourseLocks(this.db, userId, courseIds);
+    const pendingHomework = this.pendingHomework(
+      homework.filter(
+        (row) => !locked(row.courseId, row.lesson?.order ?? -Infinity) &&
+          !pending.has(row.submissions[0]?.id) &&
+          !submissionPolicy(row, row.submissions[0], now).reason,
+      ),
+      now,
+    );
     const assessments = this.assessmentItems(
       assessmentAssignments,
       linkedAssessments,
@@ -797,10 +813,13 @@ export class LearnerDashboardService {
       availableFrom: Date | null;
       dueAt: Date | null;
       requiredForCompletion: boolean;
+      maxAttempts: number | null;
       course: { title: string };
       lesson: { title: string; order: number } | null;
       submissions: {
         currentStatus: string;
+        currentAttemptNumber: number;
+        additionalAttemptsGranted: number;
         attempts: { resubmitDueAt: Date | null; reviewNote: string | null }[];
       }[];
     }>,
@@ -811,8 +830,6 @@ export class LearnerDashboardService {
         const submission = row.submissions[0];
         const latestAttempt = submission?.attempts[0];
         if (submission?.currentStatus === 'RETURNED') {
-          const resubmitDue = latestAttempt?.resubmitDueAt ?? row.dueAt;
-          if (resubmitDue && resubmitDue < now) return [];
           return [
             {
               assignmentId: row.id,

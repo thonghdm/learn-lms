@@ -67,6 +67,26 @@ export class HomeworkFilePurgeWorker implements OnModuleInit, OnModuleDestroy {
         if (claimed.count !== 1) continue;
 
         try {
+          const where = { storageKey: job.storageKey, storageDriver: job.storageDriver };
+          const [attempt, attachment, asset] = await Promise.all([
+            this.db.homeworkSubmissionAttempt.findFirst({
+              where: {
+                ...where,
+                submissionId: job.ownerType === 'HomeworkSubmission' ? { not: job.ownerId } : undefined,
+              },
+              select: { id: true },
+            }),
+            this.db.homeworkAssignmentAttachment.findFirst({
+              where: {
+                ...where,
+                id: job.ownerType === 'HomeworkAssignmentAttachment' ? { not: job.ownerId } : undefined,
+              },
+              select: { id: true },
+            }),
+            this.db.mediaAsset.findFirst({ where, select: { id: true } }),
+          ]);
+          if (attempt || attachment || asset)
+            throw new Error('File still referenced by another owner');
           await this.media.remove({
             storageDriver: job.storageDriver,
             storageKey: job.storageKey,
