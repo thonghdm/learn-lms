@@ -2,7 +2,7 @@
 
 [Quay về tổng quan](../PROJECT_OVERVIEW.md#6-sơ-đồ-điều-hướng-toàn-app-và-các-flow)
 
-**Màn hình** [S-33](../PROJECT_OVERVIEW.md#s-33), [S-34](../PROJECT_OVERVIEW.md#s-34), [S-31](../PROJECT_OVERVIEW.md#s-31). **Phát hiện** —.
+**Màn hình** [S-33](../PROJECT_OVERVIEW.md#s-33), [S-34](../PROJECT_OVERVIEW.md#s-34), [S-31](../PROJECT_OVERVIEW.md#s-31). **Phát hiện** [Báo cáo kiểm toán FL-09](../FL-09-AUDIT-AND-IMPLEMENTATION-PLAN.md).
 
 ## Điều kiện và kết quả
 
@@ -55,6 +55,14 @@ Bảng giữ dữ liệu khi đổi bộ lọc. Nhập câu hỏi khóa thao tá
 - [ ] **Dữ liệu cũ hoặc rỗng** — Xóa đề đang có attempt/không có câu.
 - [ ] **Ca đặc thù** — Kiểm relink/unlink và câu hỏi chưa chỉnh format.
 
+
+## Hành vi sau kiểm toán FL-09
+
+- **Cô lập workspace:** `list`, `detail`, `requireAssessment` và `remove` lọc theo `academicAssessment` (`default-academic`), trả `404` cho bài kiểm tra thuộc khóa học tổ chức riêng.
+- **Xuất bản & xóa an toàn:** Không cho phép `PUBLISHED` khi 0 câu hỏi, `graded=true` mà `totalPoints < passScore`, hoặc `timeLimitEnabled=true` thiếu `timeLimitMinutes >= 1`. Chặn xóa đề (`409`) khi có `AssessmentAttempt` hoặc `AssessmentTimer` còn hạn; chặn `force=true` xóa câu hỏi cuối của đề `PUBLISHED`.
+- **CSV/XLSX & AI:** Từ chối CSV sai UTF-8 (`400`), từ chối tiêu đề cột trùng (`400`), báo lỗi dòng khi ngôn ngữ ngoài `vi`/`en`/`zh-TW`; `commitRows` và `ai-generate` tái kiểm tra `quiz:create` trong transaction; `GET /admin/questions/ai-status` dùng quyền `quiz:view`; `AiJsonService` tách `429` và `504`.
+- **Liên kết & giao bài:** Chặn gắn `OfflineSession` đã `CANCELLED`; `AssessmentAssignment` yêu cầu `dueAt > availableFrom` và `OrgUnit`/`User` đang `active`.
+- **Giao diện:** Hủy request preview cũ bằng `AbortController`, hiển thị cảnh báo kết quả chưa xác định khi mất mạng lúc commit, và cảnh báo không khóa khi sửa đề `PUBLISHED` hoặc câu hỏi dùng chung.
 
 ## Giao diện Phase 4B
 

@@ -48,7 +48,7 @@ export class AssessmentAssignmentsService {
   }
   create(assessmentId: string, actorId: string, dto: AssessmentAssignmentDto) {
     return this.rbac.mutate(async (db) => {
-      await requireAssessment(db, assessmentId);
+      const assessment = await requireAssessment(db, assessmentId);
       const {
         targetType,
         orgUnitIds = [],
@@ -63,7 +63,29 @@ export class AssessmentAssignmentsService {
           : orgUnitIds?.length || roleIds?.length
       )
         throw new BadRequestException('Targets do not match assignment type');
+      if (
+        dueAt &&
+        assessment.availableFrom &&
+        new Date(dueAt) <= assessment.availableFrom
+      )
+        throw new BadRequestException(
+          'Due date must be after assessment available time',
+        );
       await this.targets.validate(db, dto);
+      if (
+        orgUnitIds.length &&
+        (await db.orgUnit.count({
+          where: { id: { in: orgUnitIds }, active: true },
+        })) !== orgUnitIds.length
+      )
+        throw new BadRequestException('Inactive or invalid orgUnitIds');
+      if (
+        userIds.length &&
+        (await db.user.count({
+          where: { id: { in: userIds }, active: true },
+        })) !== userIds.length
+      )
+        throw new BadRequestException('Inactive or invalid userIds');
       const assignment = await db.assessmentAssignment.create({
         data: {
           assessmentId,

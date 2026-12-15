@@ -1,6 +1,6 @@
 "use client";
 import { useRef, useId, useState } from "react";
-import { Check, Plus, X } from "lucide-react";
+import { AlertTriangle, Check, Plus, X } from "lucide-react";
 import { toast } from "sonner";
 import { Button, ButtonLoading } from "@/components/ui/button";
 import { pillStyles } from "@/components/ui/pill-styles";
@@ -189,6 +189,18 @@ export function QuestionFormModal({
             disabled={busy}
             className="min-h-0 flex-1 space-y-5 overflow-y-auto px-6 py-5"
           >
+            {question && question.assessmentCount > 0 ? (
+              <div
+                role="note"
+                className="flex items-start gap-2.5 rounded-xl border border-warning/30 bg-warning-soft px-4 py-3 text-xs leading-relaxed text-warning"
+              >
+                <AlertTriangle
+                  aria-hidden="true"
+                  className="mt-0.5 size-4 shrink-0"
+                />
+                <span>{m.sharedQuestionWarning(question.assessmentCount)}</span>
+              </div>
+            ) : null}
             <div className="space-y-2">
               <p className="text-sm font-medium">{m.typeLabel}</p>
               <div

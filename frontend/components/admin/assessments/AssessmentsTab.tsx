@@ -390,10 +390,10 @@ export function AssessmentsTab({
                                       className="font-medium text-foreground/90 hover:text-primary hover:underline"
                                     >
                                       {link.course.title}
-                                      {link.chapter ? (
+                                      {link.session || link.chapter ? (
                                         <span className="font-normal text-muted-foreground">
                                           {" "}
-                                          ({link.chapter.title})
+                                          ({link.session?.title ?? link.chapter?.title})
                                         </span>
                                       ) : null}
                                     </Link>

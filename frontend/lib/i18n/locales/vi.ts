@@ -3134,6 +3134,9 @@ export const vi: Messages = {
         visibilityLabel: "Phạm vi truy cập",
         statusLabel: "Trạng thái",
         publishBlockedHint: "Cần tổng điểm câu hỏi ≥ điểm đạt để xuất bản.",
+        emptyPublishBlockedHint: "Cần thêm ít nhất 1 câu hỏi để xuất bản bài kiểm tra.",
+        publishedEditWarning:
+          "Bài kiểm tra đang ở trạng thái Đã xuất bản. Thay đổi nội dung hoặc cấu hình chấm điểm có thể ảnh hưởng đến học viên đang làm bài hoặc phần xem lại lịch sử.",
         saveBasic: "Lưu",
         createAndContinue: "Tạo & tiếp tục",
       },
@@ -3282,6 +3285,8 @@ export const vi: Messages = {
         validationCorrectSingle: "Vui lòng chọn đúng 1 đáp án chính xác.",
         validationCorrectMultiple:
           "Câu hỏi nhiều đáp án cần chọn ít nhất 2 đáp án đúng.",
+        sharedQuestionWarning: (count) =>
+          `Câu hỏi này đang được dùng trong ${count} bài kiểm tra. Chỉnh sửa sẽ áp dụng cho tất cả bài kiểm tra đang liên kết.`,
       },
     },
     aiGen: {
@@ -3440,6 +3445,9 @@ export const vi: Messages = {
       resultSummary: (imported, skipped, failed) =>
         `Đã nhập ${imported} câu hỏi · Bỏ qua trùng ${skipped} · Lỗi ${failed}`,
       returnToBank: "Đi đến Ngân hàng câu hỏi",
+      uncertainOutcomeTitle: "Chưa xác nhận được kết quả nhập",
+      uncertainOutcomeHint:
+        "Kết nối bị gián đoạn hoặc hết thời gian chờ. Vui lòng kiểm tra Ngân hàng câu hỏi hoặc xem trước lại tệp trước khi thử nhập lại để tránh tạo câu hỏi trùng.",
     },
   },
   siteSettings: {

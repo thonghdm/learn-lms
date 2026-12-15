@@ -2537,6 +2537,8 @@ export interface AssessmentsMessages {
       visibilityLabel: string;
       statusLabel: string;
       publishBlockedHint: string;
+      emptyPublishBlockedHint: string;
+      publishedEditWarning: string;
       saveBasic: string;
       createAndContinue: string;
     };
@@ -2665,6 +2667,7 @@ export interface AssessmentsMessages {
       validationDistinct: string;
       validationCorrectSingle: string;
       validationCorrectMultiple: string;
+      sharedQuestionWarning: (count: number) => string;
     };
   };
   aiGen: {
@@ -2777,6 +2780,8 @@ export interface AssessmentsMessages {
       failed: number,
     ) => string;
     returnToBank: string;
+    uncertainOutcomeTitle: string;
+    uncertainOutcomeHint: string;
   };
 }
 
@@ -2882,6 +2887,8 @@ export interface AssessmentsMessages {
       visibilityLabel: string;
       statusLabel: string;
       publishBlockedHint: string;
+      emptyPublishBlockedHint: string;
+      publishedEditWarning: string;
       saveBasic: string;
       createAndContinue: string;
     };
@@ -3010,6 +3017,7 @@ export interface AssessmentsMessages {
       validationDistinct: string;
       validationCorrectSingle: string;
       validationCorrectMultiple: string;
+      sharedQuestionWarning: (count: number) => string;
     };
   };
   aiGen: {
@@ -3122,6 +3130,8 @@ export interface AssessmentsMessages {
       failed: number,
     ) => string;
     returnToBank: string;
+    uncertainOutcomeTitle: string;
+    uncertainOutcomeHint: string;
   };
 }
 

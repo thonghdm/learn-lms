@@ -30,7 +30,10 @@ import {
   GrantAssessmentAttemptsDto,
   UpdateAssessmentDto,
 } from './assessment.dto';
-import { checkPassScore, requireAssessment } from './assessment.helpers';
+import {
+  requireAssessment,
+  validateAssessmentConfig,
+} from './assessment.helpers';
 import { AssessmentAssignmentsService } from './assessment-assignments.service';
 import { hasFilter, questionInclude, questionView } from './question.helpers';
 
@@ -79,6 +82,7 @@ export class AssessmentsService {
     const { page, pageSize, status, visibility, language } = query,
       search = query.search?.trim();
     const where: Prisma.AssessmentWhereInput = {
+      ...academicAssessment,
       ...(search
         ? {
             OR: [
@@ -129,8 +133,8 @@ export class AssessmentsService {
     };
   }
   async detail(id: string, showAssignments: boolean) {
-    const assessment = await this.db.assessment.findUnique({
-      where: { id },
+    const assessment = await this.db.assessment.findFirst({
+      where: { id, ...academicAssessment },
       include: {
         questions: {
           orderBy: [{ order: 'asc' }, { questionId: 'asc' }],
@@ -161,12 +165,15 @@ export class AssessmentsService {
     };
   }
   create(actorId: string, dto: CreateAssessmentDto) {
-    checkPassScore(
+    validateAssessmentConfig(
       {
         status: dto.status ?? 'DRAFT',
         graded: dto.graded ?? true,
         passScore: dto.passScore ?? 60,
+        timeLimitEnabled: dto.timeLimitEnabled ?? false,
+        timeLimitMinutes: dto.timeLimitMinutes ?? null,
       },
+      0,
       0,
     );
     return this.rbac.mutate((db) =>
@@ -185,9 +192,14 @@ export class AssessmentsService {
       const current = await requireAssessment(db, id);
       const total = await db.assessmentQuestion.aggregate({
         where: { assessmentId: id },
+        _count: { _all: true },
         _sum: { points: true },
       });
-      checkPassScore({ ...current, ...dto }, total._sum.points ?? 0);
+      validateAssessmentConfig(
+        { ...current, ...dto },
+        total._count._all,
+        total._sum.points ?? 0,
+      );
       return db.assessment.update({
         where: { id },
         data: {
@@ -206,8 +218,17 @@ export class AssessmentsService {
   }
   remove(id: string) {
     return this.rbac.mutate(async (db) => {
-      if (await db.assessmentAttempt.count({ where: { assessmentId: id } }))
-        throw new ConflictException('Assessment has attempts');
+      await requireAssessment(db, id);
+      const [attemptCount, activeTimerCount] = await Promise.all([
+        db.assessmentAttempt.count({ where: { assessmentId: id } }),
+        db.assessmentTimer.count({
+          where: { assessmentId: id, expiresAt: { gt: new Date() } },
+        }),
+      ]);
+      if (attemptCount || activeTimerCount)
+        throw new ConflictException(
+          'Assessment has attempts or active sessions',
+        );
       await db.assessment.delete({ where: { id } });
       return { deleted: true };
     });
@@ -216,7 +237,7 @@ export class AssessmentsService {
     return this.rbac.mutate(async (db) => {
       const assessment = await requireAssessment(db, id);
       const totalPoints = items.reduce((total, item) => total + item.points, 0);
-      checkPassScore(assessment, totalPoints);
+      validateAssessmentConfig(assessment, items.length, totalPoints);
       if (
         (await db.question.count({
           where: { id: { in: items.map((item) => item.questionId) } },

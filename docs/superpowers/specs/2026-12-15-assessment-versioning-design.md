@@ -114,3 +114,9 @@ Quyết định giữa **Phương án A** và **Phương án B** cần được 
 
 - Do không thay đổi Prisma schema trong FL-08, việc chấm bài (`gradeAssessment`) và xem lại (`getAttemptReview`) hiện vẫn đọc trực tiếp cấu hình `Assessment` / `AssessmentQuestion` / `Question` tại thời điểm thực thi.
 - Các yêu cầu trong tài liệu này chỉ được thực thi ở giai đoạn triển khai Assessment Versioning tách riêng sau FL-08.
+
+## 10. Ghi nhận bổ sung từ kiểm toán FL-09
+
+- Khi tác giả sửa `Question` dùng chung qua `PATCH /admin/questions/:id` hoặc xóa cưỡng bức bằng `DELETE /admin/questions/:id?force=true`, thay đổi hiện vẫn tác động trực tiếp tới mọi `Assessment` đang liên kết (gồm đề `PUBLISHED`, đề đang có `AssessmentTimer` còn hạn và `AssessmentAttempt` lịch sử).
+- FL-09 đã bổ sung cảnh báo không khóa trên UI (`AssessmentEditDrawer`, `QuestionFormModal`) và chặn xóa câu hỏi cuối / dưới `passScore` của đề `PUBLISHED`, đồng thời chặn xóa đề đang có `AssessmentTimer` còn hạn (`409`), nhưng **chưa** tạo `AssessmentVersion` / `AssessmentVersionQuestion` hay snapshot bất biến.
+- Khi triển khai giai đoạn Versioning, cần kích hoạt tạo phiên bản mới hoặc bảo toàn snapshot cho mọi đường sửa `Assessment`, `AssessmentQuestion` (`replaceQuestions`) và `Question` (`update` / `remove(force=true)`).

@@ -59,3 +59,11 @@ description: Dùng khi sửa hoặc rà soát đăng ký và phân công chươn
 - Có 4 chế độ `AnswerRevealRule`: `ALWAYS`, `AFTER_PASS`, `AFTER_PERFECT`, `NEVER`. `AFTER_PERFECT` bắt buộc `maxScore > 0` và `score` bằng chính xác `maxScore` theo điểm thô (`Decimal`), không dùng phần trăm làm tròn.
 - Đề không giới hạn giờ khi hết `dueAt` không tự động nộp: quay về lobby, giữ nháp `localStorage` theo tài khoản, không tạo `AssessmentAttempt` hay trừ lượt; đề timed giữ nguyên quy tắc phiên `AssessmentTimer` (`B-004`) với `expiresAt = min(startedAt + timeLimit, dueAt)`.
 - Thiết kế Assessment Versioning (`D08-02`) tách riêng, chưa thêm migration trong FL-08.
+
+## FL-09 · Soạn đề, ngân hàng câu hỏi, nhập CSV và giao bài
+
+- Quản trị đề kiểm tra (`list`, `detail`, `update`, `remove`, `replaceQuestions`, `course-links`, `assignments`) chỉ thao tác trên `default-academic` (`academicAssessment`); đề gắn khóa tổ chức riêng trả `404`.
+- Không xuất bản (`PUBLISHED`) đề có `0` câu hỏi, `graded=true` mà `totalPoints < passScore`, hoặc `timeLimitEnabled=true` thiếu `timeLimitMinutes >= 1`. Không xóa đề (`409`) khi còn `AssessmentAttempt` hoặc `AssessmentTimer` chưa hết hạn.
+- Không gắn `CourseAssessmentLink` vào `OfflineSession` đã `CANCELLED`. Giao bài kiểm tra yêu cầu `dueAt > availableFrom` (nếu có cả hai) và chỉ chấp nhận `OrgUnit`/`User` đang `active`.
+- Nhập CSV/XLSX: kiểm tra UTF-8 nghiêm ngặt, từ chối cột trùng, báo lỗi dòng sai ngôn ngữ (`vi`/`en`/`zh-TW`), `preview` chỉ đọc, `commit` tái kiểm tra quyền `quiz:create` trong transaction và chỉ ghi các dòng hợp lệ (bỏ qua trùng `normalizePrompt` khi `skipDuplicates !== false`).
+- Đang chờ Product Owner phê duyệt (`D09-01` sửa đề `PUBLISHED`/câu hỏi dùng chung, `D09-02` phạm vi `OrgUnit` cho `quiz_assignment`, `D09-03` khóa trùng CSV).

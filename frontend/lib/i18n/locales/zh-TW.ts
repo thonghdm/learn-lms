@@ -2910,6 +2910,9 @@ export const zhTW: Messages = {
         visibilityLabel: "存取權限",
         statusLabel: "狀態",
         publishBlockedHint: "題目總分須大於或等於及格分數方可發布。",
+        emptyPublishBlockedHint: "發布測驗前須至少包含 1 道題目。",
+        publishedEditWarning:
+          "此測驗目前已發布。修改題目或評分設定可能會影響進行中的作答或歷史紀錄檢視。",
         saveBasic: "儲存",
         createAndContinue: "建立並繼續",
       },
@@ -3048,6 +3051,8 @@ export const zhTW: Messages = {
         validationDistinct: "選項內容不可重複。",
         validationCorrectSingle: "請選擇 1 個正確答案。",
         validationCorrectMultiple: "複選題至少須選擇 2 個正確答案。",
+        sharedQuestionWarning: (count) =>
+          `此題目目前被 ${count} 份測驗引用。修改內容將套用至所有已關聯的測驗。`,
       },
     },
     aiGen: {
@@ -3197,6 +3202,9 @@ export const zhTW: Messages = {
       resultSummary: (imported, skipped, failed) =>
         `已匯入 ${imported} 題 · 略過重複 ${skipped} 題 · 錯誤 ${failed} 題`,
       returnToBank: "前往共用題庫",
+      uncertainOutcomeTitle: "尚未確認匯入結果",
+      uncertainOutcomeHint:
+        "連線中斷或請求逾時。請先前往共用題庫確認是否已寫入，或重新預覽來源檔案後再操作，以避免重複建立題目。",
     },
   },
   siteSettings: {

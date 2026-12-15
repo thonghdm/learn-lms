@@ -1,7 +1,11 @@
-import { BadRequestException, Injectable } from '@nestjs/common';
+import {
+  BadRequestException,
+  ForbiddenException,
+  Injectable,
+} from '@nestjs/common';
 import { QuestionType } from '@prisma/client';
 import { randomUUID } from 'node:crypto';
-import { Db, RbacService } from '../../rbac/rbac.service';
+import { Db, hasPermission, RbacService } from '../../rbac/rbac.service';
 import { PrismaService } from '../../prisma/prisma.service';
 import { aiObject } from '../../ai/ai-json.helpers';
 import type { StorageFile } from '../../media-storage/media-storage.service';
@@ -162,10 +166,10 @@ function resolveType(raw: string): QuestionType | null {
   return TYPE_ALIASES[key] ?? null;
 }
 
-function resolveLanguage(raw: string): string {
+function resolveLanguage(raw: string): string | null {
   if (!raw.trim()) return 'vi';
   const key = normalizeKey(raw);
-  return LANGUAGE_ALIASES[key] ?? 'vi';
+  return LANGUAGE_ALIASES[key] ?? null;
 }
 
 function parseCorrectIndices(
@@ -217,7 +221,10 @@ function mapColumns(headerCells: string[]): Partial<Record<CanonicalCol, number>
       CanonicalCol,
       string[],
     ][]) {
-      if (aliases.includes(key) && cols[canonical] === undefined) {
+      if (aliases.includes(key)) {
+        if (cols[canonical] !== undefined) {
+          throw new BadRequestException(`Duplicate column header: "${cell}"`);
+        }
         cols[canonical] = idx;
       }
     }
@@ -492,6 +499,9 @@ export class QuestionImportService {
     skipDuplicates: boolean,
   ) {
     return this.rbac.mutate(async (db) => {
+      const actor = await this.rbac.user(actorId, db);
+      if (!hasPermission(actor, 'quiz', 'create'))
+        throw new ForbiddenException('Permission denied');
       const result = await this.analyze(db, parsedRows);
       const accepted = result.rows.flatMap((row) =>
         row.valid && row.data && (!skipDuplicates || !row.duplicate)
@@ -610,6 +620,12 @@ export class QuestionImportService {
         errors.push(`Đáp án đúng không hợp lệ: "${rawAnswer}"`);
       }
 
+      const rawLanguage = get('language');
+      const resolvedLanguage = resolveLanguage(rawLanguage);
+      if (!resolvedLanguage) {
+        errors.push(`Ngôn ngữ không hợp lệ: "${rawLanguage}"`);
+      }
+
       const rowTagIds = new Set<string>();
       const newTagNames: string[] = [];
       const rawTags = get('tags');
@@ -623,7 +639,7 @@ export class QuestionImportService {
       }
 
       let data: CreateQuestionDto | null = null;
-      if (type && errors.length === 0) {
+      if (type && resolvedLanguage && errors.length === 0) {
         try {
           data = aiObject(CreateQuestionDto, {
             type,
@@ -631,7 +647,7 @@ export class QuestionImportService {
             options: choices,
             correctIndices,
             explanation: get('explanation') || null,
-            language: resolveLanguage(get('language')),
+            language: resolvedLanguage,
             tagIds: [...rowTagIds],
           });
           validateQuestion(data);

@@ -1,8 +1,9 @@
 "use client";
-import { useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
+  AlertTriangle,
   ArrowLeft,
   CheckCircle2,
   Download,
@@ -10,6 +11,7 @@ import {
   Upload,
   X,
 } from "lucide-react";
+import { isAxiosError } from "axios";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Button, ButtonLoading } from "@/components/ui/button";
@@ -30,7 +32,7 @@ import { panelClass } from "@/components/admin/courses/builder/BuilderUI";
 import { enterpriseError } from "@/lib/admin-enterprise";
 import { LoadingOverlay, ProgressLoading } from "@/components/ui/loading";
 import { useSafeMutation } from "@/hooks/useAsyncLifecycle";
-import { getLocalizedApiError } from "@/lib/api-error";
+import { getLocalizedApiError, isCanceledError } from "@/lib/api-error";
 import { downloadBlob, extractFilename } from "@/lib/blob-utils";
 import api from "@/lib/api";
 import { useLocale } from "@/lib/i18n/use-locale";
@@ -64,20 +66,38 @@ export function QuestionImportClient() {
   const previewLock = useRef(false);
   const commitLock = useRef(false);
   const downloadLock = useRef(false);
+  const previewAbortRef = useRef<AbortController | null>(null);
+  const previewSeqRef = useRef(0);
   const [uploadProgress, setUploadProgress] = useState<number | null>(null);
   const [preview, setPreview] = useState<QuestionImportPreview | null>(null);
   const [commitResult, setCommitResult] =
     useState<QuestionImportCommitResult | null>(null);
+  const [uncertainOutcome, setUncertainOutcome] = useState(false);
+
+  const cancelPendingPreview = () => {
+    previewSeqRef.current += 1;
+    previewAbortRef.current?.abort();
+    previewAbortRef.current = null;
+    previewLock.current = false;
+    setPreviewing(false);
+  };
+
+  useEffect(() => () => previewAbortRef.current?.abort(), []);
 
   const formatInt = (n: number) =>
     new Intl.NumberFormat(intlTag, { maximumFractionDigits: 0 }).format(n);
 
   const previewUploadedFile = async (file: File) => {
-    if (previewLock.current || commitLock.current) return;
+    if (commitLock.current) return;
+    cancelPendingPreview();
+    const seq = ++previewSeqRef.current;
+    const controller = new AbortController();
+    previewAbortRef.current = controller;
     previewLock.current = true;
     setUploadProgress(null);
     setPreviewing(true);
     setCommitResult(null);
+    setUncertainOutcome(false);
     try {
       const form = new FormData();
       form.append("file", file);
@@ -85,24 +105,29 @@ export function QuestionImportClient() {
         "/admin/questions/import/preview-file",
         form,
         {
+          signal: controller.signal,
           headers: { "Content-Type": "multipart/form-data" },
           onUploadProgress: ({ loaded, total }) => {
             if (total && total > 0) setUploadProgress(Math.round(loaded * 100 / total));
           },
         },
       );
-      setPreview(data);
+      if (seq === previewSeqRef.current) setPreview(data);
     } catch (error) {
+      if (isCanceledError(error) || seq !== previewSeqRef.current) return;
       setPreview(null);
       toast.error(enterpriseError(error, t));
     } finally {
-      previewLock.current = false;
-      setPreviewing(false);
+      if (seq === previewSeqRef.current) {
+        previewAbortRef.current = null;
+        previewLock.current = false;
+        setPreviewing(false);
+      }
     }
   };
 
   const handleFile = async (file: File) => {
-    if (previewLock.current || commitLock.current) return;
+    if (commitLock.current) return;
     if (!isSupportedFile(file)) {
       toast.error(p.invalidFileType);
       return;
@@ -115,6 +140,7 @@ export function QuestionImportClient() {
     setCsvText("");
     setPreview(null);
     setCommitResult(null);
+    setUncertainOutcome(false);
     await previewUploadedFile(file);
   };
 
@@ -141,7 +167,7 @@ export function QuestionImportClient() {
   };
 
   const handlePreview = async () => {
-    if (previewLock.current || commitLock.current) return;
+    if (commitLock.current) return;
     if (selectedFile) {
       await previewUploadedFile(selectedFile);
       return;
@@ -150,21 +176,31 @@ export function QuestionImportClient() {
       toast.error(p.csvRequired);
       return;
     }
+    cancelPendingPreview();
+    const seq = ++previewSeqRef.current;
+    const controller = new AbortController();
+    previewAbortRef.current = controller;
     previewLock.current = true;
     setUploadProgress(null);
     setPreviewing(true);
     setCommitResult(null);
+    setUncertainOutcome(false);
     try {
       const { data } = await api.post<QuestionImportPreview>(
         "/admin/questions/import/preview",
         { csv: csvText, skipDuplicates },
+        { signal: controller.signal },
       );
-      setPreview(data);
+      if (seq === previewSeqRef.current) setPreview(data);
     } catch (error) {
+      if (isCanceledError(error) || seq !== previewSeqRef.current) return;
       toast.error(enterpriseError(error, t));
     } finally {
-      previewLock.current = false;
-      setPreviewing(false);
+      if (seq === previewSeqRef.current) {
+        previewAbortRef.current = null;
+        previewLock.current = false;
+        setPreviewing(false);
+      }
     }
   };
 
@@ -223,9 +259,18 @@ export function QuestionImportClient() {
 
   const handleCommit = async () => {
     if (previewLock.current || commitLock.current) return;
+    setUncertainOutcome(false);
     try {
       await commit();
     } catch (error) {
+      const uncertain =
+        !isAxiosError(error) ||
+        !error.response ||
+        error.code === "ECONNABORTED";
+      if (uncertain) {
+        setPreview(null);
+        setUncertainOutcome(true);
+      }
       toast.error(getLocalizedApiError(error, t, { isCriticalNonIdempotent: true }));
     }
   };
@@ -395,10 +440,12 @@ export function QuestionImportClient() {
               variant="ghost"
               disabled={previewing || committing}
               onClick={() => {
+                cancelPendingPreview();
                 setSelectedFile(null);
                 setCsvText("");
                 setPreview(null);
                 setCommitResult(null);
+                setUncertainOutcome(false);
               }}
             >
               <X aria-hidden="true" className="size-4" />
@@ -415,9 +462,11 @@ export function QuestionImportClient() {
             placeholder={p.pastePlaceholder}
             value={csvText}
             onChange={(e) => {
+              cancelPendingPreview();
               setCsvText(e.target.value);
               setPreview(null);
               setCommitResult(null);
+              setUncertainOutcome(false);
             }}
           />
         )}
@@ -452,6 +501,29 @@ export function QuestionImportClient() {
           </ButtonLoading>
         </div>
       </section>
+
+      {uncertainOutcome ? (
+        <div
+          role="alert"
+          className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-warning/30 bg-warning-soft px-4 py-4 text-warning"
+        >
+          <div className="flex items-start gap-3">
+            <AlertTriangle
+              aria-hidden="true"
+              className="mt-0.5 size-5 shrink-0"
+            />
+            <div className="space-y-0.5">
+              <p className="font-semibold">{p.uncertainOutcomeTitle}</p>
+              <p className="text-sm">{p.uncertainOutcomeHint}</p>
+            </div>
+          </div>
+          <Button asChild size="sm" variant="outline" className="rounded-xl">
+            <Link href="/admin/assessments?tab=questions">
+              {p.returnToBank}
+            </Link>
+          </Button>
+        </div>
+      ) : null}
 
       {commitResult ? (
         <div

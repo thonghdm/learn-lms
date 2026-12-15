@@ -3138,6 +3138,10 @@ export const en: Messages = {
         statusLabel: "Status",
         publishBlockedHint:
           "Total question points must be at least the passing score to publish.",
+        emptyPublishBlockedHint:
+          "Add at least 1 question before publishing this assessment.",
+        publishedEditWarning:
+          "This assessment is published. Editing its questions or scoring configuration may affect active learners or historical attempt reviews.",
         saveBasic: "Save",
         createAndContinue: "Create & continue",
       },
@@ -3288,6 +3292,8 @@ export const en: Messages = {
         validationCorrectSingle: "Please select exactly 1 correct answer.",
         validationCorrectMultiple:
           "Multiple-choice questions require at least 2 correct answers.",
+        sharedQuestionWarning: (count) =>
+          `This question is used in ${count} assessment(s). Changes will apply across all linked assessments.`,
       },
     },
     aiGen: {
@@ -3446,6 +3452,9 @@ export const en: Messages = {
       resultSummary: (imported, skipped, failed) =>
         `Imported ${imported} questions · Skipped duplicates ${skipped} · Errors ${failed}`,
       returnToBank: "Go to Question Bank",
+      uncertainOutcomeTitle: "Import outcome could not be confirmed",
+      uncertainOutcomeHint:
+        "The request timed out or lost connection. Check the Question Bank or re-preview your source before importing again to avoid duplicate questions.",
     },
   },
   siteSettings: {

@@ -149,9 +149,17 @@ function BasicSettingsForm({
   const [busy, setBusy] = useState(false);
 
   const totalPoints = detail?.totalPoints ?? 0;
+  const questionCount = detail?.questionCount ?? 0;
   const hasCourseLinks = (detail?.courseLinks.length ?? 0) > 0;
   const insufficientPoints = form.graded && totalPoints < form.passScore;
-  const publishBlocked = insufficientPoints && form.status === "PUBLISHED";
+  const emptyPublishBlocked =
+    form.status === "PUBLISHED" && questionCount === 0;
+  const pointsPublishBlocked =
+    form.status === "PUBLISHED" && insufficientPoints;
+  const publishBlocked = emptyPublishBlocked || pointsPublishBlocked;
+  const publishBlockedMessage = emptyPublishBlocked
+    ? b.emptyPublishBlockedHint
+    : b.publishBlockedHint;
   const formatNum = (n: number) =>
     new Intl.NumberFormat(intlTag, { maximumFractionDigits: 2 }).format(n);
 
@@ -163,7 +171,7 @@ function BasicSettingsForm({
       return;
     }
     if (publishBlocked) {
-      toast.error(b.publishBlockedHint);
+      toast.error(publishBlockedMessage);
       return;
     }
     submitLock.current = true;
@@ -203,6 +211,18 @@ function BasicSettingsForm({
 
   return (
     <form onSubmit={handleSubmit} className="space-y-4">
+      {!isNew && detail?.status === "PUBLISHED" ? (
+        <div
+          role="note"
+          className="flex items-start gap-2.5 rounded-xl border border-warning/30 bg-warning-soft px-4 py-3 text-xs leading-relaxed text-warning"
+        >
+          <AlertTriangle
+            aria-hidden="true"
+            className="mt-0.5 size-4 shrink-0"
+          />
+          <span>{b.publishedEditWarning}</span>
+        </div>
+      ) : null}
       <fieldset disabled={busy} className="space-y-4">
         <TextField
           id={`${id}-title`}
@@ -511,7 +531,7 @@ function BasicSettingsForm({
       <div className="flex flex-wrap items-center justify-between gap-3 border-t pt-4">
         {publishBlocked ? (
           <p className="text-xs font-medium text-warning">
-            {b.publishBlockedHint}
+            {publishBlockedMessage}
           </p>
         ) : (
           <span />
