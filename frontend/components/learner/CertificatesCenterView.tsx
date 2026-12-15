@@ -286,6 +286,11 @@ export function CertificatesCenterView() {
                         <span className='absolute top-2.5 left-2.5 inline-flex items-center rounded-full bg-success/90 px-2.5 py-0.5 text-[11px] font-semibold text-success-foreground backdrop-blur-md'>
                           {cert.tabCourse}
                         </span>
+                        {item.approvalStatus !== 'APPROVED' ? (
+                          <Badge variant={statusBadge.variant} className='absolute top-2.5 right-2.5'>
+                            {statusBadge.label}
+                          </Badge>
+                        ) : null}
                       </div>
                     ) : (
                       <div className='flex items-center justify-between border-b bg-muted px-4 py-3'>
@@ -337,7 +342,7 @@ export function CertificatesCenterView() {
                       </div>
 
                       <div className='flex items-center gap-2 border-t pt-3'>
-                        {!isExternal && item.courseId ? (
+                        {!isExternal && item.courseId && item.approvalStatus === 'APPROVED' ? (
                           <Button
                             asChild
                             size='sm'
@@ -350,6 +355,8 @@ export function CertificatesCenterView() {
                               <ExternalLink aria-hidden='true' className='size-3.5' />
                             </Link>
                           </Button>
+                        ) : !isExternal ? (
+                          <Badge variant={statusBadge.variant}>{statusBadge.label}</Badge>
                         ) : item.hasFile ? (
                           <ButtonLoading
                             type='button'

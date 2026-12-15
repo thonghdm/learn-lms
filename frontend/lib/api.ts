@@ -554,7 +554,15 @@ export const fetchCompletionCertificate = async (
   courseId: string,
   token: string,
   signal?: AbortSignal,
-): Promise<{ issuedAt: string | null; legacy: boolean }> => {
+): Promise<{
+  id: string;
+  courseId: string | null;
+  courseTitle: string;
+  instructorName?: string;
+  approvalStatus: "PENDING" | "APPROVED" | "REJECTED";
+  issuedAt: string | null;
+  legacy: boolean;
+}> => {
   const response = await api.get(`/enrollments/${courseId}/certificate`, {
     signal,
     headers: { Authorization: `Bearer ${token}` },

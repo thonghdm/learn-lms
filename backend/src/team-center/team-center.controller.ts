@@ -158,10 +158,16 @@ export class TeamCenterController {
   }
 
   private async certificateScope(req: TeamRequest, orgUnitId?: string) {
-    const allowedOrgUnitIds = filterValue(orgUnitId)
-      ? await this.scope.assertOrgUnitInScope(req.user.id, orgUnitId!, req.managedOrgUnitIds)
+    const requestedOrgUnitId = filterValue(orgUnitId) ? orgUnitId : undefined;
+    const allowedOrgUnitIds = requestedOrgUnitId
+      ? await this.scope.assertOrgUnitInScope(req.user.id, requestedOrgUnitId, req.managedOrgUnitIds)
       : req.managedOrgUnitIds;
-    return { allowedOrgUnitIds, actorId: req.user.id, enforceNonSelfReview: true };
+    return {
+      allowedOrgUnitIds,
+      requestedOrgUnitId,
+      actorId: req.user.id,
+      enforceNonSelfReview: true,
+    };
   }
 
   /** Narrows the scope to the requested unit subtree (403 when outside the manager's scope). */

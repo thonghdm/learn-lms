@@ -258,13 +258,26 @@ export class EnrollmentsService {
     )
       throw new NotFoundException('Certification module unavailable');
     const certificate = await this.prisma.certificate.findFirst({
-      where: { organizationId: 'default-academic', userId, courseId },
+      where: {
+        organizationId: 'default-academic',
+        userId,
+        courseId,
+        source: 'COURSE',
+        approvalStatus: 'APPROVED',
+      },
     });
     if (!certificate)
       throw new NotFoundException(
         'Complete the course to receive a certificate',
       );
-    return certificate;
+    const course = await this.prisma.course.findFirst({
+      where: { id: courseId, organizationId: 'default-academic' },
+      select: { author: { select: { username: true } } },
+    });
+    return {
+      ...certificate,
+      instructorName: course?.author?.username ?? '',
+    };
   }
 
   async unenroll(userId: string, courseId: string) {
@@ -288,7 +301,12 @@ export class EnrollmentsService {
       if (
         completion.eligible ||
         (await db.certificate.findFirst({
-          where: { organizationId: 'default-academic', userId, courseId, approvalStatus: 'APPROVED' },
+          where: {
+            organizationId: 'default-academic',
+            userId,
+            courseId,
+            approvalStatus: 'APPROVED',
+          },
           select: { id: true },
         }))
       )

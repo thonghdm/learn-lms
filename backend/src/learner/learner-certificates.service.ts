@@ -10,6 +10,8 @@ import { createReadStream, existsSync } from 'node:fs';
 import { mkdir, unlink, writeFile } from 'node:fs/promises';
 import { extname, join, resolve } from 'node:path';
 import { PrismaService } from '../prisma/prisma.service';
+import { hasPermission, RbacService } from '../rbac/rbac.service';
+import { managedOrgUnitIds } from '../team-center/team-scope.service';
 import { paginateArray } from '../common/pagination';
 import type {
   CertificatesQueryDto,
@@ -40,7 +42,10 @@ export class LearnerCertificatesService {
     'external-certificates',
   );
 
-  constructor(private readonly db: PrismaService) {}
+  constructor(
+    private readonly db: PrismaService,
+    private readonly rbac: RbacService,
+  ) {}
 
   async list(userId: string, query: CertificatesQueryDto) {
     const sourceFilter =
@@ -208,14 +213,24 @@ export class LearnerCertificatesService {
         fileStorageKey: true,
         fileName: true,
         fileMimeType: true,
+        user: { select: { orgUnitId: true } },
       },
     });
 
     if (!cert || !cert.fileStorageKey) {
       throw new NotFoundException('Certificate file not found');
     }
-    if (cert.userId !== actor.id && actor.role !== 'admin') {
-      throw new ForbiddenException('You do not have access to this certificate file');
+    if (cert.userId !== actor.id) {
+      const rbacActor = await this.rbac.user(actor.id);
+      const canViewByRbac = hasPermission(rbacActor, 'certificate', 'view');
+      let canViewByTeam = false;
+      if (!canViewByRbac && cert.user.orgUnitId) {
+        const managed = await managedOrgUnitIds(this.db, actor.id);
+        canViewByTeam = managed.includes(cert.user.orgUnitId);
+      }
+      if (!canViewByRbac && !canViewByTeam) {
+        throw new ForbiddenException('You do not have access to this certificate file');
+      }
     }
 
     // Prevent path traversal

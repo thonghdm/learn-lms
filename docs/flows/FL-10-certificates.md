@@ -97,3 +97,12 @@ Khi nhiều điều kiện cuối được ghi đồng thời, đối soát ph�
 ## Hồi quy [FL-07](FL-07-homework.md)
 
 Chấm đạt đồng thời với bài học cuối phải tạo tối đa một chứng chỉ. Tắt chứng chỉ vẫn hoàn thành khóa. Mở lại giữ chứng chỉ đã cấp.
+
+## Kiểm toán và khắc phục FL-10 ngày 15/12/2026
+
+Xem chi tiết phát hiện, bảng chuyển trạng thái và 8 bảng chuẩn hóa tại [Báo cáo kiểm toán FL-10](../FL-10-AUDIT-AND-IMPLEMENTATION-PLAN.md).
+
+- **Truy cập chứng chỉ học viên (`FL10-01`, `FL10-02`, `FL10-05`)**: `GET /enrollments/:courseId/certificate` chỉ trả chứng chỉ `source = 'COURSE'` ở trạng thái `APPROVED`, gắn `Cache-Control: private, no-store`, trả kèm `instructorName` và cho phép xem chứng chỉ lịch sử ngay cả khi khóa đã `ARCHIVED` (`LegacyAccessInterceptor` giữ cô lập `default-academic`). `GET /learner/certificates/:id/file` dùng RBAC `certificate:view` hoặc cây `OrgUnit` của Team Center thay cho `role === 'admin'`.
+- **Khóa giao dịch, tái kiểm tra phạm vi/quyền và chống tự duyệt (`FL10-03`, `FL10-04`)**: `CertificatesAdminService.review` khóa hàng `Certificate` (`FOR UPDATE`), tái kiểm tra quyền `certificate:create` hoặc `managedOrgUnitIds` + cây con sau khi giữ khóa, chặn tự duyệt (`userId === actorId` -> `403`) ở cả Admin Console và Team Center, và luôn ghi `AuditLog` (`CERTIFICATE_APPROVE`/`CERTIFICATE_REJECT`).
+- **Mẫu chứng chỉ và giao diện (`FL10-06`, `FL10-07`, `FL10-08`, `FL10-09`)**: `preview` ưu tiên `Course.certificateTemplateId` trước mẫu mặc định; `/dashboard/certificates` (desktop & mobile) ẩn nút mở chứng chỉ khóa khi chưa `APPROVED` và hiện badge trạng thái; `certificate.tsx` tách tải theo `sessionUserId:courseId` không tải lại khi refresh token, chờ `document.fonts.ready`, khóa xuất PNG theo `exportKey`, chuẩn hóa tên tệp và màu fallback in; khung chờ chứng chỉ tổ chức vừa viewport `320px`.
+- **Kiểm chứng trên worktree**: `certificates-fl10.verify.cjs` (12 kịch bản PostgreSQL thật trên `fl08pg:55438`) PASS; `course-gates-completion.verify.cjs` (9/9) PASS; backend `nest build` + `tsc --noEmit` PASS; frontend `eslint` (0 lỗi), `tsc --noEmit` và `next build` PASS. Kiểm thử trình duyệt/PNG thực tế trên browser chưa kiểm chứng.

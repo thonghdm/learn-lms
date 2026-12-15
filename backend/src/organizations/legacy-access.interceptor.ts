@@ -68,13 +68,16 @@ export class LegacyAccessInterceptor implements NestInterceptor {
         courseId = courseParamMatch[1];
       let course: any;
       if (courseId) {
+        const isCertificateRead =
+          req.method === 'GET' &&
+          /^\/enrollments\/[^/]+\/certificate$/.test(path);
         const learningAccess =
           !writing ||
           /^\/progress\//.test(path) ||
           path === '/enrollments/progress' ||
           (req.method === 'DELETE' && /^\/enrollments\/[^/]+$/.test(path));
         course = await this.db.course.findFirst({
-          where: isAdminLearningRoute
+          where: isAdminLearningRoute || isCertificateRead
             ? { id: String(courseId), organizationId: 'default-academic' }
             : learningAccess
               ? { id: String(courseId), ...visibleLearningCourse(user?.id) }

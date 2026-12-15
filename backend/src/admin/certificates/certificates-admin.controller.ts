@@ -44,8 +44,9 @@ export class CertificatesAdminController {
   }
   @Get('approvals') @RequirePermission('certificate', 'view') list(
     @Query() dto: ApprovalsQueryDto,
+    @Req() req,
   ) {
-    return this.service.list(dto);
+    return this.service.list(dto, undefined, req.user.id);
   }
   @Get('approvals/:id/preview')
   @RequirePermission('certificate', 'view')

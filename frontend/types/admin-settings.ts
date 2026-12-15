@@ -208,6 +208,7 @@ export interface CertificateApprovalItem {
   reviewNote: string | null;
   issuedAt: string | null;
   expiresAt: string | null;
+  isSelf?: boolean;
 }
 
 export type CertificateApprovalsResponse =

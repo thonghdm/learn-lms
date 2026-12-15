@@ -160,6 +160,7 @@ export class LearnerDashboardController {
     @Res({ passthrough: true }) res: Response,
   ) {
     const file = await this.certificates.getFile(certificateId, request.user);
+    res.setHeader('Cache-Control', 'private, no-store');
     res.setHeader('Content-Type', file.mimeType);
     res.setHeader(
       'Content-Disposition',

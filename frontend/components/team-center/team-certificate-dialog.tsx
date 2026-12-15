@@ -88,8 +88,13 @@ export function TeamCertificateDialog({
       onReviewed();
     } catch (error) {
       const { kind } = classifyApiError(error);
-      toast.error(getLocalizedApiError(error, t, { fallback: d.reviewError }));
-      if (kind === "conflict" || kind === "forbidden") resource.reload();
+      if (kind === "timeout" || kind === "network") {
+        toast.error(t.common.loading.ambiguousOutcome);
+        resource.reload();
+      } else {
+        toast.error(getLocalizedApiError(error, t, { fallback: d.reviewError }));
+        if (kind === "conflict" || kind === "forbidden") resource.reload();
+      }
     } finally {
       setAction(null);
     }

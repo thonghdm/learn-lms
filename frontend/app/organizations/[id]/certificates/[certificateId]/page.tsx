@@ -116,12 +116,12 @@ export default function CertificatePage({
       ) : !data || !certificate ? (
         <LoadingRegion
           label={t.common.loading.section}
-          className="flex flex-col items-center gap-6 rounded-xl border-4 border-muted p-10"
+          className="flex flex-col items-center gap-6 rounded-xl border-4 border-muted p-6 sm:p-10"
         >
           <Skeleton className="size-16 rounded-full" />
-          <Skeleton className="h-4 w-40" />
+          <Skeleton className="h-4 w-40 max-w-full" />
           <Skeleton className="h-10 w-80 max-w-full" />
-          <Skeleton className="h-8 w-56" />
+          <Skeleton className="h-8 w-56 max-w-full" />
           <Skeleton className="h-7 w-72 max-w-full" />
         </LoadingRegion>
       ) : (
