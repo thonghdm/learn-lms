@@ -78,6 +78,8 @@ services:
       NEXTAUTH_URL: ${NEXTAUTH_URL:?Set NEXTAUTH_URL}
       NEXTAUTH_SECRET: ${NEXTAUTH_SECRET:?Set 256-bit NEXTAUTH_SECRET}
       TRUST_PROXY: "true"
+      B2_ENDPOINT: ${B2_ENDPOINT:-}
+      B2_BUCKET_NAME: ${B2_BUCKET_NAME:-}
     ports:
       - "${FRONTEND_PORT:-3000}:3000"
     networks:
