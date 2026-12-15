@@ -45,10 +45,11 @@ test("FL11 external certificate validation, uncertain outcome, delete confirm, a
     };
   });
 
-  let currentUser = { id: "u1", name: "Alice", role: "student", accessToken: "tok1" };
+  const currentUser = { id: "u1", name: "Alice", role: "student", accessToken: "tok1" };
   let uploadCalls = 0;
   let deleteCalls = 0;
   let dashboardCalls = 0;
+  let certificationsEnabled = true;
   let listItems = [
     {
       id: "ext-pending",
@@ -120,6 +121,7 @@ test("FL11 external certificate validation, uncertain outcome, delete confirm, a
             external: listItems.length,
             pending: listItems.filter((i) => i.approvalStatus === "PENDING").length,
           },
+          certificationsEnabled,
         },
       });
     }
@@ -216,4 +218,10 @@ test("FL11 external certificate validation, uncertain outcome, delete confirm, a
   await expect(page.getByText("Approved External Cert")).toBeVisible();
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth);
   expect(overflow).toBeFalsy();
+
+  certificationsEnabled = false;
+  await page.reload();
+  await expect(page.getByText("Approved External Cert")).toBeVisible();
+  await expect(page.getByRole("button", { name: /Import external|Nhập chứng chỉ|匯入外部/ })).toBeDisabled();
+  await expect(page.getByRole("status")).toBeVisible();
 });

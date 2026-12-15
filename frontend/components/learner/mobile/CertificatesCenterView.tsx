@@ -149,8 +149,13 @@ function MobileCertificatesCenterContent({
     setFormError(null);
     const trimmedTitle = title.trim();
     const trimmedIssuer = issuerName.trim();
+    const todayUtc = new Date().toISOString().slice(0, 10);
     if (!trimmedTitle || !trimmedIssuer) {
       setFormError(cert.metadataRequiredError);
+      return;
+    }
+    if (issuedAt && issuedAt > todayUtc) {
+      setFormError(cert.futureIssuedAtError);
       return;
     }
     if (!file) {
@@ -236,6 +241,8 @@ function MobileCertificatesCenterContent({
   const items = data?.items ?? [];
   const pagination = data?.pagination ?? { page: 1, pageSize, total: 0, totalPages: 1 };
   const counts = data?.counts ?? { all: 0, course: 0, external: 0, pending: 0 };
+  const certificationsDisabled = data?.certificationsEnabled === false;
+  const todayUtc = new Date().toISOString().slice(0, 10);
   const inProgress = (dashboard?.courseHistory ?? []).filter(
     (course) => course.status === 'IN_PROGRESS',
   );
@@ -274,6 +281,7 @@ function MobileCertificatesCenterContent({
 
               <Button
                 type='button'
+                disabled={certificationsDisabled}
                 onClick={() => {
                   resetModal();
                   setModalOpen(true);
@@ -285,6 +293,12 @@ function MobileCertificatesCenterContent({
               </Button>
             </div>
           </header>
+
+          {certificationsDisabled ? (
+            <p role='status' className='rounded-xl border border-warning/30 bg-warning-soft px-4 py-3 text-sm text-foreground'>
+              {cert.moduleDisabledNotice}
+            </p>
+          ) : null}
 
           <Input
             aria-label={cert.searchPlaceholder}
@@ -550,6 +564,7 @@ function MobileCertificatesCenterContent({
                     disabled={submitting}
                     type='date'
                     required
+                    max={todayUtc}
                     value={issuedAt}
                     onChange={(e) => setIssuedAt(e.target.value)}
                   />

@@ -2,7 +2,7 @@
 
 **Baseline verified**: `bc1f0333d3c1d5acf65179db64ab6c9cded9abcd` (`origin/fix/fl-10-certificate-issuance-approval`)  
 **Branch**: `fix/fl-11-external-certificates`  
-**Status**: `NEEDS BUSINESS APPROVAL` (pending `D11-01` & `D11-02`; all independently actionable fixes implemented and verified)
+**Status**: `COMPLETED — READY FOR MERGE` (`D11-01` & `D11-02` approved, implemented, and verified)
 
 ---
 
@@ -18,8 +18,9 @@
 | `FL11-06` | Medium | EXT-04, EXT-05 | `backend/src/learner/learner-certificates.dto.ts`, `external-certificate-file.policy.ts` | **CONFIRMED (Fixed)** | Whitespace-only `title`/`issuerName` passed `@IsNotEmpty()`, and `new Date('2025-02-30')` silently rolled over in JS `Date`. Fixed via `@Transform(trim)` in DTO and `parseStrictCalendarDate`. |
 | `FL11-07` | Medium | EXT-13, EXT-15, EXT-16, EXT-17 | `frontend/components/learner/CertificatesCenterView.tsx`, `mobile/CertificatesCenterView.tsx`, `frontend/lib/blob-utils.ts` | **CONFIRMED (Fixed)** | Deletion had no `ConfirmDialog`; uncertain upload timeouts did not refresh list/dashboard; `DialogContent` lacked `onEscapeKeyDown`/`onInteractOutside` lock; account switch did not reset modal/state (`key={sessionUserId}`); `EXTERNAL` dates shifted by local timezone; `openBlobInNewTab` did not immediately revoke on `window.open` throw. All fixed across desktop and mobile views. |
 | `FL11-08` | Low | EXT-01, EXT-02, EXT-03, EXT-12 | `backend/src/learner/learner-certificates.service.ts`, `backend/src/admin/certificates/certificates-admin.service.ts` | **VERIFIED AS-IS** | FL-10 D10-01..D10-04 invariants preserved: server-derived `userId`, `organizationId = 'default-academic'`, `source = 'EXTERNAL'`, `approvalStatus = 'PENDING'`, non-self-review, OrgUnit subtree scope, and original `issuedAt` preserved on approval. |
-| `D11-01` | Info | EXT-05 | Business policy | **NEEDS BUSINESS DECISION** | Whether `issuedAt` for `EXTERNAL` certificates should allow future dates or be capped at `<= today` (UTC). Currently all valid calendar dates are accepted. |
-| `D11-02` | Info | EXT-12 | Business policy | **NEEDS BUSINESS DECISION** | Behavior of `EXTERNAL` upload/review when `Organization.modules` excludes `'certifications'`. Currently external uploads and reviews remain allowed (only `COURSE` approval checks `certifications` module per FL-10). |
+| `D11-01` | Medium | EXT-05 | `external-certificate-file.policy.ts`, `learner-certificates.service.ts`, `certificates-admin.service.ts`, `CertificatesCenterView.tsx` | **CONFIRMED (Approved & Fixed)** | Server-authoritative UTC calendar-date guard (`isFutureUtcCalendarDate`) rejects future `issuedAt` on new `EXTERNAL` uploads (`400 Bad Request`), aligns frontend `max={todayUtc}` + validation, blocks `PENDING -> APPROVED` for legacy future-dated external records (`409 Conflict`, preserving `PENDING`), allows authorized rejection, and preserves historical `APPROVED` records. |
+| `D11-02` | Medium | EXT-12 | `external-certificate-file.policy.ts`, `learner-certificates.service.ts`, `certificates-admin.service.ts`, `CertificatesCenterView.tsx`, `CertificateApprovalsPanel.tsx`, `team-certificate-dialog.tsx` | **CONFIRMED (Approved & Fixed)** | When `Organization.modules` on `default-academic` excludes `'certifications'`, blocks new `EXTERNAL` uploads (`409 Conflict` pre-write & in-tx, zero orphan files) and `PENDING -> APPROVED` (`409 Conflict` in-tx after lock), while preserving historical records, `GET /learner/certificates/:id/file`, authorized `REJECTED`, and eligible `PENDING`/`REJECTED` owner deletion (`APPROVED` remains `403`). |
+| `FL11-09` | Low | EXT-08, EXT-09, EXT-14 | `external-certificate-file.policy.ts`, `learner-certificates.service.ts` | **CONFIRMED (Fixed — Final Safety Review)** | Partial write cleanup skips `EEXIST` collisions; `lstat` + `verifyRealpathContainment` guards ancestor symlinks; non-owner `getFile` checks `rbacActor.active` and preserves FL-10 Admin Console vs Team Center authorization; PostgreSQL integration deterministically verifies both Approval-wins and Deletion-wins serialized outcomes. |
 
 ---
 
@@ -30,7 +31,7 @@
 | --- | --- | --- | --- |
 | `title` (`courseTitle`) | `CreateExternalCertificateDto.title` | Required non-empty string, `1..200` chars after trim | `trim()`, Unicode preserved |
 | `issuerName` | `CreateExternalCertificateDto.issuerName` | Required non-empty string, `1..160` chars after trim | `trim()`, Unicode preserved |
-| `issuedAt` | `CreateExternalCertificateDto.issuedAt` | Required strict calendar date (`YYYY-MM-DD` or ISO-8601) | UTC midnight for date-only |
+| `issuedAt` | `CreateExternalCertificateDto.issuedAt` | Required strict calendar date (`YYYY-MM-DD` or ISO-8601), must be `<= today` (server UTC calendar date) | UTC midnight for date-only |
 | `expiresAt` | `CreateExternalCertificateDto.expiresAt` | Optional strict calendar date; must be `>= issuedAt` | `null` if omitted/blank |
 | Server-derived fields | Server only | `organizationId = 'default-academic'`, `userId = actor.id`, `source = 'EXTERNAL'`, `approvalStatus = 'PENDING'`, `courseId = null`, `approvedById = null`, `reviewedAt = null`, `reviewNote = null` | Multipart overrides stripped by `ValidationPipe({ whitelist: true })` and ignored |
 
@@ -64,9 +65,10 @@ Multipart limits: `files: 1`, `fields: 20`, `fieldSize: 32 KiB`, `fileSize: 10 M
 | Failure Point | `commitPending` | DB State | File State | Client Outcome |
 | --- | --- | --- | --- | --- |
 | Validation / auth pre-check fails | N/A | Unchanged | Not written | `400` / `401` / `403` |
-| Disk write fails | N/A | Unchanged | Not written | `500`; no orphan |
+| Disk write fails (`!EEXIST`) | N/A | Unchanged | Partial file removed if unreferenced | Error returned |
+| Disk write fails (`EEXIST`) | N/A | Unchanged | Pre-existing file preserved | Error returned |
 | Transaction rolls back before commit | `false` | Rolled back | Removed if `fileStorageKey` unreferenced (`count === 0`) | Error returned |
-| Commit ACK lost / uncertain outcome | `true` | Committed | **Preserved** (never deleted when `commitPending === true`) | Frontend shows `ambiguousOutcome` + refreshes list & dashboard without auto-retry |
+| Commit ACK lost / uncertain outcome | `true` | **Unknown** (may have committed or rolled back) | **Preserved** (never deleted when `commitPending === true`) | Frontend shows `ambiguousOutcome` + refreshes list & dashboard without auto-retry |
 
 ### Table 6: Safe Deletion & Storage Cleanup
 1. Acquire `TenantConfig` lock (`rbac.mutate`), then `Certificate FOR UPDATE` (no `Enrollment` lock).

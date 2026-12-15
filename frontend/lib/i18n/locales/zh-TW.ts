@@ -3662,6 +3662,9 @@ export const zhTW: Messages = {
       invalidFileTypeError: "僅支援 PDF、JPG 或 PNG 格式。",
       fileTooLargeError: "檔案大小不可超過 10MB。",
       dateRangeError: "有效期限不可早於核發日期。",
+      futureIssuedAtError: "核發日期不可為未來日期。",
+      moduleDisabledNotice:
+        "證書模組目前已停用，暫無法上傳或審核新證書，但您原有的證書紀錄與檔案仍可正常檢視。",
       pageHeading: "您的證書",
       congratsLine: (courseTitle: string) =>
         `恭喜您完成課程「${courseTitle}」。`,

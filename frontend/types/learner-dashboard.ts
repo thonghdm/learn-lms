@@ -179,6 +179,7 @@ export interface LearnerCertificatesResponse {
     external: number;
     pending: number;
   };
+  certificationsEnabled?: boolean;
 }
 
 export interface LearnerAssessmentRow {

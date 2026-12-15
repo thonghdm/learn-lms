@@ -3934,6 +3934,9 @@ export const en: Messages = {
       invalidFileTypeError: "Only PDF, JPG, or PNG files are supported.",
       fileTooLargeError: "File size must not exceed 10MB.",
       dateRangeError: "Expiry date must be on or after issue date.",
+      futureIssuedAtError: "Issue date cannot be in the future.",
+      moduleDisabledNotice:
+        "The certifications module is currently disabled. New external certificate uploads and approvals are unavailable, while your existing records remain accessible.",
       pageHeading: "Your certificate",
       congratsLine: (courseTitle: string) =>
         `Congratulations on completing ${courseTitle}.`,

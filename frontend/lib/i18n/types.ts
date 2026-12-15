@@ -3714,6 +3714,8 @@ export interface LearningCenterMessages {
     invalidFileTypeError: string;
     fileTooLargeError: string;
     dateRangeError: string;
+    futureIssuedAtError: string;
+    moduleDisabledNotice: string;
     pageHeading: string;
     congratsLine: (courseTitle: string) => string;
     downloadButton: string;

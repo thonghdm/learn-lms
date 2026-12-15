@@ -24,10 +24,13 @@ import {
 } from '../team-center/team-scope.service';
 import { paginateArray } from '../common/pagination';
 import {
+  isAcademicCertificationsEnabled,
+  isFutureUtcCalendarDate,
   parseStrictCalendarDate,
   resolveSafeExternalCertPath,
   SAFE_INLINE_CERT_MIMES,
   validateExternalCertificateFile,
+  verifyRealpathContainment,
 } from './external-certificate-file.policy';
 import type {
   CertificatesQueryDto,
@@ -109,6 +112,9 @@ export class LearnerCertificatesService {
     try {
       const stats = await lstat(fullPath);
       if (stats.isSymbolicLink() || !stats.isFile()) {
+        return false;
+      }
+      if (!(await verifyRealpathContainment(this.storageDir, fullPath))) {
         return false;
       }
       await unlink(fullPath);
@@ -200,10 +206,12 @@ export class LearnerCertificatesService {
       defaultPageSize: 12,
     });
 
+    const certificationsEnabled = await isAcademicCertificationsEnabled(this.db);
     return {
       items,
       pagination,
       counts,
+      certificationsEnabled,
     };
   }
 
@@ -224,6 +232,9 @@ export class LearnerCertificatesService {
     }
 
     const issuedAt = parseStrictCalendarDate(dto.issuedAt, 'issuedAt');
+    if (isFutureUtcCalendarDate(issuedAt)) {
+      throw new BadRequestException('Issue date cannot be in the future');
+    }
     const expiresAt =
       dto.expiresAt && dto.expiresAt.trim()
         ? parseStrictCalendarDate(dto.expiresAt, 'expiresAt')
@@ -234,12 +245,25 @@ export class LearnerCertificatesService {
 
     const validatedFile = validateExternalCertificateFile(file);
     await this.assertActiveAcademicLearner(this.db, userId, sessionId);
+    if (!(await isAcademicCertificationsEnabled(this.db))) {
+      throw new ConflictException(
+        'Certifications module is currently disabled',
+      );
+    }
 
     const storageKey = `${randomUUID()}${validatedFile.extension}`;
     await mkdir(this.storageDir, { recursive: true });
-    await writeFile(join(this.storageDir, storageKey), validatedFile.buffer, {
-      flag: 'wx',
-    });
+    try {
+      await writeFile(join(this.storageDir, storageKey), validatedFile.buffer, {
+        flag: 'wx',
+      });
+    } catch (error) {
+      const code = (error as NodeJS.ErrnoException | null)?.code;
+      if (code !== 'EEXIST') {
+        await this.removeUnreferencedFile(storageKey);
+      }
+      throw error;
+    }
 
     let commitPending = false;
     try {
@@ -250,6 +274,11 @@ export class LearnerCertificatesService {
             userId,
             sessionId,
           );
+          if (!(await isAcademicCertificationsEnabled(tx))) {
+            throw new ConflictException(
+              'Certifications module is currently disabled',
+            );
+          }
           const record = await tx.certificate.create({
             data: {
               organizationId: ACADEMIC_ORGANIZATION_ID,
@@ -339,7 +368,12 @@ export class LearnerCertificatesService {
       await this.assertActiveAcademicLearner(this.db, actor.id, actor.sessionId);
     } else {
       const rbacActor = await this.rbac.user(actor.id);
-      const isSystemAdmin = rbacActor.active && isAdmin(rbacActor);
+      if (!rbacActor.active) {
+        throw new ForbiddenException(
+          'You do not have access to this certificate file',
+        );
+      }
+      const isSystemAdmin = isAdmin(rbacActor);
       let canViewByTeam = false;
       if (!isSystemAdmin && cert.user.orgUnitId) {
         const managed = await managedOrgUnitIds(this.db, actor.id);
@@ -366,7 +400,11 @@ export class LearnerCertificatesService {
     } catch {
       throw new NotFoundException('Certificate file missing on disk');
     }
-    if (stats.isSymbolicLink() || !stats.isFile()) {
+    if (
+      stats.isSymbolicLink() ||
+      !stats.isFile() ||
+      !(await verifyRealpathContainment(this.storageDir, fullPath))
+    ) {
       throw new NotFoundException('Certificate file missing on disk');
     }
 

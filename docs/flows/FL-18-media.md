@@ -73,4 +73,4 @@ Khi nộp lỗi sau upload, kiểm tra tham chiếu trước khi xóa bù. Worke
 
 ## Hồi quy [FL-11](FL-11-external-certs.md)
 
-Chứng chỉ bên ngoài lưu cục bộ tại `uploads/external-certificates` với `commitPending` giữ tệp khi kết quả commit không rõ và chỉ xóa tệp sau commit xóa khi `certificate.count === 0`. Tệp orphan còn lại khi sập tiến trình giữa ghi tệp/xóa bản ghi cần được đối soát trong phạm vi FL-18.
+Chứng chỉ bên ngoài lưu cục bộ tại `uploads/external-certificates` với `commitPending` giữ tệp khi kết quả commit DB chưa xác định, không xóa tệp sẵn có khi `EEXIST`, kiểm tra `lstat` + `realpath` chống symlink ở thư mục cha, và chỉ xóa tệp sau commit xóa khi `certificate.count === 0`. Tệp orphan còn lại khi sập tiến trình giữa ghi tệp/xóa bản ghi cần được đối soát trong phạm vi FL-18.

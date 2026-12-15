@@ -13,6 +13,10 @@ import {
   activeAcademicUser,
   managedOrgUnitIds,
 } from '../../team-center/team-scope.service';
+import {
+  isAcademicCertificationsEnabled,
+  isFutureUtcCalendarDate,
+} from '../../learner/external-certificate-file.policy';
 import { pagination, userSummary } from '../courses/course-builder.helpers';
 import { ApprovalsQueryDto, ReviewCertificateDto } from './template.dto';
 export interface CertificateScope {
@@ -239,6 +243,7 @@ export class CertificatesAdminService {
       ),
       pagination: pagination(page, pageSize, total),
       counts,
+      certificationsEnabled: await isAcademicCertificationsEnabled(this.db),
     };
   }
   async preview(id: string, scope?: CertificateScope, actorId?: string) {
@@ -288,6 +293,7 @@ export class CertificatesAdminService {
     return {
       template,
       approvalStatus: certificate.approvalStatus,
+      certificationsEnabled: await isAcademicCertificationsEnabled(this.db),
       values: {
         studentName:
           [certificate.user.firstName, certificate.user.lastName]
@@ -410,6 +416,21 @@ export class CertificatesAdminService {
         if (!evaluation.eligible) {
           throw new ConflictException(
             `Learner does not currently meet course completion requirements (${evaluation.reason})`,
+          );
+        }
+      }
+      if (status === 'APPROVED' && certificate.source === 'EXTERNAL') {
+        if (!(await isAcademicCertificationsEnabled(db))) {
+          throw new ConflictException(
+            'Certifications module is currently disabled',
+          );
+        }
+        if (
+          certificate.issuedAt &&
+          isFutureUtcCalendarDate(certificate.issuedAt)
+        ) {
+          throw new ConflictException(
+            'External certificate issue date cannot be in the future',
           );
         }
       }

@@ -214,11 +214,13 @@ export interface CertificateApprovalItem {
 export type CertificateApprovalsResponse =
   PageResponse<CertificateApprovalItem> & {
     counts: Record<CertificateApprovalStatus, number>;
+    certificationsEnabled?: boolean;
   };
 
 export interface CertificatePreviewResponse {
   template: CertificateTemplate | null;
   approvalStatus: CertificateApprovalStatus;
+  certificationsEnabled?: boolean;
   values: {
     studentName: string;
     employeeCode: string | null;

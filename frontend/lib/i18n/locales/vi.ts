@@ -3931,6 +3931,9 @@ export const vi: Messages = {
       invalidFileTypeError: "Chỉ hỗ trợ định dạng PDF, JPG hoặc PNG.",
       fileTooLargeError: "Dung lượng tệp tối đa 10MB.",
       dateRangeError: "Ngày hết hạn phải sau hoặc bằng ngày cấp.",
+      futureIssuedAtError: "Ngày cấp không được nằm trong tương lai.",
+      moduleDisabledNotice:
+        "Mô-đun chứng chỉ hiện đang tắt. Không thể tải lên hoặc phê duyệt chứng chỉ mới, nhưng các hồ sơ hiện có vẫn truy cập bình thường.",
       pageHeading: "Chứng chỉ của bạn",
       congratsLine: (courseTitle: string) =>
         `Chúc mừng bạn đã hoàn thành khóa học ${courseTitle}.`,

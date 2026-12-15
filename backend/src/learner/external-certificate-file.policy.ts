@@ -1,4 +1,5 @@
 import { BadRequestException } from '@nestjs/common';
+import { realpath } from 'node:fs/promises';
 import { extname, resolve, sep } from 'node:path';
 import { safeFilename } from '../admin/media/media-file-policy';
 
@@ -170,4 +171,56 @@ export function parseStrictCalendarDate(value: string, fieldName: string): Date 
     throw new BadRequestException(`Invalid ${fieldName} date`);
   }
   return parsed;
+}
+
+export function isFutureUtcCalendarDate(date: Date, now = new Date()): boolean {
+  const candidateUtcDay = Date.UTC(
+    date.getUTCFullYear(),
+    date.getUTCMonth(),
+    date.getUTCDate(),
+  );
+  const currentUtcDay = Date.UTC(
+    now.getUTCFullYear(),
+    now.getUTCMonth(),
+    now.getUTCDate(),
+  );
+  return candidateUtcDay > currentUtcDay;
+}
+
+export async function isAcademicCertificationsEnabled(db: {
+  organization: {
+    findUnique(args: {
+      where: { id: string };
+      select: { modules: true };
+    }): Promise<{ modules: string } | null>;
+  };
+}): Promise<boolean> {
+  const org = await db.organization.findUnique({
+    where: { id: 'default-academic' },
+    select: { modules: true },
+  });
+  if (!org?.modules) {
+    return false;
+  }
+  try {
+    const parsed: unknown = JSON.parse(org.modules);
+    return Array.isArray(parsed) && parsed.includes('certifications');
+  } catch {
+    return false;
+  }
+}
+
+export async function verifyRealpathContainment(
+  storageDir: string,
+  fullPath: string,
+): Promise<boolean> {
+  try {
+    const [realRoot, realFile] = await Promise.all([
+      realpath(storageDir),
+      realpath(fullPath),
+    ]);
+    return realFile.startsWith(realRoot + sep);
+  } catch {
+    return false;
+  }
 }

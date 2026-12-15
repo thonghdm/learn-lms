@@ -310,7 +310,94 @@ async function run() {
     assert.equal(del3.status, 200);
     assert.equal(fs.existsSync(path.join(uploadDir, dbCert3.fileStorageKey)), false);
 
-    // 10. Revoked session rejected (401)
+    // 10. Deterministic deletion-wins vs approval race
+    const upRace = await req('POST', '/learner/certificates/external', tok.learnerA, makeUploadForm({ title: 'Race Del' }), true);
+    assert.equal(upRace.status, 201);
+    const dbRace = await db.certificate.findUniqueOrThrow({ where: { id: upRace.data.id } });
+    keysToCleanup.add(dbRace.fileStorageKey);
+    const delRace = await req('DELETE', `/learner/certificates/${dbRace.id}`, tok.learnerA);
+    assert.equal(delRace.status, 200);
+    const appRace = await req('POST', `/admin/certificates/approvals/${dbRace.id}/approve`, tok.managerA, { reviewNote: 'too late' });
+    assert.equal(appRace.status, 404);
+    assert.equal(
+      await db.auditLog.count({ where: { resourceType: 'Certificate', resourceId: dbRace.id, action: 'CERTIFICATE_APPROVE' } }),
+      0,
+    );
+
+    // 11. D11-01: today UTC accepted, future issuedAt rejected (400), future PENDING cert blocked on approve (409) but rejectable
+    const todayUtc = new Date().toISOString().slice(0, 10);
+    const tomorrowUtc = new Date(Date.now() + 2 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+    const upToday = await req('POST', '/learner/certificates/external', tok.learnerA, makeUploadForm({ title: 'Today Cert', issuedAt: todayUtc }), true);
+    assert.equal(upToday.status, 201);
+    const dbToday = await db.certificate.findUniqueOrThrow({ where: { id: upToday.data.id } });
+    keysToCleanup.add(dbToday.fileStorageKey);
+
+    const upFuture = await req('POST', '/learner/certificates/external', tok.learnerA, makeUploadForm({ title: 'Future Cert', issuedAt: tomorrowUtc }), true);
+    assert.equal(upFuture.status, 400);
+
+    const legacyFutureCert = await db.certificate.create({
+      data: {
+        organizationId: 'default-academic',
+        userId: learnerA.id,
+        courseTitle: 'Legacy Future Pending',
+        source: 'EXTERNAL',
+        approvalStatus: 'PENDING',
+        issuerName: 'Legacy Org',
+        issuedAt: new Date(Date.now() + 3 * 24 * 60 * 60 * 1000),
+        fileStorageKey: dbToday.fileStorageKey,
+        fileName: 'legacy.pdf',
+        fileMimeType: 'application/pdf',
+        fileSizeBytes: 10,
+      },
+    });
+    const futureAppRes = await req('POST', `/admin/certificates/approvals/${legacyFutureCert.id}/approve`, tok.managerA, { reviewNote: 'ok' });
+    assert.equal(futureAppRes.status, 409);
+    const stillPending = await db.certificate.findUniqueOrThrow({ where: { id: legacyFutureCert.id } });
+    assert.equal(stillPending.approvalStatus, 'PENDING');
+    const futureRejRes = await req('POST', `/admin/certificates/approvals/${legacyFutureCert.id}/reject`, tok.managerA, { reviewNote: 'future date' });
+    assert.ok(futureRejRes.status === 200 || futureRejRes.status === 201);
+
+    // 12. D11-02: disabled certifications module blocks new uploads (409, no orphan file) and approvals (409), preserves file access, reject & eligible delete
+    const filesBeforeDisable = new Set(fs.readdirSync(uploadDir));
+    await db.organization.update({
+      where: { id: 'default-academic' },
+      data: { modules: JSON.stringify([]) },
+    });
+    const listDisabled = await req('GET', '/learner/certificates', tok.learnerA);
+    assert.equal(listDisabled.status, 200);
+    assert.equal(listDisabled.data.certificationsEnabled, false);
+
+    const upDisabled = await req('POST', '/learner/certificates/external', tok.learnerA, makeUploadForm({ title: 'Blocked' }), true);
+    assert.equal(upDisabled.status, 409);
+    assert.deepEqual(new Set(fs.readdirSync(uploadDir)), filesBeforeDisable);
+
+    const appDisabled = await req('POST', `/admin/certificates/approvals/${dbToday.id}/approve`, tok.managerA, { reviewNote: 'ok' });
+    assert.equal(appDisabled.status, 409);
+    const fileTodayRes = await req('GET', `/learner/certificates/${dbToday.id}/file`, tok.learnerA);
+    assert.equal(fileTodayRes.status, 200, `expected 200 for dbToday file, got ${fileTodayRes.status}: ${fileTodayRes.data?.toString?.()}`);
+
+    await db.organization.update({
+      where: { id: 'default-academic' },
+      data: { modules: JSON.stringify(['certifications']) },
+    });
+    const upApproved = await req('POST', '/learner/certificates/external', tok.learnerA, makeUploadForm({ title: 'Approved For Disabled Test' }), true);
+    assert.equal(upApproved.status, 201);
+    const dbApproved = await db.certificate.findUniqueOrThrow({ where: { id: upApproved.data.id } });
+    keysToCleanup.add(dbApproved.fileStorageKey);
+    const appOk = await req('POST', `/admin/certificates/approvals/${dbApproved.id}/approve`, tok.managerA, { reviewNote: 'ok' });
+    assert.ok(appOk.status === 200 || appOk.status === 201);
+    await db.organization.update({
+      where: { id: 'default-academic' },
+      data: { modules: JSON.stringify([]) },
+    });
+
+    assert.equal((await req('GET', `/learner/certificates/${dbApproved.id}/file`, tok.learnerA)).status, 200);
+    assert.equal((await req('DELETE', `/learner/certificates/${dbApproved.id}`, tok.learnerA)).status, 403);
+    const rejDisabled = await req('POST', `/admin/certificates/approvals/${dbToday.id}/reject`, tok.managerA, { reviewNote: 'rejected while disabled' });
+    assert.ok(rejDisabled.status === 200 || rejDisabled.status === 201);
+    assert.equal((await req('DELETE', `/learner/certificates/${dbToday.id}`, tok.learnerA)).status, 200);
+
+    // 13. Revoked session rejected (401)
     await db.authSession.updateMany({ where: { userId: learnerA.id }, data: { revokedAt: new Date() } });
     const revRes = await req('POST', '/learner/certificates/external', tok.learnerA, makeUploadForm({ title: 'Revoked' }), true);
     assert.equal(revRes.status, 401);

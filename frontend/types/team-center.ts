@@ -128,6 +128,7 @@ export interface TeamCertificatesResponse {
   items: TeamCertificateItem[];
   pagination: TeamPagination;
   counts: Record<CertificateStatus, number>;
+  certificationsEnabled?: boolean;
 }
 export interface TeamCertificatePreview {
   template: {
@@ -137,6 +138,7 @@ export interface TeamCertificatePreview {
     configJson: unknown;
   } | null;
   approvalStatus: CertificateStatus;
+  certificationsEnabled?: boolean;
   values: {
     studentName: string;
     employeeCode: string | null;

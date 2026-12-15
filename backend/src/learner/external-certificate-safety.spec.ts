@@ -1,6 +1,7 @@
-import { BadRequestException } from '@nestjs/common';
+import { BadRequestException, ConflictException } from '@nestjs/common';
 import {
   buildContentDisposition,
+  isFutureUtcCalendarDate,
   MAX_EXTERNAL_CERT_BYTES,
   parseStrictCalendarDate,
   resolveSafeExternalCertPath,
@@ -119,6 +120,14 @@ describe('external certificate file and date policy', () => {
     expect(() =>
       parseStrictCalendarDate('not-a-date', 'issuedAt'),
     ).toThrow(BadRequestException);
+
+    const now = new Date('2026-12-15T10:00:00.000Z');
+    expect(
+      isFutureUtcCalendarDate(new Date('2026-12-15T00:00:00.000Z'), now),
+    ).toBe(false);
+    expect(
+      isFutureUtcCalendarDate(new Date('2026-12-16T00:00:00.000Z'), now),
+    ).toBe(true);
   });
 });
 
@@ -133,6 +142,11 @@ describe('external certificate ambiguous commit and reference-checked cleanup', 
           id: 'user-1',
           email: 'u1@test.invalid',
         }),
+      },
+      organization: {
+        findUnique: jest
+          .fn()
+          .mockResolvedValue({ modules: JSON.stringify(['certifications']) }),
       },
       certificate: {
         count: jest.fn().mockResolvedValue(0),
@@ -207,5 +221,39 @@ describe('external certificate ambiguous commit and reference-checked cleanup', 
 
     db.certificate.count.mockResolvedValueOnce(1);
     await expect(removeFn('some-key.pdf')).resolves.toBe(false);
+  });
+
+  it('rejects future issuedAt and disabled certifications module before writing files', async () => {
+    const { db, service } = makeService();
+    const tomorrow = new Date(Date.now() + 2 * 24 * 60 * 60 * 1000)
+      .toISOString()
+      .slice(0, 10);
+    const validFile = {
+      originalname: 'aws.pdf',
+      mimetype: 'application/pdf',
+      size: 9,
+      buffer: Buffer.from('%PDF-1.7\n'),
+    };
+
+    await expect(
+      service.createExternal(
+        'user-1',
+        { title: 'Future Cert', issuerName: 'AWS', issuedAt: tomorrow },
+        validFile,
+        'sess-1',
+      ),
+    ).rejects.toThrow(BadRequestException);
+
+    db.organization.findUnique.mockResolvedValueOnce({
+      modules: JSON.stringify([]),
+    });
+    await expect(
+      service.createExternal(
+        'user-1',
+        { title: 'Disabled Cert', issuerName: 'AWS', issuedAt: '2025-01-01' },
+        validFile,
+        'sess-1',
+      ),
+    ).rejects.toThrow(ConflictException);
   });
 });

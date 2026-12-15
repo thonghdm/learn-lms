@@ -242,6 +242,10 @@ export function CertificateApprovalsPanel() {
                                   type="button"
                                   size="sm"
                                   variant="outline"
+                                  disabled={
+                                    resource.data?.certificationsEnabled ===
+                                    false
+                                  }
                                   onClick={() => {
                                     setReviewNote("");
                                     setReviewing({ item, action: "approve" });

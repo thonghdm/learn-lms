@@ -176,7 +176,11 @@ export function TeamCertificateDialog({
                 {d.reject}
               </ButtonLoading>
               <ButtonLoading
-                disabled={busy || resource.loading}
+                disabled={
+                  busy ||
+                  resource.loading ||
+                  resource.data?.certificationsEnabled === false
+                }
                 loading={action === "approve"}
                 loadingText={t.common.loading.confirming}
                 onClick={() => void review.run("approve")}
