@@ -100,10 +100,9 @@ description: Dùng khi sửa hoặc rà soát đăng ký và phân công chươn
 - (`D13-03`, `D13-04`) `GET /admin/email-logs*` phạm vi theo `managedOrgUnitIds` (chỉ `Role.isSystemAdmin` xem toàn cục). `POST /admin/email-logs/:id/retry` chỉ dành cho `Role.isSystemAdmin`, chỉ nhận `failed` còn đủ điều kiện khi `EMAIL_ENABLED=true`, yêu cầu `acknowledgeDuplicateRisk: true` với bản ghi `DELIVERY_UNCERTAIN` và ghi `AuditLog`. Lease quá hạn, timeout sau `sendMail` hoặc lỗi DB sau khi SMTP chấp nhận chuyển sang `failed` với `DELIVERY_UNCERTAIN`, không tự động gửi lại.
 - Bộ đếm chưa đọc trên `/learner/dashboard` loại trừ thông báo hết hạn đồng bộ với `/learner/notifications`; `markAllNotificationsRead` chỉ đánh dấu bản ghi có `createdAt <= cutoff` và giữ nguyên `readAt` gốc khi đánh dấu lặp.
 
-## FL-14 � Ngu?i d�ng, vai tr� v� ph�n quy?n
+## FL-14 · Người dùng, vai trò và phân quyền
 
-- Ch? System Admin (`Role.isSystemAdmin` ho?c `User.role='admin'`) c� quy?n to�n c?c. Kh�ng so s�nh theo t�n role.
-- T?o ho?c s?a role: ngo�i `assertBelow` theo c?p b?c, t�i kho?n kh�ng ph?i System Admin kh�ng du?c b?t quy?n m� m�nh kh�ng c� (`RbacService.assertCanGrant`).
-- B?o v? admin cu?i c�ng d?m admin h?p l? (`eligibleAdminWhere`): active v� c� membership `default-academic` active.
-- Chuy?n admin ch?y trong `RbacService.mutate`, d�ch c?n membership active, ghi `AuditLog` `ADMIN_TRANSFER`.
-- Danh s�ch, chi ti?t v� CSV ngu?i d�ng tr? `Cache-Control: private, no-store`.
+- **Chuẩn System Admin (`D14-04`):** Chỉ `Role.isSystemAdmin` (kèm tài khoản `active` và membership `'default-academic'` `active`) mang lại quyền System Admin học thuật. Không dùng tên role hoặc cờ legacy `User.role === 'admin'` đơn lẻ để vượt quyền học thuật.
+- **Ngoại lệ phạm vi nhân sự (`D14-01`):** Quyền `employee.*` áp dụng toàn cục trong `default-academic` (không yêu cầu `OrgUnitManager`), nhưng không mở rộng sang tổ chức riêng và không cấp quyền duyệt đăng ký (FL-03), chấm bài tập (FL-07), bài thi (FL-08), chứng chỉ (FL-10), khảo sát ẩn danh (FL-12), thông báo/email log (FL-13) hay Team Center.
+- **Ủy quyền và chống leo thang (`D14-02`):** Actor không phải System Admin bị chặn sửa chính mình, tài khoản/role ngang hoặc cao cấp hơn; tạo/sửa role, tạo user, gán role, import CSV và default role đều phải qua `RbacService.assertCanGrant` (chỉ được cấp quyền mà actor đang có hiệu lực); sửa thông tin nhạy cảm (`password`, `email`, `username`, `active`, `canAccessConsole`, `leaveDate`) phải qua `assertCanControl`; `reorder` và `set-default` chỉ dành cho System Admin.
+- **Chuyển giao Admin & bảo vệ admin cuối (`D14-03`):** Bảo vệ admin cuối đếm theo `eligibleAdminWhere`. Chuyển giao admin chạy trong `RbacService.mutate`, kiểm tra cả hai phía có membership `'default-academic'` active, thu hồi toàn bộ `AuthSession` của **cả nguồn và đích**, đồng bộ `Membership.role`, ghi `AuditLog` `ADMIN_TRANSFER` và ngắt SSE cả hai phía sau commit.

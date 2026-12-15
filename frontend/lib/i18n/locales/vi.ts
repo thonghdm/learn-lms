@@ -1850,7 +1850,7 @@ export const vi: Messages = {
     transferFirst: "Chuyển quyền quản trị cho tài khoản này?",
     transferSecond: "Xác nhận chuyển giao lần cuối",
     transferFinalHint:
-      "Bạn sẽ được đăng xuất sau khi chuyển giao để cập nhật quyền.",
+      "Cả hai tài khoản sẽ bị đăng xuất khỏi mọi phiên hoạt động và cần đăng nhập lại để cập nhật quyền.",
     transferred: "Đã chuyển giao quyền quản trị",
     roleRequired: "Chọn ít nhất một vai trò.",
     importHint:

@@ -215,8 +215,23 @@ export class EnterpriseUsersService {
         target = await this.rbac.user(id, db);
       this.rbac.assertBelow(actor, highestLevel(target));
       const changeRoles = dto.roleIds !== undefined || dto.role !== undefined;
+      const sensitive =
+        changeRoles ||
+        dto.password !== undefined ||
+        dto.email !== undefined ||
+        dto.username !== undefined ||
+        dto.active !== undefined ||
+        dto.canAccessConsole !== undefined ||
+        dto.leaveDate !== undefined;
+      if (sensitive) this.rbac.assertCanControl(actor, target);
       const roles = changeRoles
-        ? await this.rbac.assignableRoles(db, actor, dto.roleIds, dto.role)
+        ? await this.rbac.assignableRoles(
+            db,
+            actor,
+            dto.roleIds,
+            dto.role,
+            target.userRoles.map((link) => link.roleId),
+          )
         : target.userRoles.map((link) => link.role);
       const admin = changeRoles
         ? roles.some((role) => role.isSystemAdmin)
@@ -301,6 +316,7 @@ export class EnterpriseUsersService {
       const actor = await this.rbac.user(actorId, db),
         target = await this.rbac.user(id, db);
       this.rbac.assertBelow(actor, highestLevel(target));
+      this.rbac.assertCanControl(actor, target);
       await this.protectLastAdmin(db, target);
       await erasePersonalityAccount(db, id);
       await db.user.delete({ where: { id } });
@@ -308,67 +324,106 @@ export class EnterpriseUsersService {
   }
 
   transferAdmin(actorId: string, targetId: string) {
-    return this.rbac.mutate(async (db) => {
-      const actor = await this.rbac.user(actorId, db),
-        target = await this.rbac.user(targetId, db);
-      if (!isAdmin(actor))
-        throw new ForbiddenException('System Admin required');
-      if (!target.active || actorId === targetId)
-        throw new BadRequestException('Choose another active user');
-      const membership = await db.membership.findUnique({
-        where: {
-          organizationId_userId: {
+    const revoked = [actorId, targetId];
+    return this.rbac
+      .mutate(async (db) => {
+        const actor = await this.rbac.user(actorId, db);
+        if (!isAdmin(actor) || !actor.active)
+          throw new ForbiddenException('System Admin required');
+        if (actorId === targetId)
+          throw new BadRequestException('Choose another active user');
+        const target = await this.rbac.user(targetId, db);
+        if (!target.active)
+          throw new BadRequestException('Choose another active user');
+        const memberships = await db.membership.findMany({
+          where: {
             organizationId: 'default-academic',
-            userId: targetId,
+            userId: { in: revoked },
+            active: true,
           },
-        },
-      });
-      if (!membership?.active)
-        throw new BadRequestException('Target needs an active academic membership');
-      const admin = await db.role.findFirstOrThrow({
-        where: { isSystemAdmin: true, level: 1 },
-      });
-      await db.userRole.deleteMany({
-        where: { userId: actorId, role: { isSystemAdmin: true } },
-      });
-      await db.userRole.upsert({
-        where: { userId_roleId: { userId: targetId, roleId: admin.id } },
-        create: { userId: targetId, roleId: admin.id },
-        update: {},
-      });
-      if (!(await db.userRole.count({ where: { userId: actorId } }))) {
-        const fallback = await db.role.findFirstOrThrow({
-          where: { isDefault: true },
         });
-        await db.userRole.create({
-          data: { userId: actorId, roleId: fallback.id },
+        if (memberships.length !== 2)
+          throw new BadRequestException(
+            'Source and target need an active academic membership',
+          );
+        const admin = await db.role.findFirstOrThrow({
+          where: { isSystemAdmin: true, level: 1 },
         });
-      }
-      await db.user.update({
-        where: { id: actorId },
-        data: { role: 'student', canAccessConsole: false },
+        await db.userRole.deleteMany({
+          where: { userId: actorId, role: { isSystemAdmin: true } },
+        });
+        await db.userRole.upsert({
+          where: { userId_roleId: { userId: targetId, roleId: admin.id } },
+          create: { userId: targetId, roleId: admin.id },
+          update: {},
+        });
+        const remaining = await db.userRole.count({
+          where: { userId: actorId },
+        });
+        if (!remaining) {
+          const fallback = await db.role.findFirst({
+            where: { isDefault: true, isSystemAdmin: false },
+          });
+          if (!fallback)
+            throw new ConflictException('A non-admin default role is required');
+          await db.userRole.create({
+            data: { userId: actorId, roleId: fallback.id },
+          });
+        }
+        await db.user.update({
+          where: { id: actorId },
+          data: {
+            role: actor.role === 'admin' ? 'student' : actor.role,
+            canAccessConsole: remaining ? actor.canAccessConsole : false,
+          },
+        });
+        await db.user.update({
+          where: { id: targetId },
+          data: { role: 'admin', canAccessConsole: true },
+        });
+        await db.membership.updateMany({
+          where: {
+            organizationId: 'default-academic',
+            userId: actorId,
+            role: 'admin',
+          },
+          data: { role: 'learner' },
+        });
+        await db.membership.update({
+          where: {
+            organizationId_userId: {
+              organizationId: 'default-academic',
+              userId: targetId,
+            },
+          },
+          data: { role: 'admin' },
+        });
+        const config = await db.tenantConfig.findUniqueOrThrow({
+          where: { id: 'default' },
+        });
+        if ((await db.user.count({ where: quotaWhere })) > config.maxActiveUsers)
+          throw new ConflictException('Active user quota reached');
+        if ((await db.user.count({ where: eligibleAdminWhere })) < 1)
+          throw new ConflictException('A System Admin must remain eligible');
+        await db.authSession.updateMany({
+          where: { userId: { in: revoked }, revokedAt: null },
+          data: { revokedAt: new Date() },
+        });
+        await db.auditLog.create({
+          data: {
+            actorId,
+            action: 'ADMIN_TRANSFER',
+            resourceType: 'User',
+            resourceId: targetId,
+            metadataJson: { sourceUserId: actorId, targetUserId: targetId },
+          },
+        });
+        return { transferred: true, userId: targetId, reauthRequired: true };
+      })
+      .then((result) => {
+        for (const userId of revoked) this.realtime?.invalidateUser(userId);
+        return result;
       });
-      await db.user.update({
-        where: { id: targetId },
-        data: { role: 'admin', canAccessConsole: true },
-      });
-      // Demotion consumes the slot freed by promotion; transfers to an existing admin still respect quota.
-      const config = await db.tenantConfig.findUniqueOrThrow({
-        where: { id: 'default' },
-      });
-      if ((await db.user.count({ where: quotaWhere })) > config.maxActiveUsers)
-        throw new ConflictException('Active user quota reached');
-      await db.auditLog.create({
-        data: {
-          actorId,
-          action: 'ADMIN_TRANSFER',
-          resourceType: 'User',
-          resourceId: targetId,
-          metadataJson: { sourceUserId: actorId, targetUserId: targetId },
-        },
-      });
-      return { transferred: true, userId: targetId };
-    });
   }
 
   async export(query: UsersQueryDto) {

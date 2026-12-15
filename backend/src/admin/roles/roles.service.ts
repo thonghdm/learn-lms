@@ -7,7 +7,12 @@ import {
 } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service';
 import { RBAC_MODULES } from '../../rbac/rbac.constants';
-import { RbacService } from '../../rbac/rbac.service';
+import {
+  highestLevel,
+  isAdmin,
+  RbacService,
+  roleInclude,
+} from '../../rbac/rbac.service';
 import { CreateRoleDto, UpdateRoleDto } from './dto/role.dto';
 
 const SUPPORTED_I18N_KEYS = ['vi', 'zh-TW', 'en'] as const;
@@ -103,6 +108,7 @@ export class RolesService {
     this.validate(dto);
     return this.rbac.mutate(async (db) => {
       const actor = await this.rbac.user(actorId, db);
+      this.rbac.assertSystemAdmin(actor);
       const role = await db.role.findUniqueOrThrow({ where: { id } });
       if (role.isSystemAdmin)
         throw new ForbiddenException('System Admin role is immutable');
@@ -113,12 +119,26 @@ export class RolesService {
         dto.permissions,
         role.permissions as Record<string, Record<string, boolean>>,
       );
+      if (!isAdmin(actor)) {
+        const holders = await db.user.findMany({
+          where: { userRoles: { some: { roleId: id } } },
+          include: roleInclude,
+        });
+        for (const holder of holders) {
+          if (holder.id === actor.id)
+            throw new ForbiddenException(
+              'Cannot modify a role assigned to yourself',
+            );
+          this.rbac.assertBelow(actor, highestLevel(holder));
+        }
+      }
       return db.role.update({ where: { id }, data: dto });
     });
   }
   reorder(actorId: string, orderedIds: string[]) {
     return this.rbac.mutate(async (db) => {
       const actor = await this.rbac.user(actorId, db);
+      this.rbac.assertSystemAdmin(actor);
       const roles = await db.role.findMany({ where: { isSystemAdmin: false } });
       if (
         orderedIds.length !== roles.length ||
@@ -140,6 +160,7 @@ export class RolesService {
   setDefault(actorId: string, id: string) {
     return this.rbac.mutate(async (db) => {
       const actor = await this.rbac.user(actorId, db);
+      this.rbac.assertSystemAdmin(actor);
       const role = await db.role.findUniqueOrThrow({ where: { id } });
       if (role.isSystemAdmin)
         throw new BadRequestException('System Admin cannot be default');

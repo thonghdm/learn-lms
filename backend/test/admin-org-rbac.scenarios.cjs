@@ -41,6 +41,9 @@ async function verifyAdminOrgRbac(app, db, secret) {
       method,
       headers: {
         Authorization: `Bearer ${token}`,
+        ...(process.env.INTERNAL_API_KEY
+          ? { 'x-internal-api-key': process.env.INTERNAL_API_KEY }
+          : {}),
         ...(body === undefined ? {} : { 'Content-Type': 'application/json' }),
       },
       ...(body === undefined ? {} : { body: JSON.stringify(body) }),
@@ -193,6 +196,9 @@ async function verifyAdminOrgRbac(app, db, secret) {
         method: 'POST',
         headers: {
           Authorization: `Bearer ${concurrentToken}`,
+          ...(process.env.INTERNAL_API_KEY
+            ? { 'x-internal-api-key': process.env.INTERNAL_API_KEY }
+            : {}),
           'Content-Type': 'application/json',
         },
         body: JSON.stringify({ username, password: 'Password123!' }),

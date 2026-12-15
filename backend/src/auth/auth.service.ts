@@ -202,7 +202,7 @@ export class AuthService {
 
     const [defaultRole, hq] = await Promise.all([
       this.prisma.role.findFirst({
-        where: { isDefault: true },
+        where: { isDefault: true, isSystemAdmin: false },
         select: { id: true },
       }),
       this.prisma.orgUnit.findUnique({

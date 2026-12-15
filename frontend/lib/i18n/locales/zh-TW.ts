@@ -1744,7 +1744,8 @@ export const zhTW: Messages = {
     transferHint: "您將失去系統管理權限，接收者必須為啟用中的帳號。",
     transferFirst: "要將管理權限轉移至此帳號嗎？",
     transferSecond: "最後確認管理權限轉移",
-    transferFinalHint: "轉移後將登出，以重新載入權限。",
+    transferFinalHint:
+      "轉移後雙方帳號的所有有效工作階段皆會登出，須重新登入以載入最新權限。",
     transferred: "已轉移管理權限",
     roleRequired: "請至少選擇一個角色。",
     importHint:

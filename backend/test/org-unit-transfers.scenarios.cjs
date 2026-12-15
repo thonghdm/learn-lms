@@ -32,9 +32,14 @@ async function verifyOrgUnitTransfers(app, db, secret, transfers) {
         ...extra,
       },
     });
+  const sysAdminRole = await db.role.findFirstOrThrow({
+    where: { isSystemAdmin: true },
+  });
   const admin = await makeUser('transfer-admin', {
     role: 'admin',
+    canAccessConsole: true,
     orgUnitId: null,
+    userRoles: { create: { roleId: sysAdminRole.id } },
   });
   const request = async (method, path, body, as = admin.id) => {
     const bearer = as ? await signSessionToken(db, jwt, { sub: as }) : null;
@@ -42,6 +47,9 @@ async function verifyOrgUnitTransfers(app, db, secret, transfers) {
       method,
       headers: {
         ...(bearer ? { Authorization: `Bearer ${bearer}` } : {}),
+        ...(process.env.INTERNAL_API_KEY
+          ? { 'x-internal-api-key': process.env.INTERNAL_API_KEY }
+          : {}),
         ...(body === undefined ? {} : { 'Content-Type': 'application/json' }),
       },
       ...(body === undefined ? {} : { body: JSON.stringify(body) }),

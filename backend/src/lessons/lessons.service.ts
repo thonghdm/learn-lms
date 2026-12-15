@@ -35,9 +35,9 @@ export class LessonsService {
 
   async findAll(
     courseId: string,
-    viewer?: { id?: string; role?: string } | null,
+    viewer?: { id?: string; isSystemAdmin?: boolean } | null,
   ) {
-    const isAdmin = viewer?.role === 'admin';
+    const isAdmin = viewer?.isSystemAdmin === true;
     if (!courseId && !isAdmin) {
       return [];
     }
@@ -114,7 +114,7 @@ export class LessonsService {
     });
   }
 
-  async findOne(id: string, viewer?: { id?: string; role?: string } | null) {
+  async findOne(id: string, viewer?: { id?: string; isSystemAdmin?: boolean } | null) {
     const lesson = await this.prisma.lesson.findUnique({
       where: { id: id.toString() },
       include: {
@@ -127,7 +127,7 @@ export class LessonsService {
         },
       },
     });
-    const isAdmin = viewer?.role === 'admin';
+    const isAdmin = viewer?.isSystemAdmin === true;
     if (
       !lesson ||
       lesson.course.organizationId !== 'default-academic' ||

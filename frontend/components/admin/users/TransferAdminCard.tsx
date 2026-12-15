@@ -29,7 +29,7 @@ export function TransferAdminCard({ target }: { target: EnterpriseUser }) {
     toast.success(d.transferred);
     await performSignOut({ callbackUrl: '/auth/signin' });
   }, { keepPendingOnSuccess: true });
-  const admin = actor.data?.role === 'admin' || actor.data?.roles.some(role => role.isSystemAdmin);
+  const admin = Boolean(actor.data?.roles.some(role => role.isSystemAdmin));
   if (!admin || !target.active || target.id === session?.user.id) return null;
   return (
     <Card className='border-destructive/30'>

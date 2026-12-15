@@ -86,7 +86,7 @@ export class CoursesService {
 
   async findOne(
     id: string,
-    viewer?: { id?: string; role?: string } | null,
+    viewer?: { id?: string; isSystemAdmin?: boolean } | null,
   ) {
     const course = await this.prisma.course.findUnique({
       where: { id },
@@ -160,7 +160,7 @@ export class CoursesService {
         },
       },
     });
-    const isAdmin = viewer?.role === 'admin';
+    const isAdmin = viewer?.isSystemAdmin === true;
     if (
       !course ||
       course.organizationId !== 'default-academic' ||

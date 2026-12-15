@@ -1854,7 +1854,7 @@ export const en: Messages = {
     transferFirst: "Transfer administrator access to this account?",
     transferSecond: "Confirm the administrator transfer",
     transferFinalHint:
-      "You will be signed out after the transfer to refresh your permissions.",
+      "Both accounts will be signed out of all active sessions and must sign in again to refresh permissions.",
     transferred: "Administrator access transferred",
     roleRequired: "Select at least one role.",
     importHint:

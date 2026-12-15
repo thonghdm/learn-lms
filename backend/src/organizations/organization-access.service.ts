@@ -2,7 +2,7 @@ import { ForbiddenException, Injectable, NotFoundException } from '@nestjs/commo
 import { Membership, Organization } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 
-export type Actor = { id: string; email: string; role: string };
+export type Actor = { id: string; email: string; role: string; isSystemAdmin?: boolean };
 export type OrganizationContext = { organization: Organization; membership: Membership; user: Actor; modules: string[] };
 @Injectable()
 export class OrganizationAccess {
@@ -10,6 +10,8 @@ export class OrganizationAccess {
   async context(organizationId: string, user: Actor, module?: string, roles?: string[]): Promise<OrganizationContext> {
     const membership = await this.db.membership.findUnique({ where: { organizationId_userId: { organizationId, userId: user.id } }, include: { organization: true } });
     if (!membership?.active) throw new ForbiddenException('Active organization membership required');
+    if (organizationId === 'default-academic' && membership.role === 'admin' && !(await this.db.userRole.count({ where: { userId: user.id, role: { isSystemAdmin: true } } })))
+      membership.role = 'learner';
     const ctx = { organization: membership.organization, membership, user, modules: JSON.parse(membership.organization.modules) as string[] };
     if (module && !ctx.modules.includes(module)) throw new ForbiddenException(`${module} module is disabled`);
     if (roles && !roles.includes(membership.role)) throw new ForbiddenException('This action is not permitted for your organization role');

@@ -12,7 +12,6 @@ export type Db = Prisma.TransactionClient;
 export const roleInclude = { userRoles: { include: { role: true } } } as const;
 export type Actor = Prisma.UserGetPayload<{ include: typeof roleInclude }>;
 export const isAdmin = (user: Actor) =>
-  user.role === 'admin' ||
   user.userRoles.some((link) => link.role.isSystemAdmin);
 export const highestLevel = (user: Actor) =>
   isAdmin(user)
@@ -34,17 +33,14 @@ export const hasPermission = (
       )));
 export const eligibleAdminWhere: Prisma.UserWhereInput = {
   active: true,
-  OR: [
-    { role: 'admin' },
-    { userRoles: { some: { role: { isSystemAdmin: true } } } },
-  ],
+  canAccessConsole: true,
+  userRoles: { some: { role: { isSystemAdmin: true } } },
   memberships: {
     some: { organizationId: 'default-academic', active: true },
   },
 };
 export const quotaWhere: Prisma.UserWhereInput = {
   active: true,
-  role: { not: 'admin' },
   userRoles: { none: { role: { isSystemAdmin: true } } },
 };
 
@@ -68,6 +64,22 @@ export class RbacService {
   assertBelow(actor: Actor, level: number) {
     if (!isAdmin(actor) && highestLevel(actor) >= level)
       throw new ForbiddenException('Target must have a lower role level');
+  }
+  assertSystemAdmin(actor: Actor) {
+    if (!isAdmin(actor)) throw new ForbiddenException('System Admin required');
+  }
+  private assertGrantable(actor: Actor, permissions: unknown) {
+    this.assertCanGrant(
+      actor,
+      permissions as Record<string, Record<string, boolean>>,
+    );
+  }
+  assertCanControl(actor: Actor, target: Actor) {
+    if (isAdmin(actor)) return;
+    if (isAdmin(target) || target.id === actor.id)
+      throw new ForbiddenException('Cannot manage this account');
+    for (const { role } of target.userRoles)
+      this.assertGrantable(actor, role.permissions);
   }
   assertCanGrant(
     actor: Actor,
@@ -122,19 +134,23 @@ export class RbacService {
     actor: Actor,
     ids?: string[],
     legacyRole?: string,
+    heldRoleIds: string[] = [],
   ) {
     const roles =
       ids === undefined
         ? await db.role.findMany({
-            where:
-              legacyRole === 'admin'
-                ? { isSystemAdmin: true }
-                : { isDefault: true },
+          where:
+            legacyRole === 'admin'
+              ? { isSystemAdmin: true }
+              : { isDefault: true, isSystemAdmin: false },
           })
         : await db.role.findMany({ where: { id: { in: ids } } });
     if (!roles.length || (ids && roles.length !== new Set(ids).size))
       throw new BadRequestException('Valid roleIds are required');
     for (const role of roles) this.assertBelow(actor, role.level);
+    for (const role of roles)
+      if (!heldRoleIds.includes(role.id))
+        this.assertGrantable(actor, role.permissions);
     if (
       (legacyRole === 'admin' || roles.some((role) => role.isSystemAdmin)) &&
       !isAdmin(actor)
