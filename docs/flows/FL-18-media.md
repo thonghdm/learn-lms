@@ -70,3 +70,7 @@ Trước sửa, biết ID tệp có thể tải trực tiếp. Với tệp gắn
 ## Hồi quy [FL-07](FL-07-homework.md)
 
 Khi nộp lỗi sau upload, kiểm tra tham chiếu trước khi xóa bù. Worker không xóa tệp còn do đối tượng khác tham chiếu. Thử lỗi storage và retry.
+
+## Hồi quy [FL-11](FL-11-external-certs.md)
+
+Chứng chỉ bên ngoài lưu cục bộ tại `uploads/external-certificates` với `commitPending` giữ tệp khi kết quả commit không rõ và chỉ xóa tệp sau commit xóa khi `certificate.count === 0`. Tệp orphan còn lại khi sập tiến trình giữa ghi tệp/xóa bản ghi cần được đối soát trong phạm vi FL-18.

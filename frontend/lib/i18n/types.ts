@@ -3699,12 +3699,18 @@ export interface LearningCenterMessages {
     expiresLabel: string;
     viewFile: string;
     deleteLabel: string;
+    deleteConfirmTitle: string;
+    deleteConfirmDescription: (title: string) => string;
+    deleteConfirmButton: string;
+    deleteSuccess: string;
     earnedSection: string;
     inProgressSection: string;
     earnedCount: (count: number) => string;
     emptyEarned: string;
     browseCourses: string;
+    metadataRequiredError: string;
     fileRequiredError: string;
+    fileEmptyError: string;
     invalidFileTypeError: string;
     fileTooLargeError: string;
     dateRangeError: string;

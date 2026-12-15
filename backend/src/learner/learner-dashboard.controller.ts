@@ -22,6 +22,10 @@ import { OptionalJwtAuthGuard } from '../auth/optional-jwt-auth.guard';
 import { LearnerDashboardService } from './learner-dashboard.service';
 import { LearnerCatalogService } from './learner-catalog.service';
 import {
+  buildContentDisposition,
+  EXTERNAL_CERT_MULTIPART_LIMITS,
+} from './external-certificate-file.policy';
+import {
   LearnerCertificatesService,
   type UploadedCertFile,
 } from './learner-certificates.service';
@@ -141,30 +145,36 @@ export class LearnerDashboardController {
   @Post('certificates/external')
   @UseInterceptors(
     FileInterceptor('file', {
-      limits: { fileSize: 10 * 1024 * 1024 },
+      limits: EXTERNAL_CERT_MULTIPART_LIMITS,
     }),
   )
   createExternalCertificate(
-    @Req() request: { user: { id: string } },
+    @Req() request: { user: { id: string; sessionId?: string } },
     @Body() dto: CreateExternalCertificateDto,
     @UploadedFile() file?: UploadedCertFile,
   ) {
-    return this.certificates.createExternal(request.user.id, dto, file);
+    return this.certificates.createExternal(
+      request.user.id,
+      dto,
+      file,
+      request.user.sessionId,
+    );
   }
 
   @UseGuards(JwtAuthGuard)
   @Get('certificates/:id/file')
   async getCertificateFile(
-    @Req() request: { user: { id: string; role?: string } },
+    @Req() request: { user: { id: string; role?: string; sessionId?: string } },
     @Param('id') certificateId: string,
     @Res({ passthrough: true }) res: Response,
   ) {
     const file = await this.certificates.getFile(certificateId, request.user);
     res.setHeader('Cache-Control', 'private, no-store');
+    res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('Content-Type', file.mimeType);
     res.setHeader(
       'Content-Disposition',
-      `inline; filename="${encodeURIComponent(file.fileName)}"`,
+      buildContentDisposition(file.fileName, file.inline),
     );
     return new StreamableFile(file.stream);
   }
@@ -172,10 +182,14 @@ export class LearnerDashboardController {
   @UseGuards(JwtAuthGuard)
   @Delete('certificates/:id')
   deleteExternalCertificate(
-    @Req() request: { user: { id: string } },
+    @Req() request: { user: { id: string; sessionId?: string } },
     @Param('id') certificateId: string,
   ) {
-    return this.certificates.removeExternal(request.user.id, certificateId);
+    return this.certificates.removeExternal(
+      request.user.id,
+      certificateId,
+      request.user.sessionId,
+    );
   }
 
   @UseGuards(JwtAuthGuard)

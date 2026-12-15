@@ -67,3 +67,12 @@ Chọn chứng chỉ ngoài trong /dashboard/certificates bằng bộ chọn ngu
 - [ ] **Thao tác lặp** — Double-click thêm/xóa.
 - [ ] **Dữ liệu cũ hoặc rỗng** — Danh sách rỗng hoặc asset mất.
 - [ ] **Ca đặc thù** — Kiểm chứng chỉ nội bộ không xóa qua flow upload ngoài.
+
+## Kiểm toán và khắc phục FL-11 ngày 15/12/2026
+
+Xem chi tiết phát hiện, 8 bảng chuẩn hóa và bằng chứng kiểm thử tại [Báo cáo kiểm toán FL-11](../FL-11-AUDIT-AND-IMPLEMENTATION-PLAN.md).
+
+- **Bảo mật tệp, định dạng và đường dẫn (`FL11-01`, `FL11-02`, `FL11-04`)**: `external-certificate-file.policy.ts` giới hạn tối đa `10 MB`, `files: 1`, `fields: 20`, `fieldSize: 32 KiB`; từ chối tệp 0 byte; đối chiếu đồng thời phần mở rộng, MIME khai báo và magic bytes (`%PDF-`, JPEG `FF D8 FF`, PNG `89 50 4E 47 0D 0A 1A 0A`); `GET /learner/certificates/:id/file` chỉ trả nguồn `EXTERNAL` thuộc `default-academic` theo chính sách sở hữu/`isSystemAdmin`/`managedOrgUnitIds` (`D10-01`), kiểm tra containment + `lstat` không symlink, gắn `Cache-Control: private, no-store`, `X-Content-Type-Options: nosniff` (được BFF chuyển tiếp) và `Content-Disposition` an toàn.
+- **Nhất quán giao dịch, xóa an toàn và đồng thời (`FL11-03`, `FL11-05`, `FL11-06`)**: `CreateExternalCertificateDto` cắt khoảng trắng hai đầu cho `title`/`issuerName` và `parseStrictCalendarDate` chặn ngày lịch không tồn tại (ví dụ `2025-02-30`). `createExternal` tái kiểm tra phiên + membership học thuật trong transaction và dùng cờ `commitPending` để chỉ xóa bù tệp khi rollback chắc chắn, giữ nguyên tệp nếu kết quả commit không rõ. `removeExternal` chạy trong `rbac.mutate` với thứ tự khóa `TenantConfig -> Certificate FOR UPDATE` (tương thích `CertificatesAdminService.review`), chỉ xóa `PENDING`/`REJECTED`, ghi `AuditLog`, và chỉ xóa tệp vật lý sau commit khi `certificate.count === 0`.
+- **Giao diện & vòng đời yêu cầu (`FL11-07`)**: Desktop và mobile `CertificatesCenterView` tách `key={sessionUserId ?? 'anonymous'}` để xóa sạch state/draft khi đổi tài khoản, khóa đóng hộp thoại (`Escape` / click ngoài) khi đang upload, xử lý lỗi không rõ kết quả (`isUncertainOutcome`) bằng làm mới danh sách/dashboard không tự gửi lại, thêm `ConfirmDialog` trước khi xóa, hiển thị ngày `EXTERNAL` theo UTC để tránh lệch ngày, và thu hồi Blob URL an toàn (`openBlobInNewTab`).
+- **Quyết định nghiệp vụ chờ duyệt (`D11-01`, `D11-02`)**: Cần chốt chính sách ngày cấp tương lai cho chứng chỉ ngoài (`D11-01`) và hành vi upload/duyệt chứng chỉ ngoài khi tắt module `certifications` (`D11-02`).

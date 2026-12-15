@@ -26,6 +26,7 @@ const FORWARDED_RESPONSE_HEADERS = [
   "content-type",
   "content-disposition",
   "cache-control",
+  "x-content-type-options",
   "retry-after",
   "etag",
   "last-modified",

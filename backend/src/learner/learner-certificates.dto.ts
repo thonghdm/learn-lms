@@ -1,6 +1,5 @@
-import { Type } from 'class-transformer';
+import { Transform, Type } from 'class-transformer';
 import {
-  IsDateString,
   IsIn,
   IsInt,
   IsNotEmpty,
@@ -37,20 +36,23 @@ export class CertificatesQueryDto {
 }
 
 export class CreateExternalCertificateDto {
+  @Transform(({ value }) => (typeof value === 'string' ? value.trim() : value))
   @IsString()
   @IsNotEmpty()
   @MaxLength(200)
   title: string;
 
+  @Transform(({ value }) => (typeof value === 'string' ? value.trim() : value))
   @IsString()
   @IsNotEmpty()
   @MaxLength(160)
   issuerName: string;
 
-  @IsDateString()
+  @IsString()
+  @IsNotEmpty()
   issuedAt: string;
 
   @IsOptional()
-  @IsDateString()
+  @IsString()
   expiresAt?: string;
 }

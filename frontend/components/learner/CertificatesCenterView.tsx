@@ -20,6 +20,7 @@ import {
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import {
   Dialog,
   DialogContent,
@@ -37,7 +38,7 @@ import { Progress } from '@/components/ui/progress';
 import { CardSkeleton, InlineLoading, ButtonLoading } from '@/components/ui/loading';
 import { FileDropzone } from '@/components/ui/file-dropzone';
 import { useKeyedBusy } from '@/hooks/useAsyncLifecycle';
-import { getLocalizedApiError } from '@/lib/api-error';
+import { classifyApiError, getLocalizedApiError, isCanceledError } from '@/lib/api-error';
 import { CourseCover } from '@/components/courses/course-cover';
 import {
   deleteExternalCertificate,
@@ -60,7 +61,26 @@ const MAX_FILE_BYTES = 10 * 1024 * 1024;
 
 export function CertificatesCenterView() {
   const router = useRouter();
-  const { status: sessionStatus } = useSession();
+  const { data: session, status: sessionStatus } = useSession();
+  const sessionUserId = session?.user?.id ?? null;
+
+  useEffect(() => {
+    if (sessionStatus === 'unauthenticated') router.replace('/auth/signin');
+  }, [router, sessionStatus]);
+
+  return (
+    <CertificatesCenterContent
+      key={sessionUserId ?? 'anonymous'}
+      sessionStatus={sessionStatus}
+    />
+  );
+}
+
+function CertificatesCenterContent({
+  sessionStatus,
+}: {
+  sessionStatus: 'loading' | 'authenticated' | 'unauthenticated';
+}) {
   const { t, intlTag } = useLocale();
   const d = t.learningCenter;
   const cert = d.certificates;
@@ -71,7 +91,6 @@ export function CertificatesCenterView() {
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(12);
 
-  // Import External Certificate Modal state
   const [modalOpen, setModalOpen] = useState(false);
   const [title, setTitle] = useState('');
   const [issuerName, setIssuerName] = useState('');
@@ -83,13 +102,10 @@ export function CertificatesCenterView() {
   const submitLock = useRef(false);
   const [uploadProgress, setUploadProgress] = useState<number | null>(null);
   const { isBusy, runKeyed } = useKeyedBusy();
+  const [deleteTarget, setDeleteTarget] = useState<LearnerCertificateItem | null>(null);
+  const viewControllers = useRef<Set<AbortController>>(new Set());
 
-  // Lightbox preview for uploaded JPG/PNG external certificates
   const [previewImage, setPreviewImage] = useState<{ url: string; alt: string } | null>(null);
-
-  useEffect(() => {
-    if (sessionStatus === 'unauthenticated') router.replace('/auth/signin');
-  }, [router, sessionStatus]);
 
   const enabled = sessionStatus === 'authenticated';
   const { data, error, loading, isRefreshing, reload } = useAsyncResource(
@@ -109,6 +125,16 @@ export function CertificatesCenterView() {
     };
   }, [previewImage]);
 
+  useEffect(() => {
+    const controllers = viewControllers.current;
+    return () => {
+      for (const controller of controllers) {
+        controller.abort();
+      }
+      controllers.clear();
+    };
+  }, []);
+
   const resetModal = () => {
     setTitle('');
     setIssuerName('');
@@ -116,14 +142,29 @@ export function CertificatesCenterView() {
     setExpiresAt('');
     setFile(null);
     setFormError(null);
+    setUploadProgress(null);
   };
 
   const handleSubmitExternal = async (e: React.FormEvent) => {
     e.preventDefault();
     if (submitLock.current) return;
     setFormError(null);
+    const trimmedTitle = title.trim();
+    const trimmedIssuer = issuerName.trim();
+    if (!trimmedTitle || !trimmedIssuer) {
+      setFormError(cert.metadataRequiredError);
+      return;
+    }
     if (!file) {
       setFormError(cert.fileRequiredError);
+      return;
+    }
+    if (file.size === 0) {
+      setFormError(cert.fileEmptyError);
+      return;
+    }
+    if (file.size > MAX_FILE_BYTES) {
+      setFormError(cert.fileTooLargeError);
       return;
     }
     if (expiresAt && issuedAt && expiresAt < issuedAt) {
@@ -135,8 +176,8 @@ export function CertificatesCenterView() {
     setUploadProgress(null);
     try {
       const formData = new FormData();
-      formData.append('title', title.trim());
-      formData.append('issuerName', issuerName.trim());
+      formData.append('title', trimmedTitle);
+      formData.append('issuerName', trimmedIssuer);
       formData.append('issuedAt', issuedAt);
       if (expiresAt) formData.append('expiresAt', expiresAt);
       formData.append('file', file);
@@ -148,16 +189,27 @@ export function CertificatesCenterView() {
       reload();
       reloadDashboard();
     } catch (error) {
-      setFormError(getLocalizedApiError(error, t));
+      const classified = classifyApiError(error);
+      setFormError(
+        getLocalizedApiError(error, t, { isCriticalNonIdempotent: true }),
+      );
+      if (classified.isUncertainOutcome) {
+        reload();
+        reloadDashboard();
+      }
     } finally {
       submitLock.current = false;
       setSubmitting(false);
+      setUploadProgress(null);
     }
   };
 
   const handleViewExternalFile = (item: LearnerCertificateItem) => runKeyed('view:' + item.id, async () => {
+    const controller = new AbortController();
+    viewControllers.current.add(controller);
     try {
-      const blob = await fetchExternalCertificateFile(item.id);
+      const blob = await fetchExternalCertificateFile(item.id, controller.signal);
+      if (controller.signal.aborted) return;
       if (item.fileMimeType?.startsWith('image/')) {
         if (previewImage?.url) URL.revokeObjectURL(previewImage.url);
         setPreviewImage({ url: URL.createObjectURL(blob), alt: item.title });
@@ -165,19 +217,23 @@ export function CertificatesCenterView() {
         openBlobInNewTab(blob);
       }
     } catch (error) {
+      if (isCanceledError(error)) return;
       toast.error(getLocalizedApiError(error, t));
+    } finally {
+      viewControllers.current.delete(controller);
     }
   });
 
-  const handleDeleteExternal = (id: string) => runKeyed('delete:' + id, async () => {
-    try {
-      await deleteExternalCertificate(id);
+  const handleConfirmDelete = async () => {
+    if (!deleteTarget) return;
+    const targetId = deleteTarget.id;
+    await runKeyed('delete:' + targetId, async () => {
+      await deleteExternalCertificate(targetId);
+      toast.success(cert.deleteSuccess);
       reload();
       reloadDashboard();
-    } catch (error) {
-      toast.error(getLocalizedApiError(error, t));
-    }
-  });
+    });
+  };
 
   const items = data?.items ?? [];
   const pagination = data?.pagination ?? { page: 1, pageSize, total: 0, totalPages: 1 };
@@ -256,13 +312,31 @@ export function CertificatesCenterView() {
                 <span className='flex size-12 items-center justify-center rounded-xl bg-muted text-muted-foreground'>
                   <Award aria-hidden='true' className='size-6' />
                 </span>
-                <p className='max-w-md text-sm text-muted-foreground'>{cert.emptyEarned}</p>
+                <p className='max-w-md text-sm text-muted-foreground'>
+                  {source === 'ALL' && !query ? cert.emptyEarned : d.courseHistory.noMatches}
+                </p>
+                {(source !== 'ALL' || query) && (
+                  <Button
+                    type='button'
+                    variant='outline'
+                    onClick={() => {
+                      setQuery('');
+                      setPage(1);
+                      setSource('ALL');
+                    }}
+                  >
+                    {d.catalog.resetFilters}
+                  </Button>
+                )}
               </CardContent>
             </Card>
           ) : (
             <div className={cn('grid gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 transition-opacity', loading && 'opacity-60')}>
               {items.map((item) => {
                 const isExternal = item.source === 'EXTERNAL';
+                const dateOptions: Intl.DateTimeFormatOptions = isExternal
+                  ? { dateStyle: 'medium', timeZone: 'UTC' }
+                  : { dateStyle: 'medium' };
                 const statusBadge =
                   item.approvalStatus === 'APPROVED'
                     ? { label: cert.statusApproved, variant: 'success' as const }
@@ -319,7 +393,7 @@ export function CertificatesCenterView() {
                               <Calendar aria-hidden='true' className='size-3.5 shrink-0' />
                               <span>
                                 {cert.issuedLabel}:{' '}
-                                {new Intl.DateTimeFormat(intlTag, { dateStyle: 'medium' }).format(
+                                {new Intl.DateTimeFormat(intlTag, dateOptions).format(
                                   new Date(item.issuedAt),
                                 )}
                               </span>
@@ -328,7 +402,7 @@ export function CertificatesCenterView() {
                           {item.expiresAt ? (
                             <p className='text-[11px]'>
                               {cert.expiresLabel}:{' '}
-                              {new Intl.DateTimeFormat(intlTag, { dateStyle: 'medium' }).format(
+                              {new Intl.DateTimeFormat(intlTag, dateOptions).format(
                                 new Date(item.expiresAt),
                               )}
                             </p>
@@ -362,7 +436,8 @@ export function CertificatesCenterView() {
                             type='button'
                             size='sm'
                             variant='outline'
-                            loading={isBusy('view:' + item.id)} preserveWidth
+                            loading={isBusy('view:' + item.id)}
+                            preserveWidth
                             onClick={() => void handleViewExternalFile(item)}
                             className='flex-1'
                           >
@@ -377,7 +452,7 @@ export function CertificatesCenterView() {
                             size='icon-sm'
                             variant='ghost'
                             loading={isBusy('delete:' + item.id)}
-                            onClick={() => void handleDeleteExternal(item.id)}
+                            onClick={() => setDeleteTarget(item)}
                             aria-label={cert.deleteLabel}
                             className='text-muted-foreground hover:bg-destructive-soft hover:text-destructive'
                           >
@@ -407,7 +482,6 @@ export function CertificatesCenterView() {
             ariaLabel={cert.title}
           />
 
-          {/* In-progress Courses */}
           {inProgress.length > 0 ? (
             <Card className='rounded-xl'>
               <CardHeader>
@@ -452,7 +526,6 @@ export function CertificatesCenterView() {
         </div>
       </main>
 
-      {/* Import External Certificate Modal */}
       <Dialog
         open={modalOpen}
         onOpenChange={(open) => {
@@ -461,8 +534,17 @@ export function CertificatesCenterView() {
           if (!open) resetModal();
         }}
       >
-          <DialogContent closeLabel={t.common.admin.close} className='overflow-hidden viewport-dialog p-0 sm:max-w-md'>
-            <DialogHeader className='shrink-0 flex-row items-start gap-3 space-y-0 border-b p-4 pr-14 text-left'>
+        <DialogContent
+          closeLabel={t.common.admin.close}
+          onEscapeKeyDown={(event) => {
+            if (submitLock.current) event.preventDefault();
+          }}
+          onInteractOutside={(event) => {
+            if (submitLock.current) event.preventDefault();
+          }}
+          className='overflow-hidden viewport-dialog p-0 sm:max-w-md'
+        >
+          <DialogHeader className='shrink-0 flex-row items-start gap-3 space-y-0 border-b p-4 pr-14 text-left'>
             <span className='flex size-10 shrink-0 items-center justify-center rounded-xl bg-muted text-muted-foreground'>
               <Upload aria-hidden='true' className='size-5' />
             </span>
@@ -472,88 +554,93 @@ export function CertificatesCenterView() {
             </div>
           </DialogHeader>
 
-            <form onSubmit={handleSubmitExternal} className='flex min-h-0 flex-col'>
-              <div className='min-h-0 space-y-4 overflow-y-auto p-4'>
-            <div className='space-y-1.5'>
-              <Label className="font-semibold text-foreground" htmlFor='ext-cert-title'>{cert.fieldTitle}</Label>
-              <Input
-                id='ext-cert-title'
-                disabled={submitting}
-                required
-                maxLength={200}
-                value={title}
-                onChange={(e) => setTitle(e.target.value)}
-                placeholder={cert.fieldTitlePlaceholder}
-              />
-            </div>
-
-            <div className='space-y-1.5'>
-              <Label className="font-semibold text-foreground" htmlFor='ext-cert-issuer'>{cert.fieldIssuer}</Label>
-              <Input
-                id='ext-cert-issuer'
-                disabled={submitting}
-                required
-                maxLength={160}
-                value={issuerName}
-                onChange={(e) => setIssuerName(e.target.value)}
-                placeholder={cert.fieldIssuerPlaceholder}
-              />
-            </div>
-
-            <div className='grid grid-cols-1 gap-3 sm:grid-cols-2'>
+          <form onSubmit={handleSubmitExternal} className='flex min-h-0 flex-col'>
+            <div className='min-h-0 space-y-4 overflow-y-auto p-4'>
               <div className='space-y-1.5'>
-                <Label className="font-semibold text-foreground" htmlFor='ext-cert-issued'>{cert.fieldIssuedAt}</Label>
+                <Label className='font-semibold text-foreground' htmlFor='ext-cert-title'>{cert.fieldTitle}</Label>
                 <Input
-                  id='ext-cert-issued'
-                disabled={submitting}
-                  type='date'
+                  id='ext-cert-title'
+                  disabled={submitting}
                   required
-                  value={issuedAt}
-                  onChange={(e) => setIssuedAt(e.target.value)}
+                  maxLength={200}
+                  value={title}
+                  onChange={(e) => setTitle(e.target.value)}
+                  placeholder={cert.fieldTitlePlaceholder}
                 />
               </div>
+
               <div className='space-y-1.5'>
-                <Label className="font-semibold text-foreground" htmlFor='ext-cert-expires'>{cert.fieldExpiresAt}</Label>
+                <Label className='font-semibold text-foreground' htmlFor='ext-cert-issuer'>{cert.fieldIssuer}</Label>
                 <Input
-                  id='ext-cert-expires'
-                disabled={submitting}
-                  type='date'
-                  value={expiresAt}
-                  onChange={(e) => setExpiresAt(e.target.value)}
+                  id='ext-cert-issuer'
+                  disabled={submitting}
+                  required
+                  maxLength={160}
+                  value={issuerName}
+                  onChange={(e) => setIssuerName(e.target.value)}
+                  placeholder={cert.fieldIssuerPlaceholder}
                 />
               </div>
-            </div>
 
-            <div className='space-y-1.5'>
-              <Label className="font-semibold text-foreground">{cert.fieldFile}</Label>
-              <FileDropzone
-                accept='application/pdf,image/jpeg,image/png'
-                maxBytes={MAX_FILE_BYTES}
-                uploading={submitting}
-                uploadProgress={uploadProgress}
-                onReject={(reason) => setFormError(reason === 'size' ? cert.fileTooLargeError : cert.invalidFileTypeError)}
-                onFileSelect={(candidate) => {
-                  setFormError(null);
-                  setFile(candidate);
-                }}
-                className='border-2 bg-muted/30 text-center'
-              >
-                <span className='flex min-w-0 flex-col items-center gap-1.5'>
-                  <Upload aria-hidden='true' className='size-5 text-muted-foreground' />
-                  <span className='max-w-full truncate text-sm font-medium'>{file?.name ?? cert.dropzoneTitle}</span>
-                  <span className='text-xs text-muted-foreground'>{cert.dropzoneHint}</span>
-                </span>
-              </FileDropzone>
-            </div>
-
-            {formError ? (
-              <p className='rounded-lg bg-destructive-soft px-3 py-2 text-xs font-medium text-destructive'>
-                {formError}
-              </p>
-            ) : null}
-
+              <div className='grid grid-cols-1 gap-3 sm:grid-cols-2'>
+                <div className='space-y-1.5'>
+                  <Label className='font-semibold text-foreground' htmlFor='ext-cert-issued'>{cert.fieldIssuedAt}</Label>
+                  <Input
+                    id='ext-cert-issued'
+                    disabled={submitting}
+                    type='date'
+                    required
+                    value={issuedAt}
+                    onChange={(e) => setIssuedAt(e.target.value)}
+                  />
+                </div>
+                <div className='space-y-1.5'>
+                  <Label className='font-semibold text-foreground' htmlFor='ext-cert-expires'>{cert.fieldExpiresAt}</Label>
+                  <Input
+                    id='ext-cert-expires'
+                    disabled={submitting}
+                    type='date'
+                    value={expiresAt}
+                    onChange={(e) => setExpiresAt(e.target.value)}
+                  />
+                </div>
               </div>
-              <DialogFooter className='grid shrink-0 grid-cols-2 gap-2 border-t p-4 pb-[max(1rem,env(safe-area-inset-bottom))] [&_button]:h-auto [&_button]:min-h-11 [&_button]:whitespace-normal'>
+
+              <div className='space-y-1.5'>
+                <Label className='font-semibold text-foreground'>{cert.fieldFile}</Label>
+                <FileDropzone
+                  accept='application/pdf,image/jpeg,image/png'
+                  maxBytes={MAX_FILE_BYTES}
+                  uploading={submitting}
+                  uploadProgress={uploadProgress}
+                  onReject={(reason) => setFormError(reason === 'size' ? cert.fileTooLargeError : cert.invalidFileTypeError)}
+                  onFileSelect={(candidate) => {
+                    if (candidate.size === 0) {
+                      setFile(null);
+                      setFormError(cert.fileEmptyError);
+                      return;
+                    }
+                    setFormError(null);
+                    setFile(candidate);
+                  }}
+                  className='border-2 bg-muted/30 text-center'
+                >
+                  <span className='flex min-w-0 flex-col items-center gap-1.5'>
+                    <Upload aria-hidden='true' className='size-5 text-muted-foreground' />
+                    <span className='max-w-full truncate text-sm font-medium'>{file?.name ?? cert.dropzoneTitle}</span>
+                    <span className='text-xs text-muted-foreground'>{cert.dropzoneHint}</span>
+                  </span>
+                </FileDropzone>
+              </div>
+
+              {formError ? (
+                <p role='alert' className='rounded-lg bg-destructive-soft px-3 py-2 text-xs font-medium text-destructive'>
+                  {formError}
+                </p>
+              ) : null}
+            </div>
+
+            <DialogFooter className='grid shrink-0 grid-cols-2 gap-2 border-t p-4 pb-[max(1rem,env(safe-area-inset-bottom))] [&_button]:h-auto [&_button]:min-h-11 [&_button]:whitespace-normal'>
               <Button
                 type='button'
                 variant='outline'
@@ -573,7 +660,18 @@ export function CertificatesCenterView() {
         </DialogContent>
       </Dialog>
 
-      {/* Lightbox for JPG/PNG external certificate files */}
+      <ConfirmDialog
+        open={Boolean(deleteTarget)}
+        onOpenChange={(open) => {
+          if (!open) setDeleteTarget(null);
+        }}
+        title={cert.deleteConfirmTitle}
+        description={cert.deleteConfirmDescription(deleteTarget?.title ?? '')}
+        confirmLabel={cert.deleteConfirmButton}
+        destructive
+        onConfirm={handleConfirmDelete}
+      />
+
       <ImageLightbox
         key={previewImage?.url ?? 'closed'}
         src={previewImage?.url ?? null}
