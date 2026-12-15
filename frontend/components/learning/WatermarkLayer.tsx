@@ -1,4 +1,5 @@
 "use client";
+import { useState } from "react";
 import { IMAGE_URL_REGEX, mediaUrl } from "@/lib/admin-media";
 import type {
   WatermarkField,
@@ -22,12 +23,14 @@ export function WatermarkLayer({
   imageUrl: string | null;
   tone?: "adaptive" | "on-dark";
 }) {
-  const image =
+  const [failedImageUrl, setFailedImageUrl] = useState<string | null>(null);
+  const rawImage =
     imageUrl &&
     IMAGE_URL_REGEX.test(imageUrl) &&
     (style === "IMAGE" || fields.includes("image"))
       ? mediaUrl(imageUrl)
       : null;
+  const image = rawImage && failedImageUrl !== rawImage ? rawImage : null;
   if (!text && !image) return null;
   const content = (
     <>
@@ -36,6 +39,7 @@ export function WatermarkLayer({
         <img
           src={image}
           alt=""
+          onError={() => setFailedImageUrl(image)}
           className={
             style === "DIAGONAL_TILE"
               ? "h-7 max-w-24 object-contain"

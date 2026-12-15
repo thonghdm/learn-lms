@@ -24,19 +24,26 @@ export function CourseCover({
   kind?: "course" | "program";
 }) {
   const { settings } = useSiteSettings();
-  const resolved = resolveDefaultCover(
-    src,
+  const primary = src?.trim() || null;
+  const fallbackDefault = resolveDefaultCover(
+    null,
     kind === "program"
       ? settings.defaultProgramCoverUrl
       : settings.defaultCourseCoverUrl,
   );
-  const [failed, setFailed] = useState<string | null>(null);
+  const [failedUrls, setFailedUrls] = useState<string[]>([]);
+  const resolved =
+    primary && !failedUrls.includes(primary)
+      ? primary
+      : fallbackDefault && !failedUrls.includes(fallbackDefault)
+        ? fallbackDefault
+        : null;
   return (
     <div
       className={cn("overflow-hidden bg-muted", className)}
       data-title={title}
     >
-      {resolved && failed !== resolved ? (
+      {resolved ? (
         <img
           src={mediaUrl(resolved)}
           alt={alt}
@@ -45,7 +52,11 @@ export function CourseCover({
           loading="lazy"
           decoding="async"
           className="h-full w-full object-cover"
-          onError={() => setFailed(resolved)}
+          onError={() =>
+            setFailedUrls((prev) =>
+              prev.includes(resolved) ? prev : [...prev, resolved],
+            )
+          }
         />
       ) : (
         <div

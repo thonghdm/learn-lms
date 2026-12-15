@@ -3653,6 +3653,17 @@ export const vi: Messages = {
     previewContentTitle: "Bài học mẫu: Quy trình vận hành chuẩn",
     previewContentSubtitle:
       "Nội dung đào tạo nội bộ hiển thị cùng lớp hình mờ chống chụp màn hình.",
+    readOnlyNotice:
+      "Bạn chỉ có quyền xem cấu hình hệ thống. Các trường đã được khóa chỉnh sửa.",
+    conflictReload:
+      "Cài đặt trang đã được cập nhật ở phiên khác. Vui lòng tải lại trước khi lưu.",
+    reloadAction: "Tải lại cài đặt",
+    watermarkImageRequired:
+      "Cần chọn ảnh hình mờ khi dùng kiểu bố cục Logo / Hình ảnh.",
+    watermarkContentRequired:
+      "Khi bật hình mờ, cần chọn ít nhất một trường thông tin, chữ tùy chỉnh hoặc ảnh.",
+    showLegacyNavHint:
+      "Hiển thị liên kết điều hướng đến không gian làm việc tổ chức cũ cho người dùng đã đăng nhập.",
   },
   learningCenter: {
     nav: {

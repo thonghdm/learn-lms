@@ -230,7 +230,7 @@ export class MediaService {
       }
       throw new NotFoundException('Media asset not found');
     }
-    if (await this.hasOtherReference(url, this.db, true)) {
+    if (await this.hasOtherReference(url, this.db, true, asset.ownerCourseId)) {
       return asset;
     }
     const lessons = await this.db.lesson.findMany({
@@ -364,7 +364,12 @@ export class MediaService {
     throw new NotFoundException('Media asset not found');
   }
 
-  private async hasOtherReference(url: string, db: Db, publicOnly: boolean) {
+  private async hasOtherReference(
+    url: string,
+    db: Db,
+    publicOnly: boolean,
+    ownerCourseId: string | null = null,
+  ) {
     const [courses, programs] = await Promise.all([
       db.course.count({
         where: {
@@ -392,16 +397,18 @@ export class MediaService {
     ]);
     const [settings, templates, announcements, homeworkPrompts, questions] =
       await Promise.all([
-        db.siteSettings.count({
-          where: {
-            OR: [
-              'logoUrl',
-              'defaultCourseCoverUrl',
-              'defaultProgramCoverUrl',
-              'watermarkImageUrl',
-            ].map((field) => ({ [field]: { endsWith: url } })),
-          },
-        }),
+        !publicOnly || ownerCourseId === null
+          ? db.siteSettings.count({
+              where: {
+                OR: [
+                  'logoUrl',
+                  'defaultCourseCoverUrl',
+                  'defaultProgramCoverUrl',
+                  'watermarkImageUrl',
+                ].map((field) => ({ [field]: { endsWith: url } })),
+              },
+            })
+          : Promise.resolve(0),
         publicOnly
           ? Promise.resolve([])
           : db.certificateTemplate?.findMany

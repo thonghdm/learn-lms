@@ -24,6 +24,7 @@ import { CourseCover } from '@/components/courses/course-cover';
 import { EmptyState } from '@/components/ui/empty-state';
 import { stripHtmlToText } from '@/lib/html-text';
 import { useLocale } from '@/lib/i18n/use-locale';
+import { useSiteSettings } from '@/lib/site-settings-context';
 import { cn } from '@/lib/utils';
 import type {
   LearnerDashboardStatus,
@@ -44,10 +45,14 @@ export function MyCoursesView() {
 function MyCoursesSession({ sessionStatus }: { sessionStatus: ReturnType<typeof useSession>['status'] }) {
   const router = useRouter();
   const { t } = useLocale();
+  const { settings, loaded: settingsLoaded } = useSiteSettings();
   const d = t.learningCenter;
   const c = d.catalog;
 
-  const [kind, setKind] = useState<Kind>('course');
+  const [selectedKind, setSelectedKind] = useState<Kind | null>(null);
+  const defaultKind: Kind =
+    settings.myCoursesDefaultTab === 'PROGRAMS' ? 'program' : 'course';
+  const kind: Kind = selectedKind ?? defaultKind;
   const [filter, setFilter] = useState<Filter>('ALL');
   const [query, setQuery] = useState('');
   const debouncedQuery = useDebouncedValue(query.trim(), 220);
@@ -65,7 +70,7 @@ function MyCoursesSession({ sessionStatus }: { sessionStatus: ReturnType<typeof 
 
   const { data, counts: totals, error, loading, isRefreshing, backgroundError, reload } = useMyCourses(
     { kind, status: filter, q: debouncedQuery || undefined, page, pageSize },
-    sessionStatus === 'authenticated',
+    sessionStatus === 'authenticated' && settingsLoaded,
   );
   const filtered = Boolean(query.trim()) || filter !== 'ALL';
   const items = data?.items ?? [];
@@ -161,7 +166,7 @@ function MyCoursesSession({ sessionStatus }: { sessionStatus: ReturnType<typeof 
                   { value: 'program', label: c.programsTab, count: counts.programsTotal },
                 ]}
                 onValueChange={(value) => {
-                  setKind(value);
+                  setSelectedKind(value);
                   apply('ALL', viewMode);
                 }}
               />

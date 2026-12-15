@@ -30,10 +30,10 @@ flowchart TD
 
 | Bước | Xử lý | Nhánh lỗi và việc cần đối soát | Bằng chứng |
 | --- | --- | --- | --- |
-| 1 | Quản trị lấy, cập nhật hoặc reset | Guard, DTO và lỗi lưu. | `backend/src/admin/settings/site-settings.controller.ts:18` |
-| 2 | Cấp projection public | Kiểm các trường public và không expose trạng thái nội bộ. | `backend/src/admin/settings/site-settings.controller.ts:38` |
-| 3 | Client fetch và dùng thiết lập khi render | Kiểm lỗi fetch và thời điểm làm mới. | `frontend/lib/site-settings-context.tsx:47` |
-| 4 | Áp dụng lớp bảo vệ nội dung hiển thị | Kiểm cài đặt thay đổi trong phiên. | `frontend/hooks/useCourseLessonPlayer.ts` |
+| 1 | Quản trị lấy, cập nhật hoặc reset | `@AcademicAccess()`, `ValidationPipe({ forbidNonWhitelisted: true })`, `expectedUpdatedAt` (`409 SITE_SETTINGS_CONFLICT`), `rbac.mutateAcademic`, giữ nguyên `autoIssueCertificates` khi reset, finalization & kiểm tra `image/*` + `ownerCourseId === null` cho mọi URL ảnh, audit `SITESETTINGS.RESET_DEFAULTS`. | `backend/src/admin/settings/site-settings.controller.ts:18`, `backend/src/admin/settings/site-settings.service.ts:44` |
+| 2 | Cấp projection public | Allowlist tường minh 16 trường hiển thị công khai, `Cache-Control: no-store`, đọc trước không ghi DB khi đã có bản ghi. | `backend/src/admin/settings/site-settings.controller.ts:52`, `backend/src/admin/settings/site-settings.service.ts:69` |
+| 3 | Client fetch và dùng thiết lập khi render | Timeout 10s (`AbortController`), giữ nguyên cấu hình hợp lệ khi fetch lỗi, đồng bộ đa tab (`BroadcastChannel` + `storage`) và làm mới theo `focus`/`visibilitychange` (cooldown 60s), `MyCoursesView` đọc `myCoursesDefaultTab`, form quản trị tôn trọng `capabilities.update` + `useSafeMutation` + `ambiguousOutcome`. | `frontend/lib/site-settings-context.tsx:33`, `frontend/app/admin/settings/page.tsx:37`, `frontend/components/learner/MyCoursesView.tsx:51` |
+| 4 | Áp dụng lớp bảo vệ nội dung hiển thị | Hiển thị watermark theo danh tính phiên hiện tại, ẩn ảnh watermark lỗi (`onError`), `CourseCover` fallback từ bìa riêng sang bìa mặc định rồi icon, toggle fullscreen hai chiều. | `frontend/hooks/useCourseLessonPlayer.ts`, `frontend/components/learning/WatermarkLayer.tsx:26`, `frontend/components/courses/course-cover.tsx:27` |
 
 **Dữ liệu biên** Brand asset mất, locale vi/zh-TW/en, màn hình nhỏ.
 
@@ -59,4 +59,7 @@ Cài đặt trang và thông báo dùng skeleton biểu mẫu. Bộ chọn ảnh
 
 ### Ca hồi quy đã chạy trên worktree
 
-- [x] **PASS** · B-018/B-019 · Playwright đổi locale và lang HTML, mở form dịch và đọc title từng khóa.
+- [x] **PASS** · B-018/B-019 · Playwright đổi locale (`vi`, `zh-TW`, `en`), cập nhật `html[lang]`, giữ tiêu đề khóa kèm hậu tố thương hiệu (`frontend/tests/fl19-site-settings.spec.ts`).
+- [x] **PASS** · Backend unit tests (`backend/test/fl19-site-settings.test.cjs` — 8/8; `backend/test/fl18-media-audit.test.cjs` — 8/8) & build/`tsc --noEmit`.
+- [x] **PASS** · Frontend Playwright (`frontend/tests/fl19-site-settings.spec.ts` — 5/5 trên desktop & mobile), `verify-site-settings.mjs` (30/30), `bff.test.ts` (11/11), `tsc --noEmit` & `next build`.
+- [ ] **Chưa kiểm chứng** · E2E PostgreSQL trực tiếp (Docker Desktop / PostgreSQL ngoài cổng 5432 chưa khả dụng trong môi trường hiện tại). Xem [Báo cáo kiểm toán FL-19](../FL-19-AUDIT-AND-IMPLEMENTATION-PLAN.md).

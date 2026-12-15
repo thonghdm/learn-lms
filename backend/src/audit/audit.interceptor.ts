@@ -24,6 +24,12 @@ function deriveActionAndResource(
 
   const rawEntity = segments[0] || 'system';
   const subAction = segments[2];
+  if (rawEntity === 'settings' && segments[1] === 'reset-defaults') {
+    return {
+      action: 'SITESETTINGS.RESET_DEFAULTS',
+      resourceType: 'SiteSettings',
+    };
+  }
   if (rawEntity === 'personality') {
     const entity = segments[1];
     const resource = entity === 'questions' ? 'PersonalityQuestion'

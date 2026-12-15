@@ -66,6 +66,11 @@ export interface SiteSettings {
   watermarkImageUrl: string | null;
   autoIssueCertificates: boolean;
   updatedAt: string;
+  capabilities?: {
+    create?: boolean;
+    update?: boolean;
+    delete?: boolean;
+  };
 }
 
 export interface SiteSettingsPayload {
@@ -85,6 +90,7 @@ export interface SiteSettingsPayload {
   watermarkFields: WatermarkField[];
   watermarkCustomText: string | null;
   watermarkImageUrl: string | null;
+  expectedUpdatedAt?: string;
 }
 
 export type PublicSiteSettings = Omit<

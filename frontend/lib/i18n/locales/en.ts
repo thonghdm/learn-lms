@@ -3656,6 +3656,17 @@ export const en: Messages = {
     previewContentTitle: "Sample Lesson: Store Operations Standard",
     previewContentSubtitle:
       "Protected learner view rendered with your active watermark settings.",
+    readOnlyNotice:
+      "You have view-only access to site settings. Editing controls are disabled.",
+    conflictReload:
+      "Site settings were updated in another session. Reload before saving.",
+    reloadAction: "Reload settings",
+    watermarkImageRequired:
+      "A watermark image is required when using the Image / Logo layout.",
+    watermarkContentRequired:
+      "Select at least one watermark field, custom text, or image when watermark is enabled.",
+    showLegacyNavHint:
+      "Show navigation links to the legacy organization workspace for signed-in users.",
   },
   learningCenter: {
     nav: {

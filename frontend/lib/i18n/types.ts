@@ -3294,6 +3294,12 @@ export interface SiteSettingsMessages {
   previewCanvasLabel: string;
   previewContentTitle: string;
   previewContentSubtitle: string;
+  readOnlyNotice: string;
+  conflictReload: string;
+  reloadAction: string;
+  watermarkImageRequired: string;
+  watermarkContentRequired: string;
+  showLegacyNavHint: string;
 }
 
 export interface LearningUiMessages {

@@ -3393,6 +3393,13 @@ export const zhTW: Messages = {
     previewCanvasLabel: "浮水印即時預覽區域",
     previewContentTitle: "範例課程：門市標準作業流程",
     previewContentSubtitle: "內部培訓畫面將疊加此浮水印以保護教材內容。",
+    readOnlyNotice: "您僅有檢視系統設定的權限，欄位已鎖定為唯讀。",
+    conflictReload: "網站設定已在其他工作階段變更，請重新載入後再儲存。",
+    reloadAction: "重新載入設定",
+    watermarkImageRequired: "選擇「圖片／Logo」浮水印樣式時，必須指定浮水印圖片。",
+    watermarkContentRequired:
+      "啟用浮水印時，至少需選擇一個顯示欄位、自訂文字或圖片。",
+    showLegacyNavHint: "為已登入使用者顯示舊版組織工作區的導覽連結。",
   },
   learningCenter: {
     nav: {
