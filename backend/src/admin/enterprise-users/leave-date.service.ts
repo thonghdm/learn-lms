@@ -5,7 +5,7 @@ import {
   OnModuleInit,
   Optional,
 } from '@nestjs/common';
-import { RbacService } from '../../rbac/rbac.service';
+import { eligibleAdminWhere, RbacService } from '../../rbac/rbac.service';
 import { NotificationRealtimeService } from '../../learner/notification-realtime.service';
 
 @Injectable()
@@ -39,13 +39,7 @@ export class LeaveDateService implements OnModuleInit, OnModuleDestroy {
           orderBy: { id: 'asc' },
         });
         let admins = await db.user.count({
-          where: {
-            active: true,
-            OR: [
-              { role: 'admin' },
-              { userRoles: { some: { role: { isSystemAdmin: true } } } },
-            ],
-          },
+          where: eligibleAdminWhere,
         });
         const suspended: string[] = [];
         for (const user of users) {

@@ -78,3 +78,17 @@ Quy·ªÅn duy·ªát to√†n c·ª•c d·ª±a v√†o Role.isSystemAdmin. Ng∆∞·ªùi duy·ªát theo
 ## H·ªìi quy [FL-07](FL-07-homework.md)
 
 G·ª° ƒë∆°n v·ªã qu·∫£n l√Ω cu·ªëi c√πng ph·∫£i ch·∫∑n d·ªØ li·ªáu b√†i n·ªôp, k·ªÉ c·∫£ v·ªõi ng∆∞·ªùi ƒë∆∞·ª£c g√°n ch·∫•m. Ch·ªâ Role.isSystemAdmin c√≥ ph·∫°m vi to√†n c·ª•c.
+
+## Ki?m to·n FL-14 (15/12/2026)
+
+Chi ti?t: [FL-14-AUDIT-AND-IMPLEMENTATION-PLAN.md](../FL-14-AUDIT-AND-IMPLEMENTATION-PLAN.md).
+
+- **?y quy?n quy?n h?n (F14-01):** t?o/s?a role b?i t‡i kho?n khÙng ph?i System Admin khÙng du?c b?t quy?n m‡ chÌnh h? khÙng cÛ hi?u l?c (RbacService.assertCanGrant), ngo‡i ki?m c?p b?c. G? quy?n v?n du?c phÈp. H?i quy: HR (khÙng cÛ site_settings.update) t?o ho?c s?a role c?p th?p v?i quy?n n‡y nh?n 403.
+- **Chuy?n admin (F14-02):** dÌch ph?i cÛ membership default-academic active; transaction ghi AuditLog ADMIN_TRANSFER (ngu?n, dÌch, actor). H?i quy: audit cÛ ctorId ngu?n v‡ esourceId dÌch.
+- **Admin cu?i c˘ng (F14-03):** d?m admin h?p l? (active, cÛ role admin, membership h?c thu?t active), d˘ng cho update/status/delete v‡ LeaveDateService.
+- **D? li?u c· nh‚n (F14-04):** list, chi ti?t v‡ CSV ngu?i d˘ng tr? Cache-Control: private, no-store.
+- **Ch? duy?t:** ph?m vi OrgUnit cho danh s·ch ngu?i d˘ng, chÌnh s·ch role ngang c?p v‡ t? s?a, thu h?i phiÍn khi chuy?n admin (F14-05..07).
+
+### K?t qu? ki?m ch?ng
+
+Node v24.24.0. PostgreSQL cÙ l?p (container t?m, schema e2e_*): dmin-org-rbac.e2e-spec.ts v‡ org-unit-transfers.e2e-spec.ts; 	sc --noEmit backend. Chua ch?y trÏnh duy?t v‡ Playwright (chua ki?m ch?ng).

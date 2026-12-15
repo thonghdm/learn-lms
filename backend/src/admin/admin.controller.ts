@@ -42,6 +42,7 @@ export class AdminController {
 
   @Get('users')
   @RequirePermission('employee', 'view')
+  @Header('Cache-Control', 'private, no-store')
   getAllUsers(@Query() query: UsersQueryDto) {
     return this.users.list(query);
   }
@@ -72,12 +73,14 @@ export class AdminController {
   @RequirePermission('employee', 'view')
   @Header('Content-Type', 'text/csv; charset=utf-8')
   @Header('Content-Disposition', 'attachment; filename="users.csv"')
+  @Header('Cache-Control', 'private, no-store')
   exportUsers(@Query() query: UsersQueryDto) {
     return this.users.export(query);
   }
 
   @Get('users/:id')
   @RequirePermission('employee', 'view')
+  @Header('Cache-Control', 'private, no-store')
   getUser(@Param('id') id: string) {
     return this.users.profile(id);
   }

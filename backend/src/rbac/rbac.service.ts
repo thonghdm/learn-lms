@@ -32,6 +32,16 @@ export const hasPermission = (
       user.userRoles.some(
         ({ role }) => role.permissions?.[module]?.[action] === true,
       )));
+export const eligibleAdminWhere: Prisma.UserWhereInput = {
+  active: true,
+  OR: [
+    { role: 'admin' },
+    { userRoles: { some: { role: { isSystemAdmin: true } } } },
+  ],
+  memberships: {
+    some: { organizationId: 'default-academic', active: true },
+  },
+};
 export const quotaWhere: Prisma.UserWhereInput = {
   active: true,
   role: { not: 'admin' },
@@ -58,6 +68,23 @@ export class RbacService {
   assertBelow(actor: Actor, level: number) {
     if (!isAdmin(actor) && highestLevel(actor) >= level)
       throw new ForbiddenException('Target must have a lower role level');
+  }
+  assertCanGrant(
+    actor: Actor,
+    next: Record<string, Record<string, boolean>> | undefined,
+    current: Record<string, Record<string, boolean>> | null = null,
+  ) {
+    if (isAdmin(actor) || !next) return;
+    for (const [module, actions] of Object.entries(next))
+      for (const [action, value] of Object.entries(actions))
+        if (
+          value === true &&
+          current?.[module]?.[action] !== true &&
+          !hasPermission(actor, module as RbacModuleKey, action as RbacAction)
+        )
+          throw new ForbiddenException(
+            'Cannot grant a permission you do not hold',
+          );
   }
   async checkQuota(db: Db) {
     const config = await db.tenantConfig.findUniqueOrThrow({

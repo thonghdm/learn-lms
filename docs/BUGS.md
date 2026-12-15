@@ -277,3 +277,6 @@ Xem [bằng chứng và giới hạn](FL-06-AUDIT-AND-IMPLEMENTATION-PLAN.md) v�
 - P07-04/05 · Trung bình. Trung tâm từng báo có thể nộp khi hết lượt. Bản xem và phản hồi có thể gắn với lượt cũ. Dùng chính sách chung, khóa theo danh tính và lượt.
 - P07-06 · Cao. Khi giao dịch trả lỗi sau commit hoặc khóa lưu trữ bị dùng chung, xóa bù có thể làm mất tệp. Kiểm tra tham chiếu trước xóa.
 - B-023/B-024 giữ nguyên quy tắc công tắc legacy và điều kiện chứng chỉ.
+
+> **FL-14 (15/12/2026):** B-014, B-022, B-026 gi? nguy�n tr?ng th�i d� s?a; ph�t hi?n m?i F14-01..F14-04 xem [FL-14-AUDIT-AND-IMPLEMENTATION-PLAN.md](FL-14-AUDIT-AND-IMPLEMENTATION-PLAN.md).
+

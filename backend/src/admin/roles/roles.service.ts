@@ -93,7 +93,9 @@ export class RolesService {
   create(actorId: string, dto: CreateRoleDto) {
     this.validate(dto);
     return this.rbac.mutate(async (db) => {
-      this.rbac.assertBelow(await this.rbac.user(actorId, db), dto.level);
+      const actor = await this.rbac.user(actorId, db);
+      this.rbac.assertBelow(actor, dto.level);
+      this.rbac.assertCanGrant(actor, dto.permissions);
       return db.role.create({ data: dto });
     });
   }
@@ -106,6 +108,11 @@ export class RolesService {
         throw new ForbiddenException('System Admin role is immutable');
       this.rbac.assertBelow(actor, role.level);
       this.rbac.assertBelow(actor, dto.level ?? role.level);
+      this.rbac.assertCanGrant(
+        actor,
+        dto.permissions,
+        role.permissions as Record<string, Record<string, boolean>>,
+      );
       return db.role.update({ where: { id }, data: dto });
     });
   }

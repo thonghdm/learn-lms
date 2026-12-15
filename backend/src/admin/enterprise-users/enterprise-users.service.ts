@@ -17,6 +17,7 @@ import {
   Actor,
   Db,
   highestLevel,
+  eligibleAdminWhere,
   isAdmin,
   quotaWhere,
   RbacService,
@@ -201,16 +202,10 @@ export class EnterpriseUsersService {
 
   private async protectLastAdmin(db: Db, target: Actor) {
     if (!isAdmin(target) || !target.active) return;
-    const count = await db.user.count({
-      where: {
-        active: true,
-        OR: [
-          { role: 'admin' },
-          { userRoles: { some: { role: { isSystemAdmin: true } } } },
-        ],
-      },
+    const others = await db.user.count({
+      where: { AND: [eligibleAdminWhere, { id: { not: target.id } }] },
     });
-    if (count <= 1)
+    if (others < 1)
       throw new ConflictException('Cannot remove the sole System Admin');
   }
 
@@ -320,6 +315,16 @@ export class EnterpriseUsersService {
         throw new ForbiddenException('System Admin required');
       if (!target.active || actorId === targetId)
         throw new BadRequestException('Choose another active user');
+      const membership = await db.membership.findUnique({
+        where: {
+          organizationId_userId: {
+            organizationId: 'default-academic',
+            userId: targetId,
+          },
+        },
+      });
+      if (!membership?.active)
+        throw new BadRequestException('Target needs an active academic membership');
       const admin = await db.role.findFirstOrThrow({
         where: { isSystemAdmin: true, level: 1 },
       });
@@ -353,6 +358,15 @@ export class EnterpriseUsersService {
       });
       if ((await db.user.count({ where: quotaWhere })) > config.maxActiveUsers)
         throw new ConflictException('Active user quota reached');
+      await db.auditLog.create({
+        data: {
+          actorId,
+          action: 'ADMIN_TRANSFER',
+          resourceType: 'User',
+          resourceId: targetId,
+          metadataJson: { sourceUserId: actorId, targetUserId: targetId },
+        },
+      });
       return { transferred: true, userId: targetId };
     });
   }

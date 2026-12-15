@@ -385,6 +385,42 @@ async function verifyAdminOrgRbac(app, db, secret) {
   await api(
     'POST',
     '/admin/roles',
+    {
+      code: 'escalate',
+      nameI18n,
+      level: 9,
+      permissions: { site_settings: { update: true } },
+    },
+    403,
+    hr.id,
+  );
+  await api(
+    'PATCH',
+    `/admin/roles/${custom.id}`,
+    { permissions: { employee: { view: true }, site_settings: { update: true } } },
+    403,
+    hr.id,
+  );
+  const grantable = await api(
+    'POST',
+    '/admin/roles',
+    {
+      code: 'grantable',
+      nameI18n,
+      level: 9,
+      permissions: { role: { view: true } },
+    },
+    201,
+    hr.id,
+  );
+  await api('DELETE', `/admin/roles/${grantable.id}`, undefined, 200, hr.id);
+  const auditBefore = await db.auditLog.count({
+    where: { action: 'ADMIN_TRANSFER' },
+  });
+  assert.equal(auditBefore, 0);
+  await api(
+    'POST',
+    '/admin/roles',
     { code: 'peer', nameI18n, level: 3, permissions: {} },
     403,
     hr.id,
@@ -447,6 +483,11 @@ async function verifyAdminOrgRbac(app, db, secret) {
     include: { userRoles: { include: { role: true } } },
   });
   assert.equal(previous.role, 'student');
+  const transferAudit = await db.auditLog.findFirstOrThrow({
+    where: { action: 'ADMIN_TRANSFER' },
+  });
+  assert.equal(transferAudit.actorId, admin.id);
+  assert.equal(transferAudit.resourceId, employee.id);
   assert.equal(previous.canAccessConsole, false);
   assert(previous.userRoles.some((link) => link.role.isDefault));
   assert.equal(promoted.role, 'admin');

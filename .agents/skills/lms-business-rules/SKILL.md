@@ -99,3 +99,11 @@ description: Dùng khi sửa hoặc rà soát đăng ký và phân công chươn
 - Kết nối SSE (`GET /learner/notifications/stream`) kiểm tra `AuthSession` và `activeAcademicUser` (`User.active` + `Membership` học thuật active) ngay khi mở và mỗi `25s` (fail-closed khi lỗi DB), hủy tức thì khi logout/đổi mật khẩu/vô hiệu hóa, phát `event: auth-error` rồi đóng stream; sự kiện `notification` chỉ mang `{ kind, createdAt }`. Single-instance SSE sẵn sàng; multi-instance SSE chưa sẵn sàng (chưa có `pg` `LISTEN/NOTIFY`).
 - (`D13-03`, `D13-04`) `GET /admin/email-logs*` phạm vi theo `managedOrgUnitIds` (chỉ `Role.isSystemAdmin` xem toàn cục). `POST /admin/email-logs/:id/retry` chỉ dành cho `Role.isSystemAdmin`, chỉ nhận `failed` còn đủ điều kiện khi `EMAIL_ENABLED=true`, yêu cầu `acknowledgeDuplicateRisk: true` với bản ghi `DELIVERY_UNCERTAIN` và ghi `AuditLog`. Lease quá hạn, timeout sau `sendMail` hoặc lỗi DB sau khi SMTP chấp nhận chuyển sang `failed` với `DELIVERY_UNCERTAIN`, không tự động gửi lại.
 - Bộ đếm chưa đọc trên `/learner/dashboard` loại trừ thông báo hết hạn đồng bộ với `/learner/notifications`; `markAllNotificationsRead` chỉ đánh dấu bản ghi có `createdAt <= cutoff` và giữ nguyên `readAt` gốc khi đánh dấu lặp.
+
+## FL-14 � Ngu?i d�ng, vai tr� v� ph�n quy?n
+
+- Ch? System Admin (`Role.isSystemAdmin` ho?c `User.role='admin'`) c� quy?n to�n c?c. Kh�ng so s�nh theo t�n role.
+- T?o ho?c s?a role: ngo�i `assertBelow` theo c?p b?c, t�i kho?n kh�ng ph?i System Admin kh�ng du?c b?t quy?n m� m�nh kh�ng c� (`RbacService.assertCanGrant`).
+- B?o v? admin cu?i c�ng d?m admin h?p l? (`eligibleAdminWhere`): active v� c� membership `default-academic` active.
+- Chuy?n admin ch?y trong `RbacService.mutate`, d�ch c?n membership active, ghi `AuditLog` `ADMIN_TRANSFER`.
+- Danh s�ch, chi ti?t v� CSV ngu?i d�ng tr? `Cache-Control: private, no-store`.
