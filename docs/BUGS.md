@@ -176,7 +176,7 @@ Fixture giữ bài riêng đã publish khi tắt legacy và giữ lịch sử kh
 
 Fixture kỳ vọng cấp chứng chỉ nhưng khóa dùng mặc định false. Bật certificationEnabled cho các khóa fixture cần cấp. Ca tắt cờ vẫn nằm trong script kiểm hoàn thành khóa. `backend/test/homework.e2e-spec.ts:1209`, `backend/test/course-gates-completion.verify.cjs:418`.
 
-Kiểm bằng suite homework và script course-gates-completion. Đã tái xác nhận ở đợt kiểm toán FL-10 (`backend/test/certificates-fl10.verify.cjs`, [FL-10](FL-10-AUDIT-AND-IMPLEMENTATION-PLAN.md)): hoàn thành khóa với `certificationEnabled=false` vẫn hợp lệ và không cấp chứng chỉ mới.
+Kiểm bằng suite homework và script course-gates-completion. Đã tái xác nhận ở đợt kiểm toán FL-10 (`backend/test/certificates-fl10.verify.cjs`, [FL-10](FL-10-AUDIT-AND-IMPLEMENTATION-PLAN.md)): hoàn thành khóa với `certificationEnabled=false` vẫn hợp lệ và không cấp chứng chỉ mới; chứng chỉ `APPROVED` lịch sử vẫn xem/tải được khi tắt cờ hoặc tắt module `certifications` (`D10-03`).
 
 ### B-025
 

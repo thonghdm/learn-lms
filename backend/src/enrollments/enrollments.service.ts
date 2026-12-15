@@ -249,14 +249,6 @@ export class EnrollmentsService {
   }
 
   async certificate(userId: string, courseId: string) {
-    const organization = await this.prisma.organization.findUnique({
-      where: { id: 'default-academic' },
-    });
-    if (
-      !organization ||
-      !JSON.parse(organization.modules).includes('certifications')
-    )
-      throw new NotFoundException('Certification module unavailable');
     const certificate = await this.prisma.certificate.findFirst({
       where: {
         organizationId: 'default-academic',

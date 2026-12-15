@@ -174,7 +174,6 @@ export class LearnerDashboardService {
       grants,
       timers,
       certificates,
-      organization,
       unreadNotifications,
     ] = await Promise.all([
       courseIds.length > 0
@@ -404,12 +403,6 @@ export class LearnerDashboardService {
             select: { courseId: true },
           })
         : Promise.resolve([]),
-      courseIds.length > 0
-        ? this.db.organization.findUnique({
-            where: { id: ACADEMIC_ORGANIZATION_ID },
-            select: { modules: true },
-          })
-        : Promise.resolve(null),
       this.db.notification.count({
         where: {
           organizationId: ACADEMIC_ORGANIZATION_ID,
@@ -564,10 +557,6 @@ export class LearnerDashboardService {
       .sort((a, b) => a.key.localeCompare(b.key));
     const mandatoryByDue = [...mandatoryById.values()].sort(this.dueComparator);
 
-    const certsEnabled = Boolean(
-      organization &&
-      JSON.parse(organization.modules).includes('certifications'),
-    );
     const certifiedSet = new Set(certificates.map((c) => c.courseId));
 
     const courseHistory = enrollments
@@ -584,7 +573,7 @@ export class LearnerDashboardService {
           nextLessonId: stats.nextLessonId,
           lessonCount: enrollment.course.lessons.length,
           completedLessonCount: stats.completedLessonCount,
-          hasCertificate: certsEnabled && certifiedSet.has(enrollment.courseId),
+          hasCertificate: certifiedSet.has(enrollment.courseId),
         };
       })
       .sort((a, b) => b.enrolledAt.localeCompare(a.enrolledAt));

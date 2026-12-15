@@ -6,7 +6,8 @@ import {
 } from '@nestjs/common';
 import { CertificateApprovalStatus, Prisma } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
-import { Db, hasPermission, RbacService } from '../../rbac/rbac.service';
+import { CourseCompletionService } from '../../progress/course-completion.service';
+import { Db, hasPermission, isAdmin, RbacService } from '../../rbac/rbac.service';
 import {
   activeAcademicMembership,
   activeAcademicUser,
@@ -53,6 +54,33 @@ async function resolveLiveSubtree(
   return [...result];
 }
 
+async function resolveOrgUnitSubtree(
+  db: Db,
+  orgUnitId: string,
+): Promise<string[]> {
+  const units = await db.orgUnit.findMany({
+    where: { active: true },
+    select: { id: true, parentId: true },
+  });
+  const children = new Map<string, string[]>();
+  for (const unit of units) {
+    if (!unit.parentId) continue;
+    const list = children.get(unit.parentId) ?? [];
+    list.push(unit.id);
+    children.set(unit.parentId, list);
+  }
+  const result = new Set<string>([orgUnitId]);
+  const queue = [orgUnitId];
+  while (queue.length) {
+    for (const childId of children.get(queue.shift()!) ?? []) {
+      if (result.has(childId)) continue;
+      result.add(childId);
+      queue.push(childId);
+    }
+  }
+  return [...result];
+}
+
 const reviewEligibility = {
   active: true,
   memberships: { where: activeAcademicMembership, select: { id: true } },
@@ -69,18 +97,71 @@ export class CertificatesAdminService {
   constructor(
     private readonly db: PrismaService,
     private readonly rbac: RbacService,
+    private readonly completion: CourseCompletionService,
   ) {}
+  private async resolveAdminCertificateScope(
+    db: Db,
+    actorId: string,
+    action: 'view' | 'create',
+    requestedOrgUnitId?: string,
+  ) {
+    const actor = await this.rbac.user(actorId, db);
+    if (!hasPermission(actor, 'certificate', action)) {
+      throw new ForbiddenException('Insufficient permissions');
+    }
+    if (isAdmin(actor)) {
+      return {
+        actor,
+        allowedOrgUnitIds: requestedOrgUnitId
+          ? await resolveOrgUnitSubtree(db, requestedOrgUnitId)
+          : undefined,
+      };
+    }
+    const academicActor = await db.user.findFirst({
+      where: { id: actorId, ...activeAcademicUser },
+      select: { id: true },
+    });
+    if (!academicActor) {
+      throw new ForbiddenException('Active academic membership required');
+    }
+    const liveManaged = await managedOrgUnitIds(db, actorId);
+    if (!liveManaged.length) {
+      throw new ForbiddenException(
+        'User does not manage any active organization unit',
+      );
+    }
+    const allowedOrgUnitIds = requestedOrgUnitId
+      ? await resolveLiveSubtree(db, requestedOrgUnitId, liveManaged)
+      : liveManaged;
+    return { actor, allowedOrgUnitIds };
+  }
   async list(
     query: ApprovalsQueryDto,
     scope?: CertificateScope,
     actorId?: string,
   ) {
     const effectiveActorId = scope?.actorId ?? actorId;
+    const requestedOrgUnitId =
+      query.orgUnitId && query.orgUnitId !== 'ALL'
+        ? query.orgUnitId
+        : undefined;
+    const allowedOrgUnitIds = scope
+      ? scope.allowedOrgUnitIds
+      : effectiveActorId
+        ? (
+            await this.resolveAdminCertificateScope(
+              this.db,
+              effectiveActorId,
+              'view',
+              requestedOrgUnitId,
+            )
+          ).allowedOrgUnitIds
+        : undefined;
     const { page, pageSize, status, search } = query;
     const where: Prisma.CertificateWhereInput = {
       organizationId: 'default-academic',
-      ...(scope?.allowedOrgUnitIds
-        ? { user: { orgUnitId: { in: scope.allowedOrgUnitIds } } }
+      ...(allowedOrgUnitIds
+        ? { user: { orgUnitId: { in: allowedOrgUnitIds } } }
         : {}),
       ...(query.source && query.source !== 'ALL'
         ? { source: query.source }
@@ -160,7 +241,16 @@ export class CertificatesAdminService {
       counts,
     };
   }
-  async preview(id: string, scope?: CertificateScope) {
+  async preview(id: string, scope?: CertificateScope, actorId?: string) {
+    const effectiveScope =
+      scope ??
+      (actorId
+        ? {
+            allowedOrgUnitIds: (
+              await this.resolveAdminCertificateScope(this.db, actorId, 'view')
+            ).allowedOrgUnitIds,
+          }
+        : undefined);
     const certificate = await this.db.certificate.findFirst({
       where: { id, organizationId: 'default-academic' },
       include: {
@@ -175,7 +265,7 @@ export class CertificatesAdminService {
       },
     });
     if (!certificate) throw new NotFoundException('Certificate not found');
-    this.assertScope(certificate.user.orgUnitId, scope);
+    this.assertScope(certificate.user.orgUnitId, effectiveScope);
     // Certificate has no Prisma relation to Course (courseId is a plain column).
     const course = certificate.courseId
       ? await this.db.course.findFirst({
@@ -221,6 +311,15 @@ export class CertificatesAdminService {
     scope?: CertificateScope,
   ) {
     return this.rbac.mutate(async (db) => {
+      await db.$queryRaw`
+        SELECT e."id" FROM "Enrollment" e
+        JOIN "Certificate" c
+          ON c."userId" = e."userId" AND c."courseId" = e."courseId"
+        WHERE c."id" = ${id}
+          AND c."organizationId" = 'default-academic'
+          AND c."source" = 'COURSE'
+        FOR UPDATE OF e
+      `;
       await db.$queryRaw`SELECT "id" FROM "Certificate" WHERE "id" = ${id} FOR UPDATE`;
       let actorEmail = '';
       let liveAllowedOrgUnitIds: string[] | undefined;
@@ -243,11 +342,13 @@ export class CertificatesAdminService {
           ? await resolveLiveSubtree(db, scope.requestedOrgUnitId, liveManaged)
           : liveManaged;
       } else {
-        const actor = await this.rbac.user(actorId, db);
-        if (!hasPermission(actor, 'certificate', 'create')) {
-          throw new ForbiddenException('Insufficient permissions');
-        }
-        actorEmail = actor.email;
+        const resolved = await this.resolveAdminCertificateScope(
+          db,
+          actorId,
+          'create',
+        );
+        actorEmail = resolved.actor.email;
+        liveAllowedOrgUnitIds = resolved.allowedOrgUnitIds;
       }
       const certificate = await db.certificate.findFirst({
         where: { id, organizationId: 'default-academic' },
@@ -256,12 +357,9 @@ export class CertificatesAdminService {
         },
       });
       if (!certificate) throw new NotFoundException('Certificate not found');
-      if (scope) {
-        this.assertScope(certificate.user.orgUnitId, {
-          ...scope,
-          allowedOrgUnitIds: liveAllowedOrgUnitIds,
-        });
-      }
+      this.assertScope(certificate.user.orgUnitId, {
+        allowedOrgUnitIds: liveAllowedOrgUnitIds,
+      });
       if (certificate.userId === actorId)
         throw new ForbiddenException(
           'Reviewers cannot approve or reject their own certificate',
@@ -272,6 +370,49 @@ export class CertificatesAdminService {
         );
       if (certificate.approvalStatus !== 'PENDING')
         throw new ConflictException('Certificate is already reviewed');
+      if (status === 'APPROVED' && certificate.source === 'COURSE') {
+        if (!certificate.courseId) {
+          throw new ConflictException(
+            'Certificate is missing a valid course reference',
+          );
+        }
+        const course = await db.course.findFirst({
+          where: {
+            id: certificate.courseId,
+            organizationId: 'default-academic',
+          },
+          select: {
+            status: true,
+            certificationEnabled: true,
+            organization: { select: { modules: true } },
+          },
+        });
+        if (!course || course.status !== 'PUBLISHED') {
+          throw new ConflictException(
+            'Course is not published for certificate approval',
+          );
+        }
+        const modules: unknown = JSON.parse(course.organization.modules);
+        if (
+          !course.certificationEnabled ||
+          !Array.isArray(modules) ||
+          !modules.includes('certifications')
+        ) {
+          throw new ConflictException(
+            'Certificate issuance is currently disabled for this course',
+          );
+        }
+        const evaluation = await this.completion.evaluateCourseCompletion(
+          db,
+          certificate.userId,
+          certificate.courseId,
+        );
+        if (!evaluation.eligible) {
+          throw new ConflictException(
+            `Learner does not currently meet course completion requirements (${evaluation.reason})`,
+          );
+        }
+      }
       const reviewed = await db.certificate.update({
         where: { id },
         data: {
@@ -279,7 +420,10 @@ export class CertificatesAdminService {
           approvedById: actorId,
           reviewedAt: new Date(),
           reviewNote: dto.reviewNote,
-          issuedAt: status === 'APPROVED' ? new Date() : certificate.issuedAt,
+          issuedAt:
+            status === 'APPROVED' && certificate.source === 'COURSE'
+              ? new Date()
+              : certificate.issuedAt,
         },
       });
       await db.auditLog.create({

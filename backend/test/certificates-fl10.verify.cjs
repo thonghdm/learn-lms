@@ -45,6 +45,9 @@ async function run() {
     const completion = app.get(
       dist('progress/course-completion.service').CourseCompletionService,
     );
+    const homeworkService = app.get(
+      dist('homework/homework.service').HomeworkService,
+    );
 
     await db.tenantConfig.upsert({
       where: { id: 'default' },
@@ -76,6 +79,15 @@ async function run() {
         },
       });
 
+    const sysAdminRole = await db.role.create({
+      data: {
+        code: 'sys_admin_fl10',
+        nameI18n: { en: 'System Admin' },
+        level: 1,
+        isSystemAdmin: true,
+        permissions: {},
+      },
+    });
     const reviewerRole = await db.role.create({
       data: {
         code: 'cert_reviewer',
@@ -93,7 +105,11 @@ async function run() {
       },
     });
 
-    const adminReviewer = await createUser('admin_reviewer', null, {
+    const sysAdmin = await createUser('sys_admin', null, {
+      canAccessConsole: true,
+      userRoles: { create: { roleId: sysAdminRole.id } },
+    });
+    const emptyScopeAdmin = await createUser('empty_scope_admin', null, {
       canAccessConsole: true,
       userRoles: { create: { roleId: reviewerRole.id } },
     });
@@ -101,7 +117,10 @@ async function run() {
       canAccessConsole: true,
       userRoles: { create: { roleId: viewerRole.id } },
     });
-    const manager = await createUser('manager');
+    const manager = await createUser('manager', null, {
+      canAccessConsole: true,
+      userRoles: { create: { roleId: reviewerRole.id } },
+    });
     const north = await db.orgUnit.create({
       data: { code: 'N', nameI18n: { en: 'North' }, managerUserId: manager.id },
     });
@@ -115,6 +134,10 @@ async function run() {
       where: { id: manager.id },
       data: { orgUnitId: north.id },
     });
+    await db.user.update({
+      where: { id: emptyScopeAdmin.id },
+      data: { orgUnitId: south.id },
+    });
 
     const staff = await createUser('staff', child.id);
     const outsider = await createUser('outsider', south.id);
@@ -122,7 +145,8 @@ async function run() {
 
     const tokenFor = async (u) => signSessionToken(db, jwt, { sub: u.id });
     const tokens = {
-      adminReviewer: await tokenFor(adminReviewer),
+      sysAdmin: await tokenFor(sysAdmin),
+      emptyScopeAdmin: await tokenFor(emptyScopeAdmin),
       certViewer: await tokenFor(certViewer),
       manager: await tokenFor(manager),
       staff: await tokenFor(staff),
@@ -175,7 +199,7 @@ async function run() {
       data: {
         title: 'No Cert Course',
         price: 0,
-        authorId: adminReviewer.id,
+        authorId: sysAdmin.id,
         organizationId: 'default-academic',
         status: 'PUBLISHED',
         certificationEnabled: false,
@@ -215,7 +239,7 @@ async function run() {
       data: {
         title: 'Draft Course',
         price: 0,
-        authorId: adminReviewer.id,
+        authorId: sysAdmin.id,
         organizationId: 'default-academic',
         status: 'DRAFT',
         certificationEnabled: true,
@@ -249,7 +273,7 @@ async function run() {
       data: {
         title: 'Empty Course',
         price: 0,
-        authorId: adminReviewer.id,
+        authorId: sysAdmin.id,
         organizationId: 'default-academic',
         status: 'PUBLISHED',
         certificationEnabled: true,
@@ -272,15 +296,25 @@ async function run() {
       data: {
         title: 'Certified Course',
         price: 0,
-        authorId: adminReviewer.id,
+        authorId: sysAdmin.id,
         organizationId: 'default-academic',
         status: 'PUBLISHED',
         certificationEnabled: true,
+        homeworkEnabled: true,
         certificateTemplateId: courseTpl.id,
       },
     });
     const certLesson = await db.lesson.create({
       data: { title: 'L1', order: 1, courseId: certCourse.id },
+    });
+    const hwAssignment = await db.homeworkAssignment.create({
+      data: {
+        courseId: certCourse.id,
+        title: 'Mandatory HW',
+        prompt: 'Submit proof',
+        status: 'PUBLISHED',
+        requiredForCompletion: true,
+      },
     });
 
     await db.siteSettings.upsert({
@@ -297,6 +331,26 @@ async function run() {
         courseId: certCourse.id,
         lessonId: certLesson.id,
         completed: true,
+      },
+    });
+    const outsiderHw = await db.homeworkSubmission.create({
+      data: {
+        assignmentId: hwAssignment.id,
+        userId: outsider.id,
+        currentStatus: 'APPROVED',
+        currentAttemptNumber: 1,
+      },
+    });
+    await db.homeworkSubmissionAttempt.create({
+      data: {
+        submissionId: outsiderHw.id,
+        attemptNumber: 1,
+        status: 'APPROVED',
+        storageDriver: 'local',
+        storageKey: 'k1',
+        originalName: 'hw.pdf',
+        mimeType: 'application/pdf',
+        size: 10,
       },
     });
     await db.$transaction((tx) =>
@@ -323,6 +377,26 @@ async function run() {
         completed: true,
       },
     });
+    const staffHw = await db.homeworkSubmission.create({
+      data: {
+        assignmentId: hwAssignment.id,
+        userId: staff.id,
+        currentStatus: 'APPROVED',
+        currentAttemptNumber: 1,
+      },
+    });
+    await db.homeworkSubmissionAttempt.create({
+      data: {
+        submissionId: staffHw.id,
+        attemptNumber: 1,
+        status: 'APPROVED',
+        storageDriver: 'local',
+        storageKey: 'k2',
+        originalName: 'hw.pdf',
+        mimeType: 'application/pdf',
+        size: 10,
+      },
+    });
     await db.$transaction((tx) =>
       completion.reconcileEnrollment(tx, manualEnroll.id),
     );
@@ -346,29 +420,81 @@ async function run() {
     );
     assert.equal(res.status, 200);
     assert.equal(res.headers.get('cache-control'), 'private, no-store');
-    assert.equal(res.body.instructorName, adminReviewer.username);
+    assert.equal(res.body.instructorName, sysAdmin.username);
+
+    assert.equal(
+      (await req('/admin/certificates/approvals', tokens.emptyScopeAdmin))
+        .status,
+      403,
+    );
+    assert.equal(
+      (await req('/admin/certificates/approvals', tokens.certViewer)).status,
+      403,
+    );
     assert.equal(
       (
         await req(
-          `/enrollments/${certCourse.id}/certificate`,
-          tokens.noScopeUser,
+          `/admin/certificates/approvals/${manualCert.id}/preview`,
+          tokens.emptyScopeAdmin,
         )
       ).status,
-      404,
+      403,
+    );
+    assert.equal(
+      (
+        await req(
+          `/admin/certificates/approvals/${manualCert.id}/approve`,
+          tokens.emptyScopeAdmin,
+          'POST',
+          {},
+        )
+      ).status,
+      403,
+    );
+
+    const managerAdminList = await req(
+      '/admin/certificates/approvals',
+      tokens.manager,
+    );
+    assert.equal(managerAdminList.status, 200);
+    assert.equal(managerAdminList.body.items.length, 1);
+    assert.equal(managerAdminList.body.items[0].id, manualCert.id);
+    assert.equal(managerAdminList.body.counts.PENDING, 1);
+    assert.equal(managerAdminList.body.counts.APPROVED, 0);
+
+    assert.equal(
+      (
+        await req(
+          `/admin/certificates/approvals/${autoCert.id}/preview`,
+          tokens.manager,
+        )
+      ).status,
+      403,
+    );
+    assert.equal(
+      (
+        await req(
+          `/admin/certificates/approvals/${autoCert.id}/approve`,
+          tokens.manager,
+          'POST',
+          {},
+        )
+      ).status,
+      403,
     );
 
     const previewRes = await req(
       `/admin/certificates/approvals/${manualCert.id}/preview`,
-      tokens.certViewer,
+      tokens.sysAdmin,
     );
     assert.equal(previewRes.status, 200);
     assert.equal(previewRes.body.template.id, courseTpl.id);
 
-    const selfCert = await db.certificate.create({
+    const sysSelfCert = await db.certificate.create({
       data: {
         organizationId: 'default-academic',
-        userId: adminReviewer.id,
-        courseTitle: 'Admin Self Course',
+        userId: sysAdmin.id,
+        courseTitle: 'System Admin Self Cert',
         approvalStatus: 'PENDING',
         source: 'EXTERNAL',
       },
@@ -376,8 +502,8 @@ async function run() {
     assert.equal(
       (
         await req(
-          `/admin/certificates/approvals/${selfCert.id}/approve`,
-          tokens.adminReviewer,
+          `/admin/certificates/approvals/${sysSelfCert.id}/approve`,
+          tokens.sysAdmin,
           'POST',
           {},
         )
@@ -387,8 +513,8 @@ async function run() {
     assert.equal(
       (
         await req(
-          `/admin/certificates/approvals/${selfCert.id}/reject`,
-          tokens.adminReviewer,
+          `/admin/certificates/approvals/${sysSelfCert.id}/reject`,
+          tokens.sysAdmin,
           'POST',
           {},
         )
@@ -397,12 +523,7 @@ async function run() {
     );
 
     assert.equal(
-      (
-        await req(
-          `/team-center/certificates`,
-          tokens.noScopeUser,
-        )
-      ).status,
+      (await req('/team-center/certificates', tokens.noScopeUser)).status,
       403,
     );
     assert.equal(
@@ -415,6 +536,95 @@ async function run() {
       403,
     );
 
+    await db.course.update({
+      where: { id: certCourse.id },
+      data: { certificationEnabled: false },
+    });
+    assert.equal(
+      (
+        await req(
+          `/admin/certificates/approvals/${manualCert.id}/approve`,
+          tokens.sysAdmin,
+          'POST',
+          {},
+        )
+      ).status,
+      409,
+    );
+    await db.course.update({
+      where: { id: certCourse.id },
+      data: { certificationEnabled: true },
+    });
+
+    await db.organization.update({
+      where: { id: 'default-academic' },
+      data: { modules: JSON.stringify([]) },
+    });
+    assert.equal(
+      (
+        await req(
+          `/team-center/certificates/${manualCert.id}/approve`,
+          tokens.manager,
+          'POST',
+          {},
+        )
+      ).status,
+      409,
+    );
+    const histCertRes = await req(
+      `/enrollments/${certCourse.id}/certificate`,
+      tokens.outsider,
+    );
+    assert.equal(histCertRes.status, 200);
+    const histDashRes = await req('/learner/dashboard', tokens.outsider);
+    assert.equal(histDashRes.status, 200);
+    assert.equal(
+      histDashRes.body.courseHistory.find((c) => c.courseId === certCourse.id)
+        .hasCertificate,
+      true,
+    );
+    const histMyCoursesRes = await req('/learner/my-courses', tokens.outsider);
+    assert.equal(histMyCoursesRes.status, 200);
+    assert.equal(
+      histMyCoursesRes.body.items.find((c) => c.courseId === certCourse.id)
+        .hasCertificate,
+      true,
+    );
+    await db.organization.update({
+      where: { id: 'default-academic' },
+      data: { modules: JSON.stringify(['certifications']) },
+    });
+
+    await db.homeworkSubmission.update({
+      where: { id: staffHw.id },
+      data: { currentStatus: 'RETURNED' },
+    });
+    assert.equal(
+      (
+        await req(
+          `/admin/certificates/approvals/${manualCert.id}/approve`,
+          tokens.sysAdmin,
+          'POST',
+          {},
+        )
+      ).status,
+      409,
+    );
+    assert.equal(
+      await db.auditLog.count({
+        where: {
+          resourceType: 'Certificate',
+          resourceId: manualCert.id,
+          action: 'CERTIFICATE_APPROVE',
+        },
+      }),
+      0,
+    );
+    await db.homeworkSubmission.update({
+      where: { id: staffHw.id },
+      data: { currentStatus: 'APPROVED' },
+    });
+
     const [c1, c2] = await Promise.all([
       req(
         `/team-center/certificates/${manualCert.id}/approve`,
@@ -424,7 +634,7 @@ async function run() {
       ),
       req(
         `/admin/certificates/approvals/${manualCert.id}/reject`,
-        tokens.adminReviewer,
+        tokens.sysAdmin,
         'POST',
         { reviewNote: 'no' },
       ),
@@ -440,96 +650,110 @@ async function run() {
     });
     assert.equal(reviewLogs, 1);
 
-    const adminTarget = await db.certificate.create({
+    const sysSession = await db.authSession.create({
       data: {
-        organizationId: 'default-academic',
-        userId: outsider.id,
-        courseTitle: 'Admin Review Target',
-        approvalStatus: 'PENDING',
-        source: 'EXTERNAL',
+        userId: sysAdmin.id,
+        expiresAt: new Date(Date.now() + 86400000),
       },
     });
-    const adminApproveRes = await req(
-      `/admin/certificates/approvals/${adminTarget.id}/approve`,
-      tokens.adminReviewer,
-      'POST',
-      { reviewNote: 'verified' },
+    const raceEnroll = await db.enrollment.create({
+      data: { userId: emptyScopeAdmin.id, courseId: certCourse.id },
+    });
+    await db.videoProgress.create({
+      data: {
+        userId: emptyScopeAdmin.id,
+        courseId: certCourse.id,
+        lessonId: certLesson.id,
+        completed: true,
+      },
+    });
+    const raceHw = await db.homeworkSubmission.create({
+      data: {
+        assignmentId: hwAssignment.id,
+        userId: emptyScopeAdmin.id,
+        currentStatus: 'APPROVED',
+        currentAttemptNumber: 1,
+      },
+    });
+    await db.homeworkSubmissionAttempt.create({
+      data: {
+        submissionId: raceHw.id,
+        attemptNumber: 1,
+        status: 'APPROVED',
+        storageDriver: 'local',
+        storageKey: 'k3',
+        originalName: 'hw.pdf',
+        mimeType: 'application/pdf',
+        size: 10,
+      },
+    });
+    await db.$transaction((tx) =>
+      completion.reconcileEnrollment(tx, raceEnroll.id),
     );
-    assert.equal(adminApproveRes.status, 201);
-    const adminLog = await db.auditLog.findFirst({
-      where: {
-        resourceType: 'Certificate',
-        resourceId: adminTarget.id,
-        action: 'CERTIFICATE_APPROVE',
-      },
+    const raceCert = await db.certificate.findUniqueOrThrow({
+      where: { id: `academic-${raceEnroll.id}` },
     });
-    assert.ok(adminLog);
+    assert.equal(raceCert.approvalStatus, 'PENDING');
 
-    const revokeTarget = await db.certificate.create({
-      data: {
-        organizationId: 'default-academic',
-        userId: staff.id,
-        courseTitle: 'Revoke Scope Target',
-        approvalStatus: 'PENDING',
-        source: 'EXTERNAL',
-      },
+    let releaseEnrollLock;
+    const enrollLockHeld = new Promise((resolve) => {
+      releaseEnrollLock = resolve;
     });
-    let releaseLock;
-    const lockAcquired = new Promise((resolve) => {
-      releaseLock = resolve;
-    });
-    const holderPromise = db.$transaction(async (tx) => {
-      await tx.$queryRaw`SELECT "id" FROM "TenantConfig" WHERE "id" = 'default' FOR UPDATE`;
-      releaseLock();
+    const reopenFirstTx = db.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT "id" FROM "Enrollment" WHERE "id" = ${raceEnroll.id} FOR UPDATE`;
+      releaseEnrollLock();
       await new Promise((r) => setTimeout(r, 150));
-      await tx.orgUnit.update({
-        where: { id: north.id },
-        data: { managerUserId: null },
+      await tx.homeworkSubmission.update({
+        where: { id: raceHw.id },
+        data: { currentStatus: 'RETURNED' },
       });
     });
-    await lockAcquired;
-    const [afterScopeRevoke] = await Promise.all([
+    await enrollLockHeld;
+    const [approveAfterReopen] = await Promise.all([
       req(
-        `/team-center/certificates/${revokeTarget.id}/approve`,
-        tokens.manager,
+        `/admin/certificates/approvals/${raceCert.id}/approve`,
+        tokens.sysAdmin,
         'POST',
         {},
       ),
-      holderPromise,
+      reopenFirstTx,
     ]);
-    assert.equal(afterScopeRevoke.status, 403);
-    const stillPendingAfterScopeRevoke = await db.certificate.findUniqueOrThrow({
-      where: { id: revokeTarget.id },
-    });
-    assert.equal(stillPendingAfterScopeRevoke.approvalStatus, 'PENDING');
-    await db.orgUnit.update({
-      where: { id: north.id },
-      data: { managerUserId: manager.id },
-    });
+    assert.equal(approveAfterReopen.status, 409);
+    assert.equal(
+      (await db.certificate.findUniqueOrThrow({ where: { id: raceCert.id } }))
+        .approvalStatus,
+      'PENDING',
+    );
 
-    await db.role.update({
-      where: { id: reviewerRole.id },
-      data: { permissions: { certificate: { view: true } } },
+    await db.homeworkSubmission.update({
+      where: { id: raceHw.id },
+      data: { currentStatus: 'APPROVED' },
     });
-    const afterPermRevoke = await req(
-      `/admin/certificates/approvals/${revokeTarget.id}/approve`,
-      tokens.adminReviewer,
+    const approvedBeforeReopen = await req(
+      `/admin/certificates/approvals/${raceCert.id}/approve`,
+      tokens.sysAdmin,
       'POST',
       {},
     );
-    assert.equal(afterPermRevoke.status, 403);
-
-    await db.course.update({
-      where: { id: certCourse.id },
-      data: { status: 'ARCHIVED' },
-    });
-    const archivedAccess = await req(
-      `/enrollments/${certCourse.id}/certificate`,
-      tokens.outsider,
+    assert.equal(approvedBeforeReopen.status, 201);
+    await homeworkService.reopenSubmission(
+      certCourse.id,
+      raceHw.id,
+      sysAdmin.id,
+      {
+        reason: 'Reopen after approval',
+        resubmitDueAt: new Date(Date.now() + 86400000).toISOString(),
+        revision: 0,
+      },
+      sysSession.id,
     );
-    assert.equal(archivedAccess.status, 200);
-    assert.equal(archivedAccess.body.courseTitle, 'Certified Course');
+    assert.equal(
+      (await db.certificate.findUniqueOrThrow({ where: { id: raceCert.id } }))
+        .approvalStatus,
+      'APPROVED',
+    );
 
+    const originalExtIssuedAt = new Date('2025-06-15T00:00:00.000Z');
     const storageDir = path.join(root, 'uploads', 'external-certificates');
     fs.mkdirSync(storageDir, { recursive: true });
     const fileKey = `fl10-test-${randomBytes(4).toString('hex')}.pdf`;
@@ -543,6 +767,7 @@ async function run() {
         courseTitle: 'External Staff Cert',
         source: 'EXTERNAL',
         approvalStatus: 'PENDING',
+        issuedAt: originalExtIssuedAt,
         fileStorageKey: fileKey,
         fileName: 'ext.pdf',
         fileMimeType: 'application/pdf',
@@ -551,6 +776,20 @@ async function run() {
     });
     assert.equal(
       (await req(`/learner/certificates/${extCert.id}/file`, tokens.outsider))
+        .status,
+      403,
+    );
+    assert.equal(
+      (
+        await req(
+          `/learner/certificates/${extCert.id}/file`,
+          tokens.emptyScopeAdmin,
+        )
+      ).status,
+      403,
+    );
+    assert.equal(
+      (await req(`/learner/certificates/${extCert.id}/file`, tokens.certViewer))
         .status,
       403,
     );
@@ -564,16 +803,40 @@ async function run() {
         .status,
       200,
     );
-    const viewerFileRes = await req(
+    const sysFileRes = await req(
       `/learner/certificates/${extCert.id}/file`,
-      tokens.certViewer,
+      tokens.sysAdmin,
     );
-    assert.equal(viewerFileRes.status, 200);
-    assert.equal(viewerFileRes.headers.get('cache-control'), 'private, no-store');
+    assert.equal(sysFileRes.status, 200);
+    assert.equal(sysFileRes.headers.get('cache-control'), 'private, no-store');
+
+    const extApproveRes = await req(
+      `/team-center/certificates/${extCert.id}/approve`,
+      tokens.manager,
+      'POST',
+      { reviewNote: 'ext ok' },
+    );
+    assert.equal(extApproveRes.status, 200);
+    assert.equal(
+      new Date(extApproveRes.body.issuedAt).toISOString(),
+      originalExtIssuedAt.toISOString(),
+    );
+    assert.ok(extApproveRes.body.reviewedAt);
+
+    await db.course.update({
+      where: { id: certCourse.id },
+      data: { status: 'ARCHIVED' },
+    });
+    const archivedAccess = await req(
+      `/enrollments/${certCourse.id}/certificate`,
+      tokens.outsider,
+    );
+    assert.equal(archivedAccess.status, 200);
+    assert.equal(archivedAccess.body.courseTitle, 'Certified Course');
 
     assert.ok(defaultTpl.id);
     console.log(
-      '[PASS] FL-10 comprehensive backend certificate audit verification (12 scenarios)',
+      '[PASS] FL-10 D10-01/02/03/04 comprehensive PostgreSQL verification',
     );
   } finally {
     for (const f of createdFiles) {

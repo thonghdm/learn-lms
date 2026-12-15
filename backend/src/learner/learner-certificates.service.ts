@@ -10,7 +10,7 @@ import { createReadStream, existsSync } from 'node:fs';
 import { mkdir, unlink, writeFile } from 'node:fs/promises';
 import { extname, join, resolve } from 'node:path';
 import { PrismaService } from '../prisma/prisma.service';
-import { hasPermission, RbacService } from '../rbac/rbac.service';
+import { isAdmin, RbacService } from '../rbac/rbac.service';
 import { managedOrgUnitIds } from '../team-center/team-scope.service';
 import { paginateArray } from '../common/pagination';
 import type {
@@ -222,13 +222,13 @@ export class LearnerCertificatesService {
     }
     if (cert.userId !== actor.id) {
       const rbacActor = await this.rbac.user(actor.id);
-      const canViewByRbac = hasPermission(rbacActor, 'certificate', 'view');
+      const isSystemAdmin = rbacActor.active && isAdmin(rbacActor);
       let canViewByTeam = false;
-      if (!canViewByRbac && cert.user.orgUnitId) {
+      if (!isSystemAdmin && cert.user.orgUnitId) {
         const managed = await managedOrgUnitIds(this.db, actor.id);
         canViewByTeam = managed.includes(cert.user.orgUnitId);
       }
-      if (!canViewByRbac && !canViewByTeam) {
+      if (!isSystemAdmin && !canViewByTeam) {
         throw new ForbiddenException('You do not have access to this certificate file');
       }
     }

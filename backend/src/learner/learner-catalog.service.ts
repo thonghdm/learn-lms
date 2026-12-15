@@ -736,7 +736,7 @@ export class LearnerCatalogService {
       defaultPageSize: 12,
     });
     const courseIds = page.flatMap((item) => item.kind === 'course' ? [item.courseId] : []);
-    const [mandatory, certificates, organization] = await Promise.all([
+    const [mandatory, certificates] = await Promise.all([
       mandatoryCourseIds(this.db, userId, courseIds, audience),
       courseIds.length ? this.db.certificate.findMany({
         where: {
@@ -747,17 +747,12 @@ export class LearnerCatalogService {
         },
         select: { courseId: true },
       }) : [],
-      courseIds.length ? this.db.organization.findUnique({
-        where: { id: ACADEMIC_ORGANIZATION_ID },
-        select: { modules: true },
-      }) : null,
     ]);
     const certified = new Set(certificates.map(({ courseId }) => courseId));
-    const enabled = Boolean(organization && JSON.parse(organization.modules).includes('certifications'));
     const items = page.map((item) => item.kind === 'program' ? item : {
       ...item,
       mandatory: mandatory.has(item.courseId),
-      hasCertificate: enabled && certified.has(item.courseId),
+      hasCertificate: certified.has(item.courseId),
     });
 
     return {

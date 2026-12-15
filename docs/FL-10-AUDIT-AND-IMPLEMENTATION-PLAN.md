@@ -3,7 +3,7 @@
 - **Baseline FL-09 commit**: `241a9666a2e8fd28b090b9b6fb46b37aa271eed7`
 - **Branch**: `fix/fl-10-certificate-issuance-approval`
 - **Runtime**: Node `v24.24.0` (matches `.nvmrc` `24`), pnpm `10.28.2`
-- **Status**: `NEEDS BUSINESS APPROVAL` (independently actionable technical/security fixes implemented and verified; 5 policy ambiguities `D10-01`–`D10-05` documented for product owner approval).
+- **Status**: `COMPLETED — READY FOR MERGE` (all confirmed technical fixes and approved business decisions `D10-01`–`D10-05` implemented and verified).
 
 ---
 
@@ -64,8 +64,8 @@
 - **CERT IDs**: CERT-01, CERT-08, CERT-09, CERT-12
 - **Files**: `backend/src/learner/learner-certificates.service.ts:199-245`, `backend/src/learner/learner-dashboard.controller.ts:156-169`, `backend/src/learner/learner.module.ts`, `backend/src/enrollments/enrollments.controller.ts:34-36`
 - **Root cause**: `getFile` checked `actor.role !== 'admin'` (hardcoded role name), blocking RBAC `certificate:view` reviewers and in-scope Team Center managers, and file/enrollment certificate responses lacked `Cache-Control: private, no-store`.
-- **Fix**: Inject `RbacService` into `LearnerCertificatesService`, authorize `cert.userId === actor.id || hasPermission(rbacActor, 'certificate', 'view') || (cert.user.orgUnitId && managedOrgUnitIds.includes(cert.user.orgUnitId))`, and set `Cache-Control: private, no-store` on both endpoints.
-- **Verification**: Real PostgreSQL (`certificates-fl10.verify.cjs`: unrelated learner `403`, owner `200`, in-scope manager `200`, RBAC `certificate:view` `200`, `Cache-Control: private, no-store` verified).
+- **Fix**: Inject `RbacService` into `LearnerCertificatesService`, authorize `cert.userId === actor.id || (rbacActor.active && isAdmin(rbacActor)) || (cert.user.orgUnitId && managedOrgUnitIds.includes(cert.user.orgUnitId))` (removing the unrestricted `certificate:view` bypass per `D10-01`), and set `Cache-Control: private, no-store` on both endpoints.
+- **Verification**: Real PostgreSQL (`certificates-fl10.verify.cjs`: unrelated learner `403`, empty-scope/out-of-scope RBAC `403`, owner `200`, in-scope manager `200`, System Admin `200`, `Cache-Control: private, no-store` verified).
 
 #### `FL10-06` — Course-Specific Certificate Template Resolution in Preview
 - **CERT IDs**: CERT-14
@@ -78,19 +78,19 @@
 - **CERT IDs**: CERT-11, CERT-17
 - **Files**: `frontend/components/admin/certificates/CertificateApprovalsPanel.tsx`, `frontend/components/team-center/team-certificate-dialog.tsx`
 - **Fix**: Close the Admin review dialog on `409` while reloading the list, and show `t.common.loading.ambiguousOutcome` + reload (without auto-retry) on `timeout`/`network` errors in both Admin and Team Center dialogs.
-- **Verification**: Frontend `eslint`, `tsc --noEmit`, `next build` PASS; browser UI check chưa kiểm chứng.
+- **Verification**: Frontend `eslint`, `tsc --noEmit`, `next build` PASS; Playwright `fl10-certificates.spec.ts` PASS (`409` closes dialog, network abort triggers `ambiguousOutcome` toast and reloads).
 
 #### `FL10-08` — Course Certificate Request Lifecycle, PNG Export & Print Fallback
 - **CERT IDs**: CERT-16, CERT-17
 - **Files**: `frontend/components/courses/certificate.tsx`, `frontend/lib/api.ts:553-570`
 - **Fix**: Key loading on `sessionUserId:courseId` using a ref for `token` (prevents reset on same-account token refresh while clearing state on account/course switch), await `document.fonts.ready` before `html2canvas`, verify `activeKeyRef.current === exportKey` before `downloadBlob`, normalize/sanitize download filename with `certificate-${slug || courseId}.png` fallback, and align print fallback CSS to Ocean Blue `cert` palette.
-- **Verification**: Frontend `eslint`, `tsc --noEmit`, `next build` PASS; browser PNG export chưa kiểm chứng.
+- **Verification**: Frontend `eslint`, `tsc --noEmit`, `next build` PASS; Playwright `fl10-certificates.spec.ts` PASS (real `html2canvas` PNG download `certificate-course-one.png`, simulated `toBlob` failure cleanup + print fallback, B10 slow-course switch).
 
 #### `FL10-09` — Organization Certificate 320px Loading Skeleton
 - **CERT IDs**: CERT-18
 - **Files**: `frontend/app/organizations/[id]/certificates/[certificateId]/page.tsx:117-126`
 - **Fix**: Change `p-10` to `p-6 sm:p-10` and add `max-w-full` to all fixed-width `Skeleton` elements (`w-40`, `w-80`, `w-56`, `w-72`).
-- **Verification**: Frontend `tsc --noEmit` & `next build` PASS; 320px browser viewport chưa kiểm chứng.
+- **Verification**: Frontend `tsc --noEmit` & `next build` PASS; Playwright `fl10-certificates.spec.ts` PASS (`320x640` loading state `scrollWidth <= clientWidth`).
 
 ---
 
@@ -102,15 +102,15 @@
 
 ---
 
-## 3. Business Decisions Requiring Approval (`NEEDS BUSINESS DECISION`)
+## 3. Approved Business Decisions (`D10-01`–`D10-05` — IMPLEMENTED)
 
-| ID | Topic | Current Behavior | Options / Question for Product Owner |
-| --- | --- | --- | --- |
-| `D10-01` | Global Admin Review vs Scoped Admin Review | `CertificatesAdminController` grants global `default-academic` review access to any user with `certificate:create` (`canAccessConsole = true`). | Confirm whether Admin Console certificate review should remain global for `certificate:create` or be restricted to `Role.isSystemAdmin` / managed `OrgUnit` trees (matching FL-07/FL-08). |
-| `D10-02` | System Admin Self-Approval Exception | `FL10-04` enforces non-self-review for all actors (`userId === actorId` -> `403`). | Confirm whether `Role.isSystemAdmin` should remain blocked from self-approval or be granted an explicit exception. |
-| `D10-03` | Disabling `certificationEnabled` or `certifications` Module | `EnrollmentsService.certificate` returns `404` when `Organization.modules` excludes `'certifications'`; disabling `course.certificationEnabled` only stops new issuance. | Confirm whether historical `APPROVED` certificates should remain viewable/downloadable when `Organization.modules` disables `'certifications'`, or remain hidden (`404`). |
-| `D10-04` | Approving `PENDING` Certificate After Eligibility Loss (e.g., Homework Reopened) | `review()` checks `approvalStatus === 'PENDING'` and scope/permission, without re-evaluating course completion. | Confirm whether a `PENDING` course certificate may still be approved after homework is reopened, or must be blocked/re-checked at approval time. |
-| `D10-05` | Historical Visual Rendering & Template Snapshots | `Certificate` persists `courseTitle`, `issuedAt`, `expiresAt`, `approvedById`, `reviewedAt`, `reviewNote`, while learner name, org unit, instructor, and template layout/artwork are resolved dynamically. | Confirm whether dynamic rendering is acceptable for historical certificates or if immutable certificate snapshots / template versioning should be designed in a future phase. |
+| ID | Topic | Approved Decision & Implementation |
+| --- | --- | --- |
+| `D10-01` | Scoped Certificate Administration | **APPROVED & IMPLEMENTED**: Only `Role.isSystemAdmin` has global learner-certificate access within `default-academic`. Non-System-Admin Admin Console actors require `certificate` RBAC permission + active academic membership + non-empty `managedOrgUnitIds` (including descendants), revalidated after acquiring locks; unrestricted `certificate:view` file bypass removed (`CertificatesAdminService`, `LearnerCertificatesService.getFile`). Settings/templates remain separate. |
+| `D10-02` | Absolute Non-Self-Review | **APPROVED & IMPLEMENTED**: Unconditional non-self-review (`certificate.userId === actorId` -> `403`) for all human reviewers including `Role.isSystemAdmin` across both Admin Console and Team Center. |
+| `D10-03` | Historical Access When Certification Is Disabled | **APPROVED & IMPLEMENTED**: `EnrollmentsService.certificate`, `LearnerDashboardService`, and `LearnerCatalogService` allow owners to view/download/print existing `APPROVED` `COURSE` certificates even when `certificationEnabled=false` or academic `certifications` module is disabled, while blocking new issuance and blocking manual approval of `PENDING` `COURSE` certificates (`409`). |
+| `D10-04` | Revalidate Course Completion Before Manual Approval | **APPROVED & IMPLEMENTED**: Approving a `PENDING` `COURSE` certificate acquires `TenantConfig` → `Enrollment` → `Certificate` locks (`FOR UPDATE`) and re-evaluates `CourseCompletionService.evaluateCourseCompletion`, `Course.status === 'PUBLISHED'`, `certificationEnabled`, and `'certifications'` module; returns `409` on failure without AuditLog, allows later approval once eligible, and skips completion checks for `REJECTED` or `EXTERNAL` certificates. |
+| `D10-05` | Separate Certificate Snapshot Design | **APPROVED & DOCUMENTED**: Created [2026-12-15-certificate-snapshot-design.md](superpowers/specs/2026-12-15-certificate-snapshot-design.md) without FL-10 schema migrations; fixed `EXTERNAL` `issuedAt` preservation during approval (`issuedAt` overwritten only for `COURSE`). |
 
 ---
 
@@ -153,9 +153,9 @@
 | Capability | Admin Console | Team Center |
 | --- | --- | --- |
 | Settings & Templates (`GET`/`POST`/`PATCH`/`DELETE`) | `certificate:view` / `create` / `delete` | Not exposed |
-| List & Preview Certificates | `certificate:view` (global `default-academic`) | `TeamManagerGuard` (`managedOrgUnitIds` non-empty) + subtree filter |
-| Approve / Reject Certificate | `certificate:create` (revalidated under lock) + `AuditLog` | `TeamManagerGuard` + live `managedOrgUnitIds` under lock + active learner membership + `AuditLog` |
-| External Certificate File (`GET /learner/certificates/:id/file`) | Owner OR `certificate:view` | In-scope `managedOrgUnitIds` |
+| List & Preview Certificates | `certificate:view` + (`isSystemAdmin` global OR non-empty `managedOrgUnitIds`) | `TeamManagerGuard` (`managedOrgUnitIds` non-empty) + subtree filter |
+| Approve / Reject Certificate | `certificate:create` + (`isSystemAdmin` OR `managedOrgUnitIds`) + `D10-04` completion check + `AuditLog` | `TeamManagerGuard` + live `managedOrgUnitIds` + `D10-04` completion check + active learner membership + `AuditLog` |
+| External Certificate File (`GET /learner/certificates/:id/file`) | Owner OR `isSystemAdmin` OR in-scope `managedOrgUnitIds` | In-scope `managedOrgUnitIds` |
 
 ### Table 5 — Self-Approval Rules
 
@@ -186,4 +186,4 @@
 | Operation | Lock Order | Concurrency Guarantee |
 | --- | --- | --- |
 | `reconcileEnrollment` | `Enrollment` (`FOR UPDATE`) -> read/eval -> `Certificate.createMany(..., skipDuplicates: true)` | At most 1 `academic-${enrollmentId}` cert; never overwrites existing status |
-| `CertificatesAdminService.review` | `TenantConfig` (`FOR UPDATE` via `rbac.mutate`) -> `Certificate` (`FOR UPDATE`) -> live auth/scope check -> conditional `PENDING` check -> `update` + `AuditLog` | Conflicting reviews serialize; first wins (`200`/`201`), second gets `409`; revoked scope/permission fails `403` |
+| `CertificatesAdminService.review` | `TenantConfig` (`FOR UPDATE` via `rbac.mutate`) -> `Enrollment` (`FOR UPDATE` for `COURSE`) -> `Certificate` (`FOR UPDATE`) -> live auth/scope + `D10-04` completion check -> `update` + `AuditLog` | Compatible with `HomeworkService.reopenSubmission` (`Enrollment` -> `Certificate`); conflicting reviews serialize (`200`/`201` then `409`); revoked scope/permission fails `403`; stale eligibility fails `409` |
