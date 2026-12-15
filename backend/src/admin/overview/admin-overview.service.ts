@@ -281,7 +281,11 @@ export class AdminOverviewService {
         ou."nameI18n" AS "nameI18n",
         COUNT(DISTINCT u.id)::int AS "memberCount",
         ROUND(
-          100.0 * COUNT(DISTINCT e.id) FILTER (WHERE e.progress >= 100)
+          100.0 * COUNT(DISTINCT e.id) FILTER (
+            WHERE e.progress >= 100 AND EXISTS (
+              SELECT 1 FROM "Lesson" l WHERE l."courseId" = e."courseId"
+            )
+          )
           / NULLIF(COUNT(DISTINCT e.id), 0),
           1
         )::float8 AS "completionRate"
@@ -403,7 +407,11 @@ export class AdminOverviewService {
         _count: { _all: true },
       }),
       this.db.enrollment.count({
-        where: { ...enrollmentWhere, progress: { gte: 100 } },
+        where: {
+          ...enrollmentWhere,
+          progress: { gte: 100 },
+          AND: { course: { lessons: { some: {} } } },
+        },
       }),
       this.db.$queryRaw<AttemptAggregateRow[]>`
         SELECT aa.passed,

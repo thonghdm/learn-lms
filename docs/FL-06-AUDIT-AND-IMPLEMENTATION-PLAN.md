@@ -22,20 +22,32 @@ Các đường dẫn BE dưới đây tính từ backend/src, FE từ frontend. 
 | P06-01 · Cao · CONFIRMED · LES-01/02/03/13 | BE admin/media/media-assets.controller.ts:21–37, media.service.ts:49–144. GET /media/assets/:id từng trả file hoặc ký URL chỉ theo ID. lessons/lessons.service.ts:47,133 cho admin liệt kê không giới hạn workspace khi không truyền courseId. | Có thể lộ tài liệu. Giới hạn danh sách quản trị học thuật. Xét tham chiếu bài qua videoUrl, content, primaryMediaId, attachmentMediaIds trước khi cấp file, yêu cầu media:view hoặc quyền học một bài tham chiếu đã mở. Giữ bìa công khai PUBLISHED và ảnh cấu hình site. Jest kiểm tra khách, mất membership, bài khóa, B2 giả lập và bìa công khai. Chưa thử stream thật hay danh sách admin đa tổ chức trên trình duyệt. |
 | P06-02 · Cao · CONFIRMED · LES-03/04/13 | BE homework/homework.service.ts:64,165,348,742. Danh sách chỉ ẩn theo lịch, tải attachment theo ID không kiểm tra cùng điều kiện. | Đọc trước đề chương khóa hoặc DRAFT. Dùng chung điều kiện lịch và khóa chương, yêu cầu PUBLISHED. Jest kiểm tra prompt, tên tệp, tải trực tiếp trả 404. Giữ lịch sử bài đã nộp và quyền thi độc lập. |
 | P06-03 · Cao · CONFIRMED · LES-06/07/09/10/16 | BE progress/progress.service.ts:76–187, enrollments/active-enrollment.ts:24–69, organizations/legacy-access.interceptor.ts:163 ở baseline. Gửi 12,18,5 đồng thời từng còn 12. Gói false xóa completed. Hai API tổng từng đếm trước khi ghi. | Mất tiến độ hoặc sai tỷ lệ. Khóa hàng Enrollment trước đọc tiến độ, khóa chia sẻ Course/User/Membership để kiểm tra hiệu lực. PUT /enrollments/progress và /progress/course/:courseId tính lại trong giao dịch, bỏ qua tỷ lệ client. Không ghi gói trùng, chỉ tính lại khi chuyển hoàn thành. Map thay tìm tuyến tính ở GET /progress/video/:courseId. Jest giữ 18, chống ghi lùi, rollback khi mất membership và kiểm tra hai kết quả hợp lệ khi hủy đua với hoàn thành. |
-| P06-04 · Cao · CONFIRMED qua mã · LES-09/10/11/12 | BE progress/course-completion.service.ts:192–265, learner/learner-work.service.ts:861–875, homework/homework.service.ts:1007. Hai giao dịch hoàn tất hai yêu cầu khác nhau có thể cùng đọc trước commit của nhau. | Có thể bỏ sót cấp chứng chỉ. Khóa cùng hàng trước đối soát, duyệt nhiều enrollment theo ID, kiểm tra PUBLISHED và quan hệ bài/khóa. Jest kiểm tra hoàn thành lặp, 100% còn thiếu homework và hủy. Script kiểm tra thi đồng thời chỉ cấp một lần. Chưa ép đúng lịch xen kẽ thi và bài cuối trong hai giao dịch khác loại. |
+| P06-04 · Cao · CONFIRMED qua mã · LES-09/10/11/12 | BE progress/course-completion.service.ts:192–265, learner/learner-work.service.ts:861–875, homework/homework.service.ts:1007. Hai giao dịch hoàn tất hai yêu cầu khác nhau có thể cùng đọc trước commit của nhau. | Có thể bỏ sót cấp chứng chỉ. Khóa cùng hàng trước đối soát, duyệt nhiều enrollment theo ID, kiểm tra PUBLISHED và quan hệ bài/khóa. Jest kiểm tra hoàn thành lặp, 100% còn thiếu homework và hủy. Script kiểm tra thi đồng thời chỉ cấp một lần. Đã xác nhận hai giao dịch cùng chờ khóa Enrollment bằng pg_locks và pg_blocking_pids. Sau khi nhả khóa, cả hai commit, bài cuối hoàn thành, một lượt POST_COURSE đạt, tiến độ 100% và đúng một chứng chỉ. Không deadlock hoặc ghi thiếu trong ca này. |
 | P06-05 · Trung bình · CONFIRMED · LES-11/12/17 | FE hooks/useCourseLessonPlayer.ts:589–653 từng chuyển tới chứng chỉ sau bài cuối chỉ dựa trên cờ bật. BE progress/progress.service.ts:416. | Có thể dẫn tới chứng chỉ chưa duyệt. GET tiến độ trả hasCertificate cho module bật và bản ghi APPROVED. Điều hướng sau lưu dùng kết quả đã làm mới, liên kết còn kiểm tra điều kiện học tập. Jest xác nhận false khi còn thiếu bài tập. Chưa chạy duyệt tay trên UI. |
 | P06-06 · Trung bình · CONFIRMED · LES-14/15/16/17 | FE components/learning/LessonMedia.tsx:76–150, components/courses/video-player.tsx:25–38, hooks/useCourseLessonPlayer.ts:33–55,139–190,266,345–417. Lỗi iframe sau khi nạp API không kết thúc chờ. Khi rời trang, lần lưu chưa xác nhận có thể mất. | Xử lý onError, timeout 30 giây, dọn player, thử lại, tách phiên theo user/khóa/bài và bỏ kết quả cũ. sessionStorage giữ số giây chưa xác nhận theo tab. Không lưu token hoặc nội dung. Hàng khóa và nút Next tôn trọng cờ locked. Playwright kiểm tra lỗi, thử lại, 503, pagehide, reload, B2 và responsive. Chưa kiểm tra đổi tài khoản thật. |
 | P06-07 · Trung bình · CONFIRMED qua mã · LES-02/03/18 | BE ai/ai.service.ts:122–155. Yêu cầu khóa đã hủy kèm một khóa gần đây hợp lệ có thể lấy ngữ cảnh lịch sử. | Giới hạn ngữ cảnh học thuật theo ACTIVE, membership, PUBLISHED và đúng khóa đích. Không thay snapshot tổ chức. Kiểm tra mã và TypeScript, chưa gọi AI thật. |
 
-## Giới hạn và quyết định cần duyệt
+## Quyết định đã duyệt và giới hạn
 
-- D06-01 · NEEDS BUSINESS DECISION · LES-05/07/08. Nếu cả hai nguồn thời lượng và mốc đọc đều thiếu, API hiện có thể chấp nhận 0 giây. UI chờ khi chưa biết thời lượng. Giữ fallback hiện hành hay yêu cầu thời lượng xác thực trước khi hoàn thành? Không tự đặt ngưỡng. Thay video trên cùng lessonId hiện giữ lịch sử, không tự reset.
-- D06-02 · NEEDS BUSINESS DECISION · LES-11. Khóa không bài học có Enrollment.progress cũ 100% có thể được computeCourseProgress coi là xong, trong khi evaluateCourseCompletion và reconcileEnrollment yêu cầu có bài. Cần chốt có công nhận lịch sử đó trong KPI và lộ trình hay không. Không tự sửa dữ liệu hoặc thay quy tắc.
+- D06-01 · Đã sửa. Video không có ngưỡng dương từng được hoàn thành ngay. Nay trả 400 khi xác nhận, vẫn lưu tiến độ riêng và hiển thị trạng thái chờ. Giữ thứ tự ưu tiên DB và quy tắc dự phòng LES-05/07/08.
+- D06-02 · Đã sửa. Khóa không bài giữ tiến độ lịch sử và chứng chỉ cũ. Không tính hoàn thành trong KPI và chương trình, không cấp mới, không ghi đè khi tính lại. Giữ điều kiện hủy FL-03.
 - LES-06 · FALSE POSITIVE. Không tái hiện việc gửi progress=101 để đạt 100% bằng API tổng. Baseline đã tính lại trong interceptor. Thay đổi giải quyết thời điểm tính. LES-10 · VERIFIED AS-IS. Hủy mềm đã khóa hàng và kiểm tra bắt buộc, hoàn thành và chứng chỉ đã duyệt tại enrollments/enrollments.service.ts:270–305. Không kết luận từng có giao dịch hủy lưu dở dang.
 - LES-13 · FL-18 tiếp tục quản lý tệp không còn tham chiếu bài, đường dẫn ngoài hệ thống, bản tải xuống, URL đã ký tới khi hết hạn và chi phí tìm tham chiếu trong HTML. Không coi watermark hay chặn thao tác trình duyệt là bảo vệ file. Không tự đổi storage.
 - LES-14–18 · Chưa kiểm chứng phát YouTube/B2 thật, xung đột trên hai thiết bị vật lý, trình duyệt chặn sessionStorage, mất điện trước pagehide, đổi tài khoản và refresh token thật, cuộn tài liệu dài, đủ ba ngôn ngữ và hai theme, reduced motion và dialog timeout /admin/lessons. Trang quản trị dùng getErrorMessage và ném lại lỗi tại frontend/app/admin/lessons/page.tsx:39–57. Không chạy toàn bộ regression hay benchmark.
 
-## Kiểm chứng
+## Kiểm chứng cuối ngày 15/12/2026
+
+**COMPLETED — READY FOR MERGE**
+
+Node v24.24.0 khớp .nvmrc 24, pnpm 10.28.2. PostgreSQL 127.0.0.1:55486, schema e2e riêng. Ca mới đã tái hiện 200 thay vì 400 và COMPLETED sai trước sửa. Lần cuối kiểm tra cả KPI tổng quản trị trước và sau khi đặt tiến độ khóa không bài lên 100%.
+
+- PASS · pnpm --filter lets-learn exec tsc --noEmit
+- PASS · pnpm --filter lets-learn-web-frontend exec tsc --noEmit
+- PASS 12/12 · pnpm --filter lets-learn test:e2e --runInBand --testTimeout=30000 lesson-fl06
+
+Chưa kiểm chứng trực tiếp UI trên trình duyệt và xuất báo cáo trong lần này. Không chạy lại build, toàn bộ hồi quy hoặc benchmark.
+
+## Bằng chứng trước đợt sửa cuối
 
 Node v24.24.0 khớp .nvmrc 24, pnpm 10.28.2. PostgreSQL riêng 127.0.0.1:55486, TEST_DATABASE_URL trỏ instance tạm, schema e2e_* riêng. Jest dùng backend/test/postgres-test-db.ts, INTERNAL_API_KEY rỗng trong tiến trình test, ca FL-02 tự bật key để kiểm tra. Không dùng 5432. Docker chưa chạy nên dùng PostgreSQL nhúng ngoài repo. Sau lần khởi tạo FL-02 timeout 5 giây, đã chạy lại với timeout 30 giây, dọn schema còn sót, xác nhận 0 schema e2e_* và dừng instance.
 
@@ -55,4 +67,4 @@ Node v24.24.0 khớp .nvmrc 24, pnpm 10.28.2. PostgreSQL riêng 127.0.0.1:55486,
 
 ## Rà soát bản thay đổi
 
-**Standards** · Đã giới hạn ngoại lệ ảnh bìa theo trạng thái và workspace, dùng chung điều kiện ẩn bài tập, cập nhật tổng quan và tài liệu luồng. **Spec** · Đã bổ sung khóa đối soát giữa các luồng và phục hồi số giây chưa xác nhận sau khi rời trang. Hai quyết định D06 giữ nguyên hành vi hiện tại.
+**Standards** · Đã giới hạn ngoại lệ ảnh bìa theo trạng thái và workspace, dùng chung điều kiện ẩn bài tập, cập nhật tổng quan và tài liệu luồng. **Spec** · Đã bổ sung khóa đối soát giữa các luồng và phục hồi số giây chưa xác nhận sau khi rời trang. Đã áp dụng D06-01 và D06-02 ngày 15/12/2026.

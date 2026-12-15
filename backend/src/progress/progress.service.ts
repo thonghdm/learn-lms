@@ -237,7 +237,7 @@ export default class ProgressService {
       requiredSeconds = Math.max(videoRequiredSeconds, minReadSeconds);
     }
 
-    if (watchedSeconds < requiredSeconds) {
+    if ((hasVideo && requiredSeconds <= 0) || watchedSeconds < requiredSeconds) {
       throw new BadRequestException({
         statusCode: 400,
         error: 'Bad Request',

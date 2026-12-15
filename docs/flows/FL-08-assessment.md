@@ -97,3 +97,7 @@ Khi làm bài và xem lại, bộ chọn 1, 5 hoặc 10 câu mỗi trang và b�
 ## Hồi quy liên quan [FL-06](FL-06-lesson.md)
 
 Khi đạt bài thi đồng thời với hoàn thành bài học, hai giao dịch có thể cùng bỏ sót điều kiện vừa đạt. Đối soát theo thứ tự ID ghi danh, kiểm tra một chứng chỉ duy nhất và giữ quyền thi từ khóa độc lập.
+
+## Đối chiếu FL-06 ngày 15/12/2026
+
+Khi thi đạt POST_COURSE đồng thời với hoàn thành bài cuối, kiểm tra cả hai kết quả được ghi và chỉ cấp một chứng chỉ nếu đủ điều kiện. Xem [QA bài học](FL-06-lesson.md).

@@ -89,3 +89,7 @@ Thanh thao tác chứng chỉ dùng token theo giao diện. Rê chuột vào nú
 ## Hồi quy liên quan [FL-06](FL-06-lesson.md)
 
 Khi nhiều điều kiện cuối được ghi đồng thời, đối soát phải khóa hàng ghi danh trước khi đọc lại. Kiểm tra không cấp trùng, không cấp cho khóa chưa xuất bản, không tự thu hồi và không điều hướng từ trình phát khi chưa APPROVED.
+
+## Đối chiếu FL-06 ngày 15/12/2026
+
+Đối soát khóa không bài có tiến độ 100% không cấp mới và giữ lịch sử chứng chỉ. Kiểm tra một chứng chỉ khi bài cuối và lượt thi đạt cùng commit. Xem [QA bài học](FL-06-lesson.md).

@@ -1,3 +1,10 @@
+import {
+  computeCourseProgress,
+  computeProgramProgress,
+} from '../src/learner/learning-progress.util';
+import { CourseCompletionService } from '../src/progress/course-completion.service';
+import { LearnerWorkService } from '../src/learner/learner-work.service';
+import { AdminOverviewService } from '../src/admin/overview/admin-overview.service';
 import { MediaFilesService } from '../src/admin/media/media-files.service';
 import { INestApplication, ValidationPipe } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
@@ -122,6 +129,138 @@ describe('FL-06 lesson (e2e)', () => {
         .send({ courseId, lessonId, ...data });
     return { userId: user.id, api, auth, courseId, lessonId, save };
   }
+
+  it('saves time but requires a positive video threshold', async () => {
+    const { lessonId, save } = await fixture('unknown', true);
+    await db.lesson.update({
+      where: { id: lessonId },
+      data: { videoDurationSeconds: null, minReadMinutes: 0 },
+    });
+    await save({ watchTime: 12 }).expect(200);
+    await save({ completed: true, videoDurationSeconds: 0 }).expect(400);
+    await save({})
+      .expect(200)
+      .expect(({ body }) => {
+        expect(body).toMatchObject({ watchTime: 12, completed: false });
+      });
+    await save({ completed: true, videoDurationSeconds: 13 }).expect(200);
+  });
+
+  it('keeps historical progress without completing an empty course or program', async () => {
+    const { userId, courseId, lessonId, api, auth } = await fixture('empty');
+    await db.lesson.delete({ where: { id: lessonId } });
+    const overview = app.get(AdminOverviewService);
+    const before = await overview.summary(userId, 7, true);
+    const enrollment = await db.enrollment.update({
+      where: { userId_courseId: { userId, courseId } },
+      data: { progress: 100 },
+    });
+    const after = await overview.summary(userId, 7, true);
+    expect(after.trainingKpis.completedEnrollments).toBe(
+      before.trainingKpis.completedEnrollments,
+    );
+    const stats = computeCourseProgress({
+      lessonIds: [],
+      completedLessonIds: new Set(),
+      enrollmentProgress: enrollment.progress,
+    });
+    expect(stats).toMatchObject({
+      progress: 100,
+      completed: false,
+      status: 'IN_PROGRESS',
+    });
+    expect(
+      computeProgramProgress([{ ...stats, isRequired: true }], 0),
+    ).toMatchObject({ completed: false, progress: 0 });
+    const completion = app.get(CourseCompletionService);
+    expect(
+      await completion.evaluateCourseCompletion(db, userId, courseId),
+    ).toMatchObject({ eligible: false, reason: 'LESSONS_INCOMPLETE' });
+    await db.$transaction((tx) =>
+      completion.reconcileEnrollment(tx, enrollment.id),
+    );
+    expect(await db.certificate.count({ where: { userId, courseId } })).toBe(0);
+    await api
+      .put('/enrollments/progress')
+      .set(auth)
+      .send({ courseId })
+      .expect(200);
+    expect(
+      await db.enrollment.findUnique({ where: { id: enrollment.id } }),
+    ).toEqual(enrollment);
+  });
+
+  it('reconciles the final lesson and a concurrent passing assessment once', async () => {
+    const { userId, courseId, lessonId, save } = await fixture('race-final');
+    const question = await db.question.create({
+      data: {
+        type: 'SINGLE_CHOICE',
+        prompt: 'Final',
+        optionsJson: ['A', 'B'],
+        correctIndicesJson: [1],
+        createdById: userId,
+      },
+    });
+    const assessment = await db.assessment.create({
+      data: {
+        title: 'Final',
+        status: 'PUBLISHED',
+        visibility: 'ASSIGNED_ONLY',
+        graded: true,
+        passScore: 1,
+        createdById: userId,
+        questions: { create: { questionId: question.id, order: 1, points: 1 } },
+        courseLinks: {
+          create: {
+            courseId,
+            placement: 'POST_COURSE',
+            requiredForCompletion: true,
+            order: 1,
+          },
+        },
+      },
+    });
+    const work = app.get(LearnerWorkService);
+    const { results, waiting } = await db.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT id FROM "Enrollment" WHERE "courseId" = ${courseId} FOR UPDATE`;
+      const results = Promise.allSettled([
+        save({ completed: true }).expect(200),
+        work.submitAssessment(userId, assessment.id, {
+          answers: { [question.id]: [1] },
+        }),
+      ]);
+      const deadline = Date.now() + 3000;
+      while (Date.now() < deadline) {
+        const [locks] = await tx.$queryRaw<{ n: number }[]>`
+          SELECT COUNT(DISTINCT pid)::int AS n FROM pg_locks
+          WHERE relation = '"Enrollment"'::regclass AND mode = 'RowShareLock'
+            AND pid <> pg_backend_pid() AND cardinality(pg_blocking_pids(pid)) > 0
+        `;
+        if (locks.n === 2) return { results, waiting: true };
+        await new Promise((resolve) => setTimeout(resolve, 20));
+      }
+      return { results, waiting: false };
+    });
+    for (const result of await results)
+      if (result.status === 'rejected') throw result.reason;
+    expect(waiting).toBe(true);
+    expect(
+      await db.videoProgress.count({
+        where: { userId, lessonId, completed: true },
+      }),
+    ).toBe(1);
+    expect(
+      await db.assessmentAttempt.count({
+        where: { userId, assessmentId: assessment.id, passed: true },
+      }),
+    ).toBe(1);
+    expect(
+      await db.enrollment.findUnique({
+        where: { userId_courseId: { userId, courseId } },
+      }),
+    ).toMatchObject({ progress: 100, status: 'ACTIVE' });
+    expect(await db.certificate.count({ where: { userId, courseId } })).toBe(1);
+  });
 
   it('checks internal access, redaction, input and authoritative duration', async () => {
     const { api, auth, courseId, lessonId, save, userId } = await fixture(

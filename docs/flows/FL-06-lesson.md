@@ -92,3 +92,13 @@ Trước sửa, hai tab có thể ghi lùi số giây hoặc xóa completed. Nay
 - [x] Mở bài khóa và tải media theo ID. Kiểm tra cả quyền đã bị thu hồi và bìa công khai.
 - [x] Mô phỏng lỗi YouTube, thử lại, đổi 767 → 768 → 767 px, lỗi 503 khi lưu và tải lại cùng tab.
 - [ ] Phát YouTube thật, đọc bài dài trên thiết bị cảm ứng, kiểm tra giao diện sáng và tối ở cả ba ngôn ngữ.
+
+## Đối chiếu FL-06 ngày 15/12/2026
+
+Video chỉ hoàn thành khi ngưỡng tính được dương. Khi chưa có ngưỡng, vẫn lưu thời gian và hiển thị trạng thái chờ. Khóa không có bài giữ nguyên tiến độ lịch sử, kể cả 100%, nhưng không tính hoàn thành trong KPI, lộ trình hay cấp mới chứng chỉ. Giữ chứng chỉ đã cấp và mọi điều kiện hủy FL-03.
+
+- D06-01. Trước đây video thiếu cả thời lượng và mốc đọc có thể hoàn thành ngay. Kiểm tra lưu 12 giây, gửi completed với thời lượng 0 nhận 400 và vẫn còn 12 giây. Khi trình phát báo 13 giây ở mức 90%, cho hoàn thành. Ưu tiên thời lượng DB dương. Nếu thiếu, lấy giá trị lớn hơn giữa số giây theo tỷ lệ trình phát và mốc đọc. Bài không video không có mốc đọc vẫn được xác nhận thủ công sau kiểm tra quyền và điều kiện chương.
+- D06-02. Tạo khóa không bài có tiến độ 100%. Kiểm tra trạng thái IN_PROGRESS, lộ trình một khóa đạt 0%, KPI không tăng và đối soát không cấp chứng chỉ. Gọi cập nhật tổng phải giữ nguyên cả updatedAt.
+- P06-04. Cho bài cuối và lần thi POST_COURSE bắt buộc cùng chờ khóa Enrollment rồi nhả khóa. Kiểm tra cả hai giao dịch thành công, một bài hoàn thành, một lượt đạt, tiến độ 100% và đúng một chứng chỉ.
+
+[Tổng quan](../PROJECT_OVERVIEW.md) · [Kiểm toán](../FL-06-AUDIT-AND-IMPLEMENTATION-PLAN.md)

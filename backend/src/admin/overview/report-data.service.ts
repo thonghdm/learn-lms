@@ -623,7 +623,7 @@ export class ReportDataService {
             chapterTitle: null,
             progress: e.progress,
             status:
-              e.progress >= 100
+              e.course.lessons.length > 0 && e.progress >= 100
                 ? 'COMPLETED'
                 : e.progress > 0
                   ? 'IN_PROGRESS'

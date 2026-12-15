@@ -47,12 +47,17 @@ export async function refreshLessonProgress(
   id: string,
 ) {
   const total = await db.lesson.count({ where: { courseId } });
+  if (!total)
+    return db.enrollment.findUniqueOrThrow({
+      where: { id, ...activeEnrollment(userId, courseId) },
+      select: enrollmentFields,
+    });
   const complete = await db.videoProgress.count({
     where: { userId, courseId, completed: true, lesson: { courseId } },
   });
   return db.enrollment.update({
     where: { id, ...activeEnrollment(userId, courseId) },
-    data: { progress: total ? (complete / total) * 100 : 0 },
+    data: { progress: (complete / total) * 100 },
     select: enrollmentFields,
   });
 }

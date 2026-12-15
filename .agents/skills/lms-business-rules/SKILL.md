@@ -20,6 +20,7 @@ description: Dùng khi sửa hoặc rà soát đăng ký và phân công chươn
 - Bài tập đã SUBMITTED rồi bị RETURNED: khóa lại chương sau và UI báo rõ lý do.
 - Chứng chỉ đã cấp là bất biến, không tự thu hồi. Cấp chứng chỉ phải idempotent
   (upsert với id cố định), hai luồng chạy song song không được tạo trùng.
+- FL-06 D06-01/02. Video chỉ hoàn thành khi ngưỡng tính được dương. Khi chưa có ngưỡng, vẫn lưu thời gian và hiển thị trạng thái chờ. Khóa không có bài giữ nguyên tiến độ lịch sử, kể cả 100%, nhưng không tính hoàn thành trong KPI, lộ trình hay cấp mới chứng chỉ. Giữ chứng chỉ đã cấp và mọi điều kiện hủy FL-03.
 - FL-06 lưu watchTime theo tổng giây học tăng một chiều cho từng học viên và bài. Hai tab không cộng dồn thời gian trùng nhau. Gói cũ không đặt lại completed. Khi ghi tiến độ và xét cấp chứng chỉ, đồng bộ trên cùng hàng Enrollment với thao tác hủy.
 - Khi thiếu thời lượng DB, giữ cách tính hiện tại lấy giá trị lớn hơn giữa ngưỡng theo thời lượng trình phát và minReadMinutes × 60. Bài không video chỉ dùng mốc đọc. Đây là thời gian trình duyệt báo về, không chứng minh sự chú ý.
 - Thời lượng video lấy từ DB (Lesson.videoDurationSeconds), không tin giá trị

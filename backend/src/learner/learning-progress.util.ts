@@ -60,9 +60,7 @@ export function computeCourseProgress(
     : Math.round(input.enrollmentProgress);
   const progress = Math.max(0, Math.min(100, rawProgress));
 
-  const lessonsDone = lessonCount > 0
-    ? completedLessonCount >= lessonCount
-    : progress >= 100;
+  const lessonsDone = lessonCount > 0 && completedLessonCount === lessonCount;
   const requiredHomeworkTotal = input.requiredHomeworkTotal ?? 0;
   const requiredHomeworkApproved = input.requiredHomeworkApproved ?? 0;
   const homeworkDone =

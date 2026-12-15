@@ -26,6 +26,7 @@ import { useStudyClock } from "@/hooks/useStudyClock";
 import { type WatermarkIdentity } from "@/components/learning/ContentWatermarkOverlay";
 import {
   getLessonPlayerRules,
+  videoThreshold,
   type StudioTab,
 } from "@/components/courses/player/lesson-player-rules";
 
@@ -492,20 +493,19 @@ export function useCourseLessonPlayer(courseId: string, lessonId: string) {
       currentLesson.completed ||
       currentHasUnmetRequiredQuiz ||
       currentHasUnmetRequiredHw ||
-      !effectiveVideoDuration ||
-      effectiveVideoDuration <= 0 ||
       autoCompletedRef.current ||
       completionLock.current ||
       Date.now() < autoCompleteRetryAtRef.current
     ) {
       return;
     }
-    const pct = currentLesson.videoCompletionPercent ?? 100;
-    const videoReq = Math.ceil((effectiveVideoDuration * pct) / 100);
-    const required = dbVideoDuration
-      ? videoReq
-      : Math.max(videoReq, (currentLesson.minReadMinutes ?? 0) * 60);
-    if (totalSeconds >= required) {
+    const required = videoThreshold(
+      dbVideoDuration,
+      effectiveVideoDuration,
+      currentLesson.videoCompletionPercent ?? 100,
+      currentLesson.minReadMinutes ?? 0,
+    );
+    if (required > 0 && totalSeconds >= required) {
       const timer = window.setTimeout(() => {
         if (completionLock.current) return;
         autoCompletedRef.current = true;
