@@ -403,13 +403,7 @@ export class LearnerDashboardService {
             select: { courseId: true },
           })
         : Promise.resolve([]),
-      this.db.notification.count({
-        where: {
-          organizationId: ACADEMIC_ORGANIZATION_ID,
-          userId,
-          readAt: null,
-        },
-      }),
+      this.countVisibleUnreadNotifications(userId),
     ]);
     const coursesById = new Map<string, CourseSnapshot>();
     for (const enrollment of enrollments)
@@ -1409,14 +1403,58 @@ export class LearnerDashboardService {
     return { updated: result.count };
   }
 
-  async markAllNotificationsRead(userId: string) {
-    const result = await this.db.notification.updateMany({
+  private async countVisibleUnreadNotifications(userId: string) {
+    const unreadRows = await this.db.notification.findMany({
       where: {
         organizationId: ACADEMIC_ORGANIZATION_ID,
         userId,
         readAt: null,
       },
-      data: { readAt: new Date() },
+      select: { kind: true, dedupeKey: true },
+      orderBy: { createdAt: 'desc' },
+      take: 200,
+    });
+    const announcementIds = Array.from(
+      new Set(
+        unreadRows
+          .filter(
+            (row) =>
+              row.kind === 'announcement' &&
+              row.dedupeKey.startsWith('announcement:'),
+          )
+          .map((row) => row.dedupeKey.split(':')[1])
+          .filter((id): id is string => Boolean(id)),
+      ),
+    );
+    if (!announcementIds.length) return unreadRows.length;
+    const now = new Date();
+    const expired = await this.db.announcement.findMany({
+      where: { id: { in: announcementIds }, expiresAt: { lt: now } },
+      select: { id: true },
+    });
+    const expiredIds = new Set(expired.map((item) => item.id));
+    return unreadRows.filter((row) => {
+      if (
+        row.kind !== 'announcement' ||
+        !row.dedupeKey.startsWith('announcement:')
+      ) {
+        return true;
+      }
+      const annId = row.dedupeKey.split(':')[1];
+      return !annId || !expiredIds.has(annId);
+    }).length;
+  }
+
+  async markAllNotificationsRead(userId: string) {
+    const cutoff = new Date();
+    const result = await this.db.notification.updateMany({
+      where: {
+        organizationId: ACADEMIC_ORGANIZATION_ID,
+        userId,
+        readAt: null,
+        createdAt: { lte: cutoff },
+      },
+      data: { readAt: cutoff },
     });
     return { updated: result.count };
   }

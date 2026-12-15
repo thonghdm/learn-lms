@@ -3,6 +3,7 @@ import {
   Controller,
   Delete,
   Get,
+  Header,
   Param,
   Post,
   Put,
@@ -33,7 +34,11 @@ import { LearnerWorkService } from './learner-work.service';
 import { CourseReviewService } from './course-review.service';
 import { CourseSurveyService } from './course-survey.service';
 import { NotificationRealtimeService } from './notification-realtime.service';
-import { CatalogQueryDto, MyCoursesQueryDto, NotificationsQueryDto } from './learner-catalog.dto';
+import {
+  CatalogQueryDto,
+  MyCoursesQueryDto,
+  NotificationsQueryDto,
+} from './learner-catalog.dto';
 import {
   CertificatesQueryDto,
   CreateExternalCertificateDto,
@@ -104,8 +109,15 @@ export class LearnerDashboardController {
 
   @UseGuards(JwtAuthGuard)
   @Sse('notifications/stream')
-  streamNotifications(@Req() request: { user: { id: string } }) {
-    return this.realtime.subscribeForUser(request.user.id);
+  @Header('Cache-Control', 'private, no-cache, no-transform')
+  @Header('X-Accel-Buffering', 'no')
+  streamNotifications(
+    @Req() request: { user: { id: string; sessionId?: string } },
+  ) {
+    return this.realtime.subscribeForUser(
+      request.user.id,
+      request.user.sessionId,
+    );
   }
 
   @UseGuards(JwtAuthGuard)

@@ -33,6 +33,7 @@ const FORWARDED_RESPONSE_HEADERS = [
   "content-length",
   "accept-ranges",
   "content-range",
+  "x-accel-buffering",
 ];
 
 function resolveClientIpHeader(request: NextRequest): string | null {
@@ -100,10 +101,7 @@ async function proxyToBackend(
 
   if (
     !headers.has("authorization") &&
-    !(
-      path[0] === "auth" &&
-      (path[1] === "login" || path[1] === "register")
-    )
+    !(path[0] === "auth" && (path[1] === "login" || path[1] === "register"))
   ) {
     const token = await getToken({
       req: request,
@@ -123,6 +121,7 @@ async function proxyToBackend(
       headers,
       cache: "no-store",
       redirect: "manual",
+      signal: request.signal,
     };
     if (hasBody && request.body) {
       init.body = request.body;
@@ -138,7 +137,14 @@ async function proxyToBackend(
       }
     }
     responseHeaders.set("vary", "Cookie, Authorization");
-    if (!responseHeaders.has("cache-control")) {
+    const isSse = responseHeaders
+      .get("content-type")
+      ?.includes("text/event-stream");
+    if (isSse) {
+      responseHeaders.set("cache-control", "private, no-cache, no-transform");
+      responseHeaders.set("x-accel-buffering", "no");
+      responseHeaders.delete("etag");
+    } else if (!responseHeaders.has("cache-control")) {
       responseHeaders.set("cache-control", "private, no-store");
       responseHeaders.delete("etag");
     }
@@ -149,6 +155,9 @@ async function proxyToBackend(
       headers: responseHeaders,
     });
   } catch {
+    if (request.signal.aborted) {
+      return new Response(null, { status: 499 });
+    }
     return Response.json(
       { message: "Upstream authentication or API service unavailable" },
       { status: 502 },

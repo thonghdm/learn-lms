@@ -124,7 +124,9 @@ export class AnnouncementsService implements OnModuleInit, OnModuleDestroy {
     const roleIds = [
       ...new Set(rows.flatMap((item) => ids(item.targetRoleIds))),
     ];
-    const userIds = [...new Set(rows.flatMap((item) => ids(item.targetUserIds)))];
+    const userIds = [
+      ...new Set(rows.flatMap((item) => ids(item.targetUserIds))),
+    ];
     const creatorIds = [
       ...new Set(
         rows.flatMap((item) => (item.createdById ? [item.createdById] : [])),
@@ -155,8 +157,7 @@ export class AnnouncementsService implements OnModuleInit, OnModuleDestroy {
       PUBLISHED: 0,
       UNPUBLISHED: 0,
     };
-    for (const group of groupedCounts)
-      counts[group.status] = group._count._all;
+    for (const group of groupedCounts) counts[group.status] = group._count._all;
 
     return {
       items: rows.map((item) => {
@@ -246,10 +247,14 @@ export class AnnouncementsService implements OnModuleInit, OnModuleDestroy {
     return { orgUnits, roles, users };
   }
 
-  create(actorId: string, dto: AnnouncementDto) {
-    return this.rbac.mutate(async (db) => {
-      const { publishNow, scheduledAt: scheduledValue, expiresAt: expiresValue, ...input } =
-        dto;
+  async create(actorId: string, dto: AnnouncementDto) {
+    const result = await this.rbac.mutate(async (db) => {
+      const {
+        publishNow,
+        scheduledAt: scheduledValue,
+        expiresAt: expiresValue,
+        ...input
+      } = dto;
       const scheduledAt = publishNow ? null : asDate(scheduledValue);
       const expiresAt = asDate(expiresValue);
       this.validateDates(scheduledAt, expiresAt);
@@ -266,13 +271,22 @@ export class AnnouncementsService implements OnModuleInit, OnModuleDestroy {
           createdById: actorId,
         },
       });
-      return publishNow ? this.publishInTransaction(db, item) : item;
+      return publishNow
+        ? this.publishInTransaction(db, item)
+        : { announcement: item, realtimeEvent: undefined };
     });
+    if (result.realtimeEvent) {
+      this.realtime.emitToUsers(
+        result.realtimeEvent.userIds,
+        result.realtimeEvent.payload,
+      );
+    }
+    return result.announcement;
   }
 
   async update(id: string, dto: UpdateAnnouncementDto) {
     await this.syncScheduled();
-    return this.rbac.mutate(async (db) => {
+    const result = await this.rbac.mutate(async (db) => {
       const old = await this.get(db, id);
       if (old.status === 'PUBLISHED')
         throw new ConflictException('Published announcement cannot be edited');
@@ -313,14 +327,30 @@ export class AnnouncementsService implements OnModuleInit, OnModuleDestroy {
               : sanitizeAnnouncementHtml(input.contentHtml),
         },
       });
-      return publishNow ? this.publishInTransaction(db, item) : item;
+      return publishNow
+        ? this.publishInTransaction(db, item)
+        : { announcement: item, realtimeEvent: undefined };
     });
+    if (result.realtimeEvent) {
+      this.realtime.emitToUsers(
+        result.realtimeEvent.userIds,
+        result.realtimeEvent.payload,
+      );
+    }
+    return result.announcement;
   }
 
-  publish(id: string) {
-    return this.rbac.mutate(async (db) =>
+  async publish(id: string) {
+    const result = await this.rbac.mutate(async (db) =>
       this.publishInTransaction(db, await this.get(db, id)),
     );
+    if (result.realtimeEvent) {
+      this.realtime.emitToUsers(
+        result.realtimeEvent.userIds,
+        result.realtimeEvent.payload,
+      );
+    }
+    return result.announcement;
   }
 
   unpublish(id: string) {
@@ -369,24 +399,51 @@ export class AnnouncementsService implements OnModuleInit, OnModuleDestroy {
 
   syncScheduled(): Promise<void> {
     if (!this.syncInFlight) {
-      this.syncInFlight = this.rbac
-        .mutate(async (db) => {
-          const due = await db.announcement.findMany({
-            where: { status: 'SCHEDULED', scheduledAt: { lte: new Date() } },
-            orderBy: [{ scheduledAt: 'asc' }, { id: 'asc' }],
-          });
-          for (const item of due)
-            await this.publishInTransaction(db, item);
-        })
-        .finally(() => {
-          this.syncInFlight = undefined;
+      this.syncInFlight = (async () => {
+        const due = await this.db.announcement.findMany({
+          where: { status: 'SCHEDULED', scheduledAt: { lte: new Date() } },
+          select: { id: true },
+          orderBy: [{ scheduledAt: 'asc' }, { id: 'asc' }],
+          take: 100,
         });
+        for (const { id } of due) {
+          try {
+            const result = await this.rbac.mutate(async (db) => {
+              const item = await db.announcement.findUnique({ where: { id } });
+              if (
+                !item ||
+                item.status !== 'SCHEDULED' ||
+                !item.scheduledAt ||
+                item.scheduledAt > new Date()
+              ) {
+                return null;
+              }
+              return this.publishInTransaction(db, item);
+            });
+            if (result?.realtimeEvent) {
+              this.realtime.emitToUsers(
+                result.realtimeEvent.userIds,
+                result.realtimeEvent.payload,
+              );
+            }
+          } catch (error) {
+            this.logger.error(
+              `Scheduled announcement ${id} publish failed`,
+              error,
+            );
+          }
+        }
+      })().finally(() => {
+        this.syncInFlight = undefined;
+      });
     }
     return this.syncInFlight;
   }
 
   private async publishInTransaction(db: Db, item: Announcement) {
-    if (item.status === 'PUBLISHED') return item;
+    if (item.status === 'PUBLISHED') {
+      return { announcement: item, realtimeEvent: undefined };
+    }
     if (item.targetType === 'CUSTOM')
       await this.targets.validate(db, targetsOf(item));
     const matched =
@@ -408,6 +465,12 @@ export class AnnouncementsService implements OnModuleInit, OnModuleDestroy {
       create: { id: 'default' },
       update: {},
     });
+    let realtimeEvent:
+      | {
+          userIds: string[];
+          payload: { kind: string; subject: string; preview: string };
+        }
+      | undefined;
     if (users.length) {
       const plainPreview = item.contentHtml
         .replace(/<[^>]*>/g, ' ')
@@ -434,16 +497,16 @@ export class AnnouncementsService implements OnModuleInit, OnModuleDestroy {
         })),
         skipDuplicates: true,
       });
-      this.realtime.emitToUsers(
-        users.map((u) => u.id),
-        {
+      realtimeEvent = {
+        userIds: users.map((u) => u.id),
+        payload: {
           kind: 'announcement',
           subject: item.title,
           preview: plainPreview.slice(0, 140),
         },
-      );
+      };
     }
-    return db.announcement.update({
+    const announcement = await db.announcement.update({
       where: { id: item.id },
       data: {
         status: 'PUBLISHED',
@@ -451,6 +514,7 @@ export class AnnouncementsService implements OnModuleInit, OnModuleDestroy {
         scheduledAt: null,
       },
     });
+    return { announcement, realtimeEvent };
   }
 
   remove(id: string) {

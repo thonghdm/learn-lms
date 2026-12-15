@@ -35,7 +35,11 @@ import { ErrorState } from "@/components/ui/error-state";
 import { Input } from "@/components/ui/input";
 import { PaginationBar } from "@/components/ui/pagination-bar";
 import { SafeRichText } from "@/components/ui/safe-rich-text";
-import { ButtonLoading, InlineLoading, SectionLoading } from "@/components/ui/loading";
+import {
+  ButtonLoading,
+  InlineLoading,
+  SectionLoading,
+} from "@/components/ui/loading";
 import { useAsyncResource } from "@/hooks/useAsyncResource";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { useKeyedBusy, useSafeMutation } from "@/hooks/useAsyncLifecycle";
@@ -49,9 +53,7 @@ import {
 } from "@/lib/api";
 import { useLocale } from "@/lib/i18n/use-locale";
 import { cn } from "@/lib/utils";
-import type {
-  LearnerNotificationItem,
-} from "@/types/learner-dashboard";
+import type { LearnerNotificationItem } from "@/types/learner-dashboard";
 import { LearningCenterShell } from "./LearningCenterShell";
 import { useNotificationRealtime } from "./NotificationRealtimeProvider";
 
@@ -59,12 +61,12 @@ type Filter = "ALL" | "UNREAD";
 
 export function NotificationsCenterView() {
   const router = useRouter();
-  const { status: sessionStatus } = useSession();
+  const { data: session, status: sessionStatus } = useSession();
+  const userId = session?.user?.id ?? null;
   const { lastEventAt, setUnreadCount } = useNotificationRealtime();
   const { t, intlTag } = useLocale();
   const d = t.learningCenter;
   const n = d.notifications;
-
 
   const [filter, setFilter] = useState<Filter>("ALL");
   const [query, setQuery] = useState("");
@@ -75,15 +77,30 @@ export function NotificationsCenterView() {
   const [selected, setSelected] = useState<LearnerNotificationItem | null>(
     null,
   );
+  const [prevUserId, setPrevUserId] = useState(userId);
+  if (prevUserId !== userId) {
+    setPrevUserId(userId);
+    setSelected(null);
+    setFilter("ALL");
+    setQuery("");
+    setPage(1);
+  }
 
   useEffect(() => {
     if (sessionStatus === "unauthenticated") router.replace("/auth/signin");
   }, [router, sessionStatus]);
 
   const { data, error, loading, isRefreshing, reload } = useAsyncResource(
-    (signal) => fetchLearnerNotifications({ status: filter, q: debouncedQuery || undefined, page, pageSize }, signal),
-    [filter, debouncedQuery, page, pageSize, lastEventAt],
-    { enabled: sessionStatus === "authenticated", keepPreviousData: true },
+    (signal) =>
+      fetchLearnerNotifications(
+        { status: filter, q: debouncedQuery || undefined, page, pageSize },
+        signal,
+      ),
+    [userId, filter, debouncedQuery, page, pageSize, lastEventAt],
+    {
+      enabled: sessionStatus === "authenticated" && Boolean(userId),
+      keepPreviousData: true,
+    },
   );
 
   const items = data?.items ?? [];
@@ -100,16 +117,21 @@ export function NotificationsCenterView() {
   }, [data, setUnreadCount]);
 
   const { isBusy, runKeyed } = useKeyedBusy();
-  const handleMarkRead = (id: string) => runKeyed(id, async () => {
-    try {
-      await markLearnerNotificationRead(id);
-      const readAt = new Date().toISOString();
-      setSelected((prev) => prev?.id === id ? { ...prev, readAt } : prev);
-      reload();
-    } catch (error) {
-      toast.error(getLocalizedApiError(error, t));
-    }
-  });
+  const handleMarkRead = (id: string) =>
+    runKeyed(id, async () => {
+      try {
+        await markLearnerNotificationRead(id);
+        const readAt = new Date().toISOString();
+        setSelected((prev) => (prev?.id === id ? { ...prev, readAt } : prev));
+        if (filter === "UNREAD" && items.length === 1 && page > 1) {
+          setPage((current) => Math.max(1, current - 1));
+        } else {
+          reload();
+        }
+      } catch (error) {
+        toast.error(getLocalizedApiError(error, t));
+      }
+    });
 
   const handleOpenDetail = (item: LearnerNotificationItem) => {
     if (!item.readAt) {
@@ -122,16 +144,26 @@ export function NotificationsCenterView() {
     setSelected(item);
   };
 
-  const { run: markAllRead, pending: markingAll } = useSafeMutation(async () => {
-    await markAllLearnerNotificationsRead();
-    const readAt = new Date().toISOString();
-    setSelected((prev) => prev ? { ...prev, readAt: prev.readAt ?? readAt } : prev);
-    reload();
-  });
+  const { run: markAllRead, pending: markingAll } = useSafeMutation(
+    async () => {
+      await markAllLearnerNotificationsRead();
+      const readAt = new Date().toISOString();
+      setSelected((prev) =>
+        prev ? { ...prev, readAt: prev.readAt ?? readAt } : prev,
+      );
+      if (filter === "UNREAD" && page > 1) setPage(1);
+      else reload();
+    },
+  );
 
-  const handleMarkAllRead = () => markAllRead().catch((error) => {
-    toast.error(getLocalizedApiError(error, t));
-  });
+  const handleMarkAllRead = () => {
+    if ((query.trim() || debouncedQuery) && !window.confirm(n.markAllScope)) {
+      return;
+    }
+    void markAllRead().catch((error) => {
+      toast.error(getLocalizedApiError(error, t));
+    });
+  };
 
   const kindMeta = (kind: string) => {
     const normalized = kind.toLowerCase();
@@ -215,7 +247,8 @@ export function NotificationsCenterView() {
                 type="button"
                 size="sm"
                 variant="outline"
-                loading={markingAll} preserveWidth
+                loading={markingAll}
+                preserveWidth
                 onClick={handleMarkAllRead}
                 className="w-fit shrink-0"
               >
@@ -263,7 +296,11 @@ export function NotificationsCenterView() {
           {sessionStatus !== "authenticated" || (loading && !data) ? (
             <SectionLoading variant="list" />
           ) : error ? (
-            <ErrorState title={n.title} message={getLocalizedApiError(error, t)} onRetry={reload} />
+            <ErrorState
+              title={n.title}
+              message={getLocalizedApiError(error, t)}
+              onRetry={reload}
+            />
           ) : loading && items.length === 0 ? null : items.length === 0 ? (
             <Card className="rounded-xl">
               <CardContent className="flex flex-col items-center gap-3 py-16 text-center">
@@ -304,18 +341,19 @@ export function NotificationsCenterView() {
                         </span>
                         <div className="min-w-0 flex-1 space-y-1">
                           <div className="flex flex-wrap items-center gap-2">
-                          <h2 className="text-sm font-semibold text-foreground">
-                            <button
-                              type="button"
-                              className="rounded-sm text-left after:absolute after:inset-0 focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:outline-solid focus-visible:after:outline-ring focus-visible:after:-outline-offset-2"
-                              onClick={() => handleOpenDetail(item)}
-                            >
-                              {item.subject}
-                            </button>
-                          </h2>
+                            <h2 className="text-sm font-semibold text-foreground">
+                              <button
+                                type="button"
+                                className="rounded-sm text-left after:absolute after:inset-0 focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:outline-solid focus-visible:after:outline-ring focus-visible:after:-outline-offset-2"
+                                onClick={() => handleOpenDetail(item)}
+                              >
+                                {item.subject}
+                              </button>
+                            </h2>
                             {isUnread ? (
                               <Badge
-                              dot variant="info"
+                                dot
+                                variant="info"
                                 className="h-5 px-2 text-[11px]"
                               >
                                 {n.unreadLabel}
@@ -368,7 +406,8 @@ export function NotificationsCenterView() {
                             type="button"
                             size="sm"
                             variant="ghost"
-                            loading={isBusy(item.id)} preserveWidth
+                            loading={isBusy(item.id)}
+                            preserveWidth
                             onClick={(e) => {
                               e.stopPropagation();
                               void handleMarkRead(item.id);
@@ -418,7 +457,10 @@ export function NotificationsCenterView() {
         open={Boolean(selected)}
         onOpenChange={(open) => !open && setSelected(null)}
       >
-        <DialogContent closeLabel={n.closeDetail} className="overflow-hidden viewport-dialog p-0 sm:max-w-xl">
+        <DialogContent
+          closeLabel={n.closeDetail}
+          className="overflow-hidden viewport-dialog p-0 sm:max-w-xl"
+        >
           {selected && selectedMeta ? (
             <>
               <DialogHeader className="shrink-0 space-y-2 border-b p-4 pr-14 text-left">
@@ -448,7 +490,6 @@ export function NotificationsCenterView() {
                 <DialogDescription className="sr-only">
                   {selected.subject}
                 </DialogDescription>
-
               </DialogHeader>
               <div className="min-h-0 space-y-4 overflow-y-auto px-4">
                 <div className="grid grid-cols-1 gap-2.5 rounded-xl border bg-muted/35 p-3 text-xs sm:grid-cols-3">
@@ -484,21 +525,20 @@ export function NotificationsCenterView() {
                   </div>
                 </div>
 
-              <div className="space-y-2">
+                <div className="space-y-2">
                   <p className="text-xs font-semibold text-muted-foreground">
-                  {n.contentLabel}
-                </p>
+                    {n.contentLabel}
+                  </p>
                   <div>
-                  {selected.contentHtml ? (
-                    <SafeRichText html={selected.contentHtml} />
-                  ) : (
-                    <p className="text-sm leading-relaxed whitespace-pre-line text-foreground">
-                      {selected.message}
-                    </p>
-                  )}
+                    {selected.contentHtml ? (
+                      <SafeRichText html={selected.contentHtml} />
+                    ) : (
+                      <p className="text-sm leading-relaxed whitespace-pre-line text-foreground">
+                        {selected.message}
+                      </p>
+                    )}
+                  </div>
                 </div>
-              </div>
-
               </div>
               <DialogFooter className="shrink-0 border-t p-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
                 <Button

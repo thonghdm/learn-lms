@@ -1,8 +1,14 @@
-import { BadRequestException, ConflictException, Injectable } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  Injectable,
+  Optional,
+} from '@nestjs/common';
 import { AuditSource, AuditStatus, Prisma } from '@prisma/client';
 import { JwtService } from '@nestjs/jwt';
 import { PrismaService } from '../prisma/prisma.service';
 import { AuditService } from '../audit/audit.service';
+import { NotificationRealtimeService } from '../learner/notification-realtime.service';
 import * as bcrypt from 'bcrypt';
 import { AUTH_SESSION_TTL_MS } from './constants';
 
@@ -21,6 +27,7 @@ export class AuthService {
     private prisma: PrismaService,
     private jwtService: JwtService,
     private auditService: AuditService,
+    @Optional() private realtime?: NotificationRealtimeService,
   ) {}
 
   async validateUser(
@@ -52,7 +59,8 @@ export class AuthService {
       path: '/auth/login',
       ipAddress: ipAddress ?? null,
       status: AuditStatus.FAILED,
-      errorMessage: user && !user.active ? 'Account unavailable' : 'Invalid credentials',
+      errorMessage:
+        user && !user.active ? 'Account unavailable' : 'Invalid credentials',
     });
     return null;
   }
@@ -120,6 +128,7 @@ export class AuthService {
         },
         data: { revokedAt: new Date() },
       });
+      this.realtime?.invalidateSession(user.sessionId);
     }
     void this.auditService.record({
       actorId: user.id,
@@ -192,8 +201,14 @@ export class AuthService {
     const hashedPassword = await bcrypt.hash(userData.password, 10);
 
     const [defaultRole, hq] = await Promise.all([
-      this.prisma.role.findFirst({ where: { isDefault: true }, select: { id: true } }),
-      this.prisma.orgUnit.findUnique({ where: { code: 'HQ' }, select: { id: true } }),
+      this.prisma.role.findFirst({
+        where: { isDefault: true },
+        select: { id: true },
+      }),
+      this.prisma.orgUnit.findUnique({
+        where: { code: 'HQ' },
+        select: { id: true },
+      }),
     ]);
 
     try {
@@ -208,7 +223,9 @@ export class AuthService {
           ...(defaultRole
             ? { userRoles: { create: { roleId: defaultRole.id } } }
             : {}),
-          memberships: { create: { organizationId: 'default-academic', role: 'learner' } },
+          memberships: {
+            create: { organizationId: 'default-academic', role: 'learner' },
+          },
         },
       });
 
@@ -229,7 +246,10 @@ export class AuthService {
       const { password, ...result } = newUser;
       return result;
     } catch (error) {
-      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
+      if (
+        error instanceof Prisma.PrismaClientKnownRequestError &&
+        error.code === 'P2002'
+      ) {
         void this.auditService.record({
           actorEmail: email,
           action: 'AUTH.REGISTER',

@@ -2,7 +2,7 @@
 
 [Quay về tổng quan](../PROJECT_OVERVIEW.md#6-sơ-đồ-điều-hướng-toàn-app-và-các-flow)
 
-**Màn hình** [S-19](../PROJECT_OVERVIEW.md#s-19), [S-35](../PROJECT_OVERVIEW.md#s-35), [S-38](../PROJECT_OVERVIEW.md#s-38), [S-40](../PROJECT_OVERVIEW.md#s-40). **Phát hiện** —.
+**Màn hình** [S-19](../PROJECT_OVERVIEW.md#s-19), [S-35](../PROJECT_OVERVIEW.md#s-35), [S-38](../PROJECT_OVERVIEW.md#s-38), [S-40](../PROJECT_OVERVIEW.md#s-40). **Báo cáo kiểm toán** [FL-13-AUDIT-AND-IMPLEMENTATION-PLAN.md](../FL-13-AUDIT-AND-IMPLEMENTATION-PLAN.md).
 
 ## Điều kiện và kết quả
 
@@ -90,3 +90,12 @@ Trước đây khi chạm dấu ba chấm của tin chưa đọc, nút vẫn cù
 ## Hồi quy [FL-07](FL-07-homework.md)
 
 Khi nộp bài, chỉ gửi thông báo cho người được gán chấm đang hoạt động, có membership và đúng phạm vi học viên. Cấp lượt không tạo loại thông báo mới.
+
+## Bổ sung kiểm toán FL-13 (2026-12-15)
+
+- **Phát hành thông báo & lịch phát (`AnnouncementsService`)**: Chỉ phát sự kiện SSE (`emitToUsers`) sau khi transaction DB đã commit thành công; `syncScheduled()` (chu kỳ `60_000 ms`, giới hạn `100` bản ghi/lượt) xử lý từng thông báo đến hạn trong transaction cô lập và tái kiểm tra trạng thái `SCHEDULED` dưới khóa giao dịch để một bản ghi lỗi target không làm rollback các bản ghi khác.
+- **SSE & thu hồi phiên (`NotificationRealtimeService`, BFF)**: Kết nối `GET /learner/notifications/stream` tái kiểm tra `AuthSession` (`revokedAt: null`, `expiresAt > now`, `user.active: true`) mỗi `25_000 ms` và nhận tín hiệu hủy tức thì từ `AuthService.logout`, phát `event: auth-error` rồi đóng stream; Next.js BFF chuyển tiếp `request.signal` và gắn `X-Accel-Buffering: no`, `Cache-Control: private, no-cache, no-transform`. Hạn chế đa instance: `NotificationRealtimeService` dùng RxJS `Subject` trong tiến trình (xem đề xuất `LISTEN/NOTIFY` trong báo cáo kiểm toán).
+- **Hàng đợi SMTP (`NotificationsService`)**: Lease `5 phút` (`300_000 ms`), batch `50`, tối đa `5` lần thử với backoff `min(24h, 60s * 2^attempts)`; khôi phục bản ghi `sending` quá hạn với `attempts >= 5` sang `failed` (ghi nhận kết quả không chắc chắn), cập nhật kết quả có điều kiện `emailStatus = 'sending'` + `lockedAt = claimTime`, và chuyển thẳng `failed` khi gặp lỗi SMTP 5xx vĩnh viễn.
+- **Trạng thái đọc & bộ đếm**: `getDashboard()` dùng cùng bộ lọc ẩn thông báo đã hết hạn với `getNotifications()`; `markAllNotificationsRead` áp mốc `createdAt <= cutoff`; `OrganizationsController.read` giữ nguyên `readAt` gốc; `NotificationRealtimeProvider` nối lại khi `accessToken` đổi, dừng khi `auth-error`, đồng bộ lại `refreshUnreadCount` sau reconnect; màn `/dashboard/notifications` web/mobile cô lập state theo `userId` và đồng bộ xác nhận `markAllScope` + lùi trang khi đánh dấu tin cuối.
+- **Nhật ký email (`AdminLogsController`)**: Gắn `Cache-Control: private, no-store` cho `GET /admin/email-logs` và `GET /admin/email-logs/export.csv`.
+- **Quyết định nghiệp vụ chờ duyệt**: `D13-01` (phạm vi OrgUnit/SystemAdmin cho thông báo), `D13-02` (thời điểm phân giải người nhận & mất quyền người tạo ở lịch phát), `D13-03` (quyền `retry` nhật ký email), `D13-04` (hàng đợi khi `EMAIL_ENABLED=false` và trạng thái `uncertain`).

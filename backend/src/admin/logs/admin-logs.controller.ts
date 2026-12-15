@@ -17,10 +17,13 @@ import { EmailLogsQueryDto } from './email-logs.dto';
 @RequirePermission('email_log', 'view')
 export class AdminLogsController {
   constructor(private readonly service: AdminLogsService) {}
-  @Get() list(@Query() q: EmailLogsQueryDto) {
+  @Get()
+  @Header('Cache-Control', 'private, no-store')
+  list(@Query() q: EmailLogsQueryDto) {
     return this.service.list(q);
   }
   @Get('export.csv')
+  @Header('Cache-Control', 'private, no-store')
   @Header('Content-Type', 'text/csv; charset=utf-8')
   @Header('Content-Disposition', 'attachment; filename="email-logs.csv"')
   exportCsv(@Query() q: EmailLogsQueryDto) {
