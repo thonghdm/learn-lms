@@ -410,6 +410,7 @@ export class HomeworkService {
     const file = validateHomeworkFile(inputFile);
     const initial = await this.assertCanSubmit(courseId, assignmentId, userId);
     const stored = await this.media.upload(file);
+    let commitPending = false;
     try {
       return await this.db.$transaction(
         async (tx) => {
@@ -511,6 +512,7 @@ export class HomeworkService {
             courseId,
             learner.orgUnitId,
           );
+          commitPending = true;
           return {
             submissionId,
             assignmentId,
@@ -524,7 +526,7 @@ export class HomeworkService {
       );
     } catch (error) {
       try {
-        await this.removeUnreferenced(stored);
+        if (!commitPending) await this.removeUnreferenced(stored);
       } catch {
         throw new ServiceUnavailableException(
           'Submission failed and its uploaded file could not be removed',
@@ -747,6 +749,7 @@ export class HomeworkService {
     if (!assignment || assignment.status === HomeworkAssignmentStatus.ARCHIVED)
       throw new NotFoundException('Homework assignment not found');
     const stored = await this.media.upload(file);
+    let commitPending = false;
     try {
       return await this.db.$transaction(
         async (tx) => {
@@ -811,13 +814,14 @@ export class HomeworkService {
             resourceName: created.displayName,
             metadataJson: json({ assignmentId }),
           });
+          commitPending = true;
           return created;
         },
         { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted },
       );
     } catch (error) {
       try {
-        await this.removeUnreferenced(stored);
+        if (!commitPending) await this.removeUnreferenced(stored);
       } catch {
         throw new ServiceUnavailableException(
           'Attachment creation failed and its uploaded file could not be removed',

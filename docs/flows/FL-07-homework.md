@@ -2,6 +2,16 @@
 
 [Quay về tổng quan](../PROJECT_OVERVIEW.md#6-sơ-đồ-điều-hướng-toàn-app-và-các-flow)
 
+**COMPLETED — READY FOR MERGE** · [Bằng chứng kiểm tra](../FL-07-AUDIT-AND-IMPLEMENTATION-PLAN.md)
+
+Nhập FL-06 trước FL-07. Triển khai đồng bộ backend, frontend và client ngoài repo vì cả bốn thao tác bắt buộc gửi revision đang xem. Client cũ thiếu revision nhận 400. Giao diện hiện gọi review và grant-attempts, chưa có nơi gọi reopen hoặc extend-deadline.
+
+**Hồi quy P07-02 và P07-06**
+
+- [ ] Mở cùng bài ở hai tab, thay đổi revision rồi gửi từ tab cũ. Kiểm tra 409, thông báo, tải lại danh sách và không tự gửi lại. Theo dõi đúng ID dù đổi thứ tự. Giữ nháp nếu vẫn cùng lượt, bỏ nháp khi đổi lượt và đóng ngăn nếu bài ra khỏi trang lọc.
+- [ ] Mô phỏng mất ACK sau callback khi DB chưa thấy bản ghi. Giữ tệp bài nộp và tệp đính kèm khi chưa rõ kết quả commit, đối soát tệp dư theo FL-18. Nếu mất biên nhận, kiểm tra lịch sử trước khi nộp lại vì có thể phát sinh lượt mới.
+- [ ] Cho attempt của bài khác, attachment hoặc MediaAsset dùng chung driver/key. Kiểm tra xóa bù và purge giữ tệp khi còn tham chiếu hoặc truy vấn lỗi. Sau lỗi storage, tạo tham chiếu trước lần thử tiếp theo và kiểm tra worker dừng xóa. B2 thật chưa kiểm chứng.
+
 **Màn hình** [S-31](../PROJECT_OVERVIEW.md#s-31), [S-11](../PROJECT_OVERVIEW.md#s-11), [S-16](../PROJECT_OVERVIEW.md#s-16). **Phát hiện** [B-023](../BUGS.md#b-023), [B-024](../BUGS.md#b-024).
 
 ## Điều kiện và kết quả

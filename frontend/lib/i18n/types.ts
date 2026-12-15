@@ -1912,6 +1912,7 @@ export interface CourseBuilderMessages {
       grantCount: string;
       grantReason: string;
       grantButton: string;
+      conflict: string;
       grantSuccess: string;
       previousDecision: string;
     };

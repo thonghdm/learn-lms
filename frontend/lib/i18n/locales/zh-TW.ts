@@ -1094,6 +1094,7 @@ export const zhTW: Messages = {
         grantCount: "增加的繳交次數（1–500）",
         grantReason: "增加次數的原因",
         grantButton: "增加繳交次數",
+        conflict: "繳交內容已變更，操作未儲存。請在重新載入後再次確認。",
         grantSuccess: "已增加繳交次數",
         previousDecision: "先前審核意見",
       },

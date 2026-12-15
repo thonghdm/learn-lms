@@ -1164,6 +1164,7 @@ export const vi: Messages = {
         grantCount: "Số lượt cấp thêm (1–500)",
         grantReason: "Lý do cấp thêm lượt",
         grantButton: "Cấp thêm lượt",
+        conflict: "Bài nộp đã thay đổi. Thao tác chưa được lưu. Vui lòng kiểm tra lại sau khi tải lại dữ liệu.",
         grantSuccess: "Đã cấp thêm lượt nộp bài",
         previousDecision: "Nhận xét đã duyệt",
       },

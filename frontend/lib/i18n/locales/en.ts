@@ -1164,6 +1164,7 @@ export const en: Messages = {
         grantCount: "Additional attempts (1–500)",
         grantReason: "Reason for granting attempts",
         grantButton: "Grant attempts",
+        conflict: "The submission changed. Your action was not saved. Check the submission after it reloads.",
         grantSuccess: "Additional attempts granted",
         previousDecision: "Previous feedback",
       },

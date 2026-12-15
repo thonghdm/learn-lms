@@ -28,7 +28,7 @@ import {
 } from "@/components/ui/dialog";
 import { resolveMultiLang } from "@/components/admin/shared/MultiLangInput";
 import { enterpriseError, userName } from "@/lib/admin-enterprise";
-import { getLocalizedApiError } from "@/lib/api-error";
+import { classifyApiError, getLocalizedApiError } from "@/lib/api-error";
 import { formatBytes } from "@/lib/utils";
 import api, {
   downloadCourseHomeworkFile,
@@ -52,12 +52,14 @@ export function HomeworkReviewDrawer({
   onSelectIndex,
   onClose,
   onReviewed,
+  refreshing,
 }: {
   courseId: string;
   rows: AdminHomeworkSubmissionRow[];
   activeIndex: number;
   onSelectIndex: (index: number) => void;
   onClose: () => void;
+  refreshing: boolean;
   onReviewed: () => void;
 }) {
   const { t, locale, intlTag } = useLocale();
@@ -82,7 +84,7 @@ export function HomeworkReviewDrawer({
   const [activeDecision, setActiveDecision] = useState<
     ReviewDecision | "grant" | null
   >(null);
-  const busy = activeDecision !== null;
+  const busy = refreshing || activeDecision !== null;
   const isPdf = attempt?.mimeType === "application/pdf";
   const submissionId = submission?.id ?? null;
   const filePath = `/admin/courses/${courseId}/homework/submissions/${submissionId}/file?attemptId=${attempt?.id}`;
@@ -124,7 +126,7 @@ export function HomeworkReviewDrawer({
   }).format(new Date(attempt.submittedAt));
 
   const handleDecision = async (decision: ReviewDecision | "grant") => {
-    if (decisionLock.current) return;
+    if (refreshing || decisionLock.current) return;
     decisionLock.current = true;
     setActiveDecision(decision);
     try {
@@ -170,7 +172,13 @@ export function HomeworkReviewDrawer({
         }
       }
     } catch (error) {
-      if (mounted.current) toast.error(enterpriseError(error, t));
+      if (!mounted.current) return;
+      if (classifyApiError(error).status === 409) {
+        toast.error(hw.review.conflict);
+        onReviewed();
+        return;
+      }
+      toast.error(enterpriseError(error, t));
     } finally {
       decisionLock.current = false;
       setActiveDecision(null);

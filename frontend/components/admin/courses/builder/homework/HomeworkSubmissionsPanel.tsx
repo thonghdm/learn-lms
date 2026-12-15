@@ -82,7 +82,7 @@ export function HomeworkSubmissionsPanel({
   const [orgUnitFilter, setOrgUnitFilter] = useState("ALL");
   const [exportingCsv, setExportingCsv] = useState(false);
   const [downloadingZip, setDownloadingZip] = useState(false);
-  const [reviewIndex, setReviewIndex] = useState<number | null>(null);
+  const [reviewId, setReviewId] = useState<string | null>(null);
 
   const assignmentsResource = useAdminResource<{
     items: AdminHomeworkAssignment[];
@@ -139,12 +139,11 @@ export function HomeworkSubmissionsPanel({
     [items],
   );
 
-  const openReviewForRow = (rowSubmissionId: string) => {
-    const idx = reviewableRows.findIndex(
-      (candidate) => candidate.submission?.id === rowSubmissionId,
-    );
-    if (idx >= 0) setReviewIndex(idx);
-  };
+  const reviewIndex = reviewableRows.findIndex(
+    (row) => row.submission?.id === reviewId,
+  );
+  const setReviewIndex = (index: number) =>
+    setReviewId(reviewableRows[index]?.submission?.id ?? null);
 
   const openQuickReview = () => {
     const firstPending = reviewableRows.findIndex(
@@ -473,7 +472,7 @@ export function HomeworkSubmissionsPanel({
                                     : "outline"
                                 }
                                 onClick={() =>
-                                  openReviewForRow(row.submission!.id)
+                                  setReviewId(row.submission!.id)
                                 }
                               >
                                 {row.status === "SUBMITTED"
@@ -505,14 +504,15 @@ export function HomeworkSubmissionsPanel({
         </EnterpriseState>
       </div>
 
-      {reviewIndex !== null && reviewableRows[reviewIndex] ? (
+      {reviewIndex >= 0 ? (
         <HomeworkReviewDrawer
           key={reviewableRows[reviewIndex].submission?.currentAttempt?.id}
           courseId={course.id}
           rows={reviewableRows}
           activeIndex={reviewIndex}
           onSelectIndex={setReviewIndex}
-          onClose={() => setReviewIndex(null)}
+          onClose={() => setReviewId(null)}
+          refreshing={resource.loading}
           onReviewed={resource.reload}
         />
       ) : null}
