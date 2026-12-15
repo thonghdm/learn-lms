@@ -41,6 +41,7 @@ export function OrgUnitMembers({
   const d = t.orgUnits;
   const resource = useAdminResource<OrgUnitMembersResponse>(
     `/admin/org-units/${unit.id}/members?revision=${revision}`,
+    { keepPreviousData: true },
   );
   const data = resource.data;
 

@@ -2,12 +2,12 @@
 
 [Quay về tổng quan](../PROJECT_OVERVIEW.md#6-sơ-đồ-điều-hướng-toàn-app-và-các-flow)
 
-**Màn hình** [S-41](../PROJECT_OVERVIEW.md#s-41), [S-47](../PROJECT_OVERVIEW.md#s-47). **Phát hiện** —.
+**Màn hình** [S-41](../PROJECT_OVERVIEW.md#s-41), [S-47](../PROJECT_OVERVIEW.md#s-47). **Phát hiện** [Báo cáo kiểm toán FL-15](../FL-15-AUDIT-AND-IMPLEMENTATION-PLAN.md).
 
 ## Điều kiện và kết quả
 
-- **Đầu vào** Actor được phép quản lý OrgUnit, có actor và đơn vị hợp lệ.
-- **Đầu ra** Cây nhất quán, chuyển nhân sự được tạo và áp dụng đúng lịch.
+- **Đầu vào** Actor đang hoạt động, có membership `'default-academic'` `active`, quyền `org_unit` tương ứng (gán quản lý cần thêm `employee:update` và phạm vi `managedOrgUnitIds` với non-System Admin; điều chuyển cần đồng thời `org_unit:update` + `employee:update`, `assertBelow` và `assertCanControl`).
+- **Đầu ra** Cây đơn vị không vòng lặp, giữ lịch sử điều chuyển và dữ liệu học tập lịch sử, phạm vi quản lý (`TeamScopeService`) cập nhật tức thời theo cây và `User.orgUnitId` hiện tại.
 
 ```mermaid
 flowchart TD
@@ -30,10 +30,10 @@ flowchart TD
 
 | Bước | Xử lý | Nhánh lỗi và việc cần đối soát | Bằng chứng |
 | --- | --- | --- | --- |
-| 1 | CRUD/reorder/import và xem thành viên | Xử lý đơn vị không tồn tại hoặc quyền thiếu. | `backend/src/admin/org-units/org-units.controller.ts:26` |
-| 2 | Tạo lịch chuyển theo input | Kiểm parent/child, hiệu lực, cặp đơn vị và điều kiện hiện tại. | `backend/src/admin/org-units/org-units.controller.ts:31` |
-| 3 | Worker kiểm tra chuyển đến hạn | Chạy theo cờ môi trường, kiểm khoảng giữa hai tick. | `backend/src/admin/org-units/org-unit-transfer.service.ts:33` |
-| 4 | Các báo cáo xử lý theo cây đơn vị hiện tại | Kiểm cây trống và thay đổi scope sau khi chuyển. | `backend/src/team-center/team-scope.service.ts:56` |
+| 1 | CRUD/reorder/import và xem thành viên (`private, no-store`) | Khóa `TenantConfig FOR UPDATE`, chống vòng lặp cha-con và cha ngừng hoạt động, chặn non-admin tự gán quản lý/ngoài phạm vi, chặn xóa `409` khi còn lịch sử chuyển đơn vị, làm sạch lỗi import. | `backend/src/admin/org-units/org-units.controller.ts` |
+| 2 | Tạo lịch chuyển theo input | Kiểm tra `org_unit:update` + `employee:update`, membership học thuật active, `assertBelow` + `assertCanControl`, cặp đơn vị và trùng lịch. | `backend/src/admin/org-units/org-unit-transfer.service.ts` |
+| 3 | Worker kiểm tra chuyển đến hạn (`60s`, UTC calendar day) | Tái kiểm tra đích `active`, nhân viên `active`, `STALE_SOURCE_UNIT` (giữ nguyên `fromOrgUnitId`), `ACTOR_UNAUTHORIZED`, và đơn vị gốc `active` khi hoàn trả tạm thời. | `backend/src/admin/org-units/org-unit-transfer.service.ts` |
+| 4 | Các báo cáo xử lý theo cây đơn vị hiện tại | Cây trống từ chối mặc định (`403`), cập nhật tức thời sau chuyển nhân sự, đổi cây hoặc gỡ quản lý. | `backend/src/team-center/team-scope.service.ts` |
 
 **Dữ liệu biên** Đơn vị con nhiều tầng, chuyển sớm/trễ, trạng thái cũ, múi giờ.
 
@@ -45,13 +45,13 @@ Cây giữ dữ liệu đã tải khi tìm kiếm. Nhập CSV và biểu mẫu c
 
 - [ ] Đổi từ khóa tìm kiếm khi mạng chậm, bấm đúp và thử đóng biểu mẫu chuyển nhân sự khi đang lưu.
 
-- [ ] **Happy path** — Tạo cây rồi chuyển tương lai và ngay.
-- [ ] **Validation** — Mã rỗng/sai/quá dài và vòng lặp parent.
-- [ ] **Mất mạng hoặc timeout** — Timeout import/submit transfer.
-- [ ] **Phân quyền** — Actor không đúng scope.
-- [ ] **Thao tác lặp** — Hai transfer cùng user.
-- [ ] **Dữ liệu cũ hoặc rỗng** — Cây rỗng hoặc đơn vị archive.
-- [ ] **Ca đặc thù** — Kiểm thời điểm hiệu lực và scope sau tick.
+- [x] **Happy path** — Tạo cây rồi chuyển tương lai và ngay (`org-unit-transfers.e2e-spec.ts`, `fl15-org-units-security.e2e-spec.ts`).
+- [x] **Validation** — Mã rỗng/sai/quá dài, cha ngừng hoạt động và vòng lặp parent (`fl15-org-units-security.e2e-spec.ts`).
+- [ ] **Mất mạng hoặc timeout** — Timeout import/submit transfer (đã có `fl15-org-units.spec.ts` mock BFF; chưa chạy trình duyệt live trong phiên này).
+- [x] **Phân quyền** — Actor không đúng scope, tự gán quản lý và thu hồi quyền khi chờ khóa (`fl15-org-units-security.e2e-spec.ts`).
+- [x] **Thao tác lặp** — Hai transfer cùng user và đồng bộ song song (`org-unit-transfers.e2e-spec.ts`, `fl15-org-units-security.e2e-spec.ts`).
+- [x] **Dữ liệu cũ hoặc rỗng** — Cây rỗng, đơn vị archive, `STALE_SOURCE_UNIT` và xóa đơn vị có lịch sử chuyển (`fl15-org-units-security.e2e-spec.ts`).
+- [x] **Ca đặc thù** — Kiểm thời điểm hiệu lực UTC, hoàn trả khi đơn vị gốc ngừng hoạt động và scope Team Center sau chuyển (`fl15-org-units-security.e2e-spec.ts`).
 
 
 ## Giao diện Phase 4B

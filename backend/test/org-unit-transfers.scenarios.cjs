@@ -29,6 +29,13 @@ async function verifyOrgUnitTransfers(app, db, secret, transfers) {
         email: `${username}@test.invalid`,
         password: 'never-exposed',
         orgUnitId: a.id,
+        memberships: {
+          create: {
+            organizationId: 'default-academic',
+            role: extra.role === 'admin' ? 'admin' : 'learner',
+            active: true,
+          },
+        },
         ...extra,
       },
     });

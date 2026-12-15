@@ -294,6 +294,7 @@ export interface OrgUnitsMessages {
   transferOverlap: string;
   sameUnit: string;
   inactiveDestination: string;
+  inactiveUser: string;
   transferNote: string;
   transferNotePlaceholder: string;
   transferDateHint: string;

@@ -1754,6 +1754,8 @@ export const en: Messages = {
     sameUnit: "The destination must differ from the source unit.",
     inactiveDestination:
       "The destination is no longer active. Please choose another unit.",
+    inactiveUser:
+      "The employee is inactive or no longer has an active academic membership.",
     transferNote: "Note (optional)",
     transferNotePlaceholder:
       "Add a transfer reason or handover note (optional)...",

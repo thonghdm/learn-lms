@@ -10,11 +10,14 @@ import {
 } from '@nestjs/common';
 import { OrgUnitTransfer } from '@prisma/client';
 import {
+  Actor,
   Db,
   hasPermission,
   highestLevel,
   RbacService,
+  roleInclude,
 } from '../../rbac/rbac.service';
+import { activeAcademicMembership } from '../../team-center/team-scope.service';
 import { CreateOrgUnitTransferDto } from './dto/create-org-unit-transfer.dto';
 
 const DAY = 86_400_000;
@@ -59,7 +62,12 @@ export class OrgUnitTransferService implements OnModuleInit, OnModuleDestroy {
     );
   }
 
-  private async audit(db: Db, transfer: OrgUnitTransfer, automatic = false) {
+  private async audit(
+    db: Db,
+    transfer: OrgUnitTransfer,
+    automatic = false,
+    extra?: Record<string, unknown>,
+  ) {
     await db.auditLog.create({
       data: {
         actorId: automatic ? null : transfer.createdById,
@@ -74,9 +82,37 @@ export class OrgUnitTransferService implements OnModuleInit, OnModuleDestroy {
           startDate: transfer.startDate.toISOString(),
           endDate: transfer.endDate?.toISOString() ?? null,
           status: transfer.status,
+          ...(extra ?? {}),
         },
       },
     });
+  }
+
+  private async isAuthorizedTransferActor(
+    db: Db,
+    actorId: string,
+    target: Actor,
+  ) {
+    const actor = await db.user.findUnique({
+      where: { id: actorId },
+      include: {
+        ...roleInclude,
+        memberships: { where: activeAcademicMembership, select: { id: true } },
+      },
+    });
+    if (!actor || !actor.active || !actor.memberships.length) return false;
+    if (
+      !hasPermission(actor, 'org_unit', 'update') ||
+      !hasPermission(actor, 'employee', 'update')
+    )
+      return false;
+    try {
+      this.rbac.assertBelow(actor, highestLevel(target));
+      this.rbac.assertCanControl(actor, target);
+      return true;
+    } catch {
+      return false;
+    }
   }
 
   private async move(db: Db, userId: string, from: string | null, to: string) {
@@ -110,10 +146,31 @@ export class OrgUnitTransferService implements OnModuleInit, OnModuleDestroy {
 
     return this.rbac.mutate(async (db) => {
       const actor = await this.rbac.user(actorId, db);
-      if (!hasPermission(actor, 'employee', 'update'))
-        throw new ForbiddenException('Employee update permission required');
+      const actorMembership = await db.membership.findFirst({
+        where: { userId: actorId, ...activeAcademicMembership },
+        select: { id: true },
+      });
+      if (!actor.active || !actorMembership)
+        throw new ForbiddenException('Active academic membership required');
+      if (
+        !hasPermission(actor, 'org_unit', 'update') ||
+        !hasPermission(actor, 'employee', 'update')
+      )
+        throw new ForbiddenException(
+          'Org unit and employee update permissions required',
+        );
       const user = await this.rbac.user(dto.userId, db);
+      const userMembership = await db.membership.findFirst({
+        where: { userId: dto.userId, ...activeAcademicMembership },
+        select: { id: true },
+      });
+      if (!user.active || !userMembership)
+        throw new BadRequestException({
+          code: 'TRANSFER_INACTIVE_USER',
+          message: 'Employee must be an active academic user.',
+        });
       this.rbac.assertBelow(actor, highestLevel(user));
+      this.rbac.assertCanControl(actor, user);
       await this.syncInTransaction(db, today);
       // Synchronization may have returned this employee to their original unit.
       const current = await db.user.findUniqueOrThrow({
@@ -214,32 +271,86 @@ export class OrgUnitTransferService implements OnModuleInit, OnModuleDestroy {
       });
       const user = await db.user.findUniqueOrThrow({
         where: { id: transfer.userId },
+        include: {
+          ...roleInclude,
+          memberships: { where: activeAcademicMembership, select: { id: true } },
+        },
       });
       if (event.start) {
         if (transfer.status !== 'SCHEDULED') continue;
-        const destination = await db.orgUnit.findUniqueOrThrow({
+        const destination = await db.orgUnit.findUnique({
           where: { id: transfer.toOrgUnitId },
         });
-        const status =
-          destination.active && user.orgUnitId !== destination.id
-            ? 'ACTIVE'
-            : 'CANCELLED';
+        let reason: string | null = null;
+        if (!destination || !destination.active)
+          reason = 'INACTIVE_DESTINATION';
+        else if (!user.active || !user.memberships.length)
+          reason = 'INACTIVE_USER';
+        else if (user.orgUnitId === destination.id)
+          reason = 'ALREADY_IN_DESTINATION';
+        else if (
+          transfer.fromOrgUnitId !== null &&
+          user.orgUnitId !== transfer.fromOrgUnitId
+        )
+          reason = 'STALE_SOURCE_UNIT';
+        else if (
+          transfer.createdById &&
+          !(await this.isAuthorizedTransferActor(
+            db,
+            transfer.createdById,
+            user,
+          ))
+        )
+          reason = 'ACTOR_UNAUTHORIZED';
+
+        if (reason) {
+          const updated = await db.orgUnitTransfer.update({
+            where: { id: transfer.id },
+            data: { status: 'CANCELLED' },
+          });
+          await this.audit(db, updated, true, { reason });
+          continue;
+        }
         const updated = await db.orgUnitTransfer.update({
           where: { id: transfer.id },
-          data: { status, fromOrgUnitId: user.orgUnitId },
+          data: { status: 'ACTIVE', fromOrgUnitId: user.orgUnitId },
         });
-        if (status === 'ACTIVE')
-          await this.move(db, user.id, user.orgUnitId, destination.id);
+        await this.move(db, user.id, user.orgUnitId, destination!.id);
         await this.audit(db, updated, true);
       } else {
         if (transfer.status !== 'ACTIVE') continue;
-        if (transfer.fromOrgUnitId && user.orgUnitId === transfer.toOrgUnitId)
+        const origin = transfer.fromOrgUnitId
+          ? await db.orgUnit.findUnique({
+              where: { id: transfer.fromOrgUnitId },
+            })
+          : null;
+        let returnSkippedReason: string | undefined;
+        if (
+          transfer.fromOrgUnitId &&
+          origin?.active &&
+          user.active &&
+          user.orgUnitId === transfer.toOrgUnitId
+        ) {
           await this.move(db, user.id, user.orgUnitId, transfer.fromOrgUnitId);
+        } else if (!transfer.fromOrgUnitId) {
+          returnSkippedReason = 'NO_ORIGIN_UNIT';
+        } else if (!origin || !origin.active) {
+          returnSkippedReason = 'ORIGIN_UNAVAILABLE';
+        } else if (!user.active) {
+          returnSkippedReason = 'INACTIVE_USER';
+        } else if (user.orgUnitId !== transfer.toOrgUnitId) {
+          returnSkippedReason = 'MANUAL_MOVE';
+        }
         const updated = await db.orgUnitTransfer.update({
           where: { id: transfer.id },
           data: { status: 'COMPLETED' },
         });
-        await this.audit(db, updated, true);
+        await this.audit(
+          db,
+          updated,
+          true,
+          returnSkippedReason ? { returnSkippedReason } : undefined,
+        );
       }
     }
   }

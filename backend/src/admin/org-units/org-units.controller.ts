@@ -3,6 +3,7 @@ import {
   Controller,
   Delete,
   Get,
+  Header,
   Param,
   Patch,
   Post,
@@ -30,9 +31,10 @@ export class OrgUnitsController {
     private readonly service: OrgUnitsService,
     private readonly transfers: OrgUnitTransferService,
   ) {}
-  @Get(':id/members') @RequirePermission('org_unit', 'view') members(
-    @Param('id') id: string,
-  ) {
+  @Get(':id/members')
+  @RequirePermission('org_unit', 'view')
+  @Header('Cache-Control', 'private, no-store')
+  members(@Param('id') id: string) {
     return this.service.members(id);
   }
   @Post('transfers') @RequirePermission('org_unit', 'update') transfer(
@@ -41,9 +43,10 @@ export class OrgUnitsController {
   ) {
     return this.transfers.create(req.user.id, dto);
   }
-  @Get() @RequirePermission('org_unit', 'view') list(
-    @Query() query: UsersQueryDto,
-  ) {
+  @Get()
+  @RequirePermission('org_unit', 'view')
+  @Header('Cache-Control', 'private, no-store')
+  list(@Query() query: UsersQueryDto) {
     return this.service.list(query);
   }
   @Post('import') @RequirePermission('org_unit', 'create') import(
@@ -59,20 +62,23 @@ export class OrgUnitsController {
     return this.service.create(req.user.id, dto);
   }
   @Patch(':id/reorder') @RequirePermission('org_unit', 'update') reorder(
+    @Req() req,
     @Param('id') id: string,
     @Body() dto: ReorderOrgUnitDto,
   ) {
-    return this.service.reorder(id, dto.direction);
+    return this.service.reorder(req.user.id, id, dto.direction);
   }
   @Patch(':id') @RequirePermission('org_unit', 'update') update(
+    @Req() req,
     @Param('id') id: string,
     @Body() dto: UpdateOrgUnitDto,
   ) {
-    return this.service.update(id, dto);
+    return this.service.update(req.user.id, id, dto);
   }
   @Delete(':id') @RequirePermission('org_unit', 'delete') remove(
+    @Req() req,
     @Param('id') id: string,
   ) {
-    return this.service.remove(id);
+    return this.service.remove(req.user.id, id);
   }
 }

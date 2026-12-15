@@ -18,6 +18,7 @@ import {
 import { Checkbox } from '@/components/ui/checkbox';
 import { useLocale } from '@/lib/i18n/use-locale';
 import { enterpriseError } from '@/lib/admin-enterprise';
+import { classifyApiError, getLocalizedApiError } from '@/lib/api-error';
 import api from '@/lib/api';
 import type { OrgUnit } from '@/types/admin-org-rbac';
 
@@ -108,7 +109,12 @@ export function OrgUnitModal({
       onSaved();
       onClose();
     } catch (cause) {
-      setError(enterpriseError(cause, t));
+      if (classifyApiError(cause).isUncertainOutcome) {
+        setError(getLocalizedApiError(cause, t, { isCriticalNonIdempotent: true }));
+        onSaved();
+      } else {
+        setError(enterpriseError(cause, t));
+      }
     } finally {
       busyLock.current = false;
       setBusy(false);

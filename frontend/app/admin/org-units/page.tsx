@@ -1,5 +1,6 @@
 "use client";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { useSession } from "next-auth/react";
 import { Plus, Search, Upload } from "lucide-react";
 import { toast } from "sonner";
 import { AdminPageHeader } from "@/components/admin/admin-ui";
@@ -44,18 +45,24 @@ function reorderTreeNode(
 }
 
 export default function OrgUnitsPage() {
+  const { data: session } = useSession();
+  const accountId = session?.user?.id ?? null;
   const { locale, t } = useLocale();
   const c = t.common.admin,
     d = t.orgUnits;
   const [search, setSearch] = useState("");
   const debounced = useDebouncedValue(search);
-  const resource = useAdminResource<OrgUnitsResponse>(
-    `/admin/org-units?search=${encodeURIComponent(debounced)}&pageSize=100`,
-    { keepPreviousData: true },
-  );
   const all = useAdminResource<OrgUnitsResponse>(
     "/admin/org-units?pageSize=100",
+    { keepPreviousData: true },
   );
+  const filtered = useAdminResource<OrgUnitsResponse>(
+    debounced
+      ? `/admin/org-units?search=${encodeURIComponent(debounced)}&pageSize=100`
+      : null,
+    { keepPreviousData: true },
+  );
+  const resource = debounced ? filtered : all;
   const [editing, setEditing] = useState<OrgUnit | "new" | null>(null);
   const [deleting, setDeleting] = useState<OrgUnit | null>(null);
   const [importing, setImporting] = useState(false);
@@ -72,6 +79,15 @@ export default function OrgUnitsPage() {
     tree: OrgUnit[];
     base: OrgUnitsResponse | null;
   } | null>(null);
+  useEffect(() => {
+    setSearch("");
+    setEditing(null);
+    setDeleting(null);
+    setImporting(false);
+    setTransferring(null);
+    setOptimisticTree(null);
+    setPage(1);
+  }, [accountId]);
   const tree =
     optimisticTree?.base === resource.data
       ? optimisticTree.tree

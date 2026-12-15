@@ -1751,6 +1751,8 @@ export const vi: Messages = {
     sameUnit: "Đơn vị đích phải khác đơn vị nguồn.",
     inactiveDestination:
       "Đơn vị đích đã ngừng hoạt động. Vui lòng chọn đơn vị khác.",
+    inactiveUser:
+      "Nhân viên đã ngừng hoạt động hoặc không còn tư cách thành viên học thuật.",
     transferNote: "Ghi chú (không bắt buộc)",
     transferNotePlaceholder:
       "Nhập lý do điều phối hoặc lưu ý bàn giao (nếu có)...",

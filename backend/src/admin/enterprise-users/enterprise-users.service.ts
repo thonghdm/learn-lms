@@ -161,6 +161,12 @@ export class EnterpriseUsersService {
       orgUnitId === undefined
         ? await db.orgUnit.findUnique({ where: { code: 'HQ' } })
         : null;
+    if (orgUnitId) {
+      const unit = await db.orgUnit.findUnique({ where: { id: orgUnitId } });
+      if (!unit) throw new NotFoundException('Organization unit not found');
+      if (!unit.active)
+        throw new BadRequestException('Organization unit must be active');
+    }
     const user = await db.user.create({
       data: {
         ...fields,
@@ -255,6 +261,18 @@ export class EnterpriseUsersService {
       if (password !== undefined) {
         assertPasswordByteLimit(password);
       }
+      if (
+        dto.orgUnitId !== undefined &&
+        dto.orgUnitId !== null &&
+        dto.orgUnitId !== target.orgUnitId
+      ) {
+        const unit = await db.orgUnit.findUnique({
+          where: { id: dto.orgUnitId },
+        });
+        if (!unit) throw new NotFoundException('Organization unit not found');
+        if (!unit.active)
+          throw new BadRequestException('Organization unit must be active');
+      }
       if (changeRoles) {
         await db.userRole.deleteMany({ where: { userId: id } });
         await db.userRole.createMany({
@@ -300,6 +318,24 @@ export class EnterpriseUsersService {
         await db.authSession.updateMany({
           where: { userId: id, revokedAt: null },
           data: { revokedAt: new Date() },
+        });
+      }
+      if (
+        dto.orgUnitId !== undefined &&
+        dto.orgUnitId !== target.orgUnitId
+      ) {
+        await db.auditLog.create({
+          data: {
+            actorId,
+            action: 'USER_ORG_UNIT_CHANGE',
+            resourceType: 'User',
+            resourceId: id,
+            source: 'HTTP',
+            metadataJson: {
+              fromOrgUnitId: target.orgUnitId,
+              toOrgUnitId: dto.orgUnitId,
+            },
+          },
         });
       }
       return safeProfile(result);

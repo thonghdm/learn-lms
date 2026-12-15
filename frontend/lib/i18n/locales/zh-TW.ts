@@ -1651,6 +1651,7 @@ export const zhTW: Messages = {
       "此員工已有生效中或已排程的調動與所選日期重疊，請選擇其他日期範圍。",
     sameUnit: "目標組織必須與原組織不同。",
     inactiveDestination: "目標組織已停用，請選擇其他組織。",
+    inactiveUser: "該員工已停用或不具備有效的學術會員資格。",
     transferNote: "備註（選填）",
     transferNotePlaceholder: "輸入調動原因或交接備註（選填）...",
     transferDateHint:

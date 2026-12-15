@@ -2,10 +2,22 @@ import {
   BadRequestException,
   ConflictException,
   ForbiddenException,
+  HttpException,
   Injectable,
 } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service';
-import { Db, hasPermission, RbacService } from '../../rbac/rbac.service';
+import {
+  Actor,
+  Db,
+  hasPermission,
+  highestLevel,
+  isAdmin,
+  RbacService,
+} from '../../rbac/rbac.service';
+import {
+  activeAcademicMembership,
+  managedOrgUnitIds,
+} from '../../team-center/team-scope.service';
 import { EnterpriseUsersService } from '../enterprise-users/enterprise-users.service';
 import { UsersQueryDto } from '../enterprise-users/user.dto';
 import {
@@ -42,7 +54,11 @@ export class OrgUnitsService {
             jobTitle: true,
           },
         },
-        _count: { select: { users: true } },
+        _count: {
+          select: {
+            users: { where: { memberships: { some: activeAcademicMembership } } },
+          },
+        },
       },
       orderBy: [{ sortOrder: 'asc' }, { code: 'asc' }],
     });
@@ -57,19 +73,37 @@ export class OrgUnitsService {
           .toLowerCase()
           .includes(query.search.toLowerCase()),
     );
+    const byId = new Map(all.map((unit) => [unit.id, unit]));
     // Keep ancestors of matches so filtered trees retain their structure.
     const visible = new Set(matched.map((unit) => unit.id));
     for (const unit of matched) {
+      const visited = new Set<string>([unit.id]);
       let parentId = unit.parentId;
-      while (parentId) {
+      while (parentId && !visited.has(parentId)) {
+        visited.add(parentId);
         visible.add(parentId);
-        parentId = all.find((parent) => parent.id === parentId)?.parentId;
+        parentId = byId.get(parentId)?.parentId ?? null;
       }
     }
-    const tree = (parentId: string | null): unknown[] =>
-      all
-        .filter((unit) => unit.parentId === parentId && visible.has(unit.id))
-        .map((unit) => ({ ...unit, children: tree(unit.id) }));
+    const tree = (
+      parentId: string | null,
+      path = new Set<string>(),
+      depth = 0,
+    ): unknown[] =>
+      depth >= 50
+        ? []
+        : all
+            .filter(
+              (unit) =>
+                unit.parentId === parentId &&
+                visible.has(unit.id) &&
+                !path.has(unit.id),
+            )
+            .map((unit) => {
+              const nextPath = new Set(path);
+              nextPath.add(unit.id);
+              return { ...unit, children: tree(unit.id, nextPath, depth + 1) };
+            });
     const page = query.page ?? 1,
       pageSize = query.pageSize ?? 20;
     return {
@@ -96,7 +130,10 @@ export class OrgUnitsService {
           select: { mbtiEnabled: true },
         }),
         db.user.findMany({
-          where: { orgUnitId: id },
+          where: {
+            orgUnitId: id,
+            memberships: { some: activeAcademicMembership },
+          },
           orderBy: [
             { firstName: 'asc' },
             { lastName: 'asc' },
@@ -146,69 +183,232 @@ export class OrgUnitsService {
       };
     });
   }
+  private async requireActor(
+    db: Db,
+    actorId: string,
+    action: 'create' | 'update' | 'delete',
+  ): Promise<Actor> {
+    const actor = await this.rbac.user(actorId, db);
+    if (!actor.active || !hasPermission(actor, 'org_unit', action))
+      throw new ForbiddenException('Permission denied');
+    const membership = await db.membership.findFirst({
+      where: { userId: actorId, ...activeAcademicMembership },
+      select: { id: true },
+    });
+    if (!membership)
+      throw new ForbiddenException('Active academic membership required');
+    return actor;
+  }
+
+  private async validateManagerAssignment(
+    db: Db,
+    actor: Actor,
+    managerUserId: string | null | undefined,
+    targetUnitId: string | undefined,
+    targetParentId: string | null | undefined,
+  ) {
+    if (!isAdmin(actor)) {
+      if (managerUserId === actor.id)
+        throw new ForbiddenException('Cannot assign yourself as unit manager');
+      if (!hasPermission(actor, 'employee', 'update'))
+        throw new ForbiddenException('Employee update permission required');
+      const managed = await managedOrgUnitIds(db, actor.id);
+      const inScope = targetUnitId
+        ? managed.includes(targetUnitId)
+        : Boolean(targetParentId && managed.includes(targetParentId));
+      if (!inScope)
+        throw new ForbiddenException('Unit is outside your managed scope');
+    }
+    if (!managerUserId) return;
+    const manager = await this.rbac.user(managerUserId, db);
+    const membership = await db.membership.findFirst({
+      where: { userId: managerUserId, ...activeAcademicMembership },
+      select: { id: true },
+    });
+    if (!manager.active || !membership)
+      throw new BadRequestException('Manager must be an active academic user');
+    if (!isAdmin(actor)) this.rbac.assertBelow(actor, highestLevel(manager));
+  }
+
   private async checkParent(
     db: Db,
     id: string | undefined,
     parentId: string | null | undefined,
+    unitActive = true,
   ) {
     const visited = new Set<string>();
     let cursor = parentId;
+    let immediateChecked = false;
     while (cursor) {
       if (cursor === id || visited.has(cursor))
         throw new BadRequestException('Circular org-unit ancestry');
       visited.add(cursor);
       const parent = await db.orgUnit.findUnique({ where: { id: cursor } });
       if (!parent) throw new BadRequestException('Parent unit not found');
+      if (!immediateChecked) {
+        immediateChecked = true;
+        if (unitActive && !parent.active)
+          throw new BadRequestException('Parent unit must be active');
+      }
       cursor = parent.parentId;
     }
   }
-  create(actorId: string, dto: CreateOrgUnitDto) {
+
+  private async createInTransaction(
+    db: Db,
+    actor: Actor,
+    dto: CreateOrgUnitDto,
+  ) {
     if (!dto.code?.trim()) throw new BadRequestException('Code required');
+    if (!dto.nameI18n)
+      throw new BadRequestException('nameI18n requires at least one language');
     const nameI18n = validateName(dto.nameI18n);
-    return this.rbac.mutate(async (db) => {
-      await this.checkParent(db, undefined, dto.parentId);
-      const { managerAccount, ...data } = dto;
-      if (managerAccount && dto.managerUserId)
-        throw new BadRequestException('Choose managerAccount or managerUserId');
-      const actor = managerAccount ? await this.rbac.user(actorId, db) : null;
-      if (actor && !hasPermission(actor, 'employee', 'create'))
+    const nextActive = dto.active ?? true;
+    await this.checkParent(db, undefined, dto.parentId, nextActive);
+    const { managerAccount, ...data } = dto;
+    if (managerAccount && dto.managerUserId)
+      throw new BadRequestException('Choose managerAccount or managerUserId');
+    if (managerAccount) {
+      if (!hasPermission(actor, 'employee', 'create'))
         throw new ForbiddenException(
           'Creating a manager account requires employee create permission',
         );
-      const unit = await db.orgUnit.create({
-        data: { ...data, code: data.code.trim(), nameI18n },
-      });
-      if (!managerAccount) return unit;
-      const names = managerAccount.fullName.trim().split(/\s+/);
-      const manager = await this.users.createInTransaction(db, actor!, {
-        username: managerAccount.username,
-        email: managerAccount.email,
-        password: managerAccount.password,
-        jobTitle: managerAccount.jobTitle,
-        firstName: names.shift(),
-        lastName: names.join(' ') || undefined,
-        orgUnitId: unit.id,
-        canAccessConsole: false,
-      });
-      return db.orgUnit.update({
-        where: { id: unit.id },
-        data: { managerUserId: manager.id },
-      });
+      if (!isAdmin(actor)) {
+        const managed = await managedOrgUnitIds(db, actor.id);
+        if (!dto.parentId || !managed.includes(dto.parentId))
+          throw new ForbiddenException('Unit is outside your managed scope');
+      }
+    }
+    if (dto.managerUserId)
+      await this.validateManagerAssignment(
+        db,
+        actor,
+        dto.managerUserId,
+        undefined,
+        dto.parentId,
+      );
+    const unit = await db.orgUnit.create({
+      data: { ...data, code: data.code!.trim(), nameI18n },
+    });
+    const finalUnit = managerAccount
+      ? await (async () => {
+          const names = managerAccount.fullName.trim().split(/\s+/);
+          const manager = await this.users.createInTransaction(db, actor, {
+            username: managerAccount.username,
+            email: managerAccount.email,
+            password: managerAccount.password,
+            jobTitle: managerAccount.jobTitle,
+            firstName: names.shift(),
+            lastName: names.join(' ') || undefined,
+            orgUnitId: unit.id,
+            canAccessConsole: false,
+          });
+          return db.orgUnit.update({
+            where: { id: unit.id },
+            data: { managerUserId: manager.id },
+          });
+        })()
+      : unit;
+    await db.auditLog.create({
+      data: {
+        actorId: actor.id,
+        action: 'ORG_UNIT_CREATE',
+        resourceType: 'OrgUnit',
+        resourceId: finalUnit.id,
+        source: 'HTTP',
+        metadataJson: {
+          code: finalUnit.code,
+          parentId: finalUnit.parentId,
+          managerUserId: finalUnit.managerUserId,
+          active: finalUnit.active,
+        },
+      },
+    });
+    return finalUnit;
+  }
+
+  create(actorId: string, dto: CreateOrgUnitDto) {
+    if (!dto.code?.trim()) throw new BadRequestException('Code required');
+    if (!dto.nameI18n)
+      throw new BadRequestException('nameI18n requires at least one language');
+    validateName(dto.nameI18n);
+    return this.rbac.mutate(async (db) => {
+      const actor = await this.requireActor(db, actorId, 'create');
+      return this.createInTransaction(db, actor, dto);
     });
   }
-  update(id: string, dto: UpdateOrgUnitDto) {
-    const data =
-      dto.nameI18n !== undefined
-        ? { ...dto, nameI18n: validateName(dto.nameI18n) }
-        : dto;
+
+  private async updateInTransaction(
+    db: Db,
+    actor: Actor,
+    id: string,
+    dto: UpdateOrgUnitDto,
+  ) {
+    const existing = await db.orgUnit.findUniqueOrThrow({ where: { id } });
+    const data: UpdateOrgUnitDto = { ...dto };
+    if (dto.code !== undefined) {
+      const trimmed = dto.code.trim();
+      if (!trimmed) throw new BadRequestException('Code required');
+      data.code = trimmed;
+    }
+    if (dto.nameI18n !== undefined) data.nameI18n = validateName(dto.nameI18n);
+    const nextParentId =
+      dto.parentId !== undefined ? dto.parentId : existing.parentId;
+    const nextActive = dto.active ?? existing.active;
+    if (
+      dto.parentId !== undefined ||
+      (dto.active === true && !existing.active)
+    )
+      await this.checkParent(db, id, nextParentId, nextActive);
+    if (
+      dto.managerUserId !== undefined &&
+      dto.managerUserId !== existing.managerUserId
+    )
+      await this.validateManagerAssignment(
+        db,
+        actor,
+        dto.managerUserId,
+        id,
+        existing.parentId,
+      );
+    const updated = await db.orgUnit.update({ where: { id }, data });
+    await db.auditLog.create({
+      data: {
+        actorId: actor.id,
+        action: 'ORG_UNIT_UPDATE',
+        resourceType: 'OrgUnit',
+        resourceId: id,
+        source: 'HTTP',
+        metadataJson: {
+          before: {
+            code: existing.code,
+            parentId: existing.parentId,
+            managerUserId: existing.managerUserId,
+            active: existing.active,
+          },
+          after: {
+            code: updated.code,
+            parentId: updated.parentId,
+            managerUserId: updated.managerUserId,
+            active: updated.active,
+          },
+        },
+      },
+    });
+    return updated;
+  }
+
+  update(actorId: string, id: string, dto: UpdateOrgUnitDto) {
+    if (dto.nameI18n !== undefined) validateName(dto.nameI18n);
     return this.rbac.mutate(async (db) => {
-      await db.orgUnit.findUniqueOrThrow({ where: { id } });
-      await this.checkParent(db, id, dto.parentId);
-      return db.orgUnit.update({ where: { id }, data });
+      const actor = await this.requireActor(db, actorId, 'update');
+      return this.updateInTransaction(db, actor, id, dto);
     });
   }
-  reorder(id: string, direction: 'up' | 'down') {
+
+  reorder(actorId: string, id: string, direction: 'up' | 'down') {
     return this.rbac.mutate(async (db) => {
+      await this.requireActor(db, actorId, 'update');
       const unit = await db.orgUnit.findUniqueOrThrow({ where: { id } });
       const siblings = await db.orgUnit.findMany({
         where: { parentId: unit.parentId },
@@ -223,20 +423,68 @@ export class OrgUnitsService {
           where: { id: sibling.id },
           data: { sortOrder: i === index ? next : i === next ? index : i },
         });
-      return db.orgUnit.findUniqueOrThrow({ where: { id } });
+      const updated = await db.orgUnit.findUniqueOrThrow({ where: { id } });
+      await db.auditLog.create({
+        data: {
+          actorId,
+          action: 'ORG_UNIT_REORDER',
+          resourceType: 'OrgUnit',
+          resourceId: id,
+          source: 'HTTP',
+          metadataJson: {
+            parentId: unit.parentId,
+            direction,
+            sortOrder: updated.sortOrder,
+          },
+        },
+      });
+      return updated;
     });
   }
-  remove(id: string) {
+
+  remove(actorId: string, id: string) {
     return this.rbac.mutate(async (db) => {
+      await this.requireActor(db, actorId, 'delete');
       const unit = await db.orgUnit.findUniqueOrThrow({
         where: { id },
-        include: { _count: { select: { children: true, users: true } } },
+        include: {
+          _count: {
+            select: {
+              children: true,
+              users: true,
+              incomingTransfers: true,
+              outgoingTransfers: true,
+            },
+          },
+        },
       });
-      if (unit._count.children || unit._count.users)
-        throw new ConflictException('Unit has children or assigned users');
-      return db.orgUnit.delete({ where: { id } });
+      if (
+        unit._count.children ||
+        unit._count.users ||
+        unit._count.incomingTransfers ||
+        unit._count.outgoingTransfers
+      )
+        throw new ConflictException(
+          'Unit has children, assigned users, or transfer history',
+        );
+      const deleted = await db.orgUnit.delete({ where: { id } });
+      await db.auditLog.create({
+        data: {
+          actorId,
+          action: 'ORG_UNIT_DELETE',
+          resourceType: 'OrgUnit',
+          resourceId: id,
+          source: 'HTTP',
+          metadataJson: {
+            code: unit.code,
+            parentId: unit.parentId,
+          },
+        },
+      });
+      return deleted;
     });
   }
+
   async import(actorId: string, input: ImportDto) {
     const results: {
       row: number;
@@ -255,22 +503,27 @@ export class OrgUnitsService {
         const dto = await validatedRow(UpdateOrgUnitDto, data);
         if (!dto.code || !dto.nameI18n)
           throw new BadRequestException('Code and nameI18n required');
-        const existing = await this.db.orgUnit.findUnique({
-          where: { code: dto.code },
+        const unit = await this.rbac.mutate(async (db) => {
+          const existing = await db.orgUnit.findUnique({
+            where: { code: dto.code },
+          });
+          if (existing) {
+            const actor = await this.requireActor(db, actorId, 'update');
+            return this.updateInTransaction(db, actor, existing.id, dto);
+          }
+          const actor = await this.requireActor(db, actorId, 'create');
+          return this.createInTransaction(db, actor, dto);
         });
-        if (
-          existing &&
-          !hasPermission(await this.rbac.user(actorId), 'org_unit', 'update')
-        )
-          throw new ForbiddenException(
-            'Updating imported units requires update permission',
-          );
-        const unit = existing
-          ? await this.update(existing.id, dto)
-          : await this.create(actorId, dto);
         results.push({ row: index + 1, success: true, id: unit.id });
       } catch (error) {
-        results.push({ row: index + 1, success: false, error: error.message });
+        results.push({
+          row: index + 1,
+          success: false,
+          error:
+            error instanceof HttpException
+              ? error.message
+              : 'Import row failed',
+        });
       }
     }
     return {

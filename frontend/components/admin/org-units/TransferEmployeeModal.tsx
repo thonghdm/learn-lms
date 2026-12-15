@@ -26,6 +26,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { enterpriseError, userName } from "@/lib/admin-enterprise";
+import { classifyApiError, getLocalizedApiError } from "@/lib/api-error";
 import { useLocale } from "@/lib/i18n/use-locale";
 import api from "@/lib/api";
 import type { OrgUnit, OrgUnitMember } from "@/types/admin-org-rbac";
@@ -140,6 +141,14 @@ export function TransferEmployeeModal({
       onSaved();
       onClose();
     } catch (failure) {
+      const classified = classifyApiError(failure);
+      if (classified.isUncertainOutcome) {
+        setError(
+          getLocalizedApiError(failure, t, { isCriticalNonIdempotent: true }),
+        );
+        onSaved();
+        return;
+      }
       const code = isAxiosError(failure)
         ? failure.response?.data?.code
         : undefined;
@@ -149,6 +158,7 @@ export function TransferEmployeeModal({
         TRANSFER_END_DATE_PAST: d.endDatePast,
         TRANSFER_SAME_UNIT: d.sameUnit,
         TRANSFER_INACTIVE_DESTINATION: d.inactiveDestination,
+        TRANSFER_INACTIVE_USER: d.inactiveUser,
       };
       setError(errors[code] ?? enterpriseError(failure, t));
     } finally {
