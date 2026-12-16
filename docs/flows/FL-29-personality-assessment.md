@@ -62,3 +62,13 @@ Từ /profile chọn Khảo sát tính cách để xem lịch sử, đồng ý c
 - [ ] Đáp án trung lập được lưu và khôi phục sau khi tải lại. Đổi phiên bản mặc định trong lúc làm vẫn giữ câu hỏi ban đầu.
 - [ ] User khác và quản trị viên không đọc được kết quả cá nhân. Thu hồi đồng ý có hiệu lực ở lần đọc thống kê tiếp theo.
 - [ ] Bảng dưới ngưỡng chỉ hiển thị thông báo ẩn. Quản lý chỉ nhận báo cáo trong phạm vi được cấp.
+
+## Hồi quy FL-29
+
+Fixture admin chỉ có role cũ có thể nhận 403 khi tải mẫu. Dùng system_admin và khóa nội bộ thử nghiệm. Thiếu khóa phải trả 403. Mock trình duyệt dùng /api/bff và cung cấp counts.totalUnread để tránh lỗi tải trang.
+
+- [ ] Kiểm tra 0, 1, 9 người đồng ý, kể cả 9 người có 10 lượt. Phân bố phải bị ẩn.
+- [ ] Kiểm tra 11 → 10 → 9 người khi rút đồng ý. Ở 9 người, truy vấn tiếp theo phải ẩn phân bố.
+- [ ] Kiểm tra 7 lựa chọn ở 320, 360, 767, 768 và 1280px.
+
+[Tổng quan](../PROJECT_OVERVIEW.md) · [Kế hoạch](../FL-29-IMPLEMENTATION.md)

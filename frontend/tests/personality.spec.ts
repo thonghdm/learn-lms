@@ -1,8 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 
 const origin = process.env.PERSONALITY_TEST_WEB_URL ?? "http://127.0.0.1:55470";
-const apiOrigin =
-  process.env.PERSONALITY_TEST_API_URL ?? "http://127.0.0.1:55471";
+const apiOrigin = origin + "/api/bff";
 const text = (value: string) => ({ en: value, vi: value, "zh-TW": value });
 const answers = () =>
   new Map<string, { itemId: string; score: number; revision: number }>();
@@ -44,7 +43,11 @@ async function setup(
       await route.fulfill({ status: 204, headers });
       return;
     }
-    const path = url.pathname;
+    const path = url.pathname.slice("/api/bff".length);
+    if (path === "/learner/notifications") {
+      await route.fulfill({ json: { items: [], counts: { totalUnread: 0 } } });
+      return;
+    }
     if (path === "/personality/admin-access") {
       await route.fulfill({ headers, json: { reports: true } });
       return;
@@ -144,7 +147,7 @@ test("suppressed reports render a notice without revealing metrics", async ({ pa
   await expect(page.getByText("NT", { exact: true })).toHaveCount(0);
 });
 
-for (const width of [360, 768, 1024, 1440]) {
+for (const width of [320, 360, 767, 768, 1024, 1280, 1440]) {
   test("seven accessible options fit at " + width + "px", async ({ page }) => {
     await page.setViewportSize({ width, height: 850 });
     await setup(page);

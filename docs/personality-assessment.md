@@ -62,3 +62,7 @@ Mô hình, luồng hoạt động và giới hạn thống kê được mô tả
 | Quản trị   | `frontend/app/admin/personality/`, `frontend/app/admin/layout.tsx`, `frontend/lib/admin-nav.ts`, `frontend/lib/admin-role-permissions.ts`, `frontend/types/admin-org-rbac.ts`, `frontend/components/admin/roles/PermissionMatrix.tsx`                                                                                         |
 | Người dùng | `frontend/app/personality/`, `frontend/app/profile/page.tsx`, `frontend/app/profile/profile-personality.tsx`, `frontend/components/auth/{auth-provider,personality-invitation}.tsx`, `frontend/components/personality/likert-row.tsx`, `frontend/lib/personality.ts`, loại thông điệp và ba locale trong `frontend/lib/i18n/` |
 | Kiểm thử   | `backend/src/personality/scoring.spec.ts`, `backend/test/personality.e2e-spec.ts`, `frontend/tests/personality.spec.ts`                                                                                                                                                                                                       |
+
+## Kiểm tra ngưỡng báo cáo
+
+Chín người đồng ý có tổng cộng mười lượt vẫn bị ẩn phân bố. Ngưỡng mười người không loại trừ suy luận khi so sánh các nhóm chồng lấn hoặc các lần truy vấn. Xem [FL-29](flows/FL-29-personality-assessment.md).
