@@ -107,29 +107,72 @@ export class AuditService {
     });
   }
 
+  private parseDateFilter(
+    raw: string,
+    endOfDay: boolean,
+    field: 'startDate' | 'endDate',
+  ): Date {
+    const dateOnly = /^(\d{4})-(\d{2})-(\d{2})$/.exec(raw);
+    if (dateOnly) {
+      const year = Number(dateOnly[1]);
+      const month = Number(dateOnly[2]);
+      const day = Number(dateOnly[3]);
+      const parsed = new Date(
+        Date.UTC(
+          year,
+          month - 1,
+          day,
+          endOfDay ? 23 : 0,
+          endOfDay ? 59 : 0,
+          endOfDay ? 59 : 0,
+          endOfDay ? 999 : 0,
+        ),
+      );
+      if (
+        parsed.getUTCFullYear() !== year ||
+        parsed.getUTCMonth() !== month - 1 ||
+        parsed.getUTCDate() !== day
+      ) {
+        throw new BadRequestException(`Invalid ${field}`);
+      }
+      return parsed;
+    }
+    const parsed = new Date(raw);
+    if (Number.isNaN(parsed.getTime())) {
+      throw new BadRequestException(`Invalid ${field}`);
+    }
+    return parsed;
+  }
+
+  private sanitizeRow<
+    T extends { errorMessage: string | null; metadataJson?: Prisma.JsonValue | null },
+  >(row: T): T {
+    return {
+      ...row,
+      errorMessage: sanitizeAuditErrorMessage(row.errorMessage),
+      ...(row.metadataJson !== undefined
+        ? {
+            metadataJson:
+              row.metadataJson === null
+                ? null
+                : (sanitizeAuditMetadata(row.metadataJson) as Prisma.JsonValue),
+          }
+        : {}),
+    };
+  }
+
   private buildWhere(query: AuditLogsQueryDto): Prisma.AuditLogWhereInput {
     const where: Prisma.AuditLogWhereInput = {};
     const createdAt: Prisma.DateTimeFilter = {};
 
     if (query.startDate) {
-      const start = new Date(query.startDate);
-      if (Number.isNaN(start.getTime())) {
-        throw new BadRequestException('Invalid startDate');
-      }
-      createdAt.gte = start;
+      createdAt.gte = this.parseDateFilter(query.startDate, false, 'startDate');
     } else if (query.search) {
       createdAt.gte = new Date(Date.now() - SEVEN_DAYS_MS);
     }
 
     if (query.endDate) {
-      const end = new Date(query.endDate);
-      if (Number.isNaN(end.getTime())) {
-        throw new BadRequestException('Invalid endDate');
-      }
-      if (query.endDate.length <= 10) {
-        end.setUTCHours(23, 59, 59, 999);
-      }
-      createdAt.lte = end;
+      createdAt.lte = this.parseDateFilter(query.endDate, true, 'endDate');
     }
 
     if (
@@ -205,7 +248,7 @@ export class AuditService {
     ]);
 
     return {
-      items,
+      items: items.map((row) => this.sanitizeRow(row)),
       pagination: {
         page,
         pageSize,
@@ -254,7 +297,7 @@ export class AuditService {
           r.source,
           r.ipAddress || '',
           r.status,
-          r.errorMessage || '',
+          sanitizeAuditErrorMessage(r.errorMessage) || '',
         ]
           .map(csvCell)
           .join(','),

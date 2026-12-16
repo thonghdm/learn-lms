@@ -87,7 +87,11 @@ async function run() {
     const courseB = await db.course.create({
       data: { title: 'B', price: 0, authorId: author.id, organizationId: 'default-academic', status: 'PUBLISHED' },
     });
+    const courseC = await db.course.create({
+      data: { title: 'C', price: 0, authorId: author.id, organizationId: 'default-academic', status: 'PUBLISHED' },
+    });
     const lesson = await db.lesson.create({ data: { title: 'L1', order: 1, courseId: courseA.id } });
+    const lessonC = await db.lesson.create({ data: { title: 'L_C1', order: 1, courseId: courseC.id } });
     const hw = await db.homeworkAssignment.create({
       data: { courseId: courseA.id, title: 'HW', prompt: 'p', status: 'PUBLISHED', requiredForCompletion: true },
     });
@@ -109,9 +113,11 @@ async function run() {
     // c1[0]: lesson done + homework APPROVED => completed
     await db.videoProgress.create({ data: { userId: c1[0].id, lessonId: lesson.id, courseId: courseA.id, completed: true } });
     await db.homeworkSubmission.create({ data: { assignmentId: hw.id, userId: c1[0].id, currentStatus: 'APPROVED' } });
-    // Course B (no lessons): c2[0] done (progress 100, past due -> not overdue); c2[1] progress 0 past due -> overdue
     await db.enrollment.create({ data: { userId: c2[0].id, courseId: courseB.id, status: 'ACTIVE', progress: 100, dueAt: past } });
     await db.enrollment.create({ data: { userId: c2[1].id, courseId: courseB.id, status: 'ACTIVE', progress: 0, dueAt: past } });
+    await db.enrollment.create({ data: { userId: c2[0].id, courseId: courseC.id, status: 'ACTIVE', progress: 0, dueAt: past } });
+    await db.enrollment.create({ data: { userId: c2[1].id, courseId: courseC.id, status: 'ACTIVE', progress: 0, dueAt: past } });
+    await db.videoProgress.create({ data: { userId: c2[0].id, lessonId: lessonC.id, courseId: courseC.id, completed: true } });
 
     // (1)
     let res = await report.buildUnitReport({ allowedOrgUnitIds: [P.id, C1.id, C2.id], courseId: courseA.id });
@@ -132,15 +138,22 @@ async function run() {
     // (3)
     res = await report.buildUnitReport({ allowedOrgUnitIds: [P.id, C1.id, C2.id], courseId: courseB.id });
     assert.equal(res.summary.totalEnrollments, 2);
+    assert.equal(res.summary.completedEnrollments, 0);
+    assert.equal(res.summary.overdueEnrollments, 2);
+    assert.equal(res.summary.averageProgress, 50);
+
+    res = await report.buildUnitReport({ allowedOrgUnitIds: [P.id, C1.id, C2.id], courseId: courseC.id });
+    assert.equal(res.summary.totalEnrollments, 2);
     assert.equal(res.summary.completedEnrollments, 1);
     assert.equal(res.summary.overdueEnrollments, 1);
-    pass('Overdue counts only incomplete enrollments with past dueAt');
+    pass('0-lesson course is not completed under FL-06; overdue counts incomplete past-due enrollments');
 
     // (4) all courses + nested roots dedupe
     res = await report.buildUnitReport({ allowedOrgUnitIds: [P.id, C1.id, C2.id] });
     assert.equal(res.summary.distinctEmployees, 13);
-    assert.equal(res.summary.totalEnrollments, 15);
+    assert.equal(res.summary.totalEnrollments, 17);
     assert.equal(res.summary.completedEnrollments, 2);
+    assert.equal(res.summary.overdueEnrollments, 3);
     const sub = await report.buildUnitReport({ allowedOrgUnitIds: [P.id, C1.id, C2.id], rootOrgUnitId: C1.id });
     assert.equal(sub.summary.distinctEmployees, 5);
     const searched = await report.buildUnitReport({ allowedOrgUnitIds: [P.id, C1.id, C2.id], search: 'c1_0' });

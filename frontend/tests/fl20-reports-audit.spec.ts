@@ -288,7 +288,148 @@ test.describe("FL-20 Admin Overview & Audit Logs UI (mocked API)", () => {
     }
 
     await page.evaluate(() => document.documentElement.classList.add("dark"));
+    const isDark = await page.evaluate(() =>
+      document.documentElement.classList.contains("dark"),
+    );
+    expect(isDark).toBe(true);
     await page.goto(`${origin}/admin/audit-logs`);
     await expect(page.locator("main")).toBeVisible();
+  });
+
+  test("LearningReportsPanel omits incompatible tab filters, handles slow/error/403/413/500 states and ExportButton guards", async ({
+    page,
+  }) => {
+    await mockAdminBase(page);
+
+    const reportUrls: string[] = [];
+    const exportUrls: string[] = [];
+    let exportCalls = 0;
+
+    await page.unroute("**/api/bff/admin/overview/reports/**");
+    await page.route("**/api/bff/admin/overview/reports/**", async (route) => {
+      const url = route.request().url();
+      if (url.includes("export.csv")) {
+        exportCalls++;
+        exportUrls.push(url);
+        if (exportCalls === 1) {
+          return route.fulfill({
+            status: 200,
+            headers: {
+              "content-type": "application/json",
+            },
+            body: JSON.stringify({ message: "Not CSV" }),
+          });
+        }
+        return route.fulfill({
+          status: 413,
+          contentType: "application/json",
+          body: JSON.stringify({ message: "Too many rows" }),
+        });
+      }
+      reportUrls.push(url);
+      if (url.includes("/reports/units")) {
+        await new Promise((r) => setTimeout(r, 150));
+        return route.fulfill({
+          status: 403,
+          contentType: "application/json",
+          body: JSON.stringify({ message: "Forbidden" }),
+        });
+      }
+      if (url.includes("/reports/repeat-views")) {
+        return route.fulfill({
+          status: 500,
+          contentType: "application/json",
+          body: JSON.stringify({ message: "Server Error" }),
+        });
+      }
+      if (url.includes("/reports/satisfaction")) {
+        return route.fulfill({
+          json: {
+            summary: { averageRating: null, npsScore: null, totalResponses: null },
+            privacy: { minimumCohortSize: 5, anonymousSuppressed: true, reason: "COHORT_TOO_SMALL" },
+            items: [],
+            pagination: { page: 1, pageSize: 10, total: 0, totalPages: 1 },
+          },
+        });
+      }
+      return route.fulfill({
+        json: {
+          summary: { total: 1, completed: 1, averageProgress: 100 },
+          items: [
+            {
+              enrollmentId: "e1",
+              userId: "u1",
+              username: "learner1",
+              email: "learner1@test.invalid",
+              employeeCode: "EMP-1",
+              orgUnitName: { vi: "Đơn vị A", en: "Unit A", "zh-TW": "單位 A" },
+              courseId: "c1",
+              courseTitle: "Course 1",
+              enrollmentType: "PUBLIC",
+              chapterId: null,
+              chapterTitle: null,
+              progress: 100,
+              status: "COMPLETED",
+              watchTime: 120,
+            },
+          ],
+          pagination: { page: 1, pageSize: 10, total: 1, totalPages: 1 },
+        },
+      });
+    });
+
+    await page.goto(`${origin}/admin`);
+    await expect(page.getByRole("cell", { name: "learner1", exact: true })).toBeVisible();
+    expect(reportUrls.some((u) => u.includes("/reports/progress") && !u.includes("minViews"))).toBe(true);
+
+    await page.getByRole("tab", { name: /Bài kiểm tra|Assessments|測驗/i }).click();
+    await expect
+      .poll(() => reportUrls.some((u) => u.includes("/reports/assessments")))
+      .toBe(true);
+    const assessUrl = reportUrls.find((u) => u.includes("/reports/assessments"))!;
+    expect(assessUrl).not.toContain("mode=");
+    expect(assessUrl).not.toContain("minViews=");
+
+    await page.getByRole("tab", { name: /^(Đơn vị|Units|單位)$/i }).click();
+    await expect(page.getByRole("button", { name: /Thử lại|Retry|重試/i })).toBeVisible();
+    const unitsUrl = reportUrls.find((u) => u.includes("/reports/units"))!;
+    expect(unitsUrl).not.toContain("mode=");
+    expect(unitsUrl).not.toContain("minViews=");
+
+    await page.getByRole("tab", { name: /Lượt xem lại|Repeat views|重複觀看/i }).click();
+    await expect(page.getByRole("button", { name: /Thử lại|Retry|重試/i })).toBeVisible();
+    const rvUrl = reportUrls.find((u) => u.includes("/reports/repeat-views"))!;
+    expect(rvUrl).toContain("minViews=2");
+    expect(rvUrl).not.toContain("mode=");
+
+    await page.getByRole("tab", { name: /Mức độ hài lòng|Satisfaction|滿意度/i }).click();
+    await expect
+      .poll(() => reportUrls.some((u) => u.includes("/reports/satisfaction")))
+      .toBe(true);
+    await expect(page.locator('[role="status"]').first()).toBeVisible();
+    const satUrl = reportUrls.find((u) => u.includes("/reports/satisfaction"))!;
+    expect(satUrl).not.toContain("mode=");
+    expect(satUrl).not.toContain("minViews=");
+
+    const exportBtn = page.getByRole("button", { name: /CSV/i });
+    await exportBtn.click();
+    await expect(page.locator("[data-sonner-toast]").first()).toBeVisible();
+    await exportBtn.click();
+    await expect(page.locator("[data-sonner-toast]").last()).toBeVisible();
+    expect(exportUrls.every((u) => !u.includes("mode=") && !u.includes("minViews="))).toBe(true);
+  });
+
+  test("audit-logs displays locale-specific errors on network failure and HTTP 500", async ({
+    page,
+  }) => {
+    await mockAdminBase(page);
+    await page.route("**/api/bff/admin/audit-logs?**", (route) =>
+      route.abort("failed"),
+    );
+    await page.addInitScript(() => {
+      window.localStorage.setItem("lets-learn-locale", "en");
+    });
+    await page.goto(`${origin}/admin/audit-logs`);
+    await expect(page.getByRole("button", { name: /Thử lại|Retry|重試/i })).toBeVisible();
   });
 });

@@ -1,5 +1,9 @@
 import { academicAssessment } from '../../learner/assessment-policy';
-import { Injectable, PayloadTooLargeException } from '@nestjs/common';
+import {
+  BadRequestException,
+  Injectable,
+  PayloadTooLargeException,
+} from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
 import { pagination } from '../courses/course-builder.helpers';
@@ -9,6 +13,7 @@ import {
   MIN_ANONYMOUS_COHORT,
   isAnonymousCohortSuppressed,
 } from '../../learner/feedback-privacy';
+import { CourseProgressBatchService } from './course-progress-batch.service';
 import { ReportQueryDto } from './overview.dto';
 import { UnitTreeReportService, UnitTreeRow } from './unit-tree-report.service';
 
@@ -61,7 +66,88 @@ export class ReportDataService {
   constructor(
     private readonly db: PrismaService,
     private readonly unitTree: UnitTreeReportService,
+    private readonly progressBatch: CourseProgressBatchService,
   ) {}
+  private validateReportQuery(
+    name: ReportName,
+    q: ReportQueryDto,
+    strict = false,
+  ) {
+    const has = (v: unknown) => v !== undefined && v !== '';
+    const hasFilter = (v?: string) => !!v && v !== 'ALL';
+    if (name === 'progress') {
+      if (has(q.assessmentId) || (strict && q.minViews !== undefined)) {
+        throw new BadRequestException(
+          'Unsupported filter for progress report',
+        );
+      }
+      if (
+        hasFilter(q.status) &&
+        !['NOT_STARTED', 'IN_PROGRESS', 'COMPLETED'].includes(
+          q.status!.toUpperCase(),
+        )
+      ) {
+        throw new BadRequestException('Invalid status filter for progress report');
+      }
+      return;
+    }
+    if (name === 'assessments') {
+      if (
+        (strict && q.mode !== undefined) ||
+        hasFilter(q.enrollmentType) ||
+        (strict && q.minViews !== undefined)
+      ) {
+        throw new BadRequestException(
+          'Unsupported filter for assessments report',
+        );
+      }
+      if (
+        hasFilter(q.status) &&
+        !['PASS', 'PASSED', 'FAIL', 'FAILED'].includes(q.status!.toUpperCase())
+      ) {
+        throw new BadRequestException(
+          'Invalid status filter for assessments report',
+        );
+      }
+      return;
+    }
+    if (name === 'units') {
+      if (
+        (strict && q.mode !== undefined) ||
+        has(q.assessmentId) ||
+        hasFilter(q.enrollmentType) ||
+        hasFilter(q.status) ||
+        (strict && q.minViews !== undefined)
+      ) {
+        throw new BadRequestException('Unsupported filter for units report');
+      }
+      return;
+    }
+    if (name === 'repeat-views') {
+      if (
+        (strict && q.mode !== undefined) ||
+        has(q.assessmentId) ||
+        hasFilter(q.status)
+      ) {
+        throw new BadRequestException(
+          'Unsupported filter for repeat-views report',
+        );
+      }
+      return;
+    }
+    if (name === 'satisfaction') {
+      if (
+        (strict && q.mode !== undefined) ||
+        has(q.assessmentId) ||
+        hasFilter(q.status) ||
+        (strict && q.minViews !== undefined)
+      ) {
+        throw new BadRequestException(
+          'Unsupported filter for satisfaction report',
+        );
+      }
+    }
+  }
   private users(q: ReportQueryDto, scope?: ReportScope): Prisma.UserWhereInput {
     const search = q.search?.trim();
     return {
@@ -102,7 +188,9 @@ export class ReportDataService {
     q: ReportQueryDto,
     exportCsv = false,
     scope?: ReportScope,
+    strict = false,
   ) {
+    this.validateReportQuery(name, q, strict);
     if (name === 'units') return this.unitsReport(q, exportCsv, scope);
     if (name === 'satisfaction')
       return this.satisfactionReport(q, exportCsv, scope);
@@ -136,7 +224,7 @@ export class ReportDataService {
         }
       }
     }
-    const rows = await this.rows(name, q, scope);
+    const rows = await this.rows(name, q, scope, exportCsv);
     if (exportCsv && name === 'progress' && rows.length > REPORT_CSV_MAX_ROWS) {
       throw new PayloadTooLargeException(
         `CSV export exceeds the ${REPORT_CSV_MAX_ROWS.toLocaleString()} row limit. Narrow the filters and try again.`,
@@ -285,7 +373,7 @@ export class ReportDataService {
       user: this.users(q, scope),
       course: this.courses(q),
       lesson: filterValue(q.courseId) ? { courseId: q.courseId } : undefined,
-      viewCount: { gte: q.minViews },
+      viewCount: { gte: q.minViews ?? 2 },
     };
   }
   private repeatViewsCount(q: ReportQueryDto, scope?: ReportScope) {
@@ -341,40 +429,93 @@ export class ReportDataService {
   ) {
     const userWhere = this.users({ ...q, search: undefined }, scope);
     const courseWhere = this.courses(q);
+    const search = q.search?.trim();
+    const searchWhere = search
+      ? {
+          OR: [
+            { course: { title: { contains: search, mode: 'insensitive' as const } } },
+            {
+              anonymous: false,
+              user: {
+                OR: [
+                  'username',
+                  'email',
+                  'firstName',
+                  'lastName',
+                  'employeeCode',
+                ].map((field) => ({
+                  [field]: { contains: search, mode: 'insensitive' as const },
+                })),
+              },
+            },
+          ],
+        }
+      : {};
     const reportUserSelect = {
       ...reportLearner,
       firstName: true,
       lastName: true,
     } as const;
+    const batchSize = 2000;
+    const fetchAllReviews = async () => {
+      const all = [];
+      let cursorId: string | undefined;
+      while (true) {
+        const batch = await this.db.courseReview.findMany({
+          where: { user: userWhere, course: courseWhere, ...searchWhere },
+          orderBy: { id: 'asc' },
+          take: batchSize,
+          ...(cursorId ? { cursor: { id: cursorId }, skip: 1 } : {}),
+          select: {
+            id: true,
+            rating: true,
+            comment: true,
+            anonymous: true,
+            surveyTemplateId: true,
+            updatedAt: true,
+            userId: true,
+            answersJson: true,
+            user: { select: reportUserSelect },
+            course: { select: { id: true, title: true } },
+          },
+        });
+        if (!batch.length) break;
+        all.push(...batch);
+        if (batch.length < batchSize) break;
+        cursorId = batch[batch.length - 1].id;
+      }
+      return all;
+    };
+    const fetchAllSurveys = async () => {
+      const all = [];
+      let cursorId: string | undefined;
+      while (true) {
+        const batch = await this.db.courseSurveyResponse.findMany({
+          where: { user: userWhere, course: courseWhere, ...searchWhere },
+          orderBy: { id: 'asc' },
+          take: batchSize,
+          ...(cursorId ? { cursor: { id: cursorId }, skip: 1 } : {}),
+          select: {
+            id: true,
+            anonymous: true,
+            surveyTemplateId: true,
+            updatedAt: true,
+            userId: true,
+            answersJson: true,
+            user: { select: reportUserSelect },
+            course: { select: { id: true, title: true } },
+          },
+        });
+        if (!batch.length) break;
+        all.push(...batch);
+        if (batch.length < batchSize) break;
+        cursorId = batch[batch.length - 1].id;
+      }
+      return all;
+    };
     const [reviews, surveys] = await Promise.all([
-      this.db.courseReview.findMany({
-        where: { user: userWhere, course: courseWhere },
-        take: REPORT_CSV_MAX_ROWS + 1,
-        select: {
-          id: true,
-          rating: true,
-          comment: true,
-          anonymous: true,
-          updatedAt: true,
-          userId: true,
-          answersJson: true,
-          user: { select: reportUserSelect },
-          course: { select: { id: true, title: true } },
-        },
-      }),
-      this.db.courseSurveyResponse.findMany({
-        where: { user: userWhere, course: courseWhere },
-        take: REPORT_CSV_MAX_ROWS + 1,
-        select: {
-          id: true,
-          anonymous: true,
-          updatedAt: true,
-          userId: true,
-          answersJson: true,
-          user: { select: reportUserSelect },
-          course: { select: { id: true, title: true } },
-        },
-      }),
+      fetchAllReviews(),
+      fetchAllSurveys(),
     ]);
 
     const scaleValue = (answers: unknown): number | null => {
@@ -395,18 +536,19 @@ export class ReportDataService {
     type SatisfactionEntry = {
       userId: string;
       courseId: string;
+      cohortKey: string;
       anonymous: boolean;
       submittedAt: Date;
       sortId: string;
       rating: number | null;
       row: Row;
-      searchFields: string[];
     };
 
     const toEntry = (
       id: string,
       user: (typeof reviews)[number]['user'],
       course: { id: string; title: string },
+      surveyTemplateId: string | null,
       anonymous: boolean,
       rating: number | null,
       comment: string | null,
@@ -415,6 +557,7 @@ export class ReportDataService {
     ): SatisfactionEntry => ({
       userId: user.id,
       courseId: course.id,
+      cohortKey: `${course.id}:${surveyTemplateId ?? '__review__'}`,
       anonymous,
       submittedAt,
       sortId: id,
@@ -440,16 +583,6 @@ export class ReportDataService {
               : null,
         submittedAt: anonymous ? null : submittedAt,
       },
-      searchFields: anonymous
-        ? [course.title]
-        : [
-            user.username,
-            user.email,
-            user.firstName ?? '',
-            user.lastName ?? '',
-            user.employeeCode ?? '',
-            course.title,
-          ],
     });
 
     const surveyByKey = new Map(
@@ -473,6 +606,9 @@ export class ReportDataService {
           r.id,
           r.user,
           r.course,
+          (samePrivacy ? survey?.surveyTemplateId : null) ??
+            r.surveyTemplateId ??
+            null,
           r.anonymous,
           r.rating,
           r.comment,
@@ -489,6 +625,7 @@ export class ReportDataService {
           s.id,
           s.user,
           s.course,
+          s.surveyTemplateId,
           s.anonymous,
           null,
           null,
@@ -498,14 +635,7 @@ export class ReportDataService {
       );
     }
 
-    const search = q.search?.trim().toLowerCase();
-    const matched = search
-      ? entries.filter((entry) =>
-          entry.searchFields.some((v) => v.toLowerCase().includes(search)),
-        )
-      : entries;
-
-    const identified = matched
+    const identified = entries
       .filter((e) => !e.anonymous)
       .sort(
         (a, b) =>
@@ -513,14 +643,14 @@ export class ReportDataService {
           a.sortId.localeCompare(b.sortId),
       );
 
-    const anonymous = matched.filter((e) => e.anonymous);
+    const anonymous = entries.filter((e) => e.anonymous);
     const distinctAnonOverall = new Set(anonymous.map((e) => e.userId)).size;
-    const anonUsersByCourse = new Map<string, Set<string>>();
+    const anonUsersByCohort = new Map<string, Set<string>>();
     for (const entry of anonymous) {
-      let bucket = anonUsersByCourse.get(entry.courseId);
+      let bucket = anonUsersByCohort.get(entry.cohortKey);
       if (!bucket) {
         bucket = new Set<string>();
-        anonUsersByCourse.set(entry.courseId, bucket);
+        anonUsersByCohort.set(entry.cohortKey, bucket);
       }
       bucket.add(entry.userId);
     }
@@ -530,13 +660,14 @@ export class ReportDataService {
         (entry) =>
           distinctAnonOverall >= MIN_ANONYMOUS_COHORT &&
           !isAnonymousCohortSuppressed(
-            anonUsersByCourse.get(entry.courseId)?.size ?? 0,
+            anonUsersByCohort.get(entry.cohortKey)?.size ?? 0,
           ),
       )
       .sort(
         (a, b) =>
           a.courseId.localeCompare(b.courseId) ||
-          (b.rating ?? -1) - (a.rating ?? -1),
+          (b.rating ?? -1) - (a.rating ?? -1) ||
+          a.sortId.localeCompare(b.sortId),
       );
 
     const anonymousSuppressed = eligibleAnonymous.length < anonymous.length;
@@ -622,7 +753,12 @@ export class ReportDataService {
         overdueEnrollments: u.overdueEnrollments,
         averageProgress: u.averageProgress,
       }));
-    if (exportCsv)
+    if (exportCsv) {
+      if (items.length > REPORT_CSV_MAX_ROWS) {
+        throw new PayloadTooLargeException(
+          `CSV export exceeds the ${REPORT_CSV_MAX_ROWS.toLocaleString()} row limit. Narrow the filters and try again.`,
+        );
+      }
       return reportCsv(items as Row[], [
         'unitId',
         'orgUnitName',
@@ -632,6 +768,7 @@ export class ReportDataService {
         'completedEnrollments',
         'averageProgress',
       ]);
+    }
     const { page, pageSize } = q;
     return {
       summary: { total: items.length, ...kpi },
@@ -666,165 +803,170 @@ export class ReportDataService {
     name: ReportName,
     q: ReportQueryDto,
     scope?: ReportScope,
+    exportCsv = false,
   ): Promise<Row[]> {
     if (name === 'progress') {
-      const enrollments = await this.db.enrollment.findMany({
-        where: {
-          status: 'ACTIVE',
-          user: this.users(q, scope),
-          course: this.courses(q),
-        },
-        select: {
-          id: true,
-          progress: true,
-          status: true,
-          user: { select: reportLearner },
-          course: {
-            select: {
-              id: true,
-              title: true,
-              enrollmentMode: true,
-              lessons: {
-                select: { id: true, title: true },
-                orderBy: [{ order: 'asc' }, { id: 'asc' }],
+      const mode = q.mode ?? 'course';
+      const statusFilter = filterValue(q.status)
+        ? q.status!.toUpperCase()
+        : null;
+      const enrollmentWhere: Prisma.EnrollmentWhereInput = {
+        status: 'ACTIVE',
+        user: { ...this.users(q, scope), ...activeAcademicUser },
+        course: this.courses(q),
+      };
+      const rows: Row[] = [];
+      const batchSize = 1000;
+      let cursorId: string | undefined;
+
+      while (true) {
+        const enrollments = await this.db.enrollment.findMany({
+          where: enrollmentWhere,
+          take: batchSize,
+          ...(cursorId ? { cursor: { id: cursorId }, skip: 1 } : {}),
+          select: {
+            id: true,
+            progress: true,
+            dueAt: true,
+            user: { select: reportLearner },
+            course: {
+              select: {
+                id: true,
+                title: true,
+                enrollmentMode: true,
+                lessons: {
+                  select: { id: true, title: true },
+                  orderBy: [{ order: 'asc' }, { id: 'asc' }],
+                },
               },
             },
           },
-        },
-        orderBy: { id: 'asc' },
-      });
-      const userIds = [...new Set(enrollments.map((e) => e.user.id))];
-      const courseIds = [...new Set(enrollments.map((e) => e.course.id))];
-      const [progress, homework, assessmentLinks] = enrollments.length
-        ? await Promise.all([
-            this.db.videoProgress.findMany({
+          orderBy: { id: 'asc' },
+        });
+        if (!enrollments.length) break;
+
+        const userIds = [...new Set(enrollments.map((e) => e.user.id))];
+        const courseIds = [...new Set(enrollments.map((e) => e.course.id))];
+
+        if (mode === 'chapter') {
+          const progress = await this.db.videoProgress.findMany({
+            where: {
+              userId: { in: userIds },
+              courseId: { in: courseIds },
+            },
+            select: {
+              userId: true,
+              lessonId: true,
+              completed: true,
+              watchTime: true,
+            },
+          });
+          const byUserLesson = new Map(
+            progress.map((p) => [`${p.userId}:${p.lessonId}`, p]),
+          );
+          for (const e of enrollments) {
+            const base = {
+              enrollmentId: e.id,
+              userId: e.user.id,
+              username: e.user.username,
+              email: e.user.email,
+              employeeCode: e.user.employeeCode,
+              orgUnitName: e.user.orgUnit?.nameI18n ?? null,
+              courseId: e.course.id,
+              courseTitle: e.course.title,
+              enrollmentType: e.course.enrollmentMode,
+            };
+            for (const l of e.course.lessons) {
+              const p = byUserLesson.get(`${e.user.id}:${l.id}`);
+              const value = p?.completed ? 100 : 0;
+              const rowStatus = p?.completed
+                ? 'COMPLETED'
+                : p?.watchTime
+                  ? 'IN_PROGRESS'
+                  : 'NOT_STARTED';
+              if (statusFilter && rowStatus !== statusFilter) continue;
+              rows.push({
+                ...base,
+                chapterId: l.id,
+                chapterTitle: l.title,
+                progress: value,
+                status: rowStatus,
+                watchTime: p?.watchTime ?? 0,
+              });
+              if (exportCsv && rows.length > REPORT_CSV_MAX_ROWS) {
+                throw new PayloadTooLargeException(
+                  `CSV export exceeds the ${REPORT_CSV_MAX_ROWS.toLocaleString()} row limit. Narrow the filters and try again.`,
+                );
+              }
+            }
+          }
+        } else {
+          const [evaluated, watchAgg] = await Promise.all([
+            this.progressBatch.evaluateEnrollments(
+              enrollments.map((e) => ({
+                id: e.id,
+                userId: e.user.id,
+                courseId: e.course.id,
+                progress: e.progress,
+                dueAt: e.dueAt,
+              })),
+            ),
+            this.db.videoProgress.groupBy({
+              by: ['userId', 'courseId'],
               where: {
                 userId: { in: userIds },
                 courseId: { in: courseIds },
               },
-              select: {
-                userId: true,
-                courseId: true,
-                lessonId: true,
-                completed: true,
-                watchTime: true,
-              },
+              _sum: { watchTime: true },
             }),
-            this.db.homeworkAssignment.findMany({
-              where: {
-                courseId: { in: courseIds },
-                status: 'PUBLISHED',
-                requiredForCompletion: true,
-              },
-              select: {
-                courseId: true,
-                submissions: {
-                  where: { userId: { in: userIds }, currentStatus: 'APPROVED' },
-                  select: { userId: true },
-                },
-              },
-            }),
-            this.db.courseAssessmentLink.findMany({
-              where: {
-                courseId: { in: courseIds },
-                requiredForCompletion: true,
-                assessment: { status: 'PUBLISHED' },
-              },
-              select: {
-                courseId: true,
-                assessment: {
-                  select: {
-                    attempts: {
-                      where: { userId: { in: userIds }, passed: true },
-                      select: { userId: true },
-                    },
-                  },
-                },
-              },
-            }),
-          ])
-        : [[], [], []];
-      const byUserLesson = new Map(
-        progress.map((p) => [p.userId + ':' + p.lessonId, p]),
-      );
-      const watchTimeByEnrollment = new Map<string, number>();
-      for (const p of progress) {
-        const key = `${p.userId}:${p.courseId}`;
-        watchTimeByEnrollment.set(
-          key,
-          (watchTimeByEnrollment.get(key) ?? 0) + p.watchTime,
-        );
-      }
-      const homeworkByCourse = new Map<string, Set<string>[]>();
-      for (const h of homework) {
-        const list = homeworkByCourse.get(h.courseId) ?? [];
-        list.push(new Set(h.submissions.map((s) => s.userId)));
-        homeworkByCourse.set(h.courseId, list);
-      }
-      const assessmentsByCourse = new Map<string, Set<string>[]>();
-      for (const link of assessmentLinks) {
-        const list = assessmentsByCourse.get(link.courseId) ?? [];
-        list.push(new Set(link.assessment.attempts.map((a) => a.userId)));
-        assessmentsByCourse.set(link.courseId, list);
-      }
-      const rows = enrollments.flatMap((e) => {
-        const base = {
-          enrollmentId: e.id,
-          userId: e.user.id,
-          username: e.user.username,
-          email: e.user.email,
-          employeeCode: e.user.employeeCode,
-          orgUnitName: e.user.orgUnit?.nameI18n ?? null,
-          courseId: e.course.id,
-          courseTitle: e.course.title,
-          enrollmentType: e.course.enrollmentMode,
-        };
-        if (q.mode === 'chapter')
-          return e.course.lessons.map((l) => {
-            const p = byUserLesson.get(e.user.id + ':' + l.id);
-            const value = p?.completed ? 100 : 0;
-            return {
-              ...base,
-              chapterId: l.id,
-              chapterTitle: l.title,
-              progress: value,
-              status: p?.completed
-                ? 'COMPLETED'
-                : p?.watchTime
-                  ? 'IN_PROGRESS'
-                  : 'NOT_STARTED',
-              watchTime: p?.watchTime ?? 0,
-            };
-          });
-        const watchTime =
-          watchTimeByEnrollment.get(`${e.user.id}:${e.course.id}`) ?? 0;
-        const reqHw = homeworkByCourse.get(e.course.id) ?? [];
-        const reqQuiz = assessmentsByCourse.get(e.course.id) ?? [];
-        const homeworkDone = reqHw.every((s) => s.has(e.user.id));
-        const assessmentsDone = reqQuiz.every((s) => s.has(e.user.id));
-        const completed =
-          e.course.lessons.length > 0 &&
-          e.progress >= 100 &&
-          homeworkDone &&
-          assessmentsDone;
-        return [
-          {
-            ...base,
-            chapterId: null,
-            chapterTitle: null,
-            progress: e.progress,
-            status: completed
+          ]);
+          const watchTimeByEnrollment = new Map<string, number>();
+          for (const w of watchAgg) {
+            watchTimeByEnrollment.set(
+              `${w.userId}:${w.courseId}`,
+              w._sum.watchTime ?? 0,
+            );
+          }
+          for (const e of enrollments) {
+            const ev = evaluated.get(e.id);
+            const watchTime =
+              watchTimeByEnrollment.get(`${e.user.id}:${e.course.id}`) ?? 0;
+            const progressValue = ev?.progress ?? Math.round(e.progress);
+            const rowStatus = ev?.completed
               ? 'COMPLETED'
-              : e.progress > 0 || watchTime > 0
+              : progressValue > 0 || watchTime > 0
                 ? 'IN_PROGRESS'
-                : 'NOT_STARTED',
-            watchTime,
-          },
-        ];
-      });
-      return filterValue(q.status)
-        ? rows.filter((r) => r.status === q.status!.toUpperCase())
-        : rows;
+                : 'NOT_STARTED';
+            if (statusFilter && rowStatus !== statusFilter) continue;
+            rows.push({
+              enrollmentId: e.id,
+              userId: e.user.id,
+              username: e.user.username,
+              email: e.user.email,
+              employeeCode: e.user.employeeCode,
+              orgUnitName: e.user.orgUnit?.nameI18n ?? null,
+              courseId: e.course.id,
+              courseTitle: e.course.title,
+              enrollmentType: e.course.enrollmentMode,
+              chapterId: null,
+              chapterTitle: null,
+              progress: progressValue,
+              status: rowStatus,
+              watchTime,
+            });
+            if (exportCsv && rows.length > REPORT_CSV_MAX_ROWS) {
+              throw new PayloadTooLargeException(
+                `CSV export exceeds the ${REPORT_CSV_MAX_ROWS.toLocaleString()} row limit. Narrow the filters and try again.`,
+              );
+            }
+          }
+        }
+
+        if (enrollments.length < batchSize) break;
+        cursorId = enrollments[enrollments.length - 1].id;
+      }
+
+      return rows;
     }
     if (name === 'repeat-views') {
       const rows = await this.db.videoProgress.findMany({

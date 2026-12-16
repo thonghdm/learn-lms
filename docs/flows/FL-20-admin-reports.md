@@ -11,29 +11,28 @@
 
 ```mermaid
 flowchart TD
-  A["Bắt đầu"] --> B["Kiểm tra điều kiện"]
-  B --> C{"Điều kiện phù hợp?"}
-  C -->|Có| D["Thực hiện các bước ghi bên dưới"]
-  S1["API summary và dữ liệu theo loại báo cáo"]
-  S2["GET audit list và export"]
-  S3["UI tải, lọc, refresh và xuất"]
-  S4["Interceptor audit ghi cho hành động được cấu hình"]
-  C -->|Có| S1
-  C -->|Không| E["Trả trạng thái lỗi hoặc rỗng"]
-  S1 --> S2
-  S2 --> S3
-  S3 --> S4
-  S4 --> F["Hiển thị hoặc lưu kết quả"]
+  A["Truy cập /admin hoặc /admin/audit-logs"] --> B["JwtAuthGuard + PermissionsGuard + @AcademicAccess"]
+  B --> C{"Đạt quyền & phạm vi?"}
+  C -->|Không| E["401 / 403 Forbidden (giữ Cache-Control: private, no-store)"]
+  C -->|Có| D["Nhánh đọc dữ liệu / xuất CSV"]
+  D --> S1["GET /admin/overview/summary (cache tách theo scope + days)"]
+  D --> S2["GET /admin/overview/reports/* & export.csv (validateReportQuery + resultScope)"]
+  D --> S3["GET /admin/audit-logs & export.csv (khử bí mật khi đọc, giới hạn 5.000 dòng)"]
+  S1 --> UI["UI Admin: giữ hàng cũ khi refresh, hủy request cũ, skeleton & báo lỗi i18n"]
+  S2 --> UI
+  S3 --> UI
+  W["Mutation /admin/* (POST/PUT/PATCH/DELETE) qua Guard & ValidationPipe"] --> S4["AuditInterceptor ghi AuditLog (SUCCESS/FAILED, khử bí mật trước khi lưu)"]
 ```
 
 ## Các bước và nhánh lỗi
 
 | Bước | Xử lý | Nhánh lỗi và việc cần đối soát | Bằng chứng |
 | --- | --- | --- | --- |
-| 1 | API summary và dữ liệu theo loại báo cáo | Kiểm bộ lọc, page và quyền. | `backend/src/admin/overview/admin-overview.controller.ts:13` |
-| 2 | GET audit list và export | Kiểm quyền và lọc action/status/khoảng ngày. | `backend/src/audit/audit.controller.ts:11` |
-| 3 | UI tải, lọc, refresh và xuất | Hiện lỗi hoặc kết quả rỗng theo dữ liệu. | `frontend/app/admin/audit-logs/page.tsx:158` |
-| 4 | Interceptor audit ghi cho hành động được cấu hình | Kiểm lỗi ghi, thao tác thành công/thất bại theo nhánh. | `backend/src/app.module.ts:51` |
+| 1 | `GET /admin/overview/summary` | Tách cache theo phạm vi (`GLOBAL` / `SCOPED` / `EMPTY`) + `days`, ẩn telemetry toàn cục với manager phạm vi đơn vị. | `backend/src/admin/overview/admin-overview.service.ts` |
+| 2 | `GET /admin/overview/reports/*` & `export.csv` | Kiểm `validateReportQuery(..., true)`, `resultScope` (`403`), trần CSV `10.000` dòng (`413`), ngưỡng ẩn danh `>= 5` (`satisfaction`). | `backend/src/admin/overview/report-data.service.ts` |
+| 3 | `GET /admin/audit-logs` & `export.csv` | Kiểm `audit_log:view`, ngày lịch chuẩn UTC (`400`), khử bí mật khi ghi và khi đọc, trần CSV `5.000` dòng (`413`). | `backend/src/audit/audit.service.ts` |
+| 4 | UI `/admin` & `/admin/audit-logs` | Hủy request cũ khi đổi bộ lọc, bỏ filter không tương thích khi chuyển tab, chặn nhấp đúp export, kiểm `text/csv`. | `frontend/components/admin/overview/LearningReportsPanel.tsx`, `frontend/app/admin/audit-logs/page.tsx` |
+| 5 | `AuditInterceptor` | Chạy sau Guard/Pipe trên các mutation `/admin/*`; lỗi `401`/`403`/`400` ở Guard/Pipe do auth/rate-limit log riêng nếu cấu hình. | `backend/src/audit/audit.interceptor.ts` |
 
 **Dữ liệu biên** Export ngày giờ, bộ lọc cũ, dữ liệu rỗng, phân trang.
 
@@ -43,17 +42,14 @@ Audit Log hủy yêu cầu cũ khi bộ lọc đổi và giữ các hàng trong 
 
 ## Checklist QA
 
-- [ ] Đổi bộ lọc Audit Log liên tiếp và mở báo cáo học tập khi mạng chậm.
-
-- [ ] **Lỗi audit và xuất CSV** — Mô phỏng timeout và mất mạng ở màn hình nhật ký. Kiểm tra thông báo dịch theo locale. Với xuất CSV thành công, kiểm tra tên tệp và dữ liệu giữ nguyên.
-
-- [x] **Happy path** — Đối soát KPI/CSV với fixture (`fl20-reports-audit.e2e-spec.ts` trên PostgreSQL 16 cổng `55439`).
-- [x] **Validation** — Ngày sai/rỗng/quá dài (`startDate > endDate`, `page=0`, `pageSize=5000`, `search > 200`, `status=BOGUS` trả `400`).
-- [x] **Mất mạng hoặc timeout** — Timeout export `60s`, kiểm tra `text/csv` và `413` trên `/admin/audit-logs` + `ExportButton` (Playwright UI mock `fl20-reports-audit.spec.ts`).
-- [x] **Phân quyền** — `@AcademicAccess()` + `resultScope` (`dashboard:view` + `managedOrgUnitIds` khác rỗng) trên toàn bộ 5 báo cáo và CSV; `pendingCertificates` tách khỏi cache chung.
-- [x] **Thao tác lặp** — Nhấp export hai lần chỉ gửi 1 request (`fl20-reports-audit.spec.ts`).
-- [x] **Dữ liệu cũ hoặc rỗng** — Hủy request cũ khi đổi bộ lọc; `0` lessons -> `IN_PROGRESS` (`FL-06`), bỏ `CANCELLED` khỏi `reports/progress`, xử lý tập rỗng + BOM.
-- [x] **Ca đặc thù** — Kiểm dấu phẩy, ngoặc kép, newline, `vi`/`zh-TW`/`en`, formula injection (`=1+1`, `+1+1`, `-1+1`, `@SUM(1,2)`, `"  =1+1"`, `"\t=1+1"`), khử bí mật `metadataJson`/`errorMessage`, và `SITESETTINGS.RESET_DEFAULTS`.
+- [x] **Đổi bộ lọc & chuyển tab** — Hủy request cũ khi đổi bộ lọc liên tiếp ở Audit Log; `LearningReportsPanel` chỉ gửi tham số hợp lệ theo từng tab (`fl20-reports-audit.spec.ts`, API mock).
+- [x] **Lỗi audit và xuất CSV** — Kiểm mất mạng, `403`, `413`, `500`, ngày đảo ngược, non-CSV content-type, tên tệp `Content-Disposition` và thông báo lỗi theo locale (`fl20-reports-audit.spec.ts`, API mock).
+- [x] **Happy path & đối soát Round 2** — Đối soát KPI tổng quan, `reports/progress`, `reports/units` và CSV với ma trận hoàn thành chuẩn hóa `VideoProgress` (`fl20-reports-audit.e2e-spec.ts`, `fl20-remediation-round2.e2e-spec.ts`, `unit-tree-report.verify.cjs` 6/6, `team-reports.verify.cjs` 7/7, `course-gates-completion.verify.cjs` 9/9 trên PostgreSQL 16 cổng `55439`).
+- [x] **Validation** — Từ chối filter chéo loại báo cáo (`progress?status=PASS`, `assessments?status=COMPLETED`, `units?status=COMPLETED`, `repeat-views?mode=chapter`, `satisfaction?minViews=2` -> `400` cả list & CSV) và ngày lịch sai (`2026-02-31` -> `400`).
+- [x] **Phân quyền & cô lập cache** — `@AcademicAccess()` + `resultScope`; cache `summary` tách khóa `GLOBAL`/`SCOPED`/`EMPTY` + `days`; kiểm chéo Manager Cha/Con/Trùng lặp/Không đơn vị/`SysAdmin`; ẩn telemetry toàn cục với manager theo đơn vị.
+- [x] **Hài lòng > 10.000 dòng & ẩn danh** — Cursor batching tìm đúng bản ghi ngoài cửa sổ 10.000, gộp theo `(courseId, surveyTemplateId)`, ngưỡng `>= 5` học viên ẩn danh riêng biệt, `413` khi vượt 10.000 dòng xuất CSV.
+- [x] **Thao tác lặp & ca đặc thù** — Nhấp export hai lần chỉ gửi 1 request; khử bí mật lịch sử khi đọc `AuditLog` (`query` & `exportCsv`), kiểm ranh giới `00:00:00Z` UTC, formula injection, UTF-8 BOM, CRLF, tiếng Việt & tiếng Trung phồn thể.
+- [ ] **Full-stack trình duyệt với backend thật** — Chưa thực hiện (Playwright hiện chạy trên `next start` với API mock).
 
 
 ## Giao diện Phase 4B

@@ -55,6 +55,7 @@ export class AdminOverviewController {
       q,
       false,
       await this.resolveReportScope(req.user.id, q.orgUnitId),
+      true,
     );
   }
   @Get('reports/progress/export.csv')
@@ -67,6 +68,7 @@ export class AdminOverviewController {
       q,
       true,
       await this.resolveReportScope(req.user.id, q.orgUnitId),
+      true,
     );
   }
   @Get('reports/assessments')
@@ -80,6 +82,7 @@ export class AdminOverviewController {
       q,
       false,
       await this.resolveReportScope(req.user.id, q.orgUnitId),
+      true,
     );
   }
   @Get('reports/assessments/export.csv')
@@ -92,6 +95,7 @@ export class AdminOverviewController {
       q,
       true,
       await this.resolveReportScope(req.user.id, q.orgUnitId),
+      true,
     );
   }
   @Get('reports/units')
@@ -102,6 +106,7 @@ export class AdminOverviewController {
       q,
       false,
       await this.resolveReportScope(req.user.id, q.orgUnitId),
+      true,
     );
   }
   @Get('reports/units/export.csv')
@@ -114,6 +119,7 @@ export class AdminOverviewController {
       q,
       true,
       await this.resolveReportScope(req.user.id, q.orgUnitId),
+      true,
     );
   }
   @Get('reports/repeat-views')
@@ -124,6 +130,7 @@ export class AdminOverviewController {
       q,
       false,
       await this.resolveReportScope(req.user.id, q.orgUnitId),
+      true,
     );
   }
   @Get('reports/repeat-views/export.csv')
@@ -136,6 +143,7 @@ export class AdminOverviewController {
       q,
       true,
       await this.resolveReportScope(req.user.id, q.orgUnitId),
+      true,
     );
   }
   @Get('reports/satisfaction')
@@ -146,6 +154,7 @@ export class AdminOverviewController {
       q,
       false,
       await this.resolveReportScope(req.user.id, q.orgUnitId),
+      true,
     );
   }
   @Get('reports/satisfaction/export.csv')
@@ -158,6 +167,7 @@ export class AdminOverviewController {
       q,
       true,
       await this.resolveReportScope(req.user.id, q.orgUnitId),
+      true,
     );
   }
 }

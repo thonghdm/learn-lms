@@ -15,8 +15,7 @@ export class OverviewQueryDto {
   @IsOptional() @IsBooleanString() refresh?: string;
 }
 export class ReportQueryDto extends PageQueryDto {
-  @IsOptional() @IsIn(['course', 'chapter']) mode: 'course' | 'chapter' =
-    'course';
+  @IsOptional() @IsIn(['course', 'chapter']) mode?: 'course' | 'chapter';
   @IsOptional() @IsString() @MaxLength(128) orgUnitId?: string;
   @IsOptional() @IsString() @MaxLength(128) courseId?: string;
   @IsOptional() @IsString() @MaxLength(128) assessmentId?: string;
@@ -39,6 +38,5 @@ export class ReportQueryDto extends PageQueryDto {
     'FAILED',
   ])
   status?: string;
-  @IsOptional() @Type(() => Number) @IsInt() @Min(1) @Max(2147483647) minViews =
-    2;
+  @IsOptional() @Type(() => Number) @IsInt() @Min(1) @Max(2147483647) minViews?: number;
 }

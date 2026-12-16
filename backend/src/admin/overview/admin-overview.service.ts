@@ -8,11 +8,18 @@ import {
   activeAcademicUser,
   managedOrgUnitIds,
 } from '../../team-center/team-scope.service';
+import { canonicalCompletedEnrollmentSql } from './course-progress-batch.service';
 import { academic, academicUser } from './report-data.service';
 
 const DAY = 86400000;
 const CACHE_TTL = 30000;
+const MAX_CACHE_ENTRIES = 200;
 const dateKey = (date: Date) => date.toISOString().slice(0, 10);
+
+type SummaryScope =
+  | { kind: 'GLOBAL' }
+  | { kind: 'SCOPED'; unitIds: string[] }
+  | { kind: 'EMPTY' };
 
 type ActivityPeriod = 'day' | 'week' | 'month';
 type ActivityRow = { bucket: Date; count: number };
@@ -97,18 +104,47 @@ export interface OverviewSummary {
 @Injectable()
 export class AdminOverviewService {
   private readonly cache = new Map<
-    number,
+    string,
     { expiresAt: number; value: OverviewSummary }
   >();
 
   constructor(private readonly db: PrismaService) {}
+
+  private async resolveSummaryScope(actorId: string): Promise<SummaryScope> {
+    const actor = await this.db.user.findFirst({
+      where: { id: actorId, ...activeAcademicUser },
+      include: roleInclude,
+    });
+    if (!actor) return { kind: 'EMPTY' };
+    if (actor.userRoles.some(({ role }) => role.isSystemAdmin)) {
+      return { kind: 'GLOBAL' };
+    }
+    const scope = await resultScope(this.db, actorId, 'view', 'dashboard').catch(
+      (error: unknown) => {
+        if (error instanceof ForbiddenException) return null;
+        throw error;
+      },
+    );
+    if (!scope?.allowedOrgUnitIds?.length) return { kind: 'EMPTY' };
+    return {
+      kind: 'SCOPED',
+      unitIds: [...new Set<string>(scope.allowedOrgUnitIds)].sort(),
+    };
+  }
+
+  private scopeCacheKey(scope: SummaryScope, days: number): string {
+    if (scope.kind === 'GLOBAL') return `GLOBAL:${days}`;
+    if (scope.kind === 'EMPTY') return `EMPTY:${days}`;
+    return `UNITS:${scope.unitIds.join(',')}:${days}`;
+  }
 
   async summary(
     actorId: string,
     days = 7,
     refresh = false,
   ): Promise<OverviewSummary> {
-    const summary = await this.sharedSummary(days, refresh);
+    const summaryScope = await this.resolveSummaryScope(actorId);
+    const summary = await this.sharedSummary(summaryScope, days, refresh);
     const scope = await reviewScope(this.db, actorId, 'view').catch(
       (error: unknown) => {
         if (error instanceof ForbiddenException) return null;
@@ -197,23 +233,126 @@ export class AdminOverviewService {
   }
 
   private async sharedSummary(
+    scope: SummaryScope,
     days = 7,
     refresh = false,
   ): Promise<OverviewSummary> {
     const now = new Date();
-    const cached = this.cache.get(days);
+    const key = this.scopeCacheKey(scope, days);
+    const cached = this.cache.get(key);
     if (!refresh && cached && cached.expiresAt > now.getTime())
       return cached.value;
 
-    const value = await this.buildSummary(days, now);
-    this.cache.set(days, { expiresAt: Date.now() + CACHE_TTL, value });
+    const value = await this.buildSummary(scope, days, now);
+    if (this.cache.size >= MAX_CACHE_ENTRIES) {
+      for (const [k, entry] of this.cache.entries()) {
+        if (entry.expiresAt <= now.getTime()) this.cache.delete(k);
+      }
+      if (this.cache.size >= MAX_CACHE_ENTRIES) {
+        const oldest = this.cache.keys().next().value;
+        if (oldest !== undefined) this.cache.delete(oldest);
+      }
+    }
+    this.cache.set(key, { expiresAt: Date.now() + CACHE_TTL, value });
     return value;
   }
 
+  private emptySummary(days: number, end: Date): OverviewSummary {
+    const start = new Date(end.getTime() - days * DAY);
+    const activeUsersChart = {
+      day: this.fillActivityChart([], 'day', 7, end),
+      week: this.fillActivityChart([], 'week', 8, end),
+      month: this.fillActivityChart([], 'month', 12, end),
+    };
+    const trend7d = Array.from({ length: 7 }, (_, index) => {
+      const date = new Date(end.getTime() - (6 - index) * DAY);
+      return { date: dateKey(date), points: 0 };
+    });
+    return {
+      orgHeadline: { totalUsers: 0, totalOrgUnits: 0, totalRoles: 0 },
+      aiTokens: {
+        usedPoints: 0,
+        quotaPoints: 0,
+        breakdownByFeature: [],
+        trend7d,
+      },
+      mediaStorage: {
+        totalBytes: 0,
+        limitBytes: 0,
+        breakdown: {
+          media: 0,
+          videoTranscode: 0,
+          homeworkSignature: 0,
+          export: 0,
+        },
+      },
+      videoStreaming: {
+        totalMinutes: 0,
+        videoMinutes: 0,
+        audioMinutes: 0,
+        activeViewers: 0,
+        periodStart: start,
+        periodEnd: end,
+      },
+      security: {
+        failedLogins24h: 0,
+        distinctFailedIps24h: 0,
+        writeEvents7d: 0,
+      },
+      orgSnapshot: {
+        byRole: [],
+        byUnit: [],
+        totals: {
+          totalUsers: 0,
+          units: 0,
+          roles: 0,
+          activeUsers: 0,
+          suspendedUsers: 0,
+        },
+      },
+      activeUsersChart,
+      trainingKpis: {
+        totalEnrollments: 0,
+        completedEnrollments: 0,
+        completionRate: 0,
+        totalAttempts: 0,
+        passedAttempts: 0,
+        passRate: 0,
+        averageScore: 0,
+        activeLearnersToday: 0,
+        topUnits: [],
+      },
+      actionAlerts: {
+        pendingCertificates: 0,
+        pendingEnrollments: 0,
+        failedLogins24h: 0,
+      },
+    };
+  }
+
   private async buildSummary(
+    scope: SummaryScope,
     days: number,
     end: Date,
   ): Promise<OverviewSummary> {
+    if (scope.kind === 'EMPTY') {
+      return this.emptySummary(days, end);
+    }
+    const isGlobal = scope.kind === 'GLOBAL';
+    const unitIds = scope.kind === 'SCOPED' ? scope.unitIds : null;
+    const unitSqlFilter = unitIds
+      ? Prisma.sql`AND u."orgUnitId" IN (${Prisma.join(unitIds)})`
+      : Prisma.empty;
+    const orgUnitWhere: Prisma.OrgUnitWhereInput = unitIds
+      ? { id: { in: unitIds } }
+      : {};
+    const scopedAcademicUser: Prisma.UserWhereInput = unitIds
+      ? { ...academicUser, orgUnitId: { in: unitIds } }
+      : academicUser;
+    const scopedActiveAcademicUser: Prisma.UserWhereInput = unitIds
+      ? { ...activeAcademicUser, orgUnitId: { in: unitIds } }
+      : activeAcademicUser;
+
     const start = new Date(end.getTime() - days * DAY);
     const dayAgo = new Date(end.getTime() - DAY);
     const weekAgo = new Date(end.getTime() - 7 * DAY);
@@ -227,22 +366,42 @@ export class AdminOverviewService {
         },
       ],
     };
-    const academicCourseIds = this.db.course
-      .findMany({
-        where: { organizationId: academic },
-        select: { id: true },
-      })
-      .then((courses) => courses.map((course) => course.id));
-    const mediaQuery = academicCourseIds.then((courseIds) =>
-      this.db.mediaAsset.groupBy({
-        by: ['category'],
-        where: {
-          OR: [{ ownerCourseId: null }, { ownerCourseId: { in: courseIds } }],
-        },
-        _sum: { sizeBytes: true },
-      }),
-    );
+    const mediaQuery = isGlobal
+      ? this.db.course
+          .findMany({
+            where: { organizationId: academic },
+            select: { id: true },
+          })
+          .then((courses) => courses.map((course) => course.id))
+          .then((courseIds) =>
+            this.db.mediaAsset.groupBy({
+              by: ['category'],
+              where: {
+                OR: [{ ownerCourseId: null }, { ownerCourseId: { in: courseIds } }],
+              },
+              _sum: { sizeBytes: true },
+            }),
+          )
+      : Promise.resolve([]);
     const activityQuery = (period: ActivityPeriod) => {
+      const actorScopeSql = unitIds
+        ? Prisma.sql`
+            AND EXISTS (
+              SELECT 1 FROM "User" u
+              JOIN "Membership" m ON m."userId" = u.id
+              WHERE u.id = a."actorId"
+                AND u.active = TRUE
+                AND m."organizationId" = ${academic}
+                AND m.active = TRUE
+                AND u."orgUnitId" IN (${Prisma.join(unitIds)})
+            )`
+        : Prisma.sql`
+            AND EXISTS (
+              SELECT 1 FROM "Membership" m
+              WHERE m."organizationId" = ${academic}
+                AND m."userId" = a."actorId"
+                AND m.active = TRUE
+            )`;
       if (period === 'day')
         return this.db.$queryRaw<ActivityRow[]>`
           SELECT (date_trunc('day', a."createdAt" AT TIME ZONE 'UTC') AT TIME ZONE 'UTC') AS bucket,
@@ -252,11 +411,7 @@ export class AdminOverviewService {
             AND a."actorId" IS NOT NULL
             AND a."createdAt" >= (date_trunc('day', ${end} AT TIME ZONE 'UTC') AT TIME ZONE 'UTC') - INTERVAL '6 days'
             AND a."createdAt" < (date_trunc('day', ${end} AT TIME ZONE 'UTC') AT TIME ZONE 'UTC') + INTERVAL '1 day'
-            AND EXISTS (
-              SELECT 1 FROM "Membership" m
-              WHERE m."organizationId" = ${academic}
-                AND m."userId" = a."actorId"
-            )
+            ${actorScopeSql}
           GROUP BY bucket
           ORDER BY bucket`;
       if (period === 'week')
@@ -268,11 +423,7 @@ export class AdminOverviewService {
             AND a."actorId" IS NOT NULL
             AND a."createdAt" >= (date_trunc('week', ${end} AT TIME ZONE 'UTC') AT TIME ZONE 'UTC') - INTERVAL '7 weeks'
             AND a."createdAt" < (date_trunc('week', ${end} AT TIME ZONE 'UTC') AT TIME ZONE 'UTC') + INTERVAL '1 week'
-            AND EXISTS (
-              SELECT 1 FROM "Membership" m
-              WHERE m."organizationId" = ${academic}
-                AND m."userId" = a."actorId"
-            )
+            ${actorScopeSql}
           GROUP BY bucket
           ORDER BY bucket`;
       return this.db.$queryRaw<ActivityRow[]>`
@@ -283,23 +434,20 @@ export class AdminOverviewService {
           AND a."actorId" IS NOT NULL
           AND a."createdAt" >= (date_trunc('month', ${end} AT TIME ZONE 'UTC') AT TIME ZONE 'UTC') - INTERVAL '11 months'
           AND a."createdAt" < (date_trunc('month', ${end} AT TIME ZONE 'UTC') AT TIME ZONE 'UTC') + INTERVAL '1 month'
-          AND EXISTS (
-            SELECT 1 FROM "Membership" m
-            WHERE m."organizationId" = ${academic}
-              AND m."userId" = a."actorId"
-          )
+          ${actorScopeSql}
         GROUP BY bucket
         ORDER BY bucket`;
     };
-    const auditAggregates = this.db.$queryRaw<
-      [
-        {
-          failedLogins24h: number;
-          distinctFailedIps24h: number;
-          writeEvents7d: number;
-        },
-      ]
-    >`
+    const auditAggregates = isGlobal
+      ? this.db.$queryRaw<
+          [
+            {
+              failedLogins24h: number;
+              distinctFailedIps24h: number;
+              writeEvents7d: number;
+            },
+          ]
+        >`
       SELECT
         COUNT(*) FILTER (
           WHERE a.action = 'AUTH.LOGIN_FAILED'
@@ -340,67 +488,38 @@ export class AdminOverviewService {
             )
         )::int AS "writeEvents7d"
       FROM "AuditLog" a
-      WHERE a."createdAt" >= ${weekAgo}`;
+      WHERE a."createdAt" >= ${weekAgo}`
+      : Promise.resolve([
+          { failedLogins24h: 0, distinctFailedIps24h: 0, writeEvents7d: 0 },
+        ]);
     const enrollmentWhere: Prisma.EnrollmentWhereInput = {
       status: 'ACTIVE',
       course: { organizationId: academic },
-      user: academicUser,
+      user: scopedActiveAcademicUser,
     };
-    const completedSqlPredicate = Prisma.sql`
-      e.progress >= 100
-      AND EXISTS (
-        SELECT 1 FROM "Lesson" l WHERE l."courseId" = e."courseId"
-      )
-      AND NOT EXISTS (
-        SELECT 1 FROM "HomeworkAssignment" ha
-        WHERE ha."courseId" = e."courseId"
-          AND ha.status = 'PUBLISHED'
-          AND ha."requiredForCompletion" = TRUE
-          AND NOT EXISTS (
-            SELECT 1 FROM "HomeworkSubmission" hs
-            WHERE hs."assignmentId" = ha.id
-              AND hs."userId" = e."userId"
-              AND hs."currentStatus" = 'APPROVED'
-          )
-      )
-      AND NOT EXISTS (
-        SELECT 1 FROM "CourseAssessmentLink" cal
-        JOIN "Assessment" a ON a.id = cal."assessmentId"
-        WHERE cal."courseId" = e."courseId"
-          AND cal."requiredForCompletion" = TRUE
-          AND a.status = 'PUBLISHED'
-          AND NOT EXISTS (
-            SELECT 1 FROM "AssessmentAttempt" aa
-            WHERE aa."assessmentId" = cal."assessmentId"
-              AND aa."userId" = e."userId"
-              AND aa.passed = TRUE
-          )
-      )
-    `;
+    const completedSqlPredicate = canonicalCompletedEnrollmentSql();
     const topUnitsQuery = this.db.$queryRaw<TopUnitRow[]>`
       SELECT ou.id,
         ou."nameI18n" AS "nameI18n",
         COUNT(DISTINCT u.id)::int AS "memberCount",
         ROUND(
           100.0 * COUNT(DISTINCT e.id) FILTER (
-            WHERE ${completedSqlPredicate}
+            WHERE e.id IS NOT NULL AND c.id IS NOT NULL AND ${completedSqlPredicate}
           )
-          / NULLIF(COUNT(DISTINCT e.id), 0),
+          / NULLIF(COUNT(DISTINCT e.id) FILTER (WHERE c.id IS NOT NULL), 0),
           1
         )::float8 AS "completionRate"
       FROM "OrgUnit" ou
-      JOIN "User" u ON u."orgUnitId" = ou.id
+      JOIN "User" u ON u."orgUnitId" = ou.id AND u.active = TRUE
       JOIN "Membership" m ON m."userId" = u.id
         AND m."organizationId" = ${academic}
+        AND m.active = TRUE
       LEFT JOIN "Enrollment" e ON e."userId" = u.id AND e."status" = 'ACTIVE'
-        AND EXISTS (
-          SELECT 1 FROM "Course" c
-          WHERE c.id = e."courseId"
-            AND c."organizationId" = ${academic}
-        )
+      LEFT JOIN "Course" c ON c.id = e."courseId" AND c."organizationId" = ${academic}
       WHERE ou.active = TRUE
+        ${unitIds ? Prisma.sql`AND ou.id IN (${Prisma.join(unitIds)})` : Prisma.empty}
       GROUP BY ou.id, ou."nameI18n"
-      HAVING COUNT(DISTINCT e.id) > 0
+      HAVING COUNT(DISTINCT e.id) FILTER (WHERE c.id IS NOT NULL) > 0
       ORDER BY "completionRate" DESC, "memberCount" DESC, ou.id ASC
       LIMIT 5`;
     const completedEnrollmentCountQuery = this.db.$queryRaw<
@@ -409,15 +528,18 @@ export class AdminOverviewService {
       SELECT COUNT(*)::int AS count
       FROM "Enrollment" e
       JOIN "Course" c ON c.id = e."courseId" AND c."organizationId" = ${academic}
-      JOIN "User" u ON u.id = e."userId"
+      JOIN "User" u ON u.id = e."userId" AND u.active = TRUE
       WHERE e.status = 'ACTIVE'
+        ${unitSqlFilter}
         AND EXISTS (
           SELECT 1 FROM "Membership" m
           WHERE m."userId" = u.id
             AND m."organizationId" = ${academic}
+            AND m.active = TRUE
         )
         AND ${completedSqlPredicate}`;
-    const videoSummaryQuery = this.db.$queryRaw<VideoSummary[]>`
+    const videoSummaryQuery = isGlobal
+      ? this.db.$queryRaw<VideoSummary[]>`
       SELECT
         COALESCE(
           SUM(vp."watchTime") FILTER (
@@ -441,7 +563,8 @@ export class AdminOverviewService {
       LEFT JOIN "Lesson" l ON l.id = vp."lessonId"
       LEFT JOIN "MediaAsset" ma ON ma.id = l."primaryMediaId"
       WHERE vp."updatedAt" >= ${start}
-        AND vp."updatedAt" <= ${end}`;
+        AND vp."updatedAt" <= ${end}`
+      : Promise.resolve([]);
 
     const [
       units,
@@ -452,6 +575,7 @@ export class AdminOverviewService {
       aiByFeature,
     ] = await Promise.all([
       this.db.orgUnit.findMany({
+        where: orgUnitWhere,
         select: { id: true, nameI18n: true },
       }),
       this.db.role.findMany({
@@ -459,24 +583,26 @@ export class AdminOverviewService {
       }),
       this.db.user.groupBy({
         by: ['orgUnitId'],
-        where: academicUser,
+        where: scopedAcademicUser,
         _count: { _all: true },
       }),
       this.db.user.groupBy({
         by: ['active'],
-        where: academicUser,
+        where: scopedAcademicUser,
         _count: { _all: true },
       }),
       this.db.userRole.groupBy({
         by: ['roleId'],
-        where: { user: academicUser },
+        where: { user: scopedAcademicUser },
         _count: { _all: true },
       }),
-      this.db.aiUsageLog.groupBy({
-        by: ['feature'],
-        where: aiWhere,
-        _sum: { points: true, totalTokens: true },
-      }),
+      isGlobal
+        ? this.db.aiUsageLog.groupBy({
+            by: ['feature'],
+            where: aiWhere,
+            _sum: { points: true, totalTokens: true },
+          })
+        : Promise.resolve([]),
     ]);
 
     const [
@@ -487,7 +613,8 @@ export class AdminOverviewService {
       activityDay,
       activityWeek,
     ] = await Promise.all([
-      this.db.$queryRaw<{ date: Date; points: number }[]>`
+      isGlobal
+        ? this.db.$queryRaw<{ date: Date; points: number }[]>`
         SELECT (date_trunc('day', a."createdAt" AT TIME ZONE 'UTC') AT TIME ZONE 'UTC') AS date,
           COALESCE(SUM(a.points), 0)::float8 AS points
         FROM "AiUsageLog" a
@@ -506,7 +633,8 @@ export class AdminOverviewService {
             )
           )
         GROUP BY date
-        ORDER BY date`,
+        ORDER BY date`
+        : Promise.resolve([]),
       mediaQuery,
       videoSummaryQuery,
       auditAggregates,
@@ -551,6 +679,9 @@ export class AdminOverviewService {
       (total, count) => total + count,
       0,
     );
+    const visibleRoles = isGlobal
+      ? roles
+      : roles.filter((role) => (countByRole.get(role.id) ?? 0) > 0);
     const activeUsersChart = {
       day: this.fillActivityChart(activityDay, 'day', 7, end),
       week: this.fillActivityChart(activityWeek, 'week', 8, end),
@@ -585,20 +716,20 @@ export class AdminOverviewService {
       orgHeadline: {
         totalUsers,
         totalOrgUnits: units.length,
-        totalRoles: roles.length,
+        totalRoles: visibleRoles.length,
       },
       aiTokens: {
         usedPoints: featureTotals.reduce(
           (total, item) => total + item.points,
           0,
         ),
-        quotaPoints: 10000,
+        quotaPoints: isGlobal ? 10000 : 0,
         breakdownByFeature: featureTotals,
         trend7d,
       },
       mediaStorage: {
         totalBytes,
-        limitBytes: 5 * 1024 ** 3,
+        limitBytes: isGlobal ? 5 * 1024 ** 3 : 0,
         breakdown: {
           media: bytes('MEDIA'),
           videoTranscode: bytes('VIDEO_TRANSCODE'),
@@ -621,7 +752,7 @@ export class AdminOverviewService {
         writeEvents7d: Number(audit[0]?.writeEvents7d ?? 0),
       },
       orgSnapshot: {
-        byRole: roles.map((role) => ({
+        byRole: visibleRoles.map((role) => ({
           roleId: role.id,
           roleNameI18n: role.nameI18n,
           count: countByRole.get(role.id) ?? 0,
@@ -634,7 +765,7 @@ export class AdminOverviewService {
         totals: {
           totalUsers,
           units: units.length,
-          roles: roles.length,
+          roles: visibleRoles.length,
           activeUsers: activeCounts.get(true) ?? 0,
           suspendedUsers: activeCounts.get(false) ?? 0,
         },

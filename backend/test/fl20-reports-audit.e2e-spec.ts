@@ -326,7 +326,7 @@ describe('FL-20 Administrative Reports, Audit Logs & CSV Export E2E', () => {
       },
     });
     courseHwGateId = courseHwGate.id;
-    await db.lesson.create({
+    const hwLesson = await db.lesson.create({
       data: { courseId: courseHwGate.id, title: 'Bài HW', order: 1 },
     });
     const hw = await db.homeworkAssignment.create({
@@ -377,15 +377,25 @@ describe('FL-20 Administrative Reports, Audit Logs & CSV Export E2E', () => {
       },
     });
 
-    await db.videoProgress.create({
-      data: {
-        userId: learnerA.id,
-        courseId: courseNormal.id,
-        lessonId: lesson1.id,
-        completed: true,
-        watchTime: 180,
-        viewCount: 3,
-      },
+    await db.videoProgress.createMany({
+      data: [
+        {
+          userId: learnerA.id,
+          courseId: courseNormal.id,
+          lessonId: lesson1.id,
+          completed: true,
+          watchTime: 180,
+          viewCount: 3,
+        },
+        {
+          userId: learnerB.id,
+          courseId: courseHwGate.id,
+          lessonId: hwLesson.id,
+          completed: true,
+          watchTime: 60,
+          viewCount: 1,
+        },
+      ],
     });
 
     const assessment = await db.assessment.create({
