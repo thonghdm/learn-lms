@@ -1,6 +1,7 @@
 import {
   BadRequestException,
   ConflictException,
+  ForbiddenException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
@@ -381,7 +382,9 @@ export class OfflineSessionsService {
   remove(courseId: string, id: string, actorId: string) {
     return this.db.$transaction(async (tx) => {
       await requireAcademicCourseActor(tx, actorId, 'course', 'delete');
-      await this.lockOfflineCourse(tx, courseId);
+      const course = await this.lockOfflineCourse(tx, courseId);
+      if (course.status === 'ARCHIVED')
+        throw new ConflictException('Archived courses cannot be modified');
       const session = await this.access.session(tx, id, true);
       if (
         session.courseId !== courseId ||
@@ -527,15 +530,16 @@ export class OfflineSessionsService {
     tx: Prisma.TransactionClient,
     courseId: string,
     userIds: string[],
-  ) {
+  ): Promise<Set<string>> {
     const uniqueIds = [...new Set(userIds)];
-    if (uniqueIds.length === 0) return;
-    await tx.$queryRaw`
-      SELECT "id" FROM "Enrollment"
+    if (uniqueIds.length === 0) return new Set();
+    const rows = await tx.$queryRaw<{ userId: string }[]>`
+      SELECT "userId" FROM "Enrollment"
       WHERE "courseId" = ${courseId} AND "userId" IN (${Prisma.join(uniqueIds)})
       ORDER BY "id" ASC
       FOR SHARE
     `;
+    return new Set(rows.map((r) => r.userId));
   }
   register(id: string, userId: string) {
     return this.db.$transaction(async (tx) => {
@@ -544,13 +548,19 @@ export class OfflineSessionsService {
         select: { courseId: true },
       });
       if (!meta) throw new NotFoundException('Session not found');
-      await this.lockEnrollmentsForShare(tx, meta.courseId, [userId]);
+      const lockedUserIds = await this.lockEnrollmentsForShare(
+        tx,
+        meta.courseId,
+        [userId],
+      );
       const session = await this.access.session(tx, id, true);
       if (session.course.deliveryMode !== 'OFFLINE')
         throw new NotFoundException('Session not found');
       await this.access.learner(tx, userId, session.courseId, {
         requirePublished: true,
       });
+      if (!lockedUserIds.has(userId))
+        throw new ForbiddenException('Active enrollment required');
       const result = await this.registerIn(tx, session, [userId]);
       if (result.addedCount > 0) {
         await tx.auditLog.create({
@@ -665,14 +675,19 @@ export class OfflineSessionsService {
             select: { id: true },
           })
         : [];
+      const explicitUserIds = [...new Set(dto.userIds ?? [])];
       const candidateIds = [
-        ...new Set([...(dto.userIds ?? []), ...initialUsers.map((u) => u.id)]),
+        ...new Set([...explicitUserIds, ...initialUsers.map((u) => u.id)]),
       ];
       if (candidateIds.length === 0)
         throw new BadRequestException(
           'No active course enrollees were found in the selected learners or units',
         );
-      await this.lockEnrollmentsForShare(tx, courseId, candidateIds);
+      const lockedUserIds = await this.lockEnrollmentsForShare(
+        tx,
+        courseId,
+        candidateIds,
+      );
       const session = await this.access.session(tx, id, true);
       if (
         session.courseId !== courseId ||
@@ -681,19 +696,30 @@ export class OfflineSessionsService {
         throw new NotFoundException('Session not found');
       if (session.course.status === 'ARCHIVED')
         throw new ConflictException('Archived courses cannot be modified');
-      const users = scope.size
-        ? await tx.user.findMany({
-            where: {
-              orgUnitId: { in: [...scope] },
-              active: true,
-              enrollments: { some: { courseId, status: 'ACTIVE' } },
-              memberships: { some: { organizationId: academic, active: true } },
-            },
-            select: { id: true },
-          })
-        : [];
+      if (explicitUserIds.some((uid) => !lockedUserIds.has(uid)))
+        throw new BadRequestException(
+          'All learners must be active and enrolled',
+        );
+      const lockedInitialUnitIds = initialUsers
+        .map((u) => u.id)
+        .filter((uid) => lockedUserIds.has(uid));
+      const users =
+        scope.size && lockedInitialUnitIds.length
+          ? await tx.user.findMany({
+              where: {
+                id: { in: lockedInitialUnitIds },
+                orgUnitId: { in: [...scope] },
+                active: true,
+                enrollments: { some: { courseId, status: 'ACTIVE' } },
+                memberships: {
+                  some: { organizationId: academic, active: true },
+                },
+              },
+              select: { id: true },
+            })
+          : [];
       const ids = [
-        ...new Set([...(dto.userIds ?? []), ...users.map((u) => u.id)]),
+        ...new Set([...explicitUserIds, ...users.map((u) => u.id)]),
       ];
       if (ids.length === 0)
         throw new BadRequestException(

@@ -1116,5 +1116,377 @@ describe('FL-24 offline sessions (e2e)', () => {
       });
       expect(finalActiveCount).toBeLessThanOrEqual(finalSession.capacity ?? 0);
     });
+
+    const waitForBlockedOnTx = async (
+      txHold: Parameters<Parameters<typeof db.$transaction>[0]>[0],
+      sessionId: string,
+    ) => {
+      const deadline = Date.now() + 5000;
+      while (Date.now() < deadline) {
+        const waiting = await txHold.$queryRaw<{ pid: number }[]>`
+          SELECT pid FROM pg_stat_activity
+          WHERE pid <> pg_backend_pid()
+            AND pg_backend_pid() = ANY(pg_blocking_pids(pid))
+        `;
+        if (waiting.length > 0) return;
+        await new Promise((r) => setTimeout(r, 25));
+      }
+      throw new Error(`Timed out waiting for lock waiter on session ${sessionId}`);
+    };
+
+    it('restricts OrgUnit re-query to locked candidates and excludes newly appearing candidates racing with unenrollment', async () => {
+      const unitMove = await db.orgUnit.create({
+        data: {
+          code: `FL24-MOVE-${Date.now()}`,
+          nameI18n: { vi: 'Đơn vị Move', en: 'Unit Move' },
+        },
+      });
+      const learnerStay = await createEnrolledRaceLearner(`stay-${Date.now()}`);
+      const learnerLeave = await createEnrolledRaceLearner(`leave-${Date.now()}`);
+      const learnerJoin = await createEnrolledRaceLearner(`join-${Date.now()}`);
+
+      await db.user.update({
+        where: { id: learnerStay.id },
+        data: { orgUnitId: unitMove.id },
+      });
+      await db.user.update({
+        where: { id: learnerLeave.id },
+        data: { orgUnitId: unitMove.id },
+      });
+      await db.user.update({
+        where: { id: learnerJoin.id },
+        data: { orgUnitId: unitBId },
+      });
+
+      const targetSession = await request(app.getHttpServer())
+        .post(`/admin/courses/${offlineCourseId}/sessions`)
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send({
+          title: 'R06 OrgUnit Race Session',
+          proctorUserId: proctorId,
+          capacity: 5,
+          ...futureRange(200, 2),
+        })
+        .expect(201);
+      const sessionId = targetSession.body.id;
+
+      let rosterReq!: Promise<supertest.Response>;
+      let unenrollReq!: Promise<supertest.Response>;
+
+      await db.$transaction(
+        async (txHold) => {
+          await txHold.$queryRaw`
+            SELECT "id" FROM "OfflineSession" WHERE "id" = ${sessionId} FOR UPDATE
+          `;
+          rosterReq = request(app.getHttpServer())
+            .post(`/admin/courses/${offlineCourseId}/sessions/${sessionId}/roster`)
+            .set('Authorization', `Bearer ${adminToken}`)
+            .send({ orgUnitIds: [unitMove.id] })
+            .then((r) => r);
+
+          await waitForBlockedOnTx(txHold, sessionId);
+
+          await db.user.update({
+            where: { id: learnerLeave.id },
+            data: { orgUnitId: unitBId },
+          });
+          await db.user.update({
+            where: { id: learnerJoin.id },
+            data: { orgUnitId: unitMove.id },
+          });
+          unenrollReq = request(app.getHttpServer())
+            .delete(`/enrollments/${offlineCourseId}`)
+            .set('Authorization', `Bearer ${learnerJoin.token}`)
+            .then((r) => r);
+        },
+        { timeout: 15000 },
+      );
+
+      const [rosterRes, unenrollRes] = await Promise.all([
+        rosterReq,
+        unenrollReq,
+      ]);
+
+      expect(rosterRes.status).toBe(201);
+      expect(unenrollRes.status).toBe(200);
+
+      const stayAtt = await db.offlineAttendance.findUnique({
+        where: { sessionId_userId: { sessionId, userId: learnerStay.id } },
+      });
+      expect(stayAtt?.status).toBe('REGISTERED');
+
+      const leaveAtt = await db.offlineAttendance.findUnique({
+        where: { sessionId_userId: { sessionId, userId: learnerLeave.id } },
+      });
+      expect(leaveAtt).toBeNull();
+
+      const joinEnrollment = await db.enrollment.findUniqueOrThrow({
+        where: {
+          userId_courseId: { userId: learnerJoin.id, courseId: offlineCourseId },
+        },
+      });
+      expect(joinEnrollment.status).toBe('CANCELLED');
+
+      const joinActiveAtt = await db.offlineAttendance.findFirst({
+        where: {
+          sessionId,
+          userId: learnerJoin.id,
+          status: { not: 'CANCELLED' },
+        },
+      });
+      expect(joinActiveAtt).toBeNull();
+    });
+
+    it('rejects newly created Enrollment rows appearing after an empty lockEnrollmentsForShare result', async () => {
+      const learnerRole = await db.role.findFirstOrThrow({
+        where: { code: 'fl24_learner' },
+      });
+      const lateUser = await db.user.create({
+        data: {
+          username: `fl24-late-${Date.now()}`,
+          email: `fl24-late-${Date.now()}@example.test`,
+          password: passwordHash,
+          role: 'student',
+          orgUnitId: unitAId,
+          memberships: {
+            create: { organizationId: 'default-academic', role: 'member' },
+          },
+          userRoles: { create: { roleId: learnerRole.id } },
+        },
+      });
+
+      const targetSession = await request(app.getHttpServer())
+        .post(`/admin/courses/${offlineCourseId}/sessions`)
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send({
+          title: 'R06 Late Enrollment Session',
+          proctorUserId: proctorId,
+          capacity: 5,
+          ...futureRange(220, 2),
+        })
+        .expect(201);
+      const sessionId = targetSession.body.id;
+
+      let rosterReq!: Promise<supertest.Response>;
+
+      await db.$transaction(
+        async (txHold) => {
+          await txHold.$queryRaw`
+            SELECT "id" FROM "OfflineSession" WHERE "id" = ${sessionId} FOR UPDATE
+          `;
+          rosterReq = request(app.getHttpServer())
+            .post(`/admin/courses/${offlineCourseId}/sessions/${sessionId}/roster`)
+            .set('Authorization', `Bearer ${adminToken}`)
+            .send({ userIds: [lateUser.id] })
+            .then((r) => r);
+
+          await waitForBlockedOnTx(txHold, sessionId);
+
+          await db.enrollment.create({
+            data: {
+              userId: lateUser.id,
+              courseId: offlineCourseId,
+              status: 'ACTIVE',
+            },
+          });
+        },
+        { timeout: 15000 },
+      );
+
+      const rosterRes = await rosterReq;
+      expect(rosterRes.status).toBe(400);
+
+      const att = await db.offlineAttendance.findUnique({
+        where: { sessionId_userId: { sessionId, userId: lateUser.id } },
+      });
+      expect(att).toBeNull();
+    });
+
+    it('preserves explicit-user roster assignment, capacity limits, and attendance history', async () => {
+      const now = Date.now();
+      const created = await request(app.getHttpServer())
+        .post(`/admin/courses/${offlineCourseId}/sessions`)
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send({
+          title: 'R06 Explicit Capacity & History',
+          proctorUserId: proctorId,
+          capacity: 2,
+          requireLearnerSignature: false,
+          requireCheckOut: false,
+          startsAt: new Date(now - 30 * 60_000).toISOString(),
+          endsAt: new Date(now + 90 * 60_000).toISOString(),
+        })
+        .expect(201);
+      const sessionId = created.body.id;
+
+      const l0 = await createEnrolledRaceLearner(`cap-0-${Date.now()}`);
+      const l1 = await createEnrolledRaceLearner(`cap-1-${Date.now()}`);
+      const l2 = await createEnrolledRaceLearner(`cap-2-${Date.now()}`);
+
+      await request(app.getHttpServer())
+        .post(`/learner/offline-sessions/${sessionId}/register`)
+        .set('Authorization', `Bearer ${l0.token}`)
+        .expect(201);
+
+      await request(app.getHttpServer())
+        .post(`/team-center/attendance/sessions/${sessionId}/start-checkin`)
+        .set('Authorization', `Bearer ${proctorToken}`)
+        .expect(201);
+
+      const qrRes = await request(app.getHttpServer())
+        .get(`/team-center/attendance/sessions/${sessionId}/qr`)
+        .set('Authorization', `Bearer ${proctorToken}`)
+        .expect(200);
+
+      await request(app.getHttpServer())
+        .post('/learner/attendance/submit')
+        .set('Authorization', `Bearer ${l0.token}`)
+        .send({ token: qrRes.body.token })
+        .expect(201);
+
+      const assignRes = await request(app.getHttpServer())
+        .post(`/admin/courses/${offlineCourseId}/sessions/${sessionId}/roster`)
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send({ userIds: [l1.id] })
+        .expect(201);
+      expect(assignRes.body.registeredCount).toBe(2);
+
+      await request(app.getHttpServer())
+        .post(`/admin/courses/${offlineCourseId}/sessions/${sessionId}/roster`)
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send({ userIds: [l2.id] })
+        .expect(409);
+
+      const att0 = await db.offlineAttendance.findUniqueOrThrow({
+        where: { sessionId_userId: { sessionId, userId: l0.id } },
+      });
+      expect(att0.status).toBe('CHECKED_IN');
+      expect(att0.checkedInAt).not.toBeNull();
+    });
+  });
+
+  it('rejects deleting or cancelling sessions on ARCHIVED courses (409) without mutating rows or writing audit logs', async () => {
+    const tempArchivedCourse = await db.course.create({
+      data: {
+        title: 'FL24 R07 Temp Archived Offline Course',
+        code: `FL24-R07-ARCH-${Date.now()}`,
+        price: 0,
+        organizationId: 'default-academic',
+        deliveryMode: 'OFFLINE',
+        status: 'PUBLISHED',
+        isPublic: true,
+        enrollmentMode: 'PUBLIC',
+        authorId: adminId,
+      },
+    });
+    const learner = await db.user.findFirstOrThrow({
+      where: { id: learnerIds[0] },
+    });
+    await db.enrollment.create({
+      data: {
+        userId: learner.id,
+        courseId: tempArchivedCourse.id,
+        status: 'ACTIVE',
+      },
+    });
+
+    const unusedSession = await request(app.getHttpServer())
+      .post(`/admin/courses/${tempArchivedCourse.id}/sessions`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({
+        title: 'R07 Unused Archived Session',
+        proctorUserId: proctorId,
+        capacity: 5,
+        ...futureRange(240, 2),
+      })
+      .expect(201);
+
+    const now = Date.now();
+    const historySession = await request(app.getHttpServer())
+      .post(`/admin/courses/${tempArchivedCourse.id}/sessions`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({
+        title: 'R07 History Archived Session',
+        proctorUserId: proctorId,
+        capacity: 5,
+        requireLearnerSignature: false,
+        requireCheckOut: false,
+        startsAt: new Date(now - 30 * 60_000).toISOString(),
+        endsAt: new Date(now + 90 * 60_000).toISOString(),
+      })
+      .expect(201);
+
+    await request(app.getHttpServer())
+      .post(`/learner/offline-sessions/${historySession.body.id}/register`)
+      .set('Authorization', `Bearer ${learnerTokens[0]}`)
+      .expect(201);
+
+    await request(app.getHttpServer())
+      .post(`/team-center/attendance/sessions/${historySession.body.id}/start-checkin`)
+      .set('Authorization', `Bearer ${proctorToken}`)
+      .expect(201);
+
+    const qrRes = await request(app.getHttpServer())
+      .get(`/team-center/attendance/sessions/${historySession.body.id}/qr`)
+      .set('Authorization', `Bearer ${proctorToken}`)
+      .expect(200);
+
+    await request(app.getHttpServer())
+      .post('/learner/attendance/submit')
+      .set('Authorization', `Bearer ${learnerTokens[0]}`)
+      .send({ token: qrRes.body.token })
+      .expect(201);
+
+    await db.course.update({
+      where: { id: tempArchivedCourse.id },
+      data: { status: 'ARCHIVED', isPublic: false },
+    });
+
+    await request(app.getHttpServer())
+      .delete(`/admin/courses/${tempArchivedCourse.id}/sessions/${unusedSession.body.id}`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .expect(409);
+
+    const unusedAfter = await db.offlineSession.findUnique({
+      where: { id: unusedSession.body.id },
+    });
+    expect(unusedAfter).not.toBeNull();
+    expect(unusedAfter?.status).toBe('SCHEDULED');
+
+    const unusedAuditCount = await db.auditLog.count({
+      where: {
+        resourceId: unusedSession.body.id,
+        action: { in: ['OFFLINE_SESSION_DELETE', 'OFFLINE_SESSION_CANCEL'] },
+      },
+    });
+    expect(unusedAuditCount).toBe(0);
+
+    await request(app.getHttpServer())
+      .delete(`/admin/courses/${tempArchivedCourse.id}/sessions/${historySession.body.id}`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .expect(409);
+
+    const historyAfter = await db.offlineSession.findUniqueOrThrow({
+      where: { id: historySession.body.id },
+    });
+    expect(historyAfter.status).toBe('CHECK_IN_OPEN');
+
+    const attAfter = await db.offlineAttendance.findUniqueOrThrow({
+      where: {
+        sessionId_userId: {
+          sessionId: historySession.body.id,
+          userId: learner.id,
+        },
+      },
+    });
+    expect(attAfter.status).toBe('CHECKED_IN');
+
+    const historyAuditCount = await db.auditLog.count({
+      where: {
+        resourceId: historySession.body.id,
+        action: { in: ['OFFLINE_SESSION_DELETE', 'OFFLINE_SESSION_CANCEL'] },
+      },
+    });
+    expect(historyAuditCount).toBe(0);
   });
 });
