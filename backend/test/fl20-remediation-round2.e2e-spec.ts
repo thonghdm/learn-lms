@@ -494,7 +494,7 @@ describe('FL-20 Round 2 Remediation E2E', () => {
     expect(overlapSum.data.trainingKpis.totalEnrollments).toBe(0);
   });
 
-  it('RPT-R03 & RPT-R09: sanitizes historical audit logs on read and enforces strict UTC calendar boundaries', async () => {
+  it('RPT-R03 & RPT-R09: sanitizes historical audit logs on read and enforces strict Asia/Ho_Chi_Minh calendar boundaries', async () => {
     await db.auditLog.createMany({
       data: [
         {
@@ -504,7 +504,7 @@ describe('FL-20 Round 2 Remediation E2E', () => {
           status: AuditStatus.FAILED,
           errorMessage: 'Failed with Bearer rawSecretToken999 password=plainSecret',
           metadataJson: { password: 'oldRawPassword', token: 'oldRawToken', safe: 'visible' },
-          createdAt: new Date('2026-12-15T23:59:59.000Z'),
+          createdAt: new Date('2026-12-15T16:59:59.999Z'),
         },
         {
           action: 'MIDNIGHT.BOUNDARY',
@@ -512,7 +512,7 @@ describe('FL-20 Round 2 Remediation E2E', () => {
           resourceName: 'Midnight Course',
           source: AuditSource.HTTP,
           status: AuditStatus.SUCCESS,
-          createdAt: new Date('2026-12-16T00:00:01.000Z'),
+          createdAt: new Date('2026-12-15T17:00:00.000Z'),
         },
       ],
     });
@@ -541,7 +541,7 @@ describe('FL-20 Round 2 Remediation E2E', () => {
     );
     expect(dec16.status).toBe(200);
     expect(dec16.data.items.length).toBe(1);
-    expect(dec16.data.items[0].createdAt).toBe('2026-12-16T00:00:01.000Z');
+    expect(dec16.data.items[0].createdAt).toBe('2026-12-15T17:00:00.000Z');
 
     const dec16Hist = await api(
       'GET',

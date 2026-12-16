@@ -1,6 +1,6 @@
 import { ExecutionContext, Injectable, Optional, UnauthorizedException } from '@nestjs/common';
 import { AuthGuard } from '@nestjs/passport';
-import { AuditSource, AuditStatus } from '@prisma/client';
+import { AuditScope, AuditSource, AuditStatus } from '@prisma/client';
 import { AuditService, extractClientIp } from '../audit/audit.service';
 
 @Injectable()
@@ -31,6 +31,8 @@ export class LocalAuthGuard extends AuthGuard('local') {
         path: '/auth/login',
         ipAddress,
         status: AuditStatus.FAILED,
+        auditScope: AuditScope.PLATFORM,
+        organizationId: null,
         errorMessage: err instanceof Error ? err.message : 'Invalid username or password',
       });
       throw err || new UnauthorizedException();
@@ -49,6 +51,8 @@ export class LocalAuthGuard extends AuthGuard('local') {
       path: '/auth/login',
       ipAddress,
       status: AuditStatus.SUCCESS,
+      auditScope: AuditScope.PLATFORM,
+      organizationId: null,
     });
 
     return user;

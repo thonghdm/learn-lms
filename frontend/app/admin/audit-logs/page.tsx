@@ -29,6 +29,7 @@ import {
 import { InlineLoading, PageLoading } from "@/components/ui/loading";
 import { useAsyncResource } from "@/hooks/useAsyncResource";
 import { downloadBlob, extractFilename } from "@/lib/blob-utils";
+import { formatBusinessTimestamp } from "@/lib/business-timezone";
 import api from "@/lib/api";
 import { useLocale } from "@/lib/i18n/use-locale";
 
@@ -70,9 +71,7 @@ const emptyFilters = {
 };
 
 function formatTimestamp(iso: string): string {
-  const d = new Date(iso);
-  const pad = (n: number) => String(n).padStart(2, "0");
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+  return formatBusinessTimestamp(iso);
 }
 
 export default function AdminAuditLogsPage() {

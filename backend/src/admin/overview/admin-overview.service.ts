@@ -10,11 +10,17 @@ import {
 } from '../../team-center/team-scope.service';
 import { canonicalCompletedEnrollmentSql } from './course-progress-batch.service';
 import { academic, academicUser } from './report-data.service';
+import {
+  BUSINESS_TIMEZONE,
+  businessDateNextDayStartUtc,
+  businessDateStartUtc,
+  businessPeriodKeys,
+  parseBusinessDateString,
+} from '../../common/business-timezone';
 
 const DAY = 86400000;
 const CACHE_TTL = 30000;
 const MAX_CACHE_ENTRIES = 200;
-const dateKey = (date: Date) => date.toISOString().slice(0, 10);
 
 type SummaryScope =
   | { kind: 'GLOBAL' }
@@ -22,7 +28,7 @@ type SummaryScope =
   | { kind: 'EMPTY' };
 
 type ActivityPeriod = 'day' | 'week' | 'month';
-type ActivityRow = { bucket: Date; count: number };
+type ActivityRow = { bucket: string; count: number };
 type ActivityChart = { label: string; count: number }[];
 type VideoSummary = {
   audioSeconds: number;
@@ -98,6 +104,10 @@ export interface OverviewSummary {
     pendingCertificates: number;
     pendingEnrollments: number;
     failedLogins24h: number;
+  };
+  reportingTimezone: string;
+  capabilities: {
+    viewOperationalTelemetry: boolean;
   };
 }
 
@@ -264,10 +274,10 @@ export class AdminOverviewService {
       week: this.fillActivityChart([], 'week', 8, end),
       month: this.fillActivityChart([], 'month', 12, end),
     };
-    const trend7d = Array.from({ length: 7 }, (_, index) => {
-      const date = new Date(end.getTime() - (6 - index) * DAY);
-      return { date: dateKey(date), points: 0 };
-    });
+    const trend7d = businessPeriodKeys('day', 7, end).map((date) => ({
+      date,
+      points: 0,
+    }));
     return {
       orgHeadline: { totalUsers: 0, totalOrgUnits: 0, totalRoles: 0 },
       aiTokens: {
@@ -327,6 +337,10 @@ export class AdminOverviewService {
         pendingEnrollments: 0,
         failedLogins24h: 0,
       },
+      reportingTimezone: BUSINESS_TIMEZONE,
+      capabilities: {
+        viewOperationalTelemetry: false,
+      },
     };
   }
 
@@ -356,7 +370,6 @@ export class AdminOverviewService {
     const start = new Date(end.getTime() - days * DAY);
     const dayAgo = new Date(end.getTime() - DAY);
     const weekAgo = new Date(end.getTime() - 7 * DAY);
-    const trendStart = new Date(end.getTime() - 6 * DAY);
     const aiWhere: Prisma.AiUsageLogWhereInput = {
       OR: [
         { course: { organizationId: academic } },
@@ -384,59 +397,97 @@ export class AdminOverviewService {
           )
       : Promise.resolve([]);
     const activityQuery = (period: ActivityPeriod) => {
-      const actorScopeSql = unitIds
+      const keys = businessPeriodKeys(
+        period,
+        period === 'day' ? 7 : period === 'week' ? 8 : 12,
+        end,
+      );
+      const firstCal = parseBusinessDateString(keys[0], 'startDate')!;
+      const lastCal = parseBusinessDateString(keys[keys.length - 1], 'endDate')!;
+      const rangeStart = businessDateStartUtc(
+        firstCal.year,
+        firstCal.month,
+        firstCal.day,
+      );
+      let rangeEnd: Date;
+      if (period === 'day') {
+        rangeEnd = businessDateNextDayStartUtc(
+          lastCal.year,
+          lastCal.month,
+          lastCal.day,
+        );
+      } else if (period === 'week') {
+        const nextWeek = new Date(
+          Date.UTC(lastCal.year, lastCal.month - 1, lastCal.day + 7),
+        );
+        rangeEnd = businessDateStartUtc(
+          nextWeek.getUTCFullYear(),
+          nextWeek.getUTCMonth() + 1,
+          nextWeek.getUTCDate(),
+        );
+      } else {
+        const nextMonth = new Date(
+          Date.UTC(lastCal.year, lastCal.month, 1),
+        );
+        rangeEnd = businessDateStartUtc(
+          nextMonth.getUTCFullYear(),
+          nextMonth.getUTCMonth() + 1,
+          1,
+        );
+      }
+      const learnerScopeSql = unitIds
         ? Prisma.sql`
-            AND EXISTS (
-              SELECT 1 FROM "User" u
-              JOIN "Membership" m ON m."userId" = u.id
-              WHERE u.id = a."actorId"
-                AND u.active = TRUE
-                AND m."organizationId" = ${academic}
-                AND m.active = TRUE
-                AND u."orgUnitId" IN (${Prisma.join(unitIds)})
-            )`
+            JOIN "User" u ON u.id = act."userId"
+            JOIN "Membership" m ON m."userId" = u.id
+            WHERE u.active = TRUE
+              AND m."organizationId" = ${academic}
+              AND m.active = TRUE
+              AND u."orgUnitId" IN (${Prisma.join(unitIds)})`
         : Prisma.sql`
-            AND EXISTS (
-              SELECT 1 FROM "Membership" m
-              WHERE m."organizationId" = ${academic}
-                AND m."userId" = a."actorId"
-                AND m.active = TRUE
-            )`;
-      if (period === 'day')
-        return this.db.$queryRaw<ActivityRow[]>`
-          SELECT (date_trunc('day', a."createdAt" AT TIME ZONE 'UTC') AT TIME ZONE 'UTC') AS bucket,
-            COUNT(DISTINCT a."actorId")::int AS count
-          FROM "AuditLog" a
-          WHERE a.status = 'SUCCESS'
-            AND a."actorId" IS NOT NULL
-            AND a."createdAt" >= (date_trunc('day', ${end} AT TIME ZONE 'UTC') AT TIME ZONE 'UTC') - INTERVAL '6 days'
-            AND a."createdAt" < (date_trunc('day', ${end} AT TIME ZONE 'UTC') AT TIME ZONE 'UTC') + INTERVAL '1 day'
-            ${actorScopeSql}
-          GROUP BY bucket
-          ORDER BY bucket`;
-      if (period === 'week')
-        return this.db.$queryRaw<ActivityRow[]>`
-          SELECT (date_trunc('week', a."createdAt" AT TIME ZONE 'UTC') AT TIME ZONE 'UTC') AS bucket,
-            COUNT(DISTINCT a."actorId")::int AS count
-          FROM "AuditLog" a
-          WHERE a.status = 'SUCCESS'
-            AND a."actorId" IS NOT NULL
-            AND a."createdAt" >= (date_trunc('week', ${end} AT TIME ZONE 'UTC') AT TIME ZONE 'UTC') - INTERVAL '7 weeks'
-            AND a."createdAt" < (date_trunc('week', ${end} AT TIME ZONE 'UTC') AT TIME ZONE 'UTC') + INTERVAL '1 week'
-            ${actorScopeSql}
-          GROUP BY bucket
-          ORDER BY bucket`;
+            JOIN "User" u ON u.id = act."userId"
+            JOIN "Membership" m ON m."userId" = u.id
+            WHERE u.active = TRUE
+              AND m."organizationId" = ${academic}
+              AND m.active = TRUE`;
+      const bucketExpr =
+        period === 'day'
+          ? Prisma.sql`to_char(date_trunc('day', act."activityAt" AT TIME ZONE 'UTC' AT TIME ZONE 'Asia/Ho_Chi_Minh'), 'YYYY-MM-DD')`
+          : period === 'week'
+            ? Prisma.sql`to_char(date_trunc('week', act."activityAt" AT TIME ZONE 'UTC' AT TIME ZONE 'Asia/Ho_Chi_Minh'), 'YYYY-MM-DD')`
+            : Prisma.sql`to_char(date_trunc('month', act."activityAt" AT TIME ZONE 'UTC' AT TIME ZONE 'Asia/Ho_Chi_Minh'), 'YYYY-MM-DD')`;
       return this.db.$queryRaw<ActivityRow[]>`
-        SELECT (date_trunc('month', a."createdAt" AT TIME ZONE 'UTC') AT TIME ZONE 'UTC') AS bucket,
-          COUNT(DISTINCT a."actorId")::int AS count
-        FROM "AuditLog" a
-        WHERE a.status = 'SUCCESS'
-          AND a."actorId" IS NOT NULL
-          AND a."createdAt" >= (date_trunc('month', ${end} AT TIME ZONE 'UTC') AT TIME ZONE 'UTC') - INTERVAL '11 months'
-          AND a."createdAt" < (date_trunc('month', ${end} AT TIME ZONE 'UTC') AT TIME ZONE 'UTC') + INTERVAL '1 month'
-          ${actorScopeSql}
-        GROUP BY bucket
-        ORDER BY bucket`;
+        WITH activity_events AS (
+          SELECT vp."userId" AS "userId", vp."updatedAt" AS "activityAt"
+          FROM "VideoProgress" vp
+          JOIN "Course" c ON c.id = vp."courseId" AND c."organizationId" = ${academic}
+          WHERE vp."updatedAt" >= ${rangeStart}
+            AND vp."updatedAt" < ${rangeEnd}
+          UNION ALL
+          SELECT aa."userId" AS "userId", aa."submittedAt" AS "activityAt"
+          FROM "AssessmentAttempt" aa
+          WHERE aa."submittedAt" >= ${rangeStart}
+            AND aa."submittedAt" < ${rangeEnd}
+            AND NOT EXISTS (
+              SELECT 1 FROM "CourseAssessmentLink" cal
+              JOIN "Course" c ON c.id = cal."courseId"
+              WHERE cal."assessmentId" = aa."assessmentId"
+                AND c."organizationId" <> ${academic}
+            )
+          UNION ALL
+          SELECT hs."userId" AS "userId", hsa."submittedAt" AS "activityAt"
+          FROM "HomeworkSubmissionAttempt" hsa
+          JOIN "HomeworkSubmission" hs ON hs.id = hsa."submissionId"
+          JOIN "HomeworkAssignment" ha ON ha.id = hs."assignmentId"
+          JOIN "Course" c ON c.id = ha."courseId" AND c."organizationId" = ${academic}
+          WHERE hsa."submittedAt" >= ${rangeStart}
+            AND hsa."submittedAt" < ${rangeEnd}
+        )
+        SELECT ${bucketExpr} AS bucket,
+          COUNT(DISTINCT act."userId")::int AS count
+        FROM activity_events act
+        ${learnerScopeSql}
+        GROUP BY 1
+        ORDER BY 1`;
     };
     const auditAggregates = isGlobal
       ? this.db.$queryRaw<
@@ -614,13 +665,30 @@ export class AdminOverviewService {
       activityWeek,
     ] = await Promise.all([
       isGlobal
-        ? this.db.$queryRaw<{ date: Date; points: number }[]>`
-        SELECT (date_trunc('day', a."createdAt" AT TIME ZONE 'UTC') AT TIME ZONE 'UTC') AS date,
+        ? (() => {
+            const trendKeys = businessPeriodKeys('day', 7, end);
+            const tStartCal = parseBusinessDateString(trendKeys[0], 'startDate')!;
+            const tEndCal = parseBusinessDateString(
+              trendKeys[trendKeys.length - 1],
+              'endDate',
+            )!;
+            const trendStartUtc = businessDateStartUtc(
+              tStartCal.year,
+              tStartCal.month,
+              tStartCal.day,
+            );
+            const trendEndUtc = businessDateNextDayStartUtc(
+              tEndCal.year,
+              tEndCal.month,
+              tEndCal.day,
+            );
+            return this.db.$queryRaw<{ date: string; points: number }[]>`
+        SELECT to_char(date_trunc('day', a."createdAt" AT TIME ZONE 'UTC' AT TIME ZONE 'Asia/Ho_Chi_Minh'), 'YYYY-MM-DD') AS date,
           COALESCE(SUM(a.points), 0)::float8 AS points
         FROM "AiUsageLog" a
         LEFT JOIN "Course" c ON c.id = a."courseId"
-        WHERE a."createdAt" >= ${trendStart}
-          AND a."createdAt" <= ${end}
+        WHERE a."createdAt" >= ${trendStartUtc}
+          AND a."createdAt" < ${trendEndUtc}
           AND (
             c."organizationId" = ${academic}
             OR (
@@ -632,8 +700,9 @@ export class AdminOverviewService {
               )
             )
           )
-        GROUP BY date
-        ORDER BY date`
+        GROUP BY 1
+        ORDER BY 1`;
+          })()
         : Promise.resolve([]),
       mediaQuery,
       videoSummaryQuery,
@@ -697,13 +766,12 @@ export class AdminOverviewService {
       tokens: feature._sum.totalTokens ?? 0,
     }));
     const trendByDate = new Map(
-      aiTrend.map((row) => [dateKey(row.date), row.points]),
+      aiTrend.map((row) => [row.date, row.points]),
     );
-    const trend7d = Array.from({ length: 7 }, (_, index) => {
-      const date = new Date(end.getTime() - (6 - index) * DAY);
-      const key = dateKey(date);
-      return { date: key, points: trendByDate.get(key) ?? 0 };
-    });
+    const trend7d = businessPeriodKeys('day', 7, end).map((key) => ({
+      date: key,
+      points: trendByDate.get(key) ?? 0,
+    }));
     const bytes = (category: string) =>
       Number(
         media.find((row) => row.category === category)?._sum.sizeBytes ?? 0n,
@@ -788,6 +856,10 @@ export class AdminOverviewService {
         pendingEnrollments: 0,
         failedLogins24h,
       },
+      reportingTimezone: BUSINESS_TIMEZONE,
+      capabilities: {
+        viewOperationalTelemetry: isGlobal,
+      },
     };
   }
 
@@ -801,24 +873,10 @@ export class AdminOverviewService {
     count: number,
     end: Date,
   ): ActivityChart {
-    const current = new Date(
-      Date.UTC(end.getUTCFullYear(), end.getUTCMonth(), end.getUTCDate()),
-    );
-    if (period === 'week')
-      current.setUTCDate(
-        current.getUTCDate() - ((current.getUTCDay() + 6) % 7),
-      );
-    if (period === 'month') current.setUTCDate(1);
-    const byDate = new Map(rows.map((row) => [dateKey(row.bucket), row.count]));
-    return Array.from({ length: count }, (_, index) => {
-      const bucket = new Date(current);
-      if (period === 'day')
-        bucket.setUTCDate(bucket.getUTCDate() - count + 1 + index);
-      else if (period === 'week')
-        bucket.setUTCDate(bucket.getUTCDate() - (count - 1 - index) * 7);
-      else bucket.setUTCMonth(bucket.getUTCMonth() - count + 1 + index);
-      const label = dateKey(bucket);
-      return { label, count: byDate.get(label) ?? 0 };
-    });
+    const byDate = new Map(rows.map((row) => [row.bucket, row.count]));
+    return businessPeriodKeys(period, count, end).map((label) => ({
+      label,
+      count: byDate.get(label) ?? 0,
+    }));
   }
 }

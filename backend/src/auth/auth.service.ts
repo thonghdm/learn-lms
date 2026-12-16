@@ -4,7 +4,7 @@ import {
   Injectable,
   Optional,
 } from '@nestjs/common';
-import { AuditSource, AuditStatus, Prisma } from '@prisma/client';
+import { AuditScope, AuditSource, AuditStatus, Prisma } from '@prisma/client';
 import { JwtService } from '@nestjs/jwt';
 import { PrismaService } from '../prisma/prisma.service';
 import { AuditService } from '../audit/audit.service';
@@ -59,6 +59,8 @@ export class AuthService {
       path: '/auth/login',
       ipAddress: ipAddress ?? null,
       status: AuditStatus.FAILED,
+      auditScope: AuditScope.PLATFORM,
+      organizationId: null,
       errorMessage:
         user && !user.active ? 'Account unavailable' : 'Invalid credentials',
     });
@@ -96,6 +98,8 @@ export class AuthService {
       path: '/auth/login',
       ipAddress: ipAddress ?? null,
       status: AuditStatus.SUCCESS,
+      auditScope: AuditScope.PLATFORM,
+      organizationId: null,
     });
     return {
       access_token: accessToken,
@@ -142,6 +146,8 @@ export class AuthService {
       path: '/auth/logout',
       ipAddress: ipAddress ?? null,
       status: AuditStatus.SUCCESS,
+      auditScope: AuditScope.PLATFORM,
+      organizationId: null,
     });
     return { success: true };
   }
@@ -193,6 +199,8 @@ export class AuthService {
         path: '/auth/register',
         ipAddress: ipAddress ?? null,
         status: AuditStatus.FAILED,
+        auditScope: AuditScope.PLATFORM,
+        organizationId: null,
         errorMessage: 'Username or email already exists',
       });
       throw new ConflictException('Username or email already exists');
@@ -241,6 +249,8 @@ export class AuthService {
         path: '/auth/register',
         ipAddress: ipAddress ?? null,
         status: AuditStatus.SUCCESS,
+        auditScope: AuditScope.PLATFORM,
+        organizationId: null,
       });
 
       const { password, ...result } = newUser;
@@ -260,6 +270,8 @@ export class AuthService {
           path: '/auth/register',
           ipAddress: ipAddress ?? null,
           status: AuditStatus.FAILED,
+          auditScope: AuditScope.PLATFORM,
+          organizationId: null,
           errorMessage: 'Username or email already exists',
         });
         throw new ConflictException('Username or email already exists');

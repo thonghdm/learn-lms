@@ -15,6 +15,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { useLocale } from "@/lib/i18n/use-locale";
+import { formatBusinessTimestamp } from "@/lib/business-timezone";
 import { resolveMultiLang } from "@/components/admin/shared/MultiLangInput";
 import { downloadCsv, enterpriseError } from "@/lib/admin-enterprise";
 import { extractFilename } from "@/lib/blob-utils";
@@ -181,7 +182,7 @@ export function DataTable({
     if (typeof v === "number")
       return v.toLocaleString(intlTag, { maximumFractionDigits: 2 });
     if (["submittedAt", "createdAt"].includes(key))
-      return new Date(String(v)).toLocaleString(intlTag);
+      return formatBusinessTimestamp(String(v));
     if (
       ["status", "enrollmentType", "emailStatus", "deliveryStatus"].includes(
         key,

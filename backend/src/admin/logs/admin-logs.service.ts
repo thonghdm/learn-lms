@@ -5,7 +5,8 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { AuditSource, AuditStatus, Prisma } from '@prisma/client';
+import { AuditScope, AuditSource, AuditStatus, Prisma } from '@prisma/client';
+import { parseBusinessDateRange } from '../../common/business-timezone';
 import { PrismaService } from '../../prisma/prisma.service';
 import {
   Actor,
@@ -88,20 +89,18 @@ export class AdminLogsService {
     q: EmailLogsQueryDto,
     scope: EmailLogScope,
   ): Prisma.NotificationWhereInput {
-    const end = q.endDate ? new Date(q.endDate) : undefined;
-    if (end && q.endDate!.length === 10) end.setUTCHours(23, 59, 59, 999);
-    if (q.startDate && end && new Date(q.startDate) > end)
-      throw new BadRequestException('Invalid date range');
+    const range = parseBusinessDateRange(q.startDate, q.endDate);
     return {
       organizationId: academic,
       ...(!scope.isSystemAdmin
         ? { userId: { in: scope.allowedUserIds ?? [] } }
         : {}),
-      ...(q.startDate || end
+      ...(range.gte || range.lt || range.lte
         ? {
             createdAt: {
-              gte: q.startDate ? new Date(q.startDate) : undefined,
-              lte: end,
+              gte: range.gte,
+              lt: range.lt,
+              lte: range.lte,
             },
           }
         : {}),
@@ -242,6 +241,8 @@ export class AdminLogsService {
         resourceName: row.subject,
         source: AuditSource.HTTP,
         status: AuditStatus.SUCCESS,
+        auditScope: AuditScope.ACADEMIC,
+        organizationId: 'default-academic',
         metadataJson: {
           previousStatus: row.emailStatus,
           previousAttempts: row.attempts,

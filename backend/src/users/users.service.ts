@@ -5,7 +5,7 @@ import {
   Injectable,
   Optional,
 } from '@nestjs/common';
-import { AuditSource, AuditStatus } from '@prisma/client';
+import { AuditScope, AuditSource, AuditStatus } from '@prisma/client';
 import * as bcrypt from 'bcrypt';
 import { PrismaService } from '../prisma/prisma.service';
 import { AuditService } from '../audit/audit.service';
@@ -95,6 +95,8 @@ export class UsersService {
         path: '/users/profile/password',
         ipAddress: ipAddress ?? null,
         status,
+        auditScope: AuditScope.PLATFORM,
+        organizationId: null,
         errorMessage,
       });
     };

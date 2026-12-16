@@ -456,6 +456,8 @@ export class CertificatesAdminService {
               ? 'CERTIFICATE_APPROVE'
               : 'CERTIFICATE_REJECT',
           resourceType: 'Certificate',
+          auditScope: 'ACADEMIC',
+          organizationId: 'default-academic',
           resourceId: id,
           resourceName: certificate.courseTitle,
           source: 'HTTP',

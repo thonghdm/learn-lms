@@ -85,6 +85,8 @@ const OVERVIEW_SUMMARY = {
     ],
   },
   actionAlerts: { pendingCertificates: 1, pendingEnrollments: 2, failedLogins24h: 1 },
+  reportingTimezone: "Asia/Ho_Chi_Minh",
+  capabilities: { viewOperationalTelemetry: true },
 };
 
 async function mockAdminBase(page: Page) {
@@ -431,5 +433,39 @@ test.describe("FL-20 Admin Overview & Audit Logs UI (mocked API)", () => {
     });
     await page.goto(`${origin}/admin/audit-logs`);
     await expect(page.getByRole("button", { name: /Thử lại|Retry|重試/i })).toBeVisible();
+  });
+
+  test("hides operational telemetry cards and failedLogins24h alert when viewOperationalTelemetry is false", async ({
+    page,
+  }) => {
+    await mockAdminBase(page);
+    await page.route("**/api/bff/admin/overview/summary**", (route) =>
+      route.fulfill({
+        json: {
+          ...OVERVIEW_SUMMARY,
+          aiTokens: { usedPoints: 0, quotaPoints: 0, breakdownByFeature: [], trend7d: [] },
+          mediaStorage: {
+            totalBytes: 0,
+            limitBytes: 0,
+            breakdown: { media: 0, videoTranscode: 0, homeworkSignature: 0, export: 0 },
+          },
+          videoStreaming: {
+            totalMinutes: 0,
+            videoMinutes: 0,
+            audioMinutes: 0,
+            activeViewers: 0,
+            periodStart: "2026-12-09T00:00:00.000Z",
+            periodEnd: "2026-12-16T00:00:00.000Z",
+          },
+          security: { failedLogins24h: 0, distinctFailedIps24h: 0, writeEvents7d: 0 },
+          actionAlerts: { pendingCertificates: 1, pendingEnrollments: 2, failedLogins24h: 0 },
+          capabilities: { viewOperationalTelemetry: false },
+        },
+      }),
+    );
+    await page.goto(`${origin}/admin`);
+    await expect(page.getByText("60%")).toBeVisible();
+    await expect(page.locator('main a[href*="AUTH.LOGIN_FAILED"]')).toHaveCount(0);
+    await expect(page.locator('main a[href="/admin/audit-logs"]')).toHaveCount(0);
   });
 });

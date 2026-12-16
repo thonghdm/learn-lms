@@ -8,6 +8,7 @@ import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
 import { pagination } from '../courses/course-builder.helpers';
 import { csvCell } from '../../organizations/training-policy';
+import { formatBusinessDateTime } from '../../common/business-timezone';
 import { activeAcademicUser } from '../../team-center/team-scope.service';
 import {
   MIN_ANONYMOUS_COHORT,
@@ -42,9 +43,14 @@ const reportLearner = {
   orgUnit: { select: { nameI18n: true } },
 } as const;
 export function reportCsv(rows: Row[], emptyColumns: string[] = []) {
-  const columns = rows.length
+  const baseColumns = rows.length
     ? [...new Set(rows.flatMap((row) => Object.keys(row)))]
     : emptyColumns;
+  const columns = baseColumns.includes('submittedAt') && !baseColumns.includes('submittedAtBusiness')
+    ? baseColumns.flatMap((col) =>
+        col === 'submittedAt' ? ['submittedAt', 'submittedAtBusiness'] : [col],
+      )
+    : baseColumns;
   const cell = (v: unknown) =>
     csvCell(
       v instanceof Date
@@ -53,11 +59,23 @@ export function reportCsv(rows: Row[], emptyColumns: string[] = []) {
           ? JSON.stringify(v)
           : v,
     );
+  const cellForColumn = (row: Row, col: string) => {
+    if (col === 'submittedAtBusiness' && row.submittedAtBusiness === undefined) {
+      return cell(
+        row.submittedAt instanceof Date
+          ? formatBusinessDateTime(row.submittedAt)
+          : '',
+      );
+    }
+    return cell(row[col]);
+  };
   return (
     '\ufeff' +
     [
       columns.map(csvCell).join(','),
-      ...rows.map((row) => columns.map((c) => cell(row[c])).join(',')),
+      ...rows.map((row) =>
+        columns.map((c) => cellForColumn(row, c)).join(','),
+      ),
     ].join('\r\n')
   );
 }

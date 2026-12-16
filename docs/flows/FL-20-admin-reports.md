@@ -18,21 +18,22 @@ flowchart TD
   D --> S1["GET /admin/overview/summary (cache tách theo scope + days)"]
   D --> S2["GET /admin/overview/reports/* & export.csv (validateReportQuery + resultScope)"]
   D --> S3["GET /admin/audit-logs & export.csv (khử bí mật khi đọc, giới hạn 5.000 dòng)"]
-  S1 --> UI["UI Admin: giữ hàng cũ khi refresh, hủy request cũ, skeleton & báo lỗi i18n"]
+  S1 --> UI["UI Admin: ẩn telemetry nếu !viewOperationalTelemetry, định dạng Asia/Ho_Chi_Minh"]
   S2 --> UI
   S3 --> UI
-  W["Mutation /admin/* (POST/PUT/PATCH/DELETE) qua Guard & ValidationPipe"] --> S4["AuditInterceptor ghi AuditLog (SUCCESS/FAILED, khử bí mật trước khi lưu)"]
+  W["Mutation /admin/* (POST/PUT/PATCH/DELETE) qua Guard (trước Interceptor)"] --> P["ValidationPipe (sau khi vào AuditInterceptor) & Controller/Service"]
+  P --> S4["AuditInterceptor ghi AuditLog (SUCCESS/FAILED, AuditScope, khử bí mật)"]
 ```
 
 ## Các bước và nhánh lỗi
 
 | Bước | Xử lý | Nhánh lỗi và việc cần đối soát | Bằng chứng |
 | --- | --- | --- | --- |
-| 1 | `GET /admin/overview/summary` | Tách cache theo phạm vi (`GLOBAL` / `SCOPED` / `EMPTY`) + `days`, ẩn telemetry toàn cục với manager phạm vi đơn vị. | `backend/src/admin/overview/admin-overview.service.ts` |
-| 2 | `GET /admin/overview/reports/*` & `export.csv` | Kiểm `validateReportQuery(..., true)`, `resultScope` (`403`), trần CSV `10.000` dòng (`413`), ngưỡng ẩn danh `>= 5` (`satisfaction`). | `backend/src/admin/overview/report-data.service.ts` |
-| 3 | `GET /admin/audit-logs` & `export.csv` | Kiểm `audit_log:view`, ngày lịch chuẩn UTC (`400`), khử bí mật khi ghi và khi đọc, trần CSV `5.000` dòng (`413`). | `backend/src/audit/audit.service.ts` |
-| 4 | UI `/admin` & `/admin/audit-logs` | Hủy request cũ khi đổi bộ lọc, bỏ filter không tương thích khi chuyển tab, chặn nhấp đúp export, kiểm `text/csv`. | `frontend/components/admin/overview/LearningReportsPanel.tsx`, `frontend/app/admin/audit-logs/page.tsx` |
-| 5 | `AuditInterceptor` | Chạy sau Guard/Pipe trên các mutation `/admin/*`; lỗi `401`/`403`/`400` ở Guard/Pipe do auth/rate-limit log riêng nếu cấu hình. | `backend/src/audit/audit.interceptor.ts` |
+| 1 | `GET /admin/overview/summary` | Tách cache theo phạm vi (`GLOBAL` / `SCOPED` / `EMPTY`) + `days`, `activeLearnersToday` tính từ hoạt động học tập thực (`VideoProgress`, `AssessmentAttempt`, `HomeworkSubmissionAttempt`) theo múi giờ `Asia/Ho_Chi_Minh`, gắn `capabilities.viewOperationalTelemetry` và ẩn telemetry với non-SysAdmin. | `backend/src/admin/overview/admin-overview.service.ts` |
+| 2 | `GET /admin/overview/reports/*` & `export.csv` | Kiểm `validateReportQuery(..., true)`, `resultScope` (`403`), trần CSV `10.000` dòng (`413`), ngưỡng ẩn danh `>= 5` (`satisfaction`), bổ sung `submittedAtBusiness` (`+07:00`) trong CSV. | `backend/src/admin/overview/report-data.service.ts` |
+| 3 | `GET /admin/audit-logs` & `export.csv` | Kiểm `audit_log:view` + `AuditScope` (`SysAdmin` xem toàn bộ kể cả `NULL`; Auditor học thuật chỉ xem `ACADEMIC`), biên ngày `Asia/Ho_Chi_Minh` (`400` nếu sai/đảo), khử bí mật khi ghi và đọc, trần CSV `5.000` dòng (`413`), cột `Business Time (Asia/Ho_Chi_Minh)`. | `backend/src/audit/audit.service.ts` |
+| 4 | UI `/admin` & `/admin/audit-logs` | Hủy request cũ khi đổi bộ lọc, bỏ filter không tương thích khi chuyển tab, ẩn `ResourceTelemetryCards` & `failedLogins24h` khi `!viewOperationalTelemetry`, hiển thị giờ `Asia/Ho_Chi_Minh`, chặn nhấp đúp export, kiểm `text/csv`. | `frontend/app/admin/page.tsx`, `frontend/components/admin/overview/TrainingKpiCards.tsx`, `frontend/app/admin/audit-logs/page.tsx` |
+| 5 | `AuditInterceptor` | Guard (`JwtAuthGuard`, `PermissionsGuard`) chạy **trước** `AuditInterceptor` (`401`/`403` từ guard không vào interceptor); `ValidationPipe` chạy **sau** khi đã vào interceptor nên `400` DTO sau xác thực/phân quyền và lỗi service đều được ghi `FAILED`. | `backend/src/audit/audit.interceptor.ts` |
 
 **Dữ liệu biên** Export ngày giờ, bộ lọc cũ, dữ liệu rỗng, phân trang.
 
@@ -49,7 +50,8 @@ Audit Log hủy yêu cầu cũ khi bộ lọc đổi và giữ các hàng trong 
 - [x] **Phân quyền & cô lập cache** — `@AcademicAccess()` + `resultScope`; cache `summary` tách khóa `GLOBAL`/`SCOPED`/`EMPTY` + `days`; kiểm chéo Manager Cha/Con/Trùng lặp/Không đơn vị/`SysAdmin`; ẩn telemetry toàn cục với manager theo đơn vị.
 - [x] **Hài lòng > 10.000 dòng & ẩn danh** — Cursor batching tìm đúng bản ghi ngoài cửa sổ 10.000, gộp theo `(courseId, surveyTemplateId)`, ngưỡng `>= 5` học viên ẩn danh riêng biệt, `413` khi vượt 10.000 dòng xuất CSV.
 - [x] **Thao tác lặp & ca đặc thù** — Nhấp export hai lần chỉ gửi 1 request; khử bí mật lịch sử khi đọc `AuditLog` (`query` & `exportCsv`), kiểm ranh giới `00:00:00Z` UTC, formula injection, UTF-8 BOM, CRLF, tiếng Việt & tiếng Trung phồn thể.
-- [ ] **Full-stack trình duyệt với backend thật** — Chưa thực hiện (Playwright hiện chạy trên `next start` với API mock).
+- [x] **Full-stack trình duyệt với backend thật** — Đã kiểm chứng 6/6 kịch bản trên Next.js + NestJS + PostgreSQL 16 (không mock API) qua `frontend/tests/fl20-fullstack-smoke.spec.ts` (2/2 PASS).
+- [x] **Final Remediation (`D20-03`, `D20-07`, `D20-08`, `RPT-R11`, `RPT-R12`)** — Đã kiểm chứng di trú `20261226100000_audit_log_scope` không phá hủy dữ liệu, phân tách `AuditScope`, ẩn telemetry theo `capabilities.viewOperationalTelemetry`, biên ngày `Asia/Ho_Chi_Minh`, KPI `activeLearnersToday` từ hoạt động học tập thực, và vòng đời `AuditInterceptor` (`fl20-final-remediation.e2e-spec.ts` 6/6 PASS).
 
 
 ## Giao diện Phase 4B

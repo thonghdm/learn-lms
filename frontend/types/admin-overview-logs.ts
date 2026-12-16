@@ -71,6 +71,10 @@ export interface OverviewSummary {
     pendingEnrollments: number;
     failedLogins24h: number;
   };
+  reportingTimezone?: string;
+  capabilities?: {
+    viewOperationalTelemetry: boolean;
+  };
 }
 export type ReportTab =
   "progress" | "assessments" | "units" | "repeat-views" | "satisfaction";

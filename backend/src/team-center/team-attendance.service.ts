@@ -397,6 +397,8 @@ export class TeamAttendanceService {
           action: 'ATTENDANCE_MANUAL',
           resourceType: 'OfflineAttendance',
           resourceId: record.id,
+          auditScope: 'ACADEMIC',
+          organizationId: 'default-academic',
           metadataJson: {
             previousStatus: record.status,
             status: dto.status,
@@ -440,6 +442,8 @@ export class TeamAttendanceService {
           action: 'ATTENDANCE_CANCELLED',
           resourceType: 'OfflineAttendance',
           resourceId: record.id,
+          auditScope: 'ACADEMIC',
+          organizationId: 'default-academic',
           metadataJson: {
             sessionId: id,
             userId,

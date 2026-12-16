@@ -21,7 +21,7 @@ import {
 } from '../attendance/attendance-qr';
 import type { StorageFile } from '../media-storage/media-storage.service';
 import { AuditService } from '../audit/audit.service';
-import { AuditStatus } from '@prisma/client';
+import { AuditScope, AuditStatus } from '@prisma/client';
 
 @Injectable()
 export class LearnerAttendanceService {
@@ -84,6 +84,8 @@ export class LearnerAttendanceService {
         ipAddress: request.ipAddress,
         httpMethod: 'GET',
         path: request.path,
+        auditScope: AuditScope.ACADEMIC,
+        organizationId: 'default-academic',
         metadataJson: { phase, userAgent: request.userAgent ?? null },
       });
       return {
@@ -105,6 +107,8 @@ export class LearnerAttendanceService {
         httpMethod: 'GET',
         path: request.path,
         status: AuditStatus.FAILED,
+        auditScope: AuditScope.ACADEMIC,
+        organizationId: 'default-academic',
         errorMessage: error instanceof Error ? error.message : 'Scan failed',
         metadataJson: { phase: phase ?? null, userAgent: request.userAgent ?? null },
       });

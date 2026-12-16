@@ -15,10 +15,11 @@ export function TrainingKpiCards({ data }: { data: OverviewSummary }) {
   const d = t.overviewLogs;
   const number = (value: number) => value.toLocaleString(intlTag);
   const alerts = data.actionAlerts;
+  const canViewTelemetry = Boolean(data.capabilities?.viewOperationalTelemetry);
   const alertCount =
     alerts.pendingCertificates +
     alerts.pendingEnrollments +
-    alerts.failedLogins24h;
+    (canViewTelemetry ? alerts.failedLogins24h : 0);
   const alertTone =
     alertCount > 0
       ? "border-warning/30 bg-warning-soft text-warning"
@@ -130,12 +131,14 @@ export function TrainingKpiCards({ data }: { data: OverviewSummary }) {
             value={alerts.pendingEnrollments}
             number={number}
           />
-          <AlertLink
-            href="/admin/audit-logs?action=AUTH.LOGIN_FAILED&status=FAILED"
-            label={d.failedLogins24h}
-            value={alerts.failedLogins24h}
-            number={number}
-          />
+          {canViewTelemetry ? (
+            <AlertLink
+              href="/admin/audit-logs?action=AUTH.LOGIN_FAILED&status=FAILED"
+              label={d.failedLogins24h}
+              value={alerts.failedLogins24h}
+              number={number}
+            />
+          ) : null}
         </div>
       </article>
     </section>

@@ -344,6 +344,8 @@ export class EnterpriseUsersService {
               resourceType: 'User',
               resourceId: id,
               source: 'HTTP',
+              auditScope: 'ACADEMIC',
+              organizationId: 'default-academic',
               metadataJson: {
                 fromOrgUnitId: target.orgUnitId,
                 toOrgUnitId: dto.orgUnitId,
@@ -476,6 +478,8 @@ export class EnterpriseUsersService {
             action: 'ADMIN_TRANSFER',
             resourceType: 'User',
             resourceId: targetId,
+            auditScope: 'ACADEMIC',
+            organizationId: 'default-academic',
             metadataJson: { sourceUserId: actorId, targetUserId: targetId },
           },
         });

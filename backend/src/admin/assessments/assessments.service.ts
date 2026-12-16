@@ -12,7 +12,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { Prisma } from '@prisma/client';
+import { AuditScope, Prisma } from '@prisma/client';
 import { AuditService } from '../../audit/audit.service';
 import { PrismaService } from '../../prisma/prisma.service';
 import { RbacService } from '../../rbac/rbac.service';
@@ -602,6 +602,8 @@ export class AssessmentsService {
         resourceType: 'AssessmentAttemptGrant',
         resourceId: grant.id,
         resourceName: assessment.title,
+        auditScope: AuditScope.ACADEMIC,
+        organizationId: 'default-academic',
         metadataJson: json({
           assessmentId: id,
           targetUserId: user.id,

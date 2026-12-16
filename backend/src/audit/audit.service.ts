@@ -1,17 +1,31 @@
 import {
   BadRequestException,
+  ForbiddenException,
   Injectable,
   Logger,
   PayloadTooLargeException,
 } from '@nestjs/common';
-import { AuditSource, AuditStatus, Prisma } from '@prisma/client';
+import { AuditScope, AuditSource, AuditStatus, Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { csvCell } from '../organizations/training-policy';
+import {
+  formatBusinessDateTime,
+  parseBusinessDateRange,
+} from '../common/business-timezone';
+import { roleInclude } from '../rbac/rbac.service';
+import { activeAcademicUser } from '../team-center/team-scope.service';
 import {
   sanitizeAuditErrorMessage,
   sanitizeAuditMetadata,
 } from './audit-sanitize';
 import { AuditLogsQueryDto } from './dto/audit-logs-query.dto';
+
+export const ACADEMIC_ORGANIZATION_ID = 'default-academic';
+
+export type AuditViewerScope =
+  | { kind: 'SYSTEM_ADMIN' }
+  | { kind: 'ACADEMIC'; organizationId: string }
+  | { kind: 'ORG'; organizationId: string };
 
 export interface AuditRecordInput {
   actorId?: string | null;
@@ -25,8 +39,66 @@ export interface AuditRecordInput {
   path?: string | null;
   ipAddress?: string | null;
   status?: AuditStatus;
+  auditScope?: AuditScope | null;
+  organizationId?: string | null;
   errorMessage?: string | null;
   metadataJson?: Prisma.InputJsonValue;
+}
+
+export function resolveAuditClassification(input: {
+  auditScope?: AuditScope | null;
+  organizationId?: string | null;
+}): { auditScope: AuditScope | null; organizationId: string | null } {
+  if (input.auditScope === AuditScope.PLATFORM) {
+    return { auditScope: AuditScope.PLATFORM, organizationId: null };
+  }
+  if (input.auditScope === AuditScope.ACADEMIC) {
+    return {
+      auditScope: AuditScope.ACADEMIC,
+      organizationId: input.organizationId ?? ACADEMIC_ORGANIZATION_ID,
+    };
+  }
+  if (input.auditScope === AuditScope.ORG) {
+    if (input.organizationId === ACADEMIC_ORGANIZATION_ID) {
+      return {
+        auditScope: AuditScope.ACADEMIC,
+        organizationId: ACADEMIC_ORGANIZATION_ID,
+      };
+    }
+    return {
+      auditScope: AuditScope.ORG,
+      organizationId: input.organizationId ?? null,
+    };
+  }
+  if (input.organizationId === ACADEMIC_ORGANIZATION_ID) {
+    return {
+      auditScope: AuditScope.ACADEMIC,
+      organizationId: ACADEMIC_ORGANIZATION_ID,
+    };
+  }
+  if (input.organizationId) {
+    return {
+      auditScope: AuditScope.ORG,
+      organizationId: input.organizationId,
+    };
+  }
+  return { auditScope: null, organizationId: null };
+}
+
+export function buildAuditScopeWhere(
+  scope: AuditViewerScope,
+): Prisma.AuditLogWhereInput {
+  if (scope.kind === 'SYSTEM_ADMIN') return {};
+  if (scope.kind === 'ACADEMIC') {
+    return {
+      auditScope: AuditScope.ACADEMIC,
+      organizationId: scope.organizationId,
+    };
+  }
+  return {
+    auditScope: AuditScope.ORG,
+    organizationId: scope.organizationId,
+  };
 }
 
 const SEVEN_DAYS_MS = 7 * 24 * 60 * 60 * 1000;
@@ -57,6 +129,7 @@ export class AuditService {
   constructor(private readonly prisma: PrismaService) {}
 
   async record(input: AuditRecordInput): Promise<void> {
+    const classification = resolveAuditClassification(input);
     try {
       await this.prisma.auditLog.create({
         data: {
@@ -71,6 +144,8 @@ export class AuditService {
           path: input.path || null,
           ipAddress: input.ipAddress || null,
           status: input.status ?? AuditStatus.SUCCESS,
+          auditScope: classification.auditScope,
+          organizationId: classification.organizationId,
           errorMessage: sanitizeAuditErrorMessage(input.errorMessage),
           metadataJson: sanitizeAuditMetadata(input.metadataJson),
         },
@@ -88,6 +163,7 @@ export class AuditService {
     db: Prisma.TransactionClient,
     input: AuditRecordInput,
   ): Promise<void> {
+    const classification = resolveAuditClassification(input);
     await db.auditLog.create({
       data: {
         actorId: input.actorId || null,
@@ -101,47 +177,34 @@ export class AuditService {
         path: input.path || null,
         ipAddress: input.ipAddress || null,
         status: input.status ?? AuditStatus.SUCCESS,
+        auditScope: classification.auditScope,
+        organizationId: classification.organizationId,
         errorMessage: sanitizeAuditErrorMessage(input.errorMessage),
         metadataJson: sanitizeAuditMetadata(input.metadataJson),
       },
     });
   }
 
-  private parseDateFilter(
-    raw: string,
-    endOfDay: boolean,
-    field: 'startDate' | 'endDate',
-  ): Date {
-    const dateOnly = /^(\d{4})-(\d{2})-(\d{2})$/.exec(raw);
-    if (dateOnly) {
-      const year = Number(dateOnly[1]);
-      const month = Number(dateOnly[2]);
-      const day = Number(dateOnly[3]);
-      const parsed = new Date(
-        Date.UTC(
-          year,
-          month - 1,
-          day,
-          endOfDay ? 23 : 0,
-          endOfDay ? 59 : 0,
-          endOfDay ? 59 : 0,
-          endOfDay ? 999 : 0,
-        ),
-      );
-      if (
-        parsed.getUTCFullYear() !== year ||
-        parsed.getUTCMonth() !== month - 1 ||
-        parsed.getUTCDate() !== day
-      ) {
-        throw new BadRequestException(`Invalid ${field}`);
-      }
-      return parsed;
+  async resolveAuditViewerScope(actorId: string): Promise<AuditViewerScope> {
+    const actor = await this.prisma.user.findFirst({
+      where: { id: actorId, ...activeAcademicUser },
+      include: roleInclude,
+    });
+    if (!actor) {
+      throw new ForbiddenException('Permission denied');
     }
-    const parsed = new Date(raw);
-    if (Number.isNaN(parsed.getTime())) {
-      throw new BadRequestException(`Invalid ${field}`);
+    if (actor.userRoles.some(({ role }) => role.isSystemAdmin)) {
+      return { kind: 'SYSTEM_ADMIN' };
     }
-    return parsed;
+    if (
+      actor.canAccessConsole &&
+      actor.userRoles.some(
+        ({ role }) => role.permissions?.['audit_log']?.['view'] === true,
+      )
+    ) {
+      return { kind: 'ACADEMIC', organizationId: ACADEMIC_ORGANIZATION_ID };
+    }
+    throw new ForbiddenException('Permission denied');
   }
 
   private sanitizeRow<
@@ -164,27 +227,21 @@ export class AuditService {
   private buildWhere(query: AuditLogsQueryDto): Prisma.AuditLogWhereInput {
     const where: Prisma.AuditLogWhereInput = {};
     const createdAt: Prisma.DateTimeFilter = {};
+    const range = parseBusinessDateRange(query.startDate, query.endDate);
 
-    if (query.startDate) {
-      createdAt.gte = this.parseDateFilter(query.startDate, false, 'startDate');
+    if (range.gte) {
+      createdAt.gte = range.gte;
     } else if (query.search) {
       createdAt.gte = new Date(Date.now() - SEVEN_DAYS_MS);
     }
 
-    if (query.endDate) {
-      createdAt.lte = this.parseDateFilter(query.endDate, true, 'endDate');
+    if (range.lt) {
+      createdAt.lt = range.lt;
+    } else if (range.lte) {
+      createdAt.lte = range.lte;
     }
 
-    if (
-      query.startDate &&
-      createdAt.gte instanceof Date &&
-      createdAt.lte instanceof Date &&
-      createdAt.gte > createdAt.lte
-    ) {
-      throw new BadRequestException('Invalid date range');
-    }
-
-    if (createdAt.gte || createdAt.lte) {
+    if (createdAt.gte || createdAt.lt || createdAt.lte) {
       where.createdAt = createdAt;
     }
 
@@ -225,8 +282,13 @@ export class AuditService {
     return where;
   }
 
-  async query(query: AuditLogsQueryDto = {}) {
-    const where = this.buildWhere(query);
+  async query(actorId: string, query: AuditLogsQueryDto = {}) {
+    const viewerScope = await this.resolveAuditViewerScope(actorId);
+    const scopeWhere = buildAuditScopeWhere(viewerScope);
+    const filterWhere = this.buildWhere(query);
+    const where: Prisma.AuditLogWhereInput = Object.keys(scopeWhere).length
+      ? { AND: [scopeWhere, filterWhere] }
+      : filterWhere;
     const page = Math.max(1, query.page ?? 1);
     const pageSize = Math.min(100, Math.max(1, query.pageSize ?? 20));
     const skip = (page - 1) * pageSize;
@@ -240,6 +302,7 @@ export class AuditService {
         take: pageSize,
       }),
       this.prisma.auditLog.findMany({
+        where: scopeWhere,
         distinct: ['action'],
         select: { action: true },
         orderBy: { action: 'asc' },
@@ -259,8 +322,16 @@ export class AuditService {
     };
   }
 
-  async exportCsv(query: AuditLogsQueryDto = {}): Promise<string> {
-    const where = this.buildWhere(query);
+  async exportCsv(
+    actorId: string,
+    query: AuditLogsQueryDto = {},
+  ): Promise<string> {
+    const viewerScope = await this.resolveAuditViewerScope(actorId);
+    const scopeWhere = buildAuditScopeWhere(viewerScope);
+    const filterWhere = this.buildWhere(query);
+    const where: Prisma.AuditLogWhereInput = Object.keys(scopeWhere).length
+      ? { AND: [scopeWhere, filterWhere] }
+      : filterWhere;
     const rows = await this.prisma.auditLog.findMany({
       where,
       orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
@@ -274,6 +345,7 @@ export class AuditService {
 
     const header = [
       'Time',
+      'Business Time (Asia/Ho_Chi_Minh)',
       'Actor',
       'Action',
       'Resource Type',
@@ -289,6 +361,7 @@ export class AuditService {
       ...rows.map((r) =>
         [
           r.createdAt.toISOString(),
+          formatBusinessDateTime(r.createdAt),
           r.actorEmail || '',
           r.action,
           r.resourceType,

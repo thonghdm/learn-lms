@@ -1,4 +1,4 @@
-import { Controller, Get, Header, Query, UseGuards } from '@nestjs/common';
+import { Controller, Get, Header, Query, Req, UseGuards } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { AcademicAccess, RequirePermission } from '../rbac/permissions.decorator';
 import { PermissionsGuard } from '../rbac/permissions.guard';
@@ -17,15 +17,15 @@ export class AuditController {
 
   @Get()
   @Header('Cache-Control', 'private, no-store')
-  list(@Query() query: AuditLogsQueryDto) {
-    return this.auditService.query(query);
+  list(@Req() req, @Query() query: AuditLogsQueryDto) {
+    return this.auditService.query(req.user.id, query);
   }
 
   @Get('export.csv')
   @Header('Cache-Control', 'private, no-store')
   @Header('Content-Type', 'text/csv; charset=utf-8')
   @Header('Content-Disposition', 'attachment; filename="audit-logs.csv"')
-  exportCsv(@Query() query: AuditLogsQueryDto) {
-    return this.auditService.exportCsv(query);
+  exportCsv(@Req() req, @Query() query: AuditLogsQueryDto) {
+    return this.auditService.exportCsv(req.user.id, query);
   }
 }

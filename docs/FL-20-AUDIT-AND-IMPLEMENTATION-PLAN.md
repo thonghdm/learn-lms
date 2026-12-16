@@ -61,13 +61,17 @@
 | `GET /admin/overview/reports/units` & `export.csv` | `dashboard:view` + `@AcademicAccess()` | `resultScope(..., 'view', 'dashboard')` + `orgUnitId` validated (`403` outside scope) | `private, no-store` |
 | `GET /admin/overview/reports/repeat-views` & `export.csv` | `dashboard:view` + `@AcademicAccess()` | `resultScope(..., 'view', 'dashboard')` + `orgUnitId` validated (`403` outside scope) | `private, no-store` |
 | `GET /admin/overview/reports/satisfaction` & `export.csv` | `dashboard:view` + `@AcademicAccess()` | `resultScope(..., 'view', 'dashboard')` + `orgUnitId` validated (`403` outside scope) + `MIN_ANONYMOUS_COHORT = 5` | `private, no-store` |
-| `GET /admin/audit-logs` & `export.csv` | `JwtAuthGuard`, `PermissionsGuard`, `@AcademicAccess()`, `audit_log:view` | Global `'default-academic'` for `audit_log:view` holders (`D20-07`) | `private, no-store` |
+| `GET /admin/audit-logs` & `export.csv` | `JwtAuthGuard`, `PermissionsGuard`, `@AcademicAccess()`, `audit_log:view` | `SysAdmin`: toàn cục (`PLATFORM`, `ACADEMIC`, `ORG`, lịch sử `NULL`); Academic Auditor (`audit_log:view`): chỉ `ACADEMIC` (`default-academic`) (`D20-07`) | `private, no-store` |
 
 ## 6. Existing Business Rules
 - Workspace isolation (`default-academic` vs private tenants) via `@AcademicAccess()` and `organizationId = 'default-academic'`.
 - FL-03: `Role.isSystemAdmin` grants global scope; non-System-Admin managers require RBAC permission + non-empty `managedOrgUnitIds` (`403` otherwise); `summary` returns `0` for `pendingEnrollments`/`pendingCertificates`/`totalAttempts` when actor lacks scope.
 - FL-06: Courses with `0` lessons keep historical `enrollment.progress` (`100%` displays as `IN_PROGRESS`) and are excluded from completion totals/rates.
-- Completion gates: A course enrollment is `COMPLETED` only when `lessons.length > 0`, `progress >= 100`, all required published `HomeworkAssignment`s are `APPROVED`, and all required published `CourseAssessmentLink`s are `passed`.
+- Completion gates: A course enrollment is `COMPLETED` only when `lessons.length > 0`, `VideoProgress` covers all lessons (`completed = true`), all required published `HomeworkAssignment`s are `APPROVED`, and all required published `CourseAssessmentLink`s are `passed` (`canonicalCompletedEnrollmentSql` + `CourseProgressBatchService`).
+- Business reporting timezone (`D20-03`): `Asia/Ho_Chi_Minh` (`UTC+7`) for dashboard daily/weekly/monthly buckets, `startDate`/`endDate` inclusive-start / exclusive-next-day-end boundaries, UI business timestamps, and explicit `Business Time (Asia/Ho_Chi_Minh)` / `submittedAtBusiness` CSV columns; UTC storage and UTC ISO-8601 transport preserved.
+- Audit log scope (`D20-07`): `AuditScope` (`PLATFORM` | `ACADEMIC` | `ORG`) + `organizationId`; unclassified historical rows (`NULL`) remain restricted to `Role.isSystemAdmin`.
+- Operational telemetry (`D20-08`): Restricted to `Role.isSystemAdmin` via `capabilities.viewOperationalTelemetry`; hidden from unauthorized users.
+- Active learners KPI (`RPT-R11`): Derived from real learning activity (`VideoProgress`, `AssessmentAttempt`, `HomeworkSubmissionAttempt`) within effective scope and `Asia/Ho_Chi_Minh` day/week/month buckets, excluding login-only and administrative events.
 - FL-12: `satisfaction` report enforces `MIN_ANONYMOUS_COHORT = 5` and `Cache-Control: private, no-store`.
 - FL-19: `POST /admin/settings/reset-defaults` maps to `SITESETTINGS.RESET_DEFAULTS`.
 
@@ -85,9 +89,9 @@
 | `RPT-10` | Medium | `audit.service.ts:104-177`, `audit-logs-query.dto.ts`, `overview.dto.ts`, `program.dto.ts` | Missing date-range reversal validation, non-deterministic `createdAt` tie-break, unvalidated `ReportQueryDto.status` enum, and missing `@MaxLength` on search/filter strings. | `startDate > endDate` returned empty instead of `400`; tied timestamps could shift across pages; invalid `status=BOGUS` silently mapped to `passed: false`. | Added `400` on invalid/reversed dates, `[{ createdAt: 'desc' }, { id: 'desc' }]` tie-breaker, `@IsIn` on `ReportQueryDto.status`, and `@MaxLength` limits. |
 | `RPT-14` | High | `frontend/app/admin/audit-logs/page.tsx:168-197`, `OverviewPrimitives.tsx:76-93` | `audit-logs` CSV export passed `pageSize=5000` (failing backend `@Max(100)` with `400`), did not check `content-type`, and ignored `Content-Disposition` filename; `handleApply` allowed `startDate > endDate`. | Audit log CSV export failed with 400; non-CSV error responses could be downloaded as CSV. | Omitted `page`/`pageSize` from CSV export, added 60s timeout, verified `text/csv` content-type, used `extractFilename`, handled `413` with i18n toast, and validated `startDate <= endDate` on submit. |
 
-## 8. Unconfirmed Audit Candidates
-- **RPT-04 (Audit Log OrgUnit Scoping):** Audit logs are global within `'default-academic'` for `audit_log:view` holders (`D20-07`), not OrgUnit-scoped. Preserved per existing policy.
-- **RPT-07 (AuditInterceptor pre-guard failures):** NestJS guards/pipes execute before `AuditInterceptor`, so `401`/`403`/`400` guard/pipe rejections are not logged by `AuditInterceptor` (only auth failures explicitly recorded by `AuthService` / `AuthRateLimitGuard` are logged). Preserved as standard NestJS lifecycle.
+## 8. Unconfirmed Audit Candidates (Historical Round 1 — Superseded by Final Decisions)
+- **RPT-04 (Audit Log Scope):** Finalized in `D20-07` (Section 18): `AuditScope` (`PLATFORM` | `ACADEMIC` | `ORG`) + `organizationId` separates platform, academic, private-org, and historical (`NULL`) records across list, count, `distinctActions`, filters, and CSV export.
+- **RPT-07 (AuditInterceptor NestJS lifecycle):** Clarified and verified in `RPT-R12` (Section 18): Guards run BEFORE interceptors (so `401`/`403` guard rejections do not enter `AuditInterceptor`), while `ValidationPipe` runs AFTER entering the interceptor chain (so authenticated & authorized `400` DTO rejections ARE recorded as `AuditStatus.FAILED` by `AuditInterceptor`).
 - **RPT-11, RPT-12, RPT-13, RPT-15, RPT-16:** `useAsyncResource` and `useAdminResource` already implement `AbortController` cancellation, sequence guards against out-of-order responses, `keepPreviousData`, and `ExportButton` uses a `useRef` lock against duplicate clicks; Brand v2 (`globals.css` global tokens, no `admin-console-theme`) is already applied.
 
 ## 9. Findings Already Resolved
@@ -102,14 +106,15 @@
 - **FL-12:** `satisfaction` report retains `MIN_ANONYMOUS_COHORT = 5` and `Cache-Control: private, no-store`.
 - **FL-19:** `SITESETTINGS.RESET_DEFAULTS` audit action verified with `expectedUpdatedAt`.
 
-## 11. Required Owner Decisions
-- **D20-01 (Report view vs export permission):** Currently `dashboard:view` / `audit_log:view` covers both view and CSV export. Option: keep unified or add `:export` RBAC action. *Recommended:* Keep unified until RBAC matrix expansion is scheduled.
-- **D20-02 (Export current page vs all filtered results):** Currently exports all filtered results (up to cap). *Recommended:* Keep all filtered results.
-- **D20-03 (Business reporting timezone):** Backend SQL buckets use `UTC`; frontend formats timestamps in browser local time. *Recommended:* Keep UTC storage/buckets + client local display unless a single tenant timezone is mandated.
-- **D20-04 (Audit write failure policy):** `AuditService.record()` is fail-open (logs warning, does not abort HTTP request); `recordInTransaction()` is atomic with domain writes. *Recommended:* Preserve current hybrid policy.
-- **D20-05 (Historical reporting after OrgUnit changes):** Uses current `User.orgUnitId` per `lms-business-rules`. *Recommended:* Preserve.
-- **D20-06 (Large export limits & async export):** Synchronous caps (`10_000` for learning reports, `5_000` for audit logs) return `413 Payload Too Large`. *Recommended:* Keep synchronous caps until async job queue is approved.
-- **D20-07 (Audit log visibility scope):** `audit_log:view` is global within `'default-academic'`. *Recommended:* Preserve.
+## 11. Finalized Owner Decisions
+- **D20-01 (Report view vs export permission):** Unified under `dashboard:view` / `audit_log:view`.
+- **D20-02 (Export current page vs all filtered results):** Exports all filtered results (up to synchronous cap).
+- **D20-03 (Business reporting timezone — FINALIZED):** Approved `Asia/Ho_Chi_Minh` (`UTC+7`) for dashboard daily/weekly/monthly buckets, `startDate`/`endDate` inclusive-start / exclusive-next-day-end boundaries, UI business timestamps, and explicit `Business Time (Asia/Ho_Chi_Minh)` / `submittedAtBusiness` CSV columns; UTC database storage and UTC API transport preserved.
+- **D20-04 (Audit write failure policy):** `AuditService.record()` is fail-open; `recordInTransaction()` is atomic with domain writes.
+- **D20-05 (Historical reporting after OrgUnit changes):** Uses current `User.orgUnitId` per `lms-business-rules`.
+- **D20-06 (Large export limits & async export):** Synchronous caps (`10_000` for learning reports, `5_000` for audit logs) return `413 Payload Too Large`.
+- **D20-07 (Audit log visibility scope — FINALIZED):** Non-destructive `AuditScope` enum (`PLATFORM` | `ACADEMIC` | `ORG`) + nullable `organizationId`. `Role.isSystemAdmin` sees all records including historical `NULL`; academic auditors (`audit_log:view`) see only `ACADEMIC` (`default-academic`); private orgs are isolated to `ORG` + `organizationId`.
+- **D20-08 (Operational telemetry — FINALIZED):** Restricted to `Role.isSystemAdmin`, exposed via `capabilities.viewOperationalTelemetry`, and hidden in UI from unauthorized users.
 
 ## 12. Implementation Phases
 - Phase 1: Controller `@AcademicAccess()`, `resolveReportScope`, `Cache-Control: private, no-store`, `pendingCertificates` cache isolation.
@@ -174,11 +179,11 @@
 | --- | --- | --- | --- | --- | --- |
 | `orgHeadline`, `orgSnapshot` | Active/total users, units, roles in viewer's tree | `dashboard:view` + `@AcademicAccess()` | `SysAdmin`: `'default-academic'`; Manager: `managedOrgUnitIds`; No units: `0`/`[]` | Only per `(scopeKey, days)` | Scoped by `scopeKey` |
 | `trainingKpis.totalEnrollments`, `completedEnrollments`, `completionRate`, `topUnits` | Canonical `VideoProgress` + homework + assessment completion | `dashboard:view` + `@AcademicAccess()` | `SysAdmin`: `'default-academic'`; Manager: `managedOrgUnitIds`; No units: `0`/`[]` | Only per `(scopeKey, days)` | Scoped by `scopeKey` |
-| `activeUsersChart`, `trainingKpis.activeLearnersToday` | Distinct active academic users with `AuditLog.status = 'SUCCESS'` per UTC bucket | `dashboard:view` + `@AcademicAccess()` | `SysAdmin`: `'default-academic'`; Manager: `managedOrgUnitIds`; No units: `0` | Only per `(scopeKey, days)` | Scoped by `scopeKey` |
+| `activeUsersChart`, `trainingKpis.activeLearnersToday` | Distinct active academic learners with real learning activity (`VideoProgress`, `AssessmentAttempt`, `HomeworkSubmissionAttempt`) per `Asia/Ho_Chi_Minh` bucket | `dashboard:view` + `@AcademicAccess()` | `SysAdmin`: `'default-academic'`; Manager: `managedOrgUnitIds`; No units: `0` | Only per `(scopeKey, days)` | Scoped by `scopeKey` |
 | `trainingKpis.totalAttempts`, `passedAttempts`, `passRate`, `averageScore` | Academic assessment attempt stats | `dashboard:view` + `@AcademicAccess()` | `resultScope(..., 'view', 'dashboard')` | No (computed per viewer) | Yes (`examScope`) |
 | `actionAlerts.pendingEnrollments` | Pending enrollment requests | `course_assignment:view` (via `reviewScope`) | `reviewScope(actorId, 'view')` | No | Yes |
 | `actionAlerts.pendingCertificates` | Pending certificate approvals | `certificate:view` + `managedOrgUnitIds` | `SysAdmin`: global; Manager: `managedOrgUnitIds` | No | Yes |
-| `aiTokens`, `mediaStorage`, `videoStreaming`, `security`, `actionAlerts.failedLogins24h` | Platform operational telemetry & security counters | `Role.isSystemAdmin` (`D20-08`) | `SysAdmin`: `'default-academic'`; Non-System-Admin: zeroed (`0` / `[]`) | Only per `GLOBAL` scope | Yes (hidden from non-SysAdmin) |
+| `aiTokens`, `mediaStorage`, `videoStreaming`, `security`, `actionAlerts.failedLogins24h`, `capabilities.viewOperationalTelemetry` | Platform operational telemetry & security counters | `Role.isSystemAdmin` (`D20-08`) | `SysAdmin`: `'default-academic'` (`viewOperationalTelemetry: true`); Non-System-Admin: zeroed (`0` / `[]`, `viewOperationalTelemetry: false`, hidden in UI) | Only per `GLOBAL` scope | Yes (hidden from non-SysAdmin) |
 
 ### 17.3 Additional Owner Decisions & Migration-Compatible Proposals
 
@@ -199,4 +204,32 @@
 | Frontend full lint (baseline) | `pnpm --filter lets-learn-web-frontend lint` | Entire `frontend/` workspace (checked in Round 1) | **BASELINE FAILURE** (2 pre-existing `react-hooks/refs` errors in `CreateLessonModal.tsx:118` & `EditLessonModal.tsx:125`) |
 | Frontend production build | `pnpm --filter lets-learn-web-frontend build` | Next.js 16.4.6 (Turbopack) | **PASS** |
 | FL-20 Playwright UI | `LMS_TEST_WEB_URL="http://127.0.0.1:3102" pnpm exec playwright test tests/fl20-reports-audit.spec.ts` | Next.js production server (`127.0.0.1:3102`) with **mocked API** | **PASS** (4/4 tests) |
-| Full-stack browser smoke test | — | Live Next.js + NestJS + PostgreSQL in browser | **NOT EXECUTED** |
+| Full-stack browser smoke test | — | Live Next.js + NestJS + PostgreSQL in browser | **NOT EXECUTED** (resolved in Section 18) |
+
+---
+
+## 18. Final Remediation & Policy Finalization (`D20-03`, `D20-07`, `D20-08`, `RPT-R11`–`RPT-R13`)
+
+- **Node.js / pnpm:** `v24.24.0` (matches `.nvmrc` = `24`) / `10.28.2`
+- **PostgreSQL 16 verification:** Isolated container `postgres:16-alpine` on `127.0.0.1:55439` with per-suite temporary schemas dropped on teardown (port `5432` untouched).
+
+### 18.1 Finalized Decisions & Remediations
+
+- **`D20-07` (Audit Log Scope):** Added `enum AuditScope { PLATFORM ACADEMIC ORG }` and nullable `auditScope`, `organizationId` + indexes via non-destructive migration `backend/prisma/migrations/20261226100000_audit_log_scope/migration.sql`. Historical rows remain `NULL` (unclassified, accessible only to `Role.isSystemAdmin`). Updated `AuditService` (`resolveAuditClassification`, `buildAuditScopeWhere`, `resolveAuditViewerScope`), `AuditController`, `AuditInterceptor`, and all transactional/non-transactional writers across auth, users, admin, homework, learner, and team-center. Enforced identical scope across `list`, `count`, `distinctActions`, filters, and CSV export.
+- **`D20-08` (Operational Telemetry):** Added `capabilities.viewOperationalTelemetry` (`true` for `Role.isSystemAdmin`, `false` otherwise) to `OverviewSummary`. Server keeps telemetry zeroed for unauthorized users and skips telemetry queries; UI (`frontend/app/admin/page.tsx`, `TrainingKpiCards.tsx`) hides `ResourceTelemetryCards` and `failedLogins24h` alert completely when `viewOperationalTelemetry` is `false`.
+- **`D20-03` (Business Reporting Timezone):** Standardized on `Asia/Ho_Chi_Minh` (`UTC+7`) via `backend/src/common/business-timezone.ts` and `frontend/lib/business-timezone.ts`. Applied inclusive start (`17:00:00.000Z` prior UTC day) and exclusive next-day end (`17:00:00.000Z` target UTC day) to `AuditService`, `AdminLogsService`, and `AdminOverviewService` (`aiTokens.trend7d`, `activeUsersChart`). Preserved UTC storage/transport and added explicit `Business Time (Asia/Ho_Chi_Minh)` / `submittedAtBusiness` (`+07:00`) CSV columns.
+- **`RPT-R11` (Active Learners KPI):** Refactored `activeUsersChart` and `trainingKpis.activeLearnersToday` in `AdminOverviewService` to count distinct active academic learners in effective scope across real learning activity (`VideoProgress`, `AssessmentAttempt`, `HomeworkSubmissionAttempt`), excluding login-only and administrative mutations.
+- **`RPT-R12` (NestJS Request Lifecycle):** Verified actual execution order: Guards (`JwtAuthGuard`, `PermissionsGuard`) run BEFORE `AuditInterceptor` (`403` guard rejections are NOT logged by `AuditInterceptor`), while `ValidationPipe` runs AFTER entering `AuditInterceptor` (authenticated/authorized `400` DTO rejections ARE logged as `AuditStatus.FAILED`, as are service failures).
+
+### 18.2 Final Verification Results
+
+| Check | Command | Environment / Scope | Result |
+| --- | --- | --- | --- |
+| Backend build & typecheck | `pnpm --filter lets-learn build` & `pnpm exec tsc --noEmit` (in `backend/`) | Node `v24.24.0`, pnpm `10.28.2` | **PASS** (0 errors) |
+| Touched unit specs | `pnpm --filter lets-learn test -- auth.service.spec.ts users.service.spec.ts` | Jest unit | `users.service.spec.ts` **PASS**; `auth.service.spec.ts` 12/13 (1 pre-existing `AUTH-03` `JwtStrategy` mock missing `userRoles`) |
+| FL-20 PostgreSQL 16 E2E (Round 1 + Round 2 + Final) | `$env:TEST_DATABASE_URL="postgresql://postgres:postgres@127.0.0.1:55439/fl20_test"; pnpm --filter lets-learn test:e2e -- fl20-reports-audit.e2e-spec.ts fl20-remediation-round2.e2e-spec.ts fl20-final-remediation.e2e-spec.ts` | Real PostgreSQL 16 (`55439`), isolated schemas + migration compatibility (`20261226100000_audit_log_scope` on empty & pre-seeded schemas) | **PASS** (3/3 suites, 15/15 tests) |
+| Report verification scripts | `unit-tree-report.verify.cjs` (6/6), `team-reports.verify.cjs` (7/7), `course-gates-completion.verify.cjs` (9/9) | Real PostgreSQL 16 (`55439`) | **PASS** (22/22 checks) |
+| Frontend typecheck & scoped lint | `pnpm exec tsc --noEmit` & scoped `eslint` on changed files (in `frontend/`) | Scoped to FL-20 changed files | **PASS** (0 errors, 0 warnings) |
+| Frontend production build | `pnpm --filter lets-learn-web-frontend build` | Next.js 16.4.6 (Turbopack) | **PASS** |
+| FL-20 Playwright UI (mocked) | `LMS_TEST_WEB_URL="http://127.0.0.1:3102" pnpm exec playwright test tests/fl20-reports-audit.spec.ts` | `next start` (`127.0.0.1:3102`) with mocked API | **PASS** (5/5 tests) |
+| FL-20 Real Full-Stack Browser Smoke | `LMS_TEST_WEB_URL="http://127.0.0.1:3106" pnpm exec playwright test tests/fl20-fullstack-smoke.spec.ts` | Live `next start` (`3106`) + live NestJS `dist/main.js` (`3105`) + real PostgreSQL 16 (`55439`, schema `fl20_fullstack_smoke`), **no API mocks** | **PASS** (2/2 specs covering all 6 scenarios) |
