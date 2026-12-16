@@ -8,6 +8,7 @@ import {
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { RbacAction, RbacModuleKey } from './rbac.constants';
+import { ACADEMIC_ORGANIZATION_ID } from '../team-center/team-scope.service';
 export type SessionActor = { id: string; sessionId: string };
 export type Db = Prisma.TransactionClient;
 export const roleInclude = { userRoles: { include: { role: true } } } as const;
@@ -58,6 +59,18 @@ export class RbacService {
   }
   async isSystemAdmin(id: string) {
     return isAdmin(await this.user(id));
+  }
+  async hasActiveAcademicMembership(id: string) {
+    return Boolean(
+      await this.db.membership.findFirst({
+        where: {
+          userId: id,
+          organizationId: ACADEMIC_ORGANIZATION_ID,
+          active: true,
+        },
+        select: { id: true },
+      }),
+    );
   }
   async getUserHighestRoleLevel(id: string) {
     return highestLevel(await this.user(id));

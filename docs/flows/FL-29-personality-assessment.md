@@ -26,6 +26,12 @@ flowchart LR
 | Lưu và nộp | Chỉ báo đã lưu khi API xác nhận. Điểm 0 là câu đã trả lời. Nộp thiếu câu bị chặn. Nộp lại trả cùng kết quả. | `personality-attempt.service.ts`, `scoring.ts` |
 | Hồ sơ và báo cáo | Chỉ chủ sở hữu xem kết quả chi tiết. Kết quả khảo sát lưu riêng với `User.mbtiType`. Thống kê tính cách mặc định tắt đóng góp, áp ngưỡng 10 người và đọc lại sự đồng ý ở lần truy vấn tiếp theo. | `profile-personality.tsx`, `personality-report.service.ts` |
 
+## Cập nhật kiểm chứng 2026-12-16
+
+Quyền quản trị và báo cáo Personality yêu cầu tài khoản đang hoạt động có membership `default-academic`; System Admin ở tổ chức riêng hoặc membership Academic đã tắt bị từ chối. Manager chỉ nhận cohort trong cây OrgUnit đang quản lý. Khi manager chỉ quản một nút con, báo cáo trả nhóm tại nút gốc trong phạm vi của manager, không bỏ sót và không gom người ngoài phạm vi. Worker retention tôn trọng `PERSONALITY_RETENTION_WORKER_ENABLED=false`, chống chạy chồng trong cùng tiến trình và không đổi `retentionDays`. Lời mời chỉ gọi `shown` sau khi hộp thoại đã render; request này bị hủy khi rời trang hoặc đổi tài khoản.
+
+Đã chạy `personality.e2e-spec.ts` (7/7 pass) và `fl29-personality-assessment.e2e-spec.ts` (5/5 pass) trên PostgreSQL 16 schema cô lập; scoring/import unit test: 20/20 pass; Playwright `personality.spec.ts` (12/12 pass) và `fl29-personality-assessment.spec.ts` (19/19 pass) cùng live BFF `fl29-live-bff.spec.ts` (1/1 pass). Xem chi tiết ma trận AC01–AC18 tại [kế hoạch FL-29](../FL-29-IMPLEMENTATION.md).
+
 ## Trạng thái tải ở màn học viên
 
 Trang hồ sơ giữ lịch sử khi phân trang, khóa phân trang lúc tải và cho thử lại khi lỗi. Lỗi xóa giữ hộp xác nhận và trang lịch sử. Trang khảo sát giữ phần giới thiệu khi bắt đầu, giữ đáp án khi nộp lỗi và khóa đến lúc chuyển kết quả khi nộp thành công. Khi lưu đáp án gặp answerChanged, trang lấy revision mới và thử lưu lại một lần cho xung đột đó. Trang kết quả báo rỗng hoặc lỗi.
@@ -62,3 +68,13 @@ Từ /profile chọn Khảo sát tính cách để xem lịch sử, đồng ý c
 - [ ] Đáp án trung lập được lưu và khôi phục sau khi tải lại. Đổi phiên bản mặc định trong lúc làm vẫn giữ câu hỏi ban đầu.
 - [ ] User khác và quản trị viên không đọc được kết quả cá nhân. Thu hồi đồng ý có hiệu lực ở lần đọc thống kê tiếp theo.
 - [ ] Bảng dưới ngưỡng chỉ hiển thị thông báo ẩn. Quản lý chỉ nhận báo cáo trong phạm vi được cấp.
+
+## Hồi quy FL-29
+
+Fixture admin chỉ có role cũ có thể nhận 403 khi tải mẫu. Dùng system_admin và khóa nội bộ thử nghiệm. Thiếu khóa phải trả 403. Mock trình duyệt dùng /api/bff và cung cấp counts.totalUnread để tránh lỗi tải trang.
+
+- [ ] Kiểm tra 0, 1, 9 người đồng ý, kể cả 9 người có 10 lượt. Phân bố phải bị ẩn.
+- [ ] Kiểm tra 11 → 10 → 9 người khi rút đồng ý. Ở 9 người, truy vấn tiếp theo phải ẩn phân bố.
+- [ ] Kiểm tra 7 lựa chọn ở 320, 360, 767, 768 và 1280px.
+
+[Tổng quan](../PROJECT_OVERVIEW.md) · [Kế hoạch](../FL-29-IMPLEMENTATION.md)

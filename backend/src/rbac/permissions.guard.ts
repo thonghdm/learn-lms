@@ -37,6 +37,11 @@ export class PermissionsGuard implements CanActivate {
         delete: hasPermission(user, permission.module, 'delete'),
       };
     }
+    if (
+      permission?.module.startsWith('personality_') &&
+      !(await this.rbac.hasActiveAcademicMembership(id))
+    )
+      throw new ForbiddenException('Academic membership required');
     if (isAdmin(user)) return true;
     if (
       !permission ||
