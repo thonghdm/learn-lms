@@ -35,7 +35,7 @@ Ma trận dựng theo yêu cầu đã xác nhận, dựa vào FL-25 và cấu tr
 - [x] AC15 Khôi phục chữ ký sau lỗi và xoay — so sánh canvas, gửi lại nguyên nét hoặc xóa rồi ký lại
 - [x] AC16 S-31 đa ngôn ngữ và polling — fl24-offline-sessions.spec.ts:159,343, sáu tổ hợp bố cục, polling và đóng bảng ở en
 - [ ] AC17 Build, lint, kiểu và hồi quy FL-24 — build và tsc hai phía đạt, lint chung lỗi có sẵn
-- [ ] AC18 Đối chiếu tài liệu, diff và SHA remote — xác minh SHA sau khi push, ghi kết quả cuối ở bàn giao
+- [x] AC18 Đối chiếu tài liệu, diff và SHA remote — git diff --cached --check và liên kết đạt. git ls-remote xác nhận commit triển khai 4655591e71d06797ad1eb544e2a47dcad9244dd4 trên origin/fix/fl-25-offline-attendance
 
 ## Kiến trúc và phát hiện
 
@@ -54,4 +54,4 @@ Node v24.24.0 đúng major 24, pnpm 10.28.2. PostgreSQL 16 riêng tại 127.0.0.
 - `pnpm --dir backend test:e2e --runInBand fl24-offline-sessions -t FL-25` trước sửa có hai ca đỏ. Sau sửa `pnpm --dir backend test:e2e --runInBand fl24-offline-sessions admin-courses.e2e` đạt 38/38. Nhóm FL-25 từ `backend/test/fl24-offline-sessions.e2e-spec.ts:346` dùng chung fixture FL-24, thư mục chữ ký tạm.
 - `pnpm --dir frontend exec playwright test tests/fl25-attendance.spec.ts tests/fl24-offline-sessions.spec.ts --workers=2 --reporter=list --timeout=60000` đạt 15/15, Chromium 390 và 1440 px, vi/en/zh-TW. Dùng LMS_TEST_WEB_URL trỏ tới Next dev cổng 3125, BFF và auth giả lập, SSR cục bộ trả khóa OFFLINE fl24-course có lessons và assessmentLinks rỗng. Sửa race đăng ký listener sau click và cố định dữ liệu survey/locale của test S-31.
 - Full-stack cục bộ dùng NextAuth, BFF, Nest AppModule cổng 33125, PostgreSQL và lưu PNG local. Chạy `node frontend/scripts/verify-fl25-live.mjs` với LMS_TEST_WEB_URL, FL25_USERNAME, FL25_PASSWORD của học viên thử nghiệm và FL25_QR mới từ pha IN yêu cầu ký. Lệnh ghi điểm danh thật trong môi trường thử nghiệm. Fixture Jest tạm mở pha và kiểm tra lại DB. UNVERIFIED đối với S-25 và S-31 toàn tuyến, thiết bị thật và kiểm thử tải kéo dài.
-- `pnpm --filter lets-learn build`, `pnpm --dir backend exec tsc --noEmit`, `pnpm --filter lets-learn-web-frontend build`, `pnpm --dir frontend exec tsc --noEmit` đạt. `pnpm --filter lets-learn-web-frontend lint` lỗi refs tại `frontend/components/admin/CreateLessonModal.tsx:118` và `frontend/components/admin/EditLessonModal.tsx:125`, 4 cảnh báo. Kết quả này có từ trước khi sửa UI.
+- `pnpm --filter lets-learn build`, `pnpm --dir backend exec tsc --noEmit`, `pnpm --filter lets-learn-web-frontend build`, `pnpm --dir frontend exec tsc --noEmit` đạt. `pnpm --filter lets-learn-web-frontend lint` lỗi refs tại `frontend/components/admin/CreateLessonModal.tsx:118` và `frontend/components/admin/EditLessonModal.tsx:125`, 4 cảnh báo. Kết quả này có từ trước khi sửa UI. ESLint riêng trên 6 tệp frontend thay đổi đạt.
