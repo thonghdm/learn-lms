@@ -26,6 +26,12 @@ flowchart LR
 | Lưu và nộp | Chỉ báo đã lưu khi API xác nhận. Điểm 0 là câu đã trả lời. Nộp thiếu câu bị chặn. Nộp lại trả cùng kết quả. | `personality-attempt.service.ts`, `scoring.ts` |
 | Hồ sơ và báo cáo | Chỉ chủ sở hữu xem kết quả chi tiết. Kết quả khảo sát lưu riêng với `User.mbtiType`. Thống kê tính cách mặc định tắt đóng góp, áp ngưỡng 10 người và đọc lại sự đồng ý ở lần truy vấn tiếp theo. | `profile-personality.tsx`, `personality-report.service.ts` |
 
+## Cập nhật kiểm chứng 2026-12-16
+
+Quyền quản trị và báo cáo Personality yêu cầu tài khoản đang hoạt động có membership `default-academic`; System Admin ở tổ chức riêng hoặc membership Academic đã tắt bị từ chối. Manager chỉ nhận cohort trong cây OrgUnit đang quản lý. Khi manager chỉ quản một nút con, báo cáo trả nhóm tại nút gốc trong phạm vi của manager, không bỏ sót và không gom người ngoài phạm vi. Worker retention tôn trọng `PERSONALITY_RETENTION_WORKER_ENABLED=false`, chống chạy chồng trong cùng tiến trình và không đổi `retentionDays`. Lời mời chỉ gọi `shown` sau khi hộp thoại đã render; request này bị hủy khi rời trang hoặc đổi tài khoản.
+
+Đã chạy `personality.e2e-spec.ts` với PostgreSQL schema cô lập: 7/7 test pass; scoring/import: 20/20 pass. Test đỏ khi tháo fix quyền/phạm vi và xanh sau khi áp lại. Các ca chưa chạy được giữ là PARTIAL trong [kế hoạch FL-29](../FL-29-IMPLEMENTATION.md): full actor matrix, migration redeploy matrix, concurrency đầy đủ, live BFF, ba locale và controlled-clock B9.
+
 ## Trạng thái tải ở màn học viên
 
 Trang hồ sơ giữ lịch sử khi phân trang, khóa phân trang lúc tải và cho thử lại khi lỗi. Lỗi xóa giữ hộp xác nhận và trang lịch sử. Trang khảo sát giữ phần giới thiệu khi bắt đầu, giữ đáp án khi nộp lỗi và khóa đến lúc chuyển kết quả khi nộp thành công. Khi lưu đáp án gặp answerChanged, trang lấy revision mới và thử lưu lại một lần cho xung đột đó. Trang kết quả báo rỗng hoặc lỗi.

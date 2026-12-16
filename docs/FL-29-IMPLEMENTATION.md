@@ -1,7 +1,7 @@
 FL-29 — Personality assessment, privacy and aggregate reporting
 Repository: https://github.com/thonghdm/learn-lms
 Dedicated branch: fix/fl-29-personality-assessment
-Status: Planned. Treat all risks below as verification targets until reproduced in current source.
+Status: In progress. Targeted fixes and verification are recorded below; composite acceptance criteria remain open where required evidence is missing.
 Related references: docs/personality-assessment.md, current FL-29, PROJECT_OVERVIEW.md, migration 20261224100000_personality_default_questions, related FL-27 PersonalityRetentionWorker.
 Execution prompt for Antigravity
 Audit the actual FL-29 implementation, reproduce defects, implement minimal justified fixes, run durable regression tests, update this plan and flow documentation, then commit and push the dedicated branch. Return the final report in Vietnamese.
@@ -63,25 +63,68 @@ Phase 1 — Baseline, complete source review and actual skills
 - [ ] Use deterministic concurrency with real DB and barrier/observed waits where possible. Assert persisted state, audit and reports. Use controlled-clock browser/network simulations for B9, revisions, invitation cancellation and ambiguous outcomes. Distinguish live backend, mocked BFF/auth, unit scoring and browser results.
 - [ ] Run relevant type checks, targeted lint and build for modified packages. Record exact commands, exit codes, counts, environment, reproducible fixtures and baseline failures. Do not make unrelated changes or mark unexecuted QA as PASS.
       AC Original acceptance criterion Status
-      01 Reviewed baseline, isolated branch, applicable source coverage and actual skills documented PENDING
-      02 Q01–Q28 migration is draft-only, idempotent and preserves existing configuration; release is explicit PENDING
-      03 Published snapshots, version/default lifecycle and in-flight attempt binding remain consistent under edits/concurrency PENDING
-      04 Academic eligibility, operation-specific RBAC and first authorized admin tab preserve scope PENDING
-      05 Excel template/preview/validation/import is permission-scoped, atomic and duplicate-safe PENDING
-      06 Voluntary invitation check/shown/later/decline and profile access obey eligibility and do not block LMS login PENDING
-      07 Invitation cancellation, stale identity, repeated/two-tab requests and selected action busy behavior are safe PENDING
-      08 Answer validation, seven score choices including zero, acknowledgment and reload/resume are correct PENDING
-      09 Two-tab revisions, stale responses, bounded answerChanged retry and save-versus-submit preserve intended answers PENDING
-      10 Complete submission, server scoring, neutral/tie rules, idempotency and unknown outcome reconciliation verified; User.mbtiType independent PENDING
-      11 Individual results/answers/history private to owner, no admin/manager/cross-org/IDOR/cache/export/log leakage PENDING
-      12 Default opt-out, explicit consent, withdrawal and current report reads preserve user privacy PENDING
-      13 Distinct consenting people threshold 10, suppression at 9 and filter/group/count disclosure checked; residual inference documented PENDING
-      14 Manager/report organization scope, current membership, transfer and relevant report filters enforced PENDING
-      15 History pagination, deletion, failed/uncertain delete and retention/report exclusion preserve privacy and consistency PENDING
-      16 Learner/admin localized UI, seven radios, 356px response area, mobile/desktop, B9 cooldown, upload and default labels verified PENDING
-      17 Durable real-PG/scoring/Playwright regression, relevant cross-flow verification, typecheck/lint/build and synchronized docs PENDING
-      18 Dedicated branch committed and pushed, remote SHA verified, no merge PENDING
+      01 Reviewed baseline, isolated branch, applicable source coverage and actual skills documented PARTIAL
+      02 Q01–Q28 migration is draft-only, idempotent and preserves existing configuration; release is explicit PARTIAL
+      03 Published snapshots, version/default lifecycle and in-flight attempt binding remain consistent under edits/concurrency PARTIAL
+      04 Academic eligibility, operation-specific RBAC and first authorized admin tab preserve scope PARTIAL
+      05 Excel template/preview/validation/import is permission-scoped, atomic and duplicate-safe PARTIAL
+      06 Voluntary invitation check/shown/later/decline and profile access obey eligibility and do not block LMS login PARTIAL
+      07 Invitation cancellation, stale identity, repeated/two-tab requests and selected action busy behavior are safe PARTIAL
+      08 Answer validation, seven score choices including zero, acknowledgment and reload/resume are correct PARTIAL
+      09 Two-tab revisions, stale responses, bounded answerChanged retry and save-versus-submit preserve intended answers PARTIAL
+      10 Complete submission, server scoring, neutral/tie rules, idempotency and unknown outcome reconciliation verified; User.mbtiType independent PARTIAL
+      11 Individual results/answers/history private to owner, no admin/manager/cross-org/IDOR/cache/export/log leakage PARTIAL
+      12 Default opt-out, explicit consent, withdrawal and current report reads preserve user privacy PARTIAL
+      13 Distinct consenting people threshold 10, suppression at 9 and filter/group/count disclosure checked; residual inference documented PARTIAL
+      14 Manager/report organization scope, current membership, transfer and relevant report filters enforced PARTIAL
+      15 History pagination, deletion, failed/uncertain delete and retention/report exclusion preserve privacy and consistency PARTIAL
+      16 Learner/admin localized UI, seven radios, 356px response area, mobile/desktop, B9 cooldown, upload and default labels verified PARTIAL
+      17 Durable real-PG/scoring/Playwright regression, relevant cross-flow verification, typecheck/lint/build and synchronized docs PARTIAL
+      18 Dedicated branch committed and pushed, remote SHA verified, no merge UNVERIFIED
       Add source references, test names, actual execution results and limitations for each criterion. Composite criteria remain PARTIAL if any required part is unverified. Keep separate evidence categories for scoring fixtures, real DB, mocked BFF and live tests.
+
+## Evidence update — 2026-12-16
+
+The reviewed baseline is `origin/main` `71ab8eb` plus the existing FL-29 branch at `c878ac7`. The requested FL-27 reference `9e8c476` is the tip of `origin/fix/fl-27-bootstrap-workers`; the personality retention change is in its parent `a6f56ad`. FL-27 and FL-28 were not merged. FL-29 carries only the retention-worker guard and in-process overlap protection needed by this flow. No retention period was changed.
+
+Skills read completely: `D:/HUIYI/lets-learn-lms/.agents/skills/lms-business-rules/SKILL.md`, `diagnosing-bugs/SKILL.md`, `tdd/SKILL.md`, `permission-and-leak-audit/SKILL.md`, `code-review/SKILL.md`, `C:/Users/Hoang/.agents/skills/verification-before-completion/SKILL.md`, `frontend-design/SKILL.md`, `web-design-guidelines/SKILL.md`, and the spreadsheet guidance at `C:/Users/Hoang/.codex/plugins/cache/openai-primary-runtime/spreadsheets/26.1215.10338/skills/spreadsheets/SKILL.md`. Spreadsheet authoring and live Excel skills were not used because no workbook was created or edited. The source review covered the AGENTS instructions, personality schema/migrations/seed, personality controllers/services/DTO/scoring/retention, RBAC and TeamScope dependencies, frontend learner/admin/invitation/report/import surfaces, BFF proxy, relevant tests, package/runtime configuration and linked FL-29 documentation. This is a targeted source review, not a claim that every tracked source file was read manually.
+
+Confirmed fixes:
+
+- `backend/src/rbac/permissions.guard.ts`, `backend/src/rbac/rbac.service.ts` and the personality controllers now require an active `default-academic` membership for personality administration and report access, including System Admin fixtures.
+- `backend/src/personality/personality-report.service.ts` filters manager cohorts to the live managed tree and groups a child-manager report at the manager's in-scope root rather than leaking or omitting the parent region.
+- `frontend/components/auth/personality-invitation.tsx` records `shown` from an effect after the dialog is rendered and aborts that request on navigation or account change.
+- `backend/src/personality/personality-retention.worker.ts` honours `PERSONALITY_RETENTION_WORKER_ENABLED=false` and prevents overlapping local purge runs without changing the configured retention period.
+
+Regression evidence:
+
+- `pnpm --dir backend test -- --runInBand --runTestsByPath src/personality/scoring.spec.ts src/personality/personality-import.spec.ts`: 2 suites, 20 tests passed.
+- `pnpm --dir backend test:e2e -- --runInBand personality.e2e-spec.ts`: 1 PostgreSQL suite, 7 tests passed on an isolated schema. It covers migration draft/settings state, import permission/atomicity, invitation check versus shown, membership denial, version snapshots, concurrent start/submit, owner privacy, distinct-consent threshold, manager root/child scope and retention/erasure.
+- Red-to-green evidence for the two new server regressions: with the production changes temporarily removed, the same PostgreSQL suite failed on foreign/inactive admin access and returned no row for a child manager; after restoration it passed 7/7.
+- `pnpm --dir backend exec tsc --noEmit`, `pnpm --filter lets-learn build`, `pnpm --dir frontend exec tsc --noEmit` and `pnpm --filter lets-learn-web-frontend build`: passed. Targeted frontend ESLint on the changed personality files: passed. Full frontend lint remains exit 1 with the baseline 2 unrelated errors and 5 warnings in non-FL-29 files. Production mocked-BFF Playwright `tests/personality.spec.ts`: 12/12 passed, including invitation shown. All-locale Playwright coverage, live BFF, migration redeploy and the broader cross-flow suite remain unverified.
+
+Acceptance evidence per original criterion:
+
+| AC | Status | Source/test evidence | Limitation remaining |
+| --- | --- | --- | --- |
+| 01 | PARTIAL | `git status/log/diff`, `AGENTS.md`, FL-29 docs, listed skills and targeted source review | Not a complete manual audit of every tracked file; push not yet verified. |
+| 02 | PARTIAL | `backend/prisma/migrations/20261224100000_personality_default_questions/migration.sql`; `personality.e2e-spec.ts` migration assertions and repeated seed | Fresh/seeded/repeated `migrate deploy` matrix is not separately executed. |
+| 03 | PARTIAL | `personality-catalog.service.ts`, `personality-attempt.service.ts`; E2E published snapshot and concurrent start/submit | Concurrent default changes, retirement policy and all snapshot conflict cases remain unverified. |
+| 04 | PARTIAL | `permissions.guard.ts`, `personality.controller.ts`, `personality-report.service.ts`; E2E foreign/inactive admin and manager scope | Full least-privilege actor matrix and first-tab browser verification remain. |
+| 05 | PARTIAL | `personality-import.controller.ts`, spreadsheet helper, import unit/E2E tests | Malformed/concurrent/stale preview, upload progress and all operation-specific UI states remain. |
+| 06 | PARTIAL | `personality-preferences.service.ts`, invitation controller/React component; E2E check/shown/later/decline and mocked BFF login fallback | Profile entry, new/existing eligibility and live login integration remain. |
+| 07 | PARTIAL | invitation component abort and selected-action state; new mocked-BFF shown test | Two-tab/account-switch/slow mutation browser cases are not all executed. |
+| 08 | PARTIAL | `personality.dto.ts`, `scoring.ts`, scoring 20/20, E2E zero/invalid/incomplete and Playwright radio tests | Three-locale and full keyboard/answer-area matrix remains. |
+| 09 | PARTIAL | row lock/revision logic in `personality-attempt.service.ts`, frontend bounded retry | Deterministic two-tab save/save, save/submit and stale-response races remain. |
+| 10 | PARTIAL | backend scoring and idempotent submit in `personality-attempt.service.ts`; E2E repeat submit/zero/MBTI isolation | Lost-response reconciliation and full tie/reverse/concurrency matrix remain. |
+| 11 | PARTIAL | owner predicates, `Cache-Control: no-store`, E2E other learner/admin result denial | Manager/cross-org/inactive, export/log/cache and BFF live denial matrix remains. |
+| 12 | PARTIAL | default false preference, owner consent route, E2E withdrawal and next report | Concurrent consent/report and all post-withdrawal combinations remain. |
+| 13 | PARTIAL | `personality-report.service.ts` distinct-user contributor count and E2E 11→10→9 suppression | Complete 0/1/9/10/11/filter/chart/export matrix and residual differencing decision remain. |
+| 14 | PARTIAL | TeamScope integration and new child-manager E2E | Transfers, inactive membership and supported filter contract remain. |
+| 15 | PARTIAL | erasure/retention worker and E2E purge plus owner deletion | Failed/uncertain deletion, pagination and account-deletion integration remain. |
+| 16 | PARTIAL | `LikertRow`, learner/admin pages, `usePolling`, mocked-BFF Playwright 12/12 and shown test | Full three-locale, 356px answer-area, B9 controlled-clock and upload/browser matrix remain. |
+| 17 | PARTIAL | backend/frontend typechecks and builds, 20 unit, 7 PG E2E and 12 Playwright tests | Full lint has 2 baseline errors/5 warnings outside FL-29; live BFF and broader dependency regressions remain. |
+| 18 | UNVERIFIED | Branch is dedicated and no merge/force-push has been performed | Commit, push and final remote SHA still required. |
       Phase 9 — Documentation, Git and final handoff
 - [ ] Update actual FL-29 flow, PROJECT_OVERVIEW.md, docs/personality-assessment.md, this implementation plan and BUGS.md/business rules only where verified changes warrant it. Never mark unexecuted QA complete. Explicitly document scope, immutable versioning, scoring/neutral semantics, consent, threshold and suppression, deletion and retention, and residual privacy limitations. Do not expose real personal data.
 - [ ] Review complete diff, exclude credentials, employee data, local configuration, generated artifacts and unrelated refactoring. Commit justified changes on fix/fl-29-personality-assessment and push. Verify final remote SHA. Do not merge main.

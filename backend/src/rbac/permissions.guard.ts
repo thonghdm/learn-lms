@@ -23,6 +23,11 @@ export class PermissionsGuard implements CanActivate {
     if (!id) throw new ForbiddenException('Authentication required');
     const user = await this.rbac.user(id);
     if (!user.active) throw new ForbiddenException('Account suspended');
+    if (
+      permission?.module.startsWith('personality_') &&
+      !(await this.rbac.hasActiveAcademicMembership(id))
+    )
+      throw new ForbiddenException('Academic membership required');
     if (isAdmin(user)) return true;
     if (
       !permission ||

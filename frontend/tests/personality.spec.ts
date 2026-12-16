@@ -14,6 +14,7 @@ async function setup(
   let failSave = false;
   let attempt = false;
   let decisions: string[] = [];
+  let shown = 0;
   const items = Array.from({ length: 28 }, (_, index) => ({
     id: "item-" + index,
     prompt: text("Statement " + (index + 1)),
@@ -81,6 +82,11 @@ async function setup(
       await route.fulfill({ status: 204, headers });
       return;
     }
+    if (path === "/personality/invitation/shown") {
+      shown += 1;
+      await route.fulfill({ status: 204, headers });
+      return;
+    }
     if (path === "/personality/overview") {
       await route.fulfill({ headers, json: overview });
       return;
@@ -136,6 +142,7 @@ async function setup(
       failSave = value;
     },
     decisions: () => decisions,
+    shown: () => shown,
   };
 }
 
@@ -218,6 +225,15 @@ test("learners can decline an invitation and stay in the LMS", async ({
   await expect(page.getByRole("dialog")).toHaveCount(0);
   expect(fixture.decisions()).toEqual(["DECLINED"]);
   await expect(page).toHaveURL(origin + "/");
+});
+
+test("records an invitation as shown after the dialog is rendered", async ({
+  page,
+}) => {
+  const fixture = await setup(page, { invite: true });
+  await page.goto(origin);
+  await expect(page.getByRole("dialog")).toBeVisible();
+  expect(fixture.shown()).toBe(1);
 });
 
 test("an unavailable invitation API leaves LMS navigation usable", async ({ page }) => {
