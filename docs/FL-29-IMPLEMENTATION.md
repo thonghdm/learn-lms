@@ -124,7 +124,7 @@ Acceptance evidence per original criterion:
 | 15 | PARTIAL | erasure/retention worker and E2E purge plus owner deletion | Failed/uncertain deletion, pagination and account-deletion integration remain. |
 | 16 | PARTIAL | `LikertRow`, learner/admin pages, `usePolling`, mocked-BFF Playwright 12/12 and shown test | Full three-locale, 356px answer-area, B9 controlled-clock and upload/browser matrix remain. |
 | 17 | PARTIAL | backend/frontend typechecks and builds, 20 unit, 7 PG E2E and 12 Playwright tests | Full lint has 2 baseline errors/5 warnings outside FL-29; live BFF and broader dependency regressions remain. |
-| 18 | UNVERIFIED | Branch is dedicated and no merge/force-push has been performed | Commit, push and final remote SHA still required. |
+| 18 | PASS | Commit `716baa3` pushed with `git push origin fix/fl-29-personality-assessment`; local and remote SHA both resolve to `716baa300c40116e0908d427a5673bdef6c9858b` | No merge or force-push performed. |
       Phase 9 — Documentation, Git and final handoff
 - [ ] Update actual FL-29 flow, PROJECT_OVERVIEW.md, docs/personality-assessment.md, this implementation plan and BUGS.md/business rules only where verified changes warrant it. Never mark unexecuted QA complete. Explicitly document scope, immutable versioning, scoring/neutral semantics, consent, threshold and suppression, deletion and retention, and residual privacy limitations. Do not expose real personal data.
 - [ ] Review complete diff, exclude credentials, employee data, local configuration, generated artifacts and unrelated refactoring. Commit justified changes on fix/fl-29-personality-assessment and push. Verify final remote SHA. Do not merge main.
