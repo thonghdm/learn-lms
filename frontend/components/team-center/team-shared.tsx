@@ -82,11 +82,13 @@ export function TeamReportFilters({
   query,
   onChange,
   minViews = false,
+  searchPlaceholder,
 }: {
   filters: TeamFilters;
   query: TeamQuery;
   onChange: (q: TeamQuery) => void;
   minViews?: boolean;
+  searchPlaceholder?: string;
 }) {
   const { t, locale } = useLocale();
   const d = t.teamCenter;
@@ -126,8 +128,8 @@ export function TeamReportFilters({
       <label className="space-y-2 text-sm">
         <span>{d.search}</span>
         <Input
-          aria-label={d.search}
-          placeholder={d.search}
+          aria-label={searchPlaceholder ?? d.search}
+          placeholder={searchPlaceholder ?? d.search}
           value={query.search || ""}
           onChange={(e) => update({ search: e.target.value })}
         />
@@ -153,12 +155,16 @@ export function TeamReportFilters({
   );
 }
 export function TeamExport({
+  ready,
+  search,
   token,
   report,
   query,
   locale,
 }: {
   token: string;
+  ready: boolean;
+  search?: string;
   report: TeamReportName;
   query: TeamQuery;
   locale: string;
@@ -180,6 +186,7 @@ export function TeamExport({
   return (
     <ButtonLoading
       variant="outline"
+      disabled={!ready || query.search !== (search || "")}
       loading={download.pending}
       loadingText={t.common.loading.exporting}
       onClick={() => void download.run()}

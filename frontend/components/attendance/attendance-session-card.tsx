@@ -58,7 +58,7 @@ export function AttendanceSessionCard({
   const mutationLabel = loadingLabel ?? t.common.loading.processing;
   const open = s.status === "CHECK_IN_OPEN" || s.status === "CHECK_OUT_OPEN";
   const localDate = (value: string) =>
-    formatSessionDateTime(value, intlTag, undefined, "medium");
+    formatSessionDateTime(value, intlTag, s.course?.timezone, "medium");
   const proctorName =
     [s.proctor?.firstName, s.proctor?.lastName].filter(Boolean).join(" ") ||
     s.proctor?.username ||

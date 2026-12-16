@@ -1,8 +1,31 @@
-import { Injectable, Logger } from '@nestjs/common';
-import { AuditSource, AuditStatus, Prisma } from '@prisma/client';
+import {
+  BadRequestException,
+  ForbiddenException,
+  Injectable,
+  Logger,
+  PayloadTooLargeException,
+} from '@nestjs/common';
+import { AuditScope, AuditSource, AuditStatus, Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { csvCell } from '../organizations/training-policy';
+import {
+  formatBusinessDateTime,
+  parseBusinessDateRange,
+} from '../common/business-timezone';
+import { roleInclude } from '../rbac/rbac.service';
+import { activeAcademicUser } from '../team-center/team-scope.service';
+import {
+  sanitizeAuditErrorMessage,
+  sanitizeAuditMetadata,
+} from './audit-sanitize';
 import { AuditLogsQueryDto } from './dto/audit-logs-query.dto';
+
+export const ACADEMIC_ORGANIZATION_ID = 'default-academic';
+
+export type AuditViewerScope =
+  | { kind: 'SYSTEM_ADMIN' }
+  | { kind: 'ACADEMIC'; organizationId: string }
+  | { kind: 'ORG'; organizationId: string };
 
 export interface AuditRecordInput {
   actorId?: string | null;
@@ -16,11 +39,70 @@ export interface AuditRecordInput {
   path?: string | null;
   ipAddress?: string | null;
   status?: AuditStatus;
+  auditScope?: AuditScope | null;
+  organizationId?: string | null;
   errorMessage?: string | null;
   metadataJson?: Prisma.InputJsonValue;
 }
 
+export function resolveAuditClassification(input: {
+  auditScope?: AuditScope | null;
+  organizationId?: string | null;
+}): { auditScope: AuditScope | null; organizationId: string | null } {
+  if (input.auditScope === AuditScope.PLATFORM) {
+    return { auditScope: AuditScope.PLATFORM, organizationId: null };
+  }
+  if (input.auditScope === AuditScope.ACADEMIC) {
+    return {
+      auditScope: AuditScope.ACADEMIC,
+      organizationId: input.organizationId ?? ACADEMIC_ORGANIZATION_ID,
+    };
+  }
+  if (input.auditScope === AuditScope.ORG) {
+    if (input.organizationId === ACADEMIC_ORGANIZATION_ID) {
+      return {
+        auditScope: AuditScope.ACADEMIC,
+        organizationId: ACADEMIC_ORGANIZATION_ID,
+      };
+    }
+    return {
+      auditScope: AuditScope.ORG,
+      organizationId: input.organizationId ?? null,
+    };
+  }
+  if (input.organizationId === ACADEMIC_ORGANIZATION_ID) {
+    return {
+      auditScope: AuditScope.ACADEMIC,
+      organizationId: ACADEMIC_ORGANIZATION_ID,
+    };
+  }
+  if (input.organizationId) {
+    return {
+      auditScope: AuditScope.ORG,
+      organizationId: input.organizationId,
+    };
+  }
+  return { auditScope: null, organizationId: null };
+}
+
+export function buildAuditScopeWhere(
+  scope: AuditViewerScope,
+): Prisma.AuditLogWhereInput {
+  if (scope.kind === 'SYSTEM_ADMIN') return {};
+  if (scope.kind === 'ACADEMIC') {
+    return {
+      auditScope: AuditScope.ACADEMIC,
+      organizationId: scope.organizationId,
+    };
+  }
+  return {
+    auditScope: AuditScope.ORG,
+    organizationId: scope.organizationId,
+  };
+}
+
 const SEVEN_DAYS_MS = 7 * 24 * 60 * 60 * 1000;
+const AUDIT_CSV_MAX_ROWS = 5000;
 
 export function extractClientIp(req: {
   headers?: Record<string, string | string[] | undefined>;
@@ -47,6 +129,7 @@ export class AuditService {
   constructor(private readonly prisma: PrismaService) {}
 
   async record(input: AuditRecordInput): Promise<void> {
+    const classification = resolveAuditClassification(input);
     try {
       await this.prisma.auditLog.create({
         data: {
@@ -61,10 +144,10 @@ export class AuditService {
           path: input.path || null,
           ipAddress: input.ipAddress || null,
           status: input.status ?? AuditStatus.SUCCESS,
-          errorMessage: input.errorMessage
-            ? input.errorMessage.slice(0, 1000)
-            : null,
-          metadataJson: input.metadataJson,
+          auditScope: classification.auditScope,
+          organizationId: classification.organizationId,
+          errorMessage: sanitizeAuditErrorMessage(input.errorMessage),
+          metadataJson: sanitizeAuditMetadata(input.metadataJson),
         },
       });
     } catch (error) {
@@ -80,6 +163,7 @@ export class AuditService {
     db: Prisma.TransactionClient,
     input: AuditRecordInput,
   ): Promise<void> {
+    const classification = resolveAuditClassification(input);
     await db.auditLog.create({
       data: {
         actorId: input.actorId || null,
@@ -93,34 +177,71 @@ export class AuditService {
         path: input.path || null,
         ipAddress: input.ipAddress || null,
         status: input.status ?? AuditStatus.SUCCESS,
-        errorMessage: input.errorMessage
-          ? input.errorMessage.slice(0, 1000)
-          : null,
-        metadataJson: input.metadataJson,
+        auditScope: classification.auditScope,
+        organizationId: classification.organizationId,
+        errorMessage: sanitizeAuditErrorMessage(input.errorMessage),
+        metadataJson: sanitizeAuditMetadata(input.metadataJson),
       },
     });
+  }
+
+  async resolveAuditViewerScope(actorId: string): Promise<AuditViewerScope> {
+    const actor = await this.prisma.user.findFirst({
+      where: { id: actorId, ...activeAcademicUser },
+      include: roleInclude,
+    });
+    if (!actor) {
+      throw new ForbiddenException('Permission denied');
+    }
+    if (actor.userRoles.some(({ role }) => role.isSystemAdmin)) {
+      return { kind: 'SYSTEM_ADMIN' };
+    }
+    if (
+      actor.canAccessConsole &&
+      actor.userRoles.some(
+        ({ role }) => role.permissions?.['audit_log']?.['view'] === true,
+      )
+    ) {
+      return { kind: 'ACADEMIC', organizationId: ACADEMIC_ORGANIZATION_ID };
+    }
+    throw new ForbiddenException('Permission denied');
+  }
+
+  private sanitizeRow<
+    T extends { errorMessage: string | null; metadataJson?: Prisma.JsonValue | null },
+  >(row: T): T {
+    return {
+      ...row,
+      errorMessage: sanitizeAuditErrorMessage(row.errorMessage),
+      ...(row.metadataJson !== undefined
+        ? {
+            metadataJson:
+              row.metadataJson === null
+                ? null
+                : (sanitizeAuditMetadata(row.metadataJson) as Prisma.JsonValue),
+          }
+        : {}),
+    };
   }
 
   private buildWhere(query: AuditLogsQueryDto): Prisma.AuditLogWhereInput {
     const where: Prisma.AuditLogWhereInput = {};
     const createdAt: Prisma.DateTimeFilter = {};
+    const range = parseBusinessDateRange(query.startDate, query.endDate);
 
-    if (query.startDate) {
-      createdAt.gte = new Date(query.startDate);
+    if (range.gte) {
+      createdAt.gte = range.gte;
     } else if (query.search) {
-      // Spec Fig 5.31: global search defaults to last 7 days when startDate is omitted
       createdAt.gte = new Date(Date.now() - SEVEN_DAYS_MS);
     }
 
-    if (query.endDate) {
-      const end = new Date(query.endDate);
-      if (query.endDate.length <= 10) {
-        end.setUTCHours(23, 59, 59, 999);
-      }
-      createdAt.lte = end;
+    if (range.lt) {
+      createdAt.lt = range.lt;
+    } else if (range.lte) {
+      createdAt.lte = range.lte;
     }
 
-    if (createdAt.gte || createdAt.lte) {
+    if (createdAt.gte || createdAt.lt || createdAt.lte) {
       where.createdAt = createdAt;
     }
 
@@ -161,8 +282,13 @@ export class AuditService {
     return where;
   }
 
-  async query(query: AuditLogsQueryDto = {}) {
-    const where = this.buildWhere(query);
+  async query(actorId: string, query: AuditLogsQueryDto = {}) {
+    const viewerScope = await this.resolveAuditViewerScope(actorId);
+    const scopeWhere = buildAuditScopeWhere(viewerScope);
+    const filterWhere = this.buildWhere(query);
+    const where: Prisma.AuditLogWhereInput = Object.keys(scopeWhere).length
+      ? { AND: [scopeWhere, filterWhere] }
+      : filterWhere;
     const page = Math.max(1, query.page ?? 1);
     const pageSize = Math.min(100, Math.max(1, query.pageSize ?? 20));
     const skip = (page - 1) * pageSize;
@@ -171,11 +297,12 @@ export class AuditService {
       this.prisma.auditLog.count({ where }),
       this.prisma.auditLog.findMany({
         where,
-        orderBy: { createdAt: 'desc' },
+        orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
         skip,
         take: pageSize,
       }),
       this.prisma.auditLog.findMany({
+        where: scopeWhere,
         distinct: ['action'],
         select: { action: true },
         orderBy: { action: 'asc' },
@@ -184,7 +311,7 @@ export class AuditService {
     ]);
 
     return {
-      items,
+      items: items.map((row) => this.sanitizeRow(row)),
       pagination: {
         page,
         pageSize,
@@ -195,16 +322,30 @@ export class AuditService {
     };
   }
 
-  async exportCsv(query: AuditLogsQueryDto = {}): Promise<string> {
-    const where = this.buildWhere(query);
+  async exportCsv(
+    actorId: string,
+    query: AuditLogsQueryDto = {},
+  ): Promise<string> {
+    const viewerScope = await this.resolveAuditViewerScope(actorId);
+    const scopeWhere = buildAuditScopeWhere(viewerScope);
+    const filterWhere = this.buildWhere(query);
+    const where: Prisma.AuditLogWhereInput = Object.keys(scopeWhere).length
+      ? { AND: [scopeWhere, filterWhere] }
+      : filterWhere;
     const rows = await this.prisma.auditLog.findMany({
       where,
-      orderBy: { createdAt: 'desc' },
-      take: 5000,
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+      take: AUDIT_CSV_MAX_ROWS + 1,
     });
+    if (rows.length > AUDIT_CSV_MAX_ROWS) {
+      throw new PayloadTooLargeException(
+        `CSV export exceeds the ${AUDIT_CSV_MAX_ROWS.toLocaleString()} row limit. Narrow the filters and try again.`,
+      );
+    }
 
     const header = [
       'Time',
+      'Business Time (Asia/Ho_Chi_Minh)',
       'Actor',
       'Action',
       'Resource Type',
@@ -220,6 +361,7 @@ export class AuditService {
       ...rows.map((r) =>
         [
           r.createdAt.toISOString(),
+          formatBusinessDateTime(r.createdAt),
           r.actorEmail || '',
           r.action,
           r.resourceType,
@@ -228,13 +370,13 @@ export class AuditService {
           r.source,
           r.ipAddress || '',
           r.status,
-          r.errorMessage || '',
+          sanitizeAuditErrorMessage(r.errorMessage) || '',
         ]
           .map(csvCell)
           .join(','),
       ),
     ];
 
-    return `\uFEFF${lines.join('\n')}`;
+    return `\uFEFF${lines.join('\r\n')}`;
   }
 }

@@ -24,7 +24,7 @@ export function useAsyncResource<T>(
   }: {
     enabled?: boolean;
     keepPreviousData?: boolean;
-    preserveDataOnError?: boolean;
+    preserveDataOnError?: boolean | ((error: unknown) => boolean);
   } = {},
 ) {
   const [request, setRequest] = useState(() => ({ deps, enabled }));
@@ -59,7 +59,10 @@ export function useAsyncResource<T>(
           result.result === "success"
             ? result.data
             : previous &&
-                (result.result === "canceled" || preserveDataOnError) &&
+                (result.result === "canceled" ||
+                  (typeof preserveDataOnError === "function"
+                    ? preserveDataOnError(result.error)
+                    : preserveDataOnError)) &&
                 (previous.request === request || keepPreviousData)
               ? previous.data
               : null,

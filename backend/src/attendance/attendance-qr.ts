@@ -15,7 +15,8 @@ export function parseAttendanceToken(token: string) {
   const [id, phase, rawBucket, signature, extra] = token.split(':');
   const bucket = Number(rawBucket);
   if (
-    extra ||
+    extra !== undefined ||
+    String(bucket) !== rawBucket ||
     !/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(
       id ?? '',
     ) ||

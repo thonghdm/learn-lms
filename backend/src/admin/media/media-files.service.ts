@@ -2,6 +2,7 @@ import {
   BadRequestException,
   Injectable,
   NotFoundException,
+  OnModuleInit,
   Optional,
   ServiceUnavailableException,
 } from '@nestjs/common';
@@ -28,12 +29,20 @@ import {
 } from '../../media-storage/storage-key.factory';
 import { MAX_MEDIA_BYTES } from './media-file-policy';
 
+const B2_REQUIRED_ENV_KEYS = [
+  'B2_ENDPOINT',
+  'B2_REGION',
+  'B2_BUCKET_NAME',
+  'B2_KEY_ID',
+  'B2_APPLICATION_KEY',
+] as const;
+
 export interface StoredAssetFile {
   storageKey: string;
   storageDriver: string;
 }
 @Injectable()
-export class MediaFilesService {
+export class MediaFilesService implements OnModuleInit {
   readonly localRoot: string;
   private readonly keyFactory: StorageKeyFactory;
   constructor(
@@ -47,17 +56,32 @@ export class MediaFilesService {
     );
     this.keyFactory = keyFactory ?? new StorageKeyFactory(config);
   }
+  onModuleInit() {
+    void this.driver;
+  }
   get driver(): 'local' | 'b2' {
-    return this.config.get('MEDIA_STORAGE_DRIVER') !== 'local' &&
-      [
-        'B2_ENDPOINT',
-        'B2_REGION',
-        'B2_BUCKET_NAME',
-        'B2_KEY_ID',
-        'B2_APPLICATION_KEY',
-      ].every((key) => this.config.get<string>(key)?.trim())
-      ? 'b2'
-      : 'local';
+    const configured = this.config
+      .get<string>('MEDIA_STORAGE_DRIVER')
+      ?.trim()
+      .toLowerCase();
+    const missingB2 = B2_REQUIRED_ENV_KEYS.filter(
+      (key) => !this.config.get<string>(key)?.trim(),
+    );
+    if (configured === 'local') return 'local';
+    if (configured === 'b2') {
+      if (missingB2.length > 0) {
+        throw new ServiceUnavailableException(
+          `Media storage configuration missing: ${missingB2.join(', ')}`,
+        );
+      }
+      return 'b2';
+    }
+    if (configured && configured !== 'auto') {
+      throw new ServiceUnavailableException(
+        `Unsupported MEDIA_STORAGE_DRIVER: ${configured}`,
+      );
+    }
+    return missingB2.length === 0 ? 'b2' : 'local';
   }
   isReadableStorageKey(driver: string, key: string): boolean {
     if (driver === 'b2') return this.keyFactory.isReadableB2Key(key);

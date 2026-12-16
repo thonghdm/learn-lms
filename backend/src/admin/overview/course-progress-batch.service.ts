@@ -1,7 +1,55 @@
 import { Injectable } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
 import type { LearnerDashboardStatus } from '../../learner/learner-dashboard.types';
 import { computeCourseProgress } from '../../learner/learning-progress.util';
+
+export function canonicalCompletedEnrollmentSql(): Prisma.Sql {
+  return Prisma.sql`
+    EXISTS (
+      SELECT 1 FROM "Lesson" l WHERE l."courseId" = e."courseId"
+    )
+    AND NOT EXISTS (
+      SELECT 1 FROM "Lesson" l
+      WHERE l."courseId" = e."courseId"
+        AND NOT EXISTS (
+          SELECT 1 FROM "VideoProgress" vp
+          WHERE vp."userId" = e."userId"
+            AND vp."courseId" = e."courseId"
+            AND vp."lessonId" = l.id
+            AND vp.completed = TRUE
+        )
+    )
+    AND (
+      c."homeworkEnabled" = FALSE
+      OR NOT EXISTS (
+        SELECT 1 FROM "HomeworkAssignment" ha
+        WHERE ha."courseId" = e."courseId"
+          AND ha.status = 'PUBLISHED'
+          AND ha."requiredForCompletion" = TRUE
+          AND NOT EXISTS (
+            SELECT 1 FROM "HomeworkSubmission" hs
+            WHERE hs."assignmentId" = ha.id
+              AND hs."userId" = e."userId"
+              AND hs."currentStatus" = 'APPROVED'
+          )
+      )
+    )
+    AND NOT EXISTS (
+      SELECT 1 FROM "CourseAssessmentLink" cal
+      JOIN "Assessment" a ON a.id = cal."assessmentId"
+      WHERE cal."courseId" = e."courseId"
+        AND cal."requiredForCompletion" = TRUE
+        AND a.status = 'PUBLISHED'
+        AND NOT EXISTS (
+          SELECT 1 FROM "AssessmentAttempt" aa
+          WHERE aa."assessmentId" = cal."assessmentId"
+            AND aa."userId" = e."userId"
+            AND aa.passed = TRUE
+        )
+    )
+  `;
+}
 
 export interface EnrollmentToEvaluate {
   id: string;
@@ -54,6 +102,7 @@ export class CourseProgressBatchService {
             courseId: { in: courseIds },
             status: 'PUBLISHED',
             requiredForCompletion: true,
+            course: { homeworkEnabled: true },
           },
           select: {
             id: true,

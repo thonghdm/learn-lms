@@ -56,6 +56,7 @@ export interface SessionInput {
   requireCheckOut: boolean;
 }
 export interface AttendanceQr {
+  serverNow: string;
   token: string;
   phase: "IN" | "OUT";
   expiresAt: string;

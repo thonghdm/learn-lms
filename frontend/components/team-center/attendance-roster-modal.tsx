@@ -96,7 +96,14 @@ export function AttendanceRosterModal({
   });
   const busy = update.pending || cancel.pending;
   const reportError = (error: unknown) => {
-    if (classifyApiError(error).kind === "canceled") return;
+    const classified = classifyApiError(error);
+    if (classified.kind === "canceled") return;
+    if (classified.isUncertainOutcome) {
+      toast.error(t.common.loading.ambiguousOutcome);
+      resource.reload();
+      onUpdated();
+      return;
+    }
     toast.error(getLocalizedApiError(error, t, { fallback: d.error }));
   };
   const summary = resource.data?.summary;

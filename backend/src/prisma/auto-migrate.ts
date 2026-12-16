@@ -81,10 +81,48 @@ function resolvePrismaCli(backendRoot: string): string {
   }
 }
 
-function parseNonNegativeInt(raw: string | undefined, fallback: number): number {
+function parseBoundedInt(
+  raw: string | undefined,
+  fallback: number,
+  name: string,
+  min: number,
+  max: number,
+): number {
   if (raw === undefined || raw.trim() === '') return fallback;
-  const parsed = Number(raw);
-  return Number.isInteger(parsed) && parsed >= 0 ? parsed : fallback;
+  const parsed = Number(raw.trim());
+  if (!Number.isInteger(parsed) || parsed < min || parsed > max) {
+    throw new Error(
+      `Invalid ${name} value "${raw}". Expected an integer between ${min} and ${max}.`,
+    );
+  }
+  return parsed;
+}
+
+export function validateDatabaseUrl(databaseUrl: string): void {
+  let parsed: URL;
+  try {
+    parsed = new URL(databaseUrl);
+  } catch {
+    throw new Error(
+      'Invalid DATABASE_URL. Expected a valid PostgreSQL connection URL.',
+    );
+  }
+  if (parsed.protocol !== 'postgresql:' && parsed.protocol !== 'postgres:') {
+    throw new Error(
+      'Invalid DATABASE_URL protocol. Expected postgresql:// or postgres://.',
+    );
+  }
+}
+
+export function redactDatabaseUrls(text: string, databaseUrl?: string): string {
+  let sanitized = text.replace(
+    /\b(postgres(?:ql)?:\/\/)([^@\s/]+)@/gi,
+    '$1<REDACTED>@',
+  );
+  if (databaseUrl) {
+    sanitized = sanitized.split(databaseUrl).join('<REDACTED_DATABASE_URL>');
+  }
+  return sanitized;
 }
 
 function sleep(ms: number): Promise<void> {
@@ -111,18 +149,34 @@ export async function runAutoMigrations(
     return { ran: false, skipped: true, attempts: 0 };
   }
 
-  const databaseUrl = options.databaseUrl ?? process.env.DATABASE_URL;
+  const databaseUrl = (options.databaseUrl ?? process.env.DATABASE_URL)?.trim();
   if (!databaseUrl) {
     throw new Error(
       'DATABASE_URL is not set. Configure DATABASE_URL or disable automatic startup migrations with AUTO_MIGRATE=false.',
     );
   }
+  validateDatabaseUrl(databaseUrl);
 
   const schemaPath = join(backendRoot, 'prisma', 'schema.prisma');
   const prismaCli = resolvePrismaCli(backendRoot);
-  const retries = options.retries ?? parseNonNegativeInt(process.env.AUTO_MIGRATE_RETRIES, 5);
+  const retries =
+    options.retries ??
+    parseBoundedInt(
+      process.env.AUTO_MIGRATE_RETRIES,
+      5,
+      'AUTO_MIGRATE_RETRIES',
+      0,
+      20,
+    );
   const retryDelayMs =
-    options.retryDelayMs ?? parseNonNegativeInt(process.env.AUTO_MIGRATE_RETRY_DELAY_MS, 2000);
+    options.retryDelayMs ??
+    parseBoundedInt(
+      process.env.AUTO_MIGRATE_RETRY_DELAY_MS,
+      2000,
+      'AUTO_MIGRATE_RETRY_DELAY_MS',
+      0,
+      60000,
+    );
 
   logger.log('Checking and applying pending PostgreSQL migrations...');
 
@@ -146,7 +200,11 @@ export async function runAutoMigrations(
       return { ran: true, skipped: false, attempts: attempt, output };
     } catch (error) {
       const err = error as { stdout?: string; stderr?: string; message?: string };
-      const details = [err.stderr, err.stdout, err.message].filter(Boolean).join('\n').trim();
+      const rawDetails = [err.stderr, err.stdout, err.message]
+        .filter(Boolean)
+        .join('\n')
+        .trim();
+      const details = redactDatabaseUrls(rawDetails, databaseUrl);
       const canRetry = attempt <= retries && isTransientConnectionError(details);
       if (!canRetry) {
         logger.error(`Migration failed:\n${details}`);

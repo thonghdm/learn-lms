@@ -9,7 +9,7 @@ import {
   NotFoundException,
   ServiceUnavailableException,
 } from '@nestjs/common';
-import { HomeworkAssignmentStatus, Prisma } from '@prisma/client';
+import { AuditScope, HomeworkAssignmentStatus, Prisma } from '@prisma/client';
 import { AuditService } from '../audit/audit.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { Db, RbacService } from '../rbac/rbac.service';
@@ -567,6 +567,8 @@ export class HomeworkService {
             resourceType: 'HomeworkSubmission',
             resourceId: submissionId,
             resourceName: assignment.title,
+            auditScope: AuditScope.ACADEMIC,
+            organizationId: academic,
             metadataJson: json({
               assignmentId,
               attemptId: attempt.id,
@@ -654,6 +656,8 @@ export class HomeworkService {
       action: 'HOMEWORK.FILE_ACCESSED',
       resourceType: 'HomeworkSubmissionAttempt',
       resourceId: attemptId,
+      auditScope: AuditScope.ACADEMIC,
+      organizationId: academic,
       metadataJson: json({
         courseId,
         assignmentId: attempt.submission.assignmentId,
@@ -742,6 +746,8 @@ export class HomeworkService {
       action: 'HOMEWORK.FILE_ACCESSED',
       resourceType: 'HomeworkSubmission',
       resourceId: submissionId,
+      auditScope: AuditScope.ACADEMIC,
+      organizationId: academic,
       metadataJson: json({
         courseId,
         assignmentId: submission.assignmentId,
@@ -796,6 +802,8 @@ export class HomeworkService {
       action: 'HOMEWORK.FILE_ACCESSED',
       resourceType: 'HomeworkAssignmentAttachment',
       resourceId: attachmentId,
+      auditScope: AuditScope.ACADEMIC,
+      organizationId: academic,
       metadataJson: json({
         courseId,
         assignmentId: attachment.assignmentId,
@@ -888,6 +896,8 @@ export class HomeworkService {
             resourceType: 'HomeworkAssignmentAttachment',
             resourceId: created.id,
             resourceName: created.displayName,
+            auditScope: AuditScope.ACADEMIC,
+            organizationId: academic,
             metadataJson: json({ assignmentId }),
           });
           commitPending = true;
@@ -966,6 +976,8 @@ export class HomeworkService {
         resourceType: 'HomeworkAssignmentAttachment',
         resourceId: attachmentId,
         resourceName: attachment.displayName,
+        auditScope: AuditScope.ACADEMIC,
+        organizationId: academic,
         metadataJson: json({
           assignmentId,
           reason: dto.reason.trim(),
@@ -1014,6 +1026,8 @@ export class HomeworkService {
       action: 'HOMEWORK.FILE_ACCESSED',
       resourceType: 'HomeworkAssignmentAttachment',
       resourceId: attachmentId,
+      auditScope: AuditScope.ACADEMIC,
+      organizationId: academic,
       metadataJson: json({
         courseId,
         assignmentId: attachment.assignmentId,
@@ -1067,6 +1081,8 @@ export class HomeworkService {
       resourceType: 'HomeworkAssignment',
       resourceId,
       resourceName,
+      auditScope: AuditScope.ACADEMIC,
+      organizationId: academic,
       metadataJson: json({ changedFields, ...metadata }),
     });
   }
@@ -1612,6 +1628,8 @@ export class HomeworkService {
         resourceType: 'HomeworkSubmission',
         resourceId: submissionId,
         resourceName: submission.assignment.title,
+        auditScope: AuditScope.ACADEMIC,
+        organizationId: academic,
         metadataJson: json({
           assignmentId: submission.assignmentId,
           learnerId: submission.userId,
@@ -1707,6 +1725,8 @@ export class HomeworkService {
             resourceType: 'HomeworkSubmission',
             resourceId: submissionId,
             resourceName: submission.assignment.title,
+            auditScope: AuditScope.ACADEMIC,
+            organizationId: academic,
             metadataJson: json({
               assignmentId: submission.assignment.id,
               attemptNumber: attempt.attemptNumber,
@@ -1850,6 +1870,8 @@ export class HomeworkService {
             resourceType: 'HomeworkSubmission',
             resourceId: submissionId,
             resourceName: submission.assignment.title,
+            auditScope: AuditScope.ACADEMIC,
+            organizationId: academic,
             metadataJson: json({
               assignmentId: submission.assignment.id,
               attemptNumber: attempt.attemptNumber,
@@ -1961,6 +1983,8 @@ export class HomeworkService {
             resourceType: 'HomeworkSubmission',
             resourceId: submissionId,
             resourceName: submission.assignment.title,
+            auditScope: AuditScope.ACADEMIC,
+            organizationId: academic,
             metadataJson: json({
               assignmentId: submission.assignment.id,
               attemptNumber: attempt.attemptNumber,
@@ -2070,6 +2094,8 @@ export class HomeworkService {
           resourceType: 'HomeworkSubmission',
           resourceId: submissionId,
           resourceName: submission.assignment.title,
+          auditScope: AuditScope.ACADEMIC,
+          organizationId: academic,
           metadataJson: json({
             assignmentId: submission.assignment.id,
             fileCount: submission.attempts.length,
@@ -2156,6 +2182,8 @@ export class HomeworkService {
       action: 'HOMEWORK.SUBMISSIONS_EXPORTED',
       resourceType: 'Course',
       resourceId: courseId,
+      auditScope: AuditScope.ACADEMIC,
+      organizationId: academic,
       metadataJson: json({
         assignmentId: query.assignmentId ?? null,
         status: query.status ?? null,
@@ -2247,6 +2275,8 @@ export class HomeworkService {
         action: 'HOMEWORK.SUBMISSION_FILES_EXPORTED',
         resourceType: 'Course',
         resourceId: courseId,
+        auditScope: AuditScope.ACADEMIC,
+        organizationId: academic,
         metadataJson: json({
           assignmentId: query.assignmentId ?? null,
           status: query.status ?? null,

@@ -112,6 +112,8 @@ export class OrgUnitTransferService implements OnModuleInit, OnModuleDestroy {
         resourceType: 'OrgUnitTransfer',
         resourceId: transfer.id,
         source: automatic ? 'SYSTEM' : 'HTTP',
+        auditScope: 'ACADEMIC',
+        organizationId: 'default-academic',
         metadataJson: {
           userId: transfer.userId,
           fromOrgUnitId: transfer.fromOrgUnitId,
@@ -303,6 +305,8 @@ export class OrgUnitTransferService implements OnModuleInit, OnModuleDestroy {
           actorId,
           action: 'ORG_UNIT_TRANSFER_CANCEL',
           resourceType: 'OrgUnitTransfer',
+          auditScope: 'ACADEMIC',
+          organizationId: 'default-academic',
           resourceId: updated.id,
           source: 'HTTP',
           metadataJson: {

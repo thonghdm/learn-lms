@@ -153,6 +153,8 @@ export async function recordAssignment(
       resourceType: 'CourseAssignmentRule',
       action: 'COURSE_ASSIGNMENT.' + operation,
       source: actorId ? 'HTTP' : 'SYSTEM',
+      auditScope: 'ACADEMIC',
+      organizationId: 'default-academic',
       metadataJson,
     },
   });

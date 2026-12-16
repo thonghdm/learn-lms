@@ -1,6 +1,7 @@
 "use client";
 import { PageLoading } from "@/components/ui/loading";
 import type { TeamQuery } from "@/types/team-center";
+import { usePolling } from "@/hooks/usePolling";
 import { Suspense } from "react";
 import Link from "next/link";
 import { useSession } from "next-auth/react";
@@ -41,6 +42,9 @@ function TeamCenterContent({
   const { t } = useLocale();
   const d = t.teamCenter;
   const resource = useTeamResource(token, {}, loadTeamScope);
+  usePolling(() => {
+    if (!resource.loading) resource.reload();
+  }, 30_000, { enabled: Boolean(token), refetchOnFocus: true });
   return (
     <div className="flex flex-1 flex-col bg-background text-foreground">
       <MainNav />
@@ -62,8 +66,19 @@ function TeamCenterContent({
         ) : resource.data?.hasAccess && token ? (
           <Suspense fallback={<PageLoading variant="dashboard" />}>
             <TeamCenterShell
+              key={JSON.stringify([
+                [...(resource.data.managedUnitIds ?? [])].sort(),
+                resource.data.hasDashboardAccess,
+                resource.data.hasCertificatesAccess,
+                resource.data.hasAttendanceAccess,
+              ])}
               scope={resource.data}
-              dashboard={<TeamDashboardPanel token={token} />}
+              dashboard={
+                <TeamDashboardPanel
+                  token={token}
+                  scopeTotalEmployees={resource.data.totalEmployees}
+                />
+              }
               attendance={
                 <TeamAttendancePanel
                   standalone={
@@ -72,7 +87,12 @@ function TeamCenterContent({
                   }
                 />
               }
-              certificates={<TeamCertificatesPanel token={token} />}
+              certificates={
+                <TeamCertificatesPanel
+                  token={token}
+                  scopeTotalEmployees={resource.data.totalEmployees}
+                />
+              }
             />
           </Suspense>
         ) : (

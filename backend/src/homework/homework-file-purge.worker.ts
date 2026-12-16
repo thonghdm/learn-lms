@@ -52,6 +52,7 @@ export class HomeworkFilePurgeWorker implements OnModuleInit, OnModuleDestroy {
       });
 
       for (const job of jobs) {
+        const leaseUntil = new Date(now.getTime() + CLAIM_LEASE_MS);
         const claimed = await this.db.homeworkFileDeletion.updateMany({
           where: {
             id: job.id,
@@ -61,7 +62,7 @@ export class HomeworkFilePurgeWorker implements OnModuleInit, OnModuleDestroy {
           data: {
             status: 'PROCESSING',
             attempts: { increment: 1 },
-            nextAttemptAt: new Date(now.getTime() + CLAIM_LEASE_MS),
+            nextAttemptAt: leaseUntil,
           },
         });
         if (claimed.count !== 1) continue;
@@ -141,15 +142,20 @@ export class HomeworkFilePurgeWorker implements OnModuleInit, OnModuleDestroy {
             storageDriver: job.storageDriver,
             storageKey: job.storageKey,
           });
-          await this.db.$transaction(async (tx) => {
-            await tx.homeworkFileDeletion.update({
-              where: { id: job.id },
+          const completed = await this.db.$transaction(async (tx) => {
+            const updated = await tx.homeworkFileDeletion.updateMany({
+              where: {
+                id: job.id,
+                status: 'PROCESSING',
+                nextAttemptAt: leaseUntil,
+              },
               data: {
                 status: 'COMPLETED',
                 lastError: null,
                 completedAt: now,
               },
             });
+            if (updated.count !== 1) return false;
             if (job.ownerType === 'HomeworkSubmission') {
               const outstanding = await tx.homeworkFileDeletion.count({
                 where: {
@@ -175,24 +181,27 @@ export class HomeworkFilePurgeWorker implements OnModuleInit, OnModuleDestroy {
                   where: { id: job.ownerId },
                 });
             }
+            return true;
           });
-          result.deleted++;
+          if (completed) result.deleted++;
         } catch {
           const attempts = job.attempts + 1;
           const delay = Math.min(
             60_000 * 2 ** Math.min(attempts - 1, 10),
             MAX_RETRY_DELAY_MS,
           );
-          await this.db.homeworkFileDeletion.updateMany({
-            where: { id: job.id, status: 'PROCESSING' },
+          const failedUpdate = await this.db.homeworkFileDeletion.updateMany({
+            where: { id: job.id, status: 'PROCESSING', nextAttemptAt: leaseUntil },
             data: {
               status: 'FAILED',
               lastError: 'Storage deletion failed',
               nextAttemptAt: new Date(now.getTime() + delay),
             },
           });
-          this.logger.error(`Homework file purge failed for job ${job.id}`);
-          result.failed++;
+          if (failedUpdate.count === 1) {
+            this.logger.error(`Homework file purge failed for job ${job.id}`);
+            result.failed++;
+          }
         }
       }
       return result;

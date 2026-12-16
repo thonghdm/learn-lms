@@ -308,6 +308,8 @@ export class LearnerCertificatesService {
               resourceId: record.id,
               resourceName: record.courseTitle,
               source: 'HTTP',
+              auditScope: 'ACADEMIC',
+              organizationId: 'default-academic',
             },
           });
           commitPending = true;
@@ -480,6 +482,8 @@ export class LearnerCertificatesService {
           resourceId: cert.id,
           resourceName: cert.courseTitle,
           source: 'HTTP',
+          auditScope: 'ACADEMIC',
+          organizationId: 'default-academic',
           metadataJson: { previousStatus: cert.approvalStatus },
         },
       });

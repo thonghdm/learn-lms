@@ -33,7 +33,10 @@ export class TeamAttendanceService {
   async list(actorId: string) {
     await this.access.member(this.db, actorId);
     const sessions = await this.db.offlineSession.findMany({
-      where: { proctorUserId: actorId, course: { organizationId: academic } },
+      where: {
+        proctorUserId: actorId,
+        course: { organizationId: academic, deliveryMode: 'OFFLINE' },
+      },
       include: {
         course: {
           select: {
@@ -157,14 +160,16 @@ export class TeamAttendanceService {
     )
       throw new BadRequestException('Attendance is not open');
     const phase = s.status === 'CHECK_IN_OPEN' ? 'IN' : 'OUT';
-    const token = signAttendanceToken(id, phase, s.qrSecret);
+    const bucket = Math.floor(now / 60000);
+    const token = signAttendanceToken(id, phase, s.qrSecret, bucket);
     const origin = (
       process.env.FRONTEND_URL || 'http://localhost:3000'
     ).replace(/\/$/, '');
     return {
       token,
       phase,
-      expiresAt: new Date((Math.floor(now / 60000) + 2) * 60000),
+      serverNow: new Date(now),
+      expiresAt: new Date((bucket + 2) * 60000),
       refreshAfterSeconds: 45,
       scanUrl: `${origin}/attendance/scan?token=${encodeURIComponent(token)}`,
     };
@@ -268,7 +273,12 @@ export class TeamAttendanceService {
       checkedOut: activeRows.filter((r) => r.status === 'CHECKED_OUT').length,
     };
     const search = q.search?.trim().toLowerCase();
-    const filtered = rows.filter(
+    const visibleRows = rows.filter(
+      (r) =>
+        r.status !== 'CANCELLED' ||
+        Boolean(r.checkedInAt || r.checkedOutAt || r.note),
+    );
+    const filtered = visibleRows.filter(
       (r) =>
         (!q.filter ||
           q.filter === 'ALL' ||
@@ -397,6 +407,8 @@ export class TeamAttendanceService {
           action: 'ATTENDANCE_MANUAL',
           resourceType: 'OfflineAttendance',
           resourceId: record.id,
+          auditScope: 'ACADEMIC',
+          organizationId: 'default-academic',
           metadataJson: {
             previousStatus: record.status,
             status: dto.status,
@@ -440,6 +452,8 @@ export class TeamAttendanceService {
           action: 'ATTENDANCE_CANCELLED',
           resourceType: 'OfflineAttendance',
           resourceId: record.id,
+          auditScope: 'ACADEMIC',
+          organizationId: 'default-academic',
           metadataJson: {
             sessionId: id,
             userId,

@@ -83,6 +83,20 @@ const columns: Record<ReportTab, CopyKey[]> = {
     "submittedAt",
   ],
 };
+const allowedFilterKeys: Record<ReportTab, readonly string[]> = {
+  progress: [
+    "mode",
+    "orgUnitId",
+    "courseId",
+    "enrollmentType",
+    "status",
+    "search",
+  ],
+  assessments: ["orgUnitId", "courseId", "assessmentId", "status", "search"],
+  units: ["orgUnitId", "search"],
+  "repeat-views": ["orgUnitId", "courseId", "minViews", "search"],
+  satisfaction: ["courseId"],
+};
 export function LearningReportsPanel({ data }: { data: OverviewSummary }) {
   const { t } = useLocale();
   const [tab, setTab] = useState<ReportTab>("progress");
@@ -127,8 +141,9 @@ function ReportContent({
     [filters, setFilters] = useState(initial);
   const [page, setPage] = useState(1),
     [pageSize, setSize] = useState(10);
-  const cleanEntries = Object.entries(filters).filter(([, value]) =>
-    Boolean(value),
+  const allowedKeys = new Set(allowedFilterKeys[tab]);
+  const cleanEntries = Object.entries(filters).filter(
+    ([key, value]) => allowedKeys.has(key) && Boolean(value),
   );
   const params = new URLSearchParams([
     ...cleanEntries,

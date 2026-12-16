@@ -81,7 +81,9 @@ export default function AdminDashboard() {
             <TrainingKpiCards data={data} />
             <OrgAndActivitySection data={data} />
             <LearningReportsPanel data={data} />
-            <ResourceTelemetryCards data={data} />
+            {data.capabilities?.viewOperationalTelemetry ? (
+              <ResourceTelemetryCards data={data} />
+            ) : null}
           </div>
         ) : null}
       </EnterpriseState>

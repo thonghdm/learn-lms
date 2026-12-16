@@ -1,4 +1,6 @@
 "use client";
+import { BUSINESS_TIMEZONE } from "@/lib/business-timezone";
+import { usePolling } from "@/hooks/usePolling";
 import { useCallback, useState } from "react";
 import { toast } from "sonner";
 import {
@@ -54,9 +56,10 @@ export function TeamCertificateDialog({
   const [action, setAction] = useState<"approve" | "reject" | null>(null);
   const date = (value: string | null) =>
     value
-      ? new Intl.DateTimeFormat(intlTag, { dateStyle: "medium" }).format(
-          new Date(value),
-        )
+      ? new Intl.DateTimeFormat(intlTag, {
+          timeZone: BUSINESS_TIMEZONE,
+          dateStyle: "medium",
+        }).format(new Date(value))
       : d.unknown;
   const actual = resource.data?.values;
   const values: CertificateValues | null = actual
@@ -79,7 +82,9 @@ export function TeamCertificateDialog({
       ? (config as Record<string, unknown>)
       : {};
   const canReview =
-    item.canReview && resource.data?.approvalStatus === "PENDING";
+    item.canReview &&
+    !resource.backgroundError &&
+    resource.data?.approvalStatus === "PENDING";
   const review = useSafeMutation(async (next: "approve" | "reject") => {
     setAction(next);
     try {
@@ -92,14 +97,24 @@ export function TeamCertificateDialog({
         toast.error(t.common.loading.ambiguousOutcome);
         resource.reload();
       } else {
-        toast.error(getLocalizedApiError(error, t, { fallback: d.reviewError }));
-        if (kind === "conflict" || kind === "forbidden") resource.reload();
+        toast.error(
+          getLocalizedApiError(error, t, { fallback: d.reviewError }),
+        );
+        if (kind === "forbidden" || kind === "not_found") onReviewed();
+        if (kind === "conflict") resource.reload();
       }
     } finally {
       setAction(null);
     }
   });
   const busy = review.pending;
+  usePolling(
+    () => {
+      if (!busy && !resource.loading) resource.reload();
+    },
+    30_000,
+    { enabled: Boolean(resource.data), refetchOnFocus: true },
+  );
   return (
     <Dialog
       open

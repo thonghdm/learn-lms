@@ -1558,9 +1558,11 @@ export interface Messages {
     description: string;
     refresh: string;
     exportCsv: string;
+    exportLimitExceeded: string;
     filters: {
       startDate: string;
       endDate: string;
+      invalidDateRange: string;
       action: string;
       actionAll: string;
       status: string;
@@ -4444,6 +4446,7 @@ export interface TeamCenterMessages {
   exportCsv: string;
   exportUnits: string;
   search: string;
+  searchEmployees: string;
   minViews: string;
   employee: string;
   employeeCode: string;

@@ -289,3 +289,22 @@ B-014, B-022, B-026 giữ nguyên trạng thái đã sửa. Các phát hiện b�
 [Bảng tái hiện, mức độ và bằng chứng F17-01 đến F17-10](FL-17-AUDIT-AND-IMPLEMENTATION-PLAN.md) · [Luồng FL-17](flows/FL-17-training-rules.md).
 
 Đã xử lý việc lấy người nhận thiếu membership học viện, xét quyền và đơn vị trước khi chờ khóa, thêm khóa vào gói đã giao thiếu đồng bộ, lưu chương trình làm mất quota, xóa liên kết yêu cầu đã xử lý và đọc hạn cũ khi hết nghĩa vụ. Kiểm lại bằng giao chồng lấn, thay đổi chương trình, chuyển đơn vị và thu hồi quyền với PostgreSQL. B-005, B-025, B-028 vẫn qua hồi quy. Fixture Phase 3 dùng quyền hệ thống thực, mẫu khảo sát có câu hỏi và thứ tự sửa nội dung phù hợp FL-16.
+
+## Hồi quy FL-20 (16/12/2026)
+
+[Báo cáo kiểm toán FL-20](FL-20-AUDIT-AND-IMPLEMENTATION-PLAN.md) · [Luồng FL-20](flows/FL-20-admin-reports.md).
+
+- `RPT-01`, `RPT-02` · High · Đã sửa. Bổ sung `@AcademicAccess()`, `resultScope` và `Cache-Control: private, no-store` cho toàn bộ 5 báo cáo + CSV export; tách `pendingCertificates` khỏi cache chung `/admin/overview/summary` theo cây `OrgUnit` quản lý.
+- `RPT-03` · High · Đã sửa. Đồng bộ điều kiện hoàn thành (có bài học, `progress >= 100`, bài tập bắt buộc `APPROVED`, bài kiểm tra bắt buộc `passed`) trên `summary` (`completedEnrollments`, `topUnits`) và `reports/progress` (chỉ tính `ACTIVE`).
+- `RPT-05` · High · Đã sửa. Chặn formula injection có khoảng trắng/ký tự điều khiển đứng đầu (`csvCell`) và giữ nguyên số âm hợp lệ.
+- `RPT-06` · High · Đã sửa. Khử dữ liệu nhạy cảm đệ quy trong `AuditLog.metadataJson` và `errorMessage` (`audit-sanitize.ts`).
+- `RPT-08`, `RPT-09`, `RPT-10` · Medium/Low · Đã sửa. Phân trang DB cho `reports/assessments`, giới hạn xuất CSV (`10.000` / `5.000` trả `413`), chuẩn hóa UTC cho `aiTrend` ở Round 1 (đã chuyển sang biên ngày `Asia/Ho_Chi_Minh` ở Final Remediation `D20-03`, giữ lưu trữ và API transport UTC), chia batch truy vấn `buildSummary`, chặn `startDate > endDate` (`400`), kiểm enum `status` và sắp xếp tất định `AuditLog`.
+- `RPT-14` · High · Đã sửa. Sửa lỗi xuất CSV `/admin/audit-logs` gửi nhầm `pageSize=5000`, kiểm `text/csv`, dùng `extractFilename` và kiểm tra khoảng ngày trước khi gửi.
+- Final Remediation (`D20-03`, `D20-07`, `D20-08`, `RPT-R11`, `RPT-R12`, `RPT-R13`) · Đã hoàn tất và kiểm chứng trên PostgreSQL 16 + full-stack browser smoke (Next.js + NestJS): thêm `AuditScope` (`PLATFORM`/`ACADEMIC`/`ORG`) không phá hủy dữ liệu lịch sử, ẩn telemetry qua `capabilities.viewOperationalTelemetry`, chuẩn hóa múi giờ báo cáo `Asia/Ho_Chi_Minh`, tính `activeLearnersToday` từ hoạt động học tập thực (`VideoProgress`, `AssessmentAttempt`, `HomeworkSubmissionAttempt`) và xác minh vòng đời `AuditInterceptor` sau Guard, trước `ValidationPipe`.
+
+## FL-23 · Phạm vi, CSV và trình bày báo cáo
+
+- P1. Trước đây 403 khi tải lại vẫn giữ snapshot và preview có thể cũ sau điều chuyển. Loại dữ liệu bị từ chối, kiểm tra lại phạm vi và preview định kỳ. Khi bộ lọc đang chờ, khóa xuất để tránh tải khác bảng. Áp giới hạn 10.000 dòng cả cây đơn vị và private, no-store cho báo cáo.
+- P1 (`TC-R01`). Khi điều chuyển nhân viên nhưng tập `managedUnitIds` của quản lý không đổi, báo cáo đang mở từng giữ dữ liệu cũ đến khi tải lại thủ công. Đã sửa bằng `useTeamActiveRefresh` làm mới tab đang mở khi `scope.totalEmployees` đổi hoặc khi quay lại tab/focus (`focusCooldownMs = 15s`), không poll 30s tab ẩn.
+- P2. Truy vấn units bỏ qua status và nhận search quá dài. Dùng kiểm tra FL-20 cho cả CSV và JSON. Bỏ truy vấn gốc thừa, tránh poll chồng yêu cầu chậm, dùng ngày UTC+7 cho phản hồi và chứng chỉ. Sửa nhãn ghi danh vì số liệu gồm cả khóa tự chọn. Bổ sung placeholder tìm nhân viên (`D23-09`) cho `vi`/`zh-TW`/`en`, cảnh báo giới hạn `Logger.warn` cho chu kỳ không gốc (`D23-10`), và lọc `allowedOrgUnitIds` ngay tại truy vấn `OrgUnit` (`TC-R05`).
+- P3. Skeleton cây từng có sáu cột thay vì tám. [Điều kiện tái hiện và kiểm tra hồi quy](flows/FL-23-team.md#checklist-qa).

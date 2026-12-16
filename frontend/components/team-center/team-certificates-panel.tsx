@@ -1,6 +1,8 @@
 "use client";
+import { BUSINESS_TIMEZONE } from "@/lib/business-timezone";
 import { TableSkeleton } from "@/components/ui/loading";
-import { useState } from "react";
+import { usePolling } from "@/hooks/usePolling";
+import { useEffect, useRef, useState } from "react";
 import {
   TableHeader,
   TableHead,
@@ -25,7 +27,13 @@ import { useTeamResource } from "./use-team-resource";
 import { TeamTable, TeamState, TeamPagination } from "./team-shared";
 import { TeamCertificateDialog } from "./team-certificate-dialog";
 
-export function TeamCertificatesPanel({ token }: { token: string }) {
+export function TeamCertificatesPanel({
+  token,
+  scopeTotalEmployees,
+}: {
+  token: string;
+  scopeTotalEmployees?: number;
+}) {
   const { t, intlTag } = useLocale();
   const d = t.teamCenter;
   const [query, setQuery] = useState<TeamQuery>({
@@ -41,13 +49,38 @@ export function TeamCertificatesPanel({ token }: { token: string }) {
     { ...query, search },
     fetchTeamCertificates,
   );
+  usePolling(
+    () => {
+      if (!resource.loading) resource.reload();
+    },
+    30_000,
+    { enabled: !selected, refetchOnFocus: true },
+  );
+  const previousEmployees = useRef<number | undefined>(scopeTotalEmployees);
+  const { loading: certificatesLoading, reload: reloadCertificates } = resource;
+  useEffect(() => {
+    if (scopeTotalEmployees === undefined) return;
+    if (previousEmployees.current === undefined) {
+      previousEmployees.current = scopeTotalEmployees;
+      return;
+    }
+    if (
+      previousEmployees.current !== scopeTotalEmployees &&
+      !selected &&
+      !certificatesLoading
+    ) {
+      previousEmployees.current = scopeTotalEmployees;
+      reloadCertificates();
+    }
+  }, [scopeTotalEmployees, selected, certificatesLoading, reloadCertificates]);
   const update = (q: Partial<TeamQuery>) =>
     setQuery((current) => ({ ...current, ...q, page: 1 }));
   const date = (value: string | null) =>
     value
-      ? new Intl.DateTimeFormat(intlTag, { dateStyle: "medium" }).format(
-          new Date(value),
-        )
+      ? new Intl.DateTimeFormat(intlTag, {
+          timeZone: BUSINESS_TIMEZONE,
+          dateStyle: "medium",
+        }).format(new Date(value))
       : d.unknown;
   const statuses: Record<CertificateStatus, string> = {
     PENDING: d.pending,
@@ -207,12 +240,15 @@ export function TeamCertificatesPanel({ token }: { token: string }) {
           onSize={(pageSize) => setQuery((q) => ({ ...q, page: 1, pageSize }))}
         />
       ) : null}
-      {selected ? (
+      {selected && resource.data ? (
         <TeamCertificateDialog
           key={selected.id}
           token={token}
           item={selected}
-          onClose={() => setSelected(null)}
+          onClose={() => {
+            setSelected(null);
+            resource.reload();
+          }}
           onReviewed={() => {
             setSelected(null);
             resource.reload();

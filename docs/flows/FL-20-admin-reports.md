@@ -2,7 +2,7 @@
 
 [Quay về tổng quan](../PROJECT_OVERVIEW.md#6-sơ-đồ-điều-hướng-toàn-app-và-các-flow)
 
-**Màn hình** [S-27](../PROJECT_OVERVIEW.md#s-27), [S-36](../PROJECT_OVERVIEW.md#s-36). **Phát hiện** —.
+**Màn hình** [S-27](../PROJECT_OVERVIEW.md#s-27), [S-36](../PROJECT_OVERVIEW.md#s-36). **Phát hiện** `RPT-01..03`, `RPT-05..06`, `RPT-08..10`, `RPT-14` ([Báo cáo kiểm toán FL-20](../FL-20-AUDIT-AND-IMPLEMENTATION-PLAN.md)).
 
 ## Điều kiện và kết quả
 
@@ -11,29 +11,29 @@
 
 ```mermaid
 flowchart TD
-  A["Bắt đầu"] --> B["Kiểm tra điều kiện"]
-  B --> C{"Điều kiện phù hợp?"}
-  C -->|Có| D["Thực hiện các bước ghi bên dưới"]
-  S1["API summary và dữ liệu theo loại báo cáo"]
-  S2["GET audit list và export"]
-  S3["UI tải, lọc, refresh và xuất"]
-  S4["Interceptor audit ghi cho hành động được cấu hình"]
-  C -->|Có| S1
-  C -->|Không| E["Trả trạng thái lỗi hoặc rỗng"]
-  S1 --> S2
-  S2 --> S3
-  S3 --> S4
-  S4 --> F["Hiển thị hoặc lưu kết quả"]
+  A["Truy cập /admin hoặc /admin/audit-logs"] --> B["JwtAuthGuard + PermissionsGuard + @AcademicAccess"]
+  B --> C{"Đạt quyền & phạm vi?"}
+  C -->|Không| E["401 / 403 Forbidden (giữ Cache-Control: private, no-store)"]
+  C -->|Có| D["Nhánh đọc dữ liệu / xuất CSV"]
+  D --> S1["GET /admin/overview/summary (cache GLOBAL/UNITS/EMPTY + days)"]
+  D --> S2["GET /admin/overview/reports/* & export.csv (validateReportQuery + resultScope)"]
+  D --> S3["GET /admin/audit-logs & export.csv (khử bí mật khi đọc, giới hạn 5.000 dòng)"]
+  S1 --> UI["UI Admin: ẩn telemetry nếu !viewOperationalTelemetry, định dạng Asia/Ho_Chi_Minh"]
+  S2 --> UI
+  S3 --> UI
+  W["Mutation /admin/* (POST/PUT/PATCH/DELETE) qua Guard (trước Interceptor)"] --> P["ValidationPipe (sau khi vào AuditInterceptor) & Controller/Service"]
+  P --> S4["AuditInterceptor ghi AuditLog (SUCCESS/FAILED, AuditScope, khử bí mật)"]
 ```
 
 ## Các bước và nhánh lỗi
 
 | Bước | Xử lý | Nhánh lỗi và việc cần đối soát | Bằng chứng |
 | --- | --- | --- | --- |
-| 1 | API summary và dữ liệu theo loại báo cáo | Kiểm bộ lọc, page và quyền. | `backend/src/admin/overview/admin-overview.controller.ts:13` |
-| 2 | GET audit list và export | Kiểm quyền và lọc action/status/khoảng ngày. | `backend/src/audit/audit.controller.ts:11` |
-| 3 | UI tải, lọc, refresh và xuất | Hiện lỗi hoặc kết quả rỗng theo dữ liệu. | `frontend/app/admin/audit-logs/page.tsx:158` |
-| 4 | Interceptor audit ghi cho hành động được cấu hình | Kiểm lỗi ghi, thao tác thành công/thất bại theo nhánh. | `backend/src/app.module.ts:51` |
+| 1 | `GET /admin/overview/summary` | Tách cache theo khóa `GLOBAL:<days>`, `UNITS:<sorted-unique-orgUnitIds>:<days>`, `EMPTY:<days>` (TTL `30s`, tối đa `200` mục; các trường theo người xem như `pendingEnrollments`, `pendingCertificates`, thống kê `AssessmentAttempt` luôn tính riêng ngoài cache). `activeLearnersToday` & `activeUsersChart` tính từ `VideoProgress.updatedAt`, `AssessmentAttempt.submittedAt`, `HomeworkSubmissionAttempt.submittedAt` theo múi giờ `Asia/Ho_Chi_Minh` (giữ lưu trữ/API UTC; lưu ý hạn chế `VideoProgress.updatedAt` ở mục dưới), gắn `capabilities.viewOperationalTelemetry` và ẩn telemetry với non-SysAdmin. | `backend/src/admin/overview/admin-overview.service.ts` |
+| 2 | `GET /admin/overview/reports/*` & `export.csv` | Kiểm `validateReportQuery(..., true)`, `resultScope` (`403`), trần CSV `10.000` dòng (`413`), ngưỡng ẩn danh `>= 5` (`satisfaction`), bổ sung `submittedAtBusiness` (`+07:00`) trong CSV. | `backend/src/admin/overview/report-data.service.ts` |
+| 3 | `GET /admin/audit-logs` & `export.csv` | Kiểm `audit_log:view` + `AuditScope` (`SysAdmin` xem toàn bộ kể cả `NULL`; Auditor học thuật chỉ xem `ACADEMIC`), biên ngày `Asia/Ho_Chi_Minh` (`400` nếu sai/đảo), khử bí mật khi ghi và đọc, trần CSV `5.000` dòng (`413`), cột `Business Time (Asia/Ho_Chi_Minh)`. | `backend/src/audit/audit.service.ts` |
+| 4 | UI `/admin` & `/admin/audit-logs` | Hủy request cũ khi đổi bộ lọc, bỏ filter không tương thích khi chuyển tab, ẩn `ResourceTelemetryCards` & `failedLogins24h` khi `!viewOperationalTelemetry`, hiển thị giờ `Asia/Ho_Chi_Minh`, chặn nhấp đúp export, kiểm `text/csv`. | `frontend/app/admin/page.tsx`, `frontend/components/admin/overview/TrainingKpiCards.tsx`, `frontend/app/admin/audit-logs/page.tsx` |
+| 5 | `AuditInterceptor` | Guard (`JwtAuthGuard`, `PermissionsGuard`) chạy **trước** `AuditInterceptor` (`401`/`403` từ guard không vào interceptor); `ValidationPipe` chạy **sau** khi đã vào interceptor nên `400` DTO sau xác thực/phân quyền và lỗi service đều được ghi `FAILED`. | `backend/src/audit/audit.interceptor.ts` |
 
 **Dữ liệu biên** Export ngày giờ, bộ lọc cũ, dữ liệu rỗng, phân trang.
 
@@ -43,29 +43,32 @@ Audit Log hủy yêu cầu cũ khi bộ lọc đổi và giữ các hàng trong 
 
 ## Checklist QA
 
-- [ ] Đổi bộ lọc Audit Log liên tiếp và mở báo cáo học tập khi mạng chậm.
-
-- [ ] **Lỗi audit và xuất CSV** — Mô phỏng timeout và mất mạng ở màn hình nhật ký. Kiểm tra thông báo dịch theo locale. Với xuất CSV thành công, kiểm tra tên tệp và dữ liệu giữ nguyên.
-
-- [ ] **Happy path** — Đối soát KPI/CSV với fixture.
-- [ ] **Validation** — Ngày sai/rỗng/quá dài.
-- [ ] **Mất mạng hoặc timeout** — Timeout export.
-- [ ] **Phân quyền** — Actor view module không đủ quyền export nếu policy yêu cầu.
-- [ ] **Thao tác lặp** — Nhấp export hai lần.
-- [ ] **Dữ liệu cũ hoặc rỗng** — Tập dữ liệu cũ/rỗng.
-- [ ] **Ca đặc thù** — Kiểm dấu phẩy, newline, locale, timezone và bản ghi audit thất bại.
+- [x] **Đổi bộ lọc & chuyển tab** — Hủy request cũ khi đổi bộ lọc liên tiếp ở Audit Log; `LearningReportsPanel` chỉ gửi tham số hợp lệ theo từng tab (`fl20-reports-audit.spec.ts`, API mock).
+- [x] **Lỗi audit và xuất CSV** — Kiểm mất mạng, `403`, `413`, `500`, ngày đảo ngược, non-CSV content-type, tên tệp `Content-Disposition` và thông báo lỗi theo locale (`fl20-reports-audit.spec.ts`, API mock).
+- [x] **Happy path & đối soát Round 2** — Đối soát KPI tổng quan, `reports/progress`, `reports/units` và CSV với ma trận hoàn thành chuẩn hóa `VideoProgress` (`fl20-reports-audit.e2e-spec.ts`, `fl20-remediation-round2.e2e-spec.ts`, `unit-tree-report.verify.cjs` 6/6, `team-reports.verify.cjs` 7/7, `course-gates-completion.verify.cjs` 9/9 trên PostgreSQL 16 cổng `55439`).
+- [x] **Validation** — Từ chối filter chéo loại báo cáo (`progress?status=PASS`, `assessments?status=COMPLETED`, `units?status=COMPLETED`, `repeat-views?mode=chapter`, `satisfaction?minViews=2` -> `400` cả list & CSV) và ngày lịch sai (`2026-02-31` -> `400`).
+- [x] **Phân quyền & cô lập cache** — `@AcademicAccess()` + `resultScope`; cache `summary` tách khóa `GLOBAL:<days>` / `UNITS:<sorted-unique-orgUnitIds>:<days>` / `EMPTY:<days>` (TTL `30s`, tối đa `200` mục); kiểm chéo Manager Cha/Con/Trùng lặp/Không đơn vị/`SysAdmin`; ẩn telemetry toàn cục với manager theo đơn vị.
+- [x] **Hài lòng > 10.000 dòng & ẩn danh** — Cursor batching tìm đúng bản ghi ngoài cửa sổ 10.000, gộp theo `(courseId, surveyTemplateId)`, ngưỡng `>= 5` học viên ẩn danh riêng biệt, `413` khi vượt 10.000 dòng xuất CSV.
+- [x] **Thao tác lặp & ca đặc thù** — Nhấp export hai lần chỉ gửi 1 request; khử bí mật lịch sử khi đọc `AuditLog` (`query` & `exportCsv`), kiểm ranh giới ngày nghiệp vụ `Asia/Ho_Chi_Minh` (`17:00:00.000Z` hôm trước đến trước `17:00:00.000Z` ngày đích; lưu trữ DB và API transport giữ UTC ISO-8601), formula injection, UTF-8 BOM, CRLF, tiếng Việt & tiếng Trung phồn thể.
+- [x] **Full-stack trình duyệt với backend thật** — Đã kiểm chứng 6/6 kịch bản nghiệp vụ đầu-cuối trên Next.js + NestJS + PostgreSQL 16 (không mock API) qua `frontend/tests/fl20-fullstack-smoke.spec.ts` (2/2 specs PASS): (1) System Admin thấy operational telemetry và link `/admin/audit-logs`; (2) Scoped manager thấy KPI đúng phạm vi đơn vị và ẩn hoàn toàn telemetry / `failedLogins24h`; (3) Scoped manager xuất `progress.csv` thật qua BFF chỉ gồm học viên trong phạm vi; (4) System Admin làm mới dashboard và đối soát hoàn thành khớp nhau giữa tổng quan, bảng `progress` và tab `units`; (5) System Admin lọc `/admin/audit-logs` theo ngày nghiệp vụ `Asia/Ho_Chi_Minh`; (6) System Admin tải `audit-logs.csv` thật qua BFF có UTF-8 BOM, cột `Business Time (Asia/Ho_Chi_Minh)` và đúng dữ liệu lọc.
+- [x] **Final Remediation (`D20-03`, `D20-07`, `D20-08`, `RPT-R11`, `RPT-R12`)** — Đã kiểm chứng di trú `20261226100000_audit_log_scope` không phá hủy dữ liệu, phân tách `AuditScope`, ẩn telemetry theo `capabilities.viewOperationalTelemetry`, biên ngày `Asia/Ho_Chi_Minh`, KPI `activeLearnersToday` từ hoạt động học tập thực, và vòng đời `AuditInterceptor` (`fl20-final-remediation.e2e-spec.ts` 6/6 PASS).
 
 
 ## Giao diện Phase 4B
 
 Chuyển `/admin` (Tổng quan), `/admin/audit-logs`, `/admin/email-logs` và `/admin/announcements` sang Brand v2 (`data-brand="v2"`), bỏ `admin-console-theme`, chuẩn hóa `TrainingKpiCards`, `OrgAndActivitySection`, `ResourceTelemetryCards` và bộ lọc thông báo.
 
-- [ ] Kiểm tra Light/Dark, biểu đồ tổng quan và nhật ký trên trình duyệt (chưa kiểm chứng).
+- [x] **Kiểm chứng UI mock (Light/Dark, responsive & đa ngôn ngữ)** — `frontend/tests/fl20-reports-audit.spec.ts` (5/5 PASS với API mock) phủ Light/Dark, desktop `1280px` & mobile `390px`, đa ngôn ngữ `vi`/`zh-TW`/`en`, cô lập bộ lọc theo tab, chặn nhấp đúp export và xử lý lỗi mạng/`403`/`413`/`500`.
+- [x] **Kiểm chứng full-stack với backend thật** — `frontend/tests/fl20-fullstack-smoke.spec.ts` (2/2 specs PASS, không mock API) đã xác nhận cả 6 kịch bản nghiệp vụ đầu-cuối trên Next.js + NestJS + PostgreSQL 16.
 
 ### Đối chiếu đăng ký và duyệt
 
-Số yêu cầu chờ duyệt trên tổng quan được tính riêng theo phạm vi view sau khi đọc cache chung. Không có phạm vi thì trả 0. Thử hai người dùng khác phạm vi trên cùng khoảng thời gian. Xem [FL-03](FL-03-enrollment.md).
+Số yêu cầu chờ duyệt và chứng chỉ chờ duyệt trên tổng quan được tính riêng theo phạm vi người xem sau khi đọc cache chung (`GLOBAL:<days>`, `UNITS:<sorted-unique-orgUnitIds>:<days>`, `EMPTY:<days>`). Không có phạm vi thì trả 0. Thử hai người dùng khác phạm vi trên cùng khoảng thời gian. Xem [FL-03](FL-03-enrollment.md).
 
 ## Đối chiếu FL-06 ngày 15/12/2026
 
 Khóa không bài có tiến độ 100% từng làm tăng KPI. Kiểm tra tổng hoàn thành và tỷ lệ theo đơn vị không tính khóa này vào tử số. Báo cáo giữ tỷ lệ cũ và hiển thị IN_PROGRESS. Xem [QA bài học](FL-06-lesson.md).
+
+## Hạn chế đã ghi nhận (theo dõi riêng)
+
+- **Độ chính xác lịch sử của `activeUsersChart` từ `VideoProgress.updatedAt`:** `activeUsersChart` gộp `VideoProgress.updatedAt`, `AssessmentAttempt.submittedAt` và `HomeworkSubmissionAttempt.submittedAt`. Do `VideoProgress` có khóa duy nhất `@@unique([userId, lessonId])` và `ProgressService.updateVideoProgress` cập nhật ghi đè tại chỗ (`@updatedAt`), việc học viên học lặp lại cùng một bài ở ngày nghiệp vụ sau sẽ ghi đè mốc ngày cũ, có thể làm đếm thiếu người học hoạt động ở ngày/tuần/tháng trước đó nếu học viên không có hoạt động nào khác trong kỳ cũ (`AssessmentAttempt` và `HomeworkSubmissionAttempt` là bảng ghi nối thêm nên không bị ghi đè). FL-20 không mở thêm bảng nhật ký học tập mới; vấn đề này được tách làm hạng mục theo dõi riêng.

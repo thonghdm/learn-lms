@@ -46,9 +46,10 @@ export class OfflineSessionsAdminController {
   @RequirePermission('course', 'update')
   reorder(
     @Param('courseId') courseId: string,
+    @Req() req: { user: { id: string } },
     @Body() dto: ReorderOfflineSessionsDto,
   ) {
-    return this.sessions.reorder(courseId, dto.orderedIds);
+    return this.sessions.reorder(courseId, req.user.id, dto.orderedIds);
   }
   @Get(':sessionId/qr')
   @RequirePermission('course', 'update')
@@ -182,9 +183,10 @@ export class OfflineSessionsAdminController {
   async signature(
     @Param('courseId') courseId: string,
     @Param('sessionId') id: string,
+    @Req() req: { user: { id: string } },
     @Res() res: Response,
   ) {
-    const file = await this.sessions.signature(courseId, id);
+    const file = await this.sessions.signature(courseId, id, req.user.id);
     res.set({
       'Content-Type': 'image/png',
       'Cache-Control': 'private, no-store',
@@ -201,8 +203,8 @@ export class OfflineSessionsAdminController {
   }
   @Get()
   @RequirePermission('course', 'view')
-  list(@Param('courseId') id: string) {
-    return this.sessions.list(id);
+  list(@Param('courseId') id: string, @Req() req: { user: { id: string } }) {
+    return this.sessions.list(id, undefined, req.user.id);
   }
   @Post()
   @RequirePermission('course', 'create')
@@ -218,23 +220,29 @@ export class OfflineSessionsAdminController {
   update(
     @Param('courseId') courseId: string,
     @Param('sessionId') id: string,
+    @Req() req: { user: { id: string } },
     @Body() dto: UpdateOfflineSessionDto,
   ) {
-    return this.sessions.update(courseId, id, dto);
+    return this.sessions.update(courseId, id, req.user.id, dto);
   }
   @Delete(':sessionId')
   @RequirePermission('course', 'delete')
-  remove(@Param('courseId') courseId: string, @Param('sessionId') id: string) {
-    return this.sessions.remove(courseId, id);
+  remove(
+    @Param('courseId') courseId: string,
+    @Param('sessionId') id: string,
+    @Req() req: { user: { id: string } },
+  ) {
+    return this.sessions.remove(courseId, id, req.user.id);
   }
   @Post(':sessionId/roster')
   @RequirePermission('course', 'update')
   roster(
     @Param('courseId') courseId: string,
     @Param('sessionId') id: string,
+    @Req() req: { user: { id: string } },
     @Body() dto: SessionRosterDto,
   ) {
-    return this.sessions.roster(courseId, id, dto);
+    return this.sessions.roster(courseId, id, req.user.id, dto);
   }
   @Delete(':sessionId/roster/:userId')
   @RequirePermission('course', 'update')
@@ -242,7 +250,8 @@ export class OfflineSessionsAdminController {
     @Param('courseId') courseId: string,
     @Param('sessionId') id: string,
     @Param('userId') userId: string,
+    @Req() req: { user: { id: string } },
   ) {
-    return this.sessions.unassign(courseId, id, userId);
+    return this.sessions.unassign(courseId, id, req.user.id, userId);
   }
 }

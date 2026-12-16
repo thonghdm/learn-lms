@@ -39,7 +39,11 @@ export function reminderBucket(dueAt: Date, now: Date, renewal: boolean): string
   return null;
 }
 export function csvCell(value: unknown) {
-  let text = value == null ? '' : String(value);
-  if (/^[=+\-@\t\r\n]/.test(text)) text = `'${text}`;
+  if (value == null) return '""';
+  if (typeof value === 'number') {
+    if (Number.isFinite(value)) return `"${value}"`;
+  }
+  let text = String(value);
+  if (/^[\s\u0000-\u001f]*[=+\-@]|^[\t\r\n]/.test(text)) text = `'${text}`;
   return `"${text.replace(/"/g, '""')}"`;
 }

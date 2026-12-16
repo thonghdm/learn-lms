@@ -12,6 +12,7 @@ import {
   Announcement,
   AnnouncementStatus,
   AnnouncementTargetType,
+  AuditScope,
   AuditSource,
   AuditStatus,
   Prisma,
@@ -595,6 +596,8 @@ export class AnnouncementsService implements OnModuleInit, OnModuleDestroy {
           resourceName: item.title,
           source: AuditSource.HTTP,
           status: AuditStatus.SUCCESS,
+          auditScope: AuditScope.ACADEMIC,
+          organizationId: 'default-academic',
           metadataJson: {
             scheduledAt: item.scheduledAt?.toISOString() ?? null,
             expiresAt: item.expiresAt?.toISOString() ?? null,
@@ -692,6 +695,8 @@ export class AnnouncementsService implements OnModuleInit, OnModuleDestroy {
           resourceName: item.title,
           source: AuditSource.HTTP,
           status: AuditStatus.SUCCESS,
+          auditScope: AuditScope.ACADEMIC,
+          organizationId: 'default-academic',
           metadataJson: {
             scheduledAt: item.scheduledAt?.toISOString() ?? null,
             expiresAt: item.expiresAt?.toISOString() ?? null,
@@ -801,6 +806,8 @@ export class AnnouncementsService implements OnModuleInit, OnModuleDestroy {
       resourceName: item.title,
       source: AuditSource.SYSTEM,
       status: AuditStatus.FAILED,
+      auditScope: AuditScope.ACADEMIC,
+      organizationId: 'default-academic',
       errorMessage: reasonMessage,
       metadataJson: {
         reasonCode,

@@ -5,7 +5,8 @@ import { Button } from "@/components/ui/button";
 import { useAdminResource } from "@/hooks/useAdminResource";
 import { useKeyedBusy } from "@/hooks/useAsyncLifecycle";
 import { ButtonLoading, InlineLoading } from "@/components/ui/loading";
-import { getLocalizedApiError } from "@/lib/api-error";
+import { classifyApiError, getLocalizedApiError } from "@/lib/api-error";
+import { formatSessionDateTime } from "@/lib/attendance";
 import { toast } from "sonner";
 import { TeamState } from "@/components/team-center/team-shared";
 import { useLocale } from "@/lib/i18n/use-locale";
@@ -75,18 +76,17 @@ export function LearnerOfflineSessions({
           >
             <h3 className="font-medium">{s.title}</h3>
             <p className="text-sm">
-              {s.location} ·{" "}
-              {new Intl.DateTimeFormat(intlTag, {
-                dateStyle: "short",
-                timeStyle: "short",
-              }).format(new Date(s.startsAt))}
+              {s.location ? `${s.location} · ` : null}
+              {formatSessionDateTime(s.startsAt, intlTag, s.course?.timezone)} –{" "}
+              {formatSessionDateTime(s.endsAt, intlTag, s.course?.timezone)}
             </p>
             <p className="text-sm text-muted-foreground">
               {d.remaining}: {s.remainingSeats ?? d.unlimited} ·{" "}
               {d.status[s.status]}
               {s.myStatus ? ` · ${d.status[s.myStatus]}` : null}
             </p>
-            {["SCHEDULED", "CHECK_IN_OPEN"].includes(s.status) &&
+            {!s.expired &&
+            ["SCHEDULED", "CHECK_IN_OPEN"].includes(s.status) &&
             (!s.myStatus ||
               s.myStatus === "CANCELLED" ||
               s.myStatus === "REGISTERED") ? (
@@ -102,7 +102,12 @@ export function LearnerOfflineSessions({
                     else await api.post(url);
                     resource.reload();
                   } catch (error) {
-                    toast.error(getLocalizedApiError(error, t));
+                    if (classifyApiError(error).isUncertainOutcome) {
+                      toast.error(t.common.loading.ambiguousOutcome);
+                      resource.reload();
+                    } else {
+                      toast.error(getLocalizedApiError(error, t));
+                    }
                   }
                 })}
               >

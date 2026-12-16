@@ -1,4 +1,4 @@
-import { downloadBlob } from "./blob-utils";
+import { downloadBlob, extractFilename } from "./blob-utils";
 import api from './api';
 import type { TeamScopeSummary, TeamFilters, UnitReportResponse, RepeatViewsReportResponse, SatisfactionReportResponse, TeamCertificatesResponse, TeamCertificatePreview, TeamQuery, TeamReportName } from '@/types/team-center';
 
@@ -18,8 +18,11 @@ export async function reviewTeamCertificate(token: string, id: string, action: '
 }
 export async function exportTeamReportCsv(token: string, report: TeamReportName, query?: TeamQuery, locale = 'vi', signal?: AbortSignal) {
   const params = { ...query, locale };
-  const response = await api.get<Blob>(`/team-center/reports/${report}/export.csv`, { ...config(token, params), responseType: 'blob', signal });
-  downloadBlob(response.data, report + ".csv");
+  delete params.page;
+  delete params.pageSize;
+  const response = await api.get<Blob>(`/team-center/reports/${report}/export.csv`, { ...config(token, params), responseType: 'blob', timeout: 60_000, signal });
+  if (!/^text\/csv(?:;|$)/i.test(String(response.headers["content-type"] ?? ""))) throw new Error();
+  downloadBlob(response.data, extractFilename(response.headers["content-disposition"], report + ".csv"));
 }
 
 // Short-lived, bounded cache for navigation mounts; never used to authorize a page/action.

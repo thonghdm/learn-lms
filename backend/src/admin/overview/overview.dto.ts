@@ -1,4 +1,4 @@
-import { Type } from 'class-transformer';
+import { Transform, Type } from 'class-transformer';
 import {
   IsBooleanString,
   IsIn,
@@ -6,6 +6,7 @@ import {
   IsOptional,
   IsString,
   Max,
+  MaxLength,
   Min,
 } from 'class-validator';
 import { PageQueryDto } from '../programs/program.dto';
@@ -14,15 +15,28 @@ export class OverviewQueryDto {
   @IsOptional() @IsBooleanString() refresh?: string;
 }
 export class ReportQueryDto extends PageQueryDto {
-  @IsOptional() @IsIn(['course', 'chapter']) mode: 'course' | 'chapter' =
-    'course';
-  @IsOptional() @IsString() orgUnitId?: string;
-  @IsOptional() @IsString() courseId?: string;
-  @IsOptional() @IsString() assessmentId?: string;
+  @IsOptional() @IsIn(['course', 'chapter']) mode?: 'course' | 'chapter';
+  @IsOptional() @IsString() @MaxLength(128) orgUnitId?: string;
+  @IsOptional() @IsString() @MaxLength(128) courseId?: string;
+  @IsOptional() @IsString() @MaxLength(128) assessmentId?: string;
   @IsOptional()
   @IsIn(['', 'ALL', 'PUBLIC', 'ASSIGNED_ONLY', 'APPROVAL_REQUIRED'])
   enrollmentType?: string;
-  @IsOptional() @IsString() status?: string;
-  @IsOptional() @Type(() => Number) @IsInt() @Min(1) @Max(2147483647) minViews =
-    2;
+  @IsOptional()
+  @Transform(({ value }) =>
+    typeof value === 'string' ? value.trim().toUpperCase() : value,
+  )
+  @IsIn([
+    '',
+    'ALL',
+    'NOT_STARTED',
+    'IN_PROGRESS',
+    'COMPLETED',
+    'PASS',
+    'PASSED',
+    'FAIL',
+    'FAILED',
+  ])
+  status?: string;
+  @IsOptional() @Type(() => Number) @IsInt() @Min(1) @Max(2147483647) minViews?: number;
 }

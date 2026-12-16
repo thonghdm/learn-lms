@@ -4,11 +4,32 @@ import {
   Injectable,
   NestInterceptor,
 } from '@nestjs/common';
-import { AuditSource, AuditStatus } from '@prisma/client';
+import { AuditScope, AuditSource, AuditStatus } from '@prisma/client';
 import { Observable, catchError, tap, throwError } from 'rxjs';
-import { AuditService, extractClientIp } from './audit.service';
+import {
+  ACADEMIC_ORGANIZATION_ID,
+  AuditService,
+  extractClientIp,
+} from './audit.service';
 
 const WRITE_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
+
+function resolveAdminAuditScope(path: string): {
+  auditScope: AuditScope;
+  organizationId: string | null;
+} {
+  if (
+    /^\/admin\/(?:settings|notification-settings|media\/storage)(?:\/|$)/.test(
+      path,
+    )
+  ) {
+    return { auditScope: AuditScope.PLATFORM, organizationId: null };
+  }
+  return {
+    auditScope: AuditScope.ACADEMIC,
+    organizationId: ACADEMIC_ORGANIZATION_ID,
+  };
+}
 
 function deriveActionAndResource(
   method: string,
@@ -95,6 +116,7 @@ export class AuditInterceptor implements NestInterceptor {
     }
 
     const { action, resourceType } = deriveActionAndResource(method, path);
+    const scopeClassification = resolveAdminAuditScope(path);
     const hasDomainAudit =
       (method === 'POST' &&
         /^\/admin\/course-assignments(?:\/[^/]+\/sync)?\/?$/.test(path)) ||
@@ -132,6 +154,8 @@ export class AuditInterceptor implements NestInterceptor {
           path,
           ipAddress,
           status: AuditStatus.SUCCESS,
+          auditScope: scopeClassification.auditScope,
+          organizationId: scopeClassification.organizationId,
         });
       }),
       catchError((error) => {
@@ -153,6 +177,8 @@ export class AuditInterceptor implements NestInterceptor {
           path,
           ipAddress,
           status: AuditStatus.FAILED,
+          auditScope: scopeClassification.auditScope,
+          organizationId: scopeClassification.organizationId,
           errorMessage: message,
         });
         return throwError(() => error);

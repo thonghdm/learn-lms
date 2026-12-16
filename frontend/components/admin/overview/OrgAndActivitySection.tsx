@@ -5,6 +5,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { SegmentedControl } from "@/components/ui/segmented-control";
 import { resolveMultiLang } from "@/components/admin/shared/MultiLangInput";
 import { useLocale } from "@/lib/i18n/use-locale";
+import { formatBusinessBucket } from "@/lib/business-timezone";
 import type { OverviewSummary } from "@/types/admin-overview-logs";
 
 type ActivityPeriod = "day" | "week" | "month";
@@ -262,10 +263,5 @@ function DistributionBars({
 }
 
 function formatBucket(value: string, period: ActivityPeriod, locale: string) {
-  const date = new Date(`${value}T12:00:00`);
-  return new Intl.DateTimeFormat(locale, {
-    ...(period === "month"
-      ? { month: "short", year: "2-digit" }
-      : { month: "numeric", day: "numeric" }),
-  }).format(date);
+  return formatBusinessBucket(value, period, locale);
 }

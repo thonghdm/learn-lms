@@ -1,4 +1,5 @@
 "use client";
+import { BUSINESS_TIMEZONE } from "@/lib/business-timezone";
 import { TableSkeleton } from "@/components/ui/loading";
 import { ShieldAlert } from "lucide-react";
 import { useState } from "react";
@@ -14,7 +15,7 @@ import { useDebouncedValue } from "@/hooks/useAdminResource";
 import { useLocale } from "@/lib/i18n/use-locale";
 import { fetchTeamSatisfaction } from "@/lib/team-center";
 import type { TeamFilters, TeamQuery } from "@/types/team-center";
-import { useTeamResource } from "./use-team-resource";
+import { useTeamActiveRefresh, useTeamResource } from "./use-team-resource";
 import {
   TeamTable,
   TeamState,
@@ -27,9 +28,11 @@ import {
 export function TeamSatisfactionTab({
   token,
   filters,
+  scopeTotalEmployees,
 }: {
   token: string;
   filters: TeamFilters;
+  scopeTotalEmployees?: number;
 }) {
   const { t, locale, intlTag } = useLocale();
   const d = t.teamCenter;
@@ -37,12 +40,20 @@ export function TeamSatisfactionTab({
   const search = useDebouncedValue(query.search || "");
   const effective = { ...query, search };
   const resource = useTeamResource(token, effective, fetchTeamSatisfaction);
+  useTeamActiveRefresh(
+    resource.reload,
+    resource.loading,
+    Boolean(token),
+    scopeTotalEmployees,
+  );
   const s = resource.data?.summary;
   return (
     <div className="space-y-5">
       <TeamReportFilters filters={filters} query={query} onChange={setQuery} />
       <div className="flex justify-end">
         <TeamExport
+          ready={resource.status === "success"}
+          search={query.search}
           token={token}
           report="satisfaction"
           query={effective}
@@ -76,7 +87,9 @@ export function TeamSatisfactionTab({
               {
                 label: d.averageRating,
                 value:
-                  s.averageRating === null ? d.suppressedValue : s.averageRating,
+                  s.averageRating === null
+                    ? d.suppressedValue
+                    : s.averageRating,
               },
               {
                 label: d.npsScore,
@@ -138,6 +151,7 @@ export function TeamSatisfactionTab({
                   <TableCell>
                     {item.submittedAt
                       ? new Intl.DateTimeFormat(intlTag, {
+                          timeZone: BUSINESS_TIMEZONE,
                           dateStyle: "medium",
                         }).format(new Date(item.submittedAt))
                       : d.timestampHidden}

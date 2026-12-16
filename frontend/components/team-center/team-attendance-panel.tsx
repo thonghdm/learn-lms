@@ -7,10 +7,12 @@ import { toast } from "sonner";
 import { ButtonLoading } from "@/components/ui/button";
 import { AttendanceSessionCard } from "@/components/attendance/attendance-session-card";
 import { ConfirmActionDialog } from "@/components/admin/shared/ConfirmActionDialog";
-import { useAdminResource } from "@/hooks/useAdminResource";
+import api from "@/lib/api";
+import { useAsyncResource } from "@/hooks/useAsyncResource";
+import { retainTeamSnapshot } from "./use-team-resource";
 import { changeAttendanceState } from "@/lib/attendance";
 import { useLocale } from "@/lib/i18n/use-locale";
-import { getLocalizedApiError } from "@/lib/api-error";
+import { getLocalizedApiError, classifyApiError } from "@/lib/api-error";
 import { useKeyedBusy } from "@/hooks/useAsyncLifecycle";
 import type { OfflineSession } from "@/types/attendance";
 import { TeamState } from "./team-shared";
@@ -28,16 +30,28 @@ export function TeamAttendancePanel({
   const d = t.attendance;
   const courseId = useSearchParams().get("attendanceCourse");
   const Title = standalone ? "h1" : "h2";
-  const resource = useAdminResource<OfflineSession[]>(
-    "/team-center/attendance/sessions",
-    { keepPreviousData: true, preserveDataOnError: true },
+  const resource = useAsyncResource(
+    async (signal) =>
+      (
+        await api.get<OfflineSession[]>("/team-center/attendance/sessions", {
+          signal,
+        })
+      ).data,
+    [],
+    { preserveDataOnError: retainTeamSnapshot },
   );
   const [modal, setModal] = useState<{
     id: string;
     kind: "qr" | "signature" | "roster";
   } | null>(null);
   const reload = resource.reload;
-  usePolling(reload, 30_000, { refetchOnFocus: true });
+  usePolling(
+    () => {
+      if (!resource.loading) reload();
+    },
+    30_000,
+    { refetchOnFocus: true },
+  );
   const lastBackgroundError = useRef<unknown>(null);
   useEffect(() => {
     if (
@@ -67,7 +81,13 @@ export function TeamAttendancePanel({
         await changeAttendanceState(id, action);
         resource.reload();
       } catch (error) {
-        if (showErrorToast) {
+        const classified = classifyApiError(error);
+        if (classified.isUncertainOutcome) {
+          if (showErrorToast) {
+            toast.error(t.common.loading.ambiguousOutcome);
+          }
+          resource.reload();
+        } else if (showErrorToast) {
           toast.error(getLocalizedApiError(error, t, { fallback: d.error }));
         }
         throw error;

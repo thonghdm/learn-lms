@@ -366,6 +366,8 @@ export class OrgUnitsService {
         resourceType: 'OrgUnit',
         resourceId: finalUnit.id,
         source: 'HTTP',
+        auditScope: 'ACADEMIC',
+        organizationId: 'default-academic',
         metadataJson: {
           code: finalUnit.code,
           parentId: finalUnit.parentId,
@@ -530,6 +532,8 @@ export class OrgUnitsService {
         resourceType: 'OrgUnit',
         resourceId: id,
         source: 'HTTP',
+        auditScope: 'ACADEMIC',
+        organizationId: 'default-academic',
         metadataJson: {
           before: {
             code: existing.code,
@@ -586,6 +590,8 @@ export class OrgUnitsService {
           resourceType: 'OrgUnit',
           resourceId: id,
           source: 'HTTP',
+          auditScope: 'ACADEMIC',
+          organizationId: 'default-academic',
           metadataJson: {
             parentId: unit.parentId,
             direction,
@@ -655,6 +661,8 @@ export class OrgUnitsService {
           resourceType: 'OrgUnit',
           resourceId: id,
           source: 'HTTP',
+          auditScope: 'ACADEMIC',
+          organizationId: 'default-academic',
           metadataJson: {
             code: unit.code,
             parentId: unit.parentId,

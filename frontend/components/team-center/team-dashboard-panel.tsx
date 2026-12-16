@@ -6,7 +6,7 @@ import { Tabs, TabsContent } from "@/components/ui/tabs";
 import { useDebouncedValue } from "@/hooks/useAdminResource";
 import { useLocale } from "@/lib/i18n/use-locale";
 import { fetchTeamFilters, fetchTeamUnits } from "@/lib/team-center";
-import { useTeamResource } from "./use-team-resource";
+import { useTeamActiveRefresh, useTeamResource } from "./use-team-resource";
 import {
   TeamState,
   TeamKpis,
@@ -28,9 +28,11 @@ const loadTeamFilters = (
 function TeamUnitsTab({
   token,
   filters,
+  scopeTotalEmployees,
 }: {
   token: string;
   filters: TeamFilters;
+  scopeTotalEmployees?: number;
 }) {
   const { t, locale } = useLocale();
   const d = t.teamCenter;
@@ -38,12 +40,25 @@ function TeamUnitsTab({
   const search = useDebouncedValue(query.search || "");
   const effective = { ...query, search };
   const resource = useTeamResource(token, effective, fetchTeamUnits);
+  useTeamActiveRefresh(
+    resource.reload,
+    resource.loading,
+    Boolean(token),
+    scopeTotalEmployees,
+  );
   const s = resource.data?.summary;
   return (
     <div className="space-y-5">
-      <TeamReportFilters filters={filters} query={query} onChange={setQuery} />
+      <TeamReportFilters
+        filters={filters}
+        query={query}
+        onChange={setQuery}
+        searchPlaceholder={d.searchEmployees}
+      />
       <div className="flex justify-end">
         <TeamExport
+          ready={resource.status === "success"}
+          search={query.search}
           token={token}
           report="units"
           query={effective}
@@ -52,7 +67,7 @@ function TeamUnitsTab({
       </div>
       <TeamState
         {...resource}
-        skeleton={<TableSkeleton columns={6} />}
+        skeleton={<TableSkeleton columns={8} />}
         retry={resource.reload}
       >
         {s ? (
@@ -90,7 +105,13 @@ function TeamUnitsTab({
     </div>
   );
 }
-export function TeamDashboardPanel({ token }: { token: string }) {
+export function TeamDashboardPanel({
+  token,
+  scopeTotalEmployees,
+}: {
+  token: string;
+  scopeTotalEmployees?: number;
+}) {
   const { t } = useLocale();
   const d = t.teamCenter;
   const [report, setReport] = useState("units");
@@ -111,13 +132,25 @@ export function TeamDashboardPanel({ token }: { token: string }) {
               ]}
             />
             <TabsContent value="units">
-              <TeamUnitsTab token={token} filters={filters.data} />
+              <TeamUnitsTab
+                token={token}
+                filters={filters.data}
+                scopeTotalEmployees={scopeTotalEmployees}
+              />
             </TabsContent>
             <TabsContent value="repeat-views">
-              <TeamRepeatViewsTab token={token} filters={filters.data} />
+              <TeamRepeatViewsTab
+                token={token}
+                filters={filters.data}
+                scopeTotalEmployees={scopeTotalEmployees}
+              />
             </TabsContent>
             <TabsContent value="satisfaction">
-              <TeamSatisfactionTab token={token} filters={filters.data} />
+              <TeamSatisfactionTab
+                token={token}
+                filters={filters.data}
+                scopeTotalEmployees={scopeTotalEmployees}
+              />
             </TabsContent>
           </Tabs>
         ) : null}

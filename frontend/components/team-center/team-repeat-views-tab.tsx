@@ -14,7 +14,7 @@ import { useDebouncedValue } from "@/hooks/useAdminResource";
 import { useLocale } from "@/lib/i18n/use-locale";
 import { fetchTeamRepeatViews } from "@/lib/team-center";
 import type { TeamFilters, TeamQuery } from "@/types/team-center";
-import { useTeamResource } from "./use-team-resource";
+import { useTeamActiveRefresh, useTeamResource } from "./use-team-resource";
 import {
   TeamTable,
   TeamState,
@@ -26,9 +26,11 @@ import {
 export function TeamRepeatViewsTab({
   token,
   filters,
+  scopeTotalEmployees,
 }: {
   token: string;
   filters: TeamFilters;
+  scopeTotalEmployees?: number;
 }) {
   const { t, locale } = useLocale();
   const d = t.teamCenter;
@@ -40,6 +42,12 @@ export function TeamRepeatViewsTab({
   const search = useDebouncedValue(query.search || "");
   const effective = { ...query, search };
   const resource = useTeamResource(token, effective, fetchTeamRepeatViews);
+  useTeamActiveRefresh(
+    resource.reload,
+    resource.loading,
+    Boolean(token),
+    scopeTotalEmployees,
+  );
   return (
     <div className="space-y-5">
       <TeamReportFilters
@@ -47,9 +55,12 @@ export function TeamRepeatViewsTab({
         query={query}
         onChange={setQuery}
         minViews
+        searchPlaceholder={d.searchEmployees}
       />
       <div className="flex justify-end">
         <TeamExport
+          ready={resource.status === "success"}
+          search={query.search}
           token={token}
           report="repeat-views"
           query={effective}

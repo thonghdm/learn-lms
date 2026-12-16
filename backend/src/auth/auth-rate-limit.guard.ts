@@ -7,7 +7,7 @@ import {
   SetMetadata,
 } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
-import { AuditSource, AuditStatus } from '@prisma/client';
+import { AuditScope, AuditSource, AuditStatus } from '@prisma/client';
 import { AuditService, extractClientIp } from '../audit/audit.service';
 
 export type AuthRateLimitKind = 'login' | 'register';
@@ -133,6 +133,8 @@ export class AuthRateLimitGuard implements CanActivate {
         path: kind === 'login' ? '/auth/login' : '/auth/register',
         ipAddress: ip === 'unknown' ? null : ip,
         status: AuditStatus.FAILED,
+        auditScope: AuditScope.PLATFORM,
+        organizationId: null,
         errorMessage: 'Rate limited',
       });
       throw new HttpException(
