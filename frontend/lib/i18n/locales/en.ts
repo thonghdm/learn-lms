@@ -564,6 +564,7 @@ export const en: Messages = {
     exportCsv: "Export CSV",
     exportUnits: "Export unit statistics",
     search: "Search employees or courses",
+    searchEmployees: "Search by employee name, code, or email",
     minViews: "Minimum views",
     employee: "Employee",
     employeeCode: "Employee code",

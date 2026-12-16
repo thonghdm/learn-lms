@@ -561,6 +561,7 @@ export const vi: Messages = {
     exportCsv: "Xuất CSV",
     exportUnits: "Xuất thống kê theo đơn vị",
     search: "Tìm nhân viên hoặc khóa học",
+    searchEmployees: "Tìm theo tên, mã nhân viên hoặc email",
     minViews: "Số lượt xem tối thiểu",
     employee: "Nhân viên",
     employeeCode: "Mã nhân viên",

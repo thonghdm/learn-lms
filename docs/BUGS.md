@@ -303,5 +303,6 @@ B-014, B-022, B-026 giữ nguyên trạng thái đã sửa. Các phát hiện b�
 ## FL-23 · Phạm vi, CSV và trình bày báo cáo
 
 - P1. Trước đây 403 khi tải lại vẫn giữ snapshot và preview có thể cũ sau điều chuyển. Loại dữ liệu bị từ chối, kiểm tra lại phạm vi và preview định kỳ. Khi bộ lọc đang chờ, khóa xuất để tránh tải khác bảng. Áp giới hạn 10.000 dòng cả cây đơn vị và private, no-store cho báo cáo.
-- P2. Truy vấn units bỏ qua status và nhận search quá dài. Dùng kiểm tra FL-20 cho cả CSV và JSON. Bỏ truy vấn gốc thừa, tránh poll chồng yêu cầu chậm, dùng ngày UTC+7 cho phản hồi và chứng chỉ. Sửa nhãn ghi danh vì số liệu gồm cả khóa tự chọn.
+- P1 (`TC-R01`). Khi điều chuyển nhân viên nhưng tập `managedUnitIds` của quản lý không đổi, báo cáo đang mở từng giữ dữ liệu cũ đến khi tải lại thủ công. Đã sửa bằng `useTeamActiveRefresh` làm mới tab đang mở khi `scope.totalEmployees` đổi hoặc khi quay lại tab/focus (`focusCooldownMs = 15s`), không poll 30s tab ẩn.
+- P2. Truy vấn units bỏ qua status và nhận search quá dài. Dùng kiểm tra FL-20 cho cả CSV và JSON. Bỏ truy vấn gốc thừa, tránh poll chồng yêu cầu chậm, dùng ngày UTC+7 cho phản hồi và chứng chỉ. Sửa nhãn ghi danh vì số liệu gồm cả khóa tự chọn. Bổ sung placeholder tìm nhân viên (`D23-09`) cho `vi`/`zh-TW`/`en`, cảnh báo giới hạn `Logger.warn` cho chu kỳ không gốc (`D23-10`), và lọc `allowedOrgUnitIds` ngay tại truy vấn `OrgUnit` (`TC-R05`).
 - P3. Skeleton cây từng có sáu cột thay vì tám. [Điều kiện tái hiện và kiểm tra hồi quy](flows/FL-23-team.md#checklist-qa).

@@ -38,6 +38,8 @@ const { PrismaService } = dist('prisma/prisma.service');
 const { TeamScopeService } = dist('team-center/team-scope.service');
 const { TeamManagerGuard } = dist('team-center/team-manager.guard');
 const { OrgUnitsService } = dist('admin/org-units/org-units.service');
+const { UnitTreeReportService } = dist('admin/overview/unit-tree-report.service');
+const { CourseProgressBatchService } = dist('admin/overview/course-progress-batch.service');
 
 const sorted = (a) => [...a].sort();
 async function expectStatus(fn, status, label) {
@@ -175,7 +177,18 @@ async function run() {
     await db.orgUnit.update({ where: { id: root.id }, data: { parentId: grand.id } });
     const cyc = await scope.getManagedOrgUnitIds(mgrA.id);
     assert.deepEqual(sorted(cyc), sorted([root.id, child.id, sibling.id, grand.id]));
-    pass('Cycle guards: service rejects A->B->A / A->A; SQL walk terminates on corrupted cycle');
+    const progressBatch = new CourseProgressBatchService(db);
+    const unitTree = new UnitTreeReportService(db, progressBatch);
+    const warnings = [];
+    unitTree.logger.warn = (msg) => warnings.push(String(msg));
+    const report = await unitTree.buildUnitReport({
+      allowedOrgUnitIds: [root.id, child.id, sibling.id, grand.id, other.id, otherChild.id],
+    });
+    assert.equal(report.tree.length, 1);
+    assert.equal(report.tree[0].id, other.id);
+    assert.equal(warnings.length, 1);
+    assert.match(warnings[0], /unreachable active org units/i);
+    pass('Cycle guards: service rejects A->B->A / A->A; SQL walk terminates and UnitTreeReportService warns on unreachable cycle');
 
     console.log(`\nAll ${passed} team-scope scenarios passed on schema ${schemaName}`);
   } finally {

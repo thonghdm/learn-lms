@@ -4442,6 +4442,7 @@ export interface TeamCenterMessages {
   exportCsv: string;
   exportUnits: string;
   search: string;
+  searchEmployees: string;
   minViews: string;
   employee: string;
   employeeCode: string;

@@ -15,7 +15,7 @@ import { useDebouncedValue } from "@/hooks/useAdminResource";
 import { useLocale } from "@/lib/i18n/use-locale";
 import { fetchTeamSatisfaction } from "@/lib/team-center";
 import type { TeamFilters, TeamQuery } from "@/types/team-center";
-import { useTeamResource } from "./use-team-resource";
+import { useTeamActiveRefresh, useTeamResource } from "./use-team-resource";
 import {
   TeamTable,
   TeamState,
@@ -28,9 +28,11 @@ import {
 export function TeamSatisfactionTab({
   token,
   filters,
+  scopeTotalEmployees,
 }: {
   token: string;
   filters: TeamFilters;
+  scopeTotalEmployees?: number;
 }) {
   const { t, locale, intlTag } = useLocale();
   const d = t.teamCenter;
@@ -38,6 +40,12 @@ export function TeamSatisfactionTab({
   const search = useDebouncedValue(query.search || "");
   const effective = { ...query, search };
   const resource = useTeamResource(token, effective, fetchTeamSatisfaction);
+  useTeamActiveRefresh(
+    resource.reload,
+    resource.loading,
+    Boolean(token),
+    scopeTotalEmployees,
+  );
   const s = resource.data?.summary;
   return (
     <div className="space-y-5">

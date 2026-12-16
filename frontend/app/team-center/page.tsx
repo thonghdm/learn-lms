@@ -73,7 +73,12 @@ function TeamCenterContent({
                 resource.data.hasAttendanceAccess,
               ])}
               scope={resource.data}
-              dashboard={<TeamDashboardPanel token={token} />}
+              dashboard={
+                <TeamDashboardPanel
+                  token={token}
+                  scopeTotalEmployees={resource.data.totalEmployees}
+                />
+              }
               attendance={
                 <TeamAttendancePanel
                   standalone={
@@ -82,7 +87,12 @@ function TeamCenterContent({
                   }
                 />
               }
-              certificates={<TeamCertificatesPanel token={token} />}
+              certificates={
+                <TeamCertificatesPanel
+                  token={token}
+                  scopeTotalEmployees={resource.data.totalEmployees}
+                />
+              }
             />
           </Suspense>
         ) : (

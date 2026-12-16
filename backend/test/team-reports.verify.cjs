@@ -401,6 +401,7 @@ async function run() {
     const treeService = app.get(
       dist('admin/overview/unit-tree-report.service').UnitTreeReportService,
     );
+    const originalBuildUnitReport = treeService.buildUnitReport;
     const row = combined.tree.find((unit) => unit.id === north.id).children[0];
     const tree = Array(10000).fill(row);
     treeService.buildUnitReport = async () => ({ tree });
@@ -408,7 +409,180 @@ async function run() {
     assert.equal((await get(mgrN, exportUrl)).status, 200);
     tree.push(row);
     assert.equal((await get(mgrN, exportUrl)).status, 413);
+    treeService.buildUnitReport = originalBuildUnitReport;
     pass('unit query validation, cache policy and export boundary');
+
+    const mgrPartial = await mkUser('mgr_partial');
+    const p1 = await unit('P031', null, mgrPartial.id);
+    const p2 = await unit('P032', null, mgrPartial.id);
+    const p3 = await unit('P038', null, mgrPartial.id);
+    const pChild = await unit('P031_C', p1.id);
+    const pu1 = await mkUser('pu1_direct', p1.id);
+    const pu2 = await mkUser('pu2_t032', p2.id);
+    const pu3 = await mkUser('pu3_t038', p3.id);
+    for (const u of [pu1, pu2, pu3]) {
+      await db.enrollment.create({
+        data: { userId: u.id, courseId: course.id, status: 'ACTIVE' },
+      });
+      await db.videoProgress.create({
+        data: {
+          userId: u.id,
+          lessonId: lesson.id,
+          courseId: course.id,
+          viewCount: 4,
+          watchTime: 20,
+        },
+      });
+      await db.courseReview.create({
+        data: {
+          userId: u.id,
+          courseId: course.id,
+          rating: 4,
+          comment: `rev_${u.username}`,
+          anonymous: false,
+        },
+      });
+    }
+    await db.certificate.create({
+      data: {
+        organizationId: 'default-academic',
+        userId: pu3.id,
+        courseTitle: course.title,
+        approvalStatus: 'PENDING',
+        source: 'EXTERNAL',
+      },
+    });
+    assert.equal(
+      (await get(mgrPartial, '/team-center/filters')).json.units.length,
+      4,
+    );
+    assert.equal(
+      (await get(mgrPartial, `/team-center/reports/units?orgUnitId=${p3.id}`))
+        .status,
+      200,
+    );
+
+    await db.orgUnit.update({
+      where: { id: p3.id },
+      data: { managerUserId: null },
+    });
+    const partialScope = await get(mgrPartial, '/team-center/scope');
+    assert.equal(partialScope.json.hasAccess, true);
+    assert.equal(partialScope.json.hasDashboardAccess, true);
+    assert.ok(!partialScope.json.managedUnitIds.includes(p3.id));
+    const partialFilters = await get(mgrPartial, '/team-center/filters');
+    assert.deepEqual(
+      partialFilters.json.units.map((u) => u.id).sort(),
+      [p1.id, pChild.id, p2.id].sort(),
+    );
+    for (const ep of [
+      `/team-center/reports/units?orgUnitId=${p3.id}`,
+      `/team-center/reports/units/export.csv?orgUnitId=${p3.id}`,
+      `/team-center/reports/repeat-views?orgUnitId=${p3.id}`,
+      `/team-center/reports/repeat-views/export.csv?orgUnitId=${p3.id}`,
+      `/team-center/reports/satisfaction?orgUnitId=${p3.id}`,
+      `/team-center/reports/satisfaction/export.csv?orgUnitId=${p3.id}`,
+      `/team-center/certificates?orgUnitId=${p3.id}`,
+    ]) {
+      assert.equal((await get(mgrPartial, ep)).status, 403, ep);
+    }
+    const partialUnits = await get(mgrPartial, '/team-center/reports/units');
+    assert.equal(partialUnits.json.summary.distinctEmployees, 2);
+    const partialRvCsv = await get(
+      mgrPartial,
+      '/team-center/reports/repeat-views/export.csv?minViews=2',
+    );
+    assert.ok(
+      partialRvCsv.text.includes('pu1_direct') &&
+        partialRvCsv.text.includes('pu2_t032'),
+    );
+    assert.ok(!partialRvCsv.text.includes('pu3_t038'));
+    const partialSatCsv = await get(
+      mgrPartial,
+      '/team-center/reports/satisfaction/export.csv',
+    );
+    assert.ok(!partialSatCsv.text.includes('rev_pu3_t038'));
+    pass(
+      'TC-R02 partial scope revocation updates filters, KPIs, 403s and CSVs',
+    );
+
+    for (const [loc, label] of [
+      ['vi', '(trực thuộc)'],
+      ['en', '(direct)'],
+      ['zh-TW', '(直屬)'],
+    ]) {
+      const csvRes = await get(
+        mgrPartial,
+        `/team-center/reports/units/export.csv?locale=${loc}`,
+      );
+      assert.equal(csvRes.status, 200);
+      assert.equal(csvRes.bom, true);
+      assert.match(
+        csvRes.headers.get('content-disposition'),
+        /attachment; filename="units\.csv"/,
+      );
+      assert.match(
+        csvRes.headers.get('content-type'),
+        /^text\/csv; charset=utf-8/i,
+      );
+      assert.match(csvRes.headers.get('cache-control'), /no-store/);
+      assert.ok(csvRes.text.includes(label), `Missing direct label for ${loc}`);
+    }
+
+    const csvCourse = await db.course.create({
+      data: {
+        title: 'CSV Boundary',
+        price: 0,
+        authorId: plain.id,
+        organizationId: 'default-academic',
+        status: 'PUBLISHED',
+      },
+    });
+    const lessonIds = [];
+    for (let i = 0; i < 10001; i++) {
+      lessonIds.push({ title: `B_${i}`, order: i + 1, courseId: csvCourse.id });
+    }
+    await db.lesson.createMany({ data: lessonIds });
+    const createdLessons = await db.lesson.findMany({
+      where: { courseId: csvCourse.id },
+      select: { id: true },
+    });
+    await db.videoProgress.createMany({
+      data: createdLessons.map((l) => ({
+        userId: pu1.id,
+        lessonId: l.id,
+        courseId: csvCourse.id,
+        viewCount: 2,
+        watchTime: 5,
+      })),
+    });
+    const overLimit = await get(
+      mgrPartial,
+      `/team-center/reports/repeat-views/export.csv?minViews=2&courseId=${csvCourse.id}`,
+    );
+    assert.equal(overLimit.status, 413);
+    await db.videoProgress.deleteMany({
+      where: {
+        userId: pu1.id,
+        courseId: csvCourse.id,
+        lessonId: createdLessons[0].id,
+      },
+    });
+    const atLimit = await get(
+      mgrPartial,
+      `/team-center/reports/repeat-views/export.csv?minViews=2&courseId=${csvCourse.id}`,
+    );
+    assert.equal(atLimit.status, 200);
+    assert.equal(atLimit.bom, true);
+    assert.match(
+      atLimit.headers.get('content-disposition'),
+      /attachment; filename="repeat-views\.csv"/,
+    );
+    assert.equal(atLimit.text.trimEnd().split(/\r?\n/).length, 10001);
+    pass(
+      'TC-R04 real PostgreSQL 10,000/10,001 CSV boundary, direct row labels and response headers',
+    );
+
     await db.membership.updateMany({
       where: { userId: mgrN.id },
       data: { active: false },

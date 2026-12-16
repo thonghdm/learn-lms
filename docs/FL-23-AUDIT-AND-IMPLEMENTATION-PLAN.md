@@ -91,3 +91,34 @@ Smoke HTTP thật dùng Next production 127.0.0.1:3231, BACKEND_INTERNAL_URL tr�
 - Spec. Bổ sung tái kiểm tra preview kể cả khi tập đơn vị không đổi và kiểm thử lỗi ba locale. Còn khoảng trễ đến lần đọc tiếp theo. Tab ẩn ngừng polling. Không đảm bảo thu hồi tức thời khi mất mạng. Thay đổi tập đơn vị đặt lại cả tab và bộ lọc.
 - Cần chủ sản phẩm quyết định nếu muốn đổi cách tìm units, biểu diễn cây không gốc do dữ liệu hỏng, hoặc quy thuộc lịch sử. Không giả định quyền mới. Chưa kiểm chứng toàn bộ tổ hợp RBAC, đổi tài khoản và refresh token thật, tất cả tổ hợp homework/assessment theo từng tab, thiết bị thật, mọi lỗi timeout, CSV sát ngưỡng với dữ liệu thật và thông báo ngoài transaction.
 - Khuyến nghị review trước khi merge vì lint chưa sạch và còn ca chưa kiểm chứng. Xem [luồng FL-23](flows/FL-23-team.md).
+
+
+## Vòng 2 — Khắc phục bổ sung và kiểm chứng tích hợp (TC-R01..TC-R07, D23-09..D23-11)
+
+| Mã | Mức | Phân loại | Xử lý và bằng chứng vòng 2 |
+|---|---|---|---|
+| TC-R01 | P1 | CONFIRMED DEFECT → FIXED | `useTeamActiveRefresh` (`use-team-resource.ts`) làm mới tab báo cáo đang mở (và `TeamCertificatesPanel` khi không mở dialog) khi `scope.totalEmployees` đổi hoặc khi `focus`/`visibilitychange` (cooldown 15 giây), không poll 30 giây tab ẩn và giữ nguyên bộ lọc hợp lệ. Giới hạn: đổi 1-1 cùng tổng nhân viên hoặc chuyển nội bộ cùng cây chờ lần focus/visibility tiếp theo; không push tức thời khi offline/tab ẩn. |
+| TC-R02 | P1 | VERIFIED | Thu hồi một phần phạm vi (`[T031, T032, T038]` → `[T031, T032]`), mất toàn bộ membership và chuyển từ quản lý sang chỉ giám thị: `TeamCenterShell` dựng lại bộ lọc/tab theo `managedUnitIds`, guard/service trả `403` cho đơn vị bị thu hồi, KPI/CSV cập nhật theo phạm vi còn lại, lỗi mạng tạm thời giữ snapshot trong khi `401`/`403`/`404` xóa snapshot. |
+| TC-R03 | P2 | VERIFIED | Làm mới token cùng `user.id` giữ nguyên bộ lọc/trạng thái (Playwright mocked NextAuth); đăng xuất và chuyển tài khoản `mgr_a_smoke` → `mgr_b_smoke` xóa sạch dữ liệu tài khoản cũ (cả Playwright mocked NextAuth và Real full-stack NextAuth). |
+| TC-R04 | P2 | VERIFIED | Tách rõ loại kiểm chứng CSV: **Real PostgreSQL** (`repeat-views/export.csv` 10.001 dòng trả `413` và 10.000 dòng trả `200` + BOM + `Content-Disposition` + `Cache-Control: private, no-store`; dòng trực thuộc `(trực thuộc)`/`(direct)`/`(直屬)` trên `units/export.csv`), **Generated rows** (`units/export.csv` 10.000/10.001 dòng), và **Mock count** (`repeatViewsCount` vòng 1). Chưa tạo 10.001 phản hồi thật cho `satisfaction`. |
+| TC-R05 | P2 | IMPROVED | `UnitTreeReportService.buildUnitReport` lọc `allowedOrgUnitIds` ngay tại truy vấn `orgUnit.findMany`; Radix `TabsContent` không dùng `forceMount` nên tab ẩn gửi 0 request. Giới hạn khả năng mở rộng còn lại: `ReportDataService` (`satisfactionReport`, `rows`) vẫn gom các bản ghi khớp vào bộ nhớ ứng dụng trước khi tổng hợp/phân trang/kiểm giới hạn CSV (giữ nguyên hợp đồng FL-20 dùng chung). |
+| TC-R06 | P2 | VERIFIED | So sánh ESLint với baseline `8783b6e`: tệp FL-23 frontend **0 lỗi / 0 cảnh báo** (toàn repo frontend còn 2 lỗi baseline ở `CreateLessonModal.tsx:118`, `EditLessonModal.tsx:125` + 4 cảnh báo ngoài phạm vi); tệp FL-23 backend giảm từ **135 → 131** lỗi (`0` lỗi mới trên dòng thêm/sửa; toàn bộ `src/team-center/*` và `unit-tree-report.service.ts` đạt `0` lỗi). |
+| TC-R07 | P1 | VERIFIED | Smoke full-stack thật (Next.js production + NextAuth thật + NestJS + PostgreSQL 16 cổng `55439`, schema tạm tự hủy) PASS 7/7 kịch bản: đăng nhập `mgr_a_smoke`, xem cây `NORTH`/`T031`/`T032`/`T038`, xuất CSV thật qua `/api/bff/team-center/reports/units/export.csv`, thu hồi `T038`, chuyển nhân viên sang `T038`, đăng xuất/đăng nhập `mgr_b_smoke` không rò dữ liệu cũ, và xem trước + duyệt chứng chỉ lưu PostgreSQL. |
+
+### Quyết định nghiệp vụ đã chốt (D23-09..D23-11)
+
+- **D23-09 (Ngữ nghĩa tìm kiếm Units):** Giữ nguyên tách biệt giữa Admin Units (tìm tên/mã đơn vị) và Team Center Units/Repeat Views (tìm nhân viên). Bổ sung khóa `teamCenter.searchEmployees` ở cả `vi`, `zh-TW`, `en`.
+- **D23-10 (Cây đơn vị lỗi cấu trúc):** Không tự tạo đơn vị gốc giả, không tự sửa dữ liệu sản xuất và không mở rộng phạm vi từ dữ liệu hỏng; giữ chặn chu kỳ, giữ các nhánh hợp lệ hoạt động và ghi cảnh báo giới hạn qua `Logger.warn` (số lượng + tối đa 5 mã mẫu).
+- **D23-11 (Quy thuộc đơn vị lịch sử):** Giữ nguyên quy thuộc theo `User.orgUnitId` hiện tại cho báo cáo trạng thái hiện hành; không suy ngược lịch sử và không thêm migration lịch sử trong FL-23.
+
+### Kiểm chứng bổ sung vòng 2 (Node `v24.24.0`, `.nvmrc` `24`, pnpm `10.28.2`)
+
+- `pnpm --filter lets-learn build` + `tsc --noEmit` (backend): PASS.
+- `node backend/test/team-scope.verify.cjs`: PASS 5/5 (bao gồm `D23-10` cảnh báo chu kỳ không gốc trên `UnitTreeReportService`).
+- `node backend/test/team-reports.verify.cjs`: PASS 12/12 (bao gồm `TC-R02` thu hồi một phần và `TC-R04` biên 10.000/10.001 dòng PostgreSQL thật + nhãn trực thuộc 3 ngôn ngữ + header BFF/HTTP).
+- `node backend/test/team-certificates.verify.cjs`: PASS.
+- `node backend/test/unit-tree-report.verify.cjs`: PASS 6/6.
+- `pnpm --filter lets-learn-web-frontend build` + `tsc --noEmit` (frontend): PASS.
+- `playwright test tests/fl23-team-center.spec.ts --workers=1`: PASS 8/8 (mocked BFF/session: bổ sung `TC-R01`, `TC-R02`, `TC-R03`, `D23-09`).
+- Full-stack browser smoke (NextAuth thật + BFF + NestJS + PostgreSQL 16 `55439`): PASS 7/7.
+- Review 2 trục (Standards + Spec) đối chiếu `8783b6e`: Standards PASS (0 vi phạm `AGENTS.md`), Spec PASS (đã khắc phục race cập nhật `previousCount` khi tải song song).

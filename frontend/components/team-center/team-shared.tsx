@@ -82,11 +82,13 @@ export function TeamReportFilters({
   query,
   onChange,
   minViews = false,
+  searchPlaceholder,
 }: {
   filters: TeamFilters;
   query: TeamQuery;
   onChange: (q: TeamQuery) => void;
   minViews?: boolean;
+  searchPlaceholder?: string;
 }) {
   const { t, locale } = useLocale();
   const d = t.teamCenter;
@@ -126,8 +128,8 @@ export function TeamReportFilters({
       <label className="space-y-2 text-sm">
         <span>{d.search}</span>
         <Input
-          aria-label={d.search}
-          placeholder={d.search}
+          aria-label={searchPlaceholder ?? d.search}
+          placeholder={searchPlaceholder ?? d.search}
           value={query.search || ""}
           onChange={(e) => update({ search: e.target.value })}
         />

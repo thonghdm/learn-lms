@@ -243,3 +243,290 @@ test("scope refresh keeps transient data and removes manager tabs on revocation"
   await expect(rows).toHaveCount(0);
   await expect(page.getByRole("tab")).toHaveCount(0);
 });
+
+test("TC-R01 employee transfer with unchanged managedUnitIds refreshes active report and preserves filter", async ({
+  page,
+}) => {
+  await page.clock.install();
+  let totalEmployees = 2;
+  let unitCode = "T031-before";
+  let repeatViewsCalls = 0;
+  let satisfactionCalls = 0;
+  await page.route("**/team-center/scope", (route) =>
+    route.fulfill({
+      json: {
+        hasAccess: true,
+        hasDashboardAccess: true,
+        hasAttendanceAccess: false,
+        hasCertificatesAccess: true,
+        managedUnitIds: ["t031"],
+        totalEmployees,
+        totalUnits: 1,
+      },
+    }),
+  );
+  await page.route("**/team-center/reports/repeat-views*", (route) => {
+    repeatViewsCalls++;
+    return route.fulfill({ json: { summary: {}, items: [], pagination: { page: 1, pageSize: 10, total: 0, totalPages: 1 } } });
+  });
+  await page.route("**/team-center/reports/satisfaction*", (route) => {
+    satisfactionCalls++;
+    return route.fulfill({ json: { summary: {}, privacy: {}, items: [], pagination: { page: 1, pageSize: 10, total: 0, totalPages: 1 } } });
+  });
+  await page.route("**/team-center/reports/units*", (route) => {
+    const metrics = {
+      completedEnrollments: 1,
+      notCompletedEnrollments: 0,
+      overdueEnrollments: 0,
+      completionRate: 100,
+      averageProgress: 100,
+    };
+    return route.fulfill({
+      json: {
+        summary: { ...metrics, distinctEmployees: totalEmployees, totalEnrollments: totalEmployees },
+        tree: [
+          {
+            ...metrics,
+            id: "t031",
+            code: unitCode,
+            nameI18n: {},
+            children: [],
+            employeeCount: totalEmployees,
+            requiredEnrollments: totalEmployees,
+          },
+        ],
+      },
+    });
+  });
+
+  await page.goto(origin + "/team-center");
+  const rows = page.locator("tbody");
+  await expect(rows).toContainText("T031-before");
+  const search = page.getByRole("main").getByRole("textbox").first();
+  const filteredReq = page.waitForRequest(/units.*search=alice/);
+  await search.fill("alice");
+  await filteredReq;
+
+  totalEmployees = 1;
+  unitCode = "T031-after";
+  const refreshed = page.waitForRequest(/units.*search=alice/);
+  await page.clock.fastForward(31000);
+  await refreshed;
+  await expect(rows).toContainText("T031-after");
+  await expect(search).toHaveValue("alice");
+  expect(repeatViewsCalls).toBe(0);
+  expect(satisfactionCalls).toBe(0);
+
+  unitCode = "T031-swap";
+  await page.clock.fastForward(16000);
+  const focusReq = page.waitForRequest(/units.*search=alice/);
+  await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+  await focusReq;
+  await expect(rows).toContainText("T031-swap");
+});
+
+test("TC-R02 partial scope revocation reconciles filters, data and CSV export", async ({
+  page,
+}) => {
+  await page.clock.install();
+  let revoked = false;
+  let lastExportUrl = "";
+  await page.route("**/team-center/scope", (route) =>
+    route.fulfill({
+      json: {
+        hasAccess: true,
+        hasDashboardAccess: true,
+        hasAttendanceAccess: false,
+        hasCertificatesAccess: true,
+        managedUnitIds: revoked ? ["t031", "t032"] : ["t031", "t032", "t038"],
+        totalEmployees: revoked ? 2 : 3,
+        totalUnits: revoked ? 2 : 3,
+      },
+    }),
+  );
+  await page.route("**/team-center/filters", (route) =>
+    route.fulfill({
+      json: {
+        units: (revoked ? ["T031", "T032"] : ["T031", "T032", "T038"]).map((code) => ({
+          id: code.toLowerCase(),
+          code,
+          nameI18n: { en: code },
+          type: "STORE",
+          parentId: null,
+        })),
+        courses: [],
+      },
+    }),
+  );
+  await page.route("**/team-center/reports/units*", (route) => {
+    const url = new URL(route.request().url());
+    if (url.pathname.endsWith("/export.csv")) {
+      lastExportUrl = url.toString();
+      return route.fulfill({ contentType: "text/csv", body: "Unit" });
+    }
+    const unitCodes =
+      url.searchParams.get("orgUnitId") === "t038" && !revoked
+        ? ["T038"]
+        : revoked
+          ? ["T031", "T032"]
+          : ["T031", "T032", "T038"];
+    const metrics = {
+      completedEnrollments: 1,
+      notCompletedEnrollments: 0,
+      overdueEnrollments: 0,
+      completionRate: 100,
+      averageProgress: 100,
+    };
+    return route.fulfill({
+      json: {
+        summary: { ...metrics, distinctEmployees: unitCodes.length, totalEnrollments: unitCodes.length },
+        tree: unitCodes.map((code) => ({
+          ...metrics,
+          id: code.toLowerCase(),
+          code,
+          nameI18n: { en: code },
+          children: [],
+          employeeCount: 1,
+          requiredEnrollments: 1,
+        })),
+      },
+    });
+  });
+
+  await page.goto(origin + "/team-center");
+  const rows = page.locator("tbody");
+  await expect(rows).toContainText("T038");
+  await page.getByRole("combobox", { name: "Unit" }).click();
+  await page.getByRole("option", { name: "T038" }).click();
+  await expect(rows).toContainText("T038");
+  await expect(rows).not.toContainText("T031");
+
+  revoked = true;
+  await page.clock.fastForward(31000);
+  await expect(rows).toContainText("T031");
+  await expect(rows).not.toContainText("T038");
+  await page.getByRole("combobox", { name: "Unit" }).click();
+  await expect(page.getByRole("option", { name: "T038" })).toHaveCount(0);
+  await page.keyboard.press("Escape");
+
+  const exportBtn = page.getByRole("button", { name: "Export unit statistics" });
+  await expect(exportBtn).toBeEnabled();
+  const exportReq = page.waitForRequest("**/units/export.csv*");
+  await exportBtn.click();
+  await exportReq;
+  expect(lastExportUrl).not.toContain("orgUnitId=t038");
+});
+
+test("TC-R03 session token refresh preserves state while account switch and logout clear data", async ({
+  page,
+}) => {
+  let currentSession: Record<string, unknown> = {
+    user: { id: "mgr-a", username: "MgrA", role: "student" },
+    accessToken: "tok-a1",
+    expires: "2099-01-01T00:00:00Z",
+  };
+  await page.route("**/api/auth/session", (route) =>
+    route.fulfill({ json: currentSession }),
+  );
+  await page.route("**/team-center/scope", (route) => {
+    const auth = route.request().headers()["authorization"] ?? "";
+    const isB = auth.includes("tok-b");
+    return route.fulfill({
+      json: {
+        hasAccess: true,
+        hasDashboardAccess: true,
+        hasAttendanceAccess: false,
+        hasCertificatesAccess: false,
+        managedUnitIds: [isB ? "t038" : "t031"],
+        totalEmployees: 1,
+        totalUnits: 1,
+      },
+    });
+  });
+  await page.route("**/team-center/reports/units*", (route) => {
+    const auth = route.request().headers()["authorization"] ?? "";
+    const code = auth.includes("tok-b") ? "T038-B" : "T031-A";
+    const metrics = {
+      completedEnrollments: 1,
+      notCompletedEnrollments: 0,
+      overdueEnrollments: 0,
+      completionRate: 100,
+      averageProgress: 100,
+    };
+    return route.fulfill({
+      json: {
+        summary: { ...metrics, distinctEmployees: 1, totalEnrollments: 1 },
+        tree: [
+          {
+            ...metrics,
+            id: code.toLowerCase(),
+            code,
+            nameI18n: {},
+            children: [],
+            employeeCount: 1,
+            requiredEnrollments: 1,
+          },
+        ],
+      },
+    });
+  });
+
+  await page.goto(origin + "/team-center");
+  await expect(page.locator("tbody")).toContainText("T031-A");
+  const search = page.getByRole("main").getByRole("textbox").first();
+  await search.fill("keep-me");
+
+  currentSession = {
+    user: { id: "mgr-a", username: "MgrA", role: "student" },
+    accessToken: "tok-a2",
+    expires: "2099-01-01T00:00:00Z",
+  };
+  await page.evaluate(() => {
+    Object.defineProperty(document, "visibilityState", {
+      value: "visible",
+      configurable: true,
+    });
+    document.dispatchEvent(new Event("visibilitychange"));
+  });
+  await expect(search).toHaveValue("keep-me");
+  await expect(page.locator("tbody")).toContainText("T031-A");
+
+  currentSession = {
+    user: { id: "mgr-b", username: "MgrB", role: "student" },
+    accessToken: "tok-b",
+    expires: "2099-01-01T00:00:00Z",
+  };
+  await page.evaluate(() => {
+    document.dispatchEvent(new Event("visibilitychange"));
+  });
+  await expect(page.locator("tbody")).toContainText("T038-B");
+  await expect(page.locator("tbody")).not.toContainText("T031-A");
+  await expect(page.getByRole("main").getByRole("textbox").first()).toHaveValue("");
+
+  currentSession = {};
+  await page.evaluate(() => {
+    document.dispatchEvent(new Event("visibilitychange"));
+  });
+  await expect(page.locator("tbody")).toHaveCount(0);
+  await expect(
+    page.getByRole("main").getByRole("link", { name: "Sign in" }),
+  ).toBeVisible();
+});
+
+test("D23-09 units search placeholder communicates employee search across locales", async ({
+  page,
+}) => {
+  await page.goto(origin + "/team-center");
+  const search = page.getByRole("main").getByRole("textbox").first();
+  for (const [locale, placeholder] of [
+    ["en", "Search by employee name, code, or email"],
+    ["vi", "Tìm theo tên, mã nhân viên hoặc email"],
+    ["zh-TW", "依員工姓名、編號或電子郵件搜尋"],
+  ]) {
+    await page.evaluate((value) => {
+      localStorage.setItem("lets-learn-admin-locale", value);
+      window.dispatchEvent(new Event("lets-learn-locale-change"));
+    }, locale);
+    await expect(search).toHaveAttribute("placeholder", placeholder);
+  }
+});

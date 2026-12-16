@@ -521,6 +521,7 @@ export const zhTW: Messages = {
     exportCsv: "匯出 CSV",
     exportUnits: "匯出單位統計",
     search: "搜尋員工或課程",
+    searchEmployees: "依員工姓名、編號或電子郵件搜尋",
     minViews: "最低觀看次數",
     employee: "員工",
     employeeCode: "員工編號",
