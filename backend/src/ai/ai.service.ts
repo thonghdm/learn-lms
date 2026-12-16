@@ -122,7 +122,12 @@ export class AiService {
     const enrollments = await this.prisma.enrollment.findMany({
       where: {
         userId,
-        course: { organizationId },
+        status: 'ACTIVE',
+        user: {
+          active: true,
+          memberships: { some: { organizationId, active: true } },
+        },
+        course: { organizationId, status: 'PUBLISHED' },
         ...(courseIds.length ? { courseId: { in: courseIds } } : {}),
       },
       include: {
@@ -143,7 +148,10 @@ export class AiService {
       take: 5,
     });
 
-    if (dto.courseId && enrollments.length === 0) {
+    if (
+      dto.courseId &&
+      !enrollments.some((row) => row.courseId === dto.courseId)
+    ) {
       throw new BadRequestException(
         'You must be enrolled in this course to request course-specific coaching.',
       );

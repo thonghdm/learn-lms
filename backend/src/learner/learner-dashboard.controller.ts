@@ -3,6 +3,7 @@ import {
   Controller,
   Delete,
   Get,
+  Header,
   Param,
   Post,
   Put,
@@ -22,6 +23,10 @@ import { OptionalJwtAuthGuard } from '../auth/optional-jwt-auth.guard';
 import { LearnerDashboardService } from './learner-dashboard.service';
 import { LearnerCatalogService } from './learner-catalog.service';
 import {
+  buildContentDisposition,
+  EXTERNAL_CERT_MULTIPART_LIMITS,
+} from './external-certificate-file.policy';
+import {
   LearnerCertificatesService,
   type UploadedCertFile,
 } from './learner-certificates.service';
@@ -29,7 +34,11 @@ import { LearnerWorkService } from './learner-work.service';
 import { CourseReviewService } from './course-review.service';
 import { CourseSurveyService } from './course-survey.service';
 import { NotificationRealtimeService } from './notification-realtime.service';
-import { CatalogQueryDto, MyCoursesQueryDto, NotificationsQueryDto } from './learner-catalog.dto';
+import {
+  CatalogQueryDto,
+  MyCoursesQueryDto,
+  NotificationsQueryDto,
+} from './learner-catalog.dto';
 import {
   CertificatesQueryDto,
   CreateExternalCertificateDto,
@@ -100,8 +109,15 @@ export class LearnerDashboardController {
 
   @UseGuards(JwtAuthGuard)
   @Sse('notifications/stream')
-  streamNotifications(@Req() request: { user: { id: string } }) {
-    return this.realtime.subscribeForUser(request.user.id);
+  @Header('Cache-Control', 'private, no-cache, no-transform')
+  @Header('X-Accel-Buffering', 'no')
+  streamNotifications(
+    @Req() request: { user: { id: string; sessionId?: string } },
+  ) {
+    return this.realtime.subscribeForUser(
+      request.user.id,
+      request.user.sessionId,
+    );
   }
 
   @UseGuards(JwtAuthGuard)
@@ -141,29 +157,36 @@ export class LearnerDashboardController {
   @Post('certificates/external')
   @UseInterceptors(
     FileInterceptor('file', {
-      limits: { fileSize: 10 * 1024 * 1024 },
+      limits: EXTERNAL_CERT_MULTIPART_LIMITS,
     }),
   )
   createExternalCertificate(
-    @Req() request: { user: { id: string } },
+    @Req() request: { user: { id: string; sessionId?: string } },
     @Body() dto: CreateExternalCertificateDto,
     @UploadedFile() file?: UploadedCertFile,
   ) {
-    return this.certificates.createExternal(request.user.id, dto, file);
+    return this.certificates.createExternal(
+      request.user.id,
+      dto,
+      file,
+      request.user.sessionId,
+    );
   }
 
   @UseGuards(JwtAuthGuard)
   @Get('certificates/:id/file')
   async getCertificateFile(
-    @Req() request: { user: { id: string; role?: string } },
+    @Req() request: { user: { id: string; role?: string; sessionId?: string } },
     @Param('id') certificateId: string,
     @Res({ passthrough: true }) res: Response,
   ) {
     const file = await this.certificates.getFile(certificateId, request.user);
+    res.setHeader('Cache-Control', 'private, no-store');
+    res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('Content-Type', file.mimeType);
     res.setHeader(
       'Content-Disposition',
-      `inline; filename="${encodeURIComponent(file.fileName)}"`,
+      buildContentDisposition(file.fileName, file.inline),
     );
     return new StreamableFile(file.stream);
   }
@@ -171,10 +194,14 @@ export class LearnerDashboardController {
   @UseGuards(JwtAuthGuard)
   @Delete('certificates/:id')
   deleteExternalCertificate(
-    @Req() request: { user: { id: string } },
+    @Req() request: { user: { id: string; sessionId?: string } },
     @Param('id') certificateId: string,
   ) {
-    return this.certificates.removeExternal(request.user.id, certificateId);
+    return this.certificates.removeExternal(
+      request.user.id,
+      certificateId,
+      request.user.sessionId,
+    );
   }
 
   @UseGuards(JwtAuthGuard)

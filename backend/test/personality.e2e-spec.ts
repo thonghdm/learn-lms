@@ -16,7 +16,11 @@ import {
 
 const prefix = '/admin/personality';
 const learner = '/personality';
-const auth = (token: string) => ({ Authorization: 'Bearer ' + token });
+const internalKey = 'fl29-synthetic-test-internal-key-0123456789';
+const auth = (token: string) => ({
+  Authorization: 'Bearer ' + token,
+  'x-internal-api-key': internalKey,
+});
 
 describe('personality assessment (PostgreSQL)', () => {
   let app: INestApplication;
@@ -45,16 +49,25 @@ describe('personality assessment (PostgreSQL)', () => {
         email: username + '@example.test',
         password: 'fixture',
         role,
+        canAccessConsole: role === 'admin',
+        userRoles:
+          role === 'admin'
+            ? { create: { role: { connect: { code: 'system_admin' } } } }
+            : undefined,
         createdAt,
         mbtiType: 'ISTJ',
         memberships: {
-          create: { organizationId: 'default-academic', role: 'learner' },
+          create: {
+            organizationId: 'default-academic',
+            role: role === 'admin' ? 'admin' : 'learner',
+          },
         },
       },
     });
   }
 
   beforeAll(async () => {
+    process.env.INTERNAL_API_KEY = internalKey;
     process.env.TRAINING_WORKER_ENABLED = 'false';
     process.env.EMAIL_ENABLED = 'false';
     isolated = createIsolatedPostgresTestDb('personality');
@@ -90,6 +103,13 @@ describe('personality assessment (PostgreSQL)', () => {
     expect(await db.personalityQuestion.count()).toBe(28);
     const version = await db.personalityVersion.findFirstOrThrow();
     versionId = version.id;
+    expect(version.status).toBe('DRAFT');
+    expect(
+      await db.personalitySettings.findUnique({
+        where: { id: 'default-academic' },
+        select: { enabled: true, inviteOnLogin: true, defaultVersionId: true },
+      }),
+    ).toEqual({ enabled: false, inviteOnLogin: false, defaultVersionId: null });
   }, 60_000);
 
   afterAll(async () => {
@@ -102,18 +122,41 @@ describe('personality assessment (PostgreSQL)', () => {
     const header = ['code', 'dimension', 'trait', 'vi', 'en', 'zh-TW'];
     const row = ['IMPORT_TEST', 'EI', 'E', 'Câu hỏi', 'Question', '問題'];
     const valid = buildXlsxBuffer('Questions', [header, row]);
-    const invalid = buildXlsxBuffer('Questions', [header, row, ['Q01', 'EI', 'J']]);
+    const invalid = buildXlsxBuffer('Questions', [
+      header,
+      row,
+      ['Q01', 'EI', 'J'],
+    ]);
     const upload = (action: string, token: string, buffer: Buffer) =>
-      http().post(url + '/' + action).set(auth(token)).attach('file', buffer, 'questions.xlsx');
+      http()
+        .post(url + '/' + action)
+        .set(auth(token))
+        .attach('file', buffer, 'questions.xlsx');
+    await http()
+      .get(url + '/template')
+      .set('Authorization', 'Bearer ' + admin)
+      .expect(403);
     await upload('preview', student, valid).expect(403);
-    await http().get(url + '/template').set(auth(admin)).expect(200)
+    await http()
+      .get(url + '/template')
+      .set(auth(admin))
+      .expect(200)
       .expect('Content-Disposition', /attachment.*personality-questions\.xlsx/);
-    await upload('preview', admin, invalid).expect(201).expect(({ body }) => {
-      expect(body.rows[1]).toMatchObject({ rowNumber: 3, errors: ['trait', 'prompt', 'duplicate'] });
-    });
+    await upload('preview', admin, invalid)
+      .expect(201)
+      .expect(({ body }) => {
+        expect(body.rows[1]).toMatchObject({
+          rowNumber: 3,
+          errors: ['trait', 'prompt', 'duplicate'],
+        });
+      });
     await upload('commit', admin, invalid).expect(400);
-    expect(await db.personalityQuestion.count({ where: { code: row[0] } })).toBe(0);
-    await upload('commit', admin, valid).expect(201).expect(({ body }) => expect(body.count).toBe(1));
+    expect(
+      await db.personalityQuestion.count({ where: { code: row[0] } }),
+    ).toBe(0);
+    await upload('commit', admin, valid)
+      .expect(201)
+      .expect(({ body }) => expect(body.count).toBe(1));
     await upload('commit', admin, valid).expect(400);
   }, 30_000);
 
@@ -136,7 +179,9 @@ describe('personality assessment (PostgreSQL)', () => {
         userRoles: { create: { roleId: editorRole.id } },
       },
     });
-    const editorAuth = auth(await signSessionToken(db, jwt, { sub: editor.id }));
+    const editorAuth = auth(
+      await signSessionToken(db, jwt, { sub: editor.id }),
+    );
     await http()
       .get(learner + '/admin-access')
       .set(editorAuth)
@@ -151,6 +196,7 @@ describe('personality assessment (PostgreSQL)', () => {
     await http().post(publish).set(editorAuth).expect(403);
     await http()
       .post('/auth/login')
+      .set('x-internal-api-key', internalKey)
       .send({ username: 'personality-student', password: 'personality-test' })
       .expect(201)
       .expect(({ body }) => expect(body.access_token).toBeTruthy());
@@ -161,6 +207,13 @@ describe('personality assessment (PostgreSQL)', () => {
       .expect(({ body }) => {
         expect(body.invite).toBe(false);
       });
+    expect(
+      (
+        await db.personalityPreference.findUnique({
+          where: { userId: studentId },
+        })
+      )?.invitedAt,
+    ).toBeNull();
     const prompt = { vi: 'Test', en: 'Test', 'zh-TW': '測試' };
     const created = await http()
       .post(prefix + '/questions')
@@ -250,6 +303,17 @@ describe('personality assessment (PostgreSQL)', () => {
         expect(body.shareAggregates).toBe(false);
       });
     await http()
+      .post(learner + '/invitation/shown')
+      .set(auth(student))
+      .expect(204);
+    expect(
+      (
+        await db.personalityPreference.findUnique({
+          where: { userId: studentId },
+        })
+      )?.invitedAt,
+    ).toBeTruthy();
+    await http()
       .put(learner + '/invitation')
       .set(auth(student))
       .send({ decision: 'DEFERRED' })
@@ -274,6 +338,53 @@ describe('personality assessment (PostgreSQL)', () => {
         expect(body.invite).toBe(false);
         expect(body.state).toBe('DECLINED');
       });
+  }, 30_000);
+
+  it('requires active Academic membership for personality administration', async () => {
+    const privateOrganization = await db.organization.create({
+      data: { name: 'Personality Private Workspace' },
+    });
+    const foreignAdmin = await db.user.create({
+      data: {
+        username: 'personality-foreign-admin',
+        email: 'personality-foreign-admin@example.test',
+        password: 'fixture',
+        role: 'admin',
+        canAccessConsole: true,
+        userRoles: { create: { role: { connect: { code: 'system_admin' } } } },
+        memberships: {
+          create: { organizationId: privateOrganization.id, role: 'admin' },
+        },
+      },
+    });
+    const inactiveAdmin = await createUser(
+      'personality-inactive-admin',
+      'admin',
+    );
+    await db.membership.updateMany({
+      where: { userId: inactiveAdmin.id, organizationId: 'default-academic' },
+      data: { active: false },
+    });
+    for (const user of [foreignAdmin, inactiveAdmin]) {
+      const token = auth(await signSessionToken(db, jwt, { sub: user.id }));
+      await http()
+        .get(learner + '/admin-access')
+        .set(token)
+        .expect(200)
+        .expect(({ body }) => {
+          expect(Object.values(body).every((value) => value === false)).toBe(
+            true,
+          );
+        });
+      await http()
+        .get(prefix + '/questions')
+        .set(token)
+        .expect(403);
+      await http()
+        .get(prefix + '/reports?month=2025-02')
+        .set(token)
+        .expect(403);
+    }
   }, 30_000);
 
   it('serializes start and submit, preserves zero and an archived snapshot, and hides data from other users', async () => {
@@ -402,10 +513,14 @@ describe('personality assessment (PostgreSQL)', () => {
         defaultVersionId: clone.body.id,
       })
       .expect(200);
-    await http().get(prefix + '/assessments').set(auth(admin)).expect(200)
+    await http()
+      .get(prefix + '/assessments')
+      .set(auth(admin))
+      .expect(200)
       .expect(({ body }) => {
-        expect(body.filter(({ isDefault }) => isDefault).map(({ id }) => id))
-          .toEqual([clone.body.id]);
+        expect(
+          body.filter(({ isDefault }) => isDefault).map(({ id }) => id),
+        ).toEqual([clone.body.id]);
       });
     const retake = await http()
       .post(learner + '/attempts')
@@ -420,16 +535,13 @@ describe('personality assessment (PostgreSQL)', () => {
   it('suppresses small cells and removes withdrawn consent on the next report', async () => {
     const old = new Date(2025, 0, 15);
     const helpers = await Promise.all(
-      Array.from({ length: 10 }, (_, i) =>
+      Array.from({ length: 11 }, (_, i) =>
         createUser('cohort-' + i, 'student', old),
       ),
     );
     const reportUrl = prefix + '/reports?month=2025-02';
     const stamp = new Date('2025-02-02T12:00:00Z');
-    for (const user of helpers) {
-      await db.personalityPreference.create({
-        data: { userId: user.id, shareAggregates: true },
-      });
+    const addResult = async (user: (typeof helpers)[number]) => {
       await db.personalityAttempt.create({
         data: {
           userId: user.id,
@@ -449,7 +561,28 @@ describe('personality assessment (PostgreSQL)', () => {
           },
         },
       });
+    };
+    const report = async () =>
+      (await http().get(reportUrl).set(auth(admin)).expect(200)).body.rows[0]
+        .personality;
+    expect(await report()).toEqual({ suppressed: true });
+    for (const [index, user] of helpers.entries()) {
+      await db.personalityPreference.create({
+        data: { userId: user.id, shareAggregates: true },
+      });
+      await addResult(user);
+      if (index === 0) expect(await report()).toEqual({ suppressed: true });
+      if (index === 8) {
+        await addResult(user);
+        expect(await report()).toEqual({ suppressed: true });
+      }
     }
+    expect((await report()).groups.NT).toBe(11);
+    await http()
+      .put(learner + '/consent')
+      .set(auth(await signSessionToken(db, jwt, { sub: helpers[10].id })))
+      .send({ shareAggregates: false })
+      .expect(204);
     await http().get(reportUrl).set(auth(student)).expect(403);
     await http()
       .get(reportUrl + '&versionId=' + versionId)
@@ -499,7 +632,9 @@ describe('personality assessment (PostgreSQL)', () => {
       },
     });
     const hq = await db.orgUnit.upsert({
-      where: { code: 'HQ' }, create: { code: 'HQ', nameI18n: { en: 'Headquarters' } }, update: {},
+      where: { code: 'HQ' },
+      create: { code: 'HQ', nameI18n: { en: 'Headquarters' } },
+      update: {},
     });
     const west = await db.orgUnit.create({
       data: {
@@ -534,7 +669,9 @@ describe('personality assessment (PostgreSQL)', () => {
       data: { orgUnitId: east.id },
     });
     const regionUrl = prefix + '/reports?month=2025-02';
-    const managerAuth = auth(await signSessionToken(db, jwt, { sub: manager.id }));
+    const managerAuth = auth(
+      await signSessionToken(db, jwt, { sub: manager.id }),
+    );
     await http()
       .get(regionUrl)
       .set(managerAuth)
@@ -552,6 +689,34 @@ describe('personality assessment (PostgreSQL)', () => {
         );
         expect(body.rows.map(({ id }) => id)).not.toContain(null);
       });
+
+    const childManager = await createUser('personality-child-manager');
+    await db.user.update({
+      where: { id: childManager.id },
+      data: {
+        canAccessConsole: true,
+        userRoles: { create: { roleId: reportRole.id } },
+      },
+    });
+    const child = await db.orgUnit.create({
+      data: {
+        code: 'PT-WEST-CHILD',
+        nameI18n: { en: 'West Child' },
+        parentId: west.id,
+        managerUserId: childManager.id,
+      },
+    });
+    await db.user.updateMany({
+      where: { id: { in: existing.slice(0, 5).map(({ id }) => id) } },
+      data: { orgUnitId: child.id },
+    });
+    await http()
+      .get(regionUrl)
+      .set(auth(await signSessionToken(db, jwt, { sub: childManager.id })))
+      .expect(200)
+      .expect(({ body }) => {
+        expect(body.rows.map(({ id }) => id)).toEqual([child.id]);
+      });
   }, 30_000);
 
   it('purges expired and user-erased attempts while preserving version snapshots and legacy MBTI', async () => {
@@ -559,14 +724,27 @@ describe('personality assessment (PostgreSQL)', () => {
       where: { id: 'default-academic' },
       data: { retentionDays: 1 },
     });
-    await app.get(PersonalityRetentionWorker).purge(new Date('2025-02-05T00:00:00Z'));
-    expect(await db.personalityAttempt.count({
-      where: { completedAt: { lt: new Date('2025-02-04T00:00:00Z') } },
-    })).toBe(0);
-    expect(await db.personalityAttempt.count({ where: { userId: studentId } })).toBe(2);
-    await http().delete(learner + '/data').set(auth(student)).expect(204);
-    expect(await db.personalityAttempt.count({ where: { userId: studentId } })).toBe(0);
+    await app
+      .get(PersonalityRetentionWorker)
+      .purge(new Date('2025-02-05T00:00:00Z'));
+    expect(
+      await db.personalityAttempt.count({
+        where: { completedAt: { lt: new Date('2025-02-04T00:00:00Z') } },
+      }),
+    ).toBe(0);
+    expect(
+      await db.personalityAttempt.count({ where: { userId: studentId } }),
+    ).toBe(2);
+    await http()
+      .delete(learner + '/data')
+      .set(auth(student))
+      .expect(204);
+    expect(
+      await db.personalityAttempt.count({ where: { userId: studentId } }),
+    ).toBe(0);
     expect(await db.personalityItem.count({ where: { versionId } })).toBe(28);
-    expect((await db.user.findUniqueOrThrow({ where: { id: studentId } })).mbtiType).toBe('ISTJ');
+    expect(
+      (await db.user.findUniqueOrThrow({ where: { id: studentId } })).mbtiType,
+    ).toBe('ISTJ');
   }, 30_000);
 });

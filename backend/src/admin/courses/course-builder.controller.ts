@@ -3,6 +3,7 @@ import {
   Controller,
   Delete,
   Get,
+  Header,
   Param,
   Patch,
   Post,
@@ -21,6 +22,8 @@ import { PermissionsGuard } from '../../rbac/permissions.guard';
 import { RequirePermission } from '../../rbac/permissions.decorator';
 import type { StorageFile } from '../../media-storage/media-storage.service';
 import { ChapterImportService } from './chapter-import.service';
+import { PrismaService } from '../../prisma/prisma.service';
+import { feedbackScope } from '../../learner/feedback-privacy';
 import { CourseBuilderService } from './course-builder.service';
 import { CourseReviewService } from '../../learner/course-review.service';
 import { CourseSurveyService } from '../../learner/course-survey.service';
@@ -40,6 +43,7 @@ import {
 @UseGuards(JwtAuthGuard, PermissionsGuard)
 export class CourseBuilderController {
   constructor(
+    private readonly db: PrismaService,
     private readonly service: CourseBuilderService,
     private readonly chapterImport: ChapterImportService,
     private readonly reviews: CourseReviewService,
@@ -47,32 +51,37 @@ export class CourseBuilderController {
   ) {}
   // Without a delegated permission, PermissionsGuard requires a system admin.
   @Put('learner-order')
-  order(@Body() dto: OrderedIdsDto) {
-    return this.service.learnerOrder(dto.orderedIds);
+  order(@Req() req, @Body() dto: OrderedIdsDto) {
+    return this.service.learnerOrder(req.user.id, dto.orderedIds);
   }
   @Post(':id/chapters')
   @RequirePermission('course', 'update')
-  create(@Param('id') id: string, @Body() dto: CreateChapterDto) {
-    return this.service.create(id, dto);
+  create(@Req() req, @Param('id') id: string, @Body() dto: CreateChapterDto) {
+    return this.service.create(req.user.id, id, dto);
   }
   @Patch(':id/chapters/:chapterId')
   @RequirePermission('course', 'update')
   update(
+    @Req() req,
     @Param('id') id: string,
     @Param('chapterId') chapterId: string,
     @Body() dto: UpdateChapterDto,
   ) {
-    return this.service.update(id, chapterId, dto);
+    return this.service.update(req.user.id, id, chapterId, dto);
   }
   @Delete(':id/chapters/:chapterId')
   @RequirePermission('course', 'update')
-  remove(@Param('id') id: string, @Param('chapterId') chapterId: string) {
-    return this.service.remove(id, chapterId);
+  remove(
+    @Req() req,
+    @Param('id') id: string,
+    @Param('chapterId') chapterId: string,
+  ) {
+    return this.service.remove(req.user.id, id, chapterId);
   }
   @Put(':id/chapters/reorder')
   @RequirePermission('course', 'update')
-  reorder(@Param('id') id: string, @Body() dto: OrderedIdsDto) {
-    return this.service.reorder(id, dto.orderedIds);
+  reorder(@Req() req, @Param('id') id: string, @Body() dto: OrderedIdsDto) {
+    return this.service.reorder(req.user.id, id, dto.orderedIds);
   }
   @Get(':id/chapters/import/template')
   @RequirePermission('course', 'update')
@@ -90,8 +99,8 @@ export class CourseBuilderController {
   }
   @Post(':id/chapters/import/folders')
   @RequirePermission('course', 'update')
-  importFolders(@Param('id') id: string) {
-    return this.chapterImport.ensureCourseMediaFolders(id);
+  importFolders(@Req() req, @Param('id') id: string) {
+    return this.chapterImport.ensureCourseMediaFolders(req.user.id, id);
   }
   @Post(':id/chapters/import/preview')
   @RequirePermission('course', 'update')
@@ -110,8 +119,12 @@ export class CourseBuilderController {
       limits: { fileSize: MAX_SPREADSHEET_BYTES, files: 1 },
     }),
   )
-  importCommit(@Param('id') id: string, @UploadedFile() file: StorageFile) {
-    return this.chapterImport.commit(id, file);
+  importCommit(
+    @Req() req,
+    @Param('id') id: string,
+    @UploadedFile() file: StorageFile,
+  ) {
+    return this.chapterImport.commit(req.user.id, id, file);
   }
   @Post(':id/analyze-content')
   @RequirePermission('course', 'update')
@@ -123,7 +136,11 @@ export class CourseBuilderController {
   async vectorize(@Param('id') id: string, @Req() req) {
     const { analyzedCount, estimatedTokens, estimatedPoints } =
       await this.service.analyzeContent(id, req.user.id);
-    return { vectorizedCount: analyzedCount, totalTokens: estimatedTokens, points: estimatedPoints };
+    return {
+      vectorizedCount: analyzedCount,
+      totalTokens: estimatedTokens,
+      points: estimatedPoints,
+    };
   }
   @Get(':id/ai-usage')
   @RequirePermission('course', 'view')
@@ -132,21 +149,27 @@ export class CourseBuilderController {
   }
 
   @Get(':id/reviews')
+  @Header('Cache-Control', 'private, no-store')
   @RequirePermission('course', 'view')
-  courseReviews(
+  async courseReviews(
+    @Req() req: { user: { id: string } },
     @Param('id') id: string,
     @Query() query: AdminCourseReviewsQueryDto,
   ) {
-    return this.reviews.getAdminCourseReviews(id, query);
+    const scope = await feedbackScope(this.db, req.user.id, 'course');
+    return this.reviews.getAdminCourseReviews(id, query, scope);
   }
 
   @Get(':id/survey-responses')
+  @Header('Cache-Control', 'private, no-store')
   @RequirePermission('course', 'view')
-  courseSurveyResponses(
+  async courseSurveyResponses(
+    @Req() req: { user: { id: string } },
     @Param('id') id: string,
     @Query() query: AdminCourseSurveyQueryDto,
   ) {
-    return this.surveys.getAdminCourseSurveyReport(id, query);
+    const scope = await feedbackScope(this.db, req.user.id, 'course');
+    return this.surveys.getAdminCourseSurveyReport(id, query, scope);
   }
 
   @Get(':id/assessment-links')
@@ -158,19 +181,21 @@ export class CourseBuilderController {
   @Put(':id/assessment-links/reorder')
   @RequirePermission('quiz', 'update')
   reorderAssessmentLinks(
+    @Req() req,
     @Param('id') id: string,
     @Body() dto: AssessmentLinksReorderDto,
   ) {
-    return this.service.reorderAssessmentLinks(id, dto);
+    return this.service.reorderAssessmentLinks(req.user.id, id, dto);
   }
 
   @Patch(':id/assessment-links/:linkId')
   @RequirePermission('quiz', 'update')
   updateAssessmentLink(
+    @Req() req,
     @Param('id') id: string,
     @Param('linkId') linkId: string,
     @Body() dto: UpdateAssessmentLinkDto,
   ) {
-    return this.service.updateAssessmentLink(id, linkId, dto);
+    return this.service.updateAssessmentLink(req.user.id, id, linkId, dto);
   }
 }

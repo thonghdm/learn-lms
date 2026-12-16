@@ -59,6 +59,8 @@ export interface AdminCoursesMessages {
     resetFilters: string;
   };
   status: Record<CourseStatus, string>;
+  visibilityPublic: string;
+  visibilityInternal: string;
   table: {
     caption: (count: number) => string;
     columns: {
@@ -101,6 +103,10 @@ export interface AdminCoursesMessages {
     deleteDescription: string;
     deleteConfirm: string;
     deleting: string;
+    duplicateTitle: (title: string) => string;
+    duplicateDescription: string;
+    duplicateConfirm: string;
+    duplicating: string;
     cancel: string;
   };
   drawer: {
@@ -191,6 +197,7 @@ export interface AdminCoursesMessages {
     updateFailed: string;
     duplicated: (title: string) => string;
     duplicateFailed: string;
+    duplicateMediaRestricted: string;
     statusUpdated: (statusLabel: string) => string;
     statusUpdateFailed: string;
     deleted: string;
@@ -294,6 +301,7 @@ export interface OrgUnitsMessages {
   transferOverlap: string;
   sameUnit: string;
   inactiveDestination: string;
+  inactiveUser: string;
   transferNote: string;
   transferNotePlaceholder: string;
   transferDateHint: string;
@@ -301,6 +309,25 @@ export interface OrgUnitsMessages {
   transferModeImmediateTemp: (date: string) => string;
   transferModeScheduledPermanent: (start: string) => string;
   transferModeScheduledTemp: (start: string, end: string) => string;
+  scheduledStatus: string;
+  cancelTransfer: string;
+  cancelTransferTitle: string;
+  cancelTransferDescription: (
+    employee: string,
+    from: string,
+    to: string,
+    start: string,
+  ) => string;
+  cancelTransferConfirm: string;
+  cancelTransferCancelled: string;
+  cancelTransferReason: string;
+  cancelTransferReasonPlaceholder: string;
+  transferNotCancellable: string;
+  transferAlreadyEffective: string;
+  utcDateLabel: (date: string) => string;
+  archiveBlocked: string;
+  invalidRetainedManager: string;
+  unitInUse: string;
   headquarters: string;
   title: string;
   description: string;
@@ -802,6 +829,17 @@ export interface Messages {
     updated: string;
     deleted: string;
     created: (title: string) => string;
+    tableCaption: (count: number) => string;
+    colLesson: string;
+    colCourse: string;
+    colDuration: string;
+    colCreated: string;
+    colActions: string;
+    hasVideo: string;
+    unknownCourse: string;
+    durationMinutes: (minutes: number) => string;
+    deleteDescription: string;
+    itemType: string;
   };
   organizationWorkspace: {
     created: string;
@@ -978,12 +1016,19 @@ export interface Messages {
     retry: string;
     retryConflict: string;
     retrySuccess: string;
+    uncertainDelivery: string;
+    uncertainRetryTitle: string;
+    uncertainRetryDescription: string;
+    uncertainRetryConfirm: string;
     refresh: string;
     exportCsv: string;
     apply: string;
     clear: string;
     noData: string;
     noSurvey: string;
+    satisfactionSuppressedBanner: (minCohort: number) => string;
+    suppressedValue: string;
+    timestampHidden: string;
     minutes: string;
     unknown: string;
     COURSE_WIZARD: string;
@@ -1667,6 +1712,19 @@ export interface CourseBuilderMessages {
   courseIdLabel: string;
   basicInfoTitle: string;
   publishStatus: string;
+  catalogVisibility: string;
+  visibilityInternalLabel: string;
+  visibilityPublicLabel: string;
+  visibilityHint: string;
+  visibilityDraftHint: string;
+  structureProtectedTitle: string;
+  structureProtectedDescription: string;
+  structureProtectedDuplicateAction: string;
+  structureProtectedActionDisabled: string;
+  structureProtectedError: string;
+  publishNoChaptersError: string;
+  publishEmptyChaptersError: (chapters: string[]) => string;
+  publicRequiresPublishedError: string;
   enrollmentHint: string;
   certificateOn: string;
   certificateOff: string;
@@ -1722,6 +1780,18 @@ export interface CourseBuilderMessages {
   emptyChaptersHint: string;
   dragReorderHint: string;
   dragHandleLabel: (title: string) => string;
+  moveUpLabel: (title: string) => string;
+  moveDownLabel: (title: string) => string;
+  reorderedAnnouncement: (
+    title: string,
+    position: number,
+    total: number,
+  ) => string;
+  insertReorderPartialWarning: string;
+  importCommitUncertain: string;
+  importRefreshCourse: string;
+  wizardFinalizeUncertain: string;
+  wizardCheckCourses: string;
   insertHere: string;
   insertingAt: (position: number) => string;
   cancelInsert: string;
@@ -1909,6 +1979,11 @@ export interface CourseBuilderMessages {
       returnButton: string;
       failButton: string;
       savedToast: string;
+      grantCount: string;
+      grantReason: string;
+      grantButton: string;
+      conflict: string;
+      grantSuccess: string;
       previousDecision: string;
     };
     multi: {
@@ -2532,6 +2607,9 @@ export interface AssessmentsMessages {
       visibilityLabel: string;
       statusLabel: string;
       publishBlockedHint: string;
+      emptyPublishBlockedHint: string;
+      publishedEditWarning: string;
+      protectedEditNotice: string;
       saveBasic: string;
       createAndContinue: string;
     };
@@ -2660,6 +2738,7 @@ export interface AssessmentsMessages {
       validationDistinct: string;
       validationCorrectSingle: string;
       validationCorrectMultiple: string;
+      sharedQuestionWarning: (count: number) => string;
     };
   };
   aiGen: {
@@ -2772,6 +2851,8 @@ export interface AssessmentsMessages {
       failed: number,
     ) => string;
     returnToBank: string;
+    uncertainOutcomeTitle: string;
+    uncertainOutcomeHint: string;
   };
 }
 
@@ -2877,6 +2958,9 @@ export interface AssessmentsMessages {
       visibilityLabel: string;
       statusLabel: string;
       publishBlockedHint: string;
+      emptyPublishBlockedHint: string;
+      publishedEditWarning: string;
+      protectedEditNotice: string;
       saveBasic: string;
       createAndContinue: string;
     };
@@ -3005,6 +3089,7 @@ export interface AssessmentsMessages {
       validationDistinct: string;
       validationCorrectSingle: string;
       validationCorrectMultiple: string;
+      sharedQuestionWarning: (count: number) => string;
     };
   };
   aiGen: {
@@ -3117,6 +3202,8 @@ export interface AssessmentsMessages {
       failed: number,
     ) => string;
     returnToBank: string;
+    uncertainOutcomeTitle: string;
+    uncertainOutcomeHint: string;
   };
 }
 
@@ -3506,6 +3593,7 @@ export interface LearningCenterMessages {
     available: string;
     due: string;
     openCourse: string;
+    lockedPrerequisite: string;
     lockedScheduled: string;
     lockedOverdue: string;
     submitTest: string;
@@ -3533,7 +3621,6 @@ export interface LearningCenterMessages {
       resumeBannerDesc: (answered: number, total: number) => string;
       resumeExpiredTitle: string;
       resumeExpiredDesc: string;
-      submitExpiredDraft: string;
       totalPointsStat: (points: number) => string;
       unlimitedTime: string;
       ungradedBadge: string;
@@ -3571,7 +3658,6 @@ export interface LearningCenterMessages {
       timeWarning5m: string;
       timeWarning1m: string;
       timedSessionExpired: string;
-      timeUpAutoSubmit: string;
       deadlineCappedNotice: string;
       questionOf: (index: number, total: number) => string;
       typeSingle: string;
@@ -3683,15 +3769,23 @@ export interface LearningCenterMessages {
     expiresLabel: string;
     viewFile: string;
     deleteLabel: string;
+    deleteConfirmTitle: string;
+    deleteConfirmDescription: (title: string) => string;
+    deleteConfirmButton: string;
+    deleteSuccess: string;
     earnedSection: string;
     inProgressSection: string;
     earnedCount: (count: number) => string;
     emptyEarned: string;
     browseCourses: string;
+    metadataRequiredError: string;
     fileRequiredError: string;
+    fileEmptyError: string;
     invalidFileTypeError: string;
     fileTooLargeError: string;
     dateRangeError: string;
+    futureIssuedAtError: string;
+    moduleDisabledNotice: string;
     pageHeading: string;
     congratsLine: (courseTitle: string) => string;
     downloadButton: string;
@@ -3943,6 +4037,7 @@ export interface CertificateStudioMessages {
   duplicateQuestion: string;
   surveyAnswer: string;
   surveyReplace: string;
+  templateStructureLockedHint: string;
   maxElements: string;
   positionX: string;
   positionY: string;
@@ -4200,6 +4295,8 @@ export interface CourseReviewMessages {
   charCount: (current: number, max: number) => string;
   anonymousLabel: string;
   anonymousHint: string;
+  anonymousImmutableHint: string;
+  anonymousLockedHint: string;
   anonymousOnBadge: string;
   anonymousOffBadge: string;
   laterBtn: string;
@@ -4210,6 +4307,8 @@ export interface CourseReviewMessages {
   updateSuccess: string;
   saveError: string;
   notCompletedError: string;
+  commentTooLongError: string;
+  anonymityImmutableError: string;
   admin: {
     tabTitle: string;
     tabSubtitle: string;
@@ -4217,6 +4316,10 @@ export interface CourseReviewMessages {
     totalReviews: string;
     anonymousReviews: string;
     distributionTitle: string;
+    suppressedBanner: (minCohort: number) => string;
+    suppressedValue: string;
+    distributionSuppressed: string;
+    timestampHidden: string;
     starRowLabel: (stars: number) => string;
     filterByStar: (stars: number) => string;
     clearFilter: string;
@@ -4235,11 +4338,14 @@ export interface CourseReviewMessages {
 export interface CourseSurveyMessages {
   takeSurveyBtn: string;
   editSurveyBtn: string;
+  viewHistoricalBtn: string;
   submittedBadge: string;
   pendingBadge: string;
   dialogTitle: string;
   dialogEditTitle: string;
   dialogSubtitle: string;
+  historicalLockedTitle: string;
+  historicalLockedDescription: string;
   requiredBadge: string;
   optionalBadge: string;
   requiredError: string;
@@ -4249,6 +4355,8 @@ export interface CourseSurveyMessages {
   scaleLabel: (score: number) => string;
   anonymousLabel: string;
   anonymousHint: string;
+  anonymousImmutableHint: string;
+  anonymousLockedHint: string;
   anonymousOnBadge: string;
   anonymousOffBadge: string;
   closeBtn: string;
@@ -4259,6 +4367,10 @@ export interface CourseSurveyMessages {
   updateSuccess: string;
   saveError: string;
   notAttachedError: string;
+  enrollmentRequiredError: string;
+  templateChangedError: string;
+  anonymityImmutableError: string;
+  historicalLockedError: string;
   admin: {
     tabTitle: string;
     tabSubtitle: string;
@@ -4268,6 +4380,11 @@ export interface CourseSurveyMessages {
     notAttachedDescription: string;
     totalResponses: string;
     anonymousResponses: string;
+    suppressedBanner: (minCohort: number) => string;
+    suppressedValue: string;
+    optionBreakdownSuppressed: string;
+    timestampHidden: string;
+    historicalTemplateNotice: string;
     questionCountLabel: (count: number) => string;
     questionSummaryTitle: string;
     responsesListTitle: string;
@@ -4360,6 +4477,9 @@ export interface TeamCenterMessages {
   certificateHint: string;
   noTemplate: string;
   unknown: string;
+  satisfactionSuppressedBanner: (minCohort: number) => string;
+  suppressedValue: string;
+  timestampHidden: string;
   scopeSummary: (employees: number, units: number) => string;
   total: (count: number) => string;
 }

@@ -74,3 +74,21 @@ Chuyển `/admin/users`, `/admin/users/[id]`, `/admin/roles` và `/admin/roles/[
 ### Đối chiếu đăng ký và duyệt
 
 Quyền duyệt toàn cục dựa vào Role.isSystemAdmin. Người duyệt theo đơn vị cần quyền course_assignment theo thao tác và cây đơn vị quản lý. Thử đổi User.orgUnitId và kiểm lại danh sách, đếm và duyệt bằng phiên hiện có. Xem [FL-03](FL-03-enrollment.md).
+
+## Hồi quy [FL-07](FL-07-homework.md)
+
+Gỡ đơn vị quản lý cuối cùng phải chặn dữ liệu bài nộp, kể cả với người được gán chấm. Chỉ Role.isSystemAdmin có phạm vi toàn cục.
+
+## Kiểm toán FL-14 (15/12/2026)
+
+Chi tiết đầy đủ: [FL-14-AUDIT-AND-IMPLEMENTATION-PLAN.md](../FL-14-AUDIT-AND-IMPLEMENTATION-PLAN.md).
+
+- **Phạm vi nhân sự (`D14-01`):** `employee.*` giữ phạm vi toàn cục trong `default-academic` (không áp dụng cho tổ chức riêng, không cấp quyền cho FL-03/07/08/10/12/13/Team Center).
+- **Ủy quyền & chống leo thang (`D14-02`):** Ngoài kiểm cấp bậc `assertBelow`, mọi tạo/sửa role, tạo/sửa user, import CSV và default role đều kiểm tập con quyền (`RbacService.assertCanGrant`). Chặn sửa role gán cho chính mình hoặc tài khoản ngang/cao cấp; bảo vệ thao tác kiểm soát credential bằng `assertCanControl`; `reorder` và `set-default` chỉ dành cho System Admin.
+- **Chuyển giao Admin (`D14-03`):** Thực thi nguyên tử trong `RbacService.mutate` (`TenantConfig FOR UPDATE`), kiểm tra membership học thuật active cả hai phía, đồng bộ `Membership.role`, thu hồi toàn bộ `AuthSession` của **cả nguồn và đích**, ghi `AuditLog` `ADMIN_TRANSFER` và ngắt SSE sau commit. `TransferAdminCard` thông báo rõ cả hai tài khoản phải đăng nhập lại.
+- **System Admin chuẩn (`D14-04`):** Quyền System Admin học thuật chỉ dựa trên `Role.isSystemAdmin` (kèm tài khoản active và membership `default-academic` active); loại bỏ bỏ qua kiểm tra bằng `User.role === 'admin'`.
+- **Dữ liệu cá nhân & bảo vệ admin cuối:** Danh sách, chi tiết và CSV người dùng trả `Cache-Control: private, no-store`; bảo vệ admin cuối dùng chung `eligibleAdminWhere` cho update, status, delete và `LeaveDateService`.
+
+### Kết quả kiểm chứng (15/12/2026)
+
+Node `v24.24.0`, `pnpm 10.28.2`, PostgreSQL cô lập (`127.0.0.1:55514`, schema `e2e_*`, bật `InternalApiKeyGuard`): `fl14-rbac-security.e2e-spec.ts` (4/4 PASS, gồm Case A/B/C chồng lấn thực sự), `admin-org-rbac.e2e-spec.ts` (2/2 PASS), `org-unit-transfers.e2e-spec.ts` (1/1 PASS), `backend tsc --noEmit` + `build` PASS, `frontend tsc --noEmit` PASS. `eslint` frontend gặp lỗi thiếu `eslint-plugin-import` trong môi trường; kiểm thử trình duyệt/Playwright chưa chạy (dời QA phát hành).

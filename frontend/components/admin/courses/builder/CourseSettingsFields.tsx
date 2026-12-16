@@ -136,9 +136,19 @@ export function CourseSettingsFields({
                 <EnterpriseSelect
                   label={b.publishStatus}
                   value={value.status}
-                  onValueChange={(v) =>
-                    set("status", v as CourseSettingsPayload["status"])
-                  }
+                  onValueChange={(v) => {
+                    const nextStatus = v as CourseSettingsPayload["status"];
+                    onChange({
+                      ...value,
+                      status: nextStatus,
+                      isPublic:
+                        nextStatus === "PUBLISHED"
+                          ? value.status === "PUBLISHED"
+                            ? value.isPublic
+                            : false
+                          : false,
+                    });
+                  }}
                   options={(value.status === "ARCHIVED"
                     ? (["DRAFT", "PUBLISHED", "ARCHIVED"] as const)
                     : (["DRAFT", "PUBLISHED"] as const)
@@ -147,6 +157,30 @@ export function CourseSettingsFields({
                     label: t.courses.status[status],
                   }))}
                 />
+              </div>
+
+              <div className="space-y-1.5">
+                <div className="min-w-0">
+                  <EnterpriseSelect
+                    label={b.catalogVisibility}
+                    disabled={value.status !== "PUBLISHED"}
+                    value={
+                      value.status === "PUBLISHED" && value.isPublic
+                        ? "public"
+                        : "internal"
+                    }
+                    onValueChange={(v) => set("isPublic", v === "public")}
+                    options={[
+                      { value: "internal", label: b.visibilityInternalLabel },
+                      { value: "public", label: b.visibilityPublicLabel },
+                    ]}
+                  />
+                </div>
+                <p className="text-xs text-muted-foreground">
+                  {value.status === "PUBLISHED"
+                    ? b.visibilityHint
+                    : b.visibilityDraftHint}
+                </p>
               </div>
 
               <div className="space-y-1.5">

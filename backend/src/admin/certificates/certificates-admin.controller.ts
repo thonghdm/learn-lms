@@ -44,13 +44,14 @@ export class CertificatesAdminController {
   }
   @Get('approvals') @RequirePermission('certificate', 'view') list(
     @Query() dto: ApprovalsQueryDto,
+    @Req() req,
   ) {
-    return this.service.list(dto);
+    return this.service.list(dto, undefined, req.user.id);
   }
   @Get('approvals/:id/preview')
   @RequirePermission('certificate', 'view')
-  preview(@Param('id') id: string) {
-    return this.service.preview(id);
+  preview(@Param('id') id: string, @Req() req) {
+    return this.service.preview(id, undefined, req.user.id);
   }
   @Post('approvals/:id/approve')
   @RequirePermission('certificate', 'create')

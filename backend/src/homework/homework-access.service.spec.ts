@@ -17,12 +17,12 @@ describe('resolveManagedOrgUnitIds', () => {
     ]);
   });
 
-  it('returns workspace scope when the account does not manage a unit', () => {
+  it('returns empty scope when the account does not manage a unit', () => {
     expect(
       resolveManagedOrgUnitIds(
         [{ id: 'unit', parentId: null, managerUserId: null }],
         'admin-1',
       ),
-    ).toBeNull();
+    ).toEqual([]);
   });
 });

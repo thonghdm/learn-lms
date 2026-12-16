@@ -11,6 +11,7 @@ import { LearnerCertificatesService } from './learner-certificates.service';
 import { LearnerWorkService } from './learner-work.service';
 import { CourseReviewService } from './course-review.service';
 import { CourseSurveyService } from './course-survey.service';
+import { RbacService } from '../rbac/rbac.service';
 
 @Module({
   imports: [PrismaModule, ProgressModule, AttendanceModule],
@@ -23,6 +24,7 @@ import { CourseSurveyService } from './course-survey.service';
     LearnerWorkService,
     CourseReviewService,
     CourseSurveyService,
+    RbacService,
   ],
   exports: [CourseReviewService, CourseSurveyService],
 })

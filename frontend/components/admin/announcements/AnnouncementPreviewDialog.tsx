@@ -17,6 +17,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { resolveMultiLang } from "@/components/admin/shared/MultiLangInput";
+import { sanitizeRichHtml } from "@/lib/html-text";
 import { userName } from "@/lib/admin-enterprise";
 import { useLocale } from "@/lib/i18n/use-locale";
 import type { AnnouncementItem } from "@/types/admin-settings";
@@ -150,7 +151,9 @@ export function AnnouncementPreviewDialog({
             <h3 className="text-sm font-semibold">{a.preview.content}</h3>
             <div
               className="announcement-content min-h-24 break-words text-sm leading-7 [&_blockquote]:border-s-2 [&_blockquote]:border-primary/40 [&_blockquote]:ps-3 [&_h1]:my-3 [&_h1]:text-xl [&_h2]:my-3 [&_h2]:text-lg [&_h3]:my-2 [&_h3]:font-semibold [&_li]:ml-5 [&_ol]:list-decimal [&_p]:my-2 [&_pre]:overflow-x-auto [&_ul]:list-disc"
-              dangerouslySetInnerHTML={{ __html: announcement.contentHtml }}
+              dangerouslySetInnerHTML={{
+                __html: sanitizeRichHtml(announcement.contentHtml),
+              }}
             />
           </section>
         </div>

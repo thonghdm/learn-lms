@@ -58,7 +58,7 @@ export function LessonNavigation({
       aria-label={d.courseProgress}
       className="flex flex-wrap items-center justify-between gap-3 pt-1"
     >
-      {prevLesson ? (
+      {prevLesson && !prevLesson.locked ? (
         <Button
           variant="outline"
           asChild
@@ -78,6 +78,7 @@ export function LessonNavigation({
       {nextLesson ? (
         <ButtonLoading
           type="button"
+          disabled={nextChapterLocked}
           variant={
             nextChapterLocked
               ? "outline"
@@ -119,7 +120,11 @@ export function LessonNavigation({
           <span>{d.finishCourse}</span>
         </ButtonLoading>
       ) : currentLesson.completed &&
-        (reviewState?.eligible || surveyState?.eligible || certificateReady) ? (
+        (reviewState?.eligible ||
+          surveyState?.eligible ||
+          (surveyState?.historicalResponseLocked &&
+            surveyState.historicalResponse) ||
+          certificateReady) ? (
         <div className="flex flex-wrap items-center gap-2">
           {reviewState?.eligible ? (
             <Button
@@ -140,7 +145,9 @@ export function LessonNavigation({
               </span>
             </Button>
           ) : null}
-          {surveyState?.eligible ? (
+          {surveyState?.eligible ||
+          (surveyState?.historicalResponseLocked &&
+            surveyState.historicalResponse) ? (
             <Button
               type="button"
               variant="outline"
@@ -149,9 +156,11 @@ export function LessonNavigation({
             >
               <ClipboardList aria-hidden="true" className="size-4" />
               <span>
-                {surveyState.response
-                  ? t.courseSurvey.editSurveyBtn
-                  : t.courseSurvey.takeSurveyBtn}
+                {surveyState.historicalResponseLocked
+                  ? t.courseSurvey.viewHistoricalBtn
+                  : surveyState.response
+                    ? t.courseSurvey.editSurveyBtn
+                    : t.courseSurvey.takeSurveyBtn}
               </span>
             </Button>
           ) : null}

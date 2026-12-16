@@ -127,7 +127,9 @@ function ReportContent({
     [filters, setFilters] = useState(initial);
   const [page, setPage] = useState(1),
     [pageSize, setSize] = useState(10);
-  const cleanEntries = Object.entries(filters).filter(([, value]) => Boolean(value));
+  const cleanEntries = Object.entries(filters).filter(([, value]) =>
+    Boolean(value),
+  );
   const params = new URLSearchParams([
     ...cleanEntries,
     ["page", String(page)],
@@ -174,7 +176,8 @@ function ReportContent({
     key: "courseId" | "assessmentId",
     lookupResource: typeof courses,
   ) {
-    if (lookupResource.loading) return <SectionLoading variant="form" count={1} />;
+    if (lookupResource.loading)
+      return <SectionLoading variant="form" count={1} />;
     const items = lookupResource.data?.items;
     return items ? (
       select(
@@ -223,8 +226,7 @@ function ReportContent({
             })),
           )}
         {tab !== "units" && lookup("courseId", courses)}
-        {tab === "assessments" &&
-          lookup("assessmentId", assessments)}
+        {tab === "assessments" && lookup("assessmentId", assessments)}
         {tab === "progress" &&
           select(
             "enrollmentType",
@@ -293,20 +295,39 @@ function ReportContent({
       <EnterpriseState
         loading={resource.loading}
         isRefreshing={resource.isRefreshing}
-        columns={tab === "progress" && filters.mode !== "chapter" ? columns[tab].length - 1 : columns[tab].length}
+        columns={
+          tab === "progress" && filters.mode !== "chapter"
+            ? columns[tab].length - 1
+            : columns[tab].length
+        }
         error={resource.error}
         retry={resource.reload}
       >
         {resource.data && (
           <>
+            {tab === "satisfaction" &&
+            resource.data.privacy?.anonymousSuppressed ? (
+              <p
+                role="status"
+                className="rounded-xl border border-warning/40 bg-warning-soft px-4 py-3 text-xs font-medium text-foreground"
+              >
+                {d.satisfactionSuppressedBanner(
+                  resource.data.privacy.minimumCohortSize,
+                )}
+              </p>
+            ) : null}
             <dl className="grid gap-3 sm:grid-cols-3">
               {Object.entries(resource.data.summary).map(([key, value]) => (
                 <Metric
                   key={key}
                   label={d[key as CopyKey]}
-                  value={Number(value).toLocaleString(intlTag, {
-                    maximumFractionDigits: 2,
-                  })}
+                  value={
+                    value === null || value === undefined
+                      ? d.suppressedValue
+                      : Number(value).toLocaleString(intlTag, {
+                          maximumFractionDigits: 2,
+                        })
+                  }
                 />
               ))}
             </dl>
@@ -334,7 +355,7 @@ function ReportContent({
             )}
             <EnterprisePagination
               pagination={resource.data.pagination}
-              disabled={resource.loading}
+              disabled={resource.loading || resource.isRefreshing}
               onPage={setPage}
               onSize={(n) => {
                 setSize(n);

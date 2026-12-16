@@ -3,15 +3,18 @@ import {
   IsNumber,
   IsOptional,
   IsString,
+  IsNotEmpty,
   Max,
   Min,
 } from 'class-validator';
 
 export class UpdateVideoProgressDto {
   @IsString()
+  @IsNotEmpty()
   lessonId: string;
 
   @IsString()
+  @IsNotEmpty()
   courseId: string;
 
   @IsNumber()

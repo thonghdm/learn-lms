@@ -76,10 +76,11 @@ export function DrawerQuestionsTab({
   );
   const formatNum = (n: number) =>
     new Intl.NumberFormat(intlTag, { maximumFractionDigits: 2 }).format(n);
+  const emptyPublished = assessment.status === "PUBLISHED" && items.length === 0;
   const blocksPublished =
     assessment.status === "PUBLISHED" &&
-    assessment.graded &&
-    totalPoints < assessment.passScore;
+    (items.length === 0 ||
+      (assessment.graded && totalPoints < assessment.passScore));
 
   const handleSave = async () => {
     if (saveLock.current) return;
@@ -125,7 +126,18 @@ export function DrawerQuestionsTab({
         </Button>
       </div>
 
-      {assessment.graded && totalPoints < assessment.passScore ? (
+      {emptyPublished ? (
+        <div
+          role="alert"
+          className="flex items-start gap-2.5 rounded-xl border border-warning/30 bg-warning-soft px-4 py-3 text-sm text-warning"
+        >
+          <AlertTriangle
+            aria-hidden="true"
+            className="mt-0.5 size-4 shrink-0"
+          />
+          <span>{bm.emptyPublishBlockedHint}</span>
+        </div>
+      ) : assessment.graded && totalPoints < assessment.passScore ? (
         <div
           role="alert"
           className="flex items-start gap-2.5 rounded-xl border border-warning/30 bg-warning-soft px-4 py-3 text-sm text-warning"

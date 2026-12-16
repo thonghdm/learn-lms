@@ -1,4 +1,13 @@
-import { Controller, Get, Param, ParseUUIDPipe, Res } from '@nestjs/common';
+import { OptionalJwtAuthGuard } from '../../auth/optional-jwt-auth.guard';
+import {
+  Controller,
+  Get,
+  Param,
+  ParseUUIDPipe,
+  Res,
+  Req,
+  UseGuards,
+} from '@nestjs/common';
 import type { Response } from 'express';
 import { MediaService } from './media.service';
 import { MediaFilesService } from './media-files.service';
@@ -11,15 +20,17 @@ export class MediaAssetsController {
     private readonly files: MediaFilesService,
   ) {}
   @Get(':id')
+  @UseGuards(OptionalJwtAuthGuard)
   async serve(
     @Param('id', ParseUUIDPipe) id: string,
+    @Req() req: { user?: { id: string } | null },
     @Res() response: Response,
   ) {
-    const asset = await this.media.get(id);
+    const asset = await this.media.forViewer(id, req.user?.id);
+    response.setHeader('Cache-Control', 'private, no-store');
     response.setHeader('X-Content-Type-Options', 'nosniff');
     if (asset.storageDriver === 'b2') {
       const { url } = await this.files.signedUrl(asset.storageKey);
-      response.setHeader('Cache-Control', 'private, no-store');
       response.redirect(302, url);
       return;
     }

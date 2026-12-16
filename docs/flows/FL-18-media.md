@@ -62,3 +62,24 @@ Danh sách giữ dữ liệu khi tải lại. Tải ảnh hiển thị tiến đ
 ### Ca hồi quy đã chạy trên worktree
 
 - [x] **PASS** · B-022 · Jest admin-tags-media.e2e-spec.ts kiểm category ATTENDANCE_SIGNATURE.
+
+## Hồi quy liên quan [FL-06](FL-06-lesson.md)
+
+Trước sửa, biết ID tệp có thể tải trực tiếp. Với tệp gắn bài qua videoUrl, nội dung, primaryMediaId hoặc attachmentMediaIds, kiểm tra quyền xem media quản trị hoặc quyền học ít nhất một bài tham chiếu trước khi gửi tệp hay ký URL. Thử khách, bài khóa, mất membership và bìa công khai. Bìa khóa công khai đã xuất bản, bìa chương trình đã xuất bản và hình cấu hình website vẫn công khai. URL đã ký có hiệu lực đến lúc hết hạn.
+
+## Hồi quy [FL-07](FL-07-homework.md)
+
+Khi nộp lỗi sau upload, kiểm tra tham chiếu trước khi xóa bù. Worker không xóa tệp còn do đối tượng khác tham chiếu. Thử lỗi storage và retry.
+
+## Hồi quy [FL-11](FL-11-external-certs.md)
+
+Chứng chỉ bên ngoài lưu cục bộ tại `uploads/external-certificates` với `commitPending` giữ tệp khi kết quả commit DB chưa xác định, không xóa tệp sẵn có khi `EEXIST`, kiểm tra `lstat` + `realpath` chống symlink ở thư mục cha, và chỉ xóa tệp sau commit xóa khi `certificate.count === 0`. Tệp orphan còn lại khi sập tiến trình giữa ghi tệp/xóa bản ghi cần được đối soát trong phạm vi FL-18.
+
+## Hồi quy BFF proxy redirect media (Backblaze B2)
+
+- **Điều kiện tái hiện:** Backend dùng driver `b2` (`MEDIA_STORAGE_DRIVER=auto` với đầy đủ biến `B2_*`). Frontend gọi `/api/bff/media/assets/:id` hoặc route tải tệp bài tập (`.../file`); backend trả `302` kèm header `Location` chứa Signed URL của Backblaze B2, nhưng Next.js BFF (`frontend/app/api/bff/[...path]/route.ts`) gọi `fetch(..., { redirect: "manual" })` và không liệt kê `location` trong `FORWARDED_RESPONSE_HEADERS`, khiến trình duyệt nhận `302` không có `Location`.
+- **Hành vi đúng sau khi sửa:** BFF vẫn giữ `redirect: "manual"` (không tải trung gian qua server Next.js), kiểm tra an toàn `Location` qua `validateBffRedirectLocation` trong `frontend/lib/bff.ts`:
+  - Redirect tương đối hoặc cùng origin (`expectedOrigin`) được giữ nguyên.
+  - Redirect ra ngoài chỉ được phép trên route `/media/assets/:id` và các route tải tệp bài tập (`/admin/courses/:id/homework/.../file`, `/courses/:id/homework/.../file`), bắt buộc `https:`, khớp đúng origin của `B2_ENDPOINT` và tiền tố `/<B2_BUCKET_NAME>/` (khi cấu hình); trả `502` (`cache-control: private, no-store`) nếu không hợp lệ hoặc chưa cấu hình `B2_ENDPOINT`.
+  - Chuỗi Signed URL được giữ nguyên từng byte (không re-serialize query parameters), không ghi log URL và luôn ép `cache-control: private, no-store`, xóa `etag`.
+- **Ca kiểm tra hồi quy:** `node --test frontend/lib/bff.test.ts` (kiểm tra status 3xx, khớp route media/homework, fail-closed khi thiếu `B2_ENDPOINT`, giữ nguyên query SigV4, chặn host lạ/sai bucket/scheme nguy hiểm/CRLF/non-media route).

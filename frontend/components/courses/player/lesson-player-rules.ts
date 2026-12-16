@@ -15,11 +15,7 @@ import {
 import type { LearningUiMessages } from "@/lib/i18n/types";
 
 export type StudioTab =
-  | "content"
-  | "attachments"
-  | "glossary"
-  | "work"
-  | "conditions";
+  "content" | "attachments" | "glossary" | "work" | "conditions";
 
 function parseGlossary(raw: unknown): LessonGlossaryItem[] {
   if (!Array.isArray(raw)) return [];
@@ -36,6 +32,16 @@ function parseGlossary(raw: unknown): LessonGlossaryItem[] {
       definition: item.definition.trim(),
     }))
     .filter((item) => item.term.length > 0 && item.definition.length > 0);
+}
+
+export function videoThreshold(
+  dbDuration: number | null,
+  duration: number | null,
+  percent: number,
+  minutes: number,
+) {
+  if (dbDuration) return Math.ceil((dbDuration * percent) / 100);
+  return Math.max(Math.ceil(((duration ?? 0) * percent) / 100), minutes * 60);
 }
 
 export function getLessonPlayerRules({
@@ -164,31 +170,26 @@ export function getLessonPlayerRules({
       item.submission?.currentStatus === "RETURNED",
   );
   const nextChapterLocked =
-    firstBlockingChapterIndex >= 0 && currentIndex >= firstBlockingChapterIndex;
+    Boolean(nextLesson?.locked) ||
+    (firstBlockingChapterIndex >= 0 &&
+      currentIndex >= firstBlockingChapterIndex);
 
   const percentRequired = currentLesson.videoCompletionPercent ?? 100;
   const minutesRequired = currentLesson.minReadMinutes ?? 0;
+  const requiredVideoSeconds = videoThreshold(
+    dbVideoDuration,
+    effectiveVideoDuration,
+    percentRequired,
+    minutesRequired,
+  );
   const rule: LessonRuleState = hasVideoLesson
-    ? effectiveVideoDuration && effectiveVideoDuration > 0
-      ? {
-          kind: "video",
-          requiredSeconds: dbVideoDuration
-            ? Math.ceil((dbVideoDuration * percentRequired) / 100)
-            : Math.max(
-                Math.ceil((effectiveVideoDuration * percentRequired) / 100),
-                minutesRequired * 60,
-              ),
-          watchedSeconds: totalSeconds,
-          percent: percentRequired,
-          minutes: minutesRequired,
-        }
-      : {
-          kind: "videoPending",
-          requiredSeconds: 0,
-          watchedSeconds: totalSeconds,
-          percent: percentRequired,
-          minutes: minutesRequired,
-        }
+    ? {
+        kind: requiredVideoSeconds > 0 ? "video" : "videoPending",
+        requiredSeconds: requiredVideoSeconds,
+        watchedSeconds: totalSeconds,
+        percent: percentRequired,
+        minutes: minutesRequired,
+      }
     : minutesRequired > 0
       ? {
           kind: "read",
@@ -227,6 +228,7 @@ export function getLessonPlayerRules({
     passedAssessmentIds.has(link.assessmentId),
   );
   const canComplete =
+    !currentLesson.locked &&
     !currentLesson.completed &&
     unmetPreCourseAssessments.length === 0 &&
     !isBlockedByPreviousChapter &&

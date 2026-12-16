@@ -1,6 +1,14 @@
+import { resultUsers } from './result-scope';
+import { lockTransactionKey } from '../../prisma/transaction-lock';
+import {
+  attemptQuota,
+  academicAssessment,
+  expiredTimedAttempts,
+} from '../../learner/assessment-policy';
 import {
   BadRequestException,
   ConflictException,
+  ForbiddenException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
@@ -10,11 +18,14 @@ import { PrismaService } from '../../prisma/prisma.service';
 import { RbacService } from '../../rbac/rbac.service';
 import {
   academic,
-  academicCourse,
   json,
   pagination,
   requireCourseSession,
 } from '../courses/course-builder.helpers';
+import {
+  assertCourseStructureEditable,
+  lockAcademicCourse,
+} from '../../courses/academic-course-lifecycle';
 import {
   AssessmentsQueryDto,
   AssessmentQuestionsDto,
@@ -23,7 +34,12 @@ import {
   GrantAssessmentAttemptsDto,
   UpdateAssessmentDto,
 } from './assessment.dto';
-import { checkPassScore, requireAssessment } from './assessment.helpers';
+import {
+  assertAssessmentsUnprotected,
+  isAssessmentProtected,
+  requireAssessment,
+  validateAssessmentConfig,
+} from './assessment.helpers';
 import { AssessmentAssignmentsService } from './assessment-assignments.service';
 import { hasFilter, questionInclude, questionView } from './question.helpers';
 
@@ -54,7 +70,11 @@ export class AssessmentsService {
         deliveryMode: true,
         offlineSessions: {
           where: { status: { not: 'CANCELLED' } },
-          orderBy: [{ displayOrder: 'asc' }, { startsAt: 'asc' }, { id: 'asc' }],
+          orderBy: [
+            { displayOrder: 'asc' },
+            { startsAt: 'asc' },
+            { id: 'asc' },
+          ],
           select: { id: true, title: true },
         },
         lessons: {
@@ -64,10 +84,11 @@ export class AssessmentsService {
       },
     });
   }
-  async list(query: AssessmentsQueryDto) {
+  async list(query: AssessmentsQueryDto, actorId: string) {
     const { page, pageSize, status, visibility, language } = query,
       search = query.search?.trim();
     const where: Prisma.AssessmentWhereInput = {
+      ...academicAssessment,
       ...(search
         ? {
             OR: [
@@ -87,7 +108,7 @@ export class AssessmentsService {
         take: pageSize,
         orderBy: assessmentOrder,
         include: {
-          _count: { select: { questions: true, assignments: true } },
+          _count: { select: { questions: true } },
           courseLinks: {
             where: { course: { organizationId: academic } },
             include: courseLinkInclude,
@@ -97,13 +118,17 @@ export class AssessmentsService {
       }),
       this.db.assessment.count({ where }),
     ]);
-    const sums = items.length
-      ? await this.db.assessmentQuestion.groupBy({
-          by: ['assessmentId'],
-          where: { assessmentId: { in: items.map((a) => a.id) } },
-          _sum: { points: true },
-        })
-      : [];
+    const assessmentIds = items.map((a) => a.id);
+    const [sums, assignmentCounts] = await Promise.all([
+      assessmentIds.length
+        ? this.db.assessmentQuestion.groupBy({
+            by: ['assessmentId'],
+            where: { assessmentId: { in: assessmentIds } },
+            _sum: { points: true },
+          })
+        : Promise.resolve([]),
+      this.assignments.countByAssessment(assessmentIds, actorId),
+    ]);
     const totals = new Map(sums.map((s) => [s.assessmentId, s._sum.points]));
     return {
       items: items.map(({ _count, courseLinks, ...a }) => ({
@@ -112,14 +137,14 @@ export class AssessmentsService {
         totalPoints: totals.get(a.id) ?? 0,
         linkedCourseCount: new Set(courseLinks.map((l) => l.courseId)).size,
         courseLinks,
-        assignmentCount: _count.assignments,
+        assignmentCount: assignmentCounts.get(a.id) ?? 0,
       })),
       pagination: pagination(page, pageSize, total),
     };
   }
-  async detail(id: string, showAssignments: boolean) {
-    const assessment = await this.db.assessment.findUnique({
-      where: { id },
+  async detail(id: string, actorId: string) {
+    const assessment = await this.db.assessment.findFirst({
+      where: { id, ...academicAssessment },
       include: {
         questions: {
           orderBy: [{ order: 'asc' }, { questionId: 'asc' }],
@@ -134,9 +159,19 @@ export class AssessmentsService {
     });
     if (!assessment) throw new NotFoundException('Assessment not found');
     const { questions, courseLinks, ...fields } = assessment;
-    const assignments = showAssignments ? await this.assignments.list(id) : [];
+    let assignments: Awaited<ReturnType<AssessmentAssignmentsService['list']>> =
+      [];
+    try {
+      assignments = await this.assignments.list(id, actorId);
+    } catch (error) {
+      if (!(error instanceof ForbiddenException)) throw error;
+    }
+    const protectedFromMaterialEdit = await isAssessmentProtected(this.db, [
+      id,
+    ]);
     return {
       ...fields,
+      protectedFromMaterialEdit,
       questions: questions.map((q) => ({
         ...q,
         question: questionView(q.question),
@@ -150,12 +185,15 @@ export class AssessmentsService {
     };
   }
   create(actorId: string, dto: CreateAssessmentDto) {
-    checkPassScore(
+    validateAssessmentConfig(
       {
         status: dto.status ?? 'DRAFT',
         graded: dto.graded ?? true,
         passScore: dto.passScore ?? 60,
+        timeLimitEnabled: dto.timeLimitEnabled ?? false,
+        timeLimitMinutes: dto.timeLimitMinutes ?? null,
       },
+      0,
       0,
     );
     return this.rbac.mutate((db) =>
@@ -172,11 +210,31 @@ export class AssessmentsService {
   update(id: string, dto: UpdateAssessmentDto) {
     return this.rbac.mutate(async (db) => {
       const current = await requireAssessment(db, id);
+      const materialChanged =
+        (dto.passScore !== undefined && dto.passScore !== current.passScore) ||
+        (dto.graded !== undefined && dto.graded !== current.graded) ||
+        (dto.timeLimitEnabled !== undefined &&
+          dto.timeLimitEnabled !== current.timeLimitEnabled) ||
+        (dto.timeLimitMinutes !== undefined &&
+          (dto.timeLimitMinutes ?? null) !==
+            (current.timeLimitMinutes ?? null));
+      if (materialChanged) {
+        await assertAssessmentsUnprotected(
+          db,
+          [id],
+          'Cannot modify scoring or timing of an assessment with attempts or active sessions',
+        );
+      }
       const total = await db.assessmentQuestion.aggregate({
         where: { assessmentId: id },
+        _count: { _all: true },
         _sum: { points: true },
       });
-      checkPassScore({ ...current, ...dto }, total._sum.points ?? 0);
+      validateAssessmentConfig(
+        { ...current, ...dto },
+        total._count._all,
+        total._sum.points ?? 0,
+      );
       return db.assessment.update({
         where: { id },
         data: {
@@ -195,8 +253,12 @@ export class AssessmentsService {
   }
   remove(id: string) {
     return this.rbac.mutate(async (db) => {
-      if (await db.assessmentAttempt.count({ where: { assessmentId: id } }))
-        throw new ConflictException('Assessment has attempts');
+      await requireAssessment(db, id);
+      await assertAssessmentsUnprotected(
+        db,
+        [id],
+        'Assessment has attempts or active sessions',
+      );
       await db.assessment.delete({ where: { id } });
       return { deleted: true };
     });
@@ -204,8 +266,28 @@ export class AssessmentsService {
   replaceQuestions(id: string, { items }: AssessmentQuestionsDto) {
     return this.rbac.mutate(async (db) => {
       const assessment = await requireAssessment(db, id);
+      const existing = await db.assessmentQuestion.findMany({
+        where: { assessmentId: id },
+        orderBy: [{ order: 'asc' }, { questionId: 'asc' }],
+        select: { questionId: true, points: true, order: true },
+      });
+      const changed =
+        existing.length !== items.length ||
+        items.some(
+          (item, index) =>
+            item.questionId !== existing[index]?.questionId ||
+            item.points !== existing[index]?.points ||
+            item.order !== existing[index]?.order,
+        );
+      if (changed) {
+        await assertAssessmentsUnprotected(
+          db,
+          [id],
+          'Cannot modify questions of an assessment with attempts or active sessions',
+        );
+      }
       const totalPoints = items.reduce((total, item) => total + item.points, 0);
-      checkPassScore(assessment, totalPoints);
+      validateAssessmentConfig(assessment, items.length, totalPoints);
       if (
         (await db.question.count({
           where: { id: { in: items.map((item) => item.questionId) } },
@@ -227,17 +309,24 @@ export class AssessmentsService {
   addCourseLink(id: string, dto: CourseLinkDto) {
     return this.rbac.mutate(async (db) => {
       await requireAssessment(db, id);
-      const course = await academicCourse(db, dto.courseId);
+      const course = await lockAcademicCourse(db, dto.courseId);
+      await assertCourseStructureEditable(db, course);
       if (dto.placement === 'SESSION') {
         if (!dto.sessionId)
-          throw new BadRequestException('sessionId is required for session placement');
+          throw new BadRequestException(
+            'sessionId is required for session placement',
+          );
         await requireCourseSession(db, dto.courseId, dto.sessionId);
       } else if (dto.sessionId) {
-        throw new BadRequestException('sessionId is only valid for session placement');
+        throw new BadRequestException(
+          'sessionId is only valid for session placement',
+        );
       }
       if (dto.placement === 'CHAPTER') {
         if (course.deliveryMode === 'OFFLINE')
-          throw new BadRequestException('Choose an offline session instead of a chapter');
+          throw new BadRequestException(
+            'Choose an offline session instead of a chapter',
+          );
         if (!dto.chapterId)
           throw new BadRequestException(
             'chapterId is required for chapter placement',
@@ -280,23 +369,42 @@ export class AssessmentsService {
   }
   removeCourseLink(id: string, linkId: string) {
     return this.rbac.mutate(async (db) => {
-      const deleted = await db.courseAssessmentLink.deleteMany({
+      const link = await db.courseAssessmentLink.findFirst({
         where: {
           id: linkId,
           assessmentId: id,
           course: { organizationId: academic },
         },
+        select: { id: true, courseId: true },
       });
-      if (!deleted.count) throw new NotFoundException('Course link not found');
+      if (!link) throw new NotFoundException('Course link not found');
+      const course = await lockAcademicCourse(db, link.courseId);
+      await assertCourseStructureEditable(db, course);
+      await db.courseAssessmentLink.delete({ where: { id: link.id } });
       return { deleted: true };
     });
   }
 
-  async listLearnerAttempts(id: string, search?: string) {
-    const assessment = await requireAssessment(this.db, id);
-    const [attempts, grants] = await Promise.all([
+  private async resultAssessment(db: Prisma.TransactionClient, id: string) {
+    const assessment = await db.assessment.findFirst({
+      where: { id, ...academicAssessment },
+    });
+    if (!assessment) throw new NotFoundException('Assessment not found');
+    return assessment;
+  }
+
+  async listLearnerAttempts(id: string, actorId: string, search?: string) {
+    const assessment = await this.resultAssessment(this.db, id);
+    const userScope = await resultUsers(this.db, actorId, 'view');
+    const targets = await this.db.user.findMany({
+      where: userScope,
+      select: { id: true },
+    });
+    const where = { assessmentId: id, userId: { in: targets.map(t => t.id) } };
+    const now = new Date();
+    const [attempts, grants, timers] = await Promise.all([
       this.db.assessmentAttempt.findMany({
-        where: { assessmentId: id },
+        where,
         orderBy: [{ submittedAt: 'desc' }, { id: 'desc' }],
         select: {
           id: true,
@@ -308,7 +416,7 @@ export class AssessmentsService {
         },
       }),
       this.db.assessmentAttemptGrant.findMany({
-        where: { assessmentId: id },
+        where,
         select: {
           userId: true,
           additionalAttemptsGranted: true,
@@ -316,17 +424,24 @@ export class AssessmentsService {
           lastGrantedAt: true,
         },
       }),
+      this.db.assessmentTimer.findMany({
+        where,
+        select: { userId: true, expiredCount: true, expiresAt: true },
+      }),
     ]);
-
+    const expired = new Map(
+      timers.map((t) => [t.userId, expiredTimedAttempts(t, now)]),
+    );
     const userIds = Array.from(
       new Set([
         ...attempts.map((a) => a.userId),
         ...grants.map((g) => g.userId),
+        ...timers.filter((t) => expired.get(t.userId)).map((t) => t.userId),
       ]),
     );
     const users = userIds.length
       ? await this.db.user.findMany({
-          where: { id: { in: userIds } },
+          where: { ...userScope, id: { in: userIds } },
           select: {
             id: true,
             username: true,
@@ -347,21 +462,18 @@ export class AssessmentsService {
 
     const q = search?.trim().toLowerCase() ?? '';
     const rows = userIds
+      .filter((id) => userMap.has(id))
       .map((userId) => {
         const user = userMap.get(userId);
         const list = attemptsByUser.get(userId) ?? [];
         const grant = grantMap.get(userId);
         const additionalAttemptsGranted = grant?.additionalAttemptsGranted ?? 0;
+        const used = list.length + (expired.get(userId) ?? 0);
         const passed = list.some((a) => a.passed);
-        const maxAttempts = assessment.allowRetake
-          ? null
-          : 1 + additionalAttemptsGranted;
-        const remainingAttempts =
-          maxAttempts !== null ? Math.max(0, maxAttempts - list.length) : null;
-        const exhausted =
-          !assessment.allowRetake &&
-          !passed &&
-          list.length >= 1 + additionalAttemptsGranted;
+        const { maxAttempts, remainingAttempts } = attemptQuota(
+          assessment.allowRetake, used, additionalAttemptsGranted,
+        );
+        const exhausted = !passed && remainingAttempts === 0;
         const bestAttempt = list.reduce<(typeof list)[number] | null>(
           (best, cur) => {
             const curPct = cur.maxScore > 0 ? cur.score / cur.maxScore : 1;
@@ -399,7 +511,9 @@ export class AssessmentsService {
             score: a.score,
             maxScore: a.maxScore,
             percent:
-              a.maxScore > 0 ? Math.round((a.score / a.maxScore) * 1000) / 10 : 100,
+              a.maxScore > 0
+                ? Math.round((a.score / a.maxScore) * 1000) / 10
+                : 100,
             passed: a.passed,
             submittedAt: a.submittedAt.toISOString(),
           })),
@@ -443,11 +557,17 @@ export class AssessmentsService {
     }
 
     return this.db.$transaction(async (tx) => {
-      const assessment = await requireAssessment(tx, id);
-      const user = await tx.user.findUnique({
-        where: { id: dto.userId },
-        select: { id: true, username: true, email: true },
-      });
+      await lockTransactionKey(tx, 'assessment-timer', dto.userId, id);
+      const assessment = await this.resultAssessment(tx, id);
+      const target = async () =>
+        tx.user.findFirst({
+          where: {
+            id: dto.userId,
+            ...(await resultUsers(tx, actorId, 'update')),
+          },
+          select: { id: true, username: true, email: true },
+        });
+      const user = await target();
       if (!user) throw new NotFoundException('User not found');
 
       const now = new Date();
@@ -493,9 +613,14 @@ export class AssessmentsService {
         }),
       });
 
-      const maxAttempts = assessment.allowRetake
-        ? null
-        : 1 + grant.additionalAttemptsGranted;
+      const timer = await tx.assessmentTimer.findUnique({
+        where: { assessmentId_userId: { assessmentId: id, userId: user.id } },
+      });
+      if (!(await target())) throw new NotFoundException('User not found');
+      const used = attemptCount + expiredTimedAttempts(timer, new Date());
+      const { maxAttempts, remainingAttempts } = attemptQuota(
+        assessment.allowRetake, used, grant.additionalAttemptsGranted,
+      );
 
       return {
         id: grant.id,
@@ -504,8 +629,7 @@ export class AssessmentsService {
         additionalAttemptsGranted: grant.additionalAttemptsGranted,
         attemptCount,
         maxAttempts,
-        remainingAttempts:
-          maxAttempts !== null ? Math.max(0, maxAttempts - attemptCount) : null,
+        remainingAttempts,
         lastReason: grant.lastReason,
         lastGrantedAt: grant.lastGrantedAt?.toISOString() ?? null,
       };

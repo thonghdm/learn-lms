@@ -1,5 +1,7 @@
 "use client";
 
+import { useSession } from "next-auth/react";
+
 import { ErrorState } from "@/components/ui/error-state";
 import { PaginationBar } from "@/components/ui/pagination-bar";
 import { SectionLoading, InlineLoading } from "@/components/ui/loading";
@@ -12,6 +14,11 @@ import { HomeworkTabPanel } from "./assessments-center/HomeworkTabPanel";
 import { HomeworkDetailSheet } from "./assessments-center/HomeworkDetailSheet";
 
 export function AssessmentsCenterView() {
+  const { data } = useSession();
+  return <AccountView key={JSON.stringify([data?.user?.id, ""])} />;
+}
+
+function AccountView() {
   const center = useAssessmentsCenter();
   const {
     sessionStatus,

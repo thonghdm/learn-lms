@@ -58,8 +58,8 @@ export function AssessmentsCenterToolbar({
           wrap
           size="sm"
           options={[
-            { value: "assessments", label: a.tabLabel, count: aCounts.ALL },
-            { value: "homework", label: hw.tabLabel, count: hwCounts.ALL },
+            { value: "assessments", label: a.tabLabel, count: aCounts?.ALL },
+            { value: "homework", label: hw.tabLabel, count: hwCounts?.ALL },
           ]}
           value={activeTab}
           onValueChange={switchMainTab}

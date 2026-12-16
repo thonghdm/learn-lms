@@ -58,6 +58,7 @@ export interface CourseBuilderDetail
   lessons: Chapter[];
   offlineSessions?: { id: string; title: string; status: string }[];
   unvectorizedCount: number;
+  structureProtected?: boolean;
 }
 export interface CourseSettingsPayload {
   title: string;
@@ -67,6 +68,7 @@ export interface CourseSettingsPayload {
   price: number;
   instructorId: string;
   status: CourseStatus;
+  isPublic: boolean;
   enrollmentMode: EnrollmentMode;
   primaryLanguage: string;
   certificationEnabled: boolean;

@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
-import { RbacService } from '../rbac/rbac.service';
+import { Actor, Db, RbacService } from '../rbac/rbac.service';
 
 type OrgUnitScopeRow = {
   id: string;
@@ -11,13 +11,13 @@ type OrgUnitScopeRow = {
 export function resolveManagedOrgUnitIds(
   units: readonly OrgUnitScopeRow[],
   actorId: string,
-): string[] | null {
+): string[] {
   const visible = new Set(
     units
       .filter((unit) => unit.managerUserId === actorId)
       .map((unit) => unit.id),
   );
-  if (!visible.size) return null;
+  if (!visible.size) return [];
 
   const childrenByParent = new Map<string, string[]>();
   for (const unit of units) {
@@ -45,9 +45,18 @@ export class HomeworkAccessService {
     private readonly rbac: RbacService,
   ) {}
 
-  async visibleOrgUnitIds(actorId: string): Promise<string[] | null> {
-    if (await this.rbac.isSystemAdmin(actorId)) return null;
-    const units = await this.db.orgUnit.findMany({
+  async visibleOrgUnitIds(
+    actorId: string,
+    db: Db = this.db,
+    actor?: Actor,
+  ): Promise<string[] | null> {
+    const reviewer = actor ?? (await this.rbac.user(actorId, db));
+    if (
+      reviewer.active &&
+      reviewer.userRoles.some(({ role }) => role.isSystemAdmin)
+    )
+      return null;
+    const units = await db.orgUnit.findMany({
       select: { id: true, parentId: true, managerUserId: true },
     });
     return resolveManagedOrgUnitIds(units, actorId);

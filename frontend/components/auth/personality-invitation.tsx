@@ -24,6 +24,7 @@ export function PersonalityInvitation() {
   const [open, setOpen] = useState(false);
   const [action, setAction] = useState<"later" | "decline" | null>(null);
   const checked = useRef<string | null>(null);
+  const shown = useRef<string | null>(null);
   const token = session?.error ? undefined : session?.accessToken;
   const url = "/api/bff/personality/invitation";
 
@@ -51,12 +52,6 @@ export function PersonalityInvitation() {
         .then((data) => {
           if (!controller.signal.aborted && data?.invite) {
             setOpen(true);
-            void fetch(url + "/shown", {
-              method: "POST",
-              headers: { Authorization: "Bearer " + token },
-              cache: "no-store",
-              signal: AbortSignal.timeout(4000),
-            }).catch(() => undefined);
           }
         })
         .catch(() => undefined)
@@ -69,6 +64,21 @@ export function PersonalityInvitation() {
       controller.abort();
     };
   }, [pathname, token, url]);
+
+  useEffect(() => {
+    if (!open || !token || shown.current === token) return;
+    const controller = new AbortController();
+    shown.current = token;
+    void fetch(url + "/shown", {
+      method: "POST",
+      headers: { Authorization: "Bearer " + token },
+      cache: "no-store",
+      signal: AbortSignal.any([controller.signal, AbortSignal.timeout(4000)]),
+    }).catch(() => {
+      if (!controller.signal.aborted) shown.current = null;
+    });
+    return () => controller.abort();
+  }, [open, token, url]);
 
   const { run, pending, status } = useSafeMutation(async (next: "later" | "decline") => {
     if (!token) return;

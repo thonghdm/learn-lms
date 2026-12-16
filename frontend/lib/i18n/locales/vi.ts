@@ -282,6 +282,18 @@ export const vi: Messages = {
     updated: "Đã cập nhật bài học",
     deleted: "Đã xóa bài học",
     created: (title) => `Đã tạo bài học “${title}”`,
+    tableCaption: (count) => `Bài học (${count})`,
+    colLesson: "Bài học",
+    colCourse: "Khóa học",
+    colDuration: "Thời lượng",
+    colCreated: "Ngày tạo",
+    colActions: "Thao tác",
+    hasVideo: "Có video",
+    unknownCourse: "Khóa học không xác định",
+    durationMinutes: (minutes) => `${minutes} phút`,
+    deleteDescription:
+      "Thao tác này sẽ xóa vĩnh viễn bài học khỏi khóa học cùng với tiến độ học của bài này.",
+    itemType: "bài học",
   },
   organizationWorkspace: {
     created: "Đã tạo tổ chức",
@@ -602,6 +614,10 @@ export const vi: Messages = {
       "Xem và duyệt chứng chỉ của nhân viên trong phạm vi quản lý.",
     noTemplate: "Chưa có mẫu chứng chỉ mặc định",
     unknown: "—",
+    satisfactionSuppressedBanner: (minCohort) =>
+      `Phản hồi ẩn danh được ẩn cho đến khi có ít nhất ${minCohort} học viên ẩn danh riêng biệt trong phạm vi và bộ lọc hiện tại.`,
+    suppressedValue: "Đã ẩn",
+    timestampHidden: "Ẩn để bảo vệ danh tính",
     scopeSummary: (employees, units) =>
       `Nhóm của tôi · ${employees} người · ${units} đơn vị`,
     total: (count) => `Tổng ${count}`,
@@ -740,12 +756,21 @@ export const vi: Messages = {
     retryConflict:
       "Email này không thể thử lại ở trạng thái hiện tại. Hãy làm mới.",
     retrySuccess: "Đã xếp hàng gửi lại email.",
+    uncertainDelivery: "Chưa rõ kết quả gửi",
+    uncertainRetryTitle: "Xác nhận gửi lại email chưa rõ kết quả",
+    uncertainRetryDescription:
+      "Email này có thể đã được gửi hoặc chưa gửi do sự cố kết nối hoặc quá thời gian xử lý. Gửi lại có thể khiến người nhận nhận được email trùng lặp. Bạn có chắc chắn muốn tiếp tục?",
+    uncertainRetryConfirm: "Tôi hiểu rủi ro trùng lặp, gửi lại",
     refresh: "Làm mới",
     exportCsv: "Xuất CSV",
     apply: "Áp dụng bộ lọc",
     clear: "Xóa bộ lọc",
     noData: "Không có dữ liệu phù hợp",
     noSurvey: "Chưa có phản hồi khảo sát.",
+    satisfactionSuppressedBanner: (minCohort) =>
+      `Phản hồi ẩn danh được ẩn cho đến khi có ít nhất ${minCohort} học viên ẩn danh riêng biệt trong phạm vi và bộ lọc hiện tại.`,
+    suppressedValue: "Đã ẩn",
+    timestampHidden: "Ẩn để bảo vệ danh tính",
     minutes: "Phút",
     unknown: "Không có",
     COURSE_WIZARD: "Trình tạo khóa học",
@@ -788,6 +813,29 @@ export const vi: Messages = {
     courseIdLabel: "Mã khóa học",
     basicInfoTitle: "Thông tin cơ bản của khóa học",
     publishStatus: "Trạng thái xuất bản",
+    catalogVisibility: "Hiển thị danh mục",
+    visibilityInternalLabel: "Nội bộ (chỉ học viên được ghi danh/phân công)",
+    visibilityPublicLabel: "Công khai trên danh mục",
+    visibilityHint:
+      "Khóa học mới xuất bản mặc định ở chế độ Nội bộ. Thay đổi hiển thị danh mục không tự động đổi chính sách ghi danh.",
+    visibilityDraftHint:
+      "Chỉ khóa học đã xuất bản mới có thể hiển thị công khai trên danh mục.",
+    structureProtectedTitle: "Cấu trúc nội dung khóa học đang được bảo vệ",
+    structureProtectedDescription:
+      "Khóa học này đã có lịch sử học viên nên cấu trúc bài học và yêu cầu hoàn thành hiện không thể thay đổi. Bạn vẫn có thể sửa thông tin mô tả, trạng thái xuất bản/hiển thị, chính sách ghi danh, mẫu khảo sát, chứng chỉ hoặc chấm bài tập. Hãy nhân bản khóa học nếu cần chuẩn bị phiên bản nội dung mới.",
+    structureProtectedDuplicateAction: "Nhân bản khóa học",
+    structureProtectedActionDisabled:
+      "Đã khóa chỉnh sửa cấu trúc vì khóa học có lịch sử học viên",
+    structureProtectedError:
+      "Không thể thay đổi cấu trúc học tập của khóa học đã có lịch sử học viên. Hãy nhân bản khóa học để chuẩn bị nội dung mới.",
+    publishNoChaptersError:
+      "Không thể xuất bản khóa học trực tuyến khi chưa có chương/bài học nào.",
+    publishEmptyChaptersError: (chapters) =>
+      chapters.length > 0
+        ? `Không thể xuất bản: có ${chapters.length} chương chưa có tài liệu hoặc nội dung (${chapters.slice(0, 3).join(", ")}${chapters.length > 3 ? ` (+${chapters.length - 3})` : ""}).`
+        : "Không thể xuất bản: có chương chưa có tài liệu hoặc nội dung.",
+    publicRequiresPublishedError:
+      "Chỉ khóa học ở trạng thái Đã xuất bản mới có thể hiển thị công khai trên danh mục.",
     enrollmentHint:
       "Kiểm soát khóa học có hiển thị ở Trung tâm đăng ký và cách học viên đăng ký.",
     certificateOn: "Cấp chứng chỉ",
@@ -851,6 +899,18 @@ export const vi: Messages = {
     dragReorderHint:
       "Kéo biểu tượng ⋮⋮ để sắp xếp lại chương; đưa chuột vào giữa hai chương để chèn chương mới.",
     dragHandleLabel: (title) => `Kéo để sắp xếp lại chương: ${title}`,
+    moveUpLabel: (title) => `Di chuyển chương lên: ${title}`,
+    moveDownLabel: (title) => `Di chuyển chương xuống: ${title}`,
+    reorderedAnnouncement: (title, position, total) =>
+      `Đã chuyển chương ${title} đến vị trí ${position}/${total}.`,
+    insertReorderPartialWarning:
+      "Đã tạo chương mới ở cuối khóa học nhưng chưa cập nhật được vị trí chèn. Vui lòng sắp xếp lại trong danh sách.",
+    importCommitUncertain:
+      "Chưa xác định được kết quả nhập chương (quá thời gian hoặc mất kết nối). Không tự gửi lại; hãy làm mới khóa học để kiểm tra trước khi thử lại.",
+    importRefreshCourse: "Làm mới khóa học",
+    wizardFinalizeUncertain:
+      "Chưa xác định được khóa học đã được tạo hay chưa do quá thời gian hoặc lỗi kết nối. Không tự gửi lại; hãy kiểm tra danh sách khóa học trước khi tạo lại.",
+    wizardCheckCourses: "Kiểm tra danh sách khóa học",
     insertHere: "Chèn chương mới tại đây",
     insertingAt: (position) => `Đang chèn vào vị trí số ${position}`,
     cancelInsert: "Hủy vị trí chèn",
@@ -1161,6 +1221,12 @@ export const vi: Messages = {
         returnButton: "Trả lại nộp lại",
         failButton: "Không đạt",
         savedToast: "Đã lưu kết quả duyệt bài.",
+        grantCount: "Số lượt cấp thêm (1–500)",
+        grantReason: "Lý do cấp thêm lượt",
+        grantButton: "Cấp thêm lượt",
+        conflict:
+          "Bài nộp đã thay đổi. Thao tác chưa được lưu. Vui lòng kiểm tra lại sau khi tải lại dữ liệu.",
+        grantSuccess: "Đã cấp thêm lượt nộp bài",
         previousDecision: "Nhận xét đã duyệt",
       },
       multi: {
@@ -1733,11 +1799,13 @@ export const vi: Messages = {
     sameUnit: "Đơn vị đích phải khác đơn vị nguồn.",
     inactiveDestination:
       "Đơn vị đích đã ngừng hoạt động. Vui lòng chọn đơn vị khác.",
+    inactiveUser:
+      "Nhân viên đã ngừng hoạt động hoặc không còn tư cách thành viên học thuật.",
     transferNote: "Ghi chú (không bắt buộc)",
     transferNotePlaceholder:
       "Nhập lý do điều phối hoặc lưu ý bàn giao (nếu có)...",
     transferDateHint:
-      "Để trống ngày bắt đầu để áp dụng ngay hôm nay. Để trống ngày kết thúc nếu muốn chuyển hẳn.",
+      "Các mốc ngày áp dụng theo ngày lịch UTC (00:00 UTC = 07:00 giờ Việt Nam; ngày bắt đầu và ngày kết thúc đều tính trọn ngày, hoàn trả sau ngày kết thúc). Để trống ngày bắt đầu để áp dụng ngay hôm nay; để trống ngày kết thúc nếu chuyển hẳn.",
     transferModeImmediatePermanent: "Áp dụng ngay · Chuyển hẳn",
     transferModeImmediateTemp: (date: string) =>
       `Áp dụng ngay · Tạm thời đến ${date}`,
@@ -1745,6 +1813,31 @@ export const vi: Messages = {
       `Lên lịch từ ${start} · Chuyển hẳn`,
     transferModeScheduledTemp: (start: string, end: string) =>
       `Lên lịch ${start} → ${end}`,
+    scheduledStatus: "Đã lên lịch",
+    cancelTransfer: "Hủy lịch chuyển",
+    cancelTransferTitle: "Hủy lịch chuyển nhân sự?",
+    cancelTransferDescription: (
+      employee: string,
+      from: string,
+      to: string,
+      start: string,
+    ) =>
+      `Hủy lịch chuyển của ${employee} từ ${from} sang ${to} (hiệu lực ${start} UTC). Nhân sự vẫn giữ nguyên đơn vị hiện tại.`,
+    cancelTransferConfirm: "Xác nhận hủy lịch",
+    cancelTransferCancelled: "Đã hủy lịch chuyển nhân sự.",
+    cancelTransferReason: "Lý do hủy (không bắt buộc)",
+    cancelTransferReasonPlaceholder: "Nhập lý do hủy lịch chuyển...",
+    transferNotCancellable:
+      "Chỉ có thể hủy các lịch chuyển đang ở trạng thái Đã lên lịch.",
+    transferAlreadyEffective:
+      "Lịch chuyển đã đến ngày hiệu lực UTC nên không thể hủy.",
+    utcDateLabel: (date: string) => `${date} (UTC)`,
+    archiveBlocked:
+      "Không thể lưu trữ đơn vị đang có đơn vị con hoạt động, nhân sự đang hoạt động hoặc lịch chuyển chờ xử lý.",
+    invalidRetainedManager:
+      "Người phụ trách cũ không còn hợp lệ. Vui lòng xóa hoặc thay đổi người phụ trách trước khi kích hoạt lại.",
+    unitInUse:
+      "Không thể xóa đơn vị đang được tham chiếu bởi đơn vị con, nhân sự, lịch chuyển, giao bài hoặc thông báo.",
     headquarters: "Trụ sở chính",
     title: "Quản lý tổ chức",
     description: "Sắp xếp đơn vị, người phụ trách và cơ cấu nhân sự.",
@@ -1832,7 +1925,7 @@ export const vi: Messages = {
     transferFirst: "Chuyển quyền quản trị cho tài khoản này?",
     transferSecond: "Xác nhận chuyển giao lần cuối",
     transferFinalHint:
-      "Bạn sẽ được đăng xuất sau khi chuyển giao để cập nhật quyền.",
+      "Cả hai tài khoản sẽ bị đăng xuất khỏi mọi phiên hoạt động và cần đăng nhập lại để cập nhật quyền.",
     transferred: "Đã chuyển giao quyền quản trị",
     roleRequired: "Chọn ít nhất một vai trò.",
     importHint:
@@ -2670,6 +2763,8 @@ export const vi: Messages = {
       DRAFT: "Bản nháp",
       ARCHIVED: "Đã lưu trữ",
     },
+    visibilityPublic: "Công khai",
+    visibilityInternal: "Nội bộ",
     table: {
       caption: (count) => `Danh sách khóa học (${count})`,
       columns: {
@@ -2714,6 +2809,11 @@ export const vi: Messages = {
         "Thao tác này sẽ xóa vĩnh viễn khóa học cùng các bài học bên trong và không thể hoàn tác.",
       deleteConfirm: "Xóa khóa học",
       deleting: "Đang xóa…",
+      duplicateTitle: (title) => `Nhân bản khóa học “${title}”?`,
+      duplicateDescription:
+        "Bản sao mới sẽ được tạo ở trạng thái Nháp (Nội bộ). Bài tập tự chọn và bài kiểm tra liên kết không được sao chép sang khóa mới và cần được cấu hình lại trước khi sử dụng.",
+      duplicateConfirm: "Nhân bản khóa học",
+      duplicating: "Đang nhân bản…",
       cancel: "Hủy",
     },
     drawer: {
@@ -2820,6 +2920,8 @@ export const vi: Messages = {
       updateFailed: "Không thể lưu thay đổi khóa học.",
       duplicated: (title) => `Đã nhân bản thành “${title}” (Bản nháp)`,
       duplicateFailed: "Không thể nhân bản khóa học.",
+      duplicateMediaRestricted:
+        "Không thể nhân bản khóa học vì tệp tài nguyên riêng tư không thể sao chép an toàn.",
       statusUpdated: (statusLabel) =>
         `Đã chuyển trạng thái sang “${statusLabel}”`,
       statusUpdateFailed: "Không thể cập nhật trạng thái khóa học.",
@@ -3106,8 +3208,7 @@ export const vi: Messages = {
         descriptionPlaceholder: "Mô tả ngắn gọn mục đích của bài kiểm tra này",
         languageLabel: "Ngôn ngữ",
         timeLimitLabel: "Giới hạn thời gian làm bài",
-        timeLimitHint:
-          "Khi bật, việc làm bài có giới hạn thời gian, hết giờ tự động nộp",
+        timeLimitHint: "Học viên phải nộp bài trước khi hết giờ.",
         timeLimitMinutesLabel: "Thời gian làm bài (phút)",
         gradedLabel: "Tính điểm bài kiểm tra",
         gradedHint:
@@ -3130,6 +3231,12 @@ export const vi: Messages = {
         visibilityLabel: "Phạm vi truy cập",
         statusLabel: "Trạng thái",
         publishBlockedHint: "Cần tổng điểm câu hỏi ≥ điểm đạt để xuất bản.",
+        emptyPublishBlockedHint:
+          "Cần thêm ít nhất 1 câu hỏi để xuất bản bài kiểm tra.",
+        publishedEditWarning:
+          "Bài kiểm tra đang ở trạng thái Đã xuất bản. Thay đổi nội dung hoặc cấu hình chấm điểm có thể ảnh hưởng đến học viên đang làm bài hoặc phần xem lại lịch sử.",
+        protectedEditNotice:
+          "Bài kiểm tra đã có lượt thi hoặc phiên tính giờ đang mở: các thay đổi về câu hỏi, đáp án, điểm, ngưỡng đạt và thời gian làm bài bị khóa (vẫn có thể sửa tiêu đề, mô tả, trạng thái, lịch mở hoặc quyền xem lại). Lưu ý: phiên làm bài không giới hạn giờ đang mở chưa thể phát hiện trước khi học viên nộp bài.",
         saveBasic: "Lưu",
         createAndContinue: "Tạo & tiếp tục",
       },
@@ -3278,6 +3385,8 @@ export const vi: Messages = {
         validationCorrectSingle: "Vui lòng chọn đúng 1 đáp án chính xác.",
         validationCorrectMultiple:
           "Câu hỏi nhiều đáp án cần chọn ít nhất 2 đáp án đúng.",
+        sharedQuestionWarning: (count) =>
+          `Câu hỏi này đang được dùng trong ${count} bài kiểm tra. Chỉnh sửa sẽ áp dụng cho tất cả bài kiểm tra đang liên kết.`,
       },
     },
     aiGen: {
@@ -3436,6 +3545,9 @@ export const vi: Messages = {
       resultSummary: (imported, skipped, failed) =>
         `Đã nhập ${imported} câu hỏi · Bỏ qua trùng ${skipped} · Lỗi ${failed}`,
       returnToBank: "Đi đến Ngân hàng câu hỏi",
+      uncertainOutcomeTitle: "Chưa xác nhận được kết quả nhập",
+      uncertainOutcomeHint:
+        "Kết nối bị gián đoạn hoặc hết thời gian chờ. Vui lòng kiểm tra Ngân hàng câu hỏi hoặc xem trước lại tệp trước khi thử nhập lại để tránh tạo câu hỏi trùng.",
     },
   },
   siteSettings: {
@@ -3703,6 +3815,7 @@ export const vi: Messages = {
       available: "Mở từ",
       due: "Hết hạn",
       openCourse: "Vào làm bài",
+      lockedPrerequisite: "Chưa đủ điều kiện",
       lockedScheduled: "Chưa đến giờ mở",
       lockedOverdue: "Đã quá hạn",
       submitTest: "Nộp bài kiểm tra",
@@ -3731,9 +3844,7 @@ export const vi: Messages = {
         resumeBannerDesc: (answered: number, total: number) =>
           `Đã lưu tự động ${answered}/${total} câu trả lời và các câu đã đánh dấu nháp.`,
         resumeExpiredTitle: "Bản nháp trước đó đã hết thời gian làm bài",
-        resumeExpiredDesc:
-          "Thời gian quy định cho lượt làm nháp trước đã kết thúc. Bạn có thể nộp ngay bản nháp đã lưu hoặc xóa nháp để làm mới (nếu còn lượt).",
-        submitExpiredDraft: "Nộp bản nháp đã lưu",
+        resumeExpiredDesc: "Đã hết hạn. Bản nháp chưa nộp sẽ không được chấm.",
         totalPointsStat: (points: number) => `${points} điểm tối đa`,
         unlimitedTime: "Không giới hạn",
         ungradedBadge: "Không tính điểm đạt",
@@ -3747,7 +3858,7 @@ export const vi: Messages = {
         backToList: "Danh sách bài kiểm tra",
         attemptNumber: (n: number) => `Lượt thi #${n}`,
         ruleTimeLimit: (minutes: number) =>
-          `Giới hạn ${minutes} phút; đồng hồ bắt đầu tính khi bấm Bắt đầu và tự động nộp khi hết giờ.`,
+          `Bạn có ${minutes} phút từ lúc bắt đầu. Hãy nộp bài trước khi hết giờ.`,
         ruleNoTimeLimit:
           "Không giới hạn thời gian làm bài; hệ thống vẫn lưu nháp tự động trong khi bạn làm.",
         ruleGraded: (passScore: number, totalPoints: number, pct: number) =>
@@ -3778,11 +3889,9 @@ export const vi: Messages = {
         draftSaved: "Đã lưu nháp",
         elapsedTime: "Thời gian đã làm",
         timeWarning5m: "Còn 5 phút nữa sẽ hết thời gian làm bài.",
-        timeWarning1m: "Chỉ còn 1 phút! Hệ thống sẽ tự động nộp khi hết giờ.",
+        timeWarning1m: "Chỉ còn 1 phút! Hãy nộp bài ngay.",
         timedSessionExpired:
           "Phiên làm bài đã hết giờ. Bài chưa nộp sẽ không được chấm.",
-        timeUpAutoSubmit:
-          "Đã hết thời gian làm bài. Hệ thống đang tự động nộp bài...",
         deadlineCappedNotice:
           "Thời gian còn lại được rút ngắn theo hạn chót nộp bài.",
         questionOf: (index: number, total: number) => `Câu ${index} / ${total}`,
@@ -3904,15 +4013,26 @@ export const vi: Messages = {
       expiresLabel: "Hiệu lực đến",
       viewFile: "Xem tệp",
       deleteLabel: "Xóa",
+      deleteConfirmTitle: "Xóa chứng chỉ bên ngoài?",
+      deleteConfirmDescription: (title: string) =>
+        `Thao tác này sẽ xóa vĩnh viễn "${title}" cùng tệp đã tải lên.`,
+      deleteConfirmButton: "Xóa chứng chỉ",
+      deleteSuccess: "Đã xóa chứng chỉ bên ngoài.",
       earnedSection: "Chứng chỉ đã đạt",
       inProgressSection: "Đang trên lộ trình nhận chứng chỉ",
       earnedCount: (count: number) => `${count} chứng chỉ`,
       emptyEarned: "Chưa có chứng chỉ nào.",
       browseCourses: "Khám phá khóa học",
+      metadataRequiredError:
+        "Vui lòng nhập đầy đủ tên chứng chỉ và tổ chức cấp.",
       fileRequiredError: "Vui lòng chọn tệp chứng chỉ (PDF, JPG hoặc PNG).",
+      fileEmptyError: "Tệp đã chọn không có dữ liệu.",
       invalidFileTypeError: "Chỉ hỗ trợ định dạng PDF, JPG hoặc PNG.",
       fileTooLargeError: "Dung lượng tệp tối đa 10MB.",
       dateRangeError: "Ngày hết hạn phải sau hoặc bằng ngày cấp.",
+      futureIssuedAtError: "Ngày cấp không được nằm trong tương lai.",
+      moduleDisabledNotice:
+        "Mô-đun chứng chỉ hiện đang tắt. Không thể tải lên hoặc phê duyệt chứng chỉ mới, nhưng các hồ sơ hiện có vẫn truy cập bình thường.",
       pageHeading: "Chứng chỉ của bạn",
       congratsLine: (courseTitle: string) =>
         `Chúc mừng bạn đã hoàn thành khóa học ${courseTitle}.`,
@@ -3955,8 +4075,10 @@ export const vi: Messages = {
         `Hoàn thành "${courseTitle}" để mở khóa`,
       approvalRequiredBadge: "Cần duyệt",
       assignedOnlyBadge: "Chỉ phân công",
-      partialEnrollment: (active: number, total: number) => `Đã ghi danh ${active}/${total} khóa`,
-      noVisibleCourses: "Hiện chưa có khóa học nào khả dụng trong lộ trình này.",
+      partialEnrollment: (active: number, total: number) =>
+        `Đã ghi danh ${active}/${total} khóa`,
+      noVisibleCourses:
+        "Hiện chưa có khóa học nào khả dụng trong lộ trình này.",
       pendingApprovalBadge: "Chờ duyệt",
       rejectedBadge: "Bị từ chối",
       requestEnroll: "Gửi yêu cầu đăng ký",
@@ -4012,7 +4134,8 @@ export const vi: Messages = {
       pinnedGroup: "Đã ghim",
       shortSearch: "Tìm thông báo",
       shortMarkAll: "Đọc tất cả",
-      markAllScope: "Đánh dấu đã đọc mọi thông báo, kể cả ngoài kết quả tìm kiếm?",
+      markAllScope:
+        "Đánh dấu đã đọc mọi thông báo, kể cả ngoài kết quả tìm kiếm?",
       title: "Thông báo",
       description:
         "Cập nhật về khóa học được giao, hạn hoàn thành và bài tập của bạn.",
@@ -4110,7 +4233,8 @@ export const vi: Messages = {
     unavailable: "Chưa thể liên hệ qua email",
     missing: "Quản trị viên chưa thiết lập địa chỉ email hỗ trợ.",
     draft: "Kiểm tra ứng dụng email",
-    draftHint: "Hãy gửi bản nháp trong ứng dụng email. Nếu ứng dụng không mở, hãy viết trực tiếp đến",
+    draftHint:
+      "Hãy gửi bản nháp trong ứng dụng email. Nếu ứng dụng không mở, hãy viết trực tiếp đến",
     invalidName: "Nhập tên của bạn.",
     missingEmail: "Nhập email để chúng tôi có thể phản hồi.",
     invalidEmail: "Nhập email theo dạng name@example.com.",
@@ -4119,25 +4243,72 @@ export const vi: Messages = {
     subjectHint: "Bạn cần hỗ trợ gì?",
     messageHint: "Mô tả chi tiết câu hỏi hoặc sự cố…",
     faqs: [
-      { question: "Đăng ký khóa học bằng cách nào?", answer: "Đăng nhập, chọn khóa trong danh mục và xem điều kiện đăng ký. Một số khóa cần phê duyệt hoặc phân công." },
-      { question: "Có thể truy cập nội dung khi không có mạng không?", answer: "Bạn cần kết nối Internet để truy cập nội dung trên nền tảng." },
-      { question: "Xem tiến độ ở đâu?", answer: "Xem tiến độ ở Tổng quan hoặc Khóa học của tôi." },
-      { question: "Khi nào tôi nhận chứng chỉ?", answer: "Với khóa có cấp chứng chỉ, hãy hoàn thành các bài học, được duyệt các bài tập bắt buộc và đạt các bài kiểm tra bắt buộc." },
-      { question: "Liên hệ giảng viên bằng cách nào?", answer: "Gửi tên khóa học và câu hỏi cho bộ phận hỗ trợ để được hướng dẫn." },
-      { question: "Tôi có thể dùng phương thức thanh toán nào?", answer: "Liên hệ bộ phận thanh toán để xác nhận các phương thức áp dụng cho khóa học của bạn." },
+      {
+        question: "Đăng ký khóa học bằng cách nào?",
+        answer:
+          "Đăng nhập, chọn khóa trong danh mục và xem điều kiện đăng ký. Một số khóa cần phê duyệt hoặc phân công.",
+      },
+      {
+        question: "Có thể truy cập nội dung khi không có mạng không?",
+        answer: "Bạn cần kết nối Internet để truy cập nội dung trên nền tảng.",
+      },
+      {
+        question: "Xem tiến độ ở đâu?",
+        answer: "Xem tiến độ ở Tổng quan hoặc Khóa học của tôi.",
+      },
+      {
+        question: "Khi nào tôi nhận chứng chỉ?",
+        answer:
+          "Với khóa có cấp chứng chỉ, hãy hoàn thành các bài học, được duyệt các bài tập bắt buộc và đạt các bài kiểm tra bắt buộc.",
+      },
+      {
+        question: "Liên hệ giảng viên bằng cách nào?",
+        answer:
+          "Gửi tên khóa học và câu hỏi cho bộ phận hỗ trợ để được hướng dẫn.",
+      },
+      {
+        question: "Tôi có thể dùng phương thức thanh toán nào?",
+        answer:
+          "Liên hệ bộ phận thanh toán để xác nhận các phương thức áp dụng cho khóa học của bạn.",
+      },
     ],
     departments: [
-      { name: "Hỗ trợ chung", description: "Tài khoản, khóa học và các câu hỏi chung" },
-      { name: "Hỗ trợ kỹ thuật", description: "Lỗi hệ thống và vấn đề kỹ thuật" },
-      { name: "Thanh toán", description: "Thanh toán, hoàn tiền và gói đăng ký" },
-      { name: "Nội dung khóa học", description: "Tài liệu và chương trình học" },
+      {
+        name: "Hỗ trợ chung",
+        description: "Tài khoản, khóa học và các câu hỏi chung",
+      },
+      {
+        name: "Hỗ trợ kỹ thuật",
+        description: "Lỗi hệ thống và vấn đề kỹ thuật",
+      },
+      {
+        name: "Thanh toán",
+        description: "Thanh toán, hoàn tiền và gói đăng ký",
+      },
+      {
+        name: "Nội dung khóa học",
+        description: "Tài liệu và chương trình học",
+      },
       { name: "Hợp tác", description: "Cơ hội hợp tác kinh doanh" },
     ],
     topicsList: [
-      { title: "Bắt đầu", description: "Tạo tài khoản, tìm khóa học và sử dụng trang Tổng quan." },
-      { title: "Khóa học và học tập", description: "Đăng ký, học bài, nộp bài tập và tham gia thảo luận." },
-      { title: "Tài khoản và cài đặt", description: "Chỉnh sửa hồ sơ, thông báo, quyền riêng tư và mật khẩu." },
-      { title: "Thanh toán", description: "Phương thức thanh toán, chu kỳ, hoàn tiền và quản lý đăng ký." },
+      {
+        title: "Bắt đầu",
+        description: "Tạo tài khoản, tìm khóa học và sử dụng trang Tổng quan.",
+      },
+      {
+        title: "Khóa học và học tập",
+        description: "Đăng ký, học bài, nộp bài tập và tham gia thảo luận.",
+      },
+      {
+        title: "Tài khoản và cài đặt",
+        description: "Chỉnh sửa hồ sơ, thông báo, quyền riêng tư và mật khẩu.",
+      },
+      {
+        title: "Thanh toán",
+        description:
+          "Phương thức thanh toán, chu kỳ, hoàn tiền và quản lý đăng ký.",
+      },
     ],
   },
   homeLanding: {
@@ -4224,8 +4395,10 @@ export const vi: Messages = {
       "Tên đăng nhập hoặc mật khẩu chưa đúng. Vui lòng kiểm tra lại.",
     connectionFailed: "Không thể kết nối máy chủ. Vui lòng thử lại.",
     rateLimited: "Bạn đã thử quá nhiều lần. Vui lòng đợi một lát rồi thử lại.",
-    serverError: "Dịch vụ xác thực đang tạm thời gián đoạn. Vui lòng thử lại sau.",
-    timeoutError: "Yêu cầu đăng nhập quá thời gian chờ. Vui lòng kiểm tra kết nối và thử lại.",
+    serverError:
+      "Dịch vụ xác thực đang tạm thời gián đoạn. Vui lòng thử lại sau.",
+    timeoutError:
+      "Yêu cầu đăng nhập quá thời gian chờ. Vui lòng kiểm tra kết nối và thử lại.",
     usernameTooLong: "Tên đăng nhập không được vượt quá 80 ký tự.",
     passwordTooLong: "Mật khẩu không được vượt quá 72 byte UTF-8.",
     emailTooLong: "Email không được vượt quá 254 ký tự.",
@@ -4495,6 +4668,8 @@ export const vi: Messages = {
     duplicateQuestion: "Nhân bản câu hỏi",
     surveyAnswer: "Nhập câu trả lời thử…",
     surveyReplace: "Thay danh sách câu hỏi bằng mẫu đã chọn?",
+    templateStructureLockedHint:
+      "Không thể sửa cấu trúc câu hỏi khi mẫu đang được gắn vào khóa học hoặc đã có phản hồi lịch sử. Hãy tạo mẫu mới nếu cần thay đổi.",
     maxElements: "Tối đa 100 phần tử hoặc câu hỏi.",
     positionX: "Vị trí X (%)",
     positionY: "Vị trí Y (%)",
@@ -4825,6 +5000,10 @@ export const vi: Messages = {
     anonymousLabel: "Gửi đánh giá ẩn danh",
     anonymousHint:
       "Quản trị viên sẽ chỉ xem được số sao và nội dung góp ý, không hiển thị tên, email hay mã nhân viên của bạn.",
+    anonymousImmutableHint:
+      "Lựa chọn ẩn danh không thể thay đổi sau khi bạn gửi lần đầu.",
+    anonymousLockedHint:
+      "Chế độ ẩn danh đã được khóa từ lần gửi đầu tiên và không thể thay đổi.",
     anonymousOnBadge: "Ẩn danh",
     anonymousOffBadge: "Hiện tên",
     laterBtn: "Để sau",
@@ -4836,6 +5015,9 @@ export const vi: Messages = {
     saveError: "Không thể lưu đánh giá. Vui lòng thử lại.",
     notCompletedError:
       "Bạn cần hoàn thành toàn bộ yêu cầu của khóa học trước khi đánh giá.",
+    commentTooLongError: "Nhận xét không được vượt quá 2.000 ký tự.",
+    anonymityImmutableError:
+      "Không thể thay đổi chế độ ẩn danh sau khi đã gửi lần đầu.",
     admin: {
       tabTitle: "Báo cáo đánh giá sao khóa học",
       tabSubtitle:
@@ -4844,6 +5026,12 @@ export const vi: Messages = {
       totalReviews: "Tổng lượt đánh giá",
       anonymousReviews: "Đánh giá ẩn danh",
       distributionTitle: "Phân bổ theo số sao",
+      suppressedBanner: (minCohort) =>
+        `Chi tiết hoặc phân bổ phản hồi ẩn danh được ẩn cho đến khi có ít nhất ${minCohort} học viên ẩn danh riêng biệt trong phạm vi hiện tại.`,
+      suppressedValue: "Đã ẩn",
+      distributionSuppressed:
+        "Phân bổ theo số sao tạm ẩn để bảo vệ nhóm phản hồi ẩn danh quy mô nhỏ.",
+      timestampHidden: "Ẩn thời gian để bảo vệ danh tính",
       starRowLabel: (stars) => `${stars} ★`,
       filterByStar: (stars) => `Lọc đánh giá ${stars} sao`,
       clearFilter: "Xem tất cả",
@@ -4862,12 +5050,16 @@ export const vi: Messages = {
   courseSurvey: {
     takeSurveyBtn: "Làm khảo sát",
     editSurveyBtn: "Xem / sửa khảo sát",
+    viewHistoricalBtn: "Xem khảo sát đã gửi",
     submittedBadge: "Đã gửi",
     pendingBadge: "Chưa làm",
     dialogTitle: "Khảo sát khóa học",
     dialogEditTitle: "Cập nhật khảo sát khóa học",
     dialogSubtitle:
       "Trả lời biểu mẫu khảo sát được gắn cho khóa học này để giúp cải thiện chất lượng đào tạo.",
+    historicalLockedTitle: "Phản hồi khảo sát lịch sử (chỉ đọc)",
+    historicalLockedDescription:
+      "Khóa học đã chuyển sang mẫu khảo sát mới sau khi bạn gửi. Phản hồi trước đó của bạn được giữ nguyên ở chế độ chỉ đọc và không thể bị ghi đè.",
     requiredBadge: "Bắt buộc",
     optionalBadge: "Tùy chọn",
     requiredError: "Vui lòng trả lời đầy đủ các câu hỏi bắt buộc.",
@@ -4878,6 +5070,10 @@ export const vi: Messages = {
     anonymousLabel: "Gửi khảo sát ẩn danh",
     anonymousHint:
       "Khi bật, quản trị viên chỉ xem được câu trả lời khảo sát mà không thấy danh tính của bạn.",
+    anonymousImmutableHint:
+      "Lựa chọn ẩn danh không thể thay đổi sau khi bạn gửi lần đầu.",
+    anonymousLockedHint:
+      "Chế độ ẩn danh đã được khóa từ lần gửi đầu tiên và không thể thay đổi.",
     anonymousOnBadge: "Ẩn danh",
     anonymousOffBadge: "Hiện tên",
     closeBtn: "Đóng",
@@ -4888,6 +5084,14 @@ export const vi: Messages = {
     updateSuccess: "Đã cập nhật câu trả lời khảo sát.",
     saveError: "Không thể lưu khảo sát. Vui lòng thử lại.",
     notAttachedError: "Khóa học này hiện chưa được gắn mẫu khảo sát.",
+    enrollmentRequiredError:
+      "Bạn cần ghi danh đang hoạt động để gửi khảo sát này.",
+    templateChangedError:
+      "Mẫu khảo sát của khóa học đã thay đổi. Biểu mẫu đã được làm mới, vui lòng kiểm tra lại.",
+    anonymityImmutableError:
+      "Không thể thay đổi chế độ ẩn danh sau khi đã gửi lần đầu.",
+    historicalLockedError:
+      "Phản hồi khảo sát trước đó của bạn được bảo toàn và không thể ghi đè bằng mẫu khảo sát khác.",
     admin: {
       tabTitle: "Báo cáo khảo sát khóa học",
       tabSubtitle:
@@ -4899,6 +5103,14 @@ export const vi: Messages = {
         "Hãy chọn một mẫu khảo sát trong tab Cài đặt cơ bản để hiển thị nút Làm khảo sát cho học viên.",
       totalResponses: "Tổng lượt phản hồi",
       anonymousResponses: "Phản hồi ẩn danh",
+      suppressedBanner: (minCohort) =>
+        `Chi tiết hoặc thống kê phản hồi ẩn danh được ẩn cho đến khi có ít nhất ${minCohort} học viên ẩn danh riêng biệt trong phạm vi hiện tại.`,
+      suppressedValue: "Đã ẩn",
+      optionBreakdownSuppressed:
+        "Phân bổ lựa chọn tạm ẩn để bảo vệ nhóm phản hồi ẩn danh quy mô nhỏ.",
+      timestampHidden: "Ẩn thời gian để bảo vệ danh tính",
+      historicalTemplateNotice:
+        "Phản hồi lịch sử thuộc các mẫu cũ được giữ nguyên và tách khỏi thống kê từng câu hỏi của mẫu hiện tại.",
       questionCountLabel: (count) => `${count} câu hỏi`,
       questionSummaryTitle: "Thống kê theo câu hỏi",
       responsesListTitle: "Chi tiết từng phản hồi",

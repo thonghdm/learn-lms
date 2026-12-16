@@ -19,7 +19,12 @@ export async function academicCourse(db: Db, id: string) {
 }
 export async function requireCourseSession(db: Db, courseId: string, id: string) {
   const session = await db.offlineSession.findFirst({
-    where: { id, courseId, course: { deliveryMode: 'OFFLINE', organizationId: academic } },
+    where: {
+      id,
+      courseId,
+      status: { not: 'CANCELLED' },
+      course: { deliveryMode: 'OFFLINE', organizationId: academic },
+    },
     select: { id: true },
   });
   if (!session) throw new NotFoundException('Session not found');

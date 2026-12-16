@@ -56,7 +56,7 @@ PASS fixture production. Nest từ chối khởi động với JWT_SECRET trốn
 
 Submit trước đây chấm cả khi chưa có phiên. Start tạo hoặc trả lại cùng phiên cho cùng học viên/đề, chặn lộ câu trước start, lưu hạn theo giờ server và chặn nộp quá hạn. Phiên hết hạn tính vào quota với đề giới hạn lượt. Gửi lại sessionId đã chấm trả attempt cũ. Nháp timed chỉ dùng lại cho cùng phiên. `backend/src/learner/learner-work.service.ts:530`, `backend/src/learner/learner-work.service.ts:737`, `backend/test/admin-courses.e2e-spec.ts:243`, `backend/test/migration.e2e-spec.ts:64`.
 
-Ca trước sửa trả 201 thay cho 403 khi nộp thiếu phiên. PASS API thiếu/sai/hết hạn session, start đồng thời, cấp thêm lượt, chống chấm lặp. Migration PASS trên schema sạch và fixture có attempt sẵn. PASS Playwright mock start, reload, resume cùng mã phiên và hết hạn.
+Ca trước sửa trả 201 thay cho 403 khi nộp thiếu phiên. PASS API thiếu/sai/hết hạn session, start đồng thời, cấp thêm lượt, chống chấm lặp. Migration PASS trên schema sạch và fixture có attempt sẵn. PASS Playwright mock start, reload, resume cùng mã phiên và hết hạn. Đợt tiếp tục FL-08 bổ sung kiểm chứng `resultScope` theo cây `OrgUnit`, thu hồi quyền khi chờ khóa giao dịch, `AFTER_PERFECT` điểm thô, 4 chế độ `AnswerRevealRule`, hết hạn đề untimed không tự nộp và đồng thời duyệt bài tập + thi đạt cuối khóa ([FL-08](FL-08-AUDIT-AND-IMPLEMENTATION-PLAN.md)).
 
 ### B-005
 
@@ -176,7 +176,7 @@ Fixture giữ bài riêng đã publish khi tắt legacy và giữ lịch sử kh
 
 Fixture kỳ vọng cấp chứng chỉ nhưng khóa dùng mặc định false. Bật certificationEnabled cho các khóa fixture cần cấp. Ca tắt cờ vẫn nằm trong script kiểm hoàn thành khóa. `backend/test/homework.e2e-spec.ts:1209`, `backend/test/course-gates-completion.verify.cjs:418`.
 
-Kiểm bằng suite homework và script course-gates-completion.
+Kiểm bằng suite homework và script course-gates-completion. Đã tái xác nhận ở đợt kiểm toán FL-10 (`backend/test/certificates-fl10.verify.cjs`, [FL-10](FL-10-AUDIT-AND-IMPLEMENTATION-PLAN.md)): hoàn thành khóa với `certificationEnabled=false` vẫn hợp lệ và không cấp chứng chỉ mới; chứng chỉ `APPROVED` lịch sử vẫn xem/tải được khi tắt cờ hoặc tắt module `certifications` (`D10-03`).
 
 ### B-025
 
@@ -259,3 +259,25 @@ Xem [phát hiện và kiểm thử](FL-04-AUDIT-AND-IMPLEMENTATION-PLAN.md) và 
 - P04-07 đến P04-09 · Low. Đã giới hạn truy vấn lộ trình, ổn định thứ tự, đồng bộ bộ lọc và khóa thao tác cùng hàng. Đối chiếu B-005, B-010 và B-011 trong báo cáo.
 
 - [P04-05](flows/FL-04-program.md) · Medium. Một khóa dùng chung đang chờ duyệt từng kéo theo mọi lộ trình chứa khóa đó. Đã sửa điều kiện chung của danh sách và tổng số, giữ nguyên hiển thị dựa trên ACTIVE.
+
+## Hồi quy FL-06
+
+Xem [bằng chứng và giới hạn](FL-06-AUDIT-AND-IMPLEMENTATION-PLAN.md) và [QA bài học](flows/FL-06-lesson.md).
+
+- P06-01/02 · Cao · Đã sửa. Tải asset theo ID hoặc đọc đề ở chương khóa từng bỏ qua điều kiện mở bài. Kiểm tra quyền trước khi phục vụ tệp, ký URL và trả nội dung.
+- P06-03/04 · Cao · Đã sửa. Ghi đồng thời có thể giảm thời gian, đảo completed hoặc xét chứng chỉ trên dữ liệu chưa đồng bộ. Khóa theo enrollment và kiểm tra kết quả cuối trong PostgreSQL.
+- P06-05/06/07 · Trung bình · Đã sửa. Trình phát từng có thể chuyển tới chứng chỉ chưa được duyệt, chờ mãi khi YouTube lỗi hoặc mất thời gian chưa lưu. Ngữ cảnh AI từng gồm khóa đã hủy.
+
+## Hồi quy FL-07
+
+[Bằng chứng](FL-07-AUDIT-AND-IMPLEMENTATION-PLAN.md) · [QA](flows/FL-07-homework.md#checklist-qa)
+
+- P07-01 · Cao. Người chấm không quản đơn vị từng thấy toàn bộ bài nộp. Chỉ System Admin toàn cục, người khác phải quản đơn vị của học viên hoặc đơn vị cha.
+- P07-02/03 · Cao. Chấm từ màn hình cũ hoặc nộp lúc điều kiện thay đổi từng có thể ghi sai lượt hoặc vượt điều kiện. Đối chiếu revision, phiên, chương, lịch và dữ liệu sau khóa.
+- P07-04/05 · Trung bình. Trung tâm từng báo có thể nộp khi hết lượt. Bản xem và phản hồi có thể gắn với lượt cũ. Dùng chính sách chung, khóa theo danh tính và lượt.
+- P07-06 · Cao. Khi giao dịch trả lỗi sau commit hoặc khóa lưu trữ bị dùng chung, xóa bù có thể làm mất tệp. Kiểm tra tham chiếu trước xóa.
+- B-023/B-024 giữ nguyên quy tắc công tắc legacy và điều kiện chứng chỉ.
+
+## Hồi quy FL-14 (15/12/2026)
+
+B-014, B-022, B-026 giữ nguyên trạng thái đã sửa. Các phát hiện bảo mật & phân quyền mới (F14-01..F14-05) đã được khắc phục và kiểm chứng trên PostgreSQL cô lập; chi tiết xem [FL-14-AUDIT-AND-IMPLEMENTATION-PLAN.md](FL-14-AUDIT-AND-IMPLEMENTATION-PLAN.md).

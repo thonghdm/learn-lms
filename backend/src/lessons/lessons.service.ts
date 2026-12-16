@@ -1,11 +1,19 @@
 import { visibleLearningCourse } from '../enrollments/active-enrollment';
 import {
+  BadRequestException,
   ForbiddenException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { CourseStatus } from '@prisma/client';
+import { CourseStatus, Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
+import { contentSnapshot } from '../admin/courses/course-builder.helpers';
+import {
+  assertCourseStructureEditable,
+  assertSafeCourseUrl,
+  deleteAcademicLessonSafe,
+  lockAcademicCourse,
+} from '../courses/academic-course-lifecycle';
 import {
   assertCoursePrerequisitesMet,
   getCourseLessonLockChecker,
@@ -16,28 +24,56 @@ export class LessonsService {
   constructor(private prisma: PrismaService) {}
 
   async create(data: any) {
-    // Get the highest order for the course
-    const maxOrder = await this.prisma.lesson.findFirst({
-      where: { courseId: data.courseId },
-      orderBy: { order: 'desc' },
-      select: { order: true },
-    });
+    const courseId = typeof data?.courseId === 'string' ? data.courseId : '';
+    const title = typeof data?.title === 'string' ? data.title.trim() : '';
+    if (!courseId || !title || title.length > 200) {
+      throw new BadRequestException(
+        'Valid courseId and title (1..200) are required',
+      );
+    }
+    assertSafeCourseUrl(data?.videoUrl, 'video');
+    const content =
+      typeof data?.content === 'string'
+        ? data.content
+        : typeof data?.description === 'string'
+          ? data.description
+          : undefined;
+    const description =
+      typeof data?.description === 'string' ? data.description : undefined;
+    const videoUrl =
+      typeof data?.videoUrl === 'string'
+        ? data.videoUrl.trim() || null
+        : undefined;
 
-    const order = maxOrder ? maxOrder.order + 1 : 1;
+    return this.prisma.$transaction(async (tx) => {
+      const course = await lockAcademicCourse(tx, courseId);
+      await assertCourseStructureEditable(tx, course);
+      const maxOrder = await tx.lesson.findFirst({
+        where: { courseId },
+        orderBy: { order: 'desc' },
+        select: { order: true },
+      });
+      const order = maxOrder ? maxOrder.order + 1 : 1;
 
-    return this.prisma.lesson.create({
-      data: {
-        ...data,
-        order,
-      },
+      return tx.lesson.create({
+        data: {
+          title,
+          content,
+          description,
+          videoUrl,
+          courseId,
+          order,
+          contentHash: contentSnapshot({ title, description, content }).hash,
+        },
+      });
     });
   }
 
   async findAll(
     courseId: string,
-    viewer?: { id?: string; role?: string } | null,
+    viewer?: { id?: string; isSystemAdmin?: boolean } | null,
   ) {
-    const isAdmin = viewer?.role === 'admin';
+    const isAdmin = viewer?.isSystemAdmin === true;
     if (!courseId && !isAdmin) {
       return [];
     }
@@ -45,7 +81,7 @@ export class LessonsService {
       where: {
         ...(courseId ? { courseId } : {}),
         ...(isAdmin
-          ? {}
+          ? { course: { organizationId: 'default-academic' } }
           : {
               course: visibleLearningCourse(viewer?.id),
             }),
@@ -114,7 +150,10 @@ export class LessonsService {
     });
   }
 
-  async findOne(id: string, viewer?: { id?: string; role?: string } | null) {
+  async findOne(
+    id: string,
+    viewer?: { id?: string; isSystemAdmin?: boolean } | null,
+  ) {
     const lesson = await this.prisma.lesson.findUnique({
       where: { id: id.toString() },
       include: {
@@ -127,12 +166,11 @@ export class LessonsService {
         },
       },
     });
-    const isAdmin = viewer?.role === 'admin';
+    const isAdmin = viewer?.isSystemAdmin === true;
     if (
       !lesson ||
-      (!isAdmin &&
-        (lesson.course.organizationId !== 'default-academic' ||
-          lesson.course.status !== CourseStatus.PUBLISHED))
+      lesson.course.organizationId !== 'default-academic' ||
+      (!isAdmin && lesson.course.status !== CourseStatus.PUBLISHED)
     ) {
       throw new NotFoundException('Lesson not found');
     }
@@ -168,15 +206,81 @@ export class LessonsService {
   }
 
   async update(id: string, data: any) {
-    return this.prisma.lesson.update({
-      where: { id: id.toString() },
-      data,
+    let title: string | undefined;
+    if (data?.title !== undefined) {
+      title = typeof data.title === 'string' ? data.title.trim() : '';
+      if (!title || title.length > 200) {
+        throw new BadRequestException('Lesson title must be 1..200 characters');
+      }
+    }
+    assertSafeCourseUrl(data?.videoUrl, 'video');
+
+    return this.prisma.$transaction(async (tx) => {
+      const lesson = await tx.lesson.findUnique({
+        where: { id: id.toString() },
+      });
+      if (!lesson) {
+        throw new NotFoundException('Lesson not found');
+      }
+      if (data?.courseId && data.courseId !== lesson.courseId) {
+        throw new BadRequestException(
+          'Moving a lesson across courses is not supported',
+        );
+      }
+      const course = await lockAcademicCourse(tx, lesson.courseId);
+
+      const safeUpdate: Prisma.LessonUpdateInput = {};
+      if (title !== undefined) safeUpdate.title = title;
+      if (data?.content !== undefined) safeUpdate.content = data.content;
+      if (data?.description !== undefined)
+        safeUpdate.description = data.description;
+      if (data?.videoUrl !== undefined) {
+        safeUpdate.videoUrl =
+          typeof data.videoUrl === 'string'
+            ? data.videoUrl.trim() || null
+            : null;
+      }
+
+      const substantiveChanged =
+        (safeUpdate.content !== undefined &&
+          safeUpdate.content !== lesson.content) ||
+        (safeUpdate.videoUrl !== undefined &&
+          safeUpdate.videoUrl !== lesson.videoUrl);
+      if (substantiveChanged) {
+        await assertCourseStructureEditable(tx, course);
+      }
+
+      const hash = contentSnapshot({
+        title: (safeUpdate.title as string | undefined) ?? lesson.title,
+        description:
+          (safeUpdate.description as string | null | undefined) ??
+          lesson.description,
+        content:
+          (safeUpdate.content as string | null | undefined) ?? lesson.content,
+        glossaryJson: lesson.glossaryJson,
+      }).hash;
+      safeUpdate.contentHash = hash;
+      if (hash !== lesson.contentHash) {
+        safeUpdate.vectorizedAt = null;
+      }
+
+      return tx.lesson.update({
+        where: { id: id.toString() },
+        data: safeUpdate,
+      });
     });
   }
 
   async remove(id: string) {
-    return this.prisma.lesson.delete({
-      where: { id: id.toString() },
+    return this.prisma.$transaction(async (tx) => {
+      const lesson = await tx.lesson.findUnique({
+        where: { id: id.toString() },
+        select: { id: true, courseId: true },
+      });
+      if (!lesson) {
+        throw new NotFoundException('Lesson not found');
+      }
+      return deleteAcademicLessonSafe(tx, lesson.courseId, lesson.id);
     });
   }
 }

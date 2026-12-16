@@ -141,3 +141,11 @@ Xem chi tiết tại [Báo cáo kiểm toán FL-05](../FL-05-AUDIT-AND-IMPLEMENT
   - **Trạng thái FL-05:** **COMPLETED — READY FOR MERGE** (sau `fix/fl-04-programs-my-courses` `75421d3`).
   - `PUT /users/profile` và form hồ sơ chặn tên toàn khoảng trắng (400 / giữ bản nháp); desktop `/profile` chỉ tải `/enrollments/my-courses` khi mở tab Tổng quan hoặc Khóa học.
 - **Ca kiểm tra hồi quy:** `backend/test/dashboard-profile-fl05.e2e-spec.ts` (5/5 ca PostgreSQL riêng), `admin-courses.e2e-spec.ts` (2/2 ca B-007/B-012), và `frontend/tests/fl05-dashboard-profile.spec.ts` (7/7 ca Playwright mock) + `dashboard-layout.spec.ts` (19/19 ca).
+
+## Đối chiếu FL-06 ngày 15/12/2026
+
+Khóa không bài từng được tính hoàn thành từ 100% lịch sử. Kiểm tra giữ tỷ lệ hiển thị, trạng thái IN_PROGRESS và KPI hoàn thành không tăng. Xem [QA bài học](FL-06-lesson.md).
+
+## Hồi quy [FL-07](FL-07-homework.md)
+
+Bài bị trả chỉ xuất hiện trong việc cần làm khi còn lượt, đúng lịch, chương đã mở và không chờ xóa. Kiểm tra trước và sau khi cấp thêm lượt.

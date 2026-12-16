@@ -11,6 +11,7 @@ export interface ExamDraft {
   assessmentId: string;
   startedAt: number;
   sessionId?: string;
+  previousAttemptId?: string;
   answers: Record<string, number[]>;
   flaggedIds: string[];
   pageSize: ExamPageSize;

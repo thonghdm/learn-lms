@@ -29,12 +29,24 @@ async function verifyOrgUnitTransfers(app, db, secret, transfers) {
         email: `${username}@test.invalid`,
         password: 'never-exposed',
         orgUnitId: a.id,
+        memberships: {
+          create: {
+            organizationId: 'default-academic',
+            role: extra.role === 'admin' ? 'admin' : 'learner',
+            active: true,
+          },
+        },
         ...extra,
       },
     });
+  const sysAdminRole = await db.role.findFirstOrThrow({
+    where: { isSystemAdmin: true },
+  });
   const admin = await makeUser('transfer-admin', {
     role: 'admin',
+    canAccessConsole: true,
     orgUnitId: null,
+    userRoles: { create: { roleId: sysAdminRole.id } },
   });
   const request = async (method, path, body, as = admin.id) => {
     const bearer = as ? await signSessionToken(db, jwt, { sub: as }) : null;
@@ -42,6 +54,9 @@ async function verifyOrgUnitTransfers(app, db, secret, transfers) {
       method,
       headers: {
         ...(bearer ? { Authorization: `Bearer ${bearer}` } : {}),
+        ...(process.env.INTERNAL_API_KEY
+          ? { 'x-internal-api-key': process.env.INTERNAL_API_KEY }
+          : {}),
         ...(body === undefined ? {} : { 'Content-Type': 'application/json' }),
       },
       ...(body === undefined ? {} : { body: JSON.stringify(body) }),
@@ -316,10 +331,10 @@ async function verifyOrgUnitTransfers(app, db, secret, transfers) {
   equal(
     await unitOf(missedUser),
     a.id,
-    'Missed adjacent transfers return chronologically',
+    'Expired never-applied temporary transfers do not move user',
   );
-  equal(await transferStatus(missed1), 'COMPLETED');
-  equal(await transferStatus(missed2), 'COMPLETED');
+  equal(await transferStatus(missed1), 'CANCELLED');
+  equal(await transferStatus(missed2), 'CANCELLED');
 
   const tempUser = await makeUser('temporary');
   const temporary = await move(tempUser, b, {

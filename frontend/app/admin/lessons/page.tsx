@@ -64,14 +64,16 @@ export default function LessonsManagement() {
       toast.success(copy.deleted);
       lessonsResource.reload();
     } catch (error) {
-      const message = getErrorMessage(error, t);
-      toast.error(message);
-      throw new Error(message);
+      toast.error(getErrorMessage(error, t));
+      throw error;
     }
   };
 
   const createButton = (
-    <Button disabled={!courses.length} onClick={() => setIsCreateModalOpen(true)}>
+    <Button
+      disabled={!courses.length}
+      onClick={() => setIsCreateModalOpen(true)}
+    >
       <Plus aria-hidden="true" />
       {copy.add}
     </Button>
@@ -86,25 +88,26 @@ export default function LessonsManagement() {
       />
 
       <InlineLoading active={lessonsResource.isRefreshing} />
-      {(lessonsResource.isInitialLoading || coursesResource.isInitialLoading) ? (
+      {lessonsResource.isInitialLoading || coursesResource.isInitialLoading ? (
         <TableSkeleton columns={5} />
       ) : lessonsResource.error || coursesResource.error ? (
         <ErrorState
           title={copy.loadFailed}
-          message={getErrorMessage(lessonsResource.error ?? coursesResource.error, t)}
+          message={getErrorMessage(
+            lessonsResource.error ?? coursesResource.error,
+            t,
+          )}
           onRetry={() => {
             if (lessonsResource.error) lessonsResource.reload();
             if (coursesResource.error) coursesResource.reload();
           }}
         />
-      ) : !lessonsResource.isRefreshing && lessons.length === 0 ? (
+      ) : lessons.length === 0 ? (
         <EmptyState
           icon={ListVideo}
           title={copy.empty}
           description={
-            courses.length
-              ? copy.emptyWithCourses
-              : copy.emptyWithoutCourses
+            courses.length ? copy.emptyWithCourses : copy.emptyWithoutCourses
           }
           action={
             courses.length ? (

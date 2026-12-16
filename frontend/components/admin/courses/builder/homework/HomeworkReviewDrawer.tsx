@@ -11,6 +11,7 @@ import {
   XCircle,
 } from "lucide-react";
 import { toast } from "sonner";
+import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Button, ButtonLoading } from "@/components/ui/button";
 import { SectionLoading } from "@/components/ui/loading";
@@ -27,7 +28,7 @@ import {
 } from "@/components/ui/dialog";
 import { resolveMultiLang } from "@/components/admin/shared/MultiLangInput";
 import { enterpriseError, userName } from "@/lib/admin-enterprise";
-import { getLocalizedApiError } from "@/lib/api-error";
+import { classifyApiError, getLocalizedApiError } from "@/lib/api-error";
 import { formatBytes } from "@/lib/utils";
 import api, {
   downloadCourseHomeworkFile,
@@ -51,12 +52,14 @@ export function HomeworkReviewDrawer({
   onSelectIndex,
   onClose,
   onReviewed,
+  refreshing,
 }: {
   courseId: string;
   rows: AdminHomeworkSubmissionRow[];
   activeIndex: number;
   onSelectIndex: (index: number) => void;
   onClose: () => void;
+  refreshing: boolean;
   onReviewed: () => void;
 }) {
   const { t, locale, intlTag } = useLocale();
@@ -66,28 +69,51 @@ export function HomeworkReviewDrawer({
   const attempt = submission?.currentAttempt ?? null;
 
   const [reviewNote, setReviewNote] = useState(attempt?.reviewNote ?? "");
+  const [grantCount, setGrantCount] = useState("1");
+  const [reason, setReason] = useState("");
+  const mounted = useRef(false);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
   const [autoAdvance, setAutoAdvance] = useState(true);
   type ReviewDecision = "APPROVED" | "RETURNED" | "FAILED";
   const decisionLock = useRef(false);
-  const [activeDecision, setActiveDecision] = useState<ReviewDecision | null>(null);
-  const busy = activeDecision !== null;
+  const [activeDecision, setActiveDecision] = useState<
+    ReviewDecision | "grant" | null
+  >(null);
+  const busy = refreshing || activeDecision !== null;
   const isPdf = attempt?.mimeType === "application/pdf";
   const submissionId = submission?.id ?? null;
-  const filePath = `/admin/courses/${courseId}/homework/submissions/${submissionId}/file`;
-  const { load, clear, url: previewUrl, loading: previewLoading, error: previewError } = useBlobUrl();
+  const filePath = `/admin/courses/${courseId}/homework/submissions/${submissionId}/file?attemptId=${attempt?.id}`;
+  const {
+    load,
+    clear,
+    url: previewUrl,
+    loading: previewLoading,
+    error: previewError,
+  } = useBlobUrl();
   useEffect(() => {
     if (!submissionId || !isPdf) return;
     void load((signal) => fetchCourseHomeworkBlob(filePath, undefined, signal));
     return clear;
   }, [submissionId, isPdf, filePath, load, clear]);
-  const { pending: downloading, run: handleDownload } = useSafeMutation(async () => {
-    if (!attempt) return;
-    try {
-      await downloadCourseHomeworkFile(filePath, undefined, attempt.originalName);
-    } catch (error) {
-      toast.error(enterpriseError(error, t));
-    }
-  });
+  const { pending: downloading, run: handleDownload } = useSafeMutation(
+    async () => {
+      if (!attempt) return;
+      try {
+        await downloadCourseHomeworkFile(
+          filePath,
+          undefined,
+          attempt.originalName,
+        );
+      } catch (error) {
+        if (mounted.current) toast.error(enterpriseError(error, t));
+      }
+    },
+  );
 
   if (!row || !submission || !attempt) return null;
 
@@ -99,20 +125,35 @@ export function HomeworkReviewDrawer({
     timeStyle: "short",
   }).format(new Date(attempt.submittedAt));
 
-  const handleDecision = async (
-    decision: ReviewDecision,
-  ) => {
-    if (decisionLock.current) return;
+  const handleDecision = async (decision: ReviewDecision | "grant") => {
+    if (refreshing || decisionLock.current) return;
     decisionLock.current = true;
     setActiveDecision(decision);
     try {
+      if (decision === "grant") {
+        await api.post(
+          `/admin/courses/${courseId}/homework/submissions/${submission.id}/grant-attempts`,
+          {
+            revision: submission.revision,
+            additionalAttempts: Number(grantCount),
+            reason: reason.trim(),
+          },
+        );
+        if (!mounted.current) return;
+        toast.success(hw.review.grantSuccess);
+        onReviewed();
+        onClose();
+        return;
+      }
       await api.post(
         `/admin/courses/${courseId}/homework/submissions/${submission.id}/review`,
         {
           status: decision,
+          revision: submission.revision,
           ...(reviewNote.trim() ? { reviewNote: reviewNote.trim() } : {}),
         },
       );
+      if (!mounted.current) return;
       toast.success(hw.review.savedToast);
       onReviewed();
       if (autoAdvance) {
@@ -131,6 +172,12 @@ export function HomeworkReviewDrawer({
         }
       }
     } catch (error) {
+      if (!mounted.current) return;
+      if (classifyApiError(error).status === 409) {
+        toast.error(hw.review.conflict);
+        onReviewed();
+        return;
+      }
       toast.error(enterpriseError(error, t));
     } finally {
       decisionLock.current = false;
@@ -139,12 +186,19 @@ export function HomeworkReviewDrawer({
   };
 
   return (
-    <Dialog open onOpenChange={(open) => !open && !decisionLock.current && onClose()}>
+    <Dialog
+      open
+      onOpenChange={(open) => !open && !decisionLock.current && onClose()}
+    >
       <DialogContent
-        onEscapeKeyDown={(event) => { if (decisionLock.current) event.preventDefault(); }}
-        onPointerDownOutside={(event) => { if (decisionLock.current) event.preventDefault(); }}
+        onEscapeKeyDown={(event) => {
+          if (decisionLock.current) event.preventDefault();
+        }}
+        onPointerDownOutside={(event) => {
+          if (decisionLock.current) event.preventDefault();
+        }}
         closeLabel={t.common.admin.close}
-        className="max-h-[92dvh] overflow-y-auto sm:max-w-4xl"
+        className="max-h-[90dvh] grid-rows-[auto_minmax(0,1fr)] overflow-hidden sm:max-w-4xl md:max-h-[92dvh]"
       >
         <DialogHeader className="space-y-2 border-b pb-4">
           <div className="flex flex-wrap items-center justify-between gap-3 pr-8">
@@ -192,7 +246,7 @@ export function HomeworkReviewDrawer({
           </div>
         </DialogHeader>
 
-        <div className="space-y-5 pt-2">
+        <div className="min-w-0 space-y-5 overflow-y-auto wrap-anywhere pt-2 pb-[env(safe-area-inset-bottom)]">
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-muted/30 p-3.5">
             <div className="flex min-w-0 items-center gap-3">
               <span
@@ -214,7 +268,9 @@ export function HomeworkReviewDrawer({
                 </p>
               </div>
             </div>
-            <ButtonLoading loading={downloading} loadingText={t.common.loading.downloading}
+            <ButtonLoading
+              loading={downloading}
+              loadingText={t.common.loading.downloading}
               type="button"
               size="sm"
               variant="outline"
@@ -243,7 +299,11 @@ export function HomeworkReviewDrawer({
               ) : previewError ? (
                 <ErrorState
                   message={getLocalizedApiError(previewError, t)}
-                  onRetry={() => void load((signal) => fetchCourseHomeworkBlob(filePath, undefined, signal))}
+                  onRetry={() =>
+                    void load((signal) =>
+                      fetchCourseHomeworkBlob(filePath, undefined, signal),
+                    )
+                  }
                 />
               ) : previewUrl ? (
                 <iframe
@@ -255,7 +315,7 @@ export function HomeworkReviewDrawer({
             </div>
           ) : null}
 
-          {row.status === "SUBMITTED" ? (
+          {row.status === "SUBMITTED" && submission.canReview ? (
             <div className="space-y-3 border-t pt-4">
               <div className="space-y-1.5">
                 <label
@@ -301,7 +361,9 @@ export function HomeworkReviewDrawer({
                 </label>
 
                 <div className="flex flex-wrap items-center gap-2">
-                  <ButtonLoading loading={activeDecision === "FAILED"} loadingText={t.common.loading.saving}
+                  <ButtonLoading
+                    loading={activeDecision === "FAILED"}
+                    loadingText={t.common.loading.saving}
                     type="button"
                     variant="outline"
                     disabled={busy}
@@ -311,7 +373,9 @@ export function HomeworkReviewDrawer({
                     <XCircle aria-hidden="true" className="size-4" />
                     {hw.review.failButton}
                   </ButtonLoading>
-                  <ButtonLoading loading={activeDecision === "RETURNED"} loadingText={t.common.loading.saving}
+                  <ButtonLoading
+                    loading={activeDecision === "RETURNED"}
+                    loadingText={t.common.loading.saving}
                     type="button"
                     variant="outline"
                     disabled={busy}
@@ -321,7 +385,9 @@ export function HomeworkReviewDrawer({
                     <RotateCcw aria-hidden="true" className="size-4" />
                     {hw.review.returnButton}
                   </ButtonLoading>
-                  <ButtonLoading loading={activeDecision === "APPROVED"} loadingText={t.common.loading.saving}
+                  <ButtonLoading
+                    loading={activeDecision === "APPROVED"}
+                    loadingText={t.common.loading.saving}
                     type="button"
                     disabled={busy}
                     className="bg-success text-success-foreground hover:bg-success/90"
@@ -336,6 +402,46 @@ export function HomeworkReviewDrawer({
           ) : (
             <div className="space-y-1.5 border-t pt-4 text-sm">
               <p className="font-medium">{hw.review.previousDecision}</p>
+              {row.status === "RETURNED" && submission.canReview && submission.maxAttempts != null ? (
+                <form
+                  className="grid min-w-0 gap-3 py-3"
+                  onSubmit={(event) => {
+                    event.preventDefault();
+                    if (reason.trim()) void handleDecision("grant");
+                  }}
+                >
+                  <label className="grid min-w-0 gap-1">
+                    {hw.review.grantCount}
+                    <Input
+                      type="number"
+                      min={1}
+                      max={500}
+                      required
+                      disabled={busy}
+                      value={grantCount}
+                      onChange={(event) => setGrantCount(event.target.value)}
+                    />
+                  </label>
+                  <label className="grid min-w-0 gap-1">
+                    {hw.review.grantReason}
+                    <Input
+                      required
+                      maxLength={1000}
+                      disabled={busy}
+                      value={reason}
+                      onChange={(event) => setReason(event.target.value)}
+                    />
+                  </label>
+                  <ButtonLoading
+                    type="submit"
+                    disabled={busy || !reason.trim()}
+                    loading={activeDecision === "grant"}
+                    loadingText={t.common.loading.saving}
+                  >
+                    {hw.review.grantButton}
+                  </ButtonLoading>
+                </form>
+              ) : null}
               {attempt.reviewNote ? (
                 <p className="text-muted-foreground">{attempt.reviewNote}</p>
               ) : (

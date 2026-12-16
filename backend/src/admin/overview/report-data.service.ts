@@ -1,9 +1,14 @@
+import { academicAssessment } from '../../learner/assessment-policy';
 import { Injectable, PayloadTooLargeException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
 import { pagination } from '../courses/course-builder.helpers';
 import { csvCell } from '../../organizations/training-policy';
 import { activeAcademicUser } from '../../team-center/team-scope.service';
+import {
+  MIN_ANONYMOUS_COHORT,
+  isAnonymousCohortSuppressed,
+} from '../../learner/feedback-privacy';
 import { ReportQueryDto } from './overview.dto';
 import { UnitTreeReportService, UnitTreeRow } from './unit-tree-report.service';
 
@@ -99,11 +104,10 @@ export class ReportDataService {
     scope?: ReportScope,
   ) {
     if (name === 'units') return this.unitsReport(q, exportCsv, scope);
-    if (exportCsv && (name === 'repeat-views' || name === 'satisfaction')) {
-      const total =
-        name === 'repeat-views'
-          ? await this.repeatViewsCount(q, scope)
-          : await this.satisfactionCount(q, scope);
+    if (name === 'satisfaction')
+      return this.satisfactionReport(q, exportCsv, scope);
+    if (exportCsv && name === 'repeat-views') {
+      const total = await this.repeatViewsCount(q, scope);
       if (total > REPORT_CSV_MAX_ROWS)
         throw new PayloadTooLargeException(
           `CSV export exceeds the ${REPORT_CSV_MAX_ROWS.toLocaleString()} row limit. Narrow the filters and try again.`,
@@ -111,11 +115,8 @@ export class ReportDataService {
     }
     if (name === 'repeat-views' && !exportCsv)
       return this.repeatViewsPage(q, scope);
-    if (name === 'satisfaction' && !exportCsv)
-      return this.satisfactionPage(q, scope);
     const rows = await this.rows(name, q, scope);
     let summary: Record<string, number> = { total: rows.length };
-    if (name === 'satisfaction') summary = this.satisfactionSummary(rows);
     if (name === 'progress')
       summary = {
         total: rows.length,
@@ -138,20 +139,7 @@ export class ReportDataService {
         totalViews: rows.reduce((n, r) => n + Number(r.viewCount), 0),
       };
     if (exportCsv)
-      return reportCsv(
-        rows,
-        name === 'satisfaction'
-          ? [
-              'courseId',
-              'courseTitle',
-              'employeeCode',
-              'orgUnitName',
-              'rating',
-              'npsScore',
-              'submittedAt',
-            ]
-          : ['employeeCode', 'orgUnitName', 'id'],
-      );
+      return reportCsv(rows, ['employeeCode', 'orgUnitName', 'id']);
     const { page, pageSize } = q;
     return {
       summary,
@@ -166,14 +154,14 @@ export class ReportDataService {
     return {
       user: this.users(q, scope),
       course: this.courses(q),
-      lesson: filterValue(q.courseId)
-        ? { courseId: q.courseId }
-        : undefined,
+      lesson: filterValue(q.courseId) ? { courseId: q.courseId } : undefined,
       viewCount: { gte: q.minViews },
     };
   }
   private repeatViewsCount(q: ReportQueryDto, scope?: ReportScope) {
-    return this.db.videoProgress.count({ where: this.repeatViewsWhere(q, scope) });
+    return this.db.videoProgress.count({
+      where: this.repeatViewsWhere(q, scope),
+    });
   }
   private async repeatViewsPage(q: ReportQueryDto, scope?: ReportScope) {
     const where = this.repeatViewsWhere(q, scope);
@@ -216,124 +204,251 @@ export class ReportDataService {
       pagination: pagination(q.page, q.pageSize, total),
     };
   }
-  private satisfactionCte(
+  private async satisfactionReport(
     q: ReportQueryDto,
+    exportCsv: boolean,
     scope?: ReportScope,
-  ): Prisma.Sql {
-    const filters: Prisma.Sql[] = [
-      Prisma.sql`c."organizationId" = ${academic}`,
-    ];
-    if (scope?.allowedOrgUnitIds) {
-      filters.push(scope.allowedOrgUnitIds.length
-        ? Prisma.sql`u."orgUnitId" IN (${Prisma.join(scope.allowedOrgUnitIds)})`
-        : Prisma.sql`FALSE`);
-      filters.push(Prisma.sql`u."active" = TRUE`);
-      filters.push(Prisma.sql`EXISTS (SELECT 1 FROM "Membership" m WHERE m."userId" = u.id AND m."organizationId" = ${academic} AND m.active = TRUE)`);
-    } else {
-      filters.push(Prisma.sql`EXISTS (SELECT 1 FROM "Membership" m WHERE m."userId" = u.id AND m."organizationId" = ${academic})`);
-    }
-    if (filterValue(q.orgUnitId)) filters.push(Prisma.sql`u."orgUnitId" = ${q.orgUnitId}`);
-    if (filterValue(q.courseId)) filters.push(Prisma.sql`c.id = ${q.courseId}`);
-    if (filterValue(q.enrollmentType)) filters.push(Prisma.sql`c."enrollmentMode" = ${q.enrollmentType}`);
-    const search = q.search?.trim();
-    if (search)
-      filters.push(
-        Prisma.sql`(
-          (NOT r.anonymous AND (
-            POSITION(LOWER(${search}) IN LOWER(u.username)) > 0 OR
-            POSITION(LOWER(${search}) IN LOWER(u.email)) > 0 OR
-            POSITION(LOWER(${search}) IN LOWER(u."firstName")) > 0 OR
-            POSITION(LOWER(${search}) IN LOWER(u."lastName")) > 0 OR
-            POSITION(LOWER(${search}) IN LOWER(u."employeeCode")) > 0
-          )) OR
-          POSITION(LOWER(${search}) IN LOWER(c.title)) > 0
-        )`,
-      );
-    const where = Prisma.join(filters, ' AND ');
-    const responseCte = Prisma.sql`
-      WITH response_source AS (
-        SELECT r.id, r."userId", r."courseId", r.rating, r.comment,
-          (r.anonymous OR COALESCE(s.anonymous, FALSE)) AS anonymous,
-          COALESCE(
-            (SELECT (a.value->>'value')::int FROM jsonb_array_elements(s."answersJson") WITH ORDINALITY a(value, ord) WHERE a.value->>'type' = 'SCALE' ORDER BY a.ord LIMIT 1),
-            (SELECT (a.value->>'value')::int FROM jsonb_array_elements(r."answersJson") WITH ORDINALITY a(value, ord) WHERE a.value->>'type' = 'SCALE' ORDER BY a.ord LIMIT 1)
-          ) AS scale_score,
-          r."updatedAt" AS submitted_at
-        FROM "CourseReview" r
-        LEFT JOIN "CourseSurveyResponse" s ON s."userId" = r."userId" AND s."courseId" = r."courseId"
-        UNION ALL
-        SELECT s.id, s."userId", s."courseId", NULL::int, NULL::text,
-          s.anonymous,
-          (SELECT (a.value->>'value')::int FROM jsonb_array_elements(s."answersJson") WITH ORDINALITY a(value, ord) WHERE a.value->>'type' = 'SCALE' ORDER BY a.ord LIMIT 1),
-          s."createdAt"
-        FROM "CourseSurveyResponse" s
-        LEFT JOIN "CourseReview" r ON r."userId" = s."userId" AND r."courseId" = s."courseId"
-        WHERE r.id IS NULL
-      ),
-      responses AS (
-        SELECT rs.*, COALESCE(rs.scale_score, rs.rating) AS nps_score,
-          CASE
-            WHEN rs.scale_score IS NOT NULL AND rs.scale_score >= 9 THEN 'PROMOTER'
-            WHEN rs.scale_score IS NOT NULL AND rs.scale_score >= 7 THEN 'PASSIVE'
-            WHEN rs.scale_score IS NOT NULL THEN 'DETRACTOR'
-            WHEN rs.rating >= 5 THEN 'PROMOTER'
-            WHEN rs.rating = 4 THEN 'PASSIVE'
-            WHEN rs.rating IS NOT NULL THEN 'DETRACTOR'
-            ELSE NULL
-          END AS nps_category
-        FROM response_source rs
-      ),
-      visible AS (
-        SELECT r.*, u.username, u.email, u."employeeCode", u."orgUnitId",
-          ou."nameI18n" AS org_unit_name, c.title AS course_title
-        FROM responses r
-        JOIN "User" u ON u.id = r."userId"
-        LEFT JOIN "OrgUnit" ou ON ou.id = u."orgUnitId"
-        JOIN "Course" c ON c.id = r."courseId"
-        WHERE ${where}
-      )`;
-    return responseCte;
-  }
-  private async satisfactionCount(q: ReportQueryDto, scope?: ReportScope) {
-    const responseCte = this.satisfactionCte(q, scope);
-    const [row] = await this.db.$queryRaw<{ total: bigint }[]>(
-      Prisma.sql`${responseCte} SELECT COUNT(*) AS total FROM visible`,
-    );
-    return Number(row.total);
-  }
-  private async satisfactionPage(q: ReportQueryDto, scope?: ReportScope) {
-    const responseCte = this.satisfactionCte(q, scope);
-    const [items, summaryRows] = await Promise.all([
-      this.db.$queryRaw<Row[]>(Prisma.sql`${responseCte}
-        SELECT id, CASE WHEN anonymous THEN NULL ELSE "userId" END AS "userId",
-          CASE WHEN anonymous THEN NULL ELSE username END AS username,
-          CASE WHEN anonymous THEN NULL ELSE email END AS email,
-          CASE WHEN anonymous THEN NULL ELSE "employeeCode" END AS "employeeCode",
-          org_unit_name AS "orgUnitName", anonymous, "courseId", course_title AS "courseTitle",
-          rating, comment, nps_score AS "npsScore", nps_category AS "npsCategory",
-          submitted_at AS "submittedAt"
-        FROM visible ORDER BY submitted_at DESC, id ASC
-        OFFSET ${(q.page - 1) * q.pageSize} LIMIT ${q.pageSize}`),
-      this.db.$queryRaw<{ total: bigint; averageRating: number | null; promoters: bigint; detractors: bigint; ratedNps: bigint }[]>(Prisma.sql`${responseCte}
-        SELECT COUNT(*) AS total, AVG(rating)::float AS "averageRating",
-          COUNT(*) FILTER (WHERE nps_category = 'PROMOTER') AS promoters,
-          COUNT(*) FILTER (WHERE nps_category = 'DETRACTOR') AS detractors,
-          COUNT(nps_score) AS "ratedNps"
-        FROM visible`),
+  ) {
+    const userWhere = this.users({ ...q, search: undefined }, scope);
+    const courseWhere = this.courses(q);
+    const reportUserSelect = {
+      ...reportLearner,
+      firstName: true,
+      lastName: true,
+    } as const;
+    const [reviews, surveys] = await Promise.all([
+      this.db.courseReview.findMany({
+        where: { user: userWhere, course: courseWhere },
+        take: REPORT_CSV_MAX_ROWS + 1,
+        select: {
+          id: true,
+          rating: true,
+          comment: true,
+          anonymous: true,
+          updatedAt: true,
+          userId: true,
+          answersJson: true,
+          user: { select: reportUserSelect },
+          course: { select: { id: true, title: true } },
+        },
+      }),
+      this.db.courseSurveyResponse.findMany({
+        where: { user: userWhere, course: courseWhere },
+        take: REPORT_CSV_MAX_ROWS + 1,
+        select: {
+          id: true,
+          anonymous: true,
+          updatedAt: true,
+          userId: true,
+          answersJson: true,
+          user: { select: reportUserSelect },
+          course: { select: { id: true, title: true } },
+        },
+      }),
     ]);
-    const stats = summaryRows[0];
-    const total = Number(stats.total);
-    const ratedNps = Number(stats.ratedNps);
-    return {
-      summary: {
-        averageRating: Math.round((stats.averageRating ?? 0) * 100) / 100,
-        npsScore: ratedNps
-          ? Math.round(((Number(stats.promoters) - Number(stats.detractors)) / ratedNps) * 100)
-          : 0,
-        totalResponses: total,
+
+    const scaleValue = (answers: unknown): number | null => {
+      if (!Array.isArray(answers)) return null;
+      for (const a of answers as Record<string, unknown>[]) {
+        if (a?.type !== 'SCALE') continue;
+        if (typeof a.value === 'number' && Number.isFinite(a.value)) {
+          return a.value;
+        }
+        if (typeof a.value === 'string' && /^-?[0-9]+$/.test(a.value.trim())) {
+          const parsed = Number(a.value.trim());
+          if (Number.isSafeInteger(parsed)) return parsed;
+        }
+      }
+      return null;
+    };
+
+    type SatisfactionEntry = {
+      userId: string;
+      courseId: string;
+      anonymous: boolean;
+      submittedAt: Date;
+      sortId: string;
+      rating: number | null;
+      row: Row;
+      searchFields: string[];
+    };
+
+    const toEntry = (
+      id: string,
+      user: (typeof reviews)[number]['user'],
+      course: { id: string; title: string },
+      anonymous: boolean,
+      rating: number | null,
+      comment: string | null,
+      scale: number | null,
+      submittedAt: Date,
+    ): SatisfactionEntry => ({
+      userId: user.id,
+      courseId: course.id,
+      anonymous,
+      submittedAt,
+      sortId: id,
+      rating,
+      row: {
+        id: anonymous ? null : id,
+        userId: anonymous ? null : user.id,
+        username: anonymous ? null : user.username,
+        email: anonymous ? null : user.email,
+        employeeCode: anonymous ? null : user.employeeCode,
+        orgUnitName: anonymous ? null : (user.orgUnit?.nameI18n ?? null),
+        anonymous,
+        courseId: course.id,
+        courseTitle: course.title,
+        rating,
+        comment,
+        npsScore: scale ?? (rating !== null ? rating : null),
+        npsCategory:
+          scale !== null
+            ? scaleNpsCategory(scale)
+            : rating !== null
+              ? ratingNpsCategory(rating)
+              : null,
+        submittedAt: anonymous ? null : submittedAt,
       },
-      items,
-      pagination: pagination(q.page, q.pageSize, total),
+      searchFields: anonymous
+        ? [course.title]
+        : [
+            user.username,
+            user.email,
+            user.firstName ?? '',
+            user.lastName ?? '',
+            user.employeeCode ?? '',
+            course.title,
+          ],
+    });
+
+    const surveyByKey = new Map(
+      surveys.map((s) => [`${s.userId}:${s.course.id}`, s]),
+    );
+    const combinedSurveyKeys = new Set<string>();
+    const entries: SatisfactionEntry[] = [];
+
+    for (const r of reviews) {
+      const key = `${r.userId}:${r.course.id}`;
+      const survey = surveyByKey.get(key);
+      const samePrivacy = Boolean(survey && survey.anonymous === r.anonymous);
+      if (samePrivacy) {
+        combinedSurveyKeys.add(key);
+      }
+      const scale = samePrivacy
+        ? (scaleValue(survey?.answersJson) ?? scaleValue(r.answersJson))
+        : scaleValue(r.answersJson);
+      entries.push(
+        toEntry(
+          r.id,
+          r.user,
+          r.course,
+          r.anonymous,
+          r.rating,
+          r.comment,
+          scale,
+          r.updatedAt,
+        ),
+      );
+    }
+
+    for (const s of surveys) {
+      if (combinedSurveyKeys.has(`${s.userId}:${s.course.id}`)) continue;
+      entries.push(
+        toEntry(
+          s.id,
+          s.user,
+          s.course,
+          s.anonymous,
+          null,
+          null,
+          scaleValue(s.answersJson),
+          s.updatedAt,
+        ),
+      );
+    }
+
+    const search = q.search?.trim().toLowerCase();
+    const matched = search
+      ? entries.filter((entry) =>
+          entry.searchFields.some((v) => v.toLowerCase().includes(search)),
+        )
+      : entries;
+
+    const identified = matched
+      .filter((e) => !e.anonymous)
+      .sort(
+        (a, b) =>
+          b.submittedAt.getTime() - a.submittedAt.getTime() ||
+          a.sortId.localeCompare(b.sortId),
+      );
+
+    const anonymous = matched.filter((e) => e.anonymous);
+    const distinctAnonOverall = new Set(anonymous.map((e) => e.userId)).size;
+    const anonUsersByCourse = new Map<string, Set<string>>();
+    for (const entry of anonymous) {
+      let bucket = anonUsersByCourse.get(entry.courseId);
+      if (!bucket) {
+        bucket = new Set<string>();
+        anonUsersByCourse.set(entry.courseId, bucket);
+      }
+      bucket.add(entry.userId);
+    }
+
+    const eligibleAnonymous = anonymous
+      .filter(
+        (entry) =>
+          distinctAnonOverall >= MIN_ANONYMOUS_COHORT &&
+          !isAnonymousCohortSuppressed(
+            anonUsersByCourse.get(entry.courseId)?.size ?? 0,
+          ),
+      )
+      .sort(
+        (a, b) =>
+          a.courseId.localeCompare(b.courseId) ||
+          (b.rating ?? -1) - (a.rating ?? -1),
+      );
+
+    const anonymousSuppressed = eligibleAnonymous.length < anonymous.length;
+    const visibleEntries = [...identified, ...eligibleAnonymous];
+    const visibleRows = visibleEntries.map((e) => e.row);
+
+    if (exportCsv) {
+      if (visibleRows.length > REPORT_CSV_MAX_ROWS) {
+        throw new PayloadTooLargeException(
+          `CSV export exceeds the ${REPORT_CSV_MAX_ROWS.toLocaleString()} row limit. Narrow the filters and try again.`,
+        );
+      }
+      return reportCsv(visibleRows, [
+        'courseId',
+        'courseTitle',
+        'employeeCode',
+        'orgUnitName',
+        'rating',
+        'npsScore',
+        'submittedAt',
+      ]);
+    }
+
+    const summary =
+      anonymousSuppressed && visibleRows.length === 0
+        ? {
+            averageRating: null,
+            npsScore: null,
+            totalResponses: null,
+          }
+        : this.satisfactionSummary(visibleRows);
+
+    const { page, pageSize } = q;
+    return {
+      summary,
+      privacy: {
+        minimumCohortSize: MIN_ANONYMOUS_COHORT,
+        anonymousSuppressed,
+        reason: anonymousSuppressed ? 'COHORT_TOO_SMALL' : null,
+      },
+      items: visibleRows.slice((page - 1) * pageSize, page * pageSize),
+      pagination: pagination(page, pageSize, visibleRows.length),
     };
   }
   private async unitsReport(
@@ -417,141 +532,11 @@ export class ReportDataService {
       totalResponses: rows.length,
     };
   }
-  private async satisfactionRows(
-    q: ReportQueryDto,
-    scope?: ReportScope,
-  ): Promise<Row[]> {
-    const userWhere = this.users(q, scope);
-    const courseWhere = this.courses(q);
-    const [reviews, surveys] = await Promise.all([
-      this.db.courseReview.findMany({
-        where: { user: userWhere, course: courseWhere },
-        take: REPORT_CSV_MAX_ROWS + 1,
-        select: {
-          id: true,
-          rating: true,
-          comment: true,
-          anonymous: true,
-          createdAt: true,
-          updatedAt: true,
-          userId: true,
-          answersJson: true,
-          user: { select: reportLearner },
-          course: { select: { id: true, title: true } },
-        },
-      }),
-      this.db.courseSurveyResponse.findMany({
-        where: { user: userWhere, course: courseWhere },
-        take: REPORT_CSV_MAX_ROWS + 1,
-        select: {
-          id: true,
-          anonymous: true,
-          createdAt: true,
-          userId: true,
-          answersJson: true,
-          user: { select: reportLearner },
-          course: { select: { id: true, title: true } },
-        },
-      }),
-    ]);
-    const scaleValue = (answers: unknown): number | null => {
-      if (!Array.isArray(answers)) return null;
-      for (const a of answers as Record<string, unknown>[])
-        if (a?.type === 'SCALE' && typeof a.value === 'number') return a.value;
-      return null;
-    };
-    const surveyByKey = new Map(
-      surveys.map((s) => [`${s.userId}:${s.course.id}`, s]),
-    );
-    const toRow = (
-      id: string,
-      user: (typeof reviews)[number]['user'],
-      course: { id: string; title: string },
-      anonymous: boolean,
-      rating: number | null,
-      comment: string | null,
-      scale: number | null,
-      submittedAt: Date,
-    ): Row => ({
-      id,
-      userId: anonymous ? null : user.id,
-      username: anonymous ? null : user.username,
-      email: anonymous ? null : user.email,
-      employeeCode: anonymous ? null : user.employeeCode,
-      orgUnitName: user.orgUnit?.nameI18n ?? null,
-      anonymous,
-      courseId: course.id,
-      courseTitle: course.title,
-      rating,
-      comment,
-      npsScore: scale ?? (rating !== null ? rating : null),
-      npsCategory:
-        scale !== null
-          ? scaleNpsCategory(scale)
-          : rating !== null
-            ? ratingNpsCategory(rating)
-            : null,
-      submittedAt,
-    });
-    const reviewKeys = new Set<string>();
-    const rows: Row[] = reviews.map((r) => {
-      const key = `${r.userId}:${r.course.id}`;
-      reviewKeys.add(key);
-      const survey = surveyByKey.get(key);
-      const scale =
-        scaleValue(survey?.answersJson) ?? scaleValue(r.answersJson);
-      return toRow(
-        r.id,
-        r.user,
-        r.course,
-        r.anonymous || (survey?.anonymous ?? false),
-        r.rating,
-        r.comment,
-        scale,
-        r.updatedAt,
-      );
-    });
-    for (const s of surveys) {
-      if (reviewKeys.has(`${s.userId}:${s.course.id}`)) continue;
-      rows.push(
-        toRow(
-          s.id,
-          s.user,
-          s.course,
-          s.anonymous,
-          null,
-          null,
-          scaleValue(s.answersJson),
-          s.createdAt,
-        ),
-      );
-    }
-    const search = q.search?.trim().toLowerCase();
-    const visible = search
-      ? rows.filter((r) =>
-          [r.username, r.email, r.employeeCode, r.courseTitle].some((v) =>
-            String(v ?? '')
-              .toLowerCase()
-              .includes(search),
-          ),
-        )
-      : rows;
-    if (visible.length > REPORT_CSV_MAX_ROWS)
-      throw new PayloadTooLargeException(
-        `CSV export exceeds the ${REPORT_CSV_MAX_ROWS.toLocaleString()} row limit. Narrow the filters and try again.`,
-      );
-    return visible.sort(
-      (a, b) =>
-        (b.submittedAt as Date).getTime() - (a.submittedAt as Date).getTime() ||
-        String(a.id).localeCompare(String(b.id)),
-    );
-  }
   private async rows(
     name: ReportName,
     q: ReportQueryDto,
     scope?: ReportScope,
   ): Promise<Row[]> {
-    if (name === 'satisfaction') return this.satisfactionRows(q, scope);
     if (name === 'progress') {
       const enrollments = await this.db.enrollment.findMany({
         where: { user: this.users(q, scope), course: this.courses(q) },
@@ -623,7 +608,7 @@ export class ReportDataService {
             chapterTitle: null,
             progress: e.progress,
             status:
-              e.progress >= 100
+              e.course.lessons.length > 0 && e.progress >= 100
                 ? 'COMPLETED'
                 : e.progress > 0
                   ? 'IN_PROGRESS'
@@ -684,7 +669,7 @@ export class ReportDataService {
     }
     if (name === 'assessments') {
       const users = await this.db.user.findMany({
-        where: this.users(q, scope),
+        where: { ...this.users(q, scope), ...activeAcademicUser },
         select: reportLearner,
       });
       const userMap = new Map(users.map((u) => [u.id, u]));
@@ -697,6 +682,7 @@ export class ReportDataService {
           ? { passed: ['PASS', 'PASSED'].includes(q.status!.toUpperCase()) }
           : {}),
         assessment: {
+          ...academicAssessment,
           AND: [
             {
               OR: [

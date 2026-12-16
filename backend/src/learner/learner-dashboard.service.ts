@@ -1,3 +1,15 @@
+import { activeAcademicUser } from '../team-center/team-scope.service';
+import {
+  accessibleAssessmentIds,
+  academicAssessment,
+  assessmentEligibility,
+  expiredTimedAttempts,
+} from './assessment-policy';
+import {
+  pendingSubmissionIds,
+  submissionPolicy,
+} from '../homework/submission-policy';
+import { getCourseLocks } from '../progress/course-gate.util';
 import { ancestorIdsFor } from '../enrollments/mandatory-course';
 import { visibleLearningCourse } from '../enrollments/active-enrollment';
 import { Injectable, NotFoundException } from '@nestjs/common';
@@ -35,6 +47,7 @@ type RuleSnapshot = {
 };
 
 type AssessmentSnapshot = {
+  visibility: string;
   id: string;
   title: string;
   availableFrom: Date | null;
@@ -87,6 +100,10 @@ export class LearnerDashboardService {
         where: { id: userId },
         select: {
           id: true,
+          memberships: {
+            where: activeAcademicUser.memberships.some,
+            select: { active: true },
+          },
           firstName: true,
           lastName: true,
           username: true,
@@ -157,7 +174,6 @@ export class LearnerDashboardService {
       grants,
       timers,
       certificates,
-      organization,
       unreadNotifications,
     ] = await Promise.all([
       courseIds.length > 0
@@ -258,13 +274,18 @@ export class LearnerDashboardService {
               title: true,
               availableFrom: true,
               dueAt: true,
+              maxAttempts: true,
+              allowResubmitBeforeReview: true,
               requiredForCompletion: true,
               course: { select: { title: true } },
               lesson: { select: { title: true, order: true } },
               submissions: {
                 where: { userId },
                 select: {
+                  id: true,
                   currentStatus: true,
+                  currentAttemptNumber: true,
+                  additionalAttemptsGranted: true,
                   attempts: {
                     orderBy: { attemptNumber: 'desc' },
                     take: 1,
@@ -277,7 +298,10 @@ export class LearnerDashboardService {
         : Promise.resolve([]),
       this.db.assessmentAssignment.findMany({
         where: {
-          AND: [{ assessment: { status: 'PUBLISHED' } }, audienceFilter],
+          AND: [
+            { assessment: { ...academicAssessment, status: 'PUBLISHED' } },
+            audienceFilter,
+          ],
         },
         select: {
           dueAt: true,
@@ -291,6 +315,7 @@ export class LearnerDashboardService {
               availableFrom: true,
               passScore: true,
               graded: true,
+              visibility: true,
               allowRetake: true,
               timeLimitEnabled: true,
               timeLimitMinutes: true,
@@ -313,7 +338,7 @@ export class LearnerDashboardService {
         ? this.db.courseAssessmentLink.findMany({
             where: {
               courseId: { in: courseIds },
-              assessment: { status: 'PUBLISHED' },
+              assessment: { ...academicAssessment, status: 'PUBLISHED' },
             },
             select: {
               courseId: true,
@@ -328,6 +353,7 @@ export class LearnerDashboardService {
                   availableFrom: true,
                   passScore: true,
                   graded: true,
+                  visibility: true,
                   allowRetake: true,
                   timeLimitEnabled: true,
                   timeLimitMinutes: true,
@@ -377,19 +403,7 @@ export class LearnerDashboardService {
             select: { courseId: true },
           })
         : Promise.resolve([]),
-      courseIds.length > 0
-        ? this.db.organization.findUnique({
-            where: { id: ACADEMIC_ORGANIZATION_ID },
-            select: { modules: true },
-          })
-        : Promise.resolve(null),
-      this.db.notification.count({
-        where: {
-          organizationId: ACADEMIC_ORGANIZATION_ID,
-          userId,
-          readAt: null,
-        },
-      }),
+      this.countVisibleUnreadNotifications(userId),
     ]);
     const coursesById = new Map<string, CourseSnapshot>();
     for (const enrollment of enrollments)
@@ -505,7 +519,14 @@ export class LearnerDashboardService {
       const hasActiveEnrollment = enrollmentByCourse.has(courseId);
       mandatoryById.set(
         courseId,
-        this.mandatoryItem(course, stats, dueAt, now, dueSoonLimit, hasActiveEnrollment),
+        this.mandatoryItem(
+          course,
+          stats,
+          dueAt,
+          now,
+          dueSoonLimit,
+          hasActiveEnrollment,
+        ),
       );
     }
 
@@ -530,10 +551,6 @@ export class LearnerDashboardService {
       .sort((a, b) => a.key.localeCompare(b.key));
     const mandatoryByDue = [...mandatoryById.values()].sort(this.dueComparator);
 
-    const certsEnabled = Boolean(
-      organization &&
-        JSON.parse(organization.modules).includes('certifications'),
-    );
     const certifiedSet = new Set(certificates.map((c) => c.courseId));
 
     const courseHistory = enrollments
@@ -550,7 +567,7 @@ export class LearnerDashboardService {
           nextLessonId: stats.nextLessonId,
           lessonCount: enrollment.course.lessons.length,
           completedLessonCount: stats.completedLessonCount,
-          hasCertificate: certsEnabled && certifiedSet.has(enrollment.courseId),
+          hasCertificate: certifiedSet.has(enrollment.courseId),
         };
       })
       .sort((a, b) => b.enrolledAt.localeCompare(a.enrolledAt));
@@ -559,19 +576,32 @@ export class LearnerDashboardService {
       enrollments.map(({ course }) => course as CourseSnapshot),
       courseHistory,
     );
-    const pendingHomework = this.pendingHomework(homework, now);
-    const assessments = this.assessmentItems(
-      assessmentAssignments,
-      linkedAssessments,
-      attempts,
-      grants,
-      timers,
-      userId,
-      roleIds,
-      ancestorIds,
-      courseIds,
+    const pending = await pendingSubmissionIds(this.db, homework);
+    const locked = await getCourseLocks(this.db, userId, courseIds);
+    const pendingHomework = this.pendingHomework(
+      homework.filter(
+        (row) =>
+          !locked(row.courseId, row.lesson?.order ?? -Infinity) &&
+          !pending.has(row.submissions[0]?.id) &&
+          !submissionPolicy(row, row.submissions[0], now).reason,
+      ),
       now,
     );
+    const assessments = learner.memberships.length
+      ? this.assessmentItems(
+          assessmentAssignments,
+          linkedAssessments,
+          accessibleAssessmentIds(linkedAssessments, locked),
+          attempts,
+          grants,
+          timers,
+          userId,
+          roleIds,
+          ancestorIds,
+          courseIds,
+          now,
+        )
+      : [];
     const todayFocus = this.todayFocus(
       mandatoryByDue,
       pendingHomework,
@@ -797,10 +827,13 @@ export class LearnerDashboardService {
       availableFrom: Date | null;
       dueAt: Date | null;
       requiredForCompletion: boolean;
+      maxAttempts: number | null;
       course: { title: string };
       lesson: { title: string; order: number } | null;
       submissions: {
         currentStatus: string;
+        currentAttemptNumber: number;
+        additionalAttemptsGranted: number;
         attempts: { resubmitDueAt: Date | null; reviewNote: string | null }[];
       }[];
     }>,
@@ -811,8 +844,6 @@ export class LearnerDashboardService {
         const submission = row.submissions[0];
         const latestAttempt = submission?.attempts[0];
         if (submission?.currentStatus === 'RETURNED') {
-          const resubmitDue = latestAttempt?.resubmitDueAt ?? row.dueAt;
-          if (resubmitDue && resubmitDue < now) return [];
           return [
             {
               assignmentId: row.id,
@@ -875,6 +906,7 @@ export class LearnerDashboardService {
       chapter: { title: string; order: number } | null;
       assessment: AssessmentSnapshot;
     }>,
+    accessible: Set<string>,
     attempts: Array<{
       assessmentId: string;
       score: number;
@@ -900,8 +932,7 @@ export class LearnerDashboardService {
     const expiredByAssessment = new Map(
       timers.map((timer) => [
         timer.assessmentId,
-        timer.expiredCount +
-          Number(Boolean(timer.expiresAt && timer.expiresAt <= now)),
+        expiredTimedAttempts(timer, now),
       ]),
     );
     const attemptMap = new Map<string, typeof attempts>();
@@ -978,6 +1009,7 @@ export class LearnerDashboardService {
           ancestorIds.includes(id),
         );
       if (!matches) continue;
+      accessible.add(assignment.assessment.id);
       const links = assignment.assessment.courseLinks.filter((link) =>
         courseIds.includes(link.courseId),
       );
@@ -1021,13 +1053,6 @@ export class LearnerDashboardService {
             assessmentAttempts.length +
             (expiredByAssessment.get(assessment.id) ?? 0);
           const additionalAttemptsGranted = grantMap.get(assessment.id) ?? 0;
-          const maxAttempts = assessment.allowRetake
-            ? null
-            : 1 + additionalAttemptsGranted;
-          const remainingAttempts =
-            maxAttempts !== null
-              ? Math.max(0, maxAttempts - usedAttempts)
-              : null;
           const bestScore = assessmentAttempts.length
             ? Math.max(
                 ...assessmentAttempts.map((attempt) =>
@@ -1038,16 +1063,19 @@ export class LearnerDashboardService {
               )
             : null;
           const passed = assessmentAttempts.some((attempt) => attempt.passed);
-          const isScheduled = Boolean(
-            assessment.availableFrom && assessment.availableFrom > now,
+          const {
+            isScheduled,
+            overdue,
+            maxAttempts,
+            remainingAttempts,
+            canTake: eligible,
+          } = assessmentEligibility(
+            assessment,
+            dueAt,
+            usedAttempts,
+            additionalAttemptsGranted,
+            now,
           );
-          const overdue = Boolean(dueAt && dueAt < now && !passed);
-          const canTake =
-            !isScheduled &&
-            !overdue &&
-            (assessment.allowRetake
-              ? assessmentAttempts.length === 0 || !passed
-              : usedAttempts < 1 + additionalAttemptsGranted);
           const status: AssessmentStatus = isScheduled
             ? 'SCHEDULED'
             : passed
@@ -1065,7 +1093,7 @@ export class LearnerDashboardService {
             placement,
             status,
             overdue,
-            canTake,
+            canTake: eligible && accessible.has(assessment.id),
             questionCount: assessment._count.questions,
             totalPoints: assessment.questions.reduce((s, q) => s + q.points, 0),
             timeLimitMinutes: assessment.timeLimitEnabled
@@ -1375,14 +1403,58 @@ export class LearnerDashboardService {
     return { updated: result.count };
   }
 
-  async markAllNotificationsRead(userId: string) {
-    const result = await this.db.notification.updateMany({
+  private async countVisibleUnreadNotifications(userId: string) {
+    const unreadRows = await this.db.notification.findMany({
       where: {
         organizationId: ACADEMIC_ORGANIZATION_ID,
         userId,
         readAt: null,
       },
-      data: { readAt: new Date() },
+      select: { kind: true, dedupeKey: true },
+      orderBy: { createdAt: 'desc' },
+      take: 200,
+    });
+    const announcementIds = Array.from(
+      new Set(
+        unreadRows
+          .filter(
+            (row) =>
+              row.kind === 'announcement' &&
+              row.dedupeKey.startsWith('announcement:'),
+          )
+          .map((row) => row.dedupeKey.split(':')[1])
+          .filter((id): id is string => Boolean(id)),
+      ),
+    );
+    if (!announcementIds.length) return unreadRows.length;
+    const now = new Date();
+    const expired = await this.db.announcement.findMany({
+      where: { id: { in: announcementIds }, expiresAt: { lt: now } },
+      select: { id: true },
+    });
+    const expiredIds = new Set(expired.map((item) => item.id));
+    return unreadRows.filter((row) => {
+      if (
+        row.kind !== 'announcement' ||
+        !row.dedupeKey.startsWith('announcement:')
+      ) {
+        return true;
+      }
+      const annId = row.dedupeKey.split(':')[1];
+      return !annId || !expiredIds.has(annId);
+    }).length;
+  }
+
+  async markAllNotificationsRead(userId: string) {
+    const cutoff = new Date();
+    const result = await this.db.notification.updateMany({
+      where: {
+        organizationId: ACADEMIC_ORGANIZATION_ID,
+        userId,
+        readAt: null,
+        createdAt: { lte: cutoff },
+      },
+      data: { readAt: cutoff },
     });
     return { updated: result.count };
   }
@@ -1397,14 +1469,23 @@ export class LearnerDashboardService {
 
     for (const rawLine of lines) {
       const trimmed = rawLine.trim();
-      if (/^\/(courses|dashboard|admin|organizations)\b/.test(trimmed)) {
+      if (/[\u0000-\u001f\u007f]/.test(trimmed)) {
+        keptLines.push(rawLine);
+        continue;
+      }
+      if (
+        !trimmed.startsWith('//') &&
+        /^\/(courses|dashboard|admin|organizations)(?:\/[^\s<>"]*)?$/.test(
+          trimmed,
+        )
+      ) {
         extractedPath ??= trimmed;
         continue;
       }
       const urlMatch = trimmed.match(
-        /^https?:\/\/[^/\s]+(\/(courses|dashboard|admin|organizations)[^\s]*)$/,
+        /^https?:\/\/[^/\s]+(\/(courses|dashboard|admin|organizations)(?:\/[^\s<>"]*)?)$/,
       );
-      if (urlMatch) {
+      if (urlMatch && !urlMatch[1].startsWith('//')) {
         extractedPath ??= urlMatch[1];
         continue;
       }

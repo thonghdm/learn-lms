@@ -48,7 +48,6 @@ export async function managedOrgUnitIds(
         FROM "OrgUnit" o
         INNER JOIN tree ON o."parentId" = tree.id
         WHERE o."active" = TRUE
-          AND tree.depth < 20
           AND NOT (o.id = ANY(tree.path))
       )
       SELECT DISTINCT id FROM tree
@@ -97,12 +96,18 @@ export class TeamScopeService {
         }),
         this.db.user.findUnique({
           where: { id: userId },
-          select: { canAccessConsole: true, role: true },
+          select: {
+            canAccessConsole: true,
+            userRoles: {
+              select: { role: { select: { isSystemAdmin: true } } },
+            },
+          },
         }),
       ]);
     const capabilities = {
       canAccessConsole: Boolean(
-        actor?.canAccessConsole || actor?.role === 'admin',
+        actor?.canAccessConsole ||
+        actor?.userRoles.some((link) => link.role.isSystemAdmin),
       ),
       hasAccess: managedUnitIds.length > 0 || proctoredSessionCount > 0,
       hasDashboardAccess: managedUnitIds.length > 0,

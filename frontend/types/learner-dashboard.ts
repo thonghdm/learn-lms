@@ -179,6 +179,7 @@ export interface LearnerCertificatesResponse {
     external: number;
     pending: number;
   };
+  certificationsEnabled?: boolean;
 }
 
 export interface LearnerAssessmentRow {
@@ -195,6 +196,9 @@ export interface LearnerAssessmentRow {
   canTake: boolean;
   allowRetake: boolean;
   attemptCount: number;
+  remainingAttempts: number | null;
+  maxAttempts: number | null;
+  additionalAttemptsGranted: number;
   questionCount: number;
   totalPoints?: number;
   timeLimitMinutes: number | null;

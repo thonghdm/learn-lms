@@ -5,8 +5,10 @@ import {
   getBackendInternalUrl,
   getInternalApiKey,
   INTERNAL_API_KEY_HEADER,
+  isRedirectStatus,
   isSameOriginMutation,
   validateBffPath,
+  validateBffRedirectLocation,
 } from "@/lib/bff";
 
 export const dynamic = "force-dynamic";
@@ -26,12 +28,14 @@ const FORWARDED_RESPONSE_HEADERS = [
   "content-type",
   "content-disposition",
   "cache-control",
+  "x-content-type-options",
   "retry-after",
   "etag",
   "last-modified",
   "content-length",
   "accept-ranges",
   "content-range",
+  "x-accel-buffering",
 ];
 
 function resolveClientIpHeader(request: NextRequest): string | null {
@@ -76,7 +80,8 @@ async function proxyToBackend(
     return Response.json({ message: "Not found" }, { status: 404 });
   }
 
-  if (!isSameOriginMutation(request, resolveExpectedOrigin(request))) {
+  const expectedOrigin = resolveExpectedOrigin(request);
+  if (!isSameOriginMutation(request, expectedOrigin)) {
     return Response.json({ message: "Forbidden" }, { status: 403 });
   }
 
@@ -99,10 +104,7 @@ async function proxyToBackend(
 
   if (
     !headers.has("authorization") &&
-    !(
-      path[0] === "auth" &&
-      (path[1] === "login" || path[1] === "register")
-    )
+    !(path[0] === "auth" && (path[1] === "login" || path[1] === "register"))
   ) {
     const token = await getToken({
       req: request,
@@ -122,6 +124,7 @@ async function proxyToBackend(
       headers,
       cache: "no-store",
       redirect: "manual",
+      signal: request.signal,
     };
     if (hasBody && request.body) {
       init.body = request.body;
@@ -137,9 +140,39 @@ async function proxyToBackend(
       }
     }
     responseHeaders.set("vary", "Cookie, Authorization");
-    if (!responseHeaders.has("cache-control")) {
+    if (isRedirectStatus(upstream.status)) {
+      const validLocation = validateBffRedirectLocation(
+        upstream.headers.get("location"),
+        validatedPath,
+        expectedOrigin,
+      );
+      if (!validLocation) {
+        return Response.json(
+          { message: "Invalid upstream redirect" },
+          {
+            status: 502,
+            headers: {
+              "cache-control": "private, no-store",
+              vary: "Cookie, Authorization",
+            },
+          },
+        );
+      }
+      responseHeaders.set("location", validLocation);
       responseHeaders.set("cache-control", "private, no-store");
       responseHeaders.delete("etag");
+    } else {
+      const isSse = responseHeaders
+        .get("content-type")
+        ?.includes("text/event-stream");
+      if (isSse) {
+        responseHeaders.set("cache-control", "private, no-cache, no-transform");
+        responseHeaders.set("x-accel-buffering", "no");
+        responseHeaders.delete("etag");
+      } else if (!responseHeaders.has("cache-control")) {
+        responseHeaders.set("cache-control", "private, no-store");
+        responseHeaders.delete("etag");
+      }
     }
 
     return new Response(upstream.body, {
@@ -148,6 +181,9 @@ async function proxyToBackend(
       headers: responseHeaders,
     });
   } catch {
+    if (request.signal.aborted) {
+      return new Response(null, { status: 499 });
+    }
     return Response.json(
       { message: "Upstream authentication or API service unavailable" },
       { status: 502 },

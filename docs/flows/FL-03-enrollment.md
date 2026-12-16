@@ -92,3 +92,7 @@ Từ chi tiết khóa khi đã đăng nhập, trạng thái đăng ký phải t�
 ## Giao gói và hiển thị trong [FL-04](FL-04-program.md)
 
 Phân công AUTO_ENROLL có quyền được ghi danh trước cho khóa DRAFT. Học viên chỉ thấy và học khóa khi PUBLISHED và đủ quyền. Kiểm tra gói có ba khóa đã xuất bản và một bản nháp. Bốn hàng được giữ, chi tiết lộ trình chỉ trả ba khóa, GET khóa nháp trả 404. Chờ duyệt hoặc có quy tắc SELF_ENROLL chưa cấp quyền học.
+
+## Hồi quy liên quan [FL-06](FL-06-lesson.md)
+
+Gửi hủy cùng lúc với hoàn thành bài cuối từng có nguy cơ đọc trạng thái cũ. Hai thao tác dùng chung khóa hàng Enrollment. Kiểm tra hủy trước thì ghi thất bại, hoàn thành trước thì hủy trả 409 và lịch sử còn nguyên.

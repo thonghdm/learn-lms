@@ -1,5 +1,5 @@
 "use client";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
@@ -8,7 +8,11 @@ import { AdminPageHeader } from "@/components/admin/admin-ui";
 import { ConfirmActionDialog } from "@/components/admin/shared/ConfirmActionDialog";
 import { useSafeMutation } from "@/hooks/useAsyncLifecycle";
 import { LoadingOverlay, ProgressLoading } from "@/components/ui/loading";
-import { getLocalizedApiError } from "@/lib/api-error";
+import {
+  classifyApiError,
+  getLocalizedApiError,
+  isCanceledError,
+} from "@/lib/api-error";
 import { useAdminResource } from "@/hooks/useAdminResource";
 import { useDirtyForm } from "@/hooks/useCourseBuilder";
 import { generateCourseCode } from "@/lib/admin-course-builder";
@@ -90,6 +94,7 @@ export function AiCourseWizard() {
     imageUrl: "",
     code: "",
     status: "DRAFT",
+    isPublic: false,
     enrollmentMode: "PUBLIC",
     tagIds: [],
   });
@@ -143,6 +148,16 @@ export function AiCourseWizard() {
     setTotalPoints((prev) => prev + (usage.points || 0));
   };
 
+  const [finalizeUncertain, setFinalizeUncertain] = useState(false);
+  const stableAutoCodeRef = useRef<string | null>(null);
+  const generateAbortRef = useRef<AbortController | null>(null);
+
+  useEffect(() => {
+    return () => {
+      generateAbortRef.current?.abort();
+    };
+  }, []);
+
   const handleGenerateOutline = async () => {
     const effectiveTopic = source.topic.trim() || title.trim();
     if (!effectiveTopic) {
@@ -152,6 +167,8 @@ export function AiCourseWizard() {
     if (generatingLock.current || finalizing) return;
     generatingLock.current = true;
     setGenerating(true);
+    const controller = new AbortController();
+    generateAbortRef.current = controller;
     try {
       const payload: AiWizardOutlineRequest = {
         topic: effectiveTopic,
@@ -169,6 +186,7 @@ export function AiCourseWizard() {
       const { data } = await api.post<AiWizardOutlineResponse>(
         "/admin/courses/ai-wizard/outline",
         payload,
+        { signal: controller.signal },
       );
       const nextOutline: DraftOutlineChapter[] = data.outline.chapters.map(
         (chapter) => ({
@@ -187,8 +205,12 @@ export function AiCourseWizard() {
       setStep(2);
       setMaxReachedStep((prev) => Math.max(prev, 2));
     } catch (error) {
-      toast.error(wizardError(error, t));
+      if (!isCanceledError(error)) {
+        toast.error(wizardError(error, t));
+      }
     } finally {
+      if (generateAbortRef.current === controller)
+        generateAbortRef.current = null;
       generatingLock.current = false;
       setGenerating(false);
     }
@@ -401,46 +423,52 @@ export function AiCourseWizard() {
     setMaxReachedStep((prev) => Math.max(prev, 5));
   };
 
-  const { pending: finalizing, run: finalizeCourse } = useSafeMutation(async () => {
-    const payload: AiWizardFinalizeRequest = {
-      title: title.trim(),
-      code: finalize.code.trim() || generateCourseCode(),
-      description: description.trim(),
-      imageUrl: finalize.imageUrl.trim() || undefined,
-      primaryLanguage: source.primaryLanguage,
-      enrollmentMode: finalize.enrollmentMode,
-      status: finalize.status,
-      tagIds: finalize.tagIds.length ? finalize.tagIds : undefined,
-      chapters: chapters.map((chapter) => ({
-        title: chapter.title.trim(),
-        description: chapter.description.trim() || undefined,
-        content: chapter.content.trim(),
-        minReadMinutes: chapter.minReadMinutes,
-        glossaryJson: chapter.glossaryJson
-          .filter((entry) => entry.term.trim().length > 0)
-          .map((entry) => ({
-            term: entry.term.trim(),
-            definition: entry.definition.trim(),
-          })),
-      })),
-      quizQuestions: quizQuestions.length
-        ? quizQuestions.map((item) => ({
-            question: item.question.trim(),
-            options: item.options.map((opt) => opt.trim()),
-            correctIndex: item.correctIndex,
-            explanation: item.explanation.trim() || undefined,
-          }))
-        : undefined,
-      usageLogIds: usageLogIds.length ? usageLogIds : undefined,
-    };
-    const res = await api.post<AiWizardFinalizeResponse>(
-      "/admin/courses/ai-wizard/finalize",
-      payload,
-    );
-    setCompleted(true);
-    toast.success(w.toasts.created(res.data.title));
-    router.replace(`/admin/courses/${res.data.id}`);
-  }, { keepPendingOnSuccess: true });
+  const { pending: finalizing, run: finalizeCourse } = useSafeMutation(
+    async () => {
+      const payload: AiWizardFinalizeRequest = {
+        title: title.trim(),
+        code:
+          finalize.code.trim() ||
+          (stableAutoCodeRef.current ??= generateCourseCode()),
+        description: description.trim(),
+        imageUrl: finalize.imageUrl.trim() || undefined,
+        primaryLanguage: source.primaryLanguage,
+        enrollmentMode: finalize.enrollmentMode,
+        status: finalize.status,
+        isPublic: finalize.status === "PUBLISHED" ? finalize.isPublic : false,
+        tagIds: finalize.tagIds.length ? finalize.tagIds : undefined,
+        chapters: chapters.map((chapter) => ({
+          title: chapter.title.trim(),
+          description: chapter.description.trim() || undefined,
+          content: chapter.content.trim(),
+          minReadMinutes: chapter.minReadMinutes,
+          glossaryJson: chapter.glossaryJson
+            .filter((entry) => entry.term.trim().length > 0)
+            .map((entry) => ({
+              term: entry.term.trim(),
+              definition: entry.definition.trim(),
+            })),
+        })),
+        quizQuestions: quizQuestions.length
+          ? quizQuestions.map((item) => ({
+              question: item.question.trim(),
+              options: item.options.map((opt) => opt.trim()),
+              correctIndex: item.correctIndex,
+              explanation: item.explanation.trim() || undefined,
+            }))
+          : undefined,
+        usageLogIds: usageLogIds.length ? usageLogIds : undefined,
+      };
+      const res = await api.post<AiWizardFinalizeResponse>(
+        "/admin/courses/ai-wizard/finalize",
+        payload,
+      );
+      setCompleted(true);
+      toast.success(w.toasts.created(res.data.title));
+      router.replace(`/admin/courses/${res.data.id}`);
+    },
+    { keepPendingOnSuccess: true },
+  );
   const busy = generating || finalizing;
 
   const handleFinalize = async () => {
@@ -477,16 +505,40 @@ export function AiCourseWizard() {
     }
 
     try {
+      setFinalizeUncertain(false);
       await finalizeCourse();
     } catch (error) {
-      toast.error(getLocalizedApiError(error, t, { isCriticalNonIdempotent: true }));
+      toast.error(
+        getLocalizedApiError(error, t, { isCriticalNonIdempotent: true }),
+      );
+      if (classifyApiError(error).isUncertainOutcome) {
+        setFinalizeUncertain(true);
+      }
     }
   };
 
   return (
     <div className="space-y-5">
-      <LoadingOverlay open={finalizing} scope="fullscreen" blocking label={t.common.loading.saving} />
+      <LoadingOverlay
+        open={finalizing}
+        scope="fullscreen"
+        blocking
+        label={t.common.loading.saving}
+      />
       {generating && <ProgressLoading indeterminate />}
+      {finalizeUncertain ? (
+        <div
+          role="alert"
+          className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-destructive/40 bg-destructive/10 px-4 py-3 text-sm text-destructive"
+        >
+          <span>{t.courseBuilder.wizardFinalizeUncertain}</span>
+          <Button asChild size="sm" variant="outline">
+            <Link href="/admin/courses">
+              {t.courseBuilder.wizardCheckCourses}
+            </Link>
+          </Button>
+        </div>
+      ) : null}
       <Button asChild variant="ghost">
         <Link
           href="/admin/courses"
@@ -507,10 +559,7 @@ export function AiCourseWizard() {
         </Link>
       </Button>
 
-      <AdminPageHeader
-        title={w.page.title}
-        description={w.page.description}
-      />
+      <AdminPageHeader title={w.page.title} description={w.page.description} />
 
       <WizardBanners
         status={statusResource.data}

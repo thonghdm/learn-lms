@@ -1,12 +1,19 @@
 import {
   BadRequestException,
+  ForbiddenException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service';
-import { Db, RbacService } from '../../rbac/rbac.service';
+import { Db, isAdmin, RbacService } from '../../rbac/rbac.service';
 import { serializeAsset } from '../media/media.service';
 import { courseDisplayOrder } from '../../courses/course-display-order';
+import {
+  assertCourseStructureEditable,
+  deleteAcademicLessonSafe,
+  lockAcademicCourse,
+  requireAcademicCourseActor,
+} from '../../courses/academic-course-lifecycle';
 import {
   academic,
   academicCourse,
@@ -37,7 +44,12 @@ export class CourseBuilderService {
         ? this.db.offlineSession.findMany({
             where: { courseId: id },
             select: { id: true, title: true, status: true },
-            orderBy: [{ displayOrder: 'asc' }, { startsAt: 'asc' }, { createdAt: 'asc' }, { id: 'asc' }],
+            orderBy: [
+              { displayOrder: 'asc' },
+              { startsAt: 'asc' },
+              { createdAt: 'asc' },
+              { id: 'asc' },
+            ],
           })
         : [],
     ]);
@@ -70,9 +82,22 @@ export class CourseBuilderService {
       ).length,
     };
   }
-  learnerOrder(ids: string[]) {
+  learnerOrder(actorId: string, ids: string[]) {
     if (!ids.length) return { orderedIds: ids };
     return this.rbac.mutate(async (db) => {
+      const actor = await this.rbac.user(actorId, db);
+      const member = await db.membership.findUnique({
+        where: {
+          organizationId_userId: {
+            organizationId: academic,
+            userId: actorId,
+          },
+        },
+        select: { active: true },
+      });
+      if (!actor.active || !member?.active || !isAdmin(actor)) {
+        throw new ForbiddenException('System Admin required');
+      }
       const courses = await db.course.findMany({
         where: { organizationId: academic },
         orderBy: courseDisplayOrder,
@@ -98,47 +123,45 @@ export class CourseBuilderService {
       return { orderedIds };
     });
   }
-  private async media(db: Db, dto: UpdateChapterDto) {
+  private async media(db: Db, courseId: string, dto: UpdateChapterDto) {
+    const urlIds: string[] = [];
+    const regex =
+      /\/media\/assets\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})/gi;
+    for (const text of [dto.videoUrl, dto.content]) {
+      if (!text) continue;
+      for (const match of text.matchAll(regex)) {
+        urlIds.push(match[1]);
+      }
+    }
     const ids = [
       ...new Set(
-        [dto.primaryMediaId, ...(dto.attachmentMediaIds ?? [])].filter(
+        [dto.primaryMediaId, ...(dto.attachmentMediaIds ?? []), ...urlIds].filter(
           (id): id is string => typeof id === 'string',
         ),
       ),
     ];
+    if (!ids.length) return [];
     const assets = await db.mediaAsset.findMany({
-      where: { id: { in: ids } },
+      where: {
+        id: { in: ids },
+        category: 'MEDIA',
+        OR: [{ ownerCourseId: null }, { ownerCourseId: courseId }],
+      },
       select: {
         id: true,
         ownerCourseId: true,
       },
     });
     if (assets.length !== ids.length)
-      throw new BadRequestException('Invalid media IDs');
-    const foreignCourseIds = [
-      ...new Set(
-        assets
-          .map((a) => a.ownerCourseId)
-          .filter((cid): cid is string => Boolean(cid)),
-      ),
-    ];
-    if (foreignCourseIds.length) {
-      const allowedCount = await db.course.count({
-        where: {
-          id: { in: foreignCourseIds },
-          organizationId: 'default-academic',
-        },
-      });
-      if (allowedCount !== foreignCourseIds.length) {
-        throw new BadRequestException('Media belongs to another workspace');
-      }
-    }
+      throw new BadRequestException('Invalid or unauthorized media IDs');
     return assets;
   }
-  create(id: string, dto: CreateChapterDto) {
+  create(actorId: string, id: string, dto: CreateChapterDto) {
     return this.rbac.mutate(async (db) => {
-      await academicCourse(db, id);
-      await this.media(db, dto);
+      await requireAcademicCourseActor(db, actorId, 'course', 'update');
+      const course = await lockAcademicCourse(db, id);
+      await assertCourseStructureEditable(db, course);
+      await this.media(db, id, dto);
       const last = await db.lesson.aggregate({
         where: { courseId: id },
         _max: { order: true },
@@ -158,21 +181,51 @@ export class CourseBuilderService {
       });
     });
   }
-  update(id: string, chapterId: string, dto: UpdateChapterDto) {
+  update(
+    actorId: string,
+    id: string,
+    chapterId: string,
+    dto: UpdateChapterDto,
+  ) {
     return this.rbac.mutate(async (db) => {
-      await academicCourse(db, id);
+      await requireAcademicCourseActor(db, actorId, 'course', 'update');
+      const course = await lockAcademicCourse(db, id);
       const chapter = await db.lesson.findFirst({
         where: { id: chapterId, courseId: id },
       });
       if (!chapter) throw new NotFoundException('Chapter not found');
-      await this.media(db, dto);
+      const normalizedVideoUrl =
+        dto.videoUrl !== undefined ? dto.videoUrl?.trim() || null : undefined;
+      const substantiveChanged =
+        (dto.content !== undefined && dto.content !== chapter.content) ||
+        (normalizedVideoUrl !== undefined &&
+          normalizedVideoUrl !== chapter.videoUrl) ||
+        (dto.primaryMediaId !== undefined &&
+          dto.primaryMediaId !== chapter.primaryMediaId) ||
+        (dto.attachmentMediaIds !== undefined &&
+          JSON.stringify(dto.attachmentMediaIds) !==
+            JSON.stringify(chapter.attachmentMediaIds)) ||
+        (dto.minReadMinutes !== undefined &&
+          dto.minReadMinutes !== chapter.minReadMinutes) ||
+        (dto.videoCompletionPercent !== undefined &&
+          dto.videoCompletionPercent !== chapter.videoCompletionPercent) ||
+        (dto.videoDurationSeconds !== undefined &&
+          dto.videoDurationSeconds !== chapter.videoDurationSeconds) ||
+        (dto.order !== undefined && dto.order !== chapter.order) ||
+        (dto.glossaryJson !== undefined &&
+          JSON.stringify(dto.glossaryJson) !==
+            JSON.stringify(chapter.glossaryJson));
+      if (substantiveChanged) {
+        await assertCourseStructureEditable(db, course);
+      }
+      await this.media(db, id, dto);
       const hash = contentSnapshot({ ...chapter, ...dto }).hash;
       return db.lesson.update({
         where: { id: chapterId },
         data: {
           ...dto,
           ...(dto.videoUrl !== undefined
-            ? { videoUrl: dto.videoUrl?.trim() || null }
+            ? { videoUrl: normalizedVideoUrl }
             : {}),
           glossaryJson:
             dto.glossaryJson === undefined ? undefined : json(dto.glossaryJson),
@@ -182,29 +235,31 @@ export class CourseBuilderService {
       });
     });
   }
-  remove(id: string, chapterId: string) {
+  remove(actorId: string, id: string, chapterId: string) {
     return this.rbac.mutate(async (db) => {
-      await academicCourse(db, id);
-      if (
-        !(await db.lesson.findFirst({ where: { id: chapterId, courseId: id } }))
-      )
-        throw new NotFoundException('Chapter not found');
-      await db.lesson.delete({ where: { id: chapterId } });
+      await requireAcademicCourseActor(db, actorId, 'course', 'update');
+      await deleteAcademicLessonSafe(db, id, chapterId);
       return { deleted: true };
     });
   }
-  reorder(id: string, ids: string[]) {
+  reorder(actorId: string, id: string, ids: string[]) {
     return this.rbac.mutate(async (db) => {
-      await academicCourse(db, id);
+      await requireAcademicCourseActor(db, actorId, 'course', 'update');
+      const course = await lockAcademicCourse(db, id);
       const chapters = await db.lesson.findMany({
         where: { courseId: id },
+        orderBy: [{ order: 'asc' }, { id: 'asc' }],
         select: { id: true },
       });
       if (
+        new Set(ids).size !== ids.length ||
         chapters.length !== ids.length ||
         chapters.some((c) => !ids.includes(c.id))
       )
         throw new BadRequestException('Supply every chapter exactly once');
+      if (chapters.some((c, index) => c.id !== ids[index])) {
+        await assertCourseStructureEditable(db, course);
+      }
       for (const [order, chapterId] of ids.entries())
         await db.lesson.update({ where: { id: chapterId }, data: { order } });
       return { orderedIds: ids };
@@ -242,7 +297,11 @@ export class CourseBuilderService {
             points,
           },
         });
-      return { analyzedCount, estimatedTokens: totalTokens, estimatedPoints: points };
+      return {
+        analyzedCount,
+        estimatedTokens: totalTokens,
+        estimatedPoints: points,
+      };
     });
   }
   async usage(id: string) {
@@ -339,15 +398,22 @@ export class CourseBuilderService {
     };
   }
 
-  reorderAssessmentLinks(id: string, dto: AssessmentLinksReorderDto) {
+  reorderAssessmentLinks(
+    actorId: string,
+    id: string,
+    dto: AssessmentLinksReorderDto,
+  ) {
     return this.rbac.mutate(async (db) => {
-      await academicCourse(db, id);
+      await requireAcademicCourseActor(db, actorId, 'quiz', 'update');
+      const course = await lockAcademicCourse(db, id);
       const chapterId =
         dto.placement === 'CHAPTER' ? (dto.chapterId ?? null) : null;
       const sessionId =
         dto.placement === 'SESSION' ? (dto.sessionId ?? null) : null;
       if (dto.placement === 'SESSION' && !sessionId)
-        throw new BadRequestException('sessionId is required for session placement');
+        throw new BadRequestException(
+          'sessionId is required for session placement',
+        );
       if (sessionId) await requireCourseSession(db, id, sessionId);
       if (dto.placement === 'CHAPTER' && !chapterId)
         throw new BadRequestException(
@@ -362,6 +428,7 @@ export class CourseBuilderService {
       }
       const current = await db.courseAssessmentLink.findMany({
         where: { courseId: id, placement: dto.placement, chapterId, sessionId },
+        orderBy: [{ order: 'asc' }, { id: 'asc' }],
         select: { id: true },
       });
       const expected = new Set(current.map((link) => link.id));
@@ -372,6 +439,9 @@ export class CourseBuilderService {
         throw new BadRequestException(
           'Supply every assessment link exactly once',
         );
+      if (current.some((link, index) => link.id !== dto.orderedLinkIds[index])) {
+        await assertCourseStructureEditable(db, course);
+      }
       for (const [order, linkId] of dto.orderedLinkIds.entries())
         await db.courseAssessmentLink.update({
           where: { id: linkId },
@@ -382,17 +452,22 @@ export class CourseBuilderService {
   }
 
   updateAssessmentLink(
+    actorId: string,
     id: string,
     linkId: string,
     dto: UpdateAssessmentLinkDto,
   ) {
     return this.rbac.mutate(async (db) => {
-      await academicCourse(db, id);
+      await requireAcademicCourseActor(db, actorId, 'quiz', 'update');
+      const course = await lockAcademicCourse(db, id);
       const existing = await db.courseAssessmentLink.findFirst({
         where: { id: linkId, courseId: id },
-        select: { id: true },
+        select: { id: true, requiredForCompletion: true },
       });
       if (!existing) throw new NotFoundException('Assessment link not found');
+      if (dto.requiredForCompletion !== existing.requiredForCompletion) {
+        await assertCourseStructureEditable(db, course);
+      }
       return db.courseAssessmentLink.update({
         where: { id: linkId },
         data: { requiredForCompletion: dto.requiredForCompletion },

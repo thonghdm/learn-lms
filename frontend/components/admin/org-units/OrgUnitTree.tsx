@@ -33,6 +33,7 @@ export function OrgUnitTree({
   onDelete,
   onReorder,
   onTransfer,
+  onRefresh,
 }: {
   tree: OrgUnit[];
   busy: boolean;
@@ -43,6 +44,7 @@ export function OrgUnitTree({
   onDelete: (unit: OrgUnit) => void;
   onReorder: (unit: OrgUnit, delta: number) => void;
   onTransfer: (member: OrgUnitMember, unit: OrgUnit) => void;
+  onRefresh?: () => void;
 }) {
   const { locale, t } = useLocale();
   const d = t.orgUnits,
@@ -121,7 +123,8 @@ export function OrgUnitTree({
                 unit.type === "BRANCH"
                   ? {
                       label: d.branch,
-                      className: "border-warning/30 bg-warning-soft text-warning",
+                      className:
+                        "border-warning/30 bg-warning-soft text-warning",
                     }
                   : depth === 0
                     ? {
@@ -275,19 +278,18 @@ export function OrgUnitTree({
                     </TableCell>
                   </TableRow>
                   {visited.has(unit.id) ? (
-                    <TableRow
-                      hidden={!expanded}
-                      className="bg-muted/20"
-                    >
+                    <TableRow hidden={!expanded} className="bg-muted/20">
                       <TableCell
                         colSpan={5}
                         id={`members-${unit.id}`}
                         className="px-4 py-3 sm:px-6"
                       >
                         <OrgUnitMembers
+                          key={unit.id}
                           unit={unit}
                           revision={membersRevision}
                           onTransfer={onTransfer}
+                          onRefresh={onRefresh}
                         />
                       </TableCell>
                     </TableRow>

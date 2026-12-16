@@ -120,3 +120,7 @@ Chọn lưới lộ trình trong /dashboard/courses và kiểm tra liên kết x
 - [x] Chuyển từ A sang B trong cùng trang khi truy vấn tìm kiếm của A chưa trả về. Playwright xác nhận liên kết A biến mất trước khi B tải xong, yêu cầu A bị hủy và phản hồi muộn không thay thế B.
 
 Yêu cầu cấp khóa chỉ lưu đích khóa. Nếu đăng ký lộ trình mở chỉ sinh yêu cầu cấp khóa, không có phân công hay yêu cầu cấp lộ trình, hệ thống không xác định được lộ trình nguồn. Học viên vẫn xem được trạng thái khóa trên trang chi tiết. Không tạo bản ghi suy đoán hay migration.
+
+## Đối chiếu FL-06 ngày 15/12/2026
+
+Với một khóa bắt buộc không bài có tiến độ cũ 100%, kiểm tra số khóa hoàn thành và tiến độ lộ trình đều bằng 0. Xem [QA bài học](FL-06-lesson.md).

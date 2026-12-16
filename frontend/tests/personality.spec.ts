@@ -1,8 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 
 const origin = process.env.PERSONALITY_TEST_WEB_URL ?? "http://127.0.0.1:55470";
-const apiOrigin =
-  process.env.PERSONALITY_TEST_API_URL ?? "http://127.0.0.1:55471";
+const apiOrigin = origin + "/api/bff";
 const text = (value: string) => ({ en: value, vi: value, "zh-TW": value });
 const answers = () =>
   new Map<string, { itemId: string; score: number; revision: number }>();
@@ -15,6 +14,7 @@ async function setup(
   let failSave = false;
   let attempt = false;
   let decisions: string[] = [];
+  let shown = 0;
   const items = Array.from({ length: 28 }, (_, index) => ({
     id: "item-" + index,
     prompt: text("Statement " + (index + 1)),
@@ -44,7 +44,11 @@ async function setup(
       await route.fulfill({ status: 204, headers });
       return;
     }
-    const path = url.pathname;
+    const path = url.pathname.slice("/api/bff".length);
+    if (path === "/learner/notifications") {
+      await route.fulfill({ json: { items: [], counts: { totalUnread: 0 } } });
+      return;
+    }
     if (path === "/personality/admin-access") {
       await route.fulfill({ headers, json: { reports: true } });
       return;
@@ -75,6 +79,11 @@ async function setup(
     }
     if (path === "/personality/invitation") {
       decisions = [...decisions, req.postDataJSON().decision];
+      await route.fulfill({ status: 204, headers });
+      return;
+    }
+    if (path === "/personality/invitation/shown") {
+      shown += 1;
       await route.fulfill({ status: 204, headers });
       return;
     }
@@ -133,6 +142,7 @@ async function setup(
       failSave = value;
     },
     decisions: () => decisions,
+    shown: () => shown,
   };
 }
 
@@ -144,7 +154,7 @@ test("suppressed reports render a notice without revealing metrics", async ({ pa
   await expect(page.getByText("NT", { exact: true })).toHaveCount(0);
 });
 
-for (const width of [360, 768, 1024, 1440]) {
+for (const width of [320, 360, 767, 768, 1024, 1280, 1440]) {
   test("seven accessible options fit at " + width + "px", async ({ page }) => {
     await page.setViewportSize({ width, height: 850 });
     await setup(page);
@@ -215,6 +225,15 @@ test("learners can decline an invitation and stay in the LMS", async ({
   await expect(page.getByRole("dialog")).toHaveCount(0);
   expect(fixture.decisions()).toEqual(["DECLINED"]);
   await expect(page).toHaveURL(origin + "/");
+});
+
+test("records an invitation as shown after the dialog is rendered", async ({
+  page,
+}) => {
+  const fixture = await setup(page, { invite: true });
+  await page.goto(origin);
+  await expect(page.getByRole("dialog")).toBeVisible();
+  expect(fixture.shown()).toBe(1);
 });
 
 test("an unavailable invitation API leaves LMS navigation usable", async ({ page }) => {

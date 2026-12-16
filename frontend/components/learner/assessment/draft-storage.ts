@@ -2,8 +2,9 @@ import type { ExamDraft, ExamPageSize } from "./types";
 
 const DRAFT_PREFIX = "lms_exam_draft";
 
-export function draftKey(userId: string, assessmentId: string): string {
-  return `${DRAFT_PREFIX}:${userId}:${assessmentId}`;
+export function draftKey(userId: string, assessmentId: string, contextId?: string): string {
+  const key = `${DRAFT_PREFIX}:${userId}:${assessmentId}`;
+  return contextId ? `${key}:${contextId}` : key;
 }
 
 function isValidPageSize(value: unknown): value is ExamPageSize {
@@ -14,10 +15,12 @@ export function loadExamDraft(
   userId: string,
   assessmentId: string,
   validQuestionIds: Set<string>,
+  contextId?: string,
 ): ExamDraft | null {
   if (typeof window === "undefined") return null;
   try {
-    const raw = window.localStorage.getItem(draftKey(userId, assessmentId));
+    const raw = window.localStorage.getItem(draftKey(userId, assessmentId, contextId)) ??
+      window.localStorage.getItem(draftKey(userId, assessmentId));
     if (!raw) return null;
     const parsed = JSON.parse(raw) as Partial<ExamDraft> | null;
     if (
@@ -64,6 +67,7 @@ export function loadExamDraft(
       assessmentId,
       startedAt: parsed.startedAt,
       sessionId: typeof parsed.sessionId === "string" ? parsed.sessionId : undefined,
+      previousAttemptId: typeof parsed.previousAttemptId === "string" ? parsed.previousAttemptId : undefined,
       answers: sanitizedAnswers,
       flaggedIds: sanitizedFlags,
       pageSize: isValidPageSize(parsed.pageSize) ? parsed.pageSize : 5,
@@ -87,7 +91,7 @@ export function saveExamDraft(
   if (typeof window === "undefined") return;
   try {
     window.localStorage.setItem(
-      draftKey(userId, assessmentId),
+      draftKey(userId, assessmentId, draft.sessionId ?? draft.previousAttemptId),
       JSON.stringify(draft),
     );
   } catch {
@@ -95,10 +99,15 @@ export function saveExamDraft(
   }
 }
 
-export function clearExamDraft(userId: string, assessmentId: string): void {
+export function clearExamDraft(userId: string, assessmentId: string, contextId?: string): void {
   if (typeof window === "undefined") return;
   try {
-    window.localStorage.removeItem(draftKey(userId, assessmentId));
+    window.localStorage.removeItem(draftKey(userId, assessmentId, contextId));
+    if (contextId) {
+      const key = draftKey(userId, assessmentId);
+      const legacy = JSON.parse(window.localStorage.getItem(key) ?? "null");
+      if (legacy?.sessionId === contextId) window.localStorage.removeItem(key);
+    }
   } catch {
     // Ignore storage errors
   }
@@ -110,18 +119,12 @@ export interface DeadlineInfo {
 }
 
 export function computeEffectiveDeadlineMs(
-  startedAt: number,
-  timeLimitMinutes: number | null,
+  expiresAt: string | undefined,
   dueAt: string | null,
-  alreadyPassed: boolean,
 ): DeadlineInfo {
-  const limitMs =
-    timeLimitMinutes && timeLimitMinutes > 0
-      ? startedAt + timeLimitMinutes * 60_000
-      : null;
-
+  const limitMs = expiresAt ? Date.parse(expiresAt) : null;
   const dueMs =
-    !alreadyPassed && dueAt ? new Date(dueAt).getTime() : Number.NaN;
+    dueAt ? new Date(dueAt).getTime() : Number.NaN;
   const hasDueMs = Number.isFinite(dueMs);
 
   if (limitMs !== null && hasDueMs) {

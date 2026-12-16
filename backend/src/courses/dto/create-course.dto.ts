@@ -118,4 +118,11 @@ export class CreateCourseDto {
   @ValidateIf((_object, value) => value !== undefined)
   @IsEnum(CourseStatus)
   status?: CourseStatus;
+
+  @ApiPropertyOptional({
+    description: 'Catalog visibility for published courses',
+  })
+  @ValidateIf((_object, value) => value !== undefined)
+  @IsBoolean()
+  isPublic?: boolean;
 }

@@ -15,7 +15,7 @@ import { cn } from "@/lib/utils";
 
 interface StatusFilterProps<T extends string> {
   title: string;
-  options: { value: T; label: string; count: number }[];
+  options: { value: T; label: string; count?: number }[];
   value: T;
   onChange: (value: T) => void;
 }
@@ -57,7 +57,8 @@ export function StatusFilter<T extends string>({
           >
             <SlidersHorizontal aria-hidden />
             <span className="sr-only">{c.filtersButton}</span>
-            {selected?.label} · {selected?.count}
+            {selected?.label}
+            {selected?.count !== undefined ? ` · ${selected.count}` : ""}
           </Button>
         </SheetTrigger>
         <SheetContent
@@ -82,7 +83,8 @@ export function StatusFilter<T extends string>({
                 )}
                 onClick={() => setDraft(option.value)}
               >
-                {option.label} · {option.count}
+                {option.label}
+                {option.count !== undefined ? ` · ${option.count}` : ""}
                 {draft === option.value && (
                   <Check aria-hidden className="size-4" />
                 )}

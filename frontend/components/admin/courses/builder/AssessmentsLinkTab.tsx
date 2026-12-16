@@ -57,6 +57,7 @@ function AssessmentLinkCard({
   intlTag,
   now,
   toggling,
+  structureProtected,
   onToggleRequired,
   onMove,
   reorderingDisabled,
@@ -69,6 +70,7 @@ function AssessmentLinkCard({
   intlTag: string;
   now: number;
   toggling: boolean;
+  structureProtected?: boolean;
   onToggleRequired: (next: boolean) => void;
   reorderingDisabled: boolean;
   onMove: (delta: -1 | 1) => void;
@@ -157,7 +159,7 @@ function AssessmentLinkCard({
         <label className="inline-flex cursor-pointer items-center gap-2 pt-0.5 text-xs font-medium text-foreground">
           <Switch
             checked={Boolean(link.requiredForCompletion)}
-            disabled={toggling}
+            disabled={toggling || structureProtected}
             onCheckedChange={(checked) => onToggleRequired(Boolean(checked))}
             aria-label={m.status.requiredToggle}
           />
@@ -207,6 +209,7 @@ function AssessmentLinkCard({
           type="button"
           size="sm"
           variant="ghost"
+          disabled={structureProtected}
           className="text-destructive hover:bg-destructive-soft hover:text-destructive"
           onClick={onUnlink}
         >
@@ -274,6 +277,7 @@ export function AssessmentsLinkTab({
   const m = t.courseBuilder.assessmentSettings;
   const o = t.offlineCourseAdmin;
   const offline = course.deliveryMode === "OFFLINE";
+  const structureProtected = Boolean(course.structureProtected);
   const [pickerTarget, setPickerTarget] = useState<PlacementTarget | null>(null);
   const [drawerId, setDrawerId] = useState<string | "new" | null>(null);
   const [drawerTarget, setDrawerTarget] = useState<PlacementTarget | null>(null);
@@ -420,8 +424,9 @@ export function AssessmentsLinkTab({
             intlTag={intlTag}
             now={now}
             toggling={busyKey === `required:${link.id}`}
+            structureProtected={structureProtected}
             onToggleRequired={(next) => void toggleRequired(link, next)}
-            reorderingDisabled={busyKey !== null}
+            reorderingDisabled={busyKey !== null || structureProtected}
             onMove={(delta) => void reorder(target, group, index, delta)}
             onEdit={() => {
               setDrawerTarget(null);
@@ -500,6 +505,7 @@ export function AssessmentsLinkTab({
               step={1}
               title={m.sections.preCourse.title}
               description={m.sections.preCourse.description}
+              showActions={!structureProtected}
               onAttach={() => openPicker({ placement: "PRE_COURSE" })}
               onCreate={() => openCreator({ placement: "PRE_COURSE" })}
             />
@@ -541,7 +547,7 @@ export function AssessmentsLinkTab({
                             <Badge variant="outline">{o.legacyChapterLinks}</Badge>
                           ) : null}
                         </div>
-                        {target.canAttach ? <div className="flex shrink-0 gap-2">
+                        {target.canAttach && !structureProtected ? <div className="flex shrink-0 gap-2">
                           <Button type="button" size="sm" variant="outline" onClick={() => openPicker(target)}>
                             <Plus aria-hidden="true" className="size-4" />
                             {m.actions.attach}
@@ -565,6 +571,7 @@ export function AssessmentsLinkTab({
               step={3}
               title={m.sections.postCourse.title}
               description={m.sections.postCourse.description}
+              showActions={!structureProtected}
               onAttach={() => openPicker({ placement: "POST_COURSE" })}
               onCreate={() => openCreator({ placement: "POST_COURSE" })}
             />

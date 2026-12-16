@@ -242,7 +242,8 @@ function CourseDetailSession({
   };
 
   const firstLesson = lessons[0];
-  const continueLesson = lessons.find((lesson) => !lesson.locked) ?? firstLesson;
+  const continueLesson =
+    lessons.find((lesson) => !lesson.locked) ?? firstLesson;
   const configuredMinutes = lessons.reduce(
     (sum, lesson) => sum + (lesson.minReadMinutes ?? 0),
     0,
@@ -253,7 +254,8 @@ function CourseDetailSession({
       : lessons.length * MINUTES_PER_LESSON;
 
   const showSecondaryActions =
-    effectiveIsEnrolled && Boolean(effectiveReviewState?.eligible || effectiveSurveyState?.eligible);
+    effectiveIsEnrolled &&
+    Boolean(effectiveReviewState?.eligible || effectiveSurveyState?.eligible);
 
   return (
     <div className="container-page pt-3 pb-28 sm:pt-6 md:pt-10 lg:pb-10">
@@ -279,7 +281,11 @@ function CourseDetailSession({
               />
               {effectiveIsEnrolled ? (
                 <div className="absolute top-3.5 left-3.5">
-                  <Badge variant="success" dot className="bg-card px-3 py-1 text-xs font-semibold">
+                  <Badge
+                    variant="success"
+                    dot
+                    className="bg-card px-3 py-1 text-xs font-semibold"
+                  >
                     {cd.enrolledBadge}
                   </Badge>
                 </div>
@@ -293,14 +299,22 @@ function CourseDetailSession({
 
               <div className="grid grid-cols-2 gap-2 text-xs sm:flex sm:flex-wrap sm:items-center">
                 <span className="inline-flex items-center gap-1.5 rounded-lg border bg-muted/40 px-2.5 py-1.5 font-medium text-foreground">
-                  <User aria-hidden="true" className="size-3.5 shrink-0 text-muted-foreground" />
+                  <User
+                    aria-hidden="true"
+                    className="size-3.5 shrink-0 text-muted-foreground"
+                  />
                   <span className="min-w-0 [overflow-wrap:anywhere]">
-                    <span className="text-muted-foreground">{cd.byInstructor}: </span>
+                    <span className="text-muted-foreground">
+                      {cd.byInstructor}:{" "}
+                    </span>
                     {course.author.username}
                   </span>
                 </span>
                 <span className="inline-flex items-center gap-1.5 rounded-lg border bg-muted/40 px-2.5 py-1.5 font-medium text-foreground">
-                  <Users aria-hidden="true" className="size-3.5 text-muted-foreground" />
+                  <Users
+                    aria-hidden="true"
+                    className="size-3.5 text-muted-foreground"
+                  />
                   <span>{cd.learnersCount(course._count.enrollments)}</span>
                 </span>
                 <span className="inline-flex items-center gap-1.5 rounded-lg border bg-muted/40 px-2.5 py-1.5 font-medium text-foreground">
@@ -311,7 +325,10 @@ function CourseDetailSession({
                   <span>{cd.lessonsCount(lessons.length)}</span>
                 </span>
                 <span className="inline-flex items-center gap-1.5 rounded-lg border bg-muted/40 px-2.5 py-1.5 font-medium text-foreground">
-                  <Clock aria-hidden="true" className="size-3.5 text-muted-foreground" />
+                  <Clock
+                    aria-hidden="true"
+                    className="size-3.5 text-muted-foreground"
+                  />
                   <span>{cd.estimatedMinutes(totalMinutes)}</span>
                 </span>
               </div>
@@ -407,9 +424,7 @@ function CourseDetailSession({
                                 )}
                               </span>
                               {chapterLocked ? (
-                                <span>
-                                  · {cd.chapterLockedNotice}
-                                </span>
+                                <span>· {cd.chapterLockedNotice}</span>
                               ) : null}
                             </span>
                           </span>
@@ -417,10 +432,7 @@ function CourseDetailSession({
                             chapterLocked ? (
                               <>
                                 <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-muted text-muted-foreground">
-                                  <Lock
-                                    aria-hidden="true"
-                                    className="size-4"
-                                  />
+                                  <Lock aria-hidden="true" className="size-4" />
                                 </span>
                                 <span className="sr-only">
                                   {cd.chapterLockedBadge}
@@ -562,7 +574,9 @@ function CourseDetailSession({
                       <Star
                         aria-hidden="true"
                         className="size-4 text-warning"
-                        fill={effectiveReviewState.review ? "currentColor" : "none"}
+                        fill={
+                          effectiveReviewState.review ? "currentColor" : "none"
+                        }
                       />
                       <span>
                         {effectiveReviewState.review
@@ -571,13 +585,20 @@ function CourseDetailSession({
                       </span>
                     </span>
                     {effectiveReviewState.review ? (
-                      <Badge variant="secondary" className="text-[11px] font-semibold">
-                        {t.courseReview.ratedBadge(effectiveReviewState.review.rating)}
+                      <Badge
+                        variant="secondary"
+                        className="text-[11px] font-semibold"
+                      >
+                        {t.courseReview.ratedBadge(
+                          effectiveReviewState.review.rating,
+                        )}
                       </Badge>
                     ) : null}
                   </Button>
                 ) : null}
-                {effectiveSurveyState?.eligible ? (
+                {effectiveSurveyState?.eligible ||
+                (effectiveSurveyState?.historicalResponseLocked &&
+                  effectiveSurveyState.historicalResponse) ? (
                   <Button
                     type="button"
                     size="lg"
@@ -586,19 +607,33 @@ function CourseDetailSession({
                     onClick={() => setSurveyDialogOpen(true)}
                   >
                     <span className="inline-flex items-center gap-2">
-                      <ClipboardList aria-hidden="true" className="size-4 text-muted-foreground" />
+                      <ClipboardList
+                        aria-hidden="true"
+                        className="size-4 text-muted-foreground"
+                      />
                       <span>
-                        {effectiveSurveyState.response
-                          ? t.courseSurvey.editSurveyBtn
-                          : t.courseSurvey.takeSurveyBtn}
+                        {effectiveSurveyState.historicalResponseLocked
+                          ? t.courseSurvey.viewHistoricalBtn
+                          : effectiveSurveyState.response
+                            ? t.courseSurvey.editSurveyBtn
+                            : t.courseSurvey.takeSurveyBtn}
                       </span>
                     </span>
                     <Badge
-                      variant={effectiveSurveyState.response ? "success" : "secondary"}
-                      dot={Boolean(effectiveSurveyState.response)}
+                      variant={
+                        effectiveSurveyState.response ||
+                        effectiveSurveyState.historicalResponseLocked
+                          ? "success"
+                          : "secondary"
+                      }
+                      dot={Boolean(
+                        effectiveSurveyState.response ||
+                        effectiveSurveyState.historicalResponseLocked,
+                      )}
                       className="text-[11px] font-semibold"
                     >
-                      {effectiveSurveyState.response
+                      {effectiveSurveyState.response ||
+                      effectiveSurveyState.historicalResponseLocked
                         ? t.courseSurvey.submittedBadge
                         : t.courseSurvey.pendingBadge}
                     </Badge>
@@ -631,10 +666,7 @@ function CourseDetailSession({
 
       {effectiveIsEnrolled && accessToken ? (
         <>
-          <CourseHomeworkPanel
-            courseId={course.id}
-            token={accessToken}
-          />
+          <CourseHomeworkPanel courseId={course.id} token={accessToken} />
           <CourseReviewDialog
             open={reviewDialogOpen}
             onOpenChange={setReviewDialogOpen}
@@ -642,6 +674,13 @@ function CourseDetailSession({
             courseTitle={course.title}
             token={accessToken}
             reviewState={effectiveReviewState}
+            onRefreshState={async () => {
+              const latest = await fetchLearnerCourseReview(
+                course.id,
+                accessToken,
+              ).catch(() => null);
+              if (latest && active.current) setReviewState(latest);
+            }}
             onSubmitted={(saved) =>
               setReviewState((prev) =>
                 prev
@@ -662,6 +701,13 @@ function CourseDetailSession({
             courseTitle={course.title}
             token={accessToken}
             surveyState={effectiveSurveyState}
+            onRefreshState={async () => {
+              const latest = await fetchLearnerCourseSurvey(
+                course.id,
+                accessToken,
+              ).catch(() => null);
+              if (latest && active.current) setSurveyState(latest);
+            }}
             onSubmitted={(saved) =>
               setSurveyState((prev) =>
                 prev ? { ...prev, response: saved } : prev,

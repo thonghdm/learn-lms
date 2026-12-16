@@ -25,6 +25,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { Button, ButtonLoading } from "@/components/ui/button";
+import { ConfirmActionDialog } from "@/components/admin/shared/ConfirmActionDialog";
 import { useKeyedBusy } from "@/hooks/useAsyncLifecycle";
 import { useAdminResource } from "@/hooks/useAdminResource";
 import { useLocale } from "@/lib/i18n/use-locale";
@@ -46,6 +47,8 @@ export default function AdminEmailLogsPage() {
     [filters, setFilters] = useState(initial);
   const [page, setPage] = useState(1),
     [pageSize, setSize] = useState(20);
+  const [uncertainConfirmRow, setUncertainConfirmRow] =
+    useState<EmailLog | null>(null);
   const { isBusy, runKeyed } = useKeyedBusy();
   const filterParams = new URLSearchParams(filters);
   for (const [key, value] of [...filterParams])
@@ -57,22 +60,31 @@ export default function AdminEmailLogsPage() {
     "/admin/email-logs?" + params.toString(),
     { keepPreviousData: true },
   );
-  const retry = (row: EmailLog) => runKeyed(row.id, async () => {
-    try {
-      await api.post(
-        "/admin/email-logs/" + encodeURIComponent(row.id) + "/retry",
-      );
-      toast.success(d.retrySuccess);
-      resource.reload();
-    } catch (e) {
-      toast.error(
-        isAxiosError(e) && e.response?.status === 409
-          ? d.retryConflict
-          : enterpriseError(e, t),
-      );
-      resource.reload();
+  const executeRetry = (row: EmailLog, acknowledgeDuplicateRisk = false) =>
+    runKeyed(row.id, async () => {
+      try {
+        await api.post(
+          "/admin/email-logs/" + encodeURIComponent(row.id) + "/retry",
+          acknowledgeDuplicateRisk ? { acknowledgeDuplicateRisk: true } : {},
+        );
+        toast.success(d.retrySuccess);
+        resource.reload();
+      } catch (e) {
+        toast.error(
+          isAxiosError(e) && e.response?.status === 409
+            ? d.retryConflict
+            : enterpriseError(e, t),
+        );
+        resource.reload();
+      }
+    });
+  const handleRetryClick = (row: EmailLog) => {
+    if (row.lastError?.includes("DELIVERY_UNCERTAIN")) {
+      setUncertainConfirmRow(row);
+      return;
     }
-  });
+    void executeRetry(row, false);
+  };
   const update = (key: keyof typeof initial, v: string) =>
     setDraft((old) => ({ ...old, [key]: v }));
   return (
@@ -217,6 +229,14 @@ export default function AdminEmailLogsPage() {
                         </Badge>
                       </TableCell>
                       <TableCell className="max-w-80 whitespace-pre-wrap break-words">
+                        {row.lastError?.includes("DELIVERY_UNCERTAIN") ? (
+                          <Badge
+                            variant="outline"
+                            className="mb-1 mr-1.5 border-warning/40 bg-warning-soft text-warning"
+                          >
+                            {d.uncertainDelivery}
+                          </Badge>
+                        ) : null}
                         {row.smtpResponse || row.lastError || d.unknown}
                       </TableCell>
                       <TableCell>{row.attempts}</TableCell>
@@ -224,15 +244,18 @@ export default function AdminEmailLogsPage() {
                         {new Date(row.createdAt).toLocaleString(intlTag)}
                       </TableCell>
                       <TableCell>
-                        {["failed", "cancelled"].includes(row.emailStatus) && (
-                          <ButtonLoading loading={isBusy(row.id)}
-                            variant="outline"
-                            size="sm"
-                            onClick={() => void retry(row)}
-                          >
-                            {d.retry}
-                          </ButtonLoading>
-                        )}
+                        {resource.data?.canRetry &&
+                          resource.data?.emailEnabled &&
+                          row.emailStatus === "failed" && (
+                            <ButtonLoading
+                              loading={isBusy(row.id)}
+                              variant="outline"
+                              size="sm"
+                              onClick={() => handleRetryClick(row)}
+                            >
+                              {d.retry}
+                            </ButtonLoading>
+                          )}
                       </TableCell>
                     </TableRow>
                   ))}
@@ -259,6 +282,23 @@ export default function AdminEmailLogsPage() {
           </>
         )}
       </EnterpriseState>
+      <ConfirmActionDialog
+        open={Boolean(uncertainConfirmRow)}
+        onOpenChange={(open) => {
+          if (!open) setUncertainConfirmRow(null);
+        }}
+        title={d.uncertainRetryTitle}
+        description={d.uncertainRetryDescription}
+        confirmLabel={d.uncertainRetryConfirm}
+        cancelLabel={t.common.admin.cancel}
+        destructive
+        onConfirm={async () => {
+          if (!uncertainConfirmRow) return;
+          const target = uncertainConfirmRow;
+          setUncertainConfirmRow(null);
+          await executeRetry(target, true);
+        }}
+      />
     </div>
   );
 }

@@ -1,5 +1,8 @@
 import {
   BadGatewayException,
+  GatewayTimeoutException,
+  HttpException,
+  HttpStatus,
   Injectable,
   ServiceUnavailableException,
 } from '@nestjs/common';
@@ -72,11 +75,24 @@ export class AiJsonService {
           }),
         },
       );
+      if (response.status === 429) {
+        throw new HttpException(
+          'AI provider rate limit exceeded',
+          HttpStatus.TOO_MANY_REQUESTS,
+        );
+      }
       if (!response.ok) throw new Error(`Provider status ${response.status}`);
       data = await response.json();
       if (!data || typeof data !== 'object' || Array.isArray(data))
         throw new Error();
-    } catch {
+    } catch (error) {
+      if (error instanceof HttpException) throw error;
+      if (
+        error instanceof Error &&
+        (error.name === 'TimeoutError' || error.name === 'AbortError')
+      ) {
+        throw new GatewayTimeoutException('AI provider request timed out');
+      }
       throw new BadGatewayException('AI provider request failed');
     }
     const token = (n: unknown) =>

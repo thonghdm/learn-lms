@@ -65,3 +65,7 @@ Chuyển `/admin` (Tổng quan), `/admin/audit-logs`, `/admin/email-logs` và `/
 ### Đối chiếu đăng ký và duyệt
 
 Số yêu cầu chờ duyệt trên tổng quan được tính riêng theo phạm vi view sau khi đọc cache chung. Không có phạm vi thì trả 0. Thử hai người dùng khác phạm vi trên cùng khoảng thời gian. Xem [FL-03](FL-03-enrollment.md).
+
+## Đối chiếu FL-06 ngày 15/12/2026
+
+Khóa không bài có tiến độ 100% từng làm tăng KPI. Kiểm tra tổng hoàn thành và tỷ lệ theo đơn vị không tính khóa này vào tử số. Báo cáo giữ tỷ lệ cũ và hiển thị IN_PROGRESS. Xem [QA bài học](FL-06-lesson.md).

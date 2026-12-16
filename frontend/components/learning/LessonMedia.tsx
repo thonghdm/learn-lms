@@ -51,7 +51,10 @@ export function LessonMedia({
   const [revision, setRevision] = useState(0);
   const [canFullscreen, setCanFullscreen] = useState(false);
   const videoId = youtubeVideoId(url);
-  const [readyPlayer, setReadyPlayer] = useState<{ videoId: string; revision: number } | null>(null);
+  const [readyPlayer, setReadyPlayer] = useState<{
+    videoId: string;
+    revision: number;
+  } | null>(null);
   const pause = useCallback(() => {
     native.current?.pause();
     youtube.current?.pauseVideo();
@@ -74,6 +77,14 @@ export function LessonMedia({
     if (!videoId || !host.current) return;
     let disposed = false;
     let player: YoutubePlayer | undefined;
+    const fail = () => {
+      if (disposed) return;
+      disposed = true;
+      window.clearTimeout(timeout);
+      setPlaying(false);
+      setFailed(true);
+    };
+    const timeout = window.setTimeout(fail, 30000);
     const mount = document.createElement("div");
     host.current.appendChild(mount);
     void loadYoutubeApi()
@@ -85,8 +96,10 @@ export function LessonMedia({
           height: "100%",
           playerVars: { origin: window.location.origin, playsinline: 1, fs: 0 },
           events: {
+            onError: fail,
             onReady: (event) => {
               if (disposed) return;
+              window.clearTimeout(timeout);
               youtube.current = event.target;
               setReadyPlayer({ videoId, revision });
               event.target.getIframe().title = d.videoTitle(title);
@@ -103,11 +116,10 @@ export function LessonMedia({
           },
         });
       })
-      .catch(() => {
-        if (!disposed) setFailed(true);
-      });
+      .catch(fail);
     return () => {
       disposed = true;
+      window.clearTimeout(timeout);
       youtube.current = null;
       player?.destroy();
       mount.remove();
@@ -123,7 +135,12 @@ export function LessonMedia({
           <div ref={host} className="absolute inset-0" />
         ) : (
           <video
+            key={revision}
             ref={native}
+            onError={() => {
+              setPlaying(false);
+              setFailed(true);
+            }}
             src={mediaUrl(url)}
             aria-label={d.videoTitle(title)}
             controls
@@ -142,7 +159,10 @@ export function LessonMedia({
             onEnded={() => setPlaying(false)}
           />
         )}
-        {videoId && !failed && (readyPlayer?.videoId !== videoId || readyPlayer.revision !== revision) ? (
+        {videoId &&
+        !failed &&
+        (readyPlayer?.videoId !== videoId ||
+          readyPlayer.revision !== revision) ? (
           <SectionLoading variant="media" className="absolute inset-0" />
         ) : null}
         <ContentWatermarkOverlay identity={identity} tone="on-dark" />

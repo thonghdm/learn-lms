@@ -197,7 +197,8 @@ export const zhTW: Messages = {
       deactivate: "停用",
       deactivateLabel: (name) => `停用 ${name}`,
       deactivateTitle: (name) => `確定要停用 ${name} 嗎？`,
-      deactivateDesc: "停用後對方將無法存取此工作區，直到重新啟用為止。培訓紀錄將保留。",
+      deactivateDesc:
+        "停用後對方將無法存取此工作區，直到重新啟用為止。培訓紀錄將保留。",
       reactivate: "重新啟用",
       reactivateLabel: (name) => `重新啟用 ${name}`,
       teamsHeading: "團隊",
@@ -266,6 +267,17 @@ export const zhTW: Messages = {
     updated: "已更新單元",
     deleted: "已刪除單元",
     created: (title) => `已建立單元「${title}」`,
+    tableCaption: (count) => `課程單元 (${count})`,
+    colLesson: "單元",
+    colCourse: "課程",
+    colDuration: "時長",
+    colCreated: "建立時間",
+    colActions: "操作",
+    hasVideo: "含影片",
+    unknownCourse: "未知課程",
+    durationMinutes: (minutes) => `${minutes} 分鐘`,
+    deleteDescription: "此操作將永久從課程中移除此單元及其學習進度。",
+    itemType: "單元",
   },
   organizationWorkspace: {
     created: "已建立組織",
@@ -560,6 +572,10 @@ export const zhTW: Messages = {
     certificateHint: "檢視並審核管理範圍內的員工證書。",
     noTemplate: "尚無預設證書範本",
     unknown: "—",
+    satisfactionSuppressedBanner: (minCohort) =>
+      `在目前範圍與篩選條件下，須至少有 ${minCohort} 位不同的匿名學員回覆後，才會顯示匿名回饋。`,
+    suppressedValue: "已隱藏",
+    timestampHidden: "為保護匿名已隱藏",
     scopeSummary: (employees, units) =>
       `我的團隊 · ${employees} 人 · ${units} 個單位`,
     total: (count) => `共 ${count} 筆`,
@@ -695,12 +711,21 @@ export const zhTW: Messages = {
     retry: "重試",
     retryConflict: "此郵件目前無法重試，請重新整理。",
     retrySuccess: "郵件已加入重試佇列。",
+    uncertainDelivery: "投遞結果未明",
+    uncertainRetryTitle: "確認重試結果未明之郵件",
+    uncertainRetryDescription:
+      "此郵件因連線異常或逾時而無法確認是否已寄出。重新寄送可能導致收件者收到重複郵件。確定要繼續嗎？",
+    uncertainRetryConfirm: "我了解重複寄送風險，仍要重試",
     refresh: "重新整理",
     exportCsv: "匯出 CSV",
     apply: "套用篩選",
     clear: "清除篩選",
     noData: "沒有符合的資料",
     noSurvey: "目前尚無問卷回覆。",
+    satisfactionSuppressedBanner: (minCohort) =>
+      `在目前範圍與篩選條件下，須至少有 ${minCohort} 位不同的匿名學員回覆後，才會顯示匿名回饋。`,
+    suppressedValue: "已隱藏",
+    timestampHidden: "為保護匿名已隱藏",
     minutes: "分鐘",
     unknown: "無資料",
     COURSE_WIZARD: "課程精靈",
@@ -739,6 +764,25 @@ export const zhTW: Messages = {
     courseIdLabel: "課程代碼",
     basicInfoTitle: "課程基本資訊",
     publishStatus: "發布狀態",
+    catalogVisibility: "目錄可見性",
+    visibilityInternalLabel: "內部課程（僅限已報名或已指派學員）",
+    visibilityPublicLabel: "公開於課程目錄",
+    visibilityHint:
+      "新發布的課程預設為內部課程。變更目錄可見性不會自動變更報名政策。",
+    visibilityDraftHint: "僅已發布的課程可公開顯示於課程目錄。",
+    structureProtectedTitle: "課程學習架構已受保護",
+    structureProtectedDescription:
+      "此課程已有學員學習紀錄，因此目前無法修改章節結構與完成條件。您仍可更新基本資訊、發布／可見性狀態、報名政策、問卷與證書設定，以及批改作業。若需修訂教材內容，請先複製此課程。",
+    structureProtectedDuplicateAction: "複製課程",
+    structureProtectedActionDisabled: "因已有學員紀錄，此結構操作已鎖定",
+    structureProtectedError:
+      "無法修改已有學員紀錄的課程學習架構，請改為複製課程來準備新內容。",
+    publishNoChaptersError: "線上課程至少需包含一個章節才能發布。",
+    publishEmptyChaptersError: (chapters) =>
+      chapters.length > 0
+        ? `無法發布：有 ${chapters.length} 個章節缺少教材或內容（${chapters.slice(0, 3).join("、")}${chapters.length > 3 ? ` (+${chapters.length - 3})` : ""}）。`
+        : "無法發布：有章節缺少教材或內容。",
+    publicRequiresPublishedError: "僅已發布的課程可設為公開於目錄。",
     enrollmentHint: "控制課程是否顯示於報名中心，以及學員的報名方式。",
     certificateOn: "核發證書",
     certificateOff: "不核發證書",
@@ -798,6 +842,18 @@ export const zhTW: Messages = {
     dragReorderHint:
       "拖曳 ⋮⋮ 圖示可重新排序章節；將游標移至兩章節之間可插入新章節。",
     dragHandleLabel: (title) => `拖曳以重新排序章節：${title}`,
+    moveUpLabel: (title) => `上移章節：${title}`,
+    moveDownLabel: (title) => `下移章節：${title}`,
+    reorderedAnnouncement: (title, position, total) =>
+      `已將章節 ${title} 移至第 ${position}/${total} 位。`,
+    insertReorderPartialWarning:
+      "已於課程尾端建立章節，但套用插入排序失敗。請在列表中重新排序。",
+    importCommitUncertain:
+      "無法確認批次匯入結果（逾時或連線中斷）。請勿直接重送，請先重新整理課程內容確認是否已匯入。",
+    importRefreshCourse: "重新整理課程",
+    wizardFinalizeUncertain:
+      "無法確認課程是否已建立（逾時或連線中斷）。請勿直接重送，請先前往課程列表確認。",
+    wizardCheckCourses: "前往課程列表確認",
     insertHere: "在此插入新章節",
     insertingAt: (position) => `將插入至第 ${position} 個位置`,
     cancelInsert: "取消指定位置",
@@ -1091,6 +1147,11 @@ export const zhTW: Messages = {
         returnButton: "退回重交",
         failButton: "標記未通過",
         savedToast: "已儲存審核結果。",
+        grantCount: "增加的繳交次數（1–500）",
+        grantReason: "增加次數的原因",
+        grantButton: "增加繳交次數",
+        conflict: "繳交內容已變更，操作未儲存。請在重新載入後再次確認。",
+        grantSuccess: "已增加繳交次數",
         previousDecision: "先前審核意見",
       },
       multi: {
@@ -1633,16 +1694,39 @@ export const zhTW: Messages = {
       "此員工已有生效中或已排程的調動與所選日期重疊，請選擇其他日期範圍。",
     sameUnit: "目標組織必須與原組織不同。",
     inactiveDestination: "目標組織已停用，請選擇其他組織。",
+    inactiveUser: "該員工已停用或不具備有效的學術會員資格。",
     transferNote: "備註（選填）",
     transferNotePlaceholder: "輸入調動原因或交接備註（選填）...",
     transferDateHint:
-      "未填開始日期將於今天立即生效；未填結束日期則為永久調動。",
+      "生效與結束日期皆以 UTC 日曆日計算（00:00 UTC = 越南時間 07:00；起訖日皆包含當日，暫時調動於結束日後歸建）。未填開始日期將於今天立即生效；未填結束日期則為永久調動。",
     transferModeImmediatePermanent: "立即生效 · 永久調動",
     transferModeImmediateTemp: (date: string) => `立即生效 · 暫時至 ${date}`,
     transferModeScheduledPermanent: (start: string) =>
       `排程自 ${start} · 永久調動`,
     transferModeScheduledTemp: (start: string, end: string) =>
       `排程 ${start} → ${end}`,
+    scheduledStatus: "已排程",
+    cancelTransfer: "取消排程調動",
+    cancelTransferTitle: "取消排程調動？",
+    cancelTransferDescription: (
+      employee: string,
+      from: string,
+      to: string,
+      start: string,
+    ) =>
+      `將取消 ${employee} 從 ${from} 調往 ${to} 的排程（原定 ${start} UTC 生效），員工將維持目前所屬組織。`,
+    cancelTransferConfirm: "確認取消排程",
+    cancelTransferCancelled: "已取消排程調動。",
+    cancelTransferReason: "取消原因（選填）",
+    cancelTransferReasonPlaceholder: "輸入取消調動原因...",
+    transferNotCancellable: "僅可取消「已排程」狀態的調動紀錄。",
+    transferAlreadyEffective: "此調動已達 UTC 生效日，無法取消。",
+    utcDateLabel: (date: string) => `${date} (UTC)`,
+    archiveBlocked: "無法封存仍有啟用中子組織、在職員工或待處理調動的組織。",
+    invalidRetainedManager:
+      "原保留的負責人已不再是有效學員帳號，請先清除或更換負責人再重新啟用。",
+    unitInUse:
+      "無法刪除仍被子組織、員工、調動紀錄、指派規則、公告或設定參照的組織。",
     headquarters: "總部",
     title: "組織管理",
     description: "管理組織階層、負責人與人員配置。",
@@ -1726,7 +1810,8 @@ export const zhTW: Messages = {
     transferHint: "您將失去系統管理權限，接收者必須為啟用中的帳號。",
     transferFirst: "要將管理權限轉移至此帳號嗎？",
     transferSecond: "最後確認管理權限轉移",
-    transferFinalHint: "轉移後將登出，以重新載入權限。",
+    transferFinalHint:
+      "轉移後雙方帳號的所有有效工作階段皆會登出，須重新登入以載入最新權限。",
     transferred: "已轉移管理權限",
     roleRequired: "請至少選擇一個角色。",
     importHint:
@@ -2475,6 +2560,8 @@ export const zhTW: Messages = {
       DRAFT: "草稿",
       ARCHIVED: "已封存",
     },
+    visibilityPublic: "公開",
+    visibilityInternal: "內部",
     table: {
       caption: (count) => `課程清單（共 ${count} 筆）`,
       columns: {
@@ -2518,6 +2605,11 @@ export const zhTW: Messages = {
       deleteDescription: "此操作將永久刪除課程與其所有單元內容，且無法復原。",
       deleteConfirm: "確認刪除",
       deleting: "刪除中…",
+      duplicateTitle: (title) => `確定要複製「${title}」嗎？`,
+      duplicateDescription:
+        "系統將建立為草稿（內部）課程。自訂作業與關聯測驗不會被複製，使用前需重新設定。",
+      duplicateConfirm: "確認複製",
+      duplicating: "複製中…",
       cancel: "取消",
     },
     drawer: {
@@ -2615,6 +2707,8 @@ export const zhTW: Messages = {
       updateFailed: "無法儲存課程變更。",
       duplicated: (title) => `已複製為「${title}」（草稿）`,
       duplicateFailed: "無法複製課程。",
+      duplicateMediaRestricted:
+        "無法複製課程，因為其中包含無法安全複製的私人媒體資源。",
       statusUpdated: (statusLabel) => `課程狀態已更新為「${statusLabel}」`,
       statusUpdateFailed: "無法更新課程狀態。",
       deleted: "已刪除課程",
@@ -2884,7 +2978,7 @@ export const zhTW: Messages = {
         descriptionPlaceholder: "簡短說明此測驗的目的",
         languageLabel: "語言",
         timeLimitLabel: "作答時間限制",
-        timeLimitHint: "開啟後將限時作答，時間到自動交卷",
+        timeLimitHint: "學員須在時間結束前交卷。",
         timeLimitMinutesLabel: "作答時間（分鐘）",
         gradedLabel: "測驗計分",
         gradedHint: "啟用計分，需達到及格分數才算通過",
@@ -2905,6 +2999,11 @@ export const zhTW: Messages = {
         visibilityLabel: "存取權限",
         statusLabel: "狀態",
         publishBlockedHint: "題目總分須大於或等於及格分數方可發布。",
+        emptyPublishBlockedHint: "發布測驗前須至少包含 1 道題目。",
+        publishedEditWarning:
+          "此測驗目前已發布。修改題目或評分設定可能會影響進行中的作答或歷史紀錄檢視。",
+        protectedEditNotice:
+          "此測驗已有作答紀錄或進行中的計時場次：題目、答案、配分、及格分數與計時設定已鎖定（仍可編輯標題、說明、狀態、開放時間或檢視規則）。注意：未限時的進行中作答在交卷前無法可靠偵測。",
         saveBasic: "儲存",
         createAndContinue: "建立並繼續",
       },
@@ -3043,6 +3142,8 @@ export const zhTW: Messages = {
         validationDistinct: "選項內容不可重複。",
         validationCorrectSingle: "請選擇 1 個正確答案。",
         validationCorrectMultiple: "複選題至少須選擇 2 個正確答案。",
+        sharedQuestionWarning: (count) =>
+          `此題目目前被 ${count} 份測驗引用。修改內容將套用至所有已關聯的測驗。`,
       },
     },
     aiGen: {
@@ -3192,6 +3293,9 @@ export const zhTW: Messages = {
       resultSummary: (imported, skipped, failed) =>
         `已匯入 ${imported} 題 · 略過重複 ${skipped} 題 · 錯誤 ${failed} 題`,
       returnToBank: "前往共用題庫",
+      uncertainOutcomeTitle: "尚未確認匯入結果",
+      uncertainOutcomeHint:
+        "連線中斷或請求逾時。請先前往共用題庫確認是否已寫入，或重新預覽來源檔案後再操作，以避免重複建立題目。",
     },
   },
   siteSettings: {
@@ -3447,6 +3551,7 @@ export const zhTW: Messages = {
       available: "開放時間",
       due: "截止時間",
       openCourse: "前往測驗",
+      lockedPrerequisite: "尚未符合先修條件",
       lockedScheduled: "尚未開放",
       lockedOverdue: "已逾期",
       submitTest: "提交測驗",
@@ -3475,9 +3580,7 @@ export const zhTW: Messages = {
         resumeBannerDesc: (answered: number, total: number) =>
           `系統已自動暫存 ${answered}/${total} 題作答與標記題目。`,
         resumeExpiredTitle: "先前的作答草稿已超過時限",
-        resumeExpiredDesc:
-          "該次暫存的考試時間已結束，您可以立即提交已儲存的草稿，或捨棄草稿重新開始（若仍有作答次數）。",
-        submitExpiredDraft: "提交已暫存草稿",
+        resumeExpiredDesc: "作答時間已結束，未提交的草稿不會評分。",
         totalPointsStat: (points: number) => `滿分 ${points} 分`,
         unlimitedTime: "不限時間",
         ungradedBadge: "不計分測驗",
@@ -3491,7 +3594,7 @@ export const zhTW: Messages = {
         backToList: "返回測驗列表",
         attemptNumber: (n: number) => `第 ${n} 次作答`,
         ruleTimeLimit: (minutes: number) =>
-          `限時 ${minutes} 分鐘；點擊開始作答後立即倒數，時間結束將自動提交。`,
+          `開始後限時 ${minutes} 分鐘，請於倒數結束前交卷。`,
         ruleNoTimeLimit: "不限作答時間；作答過程中系統會自動在瀏覽器暫存進度。",
         ruleGraded: (passScore: number, totalPoints: number, pct: number) =>
           `計分規則：須取得至少 ${passScore}/${totalPoints} 分（${pct}%）才算通過。`,
@@ -3515,9 +3618,8 @@ export const zhTW: Messages = {
         draftSaved: "已儲存草稿",
         elapsedTime: "已作答時間",
         timeWarning5m: "測驗時間僅剩 5 分鐘。",
-        timeWarning1m: "僅剩最後 1 分鐘！時間到系統將自動交卷。",
+        timeWarning1m: "僅剩 1 分鐘，請立即交卷！",
         timedSessionExpired: "作答時間已結束。未提交的答案不會評分。",
-        timeUpAutoSubmit: "作答時間已結束，正在自動提交試卷...",
         deadlineCappedNotice: "剩餘作答時間已依測驗截止期限自動調整。",
         questionOf: (index: number, total: number) =>
           `第 ${index} / ${total} 題`,
@@ -3633,15 +3735,25 @@ export const zhTW: Messages = {
       expiresLabel: "有效期限",
       viewFile: "檢視檔案",
       deleteLabel: "刪除",
+      deleteConfirmTitle: "刪除外部證書？",
+      deleteConfirmDescription: (title: string) =>
+        `此操作將永久刪除「${title}」及其上傳的檔案。`,
+      deleteConfirmButton: "刪除證書",
+      deleteSuccess: "已刪除外部證書。",
       earnedSection: "已獲得證書",
       inProgressSection: "進行中的認證課程",
       earnedCount: (count: number) => `${count} 張證書`,
       emptyEarned: "目前尚未獲得任何證書。",
       browseCourses: "探索課程",
+      metadataRequiredError: "請完整填寫證書名稱與發證機構。",
       fileRequiredError: "請選擇證書檔案（PDF、JPG 或 PNG）。",
+      fileEmptyError: "所選檔案為空檔案。",
       invalidFileTypeError: "僅支援 PDF、JPG 或 PNG 格式。",
       fileTooLargeError: "檔案大小不可超過 10MB。",
       dateRangeError: "有效期限不可早於核發日期。",
+      futureIssuedAtError: "核發日期不可為未來日期。",
+      moduleDisabledNotice:
+        "證書模組目前已停用，暫無法上傳或審核新證書，但您原有的證書紀錄與檔案仍可正常檢視。",
       pageHeading: "您的證書",
       congratsLine: (courseTitle: string) =>
         `恭喜您完成課程「${courseTitle}」。`,
@@ -3682,7 +3794,8 @@ export const zhTW: Messages = {
       unlockAfter: (courseTitle: string) => `完成「${courseTitle}」後解鎖`,
       approvalRequiredBadge: "需審核",
       assignedOnlyBadge: "僅限指派",
-      partialEnrollment: (active: number, total: number) => `已加入 ${active}/${total} 門課程`,
+      partialEnrollment: (active: number, total: number) =>
+        `已加入 ${active}/${total} 門課程`,
       noVisibleCourses: "此學習計畫目前沒有可用的課程。",
       pendingApprovalBadge: "待審核",
       rejectedBadge: "已拒絕",
@@ -3840,12 +3953,32 @@ export const zhTW: Messages = {
     subjectHint: "需要什麼協助？",
     messageHint: "請詳細說明您的問題…",
     faqs: [
-      { question: "如何報名課程？", answer: "登入後在目錄中選擇課程並查看報名條件。部分課程須經核准或指派。" },
-      { question: "可以離線存取課程嗎？", answer: "存取平台上的課程內容需要網路連線。" },
-      { question: "如何查看學習進度？", answer: "在總覽或我的課程中查看進度。" },
-      { question: "何時可取得證書？", answer: "提供證書的課程須完成所有課程單元、必修作業獲核准並通過必修測驗。" },
-      { question: "如何聯絡講師？", answer: "請將課程名稱和問題提供給支援團隊以取得協助。" },
-      { question: "可以使用哪些付款方式？", answer: "請聯絡帳務部門確認您的課程適用哪些付款方式。" },
+      {
+        question: "如何報名課程？",
+        answer:
+          "登入後在目錄中選擇課程並查看報名條件。部分課程須經核准或指派。",
+      },
+      {
+        question: "可以離線存取課程嗎？",
+        answer: "存取平台上的課程內容需要網路連線。",
+      },
+      {
+        question: "如何查看學習進度？",
+        answer: "在總覽或我的課程中查看進度。",
+      },
+      {
+        question: "何時可取得證書？",
+        answer:
+          "提供證書的課程須完成所有課程單元、必修作業獲核准並通過必修測驗。",
+      },
+      {
+        question: "如何聯絡講師？",
+        answer: "請將課程名稱和問題提供給支援團隊以取得協助。",
+      },
+      {
+        question: "可以使用哪些付款方式？",
+        answer: "請聯絡帳務部門確認您的課程適用哪些付款方式。",
+      },
     ],
     departments: [
       { name: "一般支援", description: "帳戶、課程和一般問題" },
@@ -3858,7 +3991,10 @@ export const zhTW: Messages = {
       { title: "開始使用", description: "建立帳戶、搜尋課程和使用總覽。" },
       { title: "課程與學習", description: "報名、學習、繳交作業及參與討論。" },
       { title: "帳戶與設定", description: "管理個人資料、通知、隱私和密碼。" },
-      { title: "帳務與付款", description: "付款方式、帳單週期、退款和訂閱管理。" },
+      {
+        title: "帳務與付款",
+        description: "付款方式、帳單週期、退款和訂閱管理。",
+      },
     ],
   },
   homeLanding: {
@@ -4194,6 +4330,8 @@ export const zhTW: Messages = {
     duplicateQuestion: "複製題目",
     surveyAnswer: "試填答案…",
     surveyReplace: "以此範本取代目前題目？",
+    templateStructureLockedHint:
+      "當問卷範本已附加於課程或已有歷史回覆時，無法修改題目結構；如需變更請建立新範本。",
     maxElements: "最多 100 個元素或題目。",
     positionX: "X 位置（%）",
     positionY: "Y 位置（%）",
@@ -4506,6 +4644,8 @@ export const zhTW: Messages = {
     anonymousLabel: "匿名提交評價",
     anonymousHint:
       "管理員僅會看到評分與意見內容，不會顯示您的姓名、電子郵件或員工編號。",
+    anonymousImmutableHint: "首次提交後，匿名設定將無法變更。",
+    anonymousLockedHint: "匿名設定已於首次提交時鎖定，無法變更。",
     anonymousOnBadge: "匿名",
     anonymousOffBadge: "顯示姓名",
     laterBtn: "稍後再說",
@@ -4516,6 +4656,8 @@ export const zhTW: Messages = {
     updateSuccess: "已更新您的課程評價。",
     saveError: "無法儲存評價，請稍後再試。",
     notCompletedError: "請先完成所有課程要求後再提交評價。",
+    commentTooLongError: "評論內容不得超過 2,000 個字元。",
+    anonymityImmutableError: "首次提交後無法變更匿名設定。",
     admin: {
       tabTitle: "課程星等評價報告",
       tabSubtitle: "彙整完課學員的滿意度評分、星等分佈與文字回饋。",
@@ -4523,6 +4665,11 @@ export const zhTW: Messages = {
       totalReviews: "評價總數",
       anonymousReviews: "匿名評價數",
       distributionTitle: "星等分佈",
+      suppressedBanner: (minCohort) =>
+        `在目前範圍內須至少有 ${minCohort} 位不同的匿名學員提交評價後，才會顯示匿名明細或分佈。`,
+      suppressedValue: "已隱藏",
+      distributionSuppressed: "為保護少數匿名學員群體，星等分佈暫時隱藏。",
+      timestampHidden: "為保護匿名已隱藏時間",
       starRowLabel: (stars) => `${stars} ★`,
       filterByStar: (stars) => `篩選 ${stars} 星評價`,
       clearFilter: "顯示全部",
@@ -4540,11 +4687,15 @@ export const zhTW: Messages = {
   courseSurvey: {
     takeSurveyBtn: "填寫問卷",
     editSurveyBtn: "檢視／修改問卷",
+    viewHistoricalBtn: "檢視已提交問卷",
     submittedBadge: "已填寫",
     pendingBadge: "未填寫",
     dialogTitle: "課程問卷",
     dialogEditTitle: "更新課程問卷",
     dialogSubtitle: "請填寫本課程附加的問卷，協助我們持續優化培訓內容。",
+    historicalLockedTitle: "歷史問卷回覆（唯讀）",
+    historicalLockedDescription:
+      "您提交後本課程已更換為新的問卷範本。系統保留您原本的回覆為唯讀狀態，無法覆寫。",
     requiredBadge: "必填",
     optionalBadge: "選填",
     requiredError: "請完成所有必填的問卷題目。",
@@ -4554,6 +4705,8 @@ export const zhTW: Messages = {
     scaleLabel: (score) => `${score} 分（滿分 10 分）`,
     anonymousLabel: "匿名提交問卷",
     anonymousHint: "開啟後，管理員僅會看到您的問卷作答內容，不會顯示您的身分。",
+    anonymousImmutableHint: "首次提交後，匿名設定將無法變更。",
+    anonymousLockedHint: "匿名設定已於首次提交時鎖定，無法變更。",
     anonymousOnBadge: "匿名",
     anonymousOffBadge: "顯示姓名",
     closeBtn: "關閉",
@@ -4564,6 +4717,12 @@ export const zhTW: Messages = {
     updateSuccess: "已更新您的問卷回覆。",
     saveError: "無法儲存問卷回覆，請稍後再試。",
     notAttachedError: "此課程目前尚未附加啟用的問卷。",
+    enrollmentRequiredError: "需要有效修課資格才能提交此問卷。",
+    templateChangedError:
+      "課程問卷範本已更新，已重新載入最新題目，請再次確認。",
+    anonymityImmutableError: "首次提交後無法變更匿名設定。",
+    historicalLockedError:
+      "系統已保留您先前的問卷回覆，無法以其他問卷範本覆寫。",
     admin: {
       tabTitle: "課程問卷報告",
       tabSubtitle: "彙整此課程附加問卷的各題統計與個別回覆。",
@@ -4574,6 +4733,13 @@ export const zhTW: Messages = {
         "請至基本設定選擇問卷範本，學員端即會顯示獨立的「填寫問卷」按鈕。",
       totalResponses: "回覆總數",
       anonymousResponses: "匿名回覆數",
+      suppressedBanner: (minCohort) =>
+        `在目前範圍內須至少有 ${minCohort} 位不同的匿名學員回覆後，才會顯示匿名明細或統計。`,
+      suppressedValue: "已隱藏",
+      optionBreakdownSuppressed: "為保護少數匿名學員群體，選項分佈暫時隱藏。",
+      timestampHidden: "為保護匿名已隱藏時間",
+      historicalTemplateNotice:
+        "舊版問卷範本的歷史回覆已完整保留，且不併入目前範本的各題統計。",
       questionCountLabel: (count) => `${count} 題`,
       questionSummaryTitle: "各題統計",
       responsesListTitle: "個別回覆列表",

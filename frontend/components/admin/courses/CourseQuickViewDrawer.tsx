@@ -80,7 +80,11 @@ export function CourseQuickViewDrawer({
         <SheetHeader>
           <div className="flex flex-wrap items-center gap-2">
             {active ? (
-              <CourseStatusBadge status={active.status} dict={dict} />
+              <CourseStatusBadge
+                status={active.status}
+                isPublic={active.isPublic}
+                dict={dict}
+              />
             ) : null}
             {active ? (
               <span className="inline-flex items-center gap-1 rounded-md border bg-muted/50 px-2 py-0.5 font-mono text-xs text-muted-foreground">

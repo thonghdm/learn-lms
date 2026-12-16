@@ -4,7 +4,12 @@ export function canLearnerSubmit(
   homeworkEnabled: boolean,
   assignment: CourseHomeworkAssignment,
 ): boolean {
-  if (!homeworkEnabled || assignment.status !== "PUBLISHED") return false;
+  if (
+    assignment.locked ||
+    !homeworkEnabled ||
+    assignment.status !== "PUBLISHED"
+  )
+    return false;
   const now = Date.now();
   if (
     assignment.availableFrom &&

@@ -92,7 +92,7 @@ async function runBehaviorChecks(pass) {
       data: { username: 'vd_author', email: 'vd_author@test.invalid', password: 'h', role: 'admin' },
     });
     const learner = await db.user.create({
-      data: { username: 'vd_learner', email: 'vd_learner@test.invalid', password: 'h', role: 'user' },
+      data: { memberships: { create: { organizationId: 'default-academic', role: 'learner', active: true } }, username: 'vd_learner', email: 'vd_learner@test.invalid', password: 'h', role: 'user' },
     });
 
     const course = await db.course.create({
@@ -159,7 +159,7 @@ async function runBehaviorChecks(pass) {
       },
     });
     await db.$executeRawUnsafe(
-      `UPDATE "${schemaName}"."VideoProgress" SET "updatedAt" = NOW() - INTERVAL '300 seconds' WHERE "lessonId" = $1`,
+      `UPDATE "${schemaName}"."VideoProgress" SET "createdAt" = (NOW() AT TIME ZONE 'UTC') - INTERVAL '300 seconds', "updatedAt" = (NOW() AT TIME ZONE 'UTC') - INTERVAL '300 seconds' WHERE "lessonId" = $1`,
       lessonDbDur.id,
     );
 
@@ -195,7 +195,7 @@ async function runBehaviorChecks(pass) {
       },
     });
     await db.$executeRawUnsafe(
-      `UPDATE "${schemaName}"."VideoProgress" SET "updatedAt" = NOW() - INTERVAL '300 seconds' WHERE "lessonId" = $1`,
+      `UPDATE "${schemaName}"."VideoProgress" SET "createdAt" = (NOW() AT TIME ZONE 'UTC') - INTERVAL '300 seconds', "updatedAt" = (NOW() AT TIME ZONE 'UTC') - INTERVAL '300 seconds' WHERE "lessonId" = $1`,
       lessonDbOverFloor.id,
     );
     const completedOverFloor = await progressService.updateVideoProgress(learner.id, {
@@ -242,7 +242,7 @@ async function runBehaviorChecks(pass) {
       },
     });
     await db.$executeRawUnsafe(
-      `UPDATE "${schemaName}"."VideoProgress" SET "updatedAt" = NOW() - INTERVAL '300 seconds' WHERE "lessonId" = $1`,
+      `UPDATE "${schemaName}"."VideoProgress" SET "createdAt" = (NOW() AT TIME ZONE 'UTC') - INTERVAL '300 seconds', "updatedAt" = (NOW() AT TIME ZONE 'UTC') - INTERVAL '300 seconds' WHERE "lessonId" = $1`,
       lessonNullDur.id,
     );
     // Case (2b): DB duration null, client reports 200s @ 80% = 160s > 120s floor -> requires 160s

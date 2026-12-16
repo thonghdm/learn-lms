@@ -179,7 +179,8 @@ export const en: Messages = {
       roleAdmin: "Admin",
       roleAdminDesc: "Manages members, courses, and settings",
       inviteMember: "Invite a member",
-      inviteHint: "We'll create a link you can share. It's valid for seven days.",
+      inviteHint:
+        "We'll create a link you can share. It's valid for seven days.",
       email: "Email",
       orgRole: "Organization role",
       createInvitation: "Create invitation",
@@ -217,8 +218,7 @@ export const en: Messages = {
       noTeamsAdminHint:
         "Create a team below to assign training to a group at once.",
       noTeamsMemberHint: "An administrator can create teams.",
-      memberCount: (count) =>
-        `${count} ${count === 1 ? "member" : "members"}`,
+      memberCount: (count) => `${count} ${count === 1 ? "member" : "members"}`,
       noDepartment: "No department",
       editTeamLabel: (name) => `Edit team ${name}`,
       addDepartment: "Add department",
@@ -282,6 +282,18 @@ export const en: Messages = {
     updated: "Lesson updated",
     deleted: "Lesson deleted",
     created: (title) => `Lesson “${title}” created`,
+    tableCaption: (count) => `Lessons (${count})`,
+    colLesson: "Lesson",
+    colCourse: "Course",
+    colDuration: "Duration",
+    colCreated: "Created",
+    colActions: "Actions",
+    hasVideo: "Has video",
+    unknownCourse: "Unknown course",
+    durationMinutes: (minutes) => `${minutes} min`,
+    deleteDescription:
+      "This permanently removes the lesson from its course, along with learner progress for it.",
+    itemType: "lesson",
   },
   organizationWorkspace: {
     created: "Organization created",
@@ -604,6 +616,10 @@ export const en: Messages = {
     certificateHint: "View and review certificates within your managed units.",
     noTemplate: "No default certificate template",
     unknown: "—",
+    satisfactionSuppressedBanner: (minCohort) =>
+      `Anonymous responses are suppressed until at least ${minCohort} distinct anonymous learners respond within the current scope and filter.`,
+    suppressedValue: "Suppressed",
+    timestampHidden: "Hidden for anonymity",
     scopeSummary: (employees, units) =>
       `My team · ${employees} employees · ${units} units`,
     total: (count) => `Total ${count}`,
@@ -743,12 +759,21 @@ export const en: Messages = {
     retryConflict:
       "This email can no longer be retried. Refresh to see its current state.",
     retrySuccess: "Email queued for retry.",
+    uncertainDelivery: "Uncertain delivery",
+    uncertainRetryTitle: "Confirm retry for uncertain delivery",
+    uncertainRetryDescription:
+      "This email may or may not have been delivered due to a timeout or connection interruption. Retrying may send a duplicate email to the recipient. Are you sure you want to continue?",
+    uncertainRetryConfirm: "I understand the duplicate risk, retry",
     refresh: "Refresh",
     exportCsv: "Export CSV",
     apply: "Apply filters",
     clear: "Clear filters",
     noData: "No matching data",
     noSurvey: "No survey responses are available yet.",
+    satisfactionSuppressedBanner: (minCohort) =>
+      `Anonymous feedback is suppressed until at least ${minCohort} distinct anonymous learners respond within the current scope and filter.`,
+    suppressedValue: "Suppressed",
+    timestampHidden: "Hidden for anonymity",
     minutes: "Minutes",
     unknown: "Not available",
     COURSE_WIZARD: "Course wizard",
@@ -791,6 +816,29 @@ export const en: Messages = {
     courseIdLabel: "Course code",
     basicInfoTitle: "Basic course information",
     publishStatus: "Publication status",
+    catalogVisibility: "Catalog visibility",
+    visibilityInternalLabel: "Internal (enrolled or assigned learners only)",
+    visibilityPublicLabel: "Public catalog",
+    visibilityHint:
+      "Newly published courses default to internal visibility. Changing visibility does not change the enrollment policy.",
+    visibilityDraftHint:
+      "Only published courses can be publicly visible in the catalog.",
+    structureProtectedTitle: "Course learning structure is protected",
+    structureProtectedDescription:
+      "This course already has learner history, so its learning structure cannot currently be changed. Metadata, publication/visibility, enrollment policy, survey/certificate settings, and homework grading remain available. Duplicate the course to prepare revised content.",
+    structureProtectedDuplicateAction: "Duplicate course",
+    structureProtectedActionDisabled:
+      "Structure editing is locked because this course has learner history",
+    structureProtectedError:
+      "Cannot modify the learning structure of a course that already has learner history. Duplicate the course to prepare revised content.",
+    publishNoChaptersError:
+      "Cannot publish an ONLINE course without at least one chapter.",
+    publishEmptyChaptersError: (chapters) =>
+      chapters.length > 0
+        ? `Cannot publish: ${chapters.length} chapter(s) are missing learning content or media (${chapters.slice(0, 3).join(", ")}${chapters.length > 3 ? ` (+${chapters.length - 3})` : ""}).`
+        : "Cannot publish: one or more chapters are missing learning content or media.",
+    publicRequiresPublishedError:
+      "Only published courses can be publicly visible in the catalog.",
     enrollmentHint:
       "Controls whether this course appears in the registration center and how learners enroll.",
     certificateOn: "Issue certificate",
@@ -854,6 +902,18 @@ export const en: Messages = {
     dragReorderHint:
       "Drag the ⋮⋮ handle to reorder chapters; hover between two chapters to insert a new one.",
     dragHandleLabel: (title) => `Drag to reorder chapter: ${title}`,
+    moveUpLabel: (title) => `Move chapter up: ${title}`,
+    moveDownLabel: (title) => `Move chapter down: ${title}`,
+    reorderedAnnouncement: (title, position, total) =>
+      `Moved chapter ${title} to position ${position} of ${total}.`,
+    insertReorderPartialWarning:
+      "Chapter was created at the end of the course, but moving it to the insert slot failed. Please reorder it from the list.",
+    importCommitUncertain:
+      "Chapter import outcome is uncertain due to a timeout or connection error. Do not retry blindly; refresh the course first to check whether the chapters were created.",
+    importRefreshCourse: "Refresh course",
+    wizardFinalizeUncertain:
+      "Course creation outcome is uncertain due to a timeout or connection error. Do not retry blindly; check the course list first.",
+    wizardCheckCourses: "Check course list",
     insertHere: "Insert new chapter here",
     insertingAt: (position) => `Inserting at position #${position}`,
     cancelInsert: "Cancel insert position",
@@ -1161,6 +1221,12 @@ export const en: Messages = {
         returnButton: "Return for resubmit",
         failButton: "Mark failed",
         savedToast: "Review saved.",
+        grantCount: "Additional attempts (1–500)",
+        grantReason: "Reason for granting attempts",
+        grantButton: "Grant attempts",
+        conflict:
+          "The submission changed. Your action was not saved. Check the submission after it reloads.",
+        grantSuccess: "Additional attempts granted",
         previousDecision: "Previous feedback",
       },
       multi: {
@@ -1735,11 +1801,13 @@ export const en: Messages = {
     sameUnit: "The destination must differ from the source unit.",
     inactiveDestination:
       "The destination is no longer active. Please choose another unit.",
+    inactiveUser:
+      "The employee is inactive or no longer has an active academic membership.",
     transferNote: "Note (optional)",
     transferNotePlaceholder:
       "Add a transfer reason or handover note (optional)...",
     transferDateHint:
-      "Leave the start date blank to apply immediately today. Leave the end date blank for a permanent transfer.",
+      "Dates use UTC calendar days (00:00 UTC = 07:00 Vietnam time; start and end dates are inclusive, and temporary returns run after the end date). Leave start date blank for immediate today, or end date blank for permanent.",
     transferModeImmediatePermanent: "Immediate · Permanent",
     transferModeImmediateTemp: (date: string) =>
       `Immediate · Temporary until ${date}`,
@@ -1747,6 +1815,31 @@ export const en: Messages = {
       `Scheduled from ${start} · Permanent`,
     transferModeScheduledTemp: (start: string, end: string) =>
       `Scheduled ${start} → ${end}`,
+    scheduledStatus: "Scheduled",
+    cancelTransfer: "Cancel schedule",
+    cancelTransferTitle: "Cancel scheduled transfer?",
+    cancelTransferDescription: (
+      employee: string,
+      from: string,
+      to: string,
+      start: string,
+    ) =>
+      `Cancel ${employee}'s scheduled transfer from ${from} to ${to} (effective ${start} UTC). The employee will stay in their current unit.`,
+    cancelTransferConfirm: "Confirm cancellation",
+    cancelTransferCancelled: "Scheduled transfer cancelled.",
+    cancelTransferReason: "Cancellation reason (optional)",
+    cancelTransferReasonPlaceholder:
+      "Enter a reason for cancelling this transfer...",
+    transferNotCancellable: "Only scheduled transfers can be cancelled.",
+    transferAlreadyEffective:
+      "This transfer has already reached its UTC effective date and cannot be cancelled.",
+    utcDateLabel: (date: string) => `${date} (UTC)`,
+    archiveBlocked:
+      "Cannot archive an org unit with active child units, active employees, or pending transfers.",
+    invalidRetainedManager:
+      "The retained manager is no longer an active academic user. Clear or replace the manager before reactivating.",
+    unitInUse:
+      "Cannot delete an org unit referenced by child units, employees, transfer history, assignments, announcements, or settings.",
     headquarters: "Headquarters",
     title: "Organization units",
     description: "Manage the organization tree, managers and membership.",
@@ -1835,7 +1928,7 @@ export const en: Messages = {
     transferFirst: "Transfer administrator access to this account?",
     transferSecond: "Confirm the administrator transfer",
     transferFinalHint:
-      "You will be signed out after the transfer to refresh your permissions.",
+      "Both accounts will be signed out of all active sessions and must sign in again to refresh permissions.",
     transferred: "Administrator access transferred",
     roleRequired: "Select at least one role.",
     importHint:
@@ -2672,6 +2765,8 @@ export const en: Messages = {
       DRAFT: "Draft",
       ARCHIVED: "Archived",
     },
+    visibilityPublic: "Public",
+    visibilityInternal: "Internal",
     table: {
       caption: (count) => `Courses (${count})`,
       columns: {
@@ -2718,6 +2813,11 @@ export const en: Messages = {
         "This permanently deletes the course and its lessons. This action cannot be undone.",
       deleteConfirm: "Delete course",
       deleting: "Deleting…",
+      duplicateTitle: (title) => `Duplicate “${title}”?`,
+      duplicateDescription:
+        "A new Draft (Internal) copy will be created. Custom homework assignments and linked assessments are not copied and must be configured again before the new course is used.",
+      duplicateConfirm: "Duplicate course",
+      duplicating: "Duplicating…",
       cancel: "Cancel",
     },
     drawer: {
@@ -2821,6 +2921,8 @@ export const en: Messages = {
       updateFailed: "Could not save course changes.",
       duplicated: (title) => `Duplicated as “${title}” (Draft)`,
       duplicateFailed: "Could not duplicate course.",
+      duplicateMediaRestricted:
+        "Cannot duplicate course because referenced private media could not be safely copied.",
       statusUpdated: (statusLabel) => `Status updated to “${statusLabel}”`,
       statusUpdateFailed: "Could not update course status.",
       deleted: "Course deleted",
@@ -3110,8 +3212,7 @@ export const en: Messages = {
           "Briefly describe the purpose of this assessment",
         languageLabel: "Language",
         timeLimitLabel: "Time limit",
-        timeLimitHint:
-          "When enabled, attempts are timed and auto-submitted when time runs out",
+        timeLimitHint: "Learners must submit before the timer expires.",
         timeLimitMinutesLabel: "Time limit (minutes)",
         gradedLabel: "Graded assessment",
         gradedHint:
@@ -3134,6 +3235,12 @@ export const en: Messages = {
         statusLabel: "Status",
         publishBlockedHint:
           "Total question points must be at least the passing score to publish.",
+        emptyPublishBlockedHint:
+          "Add at least 1 question before publishing this assessment.",
+        publishedEditWarning:
+          "This assessment is published. Editing its questions or scoring configuration may affect active learners or historical attempt reviews.",
+        protectedEditNotice:
+          "This assessment already has historical attempts or active timed sessions: question, answer, point, passing score, and timing changes are locked (harmless metadata, status, schedule, and reveal settings remain editable). Note: active untimed sessions cannot be reliably detected prior to submission.",
         saveBasic: "Save",
         createAndContinue: "Create & continue",
       },
@@ -3284,6 +3391,8 @@ export const en: Messages = {
         validationCorrectSingle: "Please select exactly 1 correct answer.",
         validationCorrectMultiple:
           "Multiple-choice questions require at least 2 correct answers.",
+        sharedQuestionWarning: (count) =>
+          `This question is used in ${count} assessment(s). Changes will apply across all linked assessments.`,
       },
     },
     aiGen: {
@@ -3442,6 +3551,9 @@ export const en: Messages = {
       resultSummary: (imported, skipped, failed) =>
         `Imported ${imported} questions · Skipped duplicates ${skipped} · Errors ${failed}`,
       returnToBank: "Go to Question Bank",
+      uncertainOutcomeTitle: "Import outcome could not be confirmed",
+      uncertainOutcomeHint:
+        "The request timed out or lost connection. Check the Question Bank or re-preview your source before importing again to avoid duplicate questions.",
     },
   },
   siteSettings: {
@@ -3706,6 +3818,7 @@ export const en: Messages = {
       available: "Opens",
       due: "Due",
       openCourse: "Open test",
+      lockedPrerequisite: "Prerequisites not met",
       lockedScheduled: "Not open yet",
       lockedOverdue: "Overdue",
       submitTest: "Submit test",
@@ -3735,8 +3848,7 @@ export const en: Messages = {
           `Auto-saved ${answered}/${total} answered questions and flagged items.`,
         resumeExpiredTitle: "Your previous draft ran out of time",
         resumeExpiredDesc:
-          "The time limit for your saved draft has expired. You can submit your saved draft now or discard it to start fresh (if attempts remain).",
-        submitExpiredDraft: "Submit saved draft",
+          "The deadline has passed. Unsubmitted drafts will not be graded.",
         totalPointsStat: (points: number) => `${points} max pts`,
         unlimitedTime: "No time limit",
         ungradedBadge: "Ungraded",
@@ -3750,7 +3862,7 @@ export const en: Messages = {
         backToList: "All tests",
         attemptNumber: (n: number) => `Attempt #${n}`,
         ruleTimeLimit: (minutes: number) =>
-          `${minutes}-minute limit; countdown begins when you start and auto-submits at 00:00.`,
+          `You have ${minutes} minutes from the start. Submit before time runs out.`,
         ruleNoTimeLimit:
           "No time limit; your progress is automatically saved as a draft while you work.",
         ruleGraded: (passScore: number, totalPoints: number, pct: number) =>
@@ -3780,12 +3892,9 @@ export const en: Messages = {
         draftSaved: "Draft saved",
         elapsedTime: "Elapsed",
         timeWarning5m: "5 minutes remaining in your test.",
-        timeWarning1m:
-          "1 minute remaining! The test will auto-submit when time runs out.",
+        timeWarning1m: "1 minute left! Submit your answers now.",
         timedSessionExpired:
           "Time is up. Answers that were not submitted will not be graded.",
-        timeUpAutoSubmit:
-          "Time is up! Submitting your answers automatically...",
         deadlineCappedNotice:
           "Remaining time is capped to match the upcoming deadline.",
         questionOf: (index: number, total: number) =>
@@ -3907,15 +4016,26 @@ export const en: Messages = {
       expiresLabel: "Valid until",
       viewFile: "View file",
       deleteLabel: "Delete",
+      deleteConfirmTitle: "Delete external certificate?",
+      deleteConfirmDescription: (title: string) =>
+        `This will permanently delete "${title}" and its uploaded file.`,
+      deleteConfirmButton: "Delete certificate",
+      deleteSuccess: "External certificate deleted.",
       earnedSection: "Earned certificates",
       inProgressSection: "In progress toward certification",
       earnedCount: (count: number) => `${count} certificates`,
       emptyEarned: "No certificates yet.",
       browseCourses: "Browse courses",
+      metadataRequiredError:
+        "Please enter both certificate name and issuing organization.",
       fileRequiredError: "Please attach a certificate file (PDF, JPG, or PNG).",
+      fileEmptyError: "The selected file is empty.",
       invalidFileTypeError: "Only PDF, JPG, or PNG files are supported.",
       fileTooLargeError: "File size must not exceed 10MB.",
       dateRangeError: "Expiry date must be on or after issue date.",
+      futureIssuedAtError: "Issue date cannot be in the future.",
+      moduleDisabledNotice:
+        "The certifications module is currently disabled. New external certificate uploads and approvals are unavailable, while your existing records remain accessible.",
       pageHeading: "Your certificate",
       congratsLine: (courseTitle: string) =>
         `Congratulations on completing ${courseTitle}.`,
@@ -3958,7 +4078,8 @@ export const en: Messages = {
         `Complete "${courseTitle}" to unlock`,
       approvalRequiredBadge: "Approval required",
       assignedOnlyBadge: "Assigned only",
-      partialEnrollment: (active: number, total: number) => `Enrolled in ${active}/${total} courses`,
+      partialEnrollment: (active: number, total: number) =>
+        `Enrolled in ${active}/${total} courses`,
       noVisibleCourses: "No courses are currently available in this program.",
       pendingApprovalBadge: "Pending approval",
       rejectedBadge: "Rejected",
@@ -4015,7 +4136,8 @@ export const en: Messages = {
       pinnedGroup: "Pinned",
       shortSearch: "Search notifications",
       shortMarkAll: "Mark all read",
-      markAllScope: "Mark all notifications as read, including those outside the search results?",
+      markAllScope:
+        "Mark all notifications as read, including those outside the search results?",
       title: "Notifications",
       description:
         "Updates on assigned courses, deadlines, and homework reviews.",
@@ -4088,7 +4210,8 @@ export const en: Messages = {
   },
   learnerSupport: {
     cta: "Ready to start learning?",
-    intro: "Create a free account, save courses, and pick up where you left off.",
+    intro:
+      "Create a free account, save courses, and pick up where you left off.",
     help: "Help center",
     ways: "Ways to get help",
     contact: "Contact us",
@@ -4113,7 +4236,8 @@ export const en: Messages = {
     unavailable: "Email support unavailable",
     missing: "The administrator has not configured a support email address.",
     draft: "Check your email app",
-    draftHint: "Send the draft from your email app. If it did not open, write directly to",
+    draftHint:
+      "Send the draft from your email app. If it did not open, write directly to",
     invalidName: "Enter your first name.",
     missingEmail: "Enter your email address so we can reply.",
     invalidEmail: "Enter an email address in the format name@example.com.",
@@ -4122,25 +4246,77 @@ export const en: Messages = {
     subjectHint: "How can we help?",
     messageHint: "Describe your question or issue in detail…",
     faqs: [
-      { question: "How do I enroll in a course?", answer: "Sign in, choose a course in the catalog and check its enrollment conditions. Some courses require approval or assignment." },
-      { question: "Can I access courses offline?", answer: "You need an internet connection to access course content." },
-      { question: "How do I track my progress?", answer: "Check progress on your dashboard or in My courses." },
-      { question: "When do I get a certificate?", answer: "For courses offering certificates, complete all lessons, get required homework approved and pass all required assessments." },
-      { question: "How can I contact an instructor?", answer: "Send the course name and your question to support for guidance." },
-      { question: "Which payment methods can I use?", answer: "Contact billing to confirm which payment methods apply to your course." },
+      {
+        question: "How do I enroll in a course?",
+        answer:
+          "Sign in, choose a course in the catalog and check its enrollment conditions. Some courses require approval or assignment.",
+      },
+      {
+        question: "Can I access courses offline?",
+        answer: "You need an internet connection to access course content.",
+      },
+      {
+        question: "How do I track my progress?",
+        answer: "Check progress on your dashboard or in My courses.",
+      },
+      {
+        question: "When do I get a certificate?",
+        answer:
+          "For courses offering certificates, complete all lessons, get required homework approved and pass all required assessments.",
+      },
+      {
+        question: "How can I contact an instructor?",
+        answer:
+          "Send the course name and your question to support for guidance.",
+      },
+      {
+        question: "Which payment methods can I use?",
+        answer:
+          "Contact billing to confirm which payment methods apply to your course.",
+      },
     ],
     departments: [
-      { name: "General support", description: "Accounts, courses and general inquiries" },
-      { name: "Technical support", description: "Platform errors and technical issues" },
-      { name: "Billing and payments", description: "Payments, refunds and subscriptions" },
-      { name: "Course content", description: "Course materials and curriculum" },
-      { name: "Partnerships", description: "Business partnerships and collaboration" },
+      {
+        name: "General support",
+        description: "Accounts, courses and general inquiries",
+      },
+      {
+        name: "Technical support",
+        description: "Platform errors and technical issues",
+      },
+      {
+        name: "Billing and payments",
+        description: "Payments, refunds and subscriptions",
+      },
+      {
+        name: "Course content",
+        description: "Course materials and curriculum",
+      },
+      {
+        name: "Partnerships",
+        description: "Business partnerships and collaboration",
+      },
     ],
     topicsList: [
-      { title: "Getting started", description: "Create an account, find courses and use the dashboard." },
-      { title: "Courses and learning", description: "Enroll, study lessons, submit assignments and join discussions." },
-      { title: "Account and settings", description: "Update your profile, notifications, privacy and password." },
-      { title: "Billing and payments", description: "Payment methods, billing cycles, refunds and subscription management." },
+      {
+        title: "Getting started",
+        description: "Create an account, find courses and use the dashboard.",
+      },
+      {
+        title: "Courses and learning",
+        description:
+          "Enroll, study lessons, submit assignments and join discussions.",
+      },
+      {
+        title: "Account and settings",
+        description:
+          "Update your profile, notifications, privacy and password.",
+      },
+      {
+        title: "Billing and payments",
+        description:
+          "Payment methods, billing cycles, refunds and subscription management.",
+      },
     ],
   },
   homeLanding: {
@@ -4227,8 +4403,10 @@ export const en: Messages = {
       "The username and password did not match. Please check and try again.",
     connectionFailed: "Could not reach the server. Please try again.",
     rateLimited: "Too many attempts. Please wait a moment and try again.",
-    serverError: "The authentication service is temporarily unavailable. Please try again.",
-    timeoutError: "Sign-in timed out. Please check your connection and try again.",
+    serverError:
+      "The authentication service is temporarily unavailable. Please try again.",
+    timeoutError:
+      "Sign-in timed out. Please check your connection and try again.",
     usernameTooLong: "Username must be at most 80 characters.",
     passwordTooLong: "Password must not exceed 72 UTF-8 bytes.",
     emailTooLong: "Email must be at most 254 characters.",
@@ -4497,6 +4675,8 @@ export const en: Messages = {
     duplicateQuestion: "Duplicate question",
     surveyAnswer: "Try an answer…",
     surveyReplace: "Replace questions with this starter?",
+    templateStructureLockedHint:
+      "Question structure cannot be edited while this template is attached to a course or referenced by historical responses. Create a new template instead.",
     maxElements: "Maximum 100 elements or questions.",
     positionX: "X position (%)",
     positionY: "Y position (%)",
@@ -4826,6 +5006,10 @@ export const en: Messages = {
     anonymousLabel: "Submit anonymously",
     anonymousHint:
       "Administrators will see your rating and feedback without your name, email, or employee code.",
+    anonymousImmutableHint:
+      "This anonymity choice cannot be changed after your initial submission.",
+    anonymousLockedHint:
+      "Anonymity was locked when you first submitted and cannot be changed.",
     anonymousOnBadge: "Anonymous",
     anonymousOffBadge: "With your name",
     laterBtn: "Maybe later",
@@ -4837,6 +5021,9 @@ export const en: Messages = {
     saveError: "Could not save your review. Please try again.",
     notCompletedError:
       "You must complete all required course items before submitting a review.",
+    commentTooLongError: "Comment must be 2,000 characters or less.",
+    anonymityImmutableError:
+      "The anonymity setting cannot be changed after initial submission.",
     admin: {
       tabTitle: "Course ratings & reviews report",
       tabSubtitle:
@@ -4845,6 +5032,12 @@ export const en: Messages = {
       totalReviews: "Total reviews",
       anonymousReviews: "Anonymous reviews",
       distributionTitle: "Rating breakdown",
+      suppressedBanner: (minCohort) =>
+        `Anonymous feedback details or breakdowns are suppressed until at least ${minCohort} distinct anonymous learners respond within this scope.`,
+      suppressedValue: "Suppressed",
+      distributionSuppressed:
+        "Star breakdown is suppressed to protect small anonymous cohorts.",
+      timestampHidden: "Timestamp hidden for anonymity",
       starRowLabel: (stars) => `${stars} ★`,
       filterByStar: (stars) => `Filter by ${stars} stars`,
       clearFilter: "Show all",
@@ -4863,12 +5056,16 @@ export const en: Messages = {
   courseSurvey: {
     takeSurveyBtn: "Take survey",
     editSurveyBtn: "Update survey",
+    viewHistoricalBtn: "View submitted survey",
     submittedBadge: "Completed",
     pendingBadge: "Pending",
     dialogTitle: "Course survey",
     dialogEditTitle: "Update your survey response",
     dialogSubtitle:
       "Answer the survey attached to this course to help instructors and administrators improve training.",
+    historicalLockedTitle: "Historical survey response (read-only)",
+    historicalLockedDescription:
+      "This course switched to a new survey template after your submission. Your original response is preserved in read-only mode and cannot be overwritten.",
     requiredBadge: "Required",
     optionalBadge: "Optional",
     requiredError: "Please answer all required survey questions.",
@@ -4879,6 +5076,10 @@ export const en: Messages = {
     anonymousLabel: "Submit survey anonymously",
     anonymousHint:
       "When enabled, administrators only see your survey answers without your identity.",
+    anonymousImmutableHint:
+      "This anonymity choice cannot be changed after your initial submission.",
+    anonymousLockedHint:
+      "Anonymity was locked when you first submitted and cannot be changed.",
     anonymousOnBadge: "Anonymous",
     anonymousOffBadge: "With your name",
     closeBtn: "Close",
@@ -4889,6 +5090,14 @@ export const en: Messages = {
     updateSuccess: "Your survey response has been updated.",
     saveError: "Could not save your survey response. Please try again.",
     notAttachedError: "This course does not currently have an active survey.",
+    enrollmentRequiredError:
+      "An active course enrollment is required to submit this survey.",
+    templateChangedError:
+      "The course survey template has changed. Please review the updated questions and try again.",
+    anonymityImmutableError:
+      "The anonymity setting cannot be changed after initial submission.",
+    historicalLockedError:
+      "Your previous survey response is preserved and cannot be overwritten by a different survey template.",
     admin: {
       tabTitle: "Course survey report",
       tabSubtitle:
@@ -4900,6 +5109,14 @@ export const en: Messages = {
         "Attach a survey template in Basic Settings to display a dedicated Survey button to enrolled learners.",
       totalResponses: "Total responses",
       anonymousResponses: "Anonymous responses",
+      suppressedBanner: (minCohort) =>
+        `Anonymous survey details or breakdowns are suppressed until at least ${minCohort} distinct anonymous learners respond within this scope.`,
+      suppressedValue: "Suppressed",
+      optionBreakdownSuppressed:
+        "Option breakdown is suppressed to protect small anonymous cohorts.",
+      timestampHidden: "Timestamp hidden for anonymity",
+      historicalTemplateNotice:
+        "Historical responses from earlier templates are preserved read-only and excluded from current-template question statistics.",
       questionCountLabel: (count) =>
         count === 1 ? "1 question" : `${count} questions`,
       questionSummaryTitle: "Question breakdown",

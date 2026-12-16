@@ -1,5 +1,7 @@
 "use client";
-import { useState } from "react";
+import { useRef, useState } from "react";
+import { FormAlert } from "@/components/admin/admin-ui";
+import { enterpriseError } from "@/lib/admin-enterprise";
 import {
   Archive,
   CalendarDays,
@@ -110,24 +112,31 @@ export function CourseTable({
   const { t, locale } = useLocale();
   const b = t.courseBuilder;
   const [pendingConfirm, setPendingConfirm] = useState<{
-    type: "archive" | "delete";
+    type: "archive" | "delete" | "duplicate";
     course: AdminCourseItem;
   } | null>(null);
   const [isConfirming, setIsConfirming] = useState(false);
+  const [confirmError, setConfirmError] = useState<string | null>(null);
+  const confirmLockRef = useRef(false);
 
   const handleConfirm = async () => {
-    if (!pendingConfirm || isConfirming) return;
+    if (!pendingConfirm || confirmLockRef.current) return;
+    confirmLockRef.current = true;
     setIsConfirming(true);
+    setConfirmError(null);
     try {
       if (pendingConfirm.type === "archive") {
         await onChangeStatus(pendingConfirm.course, "ARCHIVED");
+      } else if (pendingConfirm.type === "duplicate") {
+        await onDuplicate(pendingConfirm.course);
       } else {
         await onDelete(pendingConfirm.course);
       }
       setPendingConfirm(null);
-    } catch {
-      // Keep dialog open so the user sees the error toast and can retry or cancel
+    } catch (error) {
+      setConfirmError(enterpriseError(error, t));
     } finally {
+      confirmLockRef.current = false;
       setIsConfirming(false);
     }
   };
@@ -162,7 +171,7 @@ export function CourseTable({
               <TableHead className="hidden whitespace-nowrap xl:table-cell">
                 {b.publishedAt}
               </TableHead>
-              <TableHead className="sticky right-0 z-20 whitespace-nowrap border-l border-border/70 bg-muted text-right shadow-[-6px_0_12px_-6px_rgba(15,23,42,0.08)] sm:w-32 dark:shadow-[-6px_0_12px_-6px_rgba(0,0,0,0.35)]">
+              <TableHead className="sticky right-0 z-20 whitespace-nowrap border-l border-border/70 bg-muted text-right shadow-sm sm:w-32">
                 <span className="sr-only">{dict.table.columns.actions}</span>
               </TableHead>
             </TableRow>
@@ -301,7 +310,11 @@ export function CourseTable({
                   </TableCell>
 
                   <TableCell className="hidden whitespace-nowrap py-3 sm:table-cell">
-                    <CourseStatusBadge status={course.status} dict={dict} />
+                    <CourseStatusBadge
+                      status={course.status}
+                      isPublic={course.isPublic}
+                      dict={dict}
+                    />
                   </TableCell>
 
                   <TableCell className="hidden whitespace-nowrap py-3 text-sm tabular-nums text-muted-foreground xl:table-cell">
@@ -310,7 +323,7 @@ export function CourseTable({
                       : "—"}
                   </TableCell>
 
-                  <TableCell className="sticky right-0 z-10 whitespace-nowrap border-l border-border/70 bg-card py-3 text-right shadow-[-6px_0_12px_-6px_rgba(15,23,42,0.08)] transition-colors group-hover:bg-muted dark:shadow-[-6px_0_12px_-6px_rgba(0,0,0,0.35)]">
+                  <TableCell className="sticky right-0 z-10 whitespace-nowrap border-l border-border/70 bg-card py-3 text-right shadow-sm transition-colors group-hover:bg-muted">
                     <div className="inline-flex items-center justify-end gap-1.5 whitespace-nowrap">
                       <Button
                         type="button"
@@ -366,7 +379,9 @@ export function CourseTable({
                             {dict.actions.edit}
                           </DropdownMenuItem>
                           <DropdownMenuItem
-                            onSelect={() => void onDuplicate(course)}
+                            onSelect={() =>
+                              setPendingConfirm({ type: "duplicate", course })
+                            }
                           >
                             <Copy aria-hidden="true" />
                             {dict.actions.duplicate}
@@ -458,25 +473,33 @@ export function CourseTable({
 
       <AlertDialog
         open={Boolean(pendingConfirm)}
-        onOpenChange={(open) =>
-          !open && !isConfirming && setPendingConfirm(null)
-        }
+        onOpenChange={(open) => {
+          if (!open && !isConfirming) {
+            setConfirmError(null);
+            setPendingConfirm(null);
+          }
+        }}
       >
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>
               {pendingConfirm?.type === "archive"
                 ? dict.confirmations.archiveTitle(pendingConfirm.course.title)
-                : pendingConfirm
-                  ? dict.confirmations.deleteTitle(pendingConfirm.course.title)
-                  : ""}
+                : pendingConfirm?.type === "duplicate"
+                  ? dict.confirmations.duplicateTitle(pendingConfirm.course.title)
+                  : pendingConfirm
+                    ? dict.confirmations.deleteTitle(pendingConfirm.course.title)
+                    : ""}
             </AlertDialogTitle>
             <AlertDialogDescription>
               {pendingConfirm?.type === "archive"
                 ? dict.confirmations.archiveDescription
-                : dict.confirmations.deleteDescription}
+                : pendingConfirm?.type === "duplicate"
+                  ? dict.confirmations.duplicateDescription
+                  : dict.confirmations.deleteDescription}
             </AlertDialogDescription>
           </AlertDialogHeader>
+          <FormAlert message={confirmError} />
           <AlertDialogFooter>
             <AlertDialogCancel disabled={isConfirming}>
               {dict.confirmations.cancel}
@@ -498,9 +521,13 @@ export function CourseTable({
                 ? isConfirming
                   ? dict.confirmations.archiving
                   : dict.confirmations.archiveConfirm
-                : isConfirming
-                  ? dict.confirmations.deleting
-                  : dict.confirmations.deleteConfirm}
+                : pendingConfirm?.type === "duplicate"
+                  ? isConfirming
+                    ? dict.confirmations.duplicating
+                    : dict.confirmations.duplicateConfirm
+                  : isConfirming
+                    ? dict.confirmations.deleting
+                    : dict.confirmations.deleteConfirm}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

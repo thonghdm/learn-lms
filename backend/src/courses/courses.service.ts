@@ -1,10 +1,17 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { CourseStatus } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { createLegacyDefaultHomeworkAssignment } from '../homework/homework-default';
 import { getCourseLessonLockChecker } from '../progress/course-gate.util';
 import { courseDisplayOrder } from './course-display-order';
 import {
+  assertOnlineChapterContentReady,
+  assertSafeCourseUrl,
   deleteUnusedAcademicCourse,
   lockAcademicCourse,
   publicationUpdate,
@@ -16,15 +23,60 @@ export class CoursesService {
   constructor(private prisma: PrismaService) {}
 
   async create(data: any, authorId: string) {
+    const title = typeof data?.title === 'string' ? data.title.trim() : '';
+    if (!title || title.length > 200) {
+      throw new BadRequestException('Course title must be 1..200 characters');
+    }
+    const description =
+      typeof data?.description === 'string' ? data.description.trim() : '';
+    const price = data?.price === undefined ? 0 : Number(data.price);
+    if (!Number.isFinite(price) || price < 0) {
+      throw new BadRequestException('Invalid course price');
+    }
+    assertSafeCourseUrl(data?.imageUrl, 'image');
+    const imageUrl =
+      typeof data?.imageUrl === 'string' ? data.imageUrl.trim() || null : null;
+    if (
+      data?.status !== undefined &&
+      !Object.values(CourseStatus).includes(data.status)
+    ) {
+      throw new BadRequestException('Invalid course status');
+    }
+    if (
+      data?.isPublished !== undefined &&
+      typeof data.isPublished !== 'boolean'
+    ) {
+      throw new BadRequestException('Invalid publication flag');
+    }
+    if (data?.isPublic !== undefined && typeof data.isPublic !== 'boolean') {
+      throw new BadRequestException('Invalid catalog visibility flag');
+    }
+    const status = resolveCourseStatus(
+      data?.status,
+      data?.isPublished,
+      CourseStatus.DRAFT,
+    );
+    if (status !== CourseStatus.PUBLISHED && data?.isPublic === true) {
+      throw new BadRequestException({
+        code: 'COURSE_PUBLIC_REQUIRES_PUBLISHED',
+        message:
+          'Only published courses can be publicly visible in the catalog.',
+      });
+    }
+    if (status === CourseStatus.PUBLISHED) {
+      assertOnlineChapterContentReady([]);
+    }
+
     return this.prisma.$transaction(async (tx) => {
       const course = await tx.course.create({
         data: {
-          title: data.title,
-          imageUrl: data.imageUrl || null,
-          description: data.description,
-          price: data.price || 0,
-          status: CourseStatus.PUBLISHED,
-          isPublic: true,
+          title,
+          imageUrl,
+          description,
+          price,
+          status,
+          isPublic: false,
+          publishedAt: null,
           authorId,
         },
         include: {
@@ -68,7 +120,10 @@ export class CoursesService {
           },
         },
         _count: {
-          select: { lessons: true, enrollments: { where: { status: 'ACTIVE' } } },
+          select: {
+            lessons: true,
+            enrollments: { where: { status: 'ACTIVE' } },
+          },
         },
         courseTags: {
           select: {
@@ -86,7 +141,7 @@ export class CoursesService {
 
   async findOne(
     id: string,
-    viewer?: { id?: string; role?: string } | null,
+    viewer?: { id?: string; isSystemAdmin?: boolean } | null,
   ) {
     const course = await this.prisma.course.findUnique({
       where: { id },
@@ -160,12 +215,11 @@ export class CoursesService {
         },
       },
     });
-    const isAdmin = viewer?.role === 'admin';
+    const isAdmin = viewer?.isSystemAdmin === true;
     if (
       !course ||
       course.organizationId !== 'default-academic' ||
-      (!isAdmin &&
-        course.status !== CourseStatus.PUBLISHED)
+      (!isAdmin && course.status !== CourseStatus.PUBLISHED)
     ) {
       throw new NotFoundException('Course not found');
     }
@@ -189,14 +243,18 @@ export class CoursesService {
       }
     }
 
-    if (!course.isPublic && !hasLearningAccess) throw new NotFoundException('Course not found');
+    if (!course.isPublic && !hasLearningAccess)
+      throw new NotFoundException('Course not found');
 
     const mediaIds = Array.from(
       new Set(
         course.lessons.flatMap((lesson) => {
           const ids: string[] = [];
           if (lesson.primaryMediaId) ids.push(lesson.primaryMediaId);
-          if (!isLocked(lesson.order) && Array.isArray(lesson.attachmentMediaIds)) {
+          if (
+            !isLocked(lesson.order) &&
+            Array.isArray(lesson.attachmentMediaIds)
+          ) {
             for (const raw of lesson.attachmentMediaIds) {
               if (typeof raw === 'string' && raw) ids.push(raw);
             }
@@ -235,8 +293,12 @@ export class CoursesService {
 
     const mappedAssessmentLinks = hasLearningAccess
       ? course.assessmentLinks.map((link) => {
-          const { questions, timeLimitEnabled, timeLimitMinutes, ...restAssessment } =
-            link.assessment;
+          const {
+            questions,
+            timeLimitEnabled,
+            timeLimitMinutes,
+            ...restAssessment
+          } = link.assessment;
           return {
             ...link,
             assessment: {
@@ -290,7 +352,7 @@ export class CoursesService {
           : null;
         const hasVideo = Boolean(
           lesson.videoUrl?.trim() ||
-            primaryAsset?.mimeType.startsWith('video/'),
+          primaryAsset?.mimeType.startsWith('video/'),
         );
 
         if (locked) {
@@ -319,7 +381,9 @@ export class CoursesService {
             ? lesson.attachmentMediaIds
                 .filter((raw): raw is string => typeof raw === 'string')
                 .map((mediaId) => mediaMap.get(mediaId))
-                .filter((item): item is NonNullable<typeof item> => Boolean(item))
+                .filter((item): item is NonNullable<typeof item> =>
+                  Boolean(item),
+                )
             : [],
           hasVideo,
           locked: false,
@@ -331,19 +395,94 @@ export class CoursesService {
   async update(id: string, data: any) {
     if (data && Object.hasOwn(data, 'learnerDisplayOrder'))
       throw new BadRequestException('Use the admin course ordering endpoint');
-    const { title, description, price, imageUrl, code, instructorId, status, isPublished } = data;
+    const {
+      title: rawTitle,
+      description: rawDescription,
+      price: rawPrice,
+      imageUrl: rawImageUrl,
+      code: rawCode,
+      instructorId,
+      status,
+      isPublished,
+      isPublic,
+    } = data;
     if (instructorId !== undefined)
-      throw new BadRequestException('Use the admin endpoint to change the course instructor');
+      throw new BadRequestException(
+        'Use the admin endpoint to change the course instructor',
+      );
     if (status !== undefined && !Object.values(CourseStatus).includes(status))
       throw new BadRequestException('Invalid course status');
     if (isPublished !== undefined && typeof isPublished !== 'boolean')
       throw new BadRequestException('Invalid publication flag');
+    if (isPublic !== undefined && typeof isPublic !== 'boolean')
+      throw new BadRequestException('Invalid catalog visibility flag');
+
+    let title: string | undefined;
+    if (rawTitle !== undefined) {
+      title = typeof rawTitle === 'string' ? rawTitle.trim() : '';
+      if (!title || title.length > 200) {
+        throw new BadRequestException('Course title must be 1..200 characters');
+      }
+    }
+    let description: string | undefined;
+    if (rawDescription !== undefined) {
+      if (typeof rawDescription !== 'string') {
+        throw new BadRequestException('Invalid course description');
+      }
+      description = rawDescription.trim();
+    }
+    let price: number | undefined;
+    if (rawPrice !== undefined) {
+      price = Number(rawPrice);
+      if (!Number.isFinite(price) || price < 0) {
+        throw new BadRequestException('Invalid course price');
+      }
+    }
+    assertSafeCourseUrl(rawImageUrl, 'image');
+    const imageUrl =
+      rawImageUrl === undefined
+        ? undefined
+        : typeof rawImageUrl === 'string'
+          ? rawImageUrl.trim() || null
+          : null;
+
+    let code: string | null | undefined;
+    if (rawCode !== undefined) {
+      const trimmed =
+        typeof rawCode === 'string' ? rawCode.trim().toUpperCase() : '';
+      if (
+        trimmed &&
+        (!/^[A-Za-z0-9._-]+$/.test(trimmed) || trimmed.length > 50)
+      ) {
+        throw new BadRequestException('Invalid course code');
+      }
+      code = trimmed || null;
+    }
+
     return this.prisma.$transaction(async (db) => {
       const course = await lockAcademicCourse(db, id);
+      if (code) {
+        const dup = await db.course.findFirst({
+          where: { code, id: { not: id } },
+          select: { id: true },
+        });
+        if (dup) {
+          throw new ConflictException(
+            `Course code "${code}" is already in use.`,
+          );
+        }
+      }
       const publication =
-        status !== undefined || isPublished !== undefined
-          ? await publicationUpdate(db, course, resolveCourseStatus(status, isPublished, course.status))
-          : { isPublic: course.status === CourseStatus.PUBLISHED };
+        status !== undefined ||
+        isPublished !== undefined ||
+        isPublic !== undefined
+          ? await publicationUpdate(
+              db,
+              course,
+              resolveCourseStatus(status, isPublished, course.status),
+              isPublic,
+            )
+          : {};
       return db.course.update({
         where: { id },
         data: { title, description, price, imageUrl, code, ...publication },

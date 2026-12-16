@@ -39,7 +39,7 @@ export function AiQuestionGeneratorTab() {
   const id = useId();
 
   const status = useAdminResource<AiWizardStatusResponse>(
-    "/admin/courses/ai-wizard/status",
+    "/admin/questions/ai-status",
   );
   const configured = Boolean(status.data?.configured);
   const tags = useCourseOptions<Tag>("/admin/tags");
