@@ -21,7 +21,7 @@ export function AttendanceQrModal({
   const { t } = useLocale();
   const d = t.attendance;
   const resource = useAdminResource<AttendanceQr>(`${basePath}/qr`, {
-    keepPreviousData: true,
+    keepPreviousData: false,
     preserveDataOnError: true,
   });
   const serverNow = resource.data?.serverNow ?? session.serverNow;
@@ -55,10 +55,25 @@ export function AttendanceQrModal({
   );
   usePolling(reload, 45_000, { enabled: !expired, refetchOnFocus: true });
   useEffect(() => {
+    reload();
+  }, [session.status, reload]);
+  useEffect(() => {
     if (expired) reload();
   }, [expired, reload]);
-  const tokenExpired = resource.data && now >= Date.parse(resource.data.expiresAt);
-  const qr = !expired && resource.data && !tokenExpired ? qrcode(0, "M") : null;
+  const expectedPhase =
+    session.status === "CHECK_IN_OPEN"
+      ? "IN"
+      : session.status === "CHECK_OUT_OPEN"
+        ? "OUT"
+        : null;
+  const phaseMatches =
+    !expectedPhase || resource.data?.phase === expectedPhase;
+  const tokenExpired =
+    resource.data && now >= Date.parse(resource.data.expiresAt);
+  const qr =
+    !expired && resource.data && phaseMatches && !tokenExpired
+      ? qrcode(0, "M")
+      : null;
   if (qr && resource.data) {
     qr.addData(resource.data.scanUrl);
     qr.make();

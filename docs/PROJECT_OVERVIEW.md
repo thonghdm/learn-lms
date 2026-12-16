@@ -1333,7 +1333,7 @@ Mỗi file có checklist riêng về đường chính, validation, timeout, quy�
 | [FL-22](flows/FL-22-org-training.md#checklist-qa)           | Giao học, quiz, chứng chỉ và báo cáo tổ chức                |
 | [FL-23](flows/FL-23-team.md#checklist-qa)                   | Báo cáo Team Center                                         |
 | [FL-24](flows/FL-24-offline-sessions.md#checklist-qa)       | Tạo buổi đúng khóa/quyền, proctor, cạnh tranh sức chứa PostgreSQL, hủy buổi/đăng ký, đồng bộ enrollment/roster/FL-25, điều chuyển, timezone, timeout/polling và audit |
-| [FL-25](flows/FL-25-attendance.md#checklist-qa)             | QR ẩn khi hết hạn kể cả khi tải lại lỗi, ký lại sau lỗi, IN/OUT đồng thời, sửa và hủy cần lý do có nội dung, bảo toàn audit. [Kiểm chứng](FL-25-IMPLEMENTATION.md) |
+| [FL-25](flows/FL-25-attendance.md#checklist-qa)             | QR ẩn khi hết hạn kể cả khi tải lại lỗi, chặn PNG hỏng/giải nén lỗi, xử lý timeout không tự gửi lại kèm đối chiếu server, đồng thời chéo PostgreSQL R16, nhất quán lưu trữ chữ ký R17, phân quyền/IDOR R20 và audit. [Kiểm chứng](FL-25-IMPLEMENTATION.md) |
 | [FL-26](flows/FL-26-ai.md#checklist-qa)                     | AI tư vấn và sinh nội dung                                  |
 | [FL-27](flows/FL-27-startup-jobs.md#checklist-qa)           | Khởi động, migration và tác vụ nền                          |
 | [FL-28](flows/FL-28-support.md#checklist-qa)                | Điều hướng hỗ trợ và liên hệ                                |

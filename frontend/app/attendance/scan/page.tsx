@@ -11,10 +11,19 @@ import { useAdminResource } from "@/hooks/useAdminResource";
 import { ButtonLoading, PageLoading, ProgressLoading, SectionLoading } from "@/components/ui/loading";
 import { ErrorState } from "@/components/ui/error-state";
 import { useSafeMutation } from "@/hooks/useAsyncLifecycle";
-import { getLocalizedApiError } from "@/lib/api-error";
-import { formatSessionDateTime, submitAttendance } from "@/lib/attendance";
+import api from "@/lib/api";
+import { classifyApiError, getLocalizedApiError } from "@/lib/api-error";
+import {
+  formatSessionDateTime,
+  resolveAttendance,
+  submitAttendance,
+} from "@/lib/attendance";
 import { useLocale } from "@/lib/i18n/use-locale";
-import type { AttendanceResolve } from "@/types/attendance";
+import type {
+  AttendanceResolve,
+  AttendanceStatus,
+  OfflineSession,
+} from "@/types/attendance";
 
 function AttendanceScan() {
   const token = useSearchParams().get("token") ?? "";
@@ -32,9 +41,12 @@ function AttendanceScanContent({ token }: { token: string }) {
   );
   const [signature, setSignature] = useState<Blob | null>(null);
   const [done, setDone] = useState<string | null>(null);
+  const [reconciledStatus, setReconciledStatus] =
+    useState<AttendanceStatus | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [uploadProgress, setUploadProgress] = useState<number | null>(null);
   const record = resource.data;
+  const effectiveStatus = reconciledStatus ?? record?.status;
   const apiError = resource.error as {
     response?: { status?: number; data?: { message?: string | string[] } };
   } | null;
@@ -46,14 +58,44 @@ function AttendanceScanContent({ token }: { token: string }) {
       .includes("expired");
   const completed =
     record &&
+    effectiveStatus &&
     (record.phase === "IN"
-      ? ["CHECKED_IN", "CHECKED_OUT"].includes(record.status)
-      : record.status === "CHECKED_OUT");
+      ? ["CHECKED_IN", "CHECKED_OUT"].includes(effectiveStatus)
+      : effectiveStatus === "CHECKED_OUT");
+  const reconcileOutcome = async () => {
+    try {
+      const fresh = await resolveAttendance(token);
+      setReconciledStatus(fresh.status);
+      return;
+    } catch {
+      const courseId = record?.session.courseId ?? record?.session.course?.id;
+      const sessionId = record?.session.id;
+      if (!courseId || !sessionId) return;
+      try {
+        const { data: sessions } = await api.get<OfflineSession[]>(
+          `/learner/courses/${encodeURIComponent(courseId)}/sessions`,
+        );
+        const match = sessions.find((s) => s.id === sessionId);
+        if (match?.myStatus) {
+          setReconciledStatus(match.myStatus);
+        }
+      } catch {}
+    }
+  };
   const { run: submit, pending: busy } = useSafeMutation(async () => {
     setError(null);
     setUploadProgress(null);
-    await submitAttendance(token, signature, setUploadProgress);
-    setDone(token);
+    try {
+      await submitAttendance(token, signature, setUploadProgress);
+      setDone(token);
+    } catch (err) {
+      if (classifyApiError(err).isUncertainOutcome) {
+        setError(t.common.loading.ambiguousOutcome);
+        await reconcileOutcome();
+        return;
+      }
+      setError(getLocalizedApiError(err, t));
+    }
   });
   const callback = `/attendance/scan?${new URLSearchParams({ token })}`;
   useEffect(() => {
@@ -140,7 +182,7 @@ function AttendanceScanContent({ token }: { token: string }) {
               loading={busy}
               loadingText={t.common.loading.submitting}
               disabled={record.requireLearnerSignature && !signature}
-              onClick={() => void submit().catch((error) => setError(getLocalizedApiError(error, t)))}
+              onClick={() => void submit()}
             >
               {record.phase === "IN" ? d.submitIn : d.submitOut}
             </ButtonLoading>

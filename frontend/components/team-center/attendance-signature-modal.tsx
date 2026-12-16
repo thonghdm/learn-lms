@@ -126,6 +126,7 @@ export function AttendanceSignatureModal({
             <ErrorState
               message={getLocalizedApiError(save.error, t, {
                 fallback: d.error,
+                isCriticalNonIdempotent: true,
               })}
             />
           ) : null}
