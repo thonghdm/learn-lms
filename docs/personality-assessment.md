@@ -38,7 +38,7 @@ Mỗi trang có bảy câu và bảy lựa chọn, với mức trung lập đư�
 | `/admin/personality/settings`                                    | GET cấu hình, PUT cập nhật                       |
 | `/admin/personality/reports?month=YYYY-MM`                       | GET báo cáo tháng trong phạm vi cấp quyền        |
 | `/personality/{overview,admin-access,history}`                   | GET tổng quan cá nhân, quyền và lịch sử          |
-| `/personality/invitation/check`                                  | POST kiểm tra và ghi nhận đã mời                 |
+| `/personality/invitation/check`                                  | POST kiểm tra, không ghi nhận đã hiển thị         |
 | `/personality/invitation`                                        | PUT trì hoãn hoặc từ chối                        |
 | `/personality/consent`                                           | PUT đồng ý hoặc thu hồi đóng góp tổng hợp        |
 | `/personality/data`                                              | DELETE xóa dữ liệu khảo sát của chính mình       |
@@ -48,7 +48,7 @@ Mỗi trang có bảy câu và bảy lựa chọn, với mức trung lập đư�
 | `/personality/attempts/:id/submit`                               | POST hoàn thành và trả ID kết quả để mở chi tiết |
 | `/personality/results/:id`                                       | GET kết quả của chính người dùng                 |
 
-Quyền bổ sung gồm `personality_question:view/create/update`, `personality_assessment:view/create/update/publish`, `personality_report:view` và `personality_settings:view/update`. Quản lý có quyền báo cáo chỉ xem khu vực mà họ quản lý. Quyền báo cáo không mở quyền đọc câu trả lời hay kết quả của từng người.
+Quyền bổ sung gồm `personality_question:view/create/update`, `personality_assessment:view/create/update/publish`, `personality_report:view` và `personality_settings:view/update`. Các endpoint quản trị và báo cáo yêu cầu tài khoản active có membership active trong `default-academic`. Quản lý có quyền báo cáo chỉ xem khu vực mà họ quản lý, kể cả khi chỉ quản một OrgUnit con. Quyền báo cáo không mở quyền đọc câu trả lời hay kết quả của từng người.
 
 Mô hình, luồng hoạt động và giới hạn thống kê được mô tả trong [thiết kế đã duyệt](superpowers/specs/2026-12-10-personality-assessment-design.md).
 
@@ -61,4 +61,8 @@ Mô hình, luồng hoạt động và giới hạn thống kê được mô tả
 | Seed       | `backend/scripts/seed-personality.cjs`, `backend/scripts/personality-questions.cjs`                                                                                                                                                                                                                                           |
 | Quản trị   | `frontend/app/admin/personality/`, `frontend/app/admin/layout.tsx`, `frontend/lib/admin-nav.ts`, `frontend/lib/admin-role-permissions.ts`, `frontend/types/admin-org-rbac.ts`, `frontend/components/admin/roles/PermissionMatrix.tsx`                                                                                         |
 | Người dùng | `frontend/app/personality/`, `frontend/app/profile/page.tsx`, `frontend/app/profile/profile-personality.tsx`, `frontend/components/auth/{auth-provider,personality-invitation}.tsx`, `frontend/components/personality/likert-row.tsx`, `frontend/lib/personality.ts`, loại thông điệp và ba locale trong `frontend/lib/i18n/` |
-| Kiểm thử   | `backend/src/personality/scoring.spec.ts`, `backend/test/personality.e2e-spec.ts`, `frontend/tests/personality.spec.ts`                                                                                                                                                                                                       |
+| Kiểm thử   | `backend/src/personality/scoring.spec.ts`, `backend/src/personality/personality-import.spec.ts`, `backend/test/personality.e2e-spec.ts`, `backend/test/fl29-personality-assessment.e2e-spec.ts`, `frontend/tests/personality.spec.ts`, `frontend/tests/fl29-personality-assessment.spec.ts`, `frontend/tests/fl29-live-bff.spec.ts` |
+
+## Kiểm tra ngưỡng báo cáo
+
+Chín người đồng ý có tổng cộng mười lượt vẫn bị ẩn phân bố. Ngưỡng mười người không loại trừ suy luận khi so sánh các nhóm chồng lấn hoặc các lần truy vấn. Xem [FL-29](flows/FL-29-personality-assessment.md).

@@ -39,6 +39,20 @@ export class PersonalityController {
   @Header('Cache-Control', 'no-store')
   async adminAccess(@Req() { user }: ActorRequest) {
     const actor = await this.rbac.user(user.id);
+    if (!(await this.rbac.hasActiveAcademicMembership(user.id))) {
+      return {
+        questions: false,
+        createQuestion: false,
+        editQuestion: false,
+        assessments: false,
+        createVersion: false,
+        editVersion: false,
+        publish: false,
+        reports: false,
+        settings: false,
+        editSettings: false,
+      };
+    }
     return {
       questions: hasPermission(actor, 'personality_question', 'view'),
       createQuestion: hasPermission(actor, 'personality_question', 'create'),

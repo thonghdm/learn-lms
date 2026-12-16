@@ -8,6 +8,7 @@ import {
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { RbacAction, RbacModuleKey } from './rbac.constants';
+import { ACADEMIC_ORGANIZATION_ID } from '../team-center/team-scope.service';
 export type Db = Prisma.TransactionClient;
 export const roleInclude = { userRoles: { include: { role: true } } } as const;
 export type Actor = Prisma.UserGetPayload<{ include: typeof roleInclude }>;
@@ -57,6 +58,18 @@ export class RbacService {
   }
   async isSystemAdmin(id: string) {
     return isAdmin(await this.user(id));
+  }
+  async hasActiveAcademicMembership(id: string) {
+    return Boolean(
+      await this.db.membership.findFirst({
+        where: {
+          userId: id,
+          organizationId: ACADEMIC_ORGANIZATION_ID,
+          active: true,
+        },
+        select: { id: true },
+      }),
+    );
   }
   async getUserHighestRoleLevel(id: string) {
     return highestLevel(await this.user(id));
@@ -139,10 +152,10 @@ export class RbacService {
     const roles =
       ids === undefined
         ? await db.role.findMany({
-          where:
-            legacyRole === 'admin'
-              ? { isSystemAdmin: true }
-              : { isDefault: true, isSystemAdmin: false },
+            where:
+              legacyRole === 'admin'
+                ? { isSystemAdmin: true }
+                : { isDefault: true, isSystemAdmin: false },
           })
         : await db.role.findMany({ where: { id: { in: ids } } });
     if (!roles.length || (ids && roles.length !== new Set(ids).size))

@@ -45,6 +45,8 @@ export class PersonalityReportService {
 
   async monthly(userId: string, month?: string) {
     const actor = await this.rbac.user(userId);
+    if (!(await this.rbac.hasActiveAcademicMembership(userId)))
+      throw new ForbiddenException();
     const admin = isAdmin(actor);
     const managed = new Set(
       admin ? [] : await this.scope.getManagedOrgUnitIds(userId),
@@ -96,20 +98,42 @@ export class PersonalityReportService {
       }),
     ]);
     const byId = new Map(units.map((unit) => [unit.id, unit]));
-    const headquarters = units.find(({ code, parentId }) => code === 'HQ' && !parentId);
+    const headquarters = units.find(
+      ({ code, parentId }) => code === 'HQ' && !parentId,
+    );
     const regionUnits = units.filter(({ id, parentId }) =>
-      parentId === null ? id !== headquarters?.id : parentId === headquarters?.id,
+      parentId === null
+        ? id !== headquarters?.id
+        : parentId === headquarters?.id,
     );
     const regions = new Map<string, typeof users>();
     for (const user of users) {
+      if (!admin && (!user.orgUnitId || !managed.has(user.orgUnitId))) continue;
       let unit = user.orgUnitId ? byId.get(user.orgUnitId) : undefined;
       if (!unit) continue;
       const seen = new Set<string>();
-      while (unit.parentId && unit.parentId !== headquarters?.id && !seen.has(unit.id)) {
-        seen.add(unit.id);
-        const parent = byId.get(unit.parentId);
-        if (!parent) break;
-        unit = parent;
+      if (admin) {
+        while (
+          unit.parentId &&
+          unit.parentId !== headquarters?.id &&
+          !seen.has(unit.id)
+        ) {
+          seen.add(unit.id);
+          const parent = byId.get(unit.parentId);
+          if (!parent) break;
+          unit = parent;
+        }
+      } else {
+        while (
+          unit.parentId &&
+          managed.has(unit.parentId) &&
+          !seen.has(unit.id)
+        ) {
+          seen.add(unit.id);
+          const parent = byId.get(unit.parentId);
+          if (!parent) break;
+          unit = parent;
+        }
       }
       const group = regions.get(unit.id) ?? [];
       group.push(user);
