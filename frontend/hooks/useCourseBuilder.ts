@@ -1,5 +1,6 @@
 "use client";
 import { useRef, useCallback, useEffect, useState } from "react";
+import { classifyApiError } from "@/lib/api-error";
 import { toast } from "sonner";
 import { allPages } from "@/lib/admin-course-builder";
 import { enterpriseError } from "@/lib/admin-enterprise";
@@ -33,7 +34,18 @@ export function useCourseOptions<T>(url: string | null) {
     },
   };
 }
-export function useBuilderMutation() {
+export function useBuilderError(onUncertain?: () => void) {
+  const { t } = useLocale();
+  return (error: unknown) => {
+    if (onUncertain && classifyApiError(error).isUncertainOutcome) {
+      toast.error(t.common.loading.ambiguousOutcome);
+      onUncertain();
+    } else toast.error(enterpriseError(error, t));
+  };
+}
+
+export function useBuilderMutation(onUncertain?: () => void) {
+  const reportError = useBuilderError(onUncertain);
   const { t } = useLocale();
   const lock = useRef(false);
   const [busy, setBusy] = useState(false);
@@ -49,14 +61,14 @@ export function useBuilderMutation() {
       toast.success(typeof success === "function" ? success(result) : success);
       return true;
     } catch (error) {
-      toast.error(enterpriseError(error, t));
+      reportError(error);
       return false;
     } finally {
       lock.current = false;
       setBusy(false);
     }
   };
-  return { busy, run };
+  return { busy, run, reportError };
 }
 export function useDirtyForm(
   dirty: boolean,

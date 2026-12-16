@@ -124,3 +124,9 @@ Yêu cầu cấp khóa chỉ lưu đích khóa. Nếu đăng ký lộ trình m�
 ## Đối chiếu FL-06 ngày 15/12/2026
 
 Với một khóa bắt buộc không bài có tiến độ cũ 100%, kiểm tra số khóa hoàn thành và tiến độ lộ trình đều bằng 0. Xem [QA bài học](FL-06-lesson.md).
+
+### Đối chiếu [FL-17](FL-17-training-rules.md)
+
+Khi quản trị xuất bản hoặc thay danh sách đang xuất bản, tất cả khóa phải PUBLISHED, kể cả nội bộ. Có thể giao trước DRAFT. Thêm khóa vào gói AUTO_ENROLL hoặc khôi phục gói từ ARCHIVED cần thêm quyền giao và đồng bộ trong giao dịch. Kiểm quota sau sửa tiêu đề, bỏ khóa và khôi phục. Tiến độ chương trình tính lại theo cấu hình live.
+
+[FL-17 · D17-07](FL-17-training-rules.md) · Gói DRAFT chỉ lưu quy tắc. Kiểm khi xuất bản lần đầu mới cấp quyền theo người hiện khớp và khi lưu trữ chỉ dừng nghĩa vụ của gói.

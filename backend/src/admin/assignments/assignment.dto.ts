@@ -76,7 +76,7 @@ export class CreateAssignmentDto {
   @IsEnum(AssignmentPolicy)
   policy?: AssignmentPolicy;
   @ValidateIf((_object, value) => value !== undefined)
-  @IsDateString()
+  @IsDateString({ strict: true })
   dueAt?: string;
   @ValidateIf((_object, value) => value !== undefined)
   @IsString()
@@ -88,4 +88,12 @@ export class ReviewRequestDto {
   @IsString()
   @MaxLength(10000)
   reviewNote?: string;
+}
+
+export class SyncAssignmentDto {
+  @ValidateIf((_object, value) => value !== undefined)
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(100)
+  after?: string;
 }

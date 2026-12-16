@@ -17,7 +17,6 @@ import {
   Trash2,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
-import { enterpriseError } from "@/lib/admin-enterprise";
 import { toast } from "sonner";
 import { Button, ButtonLoading } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -76,7 +75,6 @@ export function ProgramsTab() {
   const [showAllCourses, setShowAllCourses] = useState<Set<string>>(
     () => new Set(),
   );
-  const { run } = useBuilderMutation();
   const { isBusy, runKeyed } = useKeyedBusy();
   const { runKeyed: runRow } = useKeyedBusy();
   const query = new URLSearchParams({
@@ -88,6 +86,8 @@ export function ProgramsTab() {
     `/admin/programs?${query}`,
     { keepPreviousData: true },
   );
+  const { run, reportError } = useBuilderMutation(resource.reload);
+  const permissions = resource.data?.capabilities;
   const hasFilters = Boolean(list.search.trim());
 
   const toggleSetValue = (
@@ -115,7 +115,7 @@ export function ProgramsTab() {
       toast.success(t.common.admin.saved);
       resource.reload();
     } catch (error) {
-      toast.error(enterpriseError(error, t));
+      reportError(error);
     }
   }));
 
@@ -124,9 +124,9 @@ export function ProgramsTab() {
       const { data } = await api.post<LearningProgram>(`/admin/programs/${program.id}/duplicate`);
       toast.success(t.common.admin.saved);
       resource.reload();
-      setEditing(data);
+      if (permissions?.update) setEditing(data);
     } catch (error) {
-      toast.error(enterpriseError(error, t));
+      reportError(error);
     }
   }));
 
@@ -164,12 +164,13 @@ export function ProgramsTab() {
           <Button
             type="button"
             variant="outline"
+            disabled={!permissions?.update}
             onClick={() => setShowLearnerOrder(true)}
           >
             <ArrowUpDown aria-hidden="true" />
             {p.learnerOrder}
           </Button>
-          <Button type="button" onClick={() => setEditing(null)}>
+          <Button type="button" disabled={!permissions?.create} onClick={() => setEditing(null)}>
             <Plus aria-hidden="true" />
             {p.add}
           </Button>
@@ -250,6 +251,7 @@ export function ProgramsTab() {
                                   <button
                                     type="button"
                                     className="line-clamp-2 text-left text-sm font-semibold text-foreground hover:text-primary hover:underline"
+                                    disabled={!permissions?.update}
                                     onClick={() => setEditing(program)}
                                   >
                                     {program.title}
@@ -360,7 +362,7 @@ export function ProgramsTab() {
                                       : p.pinAction(program.title)
                                   }
                                   loading={isBusy(`${program.id}:pin`)}
-                                  disabled={isBusy(`${program.id}:duplicate`)}
+                                  disabled={!permissions?.update || isBusy(`${program.id}:duplicate`)}
                                   onClick={() => void togglePin(program)}
                                 >
                                   <Pin
@@ -380,7 +382,7 @@ export function ProgramsTab() {
                                   aria-label={p.duplicateAction(program.title)}
                                   title={p.duplicateAction(program.title)}
                                   loading={isBusy(`${program.id}:duplicate`)}
-                                  disabled={isBusy(`${program.id}:pin`)}
+                                  disabled={!permissions?.create || isBusy(`${program.id}:pin`)}
                                   onClick={() =>
                                     void duplicateProgram(program)
                                   }
@@ -392,7 +394,7 @@ export function ProgramsTab() {
                                   variant="outline"
                                   size="icon-sm"
                                   className="size-8 rounded-full text-muted-foreground hover:text-primary"
-                                  disabled={isBusy(`${program.id}:pin`) || isBusy(`${program.id}:duplicate`)}
+                                  disabled={!permissions?.update || isBusy(`${program.id}:pin`) || isBusy(`${program.id}:duplicate`)}
                                   aria-label={p.editAction(program.title)}
                                   title={p.editAction(program.title)}
                                   onClick={() => setEditing(program)}
@@ -404,7 +406,7 @@ export function ProgramsTab() {
                                   variant="outline"
                                   size="icon-sm"
                                   className="size-8 rounded-full text-destructive hover:bg-destructive-soft"
-                                  disabled={isBusy(`${program.id}:pin`) || isBusy(`${program.id}:duplicate`)}
+                                  disabled={!permissions?.delete || isBusy(`${program.id}:pin`) || isBusy(`${program.id}:duplicate`)}
                                   aria-label={p.deleteAction(program.title)}
                                   title={p.deleteAction(program.title)}
                                   onClick={() => setDeleting(program)}
@@ -488,6 +490,7 @@ export function ProgramsTab() {
         <ProgramForm
           key={editing?.id ?? "new"}
           program={editing}
+          onUncertain={resource.reload}
           onClose={() => setEditing(undefined)}
           onSaved={() => {
             setEditing(undefined);

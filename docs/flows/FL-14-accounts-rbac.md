@@ -92,3 +92,7 @@ Chi tiết đầy đủ: [FL-14-AUDIT-AND-IMPLEMENTATION-PLAN.md](../FL-14-AUDIT
 ### Kết quả kiểm chứng (15/12/2026)
 
 Node `v24.24.0`, `pnpm 10.28.2`, PostgreSQL cô lập (`127.0.0.1:55514`, schema `e2e_*`, bật `InternalApiKeyGuard`): `fl14-rbac-security.e2e-spec.ts` (4/4 PASS, gồm Case A/B/C chồng lấn thực sự), `admin-org-rbac.e2e-spec.ts` (2/2 PASS), `org-unit-transfers.e2e-spec.ts` (1/1 PASS), `backend tsc --noEmit` + `build` PASS, `frontend tsc --noEmit` PASS. `eslint` frontend gặp lỗi thiếu `eslint-plugin-import` trong môi trường; kiểm thử trình duyệt/Playwright chưa chạy (dời QA phát hành).
+
+### Đối chiếu [FL-17](FL-17-training-rules.md)
+
+Giao khóa tập trung cần course_assignment:create, độc lập quyền duyệt và phạm vi quản lý. Kiểm lại phiên, membership và quyền sau khóa TenantConfig. Tạo hoặc kích hoạt lại nhân viên, đổi vai trò và chuyển quyền quản trị chạy đồng bộ sau commit. Thử thu hồi quyền khi thao tác đang chờ khóa.

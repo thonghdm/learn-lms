@@ -7,6 +7,7 @@ import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
 import { lockTransactionKey } from '../../prisma/transaction-lock';
 import { Db, RbacService } from '../../rbac/rbac.service';
+import { finalizeTemporaryMediaAssets } from '../media/media-finalization.helper';
 import { computeSurveyTemplateRevision } from '../../learner/survey-template-revision';
 import { validateName } from '../roles/roles.service';
 import {
@@ -44,7 +45,11 @@ export class TemplatesService {
     if (!item) throw new NotFoundException('Template not found');
     return item;
   }
-  create(kind: Kind, dto: CertificateTemplateDto | SurveyTemplateDto) {
+  create(
+    kind: Kind,
+    dto: CertificateTemplateDto | SurveyTemplateDto,
+    actorId?: string,
+  ) {
     if (kind === 'certificate')
       validateCertificateConfig((dto as CertificateTemplateDto).configJson);
     else validateSurveyQuestions((dto as SurveyTemplateDto).questionsJson);
@@ -52,6 +57,14 @@ export class TemplatesService {
     return this.rbac.mutate(async (db) => {
       if (kind === 'certificate') {
         const c = dto as CertificateTemplateDto;
+        if (actorId) {
+          await finalizeTemporaryMediaAssets(db, actorId, {
+            texts: [
+              c.backgroundUrl,
+              c.configJson !== undefined ? JSON.stringify(c.configJson) : undefined,
+            ],
+          });
+        }
         return db.certificateTemplate.create({
           data: {
             nameI18n,
@@ -73,6 +86,7 @@ export class TemplatesService {
     kind: Kind,
     id: string,
     dto: UpdateCertificateTemplateDto | UpdateSurveyTemplateDto,
+    actorId?: string,
   ) {
     if (kind === 'certificate')
       validateCertificateConfig(
@@ -89,6 +103,14 @@ export class TemplatesService {
       const existing = await this.get(kind, id, db);
       if (kind === 'certificate') {
         const c = dto as UpdateCertificateTemplateDto;
+        if (actorId) {
+          await finalizeTemporaryMediaAssets(db, actorId, {
+            texts: [
+              c.backgroundUrl,
+              c.configJson !== undefined ? JSON.stringify(c.configJson) : undefined,
+            ],
+          });
+        }
         return db.certificateTemplate.update({
           where: { id },
           data: {

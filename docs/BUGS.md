@@ -138,15 +138,17 @@ PASS ca API offline create/update trả 400 khi bật và giữ false.
 
 ### B-018
 
+[FL-28](flows/FL-28-support.md) kiểm tra thêm chuyển vi, zh-TW, en và tải lại /help. Thuộc tính lang được đồng bộ tại `frontend/lib/site-settings-context.tsx:50`. Lỗi chữ tiếng Anh cố định trên desktop nằm ở bản sao FAQ và form liên hệ. Hai bố cục hiện dùng chung thành phần theo locale.
+
 Root HTML dùng default locale của repo và đồng bộ lang khi đổi locale. Form tạo và sửa bài legacy dùng dictionary vi, zh-TW, en. `frontend/app/layout.tsx:47`, `frontend/lib/site-settings-context.tsx:28`, `frontend/components/admin/CreateLessonModal.tsx:52`.
 
-PASS Playwright đọc HTML lang và mở form ở vi và zh-TW từ giao diện en.
+PASS Playwright đọc HTML lang (`vi`, `zh-TW`, `en`) và kiểm i18n trên `fl19-site-settings.spec.ts` (mở form lesson legacy ở `vi`/`zh-TW` đã kiểm trước đó và đối chiếu tĩnh `CreateLessonModal.tsx`/`EditLessonModal.tsx`).
 
 ### B-019
 
 Metadata mặc định dùng tên hệ thống. Provider cập nhật phần tên thương hiệu của title khi khớp template và giữ phần tên khóa. `frontend/app/layout.tsx:28`, `frontend/lib/site-settings-context.tsx:75`.
 
-PASS Playwright với hai khóa và thương hiệu thay đổi. Cả hai title mang tên từng khóa. Đợt kiểm toán FL-02 đã sửa đồng bộ `<title>` streaming trong `SiteSettingsProvider` (theo dõi thêm `document.body` và `usePathname()`) để `document.title` luôn giữ tên khóa kèm tên thương hiệu động từ `site-settings/public`.
+PASS Playwright với hai khóa và thương hiệu thay đổi. Cả hai title mang tên từng khóa. Đợt kiểm toán FL-02 đã sửa đồng bộ `<title>` streaming trong `SiteSettingsProvider` (theo dõi thêm `document.body` và `usePathname()`) để `document.title` luôn giữ tên khóa kèm tên thương hiệu động từ `site-settings/public`. Đã tái xác nhận bằng Playwright ở đợt kiểm toán FL-19 (`frontend/tests/fl19-site-settings.spec.ts`).
 
 ### B-020
 
@@ -194,7 +196,7 @@ Kiểm bằng suite org-unit-transfers.
 
 Form gửi UUID string, không còn trường duration/order không được ghi. Admin append sau order lớn nhất. Form sửa đọc content và ghi content. `frontend/components/admin/CreateLessonModal.tsx:72`, `frontend/components/admin/EditLessonModal.tsx:82`, `backend/src/admin/admin.service.ts:493`, `backend/test/admin-courses.e2e-spec.ts:181`.
 
-Ca API tạo/sửa bài bằng UUID. PASS Playwright mở form localized. Ca ghi thông qua trình duyệt chưa kiểm chứng.
+Ca API tạo/sửa bài bằng UUID đã chạy và được tái xác nhận tại đợt đóng FL-19: PostgreSQL E2E (`backend/test/fl19-site-settings.e2e-spec.ts` — `POST /admin/lessons`, `PATCH /admin/lessons/:id`, `GET /admin/lessons` trên PostgreSQL 16 cổng `5439`) và Playwright UI smoke test (`frontend/tests/fl19-site-settings.spec.ts` — `CreateLessonModal.tsx` gửi `courseId` UUID string, `EditLessonModal.tsx` nạp/gửi `content` cùng i18n `t.legacyLessons`). Ghi nhận thêm từ baseline lint: `CreateLessonModal.tsx:118` và `EditLessonModal.tsx:125` có lỗi `react-hooks/refs` tồn tại sẵn từ baseline `0f243fd` để bảo trì riêng.
 
 ### B-028
 
@@ -281,3 +283,9 @@ Xem [bằng chứng và giới hạn](FL-06-AUDIT-AND-IMPLEMENTATION-PLAN.md) v�
 ## Hồi quy FL-14 (15/12/2026)
 
 B-014, B-022, B-026 giữ nguyên trạng thái đã sửa. Các phát hiện bảo mật & phân quyền mới (F14-01..F14-05) đã được khắc phục và kiểm chứng trên PostgreSQL cô lập; chi tiết xem [FL-14-AUDIT-AND-IMPLEMENTATION-PLAN.md](FL-14-AUDIT-AND-IMPLEMENTATION-PLAN.md).
+
+### FL-17 · Kiểm tra lại ngày 15/12/2026
+
+[Bảng tái hiện, mức độ và bằng chứng F17-01 đến F17-10](FL-17-AUDIT-AND-IMPLEMENTATION-PLAN.md) · [Luồng FL-17](flows/FL-17-training-rules.md).
+
+Đã xử lý việc lấy người nhận thiếu membership học viện, xét quyền và đơn vị trước khi chờ khóa, thêm khóa vào gói đã giao thiếu đồng bộ, lưu chương trình làm mất quota, xóa liên kết yêu cầu đã xử lý và đọc hạn cũ khi hết nghĩa vụ. Kiểm lại bằng giao chồng lấn, thay đổi chương trình, chuyển đơn vị và thu hồi quyền với PostgreSQL. B-005, B-025, B-028 vẫn qua hồi quy. Fixture Phase 3 dùng quyền hệ thống thực, mẫu khảo sát có câu hỏi và thứ tự sửa nội dung phù hợp FL-16.

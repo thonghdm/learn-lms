@@ -28,14 +28,16 @@ export class CertificatesAdminTemplatesController {
   }
   @Post() @RequirePermission('certificate', 'create') create(
     @Body() dto: CertificateTemplateDto,
+    @Req() req: { user: { id: string } },
   ) {
-    return this.service.create('certificate', dto);
+    return this.service.create('certificate', dto, req.user.id);
   }
   @Patch(':id') @RequirePermission('certificate', 'create') update(
     @Param('id') id: string,
     @Body() dto: UpdateCertificateTemplateDto,
+    @Req() req: { user: { id: string } },
   ) {
-    return this.service.update('certificate', id, dto);
+    return this.service.update('certificate', id, dto, req.user.id);
   }
   @Patch(':id/set-default')
   @RequirePermission('certificate', 'create')

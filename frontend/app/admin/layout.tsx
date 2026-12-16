@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { usePathname, useRouter } from "next/navigation";
+import { Suspense, useEffect, useState } from "react";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { isAxiosError } from "axios";
 import Link from "next/link";
 import { AdminSubNav } from "@/components/admin/AdminSubNav";
@@ -19,6 +19,25 @@ export default function AdminLayout({
 }: {
   children: React.ReactNode;
 }) {
+  const { user } = useAuth();
+  const pathname = usePathname();
+  if (pathname === "/admin/courses") {
+    return <Suspense fallback={null}><CoursesAccess key={user?.id}>{children}</CoursesAccess></Suspense>;
+  }
+  return <AdminSession key={user?.id} probe={pathname === "/admin/tags" ? "/admin/tags?pageSize=1" : null}>{children}</AdminSession>;
+}
+
+function CoursesAccess({ children }: { children: React.ReactNode }) {
+  const tab = useSearchParams().get("tab");
+  const probe = tab === "course-assignments" || tab === "program-assignments"
+    ? "/admin/course-assignments?pageSize=1"
+    : tab === "enrollment-requests"
+      ? "/admin/enrollment-requests?pageSize=1"
+      : tab === "programs" ? "/admin/programs?pageSize=1" : null;
+  return <AdminSession probe={probe}>{children}</AdminSession>;
+}
+
+function AdminSession({ children, probe }: { children: React.ReactNode; probe: string | null }) {
   const { user, isLoading } = useAuth();
   const { t } = useLocale();
   const router = useRouter();
@@ -28,7 +47,7 @@ export default function AdminLayout({
   const enterpriseModule = pathname.match(
     /^\/admin\/(users|org-units|roles|tags|media|courses|programs|assessments|settings|notification-settings|certificates|announcements|audit-logs|email-logs)(?:\/|$)/,
   )?.[1];
-  const probeUrl =
+  const probeUrl = user && probe ? probe :
     user && user.role !== "admin" && /^\/admin\/personality(?:\/|$)/.test(pathname)
       ? "/personality/admin-access"
       : user && user.role !== "admin" && (enterpriseModule || pathname === "/admin")
@@ -42,7 +61,7 @@ export default function AdminLayout({
       : null;
   const access = useAdminResource<unknown>(probeUrl);
   const allowed =
-    user?.role === "admin" ||
+    (!probe && user?.role === "admin") ||
     Boolean(probeUrl && access.data && !access.error && !access.loading);
   const { navItems } = useWorkspaceNav(allowed);
   const checkingAccess = isLoading || Boolean(probeUrl && access.loading);

@@ -205,7 +205,10 @@ export class EnterpriseUsersService {
   create(actorId: string, dto: CreateUserDto) {
     return this.rbac.mutate(async (db) =>
       this.createInTransaction(db, await this.rbac.user(actorId, db), dto),
-    );
+    ).then(async profile => {
+      if (profile.active) await this.targets?.reconcileAutoEnrollForUsers([profile.id]);
+      return profile;
+    });
   }
 
   private async protectLastAdmin(db: Db, target: Actor) {
@@ -350,15 +353,17 @@ export class EnterpriseUsersService {
         }
         return {
           profile: safeProfile(result),
-          orgUnitChanged:
-            dto.orgUnitId !== undefined && dto.orgUnitId !== target.orgUnitId,
+          reconcile: result.active && (
+            changeRoles || !target.active ||
+            (dto.orgUnitId !== undefined && dto.orgUnitId !== target.orgUnitId)
+          ),
         };
       })
-      .then(async ({ profile, orgUnitChanged }) => {
+      .then(async ({ profile, reconcile }) => {
         if (dto.password !== undefined || dto.active === false) {
           this.realtime?.invalidateUser(id);
         }
-        if (orgUnitChanged) {
+        if (reconcile) {
           await this.targets?.reconcileAutoEnrollForUsers([id]);
         }
         return profile;
@@ -476,8 +481,9 @@ export class EnterpriseUsersService {
         });
         return { transferred: true, userId: targetId, reauthRequired: true };
       })
-      .then((result) => {
+      .then(async (result) => {
         for (const userId of revoked) this.realtime?.invalidateUser(userId);
+        await this.targets?.reconcileAutoEnrollForUsers(revoked);
         return result;
       });
   }

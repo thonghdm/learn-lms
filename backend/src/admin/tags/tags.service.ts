@@ -1,12 +1,17 @@
 import { ConflictException, Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
-import { Db, RbacService } from '../../rbac/rbac.service';
+import { Db, RbacService, SessionActor } from '../../rbac/rbac.service';
 import { validateName } from '../roles/roles.service';
 import { TagsQueryDto } from './dto/tag.dto';
 
 const usage = {
-  _count: { select: { courseTags: true, questionTags: true } },
+  _count: {
+    select: {
+      courseTags: { where: { course: { organizationId: 'default-academic' } } },
+      questionTags: true,
+    },
+  },
 } as const;
 const normalize = (name: string) =>
   name.normalize('NFKC').trim().replace(/\s+/g, ' ').toLowerCase();
@@ -74,18 +79,18 @@ export class TagsService {
     )
       throw new ConflictException('Tag name already exists');
   }
-  create(input: Record<string, string>) {
+  create(actor: SessionActor, input: Record<string, string>) {
     const nameI18n = validateName(input);
-    return this.rbac.mutate(async (db) => {
+    return this.rbac.mutateAcademic(actor, 'tag', 'create', async (db) => {
       await this.unique(db, nameI18n);
       return serialize(
         await db.tag.create({ data: { nameI18n }, include: usage }),
       );
     });
   }
-  update(id: string, input: Record<string, string>) {
+  update(actor: SessionActor, id: string, input: Record<string, string>) {
     const nameI18n = validateName(input);
-    return this.rbac.mutate(async (db) => {
+    return this.rbac.mutateAcademic(actor, 'tag', 'update', async (db) => {
       await db.tag.findUniqueOrThrow({ where: { id } });
       await this.unique(db, nameI18n, id);
       return serialize(
@@ -97,8 +102,8 @@ export class TagsService {
       );
     });
   }
-  remove(id: string) {
-    return this.rbac.mutate(async (db) => {
+  remove(actor: SessionActor, id: string) {
+    return this.rbac.mutateAcademic(actor, 'tag', 'delete', async (db) => {
       await db.tag.delete({ where: { id } });
       return { deleted: true, id };
     });

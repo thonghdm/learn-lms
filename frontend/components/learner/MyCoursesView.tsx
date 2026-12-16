@@ -24,6 +24,7 @@ import { CourseCover } from '@/components/courses/course-cover';
 import { EmptyState } from '@/components/ui/empty-state';
 import { stripHtmlToText } from '@/lib/html-text';
 import { useLocale } from '@/lib/i18n/use-locale';
+import { useSiteSettings } from '@/lib/site-settings-context';
 import { cn } from '@/lib/utils';
 import type {
   LearnerDashboardStatus,
@@ -38,16 +39,34 @@ type ViewMode = 'auto' | 'grid' | 'list';
 
 export function MyCoursesView() {
   const { data, status } = useSession();
-  return <MyCoursesSession key={JSON.stringify([status, data?.user?.id])} sessionStatus={status} />;
+  const { settings, loaded: settingsLoaded } = useSiteSettings();
+  const initialKind: Kind =
+    settings.myCoursesDefaultTab === 'PROGRAMS' ? 'program' : 'course';
+  return (
+    <MyCoursesSession
+      key={JSON.stringify([status, data?.user?.id, settingsLoaded])}
+      sessionStatus={status}
+      settingsLoaded={settingsLoaded}
+      initialKind={initialKind}
+    />
+  );
 }
 
-function MyCoursesSession({ sessionStatus }: { sessionStatus: ReturnType<typeof useSession>['status'] }) {
+function MyCoursesSession({
+  sessionStatus,
+  settingsLoaded,
+  initialKind,
+}: {
+  sessionStatus: ReturnType<typeof useSession>['status'];
+  settingsLoaded: boolean;
+  initialKind: Kind;
+}) {
   const router = useRouter();
   const { t } = useLocale();
   const d = t.learningCenter;
   const c = d.catalog;
 
-  const [kind, setKind] = useState<Kind>('course');
+  const [kind, setKind] = useState<Kind>(initialKind);
   const [filter, setFilter] = useState<Filter>('ALL');
   const [query, setQuery] = useState('');
   const debouncedQuery = useDebouncedValue(query.trim(), 220);
@@ -65,7 +84,7 @@ function MyCoursesSession({ sessionStatus }: { sessionStatus: ReturnType<typeof 
 
   const { data, counts: totals, error, loading, isRefreshing, backgroundError, reload } = useMyCourses(
     { kind, status: filter, q: debouncedQuery || undefined, page, pageSize },
-    sessionStatus === 'authenticated',
+    sessionStatus === 'authenticated' && settingsLoaded,
   );
   const filtered = Boolean(query.trim()) || filter !== 'ALL';
   const items = data?.items ?? [];
@@ -196,7 +215,7 @@ function MyCoursesSession({ sessionStatus }: { sessionStatus: ReturnType<typeof 
 
           <InlineLoading active={isRefreshing && Boolean(data)} />
           {Boolean(backgroundError) && data && <ErrorState message={getLocalizedApiError(backgroundError, t)} onRetry={reload} retryLabel={d.common.retry} />}
-          {sessionStatus !== 'authenticated' || (loading && !data) ? (
+          {sessionStatus !== 'authenticated' || !settingsLoaded || (loading && !data) ? (
             <CardSkeleton count={8} columns={4} />
           ) : error ? (
             <ErrorState title={d.nav.courses} message={getLocalizedApiError(error, t, { fallback: d.common.loadError })} onRetry={reload} retryLabel={d.common.retry} />

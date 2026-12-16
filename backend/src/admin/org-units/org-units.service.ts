@@ -385,6 +385,10 @@ export class OrgUnitsService {
     return this.rbac.mutate(async (db) => {
       const actor = await this.requireActor(db, actorId, 'create');
       return this.createInTransaction(db, actor, dto);
+    }).then(async unit => {
+      if (dto.managerAccount && unit.managerUserId)
+        await this.targets?.reconcileAutoEnrollForUsers([unit.managerUserId]);
+      return unit;
     });
   }
 

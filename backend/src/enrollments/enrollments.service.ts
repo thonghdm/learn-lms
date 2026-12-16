@@ -1,7 +1,7 @@
 import { CourseCompletionService } from '../progress/course-completion.service';
 import { computeCourseProgress } from '../learner/learning-progress.util';
 import { RbacService } from '../rbac/rbac.service';
-import { isMandatoryCourse } from './mandatory-course';
+import { isMandatoryCourse, mandatoryDeadlines } from './mandatory-course';
 import {
   activeEnrollment,
   enrollmentFields,
@@ -91,7 +91,10 @@ export class EnrollmentsService {
 
     return {
       isEnrolled: !!enrollment,
-      enrollment: enrollment || null,
+      enrollment: enrollment ? {
+        ...enrollment,
+        dueAt: (await mandatoryDeadlines(this.prisma, userId, [courseId])).get(courseId) ?? null,
+      } : null,
       requestStatus: enrollment ? null : (latestRequest?.status ?? null),
     };
   }
@@ -142,7 +145,7 @@ export class EnrollmentsService {
       },
     });
     const courseIds = enrollments.map((e) => e.courseId);
-    const [requiredHomework, requiredAssessmentLinks] =
+    const [requiredHomework, requiredAssessmentLinks, deadlines] =
       courseIds.length > 0
         ? await Promise.all([
             this.prisma.homeworkAssignment.findMany({
@@ -167,8 +170,9 @@ export class EnrollmentsService {
               },
               select: { courseId: true, assessmentId: true },
             }),
+            mandatoryDeadlines(this.prisma, userId, courseIds),
           ])
-        : [[], []];
+        : [[], [], new Map<string, Date | null>()];
 
     const requiredAssessmentIds = [
       ...new Set(requiredAssessmentLinks.map((l) => l.assessmentId)),
@@ -228,6 +232,7 @@ export class EnrollmentsService {
       });
       return {
         ...enrollment,
+        dueAt: deadlines.get(enrollment.courseId) ?? null,
         progress: stats.progress,
         completed: stats.completed,
         learningStatus: stats.status,

@@ -1349,6 +1349,7 @@ export const vi: Messages = {
     showMoreAvailableCourses: (count) => `Hiển thị thêm ${count}`,
     noAvailableCourses: "Không có khóa học phù hợp với bộ lọc.",
     removeCourse: (title) => `Xóa ${title}`,
+    publishRequirements: "Thêm ít nhất một khóa học và xuất bản tất cả khóa thành viên trước khi xuất bản chương trình.",
     electiveCreditsRequired: "Số khóa học tự chọn bắt buộc",
     certificateEnabled: "Bật chứng chỉ",
     selectCertificateTemplate: "Chọn mẫu chứng chỉ",
@@ -1358,7 +1359,7 @@ export const vi: Messages = {
       "Mẫu chứng chỉ hiện tại đã ngừng hoạt động. Hãy chọn mẫu đang hoạt động hoặc tắt chứng chỉ.",
     deleteTitle: "Xóa chương trình?",
     deleteHint:
-      "Chương trình có phân công hoặc yêu cầu ghi danh đang chờ sẽ không thể xóa.",
+      "Không thể xóa chương trình đã có phân công hoặc yêu cầu ghi danh. Bạn có thể lưu trữ chương trình.",
     search: "Tìm chương trình",
     count: "Số khóa học",
     searchHint: "Tìm theo tên chương trình, mã hoặc tên khóa học",
@@ -1505,6 +1506,13 @@ export const vi: Messages = {
     deleteTitle: "Xóa quy tắc phân công?",
     deleteHint: "Các Lượt đăng ký đã tạo được giữ lại.",
     targetRequired: "Chọn ít nhất một đơn vị, vai trò hoặc người học.",
+    groupUnionHint: "Thuộc đơn vị đã chọn (kể cả đơn vị con) HOẶC có ít nhất một vai trò đã chọn là đủ. Mỗi người chỉ tính một lần.",
+    sync: "Đồng bộ",
+    syncNext: "Đồng bộ trang tiếp",
+    syncEmpty: "Không còn người phù hợp trên trang này.",
+    syncIneligible: "Quy tắc không tự ghi danh hoặc chưa có nội dung đã xuất bản.",
+    syncFailed: "Đồng bộ thất bại. Kiểm tra quyền và thử lại trang này.",
+    syncResult: (s, k, f) => `Đã ghi danh ${s}, bỏ qua ${k}, lỗi ${f}.`,
     unionHint:
       "Người học đang hoạt động thuộc bất kỳ đối tượng đã chọn sẽ được phân công; mỗi người chỉ tính một lần.",
     policies: {
@@ -3645,6 +3653,17 @@ export const vi: Messages = {
     previewContentTitle: "Bài học mẫu: Quy trình vận hành chuẩn",
     previewContentSubtitle:
       "Nội dung đào tạo nội bộ hiển thị cùng lớp hình mờ chống chụp màn hình.",
+    readOnlyNotice:
+      "Bạn chỉ có quyền xem cấu hình hệ thống. Các trường đã được khóa chỉnh sửa.",
+    conflictReload:
+      "Cài đặt trang đã được cập nhật ở phiên khác. Vui lòng tải lại trước khi lưu.",
+    reloadAction: "Tải lại cài đặt",
+    watermarkImageRequired:
+      "Cần chọn ảnh hình mờ khi dùng kiểu bố cục Logo / Hình ảnh.",
+    watermarkContentRequired:
+      "Khi bật hình mờ, cần chọn ít nhất một trường thông tin, chữ tùy chỉnh hoặc ảnh.",
+    showLegacyNavHint:
+      "Hiển thị liên kết điều hướng đến không gian làm việc tổ chức cũ cho người dùng đã đăng nhập.",
   },
   learningCenter: {
     nav: {
@@ -4207,6 +4226,15 @@ export const vi: Messages = {
     },
   },
   learnerSupport: {
+    guide: "Tìm câu trả lời cho các câu hỏi thường gặp.",
+    community: "Cộng đồng",
+    discuss: "Đặt câu hỏi trong phần thảo luận của khóa học.",
+    articles: [
+      ["Tạo tài khoản", "Bảng điều khiển", "Tìm khóa học", "Thiết lập hồ sơ"],
+      ["Đăng ký khóa học", "Cấu trúc khóa học", "Nộp bài tập", "Thảo luận"],
+      ["Hồ sơ", "Thông báo", "Quyền riêng tư", "Mật khẩu"],
+      ["Phương thức thanh toán", "Chu kỳ thanh toán", "Chính sách hoàn tiền", "Gói đăng ký"],
+    ],
     cta: "Sẵn sàng bắt đầu học?",
     intro: "Tạo tài khoản miễn phí, lưu khóa học và tiếp tục từ lần học trước.",
     help: "Trung tâm trợ giúp",

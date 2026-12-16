@@ -9,13 +9,14 @@ import { MediaPickerModal } from "@/components/admin/media/MediaPickerModal";
 import {
   IMAGE_URL_REGEX,
   MAX_UPLOAD_BYTES,
+  appendUploadContext,
   mediaError,
   mediaUrl,
 } from "@/lib/admin-media";
 import { useLocale } from "@/lib/i18n/use-locale";
 import api from "@/lib/api";
 import { cn } from "@/lib/utils";
-import type { MediaAsset } from "@/types/admin-tags-media";
+import type { MediaAsset, MediaUploadContext } from "@/types/admin-tags-media";
 import styles from "./settings.module.css";
 
 const ALLOWED_TYPES = ["image/png", "image/jpeg", "image/webp", "image/gif"];
@@ -25,6 +26,7 @@ export function CompactMediaPicker({
   label,
   value,
   onChange,
+  uploadContext,
   logo = false,
   disabled = false,
 }: {
@@ -32,6 +34,7 @@ export function CompactMediaPicker({
   label: string;
   value: string;
   onChange: (value: string) => void;
+  uploadContext?: MediaUploadContext;
   logo?: boolean;
   disabled?: boolean;
 }) {
@@ -63,6 +66,7 @@ export function CompactMediaPicker({
     setUploading(true);
     const body = new FormData();
     body.append("file", file);
+    appendUploadContext(body, uploadContext);
     try {
       const response = await api.post<MediaAsset>("/admin/media/upload", body, {
         headers: { "Content-Type": undefined },

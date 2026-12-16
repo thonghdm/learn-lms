@@ -9,6 +9,7 @@ import { Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { RbacAction, RbacModuleKey } from './rbac.constants';
 import { ACADEMIC_ORGANIZATION_ID } from '../team-center/team-scope.service';
+export type SessionActor = { id: string; sessionId: string };
 export type Db = Prisma.TransactionClient;
 export const roleInclude = { userRoles: { include: { role: true } } } as const;
 export type Actor = Prisma.UserGetPayload<{ include: typeof roleInclude }>;
@@ -118,7 +119,51 @@ export class RbacService {
     if ((await db.user.count({ where: quotaWhere })) >= config.maxActiveUsers)
       throw new ConflictException('Active user quota reached');
   }
+  async requireAcademicMembership(userId: string) {
+    const membership = await this.db.membership.findFirst({
+      where: { userId, organizationId: 'default-academic', active: true },
+      select: { id: true },
+    });
+    if (!membership)
+      throw new ForbiddenException('Active academic membership required');
+  }
+
   // Serialize quota, hierarchy, tree and default-role changes using the tenant row.
+  mutateAcademic<T>(
+    actor: SessionActor,
+    module: RbacModuleKey,
+    action: RbacAction,
+    work: (db: Db, current: Actor) => Promise<T>,
+  ) {
+    return this.mutate(async (db) => {
+      const current = await this.sessionActor(db, actor);
+      if (!hasPermission(current, module, action))
+        throw new ForbiddenException('Permission denied');
+      return work(db, current);
+    });
+  }
+
+  async sessionActor(db: Db, actor: SessionActor) {
+    const current = await db.user.findFirst({
+      where: {
+        id: actor.id,
+        memberships: {
+          some: { organizationId: 'default-academic', active: true },
+        },
+        authSessions: {
+          some: {
+            id: actor.sessionId,
+            revokedAt: null,
+            expiresAt: { gt: new Date() },
+          },
+        },
+      },
+      include: roleInclude,
+    });
+    if (!current?.active) throw new ForbiddenException('Permission denied');
+    return current;
+  }
+
   async mutate<T>(work: (db: Db) => Promise<T>): Promise<T> {
     try {
       return await this.db.$transaction(

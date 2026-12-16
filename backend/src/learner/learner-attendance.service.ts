@@ -12,6 +12,10 @@ import {
 } from '../attendance/attendance-access.service';
 import { AttendanceSignaturesService } from '../attendance/attendance-signatures.service';
 import {
+  classifyTransactionFailure,
+  safeRollbackStoredFile,
+} from '../admin/media/media-rollback.helper';
+import {
   parseAttendanceToken,
   verifyAttendanceToken,
 } from '../attendance/attendance-qr';
@@ -111,6 +115,7 @@ export class LearnerAttendanceService {
     if (file) this.signatures.validate(file);
     let uploaded:
       Awaited<ReturnType<AttendanceSignaturesService['upload']>> | undefined;
+    let callbackCompleted = false;
     try {
       return await this.db.$transaction(
         async (tx) => {
@@ -139,7 +144,7 @@ export class LearnerAttendanceService {
             session.requireLearnerSignature &&
             !record.learnerSignatureKey
           )
-            uploaded = await this.signatures.upload(file);
+            uploaded = await this.signatures.upload(file, session.id);
           const now = new Date();
           const updated = await tx.offlineAttendance.update({
             where: { id: record.id },
@@ -157,12 +162,21 @@ export class LearnerAttendanceService {
                 : {}),
             },
           });
-          return { status: updated.status, alreadyRecorded: false };
+          const result = { status: updated.status, alreadyRecorded: false };
+          callbackCompleted = true;
+          return result;
         },
         { timeout: 30000 },
       );
     } catch (error) {
-      if (uploaded) await this.signatures.remove(uploaded).catch(() => {});
+      if (uploaded) {
+        await safeRollbackStoredFile(
+          this.db,
+          { remove: (f) => this.signatures.remove(f) },
+          uploaded,
+          { outcome: classifyTransactionFailure(error, callbackCompleted) },
+        );
+      }
       throw error;
     }
   }

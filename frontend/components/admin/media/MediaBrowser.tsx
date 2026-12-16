@@ -124,7 +124,9 @@ export function MediaBrowser({
     const body = new FormData();
     body.append("file", file);
     if (folderId) body.append("folderId", folderId);
-    if (category) body.append("category", category);
+    if (category === "MEDIA" || category === "EXPORT") {
+      body.append("category", category);
+    }
     if (busyLock.current) return;
     busyLock.current = true;
     setBusy(true);
@@ -457,6 +459,8 @@ export function MediaBrowser({
         cancelLabel={c.cancel}
         destructive
         onConfirm={async () => {
+          if (busyLock.current) return;
+          busyLock.current = true;
           setBusy(true);
           try {
             const results = await Promise.allSettled(
@@ -471,6 +475,7 @@ export function MediaBrowser({
             setSelection({ folderId, ids: [] });
             resource.reload();
           } finally {
+            busyLock.current = false;
             setBusy(false);
           }
         }}

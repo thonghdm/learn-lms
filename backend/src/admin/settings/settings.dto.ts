@@ -3,9 +3,11 @@ import {
   ArrayUnique,
   IsArray,
   IsBoolean,
+  IsDefined,
   IsEmail,
   IsEnum,
   IsIn,
+  IsISO8601,
   IsInt,
   IsOptional,
   IsString,
@@ -29,10 +31,11 @@ export class SiteSettingsDto {
   siteName?: string;
   @IsOptional() @IsString() @MaxLength(100) companySubdomain?: string | null;
   @ValidateIf(supplied) @IsBoolean() showLogo?: boolean;
-  @IsOptional() @IsString() @Matches(displayUrl) logoUrl?: string | null;
-  @IsOptional() @IsString() @Matches(displayUrl) defaultCourseCoverUrl?:
+  @IsOptional() @IsString() @Matches(displayUrl) @MaxLength(2048) logoUrl?:
     string | null;
-  @IsOptional() @IsString() @Matches(displayUrl) defaultProgramCoverUrl?:
+  @IsOptional() @IsString() @Matches(displayUrl) @MaxLength(2048) defaultCourseCoverUrl?:
+    string | null;
+  @IsOptional() @IsString() @Matches(displayUrl) @MaxLength(2048) defaultProgramCoverUrl?:
     string | null;
   @ValidateIf(supplied) @IsBoolean() mbtiEnabled?: boolean;
   @ValidateIf(supplied) @IsIn(['PROGRAMS', 'COURSES']) myCoursesDefaultTab?:
@@ -63,8 +66,12 @@ export class SiteSettingsDto {
   @IsIn(['employeeCode', 'fullName', 'viewDate', 'image'], { each: true })
   watermarkFields?: string[];
   @IsOptional() @IsString() @MaxLength(40) watermarkCustomText?: string | null;
-  @IsOptional() @IsString() @Matches(displayUrl) watermarkImageUrl?:
+  @IsOptional() @IsString() @Matches(displayUrl) @MaxLength(2048) watermarkImageUrl?:
     string | null;
+  @IsDefined() @IsISO8601({ strict: true }) expectedUpdatedAt!: string;
+}
+export class ResetSiteSettingsDto {
+  @IsDefined() @IsISO8601({ strict: true }) expectedUpdatedAt!: string;
 }
 export class CertificateSettingsDto {
   @IsBoolean() autoIssueCertificates: boolean;

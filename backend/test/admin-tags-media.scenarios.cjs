@@ -246,8 +246,13 @@ async function verifyTagsMedia(app, db, secret, worker, storage) {
   assert.match(served.headers.get('content-disposition'), /^inline/);
   assert.equal((await served.arrayBuffer()).byteLength, cover.sizeBytes);
   checks++;
-  const attachment = await fetch(base + text.url);
+  const attachment = await fetch(base + text.url, {
+    headers: { Authorization: `Bearer ${token}` },
+  });
   assert.equal(attachment.status, 200);
+  const unauthExport = await fetch(base + text.url);
+  assert.equal(unauthExport.status, 404);
+  checks++;
   assert.match(attachment.headers.get('content-disposition'), /^attachment/);
   assert.equal(await attachment.text(), 'Safe notes');
   checks++;
@@ -303,7 +308,7 @@ async function verifyTagsMedia(app, db, secret, worker, storage) {
   );
   const countBefore = await db.mediaAsset.count();
   await unlink(join(root, text.storageKey));
-  const filesBefore = (await readdir(root)).sort();
+  const filesBefore = (await storage.listLocalOwnedFiles()).map((f) => f.key).sort();
   await api(
     'POST',
     '/admin/media/assets/copy',
@@ -311,7 +316,7 @@ async function verifyTagsMedia(app, db, secret, worker, storage) {
     404,
   );
   assert.equal(await db.mediaAsset.count(), countBefore);
-  assert.deepEqual((await readdir(root)).sort(), filesBefore);
+  assert.deepEqual((await storage.listLocalOwnedFiles()).map((f) => f.key).sort(), filesBefore);
   await writeFile(join(root, text.storageKey), 'Safe notes');
   const lesson = await db.lesson.create({
     data: {
@@ -346,10 +351,10 @@ async function verifyTagsMedia(app, db, secret, worker, storage) {
   assert.equal(cleanup.skipped, 1);
   assert.equal(cleanup.failed, 0);
   checks++;
-  assert.equal((await readdir(root)).length, 1);
+  assert.equal((await storage.listLocalOwnedFiles()).length, 1);
   await api('PATCH', `/admin/courses/${course.id}`, { imageUrl: '' });
   await api('DELETE', `/admin/media/assets/${cover.id}`);
-  assert.equal((await readdir(root)).length, 0);
+  assert.equal((await storage.listLocalOwnedFiles()).length, 0);
   const missing = await upload(
     'missing.txt',
     'text/plain',
@@ -372,7 +377,7 @@ async function verifyTagsMedia(app, db, secret, worker, storage) {
   await api('DELETE', `/admin/media/folders/${child.id}`);
   await api('DELETE', `/admin/media/folders/${folder.id}`);
   assert.equal((await api('GET', '/admin/media')).storageSummary.totalBytes, 0);
-  assert.equal((await readdir(root)).length, 0);
+  assert.equal((await storage.listLocalOwnedFiles()).length, 0);
   return checks;
 }
 module.exports = { verifyTagsMedia };

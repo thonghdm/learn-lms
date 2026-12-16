@@ -1,3 +1,4 @@
+import { recordAssignment } from './assignment-reconciliation';
 import {
   BadRequestException,
   Injectable,
@@ -6,10 +7,13 @@ import {
   Optional,
 } from '@nestjs/common';
 import { AssignmentTargetType } from '@prisma/client';
-import { ancestorIdsFor } from '../../enrollments/mandatory-course';
+import {
+  applicableRules,
+  assignmentAudience,
+} from '../../enrollments/mandatory-course';
 import { PrismaService } from '../../prisma/prisma.service';
 import { Db } from '../../rbac/rbac.service';
-import { activeAcademicMembership } from '../../team-center/team-scope.service';
+import { activeAcademicUser } from '../../team-center/team-scope.service';
 import { academicCourse } from '../courses/course-builder.helpers';
 export interface Targets {
   targetType?: AssignmentTargetType;
@@ -38,61 +42,34 @@ export class EnrollmentTargetsService {
 
   async reconcileAutoEnrollForUser(userId: string): Promise<number> {
     if (!this.prisma) return 0;
-    const user = await this.prisma.user.findUnique({
-      where: { id: userId },
-      select: {
-        id: true,
-        active: true,
-        orgUnitId: true,
-        userRoles: { select: { roleId: true } },
-        memberships: { where: activeAcademicMembership, select: { id: true } },
-      },
-    });
-    if (!user || !user.active || !user.memberships.length) return 0;
-    const units = user.orgUnitId
-      ? await this.prisma.orgUnit.findMany({
-          select: { id: true, parentId: true },
-        })
-      : [];
-    const ancestors = ancestorIdsFor(
-      user.orgUnitId,
-      new Map(units.map((unit) => [unit.id, unit])),
-    );
-    const rules = await this.prisma.courseAssignmentRule.findMany({
-      where: {
-        policy: 'AUTO_ENROLL',
-        OR: [
-          { userIds: { array_contains: [userId] } },
-          ...user.userRoles.map(({ roleId }) => ({
-            roleIds: { array_contains: [roleId] },
-          })),
-          ...ancestors.map((id) => ({
-            orgUnitIds: { array_contains: [id] },
-          })),
-        ],
-      },
-      select: {
-        id: true,
-        courseId: true,
-        programId: true,
-        dueAt: true,
-        course: { select: { id: true, organizationId: true, status: true } },
-        program: {
-          select: {
-            id: true,
-            status: true,
-            courses: {
-              select: {
-                courseId: true,
-                course: { select: { organizationId: true, status: true } },
+    return this.prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT "id" FROM "TenantConfig" WHERE "id" = 'default' FOR SHARE`;
+      const rules = await tx.courseAssignmentRule.findMany({
+        where: {
+          policy: 'AUTO_ENROLL',
+          AND: [applicableRules, await assignmentAudience(tx, userId)],
+        },
+        select: {
+          id: true,
+          courseId: true,
+          programId: true,
+          dueAt: true,
+          course: { select: { id: true, organizationId: true, status: true } },
+          program: {
+            select: {
+              id: true,
+              status: true,
+              courses: {
+                select: {
+                  courseId: true,
+                  course: { select: { organizationId: true, status: true } },
+                },
               },
             },
           },
         },
-      },
-    });
-    if (!rules.length) return 0;
-    return this.prisma.$transaction(async (tx) => {
+      });
+
       let total = 0;
       for (const rule of rules) {
         const eligibleCourseIds =
@@ -113,10 +90,22 @@ export class EnrollmentTargetsService {
                   .map(({ courseId }) => courseId)
               : [];
         if (eligibleCourseIds.length) {
-          total += await this.enroll(tx, [{ id: userId }], eligibleCourseIds, {
-            dueAt: rule.dueAt,
-            assignmentRuleId: rule.id,
-          });
+          const changed = await this.enroll(
+            tx,
+            [{ id: userId }],
+            eligibleCourseIds,
+            {
+              dueAt: rule.dueAt,
+              assignmentRuleId: rule.id,
+              onlyMissing: true,
+            },
+          );
+          if (changed)
+            await recordAssignment(tx, null, rule.id, 'RECONCILE', {
+              changed,
+              trigger: 'HR',
+            });
+          total += changed;
         }
       }
       return total;
@@ -151,6 +140,7 @@ export class EnrollmentTargetsService {
         where: {
           id: { in: selection.courseIds },
           organizationId: 'default-academic',
+          status: { not: 'ARCHIVED' },
         },
         select: { id: true },
       });
@@ -163,13 +153,14 @@ export class EnrollmentTargetsService {
       }));
     }
     const programs = await db.learningProgram.findMany({
-      where: { id: { in: selection.programIds } },
+      where: { id: { in: selection.programIds }, status: { not: 'ARCHIVED' } },
       select: {
+        status: true,
         id: true,
         courses: {
           select: {
             courseId: true,
-            course: { select: { organizationId: true } },
+            course: { select: { organizationId: true, status: true } },
           },
         },
       },
@@ -190,8 +181,12 @@ export class EnrollmentTargetsService {
       courseId: null,
       programId,
       courseIds:
-        programsById.get(programId)?.courses.map(({ courseId }) => courseId) ??
-        [],
+        programsById.get(programId)?.status !== 'PUBLISHED'
+          ? []
+          : (programsById
+              .get(programId)
+              ?.courses.filter(({ course }) => course.status !== 'ARCHIVED')
+              .map(({ courseId }) => courseId) ?? []),
     }));
   }
   async courses(db: Db, courseId?: string | null, programId?: string | null) {
@@ -232,9 +227,9 @@ export class EnrollmentTargetsService {
         'At least one assignment target is required',
       );
     const [units, roles, users] = await Promise.all([
-      db.orgUnit.count({ where: { id: { in: orgUnitIds } } }),
+      db.orgUnit.count({ where: { active: true, id: { in: orgUnitIds } } }),
       db.role.count({ where: { id: { in: roleIds } } }),
-      db.user.count({ where: { id: { in: userIds } } }),
+      db.user.count({ where: { ...activeAcademicUser, id: { in: userIds } } }),
     ]);
     if (
       units !== orgUnitIds.length ||
@@ -243,11 +238,17 @@ export class EnrollmentTargetsService {
     )
       throw new BadRequestException('Invalid assignment targets');
   }
-  async users(db: Db, target: Targets) {
+  async users(
+    db: Db,
+    target: Targets,
+    page?: { after?: string; take: number },
+  ) {
     const units = await db.orgUnit.findMany({
       select: { id: true, parentId: true },
     });
-    const expanded = new Set(ids(target.orgUnitIds));
+    const expanded = new Set(
+      target.targetType === 'INDIVIDUAL' ? [] : ids(target.orgUnitIds),
+    );
     let changed = true;
     while (changed) {
       changed = false;
@@ -263,19 +264,38 @@ export class EnrollmentTargetsService {
     }
     return db.user.findMany({
       where: {
-        active: true,
+        ...activeAcademicUser,
+        ...(page?.after ? { id: { gt: page.after } } : {}),
         OR: [
-          { id: { in: ids(target.userIds) } },
+          {
+            id: {
+              in: target.targetType === 'GROUP' ? [] : ids(target.userIds),
+            },
+          },
           { orgUnitId: { in: [...expanded] } },
-          { userRoles: { some: { roleId: { in: ids(target.roleIds) } } } },
+          {
+            userRoles: {
+              some: {
+                roleId: {
+                  in:
+                    target.targetType === 'INDIVIDUAL'
+                      ? []
+                      : ids(target.roleIds),
+                },
+              },
+            },
+          },
         ],
       },
       select: { id: true },
+      orderBy: { id: 'asc' },
+      take: page?.take,
     });
   }
   async resolveListTargets(
     db: Db,
     rules: readonly (Targets & { id: string })[],
+    onMatch?: (ruleId: string, users: { id: string }[]) => void,
   ) {
     if (!rules.length) return new Map();
     const orgUnitIds = [
@@ -294,7 +314,7 @@ export class EnrollmentTargetsService {
         orderBy: { id: 'asc' },
       }),
       db.user.findMany({
-        where: { id: { in: userIds } },
+        where: { ...activeAcademicUser, id: { in: userIds } },
         select: { id: true, username: true, firstName: true, lastName: true },
         orderBy: { id: 'asc' },
       }),
@@ -319,7 +339,7 @@ export class EnrollmentTargetsService {
     }
     const candidates = await db.user.findMany({
       where: {
-        active: true,
+        ...activeAcademicUser,
         OR: [
           { id: { in: userIds } },
           { orgUnitId: { in: [...candidateUnits] } },
@@ -337,9 +357,12 @@ export class EnrollmentTargetsService {
     const usersById = new Map(users.map((user) => [user.id, user]));
     const results = new Map();
     for (const rule of rules) {
-      const selectedUnits = ids(rule.orgUnitIds);
-      const selectedRoles = ids(rule.roleIds);
-      const selectedUsers = ids(rule.userIds);
+      const selectedUnits =
+        rule.targetType === 'INDIVIDUAL' ? [] : ids(rule.orgUnitIds);
+      const selectedRoles =
+        rule.targetType === 'INDIVIDUAL' ? [] : ids(rule.roleIds);
+      const selectedUsers =
+        rule.targetType === 'GROUP' ? [] : ids(rule.userIds);
       const expandedUnits = new Set(selectedUnits);
       const pendingUnits = [...selectedUnits];
       while (pendingUnits.length) {
@@ -358,6 +381,10 @@ export class EnrollmentTargetsService {
           (user.orgUnitId !== null && expandedUnits.has(user.orgUnitId)) ||
           user.userRoles.some(({ roleId }) => roleSet.has(roleId)),
       );
+      if (onMatch) {
+        onMatch(rule.id, matchedUsers);
+        continue;
+      }
       results.set(rule.id, {
         targets: {
           orgUnits: selectedUnits.flatMap((id) => {
@@ -382,152 +409,68 @@ export class EnrollmentTargetsService {
     db: Db,
     users: { id: string }[],
     courses: string[],
-    options?: { dueAt?: Date | null; assignmentRuleId?: string | null },
+    options?: {
+      dueAt?: Date | null;
+      assignmentRuleId?: string | null;
+      onlyMissing?: boolean;
+    },
   ) {
     if (!users.length || !courses.length) return 0;
-    const userIds = users.map((u) => u.id);
-    const existingList = await db.enrollment.findMany({
-      where: {
-        userId: { in: userIds },
-        courseId: { in: courses },
-      },
-      select: {
-        id: true,
-        userId: true,
-        courseId: true,
-        dueAt: true,
-        assignmentRuleId: true,
-      },
-    });
-    const existingMap = new Map(
-      existingList.map((e) => [`${e.userId}:${e.courseId}`, e]),
-    );
-    const nextDueAt = options?.dueAt ?? null;
-    const nextRuleId = options?.assignmentRuleId ?? null;
-    const orderedCourseIds = [...courses].sort();
-    let enrolledCount = 0;
-    for (const user of users) {
-      for (const courseId of orderedCourseIds) {
-        let existing = existingMap.get(`${user.id}:${courseId}`);
-        if (!existing) {
-          const inserted = await db.enrollment.createMany({
-            data: {
-              userId: user.id,
-              courseId,
-              status: 'ACTIVE',
-              dueAt: nextDueAt,
-              assignmentRuleId: nextRuleId,
-            },
-            skipDuplicates: true,
-          });
-          if (!inserted.count) {
-            existing = await db.enrollment.findUniqueOrThrow({
-              where: { userId_courseId: { userId: user.id, courseId } },
-            });
-          }
-        }
-        if (existing) {
-          let resolvedDueAt = existing.dueAt;
-          let resolvedRuleId = existing.assignmentRuleId;
-          if (
-            nextDueAt &&
-            (!existing.dueAt || nextDueAt.getTime() < existing.dueAt.getTime())
-          ) {
-            resolvedDueAt = nextDueAt;
-            resolvedRuleId = nextRuleId ?? existing.assignmentRuleId;
-          } else if (!resolvedRuleId && nextRuleId) {
-            resolvedRuleId = nextRuleId;
-          }
-          await db.enrollment.update({
-            where: { id: existing.id },
-            data: {
-              status: 'ACTIVE',
-              dueAt: resolvedDueAt,
-              assignmentRuleId: resolvedRuleId,
-            },
-          });
-        }
-        enrolledCount++;
-      }
-    }
-    return enrolledCount;
+    const userIds = [...new Set(users.map((u) => u.id))];
+    const courseIds = [...new Set(courses)];
+    return db.$executeRaw`
+      INSERT INTO "Enrollment" AS e
+        ("id", "userId", "courseId", "status", "dueAt", "assignmentRuleId", "updatedAt")
+      SELECT gen_random_uuid()::text, u, c, 'ACTIVE', (${options?.dueAt ?? null}::timestamptz AT TIME ZONE 'UTC'),
+             ${options?.assignmentRuleId ?? null}::text, timezone('UTC', CURRENT_TIMESTAMP)
+      FROM unnest(${userIds}::text[]) AS u CROSS JOIN unnest(${courseIds}::text[]) AS c
+      ORDER BY u, c
+      ON CONFLICT ("userId","courseId") DO UPDATE SET
+        "status" = 'ACTIVE',
+        "dueAt" = LEAST(e."dueAt", EXCLUDED."dueAt"),
+        "assignmentRuleId" = CASE
+          WHEN e."assignmentRuleId" IS NULL OR e."dueAt" IS NULL AND EXCLUDED."dueAt" IS NOT NULL
+            OR EXCLUDED."dueAt" < e."dueAt"
+          THEN COALESCE(EXCLUDED."assignmentRuleId", e."assignmentRuleId")
+          ELSE e."assignmentRuleId" END,
+        "updatedAt" = timezone('UTC', CURRENT_TIMESTAMP)
+      WHERE e."status" <> 'ACTIVE'
+         OR (${!options?.onlyMissing} AND (e."assignmentRuleId" IS NULL AND EXCLUDED."assignmentRuleId" IS NOT NULL
+         OR EXCLUDED."dueAt" IS NOT NULL AND (e."dueAt" IS NULL OR EXCLUDED."dueAt" < e."dueAt")))
+    `;
   }
 
-  async findEarliestDueRuleForUser(
+  async enrollApproved(
     db: Db,
     userId: string,
     courseIds: string[],
-    programId?: string | null,
-  ): Promise<{ dueAt: Date; assignmentRuleId: string } | null> {
-    if (!courseIds.length && !programId) return null;
-    const [user, rules, units] = await Promise.all([
-      db.user.findUnique({
-        where: { id: userId },
-        select: {
-          id: true,
-          orgUnitId: true,
-          userRoles: { select: { roleId: true } },
-        },
-      }),
-      db.courseAssignmentRule.findMany({
-        where: {
-          dueAt: { not: null },
-          OR: [
-            ...(courseIds.length ? [{ courseId: { in: courseIds } }] : []),
-            ...(programId ? [{ programId }] : []),
-          ],
-        },
-        orderBy: [{ dueAt: 'asc' }, { createdAt: 'asc' }],
-        select: {
-          id: true,
-          targetType: true,
-          orgUnitIds: true,
-          roleIds: true,
-          userIds: true,
-          dueAt: true,
-        },
-      }),
-      db.orgUnit.findMany({ select: { id: true, parentId: true } }),
-    ]);
-    if (!user || !rules.length) return null;
-    const childrenMap = new Map<string, string[]>();
-    for (const unit of units) {
-      if (!unit.parentId) continue;
-      const list = childrenMap.get(unit.parentId) ?? [];
-      list.push(unit.id);
-      childrenMap.set(unit.parentId, list);
-    }
-    const userRoleSet = new Set(user.userRoles.map((r) => r.roleId));
+    programId?: string,
+  ) {
+    if (!courseIds.length) return;
+    const rules = await db.courseAssignmentRule.findMany({
+      where: {
+        dueAt: { not: null },
+        AND: [applicableRules, await assignmentAudience(db, userId)],
+        OR: [
+          { courseId: { in: courseIds } },
+          ...(programId ? [{ programId }] : []),
+        ],
+      },
+      orderBy: [{ dueAt: 'asc' }, { createdAt: 'asc' }, { id: 'asc' }],
+      select: { id: true, courseId: true, dueAt: true },
+    });
+    const remaining = new Set(courseIds);
     for (const rule of rules) {
-      if (!rule.dueAt) continue;
-      if (rule.targetType === 'INDIVIDUAL') {
-        if (ids(rule.userIds).includes(user.id)) {
-          return { dueAt: rule.dueAt, assignmentRuleId: rule.id };
-        }
-        continue;
-      }
-      const roleMatch = ids(rule.roleIds).some((rid) => userRoleSet.has(rid));
-      if (roleMatch) {
-        return { dueAt: rule.dueAt, assignmentRuleId: rule.id };
-      }
-      if (user.orgUnitId) {
-        const expanded = new Set(ids(rule.orgUnitIds));
-        const queue = [...expanded];
-        while (queue.length) {
-          const curr = queue.shift()!;
-          for (const childId of childrenMap.get(curr) ?? []) {
-            if (!expanded.has(childId)) {
-              expanded.add(childId);
-              queue.push(childId);
-            }
-          }
-        }
-        if (expanded.has(user.orgUnitId)) {
-          return { dueAt: rule.dueAt, assignmentRuleId: rule.id };
-        }
-      }
+      if (!remaining.size) return;
+      if (rule.courseId && !remaining.has(rule.courseId)) continue;
+      const ids = rule.courseId ? [rule.courseId] : [...remaining];
+      await this.enroll(db, [{ id: userId }], ids, {
+        dueAt: rule.dueAt,
+        assignmentRuleId: rule.id,
+      });
+      for (const id of ids) remaining.delete(id);
     }
-    return null;
+    if (remaining.size) await this.enroll(db, [{ id: userId }], [...remaining]);
   }
   async audienceOptions(db: Db) {
     const [allUnits, orgUnitCounts, roles, roleCounts, users] =
@@ -544,7 +487,7 @@ export class EnrollmentTargetsService {
         }),
         db.user.groupBy({
           by: ['orgUnitId'],
-          where: { active: true, orgUnitId: { not: null } },
+          where: { ...activeAcademicUser, orgUnitId: { not: null } },
           _count: { _all: true },
         }),
         db.role.findMany({
@@ -553,11 +496,11 @@ export class EnrollmentTargetsService {
         }),
         db.userRole.groupBy({
           by: ['roleId'],
-          where: { user: { active: true } },
+          where: { user: activeAcademicUser },
           _count: { _all: true },
         }),
         db.user.findMany({
-          where: { active: true },
+          where: activeAcademicUser,
           select: {
             id: true,
             username: true,
@@ -632,11 +575,18 @@ export class EnrollmentTargetsService {
         select: { id: true, nameI18n: true },
       }),
       db.role.findMany({
-        where: { id: { in: ids(target.roleIds) } },
+        where: {
+          id: {
+            in: target.targetType === 'INDIVIDUAL' ? [] : ids(target.roleIds),
+          },
+        },
         select: { id: true, nameI18n: true },
       }),
       db.user.findMany({
-        where: { id: { in: ids(target.userIds) } },
+        where: {
+          ...activeAcademicUser,
+          id: { in: target.targetType === 'GROUP' ? [] : ids(target.userIds) },
+        },
         select: { id: true, username: true, firstName: true, lastName: true },
       }),
     ]);

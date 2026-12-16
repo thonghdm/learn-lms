@@ -1,3 +1,4 @@
+import { reconcileGrants } from '../assignments/assignment-reconciliation';
 import {
   BadRequestException,
   ConflictException,
@@ -6,7 +7,9 @@ import {
 } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
-import { RbacService } from '../../rbac/rbac.service';
+import { EnrollmentTargetsService } from '../assignments/enrollment-targets.service';
+import { finalizeTemporaryMediaAssets } from '../media/media-finalization.helper';
+import { RbacService, SessionActor } from '../../rbac/rbac.service';
 import { academic, pagination } from '../courses/course-builder.helpers';
 import {
   CreateProgramDto,
@@ -44,6 +47,7 @@ export class ProgramsService {
   constructor(
     private readonly db: PrismaService,
     private readonly rbac: RbacService,
+    private readonly targets: EnrollmentTargetsService,
   ) {}
   async list(query: ProgramsQueryDto) {
     const { page = 1, pageSize = 10, search, status } = query;
@@ -141,8 +145,8 @@ export class ProgramsService {
         })),
       );
   }
-  pin(id: string, pinned: boolean) {
-    return this.rbac.mutate(async (db) => {
+  pin(actor: SessionActor, id: string, pinned: boolean) {
+    return this.rbac.mutateAcademic(actor, 'course', 'update', async (db) => {
       if (
         !(await db.learningProgram.findUnique({
           where: { id, ...academicProgram },
@@ -156,8 +160,8 @@ export class ProgramsService {
       });
     });
   }
-  reorder(orderedIds: string[]) {
-    return this.rbac.mutate(async (db) => {
+  reorder(actor: SessionActor, orderedIds: string[]) {
+    return this.rbac.mutateAcademic(actor, 'course', 'update', async (db) => {
       if (new Set(orderedIds).size !== orderedIds.length)
         throw new BadRequestException('Duplicate program IDs');
       const programs = await db.learningProgram.findMany({
@@ -172,7 +176,9 @@ export class ProgramsService {
         orderedIds.length !== programs.length ||
         programs.some(({ id }) => !submittedIds.has(id))
       )
-        throw new BadRequestException('Program order must include every program');
+        throw new BadRequestException(
+          'Program order must include every program',
+        );
       for (const [learnerOrder, id] of orderedIds.entries())
         await db.learningProgram.update({
           where: { id },
@@ -181,8 +187,8 @@ export class ProgramsService {
       return { orderedIds };
     });
   }
-  duplicate(id: string) {
-    return this.rbac.mutate(async (db) => {
+  duplicate(actor: SessionActor, id: string) {
+    return this.rbac.mutateAcademic(actor, 'course', 'create', async (db) => {
       const source = await db.learningProgram.findUnique({
         where: { id, ...academicProgram },
         include: {
@@ -226,86 +232,149 @@ export class ProgramsService {
     if (!program) throw new NotFoundException('Program not found');
     return program;
   }
-  save(dto: CreateProgramDto | UpdateProgramDto, id?: string) {
-    return this.rbac.mutate(async (db) => {
-      if (id && !(await db.learningProgram.findUnique({ where: { id, ...academicProgram } })))
-        throw new NotFoundException('Program not found');
-      const { courses, ...fields } = dto;
-      if (
-        fields.certificateTemplateId != null &&
-        !(await db.certificateTemplate.findUnique({
-          where: { id: fields.certificateTemplateId },
-          select: { id: true },
-        }))
-      )
-        throw new BadRequestException('Certificate template not found');
-      if (courses) {
-        const ids = courses.map((c) => c.courseId);
-        if (new Set(ids).size !== ids.length)
-          throw new BadRequestException('Duplicate course IDs');
+  save(
+    actor: SessionActor,
+    dto: CreateProgramDto | UpdateProgramDto,
+    id?: string,
+  ) {
+    return this.rbac.mutateAcademic(
+      actor,
+      'course',
+      id ? 'update' : 'create',
+      async (db, actorUser) => {
+        if (id)
+          await db.$queryRaw`SELECT "id" FROM "LearningProgram" WHERE "id" = ${id} FOR UPDATE`;
+        const current = id
+          ? await db.learningProgram.findUnique({
+              where: { id, ...academicProgram },
+              select: { status: true, courses: { select: { courseId: true } } },
+            })
+          : null;
+        if (id && !current) throw new NotFoundException('Program not found');
+        const { courses, ...fields } = dto;
         if (
-          (await db.course.count({
-            where: { id: { in: ids }, organizationId: academic },
-          })) !== ids.length
+          fields.certificateTemplateId != null &&
+          !(await db.certificateTemplate.findUnique({
+            where: { id: fields.certificateTemplateId },
+            select: { id: true },
+          }))
         )
-          throw new NotFoundException('Course not found');
-      }
-      const data = {
-        ...fields,
-        ...(fields.code !== undefined
-          ? { code: fields.code?.trim().toUpperCase() || null }
-          : {}),
-        ...(fields.title !== undefined ? { title: fields.title.trim() } : {}),
-      };
-      if (data.title !== undefined && !data.title)
-        throw new BadRequestException('Title is required');
-      if (id) {
-        if (courses)
-          await db.learningProgramCourse.deleteMany({
-            where: { programId: id },
+          throw new BadRequestException('Certificate template not found');
+        if (courses) {
+          const ids = courses.map((c) => c.courseId);
+          if (new Set(ids).size !== ids.length)
+            throw new BadRequestException('Duplicate course IDs');
+          if (
+            (await db.course.count({
+              where: { id: { in: ids }, organizationId: academic },
+            })) !== ids.length
+          )
+            throw new NotFoundException('Course not found');
+        }
+        if (
+          (fields.status ?? current?.status) === 'PUBLISHED' &&
+          (courses || fields.status === 'PUBLISHED')
+        ) {
+          const members = (courses ?? current?.courses ?? []).map(
+            ({ courseId }) => courseId,
+          );
+          if (
+            !members.length ||
+            (await db.course.count({
+              where: {
+                id: { in: members },
+                organizationId: academic,
+                status: 'PUBLISHED',
+              },
+            })) !== members.length
+          )
+            throw new BadRequestException(
+              'Program requires one or more published courses and no unpublished courses',
+            );
+        }
+        const data = {
+          ...fields,
+          ...(fields.code !== undefined
+            ? { code: fields.code?.trim().toUpperCase() || null }
+            : {}),
+          ...(fields.title !== undefined ? { title: fields.title.trim() } : {}),
+        };
+        if (data.title !== undefined && !data.title)
+          throw new BadRequestException('Title is required');
+        await finalizeTemporaryMediaAssets(db, actorUser.id, {
+          texts: [fields.coverUrl],
+        });
+        if (id) {
+          if (current) {
+            const status = fields.status ?? current.status;
+            const restoring =
+              current.status === 'ARCHIVED' && status !== 'ARCHIVED';
+            const previous = new Set(
+              current.courses.map((link) => link.courseId),
+            );
+            const members = (courses ?? current.courses).map(
+              (link) => link.courseId,
+            );
+            const added = members.filter((id) => !previous.has(id));
+            const publishing =
+              status === 'PUBLISHED' && current.status !== 'PUBLISHED';
+            if (restoring || publishing || added.length)
+              await reconcileGrants(
+                db,
+                this.targets,
+                actorUser,
+                { programId: id },
+                status !== 'PUBLISHED' ? [] : publishing ? members : added,
+                restoring || added.length > 0,
+              );
+          }
+          if (courses)
+            await db.learningProgramCourse.deleteMany({
+              where: { programId: id },
+            });
+          return db.learningProgram.update({
+            where: { id },
+            data: {
+              ...data,
+              ...(courses
+                ? {
+                    courses: {
+                      create: courses.map((c, index) => ({
+                        ...c,
+                        order: c.order ?? index,
+                      })),
+                    },
+                  }
+                : {}),
+            },
+            include,
           });
-        return db.learningProgram.update({
-          where: { id },
+        }
+        return db.learningProgram.create({
           data: {
             ...data,
-            ...(courses
-              ? {
-                  courses: {
-                    create: courses.map((c, index) => ({
-                      ...c,
-                      order: c.order ?? index,
-                    })),
-                  },
-                }
-              : {}),
+            title: data.title!,
+            courses: {
+              create: (courses ?? []).map((c, index) => ({
+                ...c,
+                order: c.order ?? index,
+              })),
+            },
           },
           include,
         });
-      }
-      return db.learningProgram.create({
-        data: {
-          ...data,
-          title: data.title!,
-          courses: {
-            create: (courses ?? []).map((c, index) => ({
-              ...c,
-              order: c.order ?? index,
-            })),
-          },
-        },
-        include,
-      });
-    });
+      },
+    );
   }
-  remove(id: string) {
-    return this.rbac.mutate(async (db) => {
+  remove(actor: SessionActor, id: string) {
+    return this.rbac.mutateAcademic(actor, 'course', 'delete', async (db) => {
       const program = await db.learningProgram.findUnique({
         where: { id, ...academicProgram },
         include: {
           _count: {
             select: {
               assignmentRules: true,
-              enrollmentRequests: { where: { status: 'PENDING' } },
+              enrollmentRequests: true,
             },
           },
         },
@@ -313,7 +382,7 @@ export class ProgramsService {
       if (!program) throw new NotFoundException('Program not found');
       if (program._count.assignmentRules || program._count.enrollmentRequests)
         throw new ConflictException(
-          'Program has assignments or pending requests',
+          'Program has assignments or enrollment requests',
         );
       await db.learningProgram.delete({ where: { id } });
       return { deleted: true };

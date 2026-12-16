@@ -1265,6 +1265,7 @@ export const zhTW: Messages = {
     showMoreAvailableCourses: (count) => `再顯示 ${count} 門`,
     noAvailableCourses: "沒有符合篩選條件的課程。",
     removeCourse: (title) => `移除「${title}」`,
+    publishRequirements: "發布學習計畫前，請至少加入一門課程，並確認所有課程皆已發布。",
     electiveCreditsRequired: "必須完成的選修課程數",
     certificateEnabled: "啟用證書",
     selectCertificateTemplate: "選擇證書範本",
@@ -1273,7 +1274,7 @@ export const zhTW: Messages = {
     inactiveCertificateTemplate:
       "目前的證書範本已停用。請選擇啟用中的範本，或關閉證書功能。",
     deleteTitle: "刪除學程？",
-    deleteHint: "已有指派或待審核報名的學程無法刪除。",
+    deleteHint: "已有指派或報名申請的學程無法刪除，請改為封存。",
     search: "搜尋學程",
     count: "課程數",
     searchHint: "依學程名稱、代碼或課程名稱搜尋",
@@ -1416,6 +1417,13 @@ export const zhTW: Messages = {
     deleteTitle: "刪除指派規則？",
     deleteHint: "已建立的報名紀錄將會保留。",
     targetRequired: "請至少選擇一個單位、角色或學員。",
+    groupUnionHint: "屬於所選單位（含下屬單位）或具有任一所選角色即可。每人只計算一次。",
+    sync: "同步",
+    syncNext: "同步下一頁",
+    syncEmpty: "本頁已無符合條件的學員。",
+    syncIneligible: "此規則不是自動註冊，或沒有符合條件的已發布內容。",
+    syncFailed: "同步失敗。請確認權限後重試本頁。",
+    syncResult: (s, k, f) => `已註冊 ${s} 筆，略過 ${k} 筆，失敗 ${f} 筆。`,
     unionHint: "符合任一所選條件的啟用中學員都會被指派，每人僅計算一次。",
     policies: {
       AUTO_ENROLL: "指派後立即報名",
@@ -3385,6 +3393,13 @@ export const zhTW: Messages = {
     previewCanvasLabel: "浮水印即時預覽區域",
     previewContentTitle: "範例課程：門市標準作業流程",
     previewContentSubtitle: "內部培訓畫面將疊加此浮水印以保護教材內容。",
+    readOnlyNotice: "您僅有檢視系統設定的權限，欄位已鎖定為唯讀。",
+    conflictReload: "網站設定已在其他工作階段變更，請重新載入後再儲存。",
+    reloadAction: "重新載入設定",
+    watermarkImageRequired: "選擇「圖片／Logo」浮水印樣式時，必須指定浮水印圖片。",
+    watermarkContentRequired:
+      "啟用浮水印時，至少需選擇一個顯示欄位、自訂文字或圖片。",
+    showLegacyNavHint: "為已登入使用者顯示舊版組織工作區的導覽連結。",
   },
   learningCenter: {
     nav: {
@@ -3918,6 +3933,15 @@ export const zhTW: Messages = {
     },
   },
   learnerSupport: {
+    guide: "查找常見問題的解答。",
+    community: "社群",
+    discuss: "在課程討論區提問。",
+    articles: [
+      ["建立帳號", "使用儀表板", "尋找課程", "設定個人資料"],
+      ["報名課程", "課程結構", "繳交作業", "參與討論"],
+      ["個人資料", "通知設定", "隱私設定", "管理密碼"],
+      ["付款方式", "帳單週期", "退款政策", "管理訂閱"],
+    ],
     cta: "準備好開始學習了嗎？",
     intro: "免費建立帳戶，儲存課程並接續上次進度。",
     help: "說明中心",

@@ -1,12 +1,17 @@
+import { reconcileCoursePublication } from '../admin/assignments/assignment-reconciliation';
+import { EnrollmentTargetsService } from '../admin/assignments/enrollment-targets.service';
+import { RbacService, SessionActor, isAdmin } from '../rbac/rbac.service';
 import {
   BadRequestException,
   ConflictException,
+  ForbiddenException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
 import { CourseStatus } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { createLegacyDefaultHomeworkAssignment } from '../homework/homework-default';
+import { finalizeTemporaryMediaAssets } from '../admin/media/media-finalization.helper';
 import { getCourseLessonLockChecker } from '../progress/course-gate.util';
 import { courseDisplayOrder } from './course-display-order';
 import {
@@ -20,7 +25,11 @@ import {
 
 @Injectable()
 export class CoursesService {
-  constructor(private prisma: PrismaService) {}
+  constructor(
+    private prisma: PrismaService,
+    private readonly rbac: RbacService,
+    private readonly targets: EnrollmentTargetsService,
+  ) {}
 
   async create(data: any, authorId: string) {
     const title = typeof data?.title === 'string' ? data.title.trim() : '';
@@ -68,6 +77,9 @@ export class CoursesService {
     }
 
     return this.prisma.$transaction(async (tx) => {
+      await finalizeTemporaryMediaAssets(tx, authorId, {
+        texts: [imageUrl, description],
+      });
       const course = await tx.course.create({
         data: {
           title,
@@ -392,7 +404,7 @@ export class CoursesService {
     };
   }
 
-  async update(id: string, data: any) {
+  async update(id: string, data: any, session: SessionActor) {
     if (data && Object.hasOwn(data, 'learnerDisplayOrder'))
       throw new BadRequestException('Use the admin course ordering endpoint');
     const {
@@ -459,8 +471,29 @@ export class CoursesService {
       code = trimmed || null;
     }
 
-    return this.prisma.$transaction(async (db) => {
+    return this.rbac.mutate(async (db) => {
+      const actor = await this.rbac.sessionActor(db, session);
       const course = await lockAcademicCourse(db, id);
+      if (
+        !isAdmin(actor) &&
+        !(await db.course.findFirst({
+          where: {
+            id,
+            authorId: actor.id,
+            author: {
+              memberships: {
+                some: {
+                  organizationId: 'default-academic',
+                  active: true,
+                  role: 'instructor',
+                },
+              },
+            },
+          },
+          select: { id: true },
+        }))
+      )
+        throw new ForbiddenException('Course author required');
       if (code) {
         const dup = await db.course.findFirst({
           where: { code, id: { not: id } },
@@ -483,10 +516,21 @@ export class CoursesService {
               isPublic,
             )
           : {};
-      return db.course.update({
+      await finalizeTemporaryMediaAssets(db, actor.id, {
+        texts: [imageUrl, description],
+      });
+      const updated = await db.course.update({
         where: { id },
         data: { title, description, price, imageUrl, code, ...publication },
       });
+      await reconcileCoursePublication(
+        db,
+        this.targets,
+        actor,
+        course,
+        updated.status,
+      );
+      return updated;
     });
   }
 
