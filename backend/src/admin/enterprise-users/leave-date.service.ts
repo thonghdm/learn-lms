@@ -28,13 +28,13 @@ export class LeaveDateService implements OnModuleInit, OnModuleDestroy {
     if (this.timer) clearInterval(this.timer);
   }
 
-  async suspendDeparted() {
+  async suspendDeparted(now = new Date()) {
     if (this.running) return;
     this.running = true;
     try {
       const suspendedUserIds = await this.rbac.mutate(async (db) => {
         const users = await db.user.findMany({
-          where: { active: true, leaveDate: { lte: new Date() } },
+          where: { active: true, leaveDate: { lte: now } },
           include: {
             userRoles: { include: { role: true } },
             memberships: {
@@ -60,7 +60,7 @@ export class LeaveDateService implements OnModuleInit, OnModuleDestroy {
           });
           await db.authSession.updateMany({
             where: { userId: user.id, revokedAt: null },
-            data: { revokedAt: new Date() },
+            data: { revokedAt: now },
           });
           suspended.push(user.id);
           if (eligible) admins--;

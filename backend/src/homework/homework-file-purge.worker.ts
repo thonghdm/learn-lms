@@ -52,6 +52,7 @@ export class HomeworkFilePurgeWorker implements OnModuleInit, OnModuleDestroy {
       });
 
       for (const job of jobs) {
+        const leaseUntil = new Date(now.getTime() + CLAIM_LEASE_MS);
         const claimed = await this.db.homeworkFileDeletion.updateMany({
           where: {
             id: job.id,
@@ -61,7 +62,7 @@ export class HomeworkFilePurgeWorker implements OnModuleInit, OnModuleDestroy {
           data: {
             status: 'PROCESSING',
             attempts: { increment: 1 },
-            nextAttemptAt: new Date(now.getTime() + CLAIM_LEASE_MS),
+            nextAttemptAt: leaseUntil,
           },
         });
         if (claimed.count !== 1) continue;
@@ -184,7 +185,7 @@ export class HomeworkFilePurgeWorker implements OnModuleInit, OnModuleDestroy {
             MAX_RETRY_DELAY_MS,
           );
           await this.db.homeworkFileDeletion.updateMany({
-            where: { id: job.id, status: 'PROCESSING' },
+            where: { id: job.id, status: 'PROCESSING', nextAttemptAt: leaseUntil },
             data: {
               status: 'FAILED',
               lastError: 'Storage deletion failed',

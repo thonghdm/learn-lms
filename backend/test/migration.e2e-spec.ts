@@ -1,6 +1,11 @@
+import { randomBytes } from 'crypto';
+import { PrismaService } from '../src/prisma/prisma.service';
+import { runAutoMigrations } from '../src/prisma/auto-migrate';
 import {
+  buildSchemaDatabaseUrl,
   createIsolatedPostgresTestDb,
   deployMigrations,
+  resolveBaseDatabaseUrl,
 } from './postgres-test-db';
 
 const EXPECTED_TABLES = [
@@ -227,5 +232,84 @@ describe('postgresql migrations', () => {
     } finally {
       await testDb.cleanup();
     }
+  }, 30000);
+
+  it('serializes concurrent runAutoMigrations contenders on the same disposable schema', async () => {
+    const schemaName = `e2e_concurrent_${randomBytes(6).toString('hex')}`;
+    const databaseUrl = buildSchemaDatabaseUrl(resolveBaseDatabaseUrl(), schemaName);
+    const db = new PrismaService({ datasources: { db: { url: databaseUrl } } });
+    try {
+      await db.$executeRawUnsafe(`CREATE SCHEMA IF NOT EXISTS "${schemaName}"`);
+      const [first, second] = await Promise.all([
+        runAutoMigrations({ enabled: true, databaseUrl, retries: 2, retryDelayMs: 100 }),
+        runAutoMigrations({ enabled: true, databaseUrl, retries: 2, retryDelayMs: 100 }),
+      ]);
+      expect(first.ran).toBe(true);
+      expect(second.ran).toBe(true);
+      const migrations = await db.$queryRaw<Array<{ migration_name: string; finished_at: Date | null }>>`
+        SELECT migration_name, finished_at FROM "_prisma_migrations"
+      `;
+      expect(migrations.length).toBeGreaterThan(0);
+      expect(migrations.every((m) => m.finished_at !== null)).toBe(true);
+      expect(
+        await db.organization.count({ where: { id: 'default-academic' } }),
+      ).toBe(1);
+    } finally {
+      await db.$executeRawUnsafe(`DROP SCHEMA IF EXISTS "${schemaName}" CASCADE`);
+      await db.$disconnect();
+    }
+  }, 45000);
+
+  it('fails observably and redacts credentials on insufficient DB privileges', async () => {
+    const testDb = createIsolatedPostgresTestDb('low_priv');
+    const roleName = `lowpriv_${randomBytes(4).toString('hex')}`;
+    const rolePassword = `SecretPass_${randomBytes(6).toString('hex')}`;
+    const parsed = new URL(testDb.databaseUrl);
+    parsed.username = roleName;
+    parsed.password = rolePassword;
+    const lowPrivUrl = parsed.toString();
+    try {
+      await testDb.db.$executeRawUnsafe(`CREATE ROLE "${roleName}" LOGIN PASSWORD '${rolePassword}'`);
+      await testDb.db.$executeRawUnsafe(`REVOKE ALL ON SCHEMA "${testDb.schemaName}" FROM PUBLIC`);
+      await testDb.db.$executeRawUnsafe(`GRANT USAGE ON SCHEMA "${testDb.schemaName}" TO "${roleName}"`);
+      await testDb.db.$executeRaw`DROP TABLE "AuthSession"`;
+
+      let caught: Error | undefined;
+      try {
+        await runAutoMigrations({
+          enabled: true,
+          databaseUrl: lowPrivUrl,
+          retries: 1,
+          retryDelayMs: 50,
+        });
+      } catch (err) {
+        caught = err as Error;
+      }
+      expect(caught).toBeDefined();
+      expect(caught!.message).not.toContain(rolePassword);
+    } finally {
+      await testDb.db.$executeRawUnsafe(`DROP ROLE IF EXISTS "${roleName}"`).catch(() => undefined);
+      await testDb.cleanup();
+    }
+  }, 30000);
+
+  it('exhausts bounded retries on unreachable DB and redacts credentials', async () => {
+    const unreachableUrl = 'postgresql://postgres:secret_pw_999@127.0.0.1:59999/lets_learn?schema=public';
+    const start = Date.now();
+    let caught: Error | undefined;
+    try {
+      await runAutoMigrations({
+        enabled: true,
+        databaseUrl: unreachableUrl,
+        retries: 2,
+        retryDelayMs: 50,
+      });
+    } catch (err) {
+      caught = err as Error;
+    }
+    const elapsed = Date.now() - start;
+    expect(caught).toBeDefined();
+    expect(caught!.message).not.toContain('secret_pw_999');
+    expect(elapsed).toBeGreaterThanOrEqual(80);
   }, 30000);
 });

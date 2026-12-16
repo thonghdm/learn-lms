@@ -141,11 +141,18 @@ export class TrainingService implements OnModuleInit, OnModuleDestroy {
       // Renewal uses the prior published requirements; policy edits affect new assignments.
       const snapshot: CourseSnapshot = JSON.parse(certificate.cycle.snapshot);
       if (!modules.includes('certifications') || snapshot.quiz && !modules.includes('assessments')) continue;
-      await this.db.$transaction(async tx => {
-        if (await tx.trainingCycle.findUnique({ where: { renewalOfId: certificate.id } })) return;
-        const cycle = await tx.trainingCycle.create({ data: { assignmentId: assignment.id, sequence: certificate.cycle!.sequence + 1, renewalOfId: certificate.id, snapshot: certificate.cycle!.snapshot, mode: snapshot.renewalMode, dueAt: certificate.expiresAt, openedAt: now } });
-        await this.notifications.trainingNotice(tx, { ...cycle, assignment }, 'assigned', now);
-      });
+      try {
+        await this.db.$transaction(async tx => {
+          if (await tx.trainingCycle.findUnique({ where: { renewalOfId: certificate.id } })) return;
+          const cycle = await tx.trainingCycle.create({ data: { assignmentId: assignment.id, sequence: certificate.cycle!.sequence + 1, renewalOfId: certificate.id, snapshot: certificate.cycle!.snapshot, mode: snapshot.renewalMode, dueAt: certificate.expiresAt, openedAt: now } });
+          await this.notifications.trainingNotice(tx, { ...cycle, assignment }, 'assigned', now);
+        });
+      } catch (error) {
+        if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
+          continue;
+        }
+        this.logger.error(`Failed to open renewal for certificate ${certificate.id}`);
+      }
     }
   }
   async certificates(ctx: OrganizationContext) {
