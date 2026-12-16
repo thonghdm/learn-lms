@@ -523,8 +523,28 @@ export class OfflineSessionsService {
       addedUserIds: additions,
     };
   }
+  private async lockEnrollmentsForShare(
+    tx: Prisma.TransactionClient,
+    courseId: string,
+    userIds: string[],
+  ) {
+    const uniqueIds = [...new Set(userIds)];
+    if (uniqueIds.length === 0) return;
+    await tx.$queryRaw`
+      SELECT "id" FROM "Enrollment"
+      WHERE "courseId" = ${courseId} AND "userId" IN (${Prisma.join(uniqueIds)})
+      ORDER BY "id" ASC
+      FOR SHARE
+    `;
+  }
   register(id: string, userId: string) {
     return this.db.$transaction(async (tx) => {
+      const meta = await tx.offlineSession.findFirst({
+        where: { id, course: { organizationId: academic } },
+        select: { courseId: true },
+      });
+      if (!meta) throw new NotFoundException('Session not found');
+      await this.lockEnrollmentsForShare(tx, meta.courseId, [userId]);
       const session = await this.access.session(tx, id, true);
       if (session.course.deliveryMode !== 'OFFLINE')
         throw new NotFoundException('Session not found');
@@ -613,14 +633,6 @@ export class OfflineSessionsService {
   roster(courseId: string, id: string, actorId: string, dto: SessionRosterDto) {
     return this.db.$transaction(async (tx) => {
       await requireAcademicCourseActor(tx, actorId, 'course', 'update');
-      const session = await this.access.session(tx, id, true);
-      if (
-        session.courseId !== courseId ||
-        session.course.deliveryMode !== 'OFFLINE'
-      )
-        throw new NotFoundException('Session not found');
-      if (session.course.status === 'ARCHIVED')
-        throw new ConflictException('Archived courses cannot be modified');
       const units = await tx.orgUnit.findMany({
         where: { active: true },
         select: { id: true, parentId: true },
@@ -642,6 +654,33 @@ export class OfflineSessionsService {
             changed = true;
           }
       }
+      const initialUsers = scope.size
+        ? await tx.user.findMany({
+            where: {
+              orgUnitId: { in: [...scope] },
+              active: true,
+              enrollments: { some: { courseId, status: 'ACTIVE' } },
+              memberships: { some: { organizationId: academic, active: true } },
+            },
+            select: { id: true },
+          })
+        : [];
+      const candidateIds = [
+        ...new Set([...(dto.userIds ?? []), ...initialUsers.map((u) => u.id)]),
+      ];
+      if (candidateIds.length === 0)
+        throw new BadRequestException(
+          'No active course enrollees were found in the selected learners or units',
+        );
+      await this.lockEnrollmentsForShare(tx, courseId, candidateIds);
+      const session = await this.access.session(tx, id, true);
+      if (
+        session.courseId !== courseId ||
+        session.course.deliveryMode !== 'OFFLINE'
+      )
+        throw new NotFoundException('Session not found');
+      if (session.course.status === 'ARCHIVED')
+        throw new ConflictException('Archived courses cannot be modified');
       const users = scope.size
         ? await tx.user.findMany({
             where: {

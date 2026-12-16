@@ -787,4 +787,334 @@ describe('FL-24 offline sessions (e2e)', () => {
       expect(log).not.toBeNull();
     }
   });
+
+  describe('PostgreSQL concurrency races', () => {
+    const createEnrolledRaceLearner = async (suffix: string) => {
+      const learnerRole = await db.role.findFirstOrThrow({
+        where: { code: 'fl24_learner' },
+      });
+      const user = await db.user.create({
+        data: {
+          username: `fl24-race-${suffix}`,
+          email: `fl24-race-${suffix}@example.test`,
+          password: passwordHash,
+          role: 'student',
+          orgUnitId: unitAId,
+          memberships: {
+            create: { organizationId: 'default-academic', role: 'member' },
+          },
+          userRoles: { create: { roleId: learnerRole.id } },
+          enrollments: {
+            create: { courseId: offlineCourseId, status: 'ACTIVE' },
+          },
+        },
+      });
+      const token = await signSessionToken(db, jwt, {
+        sub: user.id,
+        username: user.username,
+        role: 'student',
+      });
+      return { id: user.id, token };
+    };
+
+    it('serializes learner registration racing with enrollment cancellation and preserves prior attendance history', async () => {
+      const now = Date.now();
+      const historySession = await request(app.getHttpServer())
+        .post(`/admin/courses/${offlineCourseId}/sessions`)
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send({
+          title: 'Race History Preserved Session',
+          proctorUserId: proctorId,
+          capacity: 10,
+          requireLearnerSignature: false,
+          requireCheckOut: false,
+          startsAt: new Date(now - 30 * 60_000).toISOString(),
+          endsAt: new Date(now + 90 * 60_000).toISOString(),
+        })
+        .expect(201);
+
+      const targetSession = await request(app.getHttpServer())
+        .post(`/admin/courses/${offlineCourseId}/sessions`)
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send({
+          title: 'Race Register vs Unenroll',
+          proctorUserId: proctorId,
+          capacity: 10,
+          ...futureRange(120, 2),
+        })
+        .expect(201);
+
+      const learners = await Promise.all(
+        Array.from({ length: 4 }, (_, i) =>
+          createEnrolledRaceLearner(`reg-unenroll-${i}-${Date.now()}`),
+        ),
+      );
+
+      await request(app.getHttpServer())
+        .post(`/learner/offline-sessions/${historySession.body.id}/register`)
+        .set('Authorization', `Bearer ${learners[0].token}`)
+        .expect(201);
+
+      await request(app.getHttpServer())
+        .post(`/team-center/attendance/sessions/${historySession.body.id}/start-checkin`)
+        .set('Authorization', `Bearer ${proctorToken}`)
+        .expect(201);
+
+      const qrRes = await request(app.getHttpServer())
+        .get(`/team-center/attendance/sessions/${historySession.body.id}/qr`)
+        .set('Authorization', `Bearer ${proctorToken}`)
+        .expect(200);
+
+      await request(app.getHttpServer())
+        .post('/learner/attendance/submit')
+        .set('Authorization', `Bearer ${learners[0].token}`)
+        .send({ token: qrRes.body.token })
+        .expect(201);
+
+      for (const learner of learners) {
+        const [regRes, unenrollRes] = await Promise.all([
+          request(app.getHttpServer())
+            .post(`/learner/offline-sessions/${targetSession.body.id}/register`)
+            .set('Authorization', `Bearer ${learner.token}`),
+          request(app.getHttpServer())
+            .delete(`/enrollments/${offlineCourseId}`)
+            .set('Authorization', `Bearer ${learner.token}`),
+        ]);
+
+        expect([201, 403]).toContain(regRes.status);
+        expect(unenrollRes.status).toBe(200);
+
+        const enrollment = await db.enrollment.findUniqueOrThrow({
+          where: {
+            userId_courseId: { userId: learner.id, courseId: offlineCourseId },
+          },
+        });
+        expect(enrollment.status).toBe('CANCELLED');
+
+        const activeSeat = await db.offlineAttendance.findFirst({
+          where: {
+            sessionId: targetSession.body.id,
+            userId: learner.id,
+            status: { not: 'CANCELLED' },
+          },
+        });
+        expect(activeSeat).toBeNull();
+      }
+
+      const preservedHistory = await db.offlineAttendance.findUniqueOrThrow({
+        where: {
+          sessionId_userId: {
+            sessionId: historySession.body.id,
+            userId: learners[0].id,
+          },
+        },
+      });
+      expect(preservedHistory.status).toBe('CHECKED_IN');
+      expect(preservedHistory.checkedInAt).not.toBeNull();
+    });
+
+    it('serializes admin roster assignment racing with enrollment cancellation', async () => {
+      const targetSession = await request(app.getHttpServer())
+        .post(`/admin/courses/${offlineCourseId}/sessions`)
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send({
+          title: 'Race Roster vs Unenroll',
+          proctorUserId: proctorId,
+          capacity: 10,
+          ...futureRange(140, 2),
+        })
+        .expect(201);
+
+      const learners = await Promise.all(
+        Array.from({ length: 4 }, (_, i) =>
+          createEnrolledRaceLearner(`roster-unenroll-${i}-${Date.now()}`),
+        ),
+      );
+
+      for (const learner of learners) {
+        const [rosterRes, unenrollRes] = await Promise.all([
+          request(app.getHttpServer())
+            .post(`/admin/courses/${offlineCourseId}/sessions/${targetSession.body.id}/roster`)
+            .set('Authorization', `Bearer ${adminToken}`)
+            .send({ userIds: [learner.id] }),
+          request(app.getHttpServer())
+            .delete(`/enrollments/${offlineCourseId}`)
+            .set('Authorization', `Bearer ${learner.token}`),
+        ]);
+
+        expect([201, 400]).toContain(rosterRes.status);
+        expect(unenrollRes.status).toBe(200);
+
+        const enrollment = await db.enrollment.findUniqueOrThrow({
+          where: {
+            userId_courseId: { userId: learner.id, courseId: offlineCourseId },
+          },
+        });
+        expect(enrollment.status).toBe('CANCELLED');
+
+        const activeSeat = await db.offlineAttendance.findFirst({
+          where: {
+            sessionId: targetSession.body.id,
+            userId: learner.id,
+            status: { not: 'CANCELLED' },
+          },
+        });
+        expect(activeSeat).toBeNull();
+      }
+    });
+
+    it('serializes registration racing with session cancellation and preserves attendance history', async () => {
+      const unusedSession = await request(app.getHttpServer())
+        .post(`/admin/courses/${offlineCourseId}/sessions`)
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send({
+          title: 'Race Register vs Delete Unused',
+          proctorUserId: proctorId,
+          capacity: 5,
+          ...futureRange(160, 2),
+        })
+        .expect(201);
+
+      const [r1, d1] = await Promise.all([
+        request(app.getHttpServer())
+          .post(`/learner/offline-sessions/${unusedSession.body.id}/register`)
+          .set('Authorization', `Bearer ${learnerTokens[0]}`),
+        request(app.getHttpServer())
+          .delete(`/admin/courses/${offlineCourseId}/sessions/${unusedSession.body.id}`)
+          .set('Authorization', `Bearer ${adminToken}`),
+      ]);
+
+      expect([201, 404, 409]).toContain(r1.status);
+      expect(d1.status).toBe(200);
+
+      const unusedRow = await db.offlineSession.findUnique({
+        where: { id: unusedSession.body.id },
+      });
+      if (d1.body.deleted) {
+        expect(unusedRow).toBeNull();
+      } else {
+        expect(unusedRow?.status).toBe('CANCELLED');
+        const activeUnusedSeats = await db.offlineAttendance.count({
+          where: {
+            sessionId: unusedSession.body.id,
+            status: { not: 'CANCELLED' },
+          },
+        });
+        expect(activeUnusedSeats).toBe(0);
+      }
+
+      const now = Date.now();
+      const historySession = await request(app.getHttpServer())
+        .post(`/admin/courses/${offlineCourseId}/sessions`)
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send({
+          title: 'Race Register vs Cancel With History',
+          proctorUserId: proctorId,
+          capacity: 5,
+          requireLearnerSignature: false,
+          requireCheckOut: false,
+          startsAt: new Date(now - 30 * 60_000).toISOString(),
+          endsAt: new Date(now + 90 * 60_000).toISOString(),
+        })
+        .expect(201);
+
+      await request(app.getHttpServer())
+        .post(`/learner/offline-sessions/${historySession.body.id}/register`)
+        .set('Authorization', `Bearer ${learnerTokens[1]}`)
+        .expect(201);
+
+      await request(app.getHttpServer())
+        .post(`/team-center/attendance/sessions/${historySession.body.id}/start-checkin`)
+        .set('Authorization', `Bearer ${proctorToken}`)
+        .expect(201);
+
+      const qrRes = await request(app.getHttpServer())
+        .get(`/team-center/attendance/sessions/${historySession.body.id}/qr`)
+        .set('Authorization', `Bearer ${proctorToken}`)
+        .expect(200);
+
+      await request(app.getHttpServer())
+        .post('/learner/attendance/submit')
+        .set('Authorization', `Bearer ${learnerTokens[1]}`)
+        .send({ token: qrRes.body.token })
+        .expect(201);
+
+      const [r2, d2] = await Promise.all([
+        request(app.getHttpServer())
+          .post(`/learner/offline-sessions/${historySession.body.id}/register`)
+          .set('Authorization', `Bearer ${learnerTokens[2]}`),
+        request(app.getHttpServer())
+          .delete(`/admin/courses/${offlineCourseId}/sessions/${historySession.body.id}`)
+          .set('Authorization', `Bearer ${adminToken}`),
+      ]);
+
+      expect([201, 409]).toContain(r2.status);
+      expect(d2.status).toBe(200);
+
+      const cancelledSession = await db.offlineSession.findUniqueOrThrow({
+        where: { id: historySession.body.id },
+      });
+      expect(cancelledSession.status).toBe('CANCELLED');
+
+      const attCheckedIn = await db.offlineAttendance.findUniqueOrThrow({
+        where: {
+          sessionId_userId: {
+            sessionId: historySession.body.id,
+            userId: learnerIds[1],
+          },
+        },
+      });
+      expect(attCheckedIn.status).toBe('CHECKED_IN');
+      expect(attCheckedIn.checkedInAt).not.toBeNull();
+
+      const remainingRegistered = await db.offlineAttendance.count({
+        where: {
+          sessionId: historySession.body.id,
+          status: 'REGISTERED',
+        },
+      });
+      expect(remainingRegistered).toBe(0);
+    });
+
+    it('serializes capacity reduction racing with learner registrations without exceeding capacity', async () => {
+      const targetSession = await request(app.getHttpServer())
+        .post(`/admin/courses/${offlineCourseId}/sessions`)
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send({
+          title: 'Race Capacity Reduction',
+          proctorUserId: proctorId,
+          capacity: 5,
+          ...futureRange(180, 2),
+        })
+        .expect(201);
+
+      const [capRes, ...regResults] = await Promise.all([
+        request(app.getHttpServer())
+          .patch(`/admin/courses/${offlineCourseId}/sessions/${targetSession.body.id}`)
+          .set('Authorization', `Bearer ${adminToken}`)
+          .send({ capacity: 1 }),
+        ...learnerTokens.slice(0, 4).map((token) =>
+          request(app.getHttpServer())
+            .post(`/learner/offline-sessions/${targetSession.body.id}/register`)
+            .set('Authorization', `Bearer ${token}`),
+        ),
+      ]);
+
+      expect([200, 409]).toContain(capRes.status);
+      for (const res of regResults) {
+        expect([201, 409]).toContain(res.status);
+      }
+
+      const finalSession = await db.offlineSession.findUniqueOrThrow({
+        where: { id: targetSession.body.id },
+      });
+      const finalActiveCount = await db.offlineAttendance.count({
+        where: {
+          sessionId: targetSession.body.id,
+          status: { not: 'CANCELLED' },
+        },
+      });
+      expect(finalActiveCount).toBeLessThanOrEqual(finalSession.capacity ?? 0);
+    });
+  });
 });
