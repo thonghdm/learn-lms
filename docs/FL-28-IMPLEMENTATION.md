@@ -92,13 +92,13 @@ FL-28 is a public support/navigation flow. Contact is a client-side email draft 
 | 15 | Short pages have no redundant scroll, long content scrolls naturally, certificate footer hidden in print | PASS | app/layout.tsx:51–65, short sign-in, layout and FAQ, tests/fl10-certificates.spec.ts:162–170 print media. |
 | 16 | Accessible labels, keyboard/focus, localized validation/loading/empty/error states and no clipping or overflow | PARTIAL | contact-form.tsx:108–249, layout and FAQ, draft, dark mode. Chưa kiểm chứng mọi nhãn, thứ tự Tab và trạng thái lỗi toàn trang. |
 | 17 | Durable Playwright, affected B-018/FL-19 regression, build/typecheck/targeted lint and documentation evidence | PASS | tests/fl28-support-contact.spec.ts, FL-19, FL-10, lệnh và kết quả bên dưới. |
-| 18 | Dedicated branch committed and pushed with verified remote SHA, no merge | UNVERIFIED | Đợi đối chiếu git ls-remote sau push. |
+| 18 | Dedicated branch committed and pushed with verified remote SHA, no merge | PASS | git ls-remote origin refs/heads/fix/fl-28-support-contact trùng HEAD c5260b7bcffe96e32ca52f571a41a52dafe6c87c. Commit tài liệu ghi AC18 được đối chiếu riêng trong bàn giao. |
 Replace PENDING only with PASS, FAIL, PARTIAL or UNVERIFIED, and add source refs, test name, executed result and limitation for each. Preserve all criteria. A composite criterion stays PARTIAL if a required part is unverified. If physical mail-handler interaction cannot be automated, accurately distinguish intercepted browser handoff tests from an OS-level end-to-end claim.
 
 ## Phase 9 — Documentation and handoff
 
 - [x] Update actual FL-28 flow file, PROJECT_OVERVIEW.md, this plan and BUGS.md only where verified behavior warrants it. Keep the B-018 contract and Phase 2.5 design unchanged unless justified. Mark checklist items only after verification.
-- [ ] Review complete diff, exclude secrets, generated artifacts, local config, unrelated styling, migrations and backend changes that lack justification. Commit justified changes on fix/fl-28-support-contact. Push to origin and verify final remote SHA. Do not merge or force-push.
+- [x] Review complete diff, exclude secrets, generated artifacts, local config, unrelated styling, migrations and backend changes that lack justification. Commit justified changes on fix/fl-28-support-contact. Push to origin and verify final remote SHA. Do not merge or force-push.
 - [ ] Final Vietnamese report: executive summary, baseline and dependency, actual skills and scope, source paths and confirmed findings, before/after behavior, B-018 proof, FAQ and mailto validation, public authorization, footer/breakpoint/print results, all 18 acceptance rows, commands, limitations, changed files and final remote SHA. Record AC18 after successful push. Use READY FOR REVIEW, NEEDS CHANGES or BLOCKED. Do not claim independent approval, actual email delivery, or complete platform coverage without evidence.
 
 ## Biên bản FL-28
