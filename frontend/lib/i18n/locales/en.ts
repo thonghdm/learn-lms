@@ -4228,6 +4228,15 @@ export const en: Messages = {
     },
   },
   learnerSupport: {
+    guide: "Find answers to common questions.",
+    community: "Community",
+    discuss: "Ask questions in your course discussions.",
+    articles: [
+      ["Create an account", "Dashboard", "Find courses", "Profile setup"],
+      ["Enrollment", "Course structure", "Assignments", "Discussions"],
+      ["Profile", "Notifications", "Privacy", "Passwords"],
+      ["Payment methods", "Billing cycles", "Refund policy", "Subscriptions"],
+    ],
     cta: "Ready to start learning?",
     intro:
       "Create a free account, save courses, and pick up where you left off.",

@@ -1043,6 +1043,10 @@ export interface Messages {
   attendance: AttendanceMessages;
   teamCenter: TeamCenterMessages;
   learnerSupport: {
+    guide: string;
+    community: string;
+    discuss: string;
+    articles: string[][];
     cta: string;
     intro: string;
     help: string;

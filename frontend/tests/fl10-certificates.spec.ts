@@ -162,6 +162,12 @@ test("FL10 course certificate PNG export, failure cleanup, and B10 course switch
   await page.goto(origin + "/courses/c-1/certificate");
   await expect(page.getByText("Course One", { exact: true })).toBeVisible({ timeout: 15000 });
 
+  await page.emulateMedia({ media: "print" });
+  await expect(page.locator("footer")).toHaveCount(1);
+  await expect(page.locator("footer")).toBeHidden();
+  await expect(page.getByText("Course One", { exact: true })).toBeVisible();
+  await page.emulateMedia({ media: "screen" });
+
   const downloadPromise = page.waitForEvent("download");
   await page.getByRole("button", { name: /Tải|Download|下載/i }).click();
   const download = await downloadPromise;

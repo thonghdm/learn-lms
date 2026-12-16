@@ -657,7 +657,7 @@ test("V19-03 B-027 legacy lesson create and edit preserve UUID courseId, content
     typeof (createdPayload as { courseId?: unknown } | null)?.courseId,
   ).toBe("string");
 
-  await expect(page.getByText("UUID Lesson 1")).toBeVisible();
+  await expect(page.getByText("UUID Lesson 1", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Edit UUID Lesson 1" }).click();
 
   const editDialog = page.getByRole("dialog");
@@ -675,6 +675,6 @@ test("V19-03 B-027 legacy lesson create and edit preserve UUID courseId, content
     content: "Updated content field",
     videoUrl: null,
   });
-  await expect(page.getByText("UUID Lesson 1 Edited")).toBeVisible();
+  await expect(page.getByText("UUID Lesson 1 Edited", { exact: true })).toBeVisible();
   await expect(page.getByText("Updated content field")).toBeVisible();
 });

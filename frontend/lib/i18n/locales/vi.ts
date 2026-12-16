@@ -4226,6 +4226,15 @@ export const vi: Messages = {
     },
   },
   learnerSupport: {
+    guide: "Tìm câu trả lời cho các câu hỏi thường gặp.",
+    community: "Cộng đồng",
+    discuss: "Đặt câu hỏi trong phần thảo luận của khóa học.",
+    articles: [
+      ["Tạo tài khoản", "Bảng điều khiển", "Tìm khóa học", "Thiết lập hồ sơ"],
+      ["Đăng ký khóa học", "Cấu trúc khóa học", "Nộp bài tập", "Thảo luận"],
+      ["Hồ sơ", "Thông báo", "Quyền riêng tư", "Mật khẩu"],
+      ["Phương thức thanh toán", "Chu kỳ thanh toán", "Chính sách hoàn tiền", "Gói đăng ký"],
+    ],
     cta: "Sẵn sàng bắt đầu học?",
     intro: "Tạo tài khoản miễn phí, lưu khóa học và tiếp tục từ lần học trước.",
     help: "Trung tâm trợ giúp",

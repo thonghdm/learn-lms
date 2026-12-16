@@ -138,6 +138,8 @@ PASS ca API offline create/update trả 400 khi bật và giữ false.
 
 ### B-018
 
+[FL-28](flows/FL-28-support.md) kiểm tra thêm chuyển vi, zh-TW, en và tải lại /help. Thuộc tính lang được đồng bộ tại `frontend/lib/site-settings-context.tsx:50`. Lỗi chữ tiếng Anh cố định trên desktop nằm ở bản sao FAQ và form liên hệ. Hai bố cục hiện dùng chung thành phần theo locale.
+
 Root HTML dùng default locale của repo và đồng bộ lang khi đổi locale. Form tạo và sửa bài legacy dùng dictionary vi, zh-TW, en. `frontend/app/layout.tsx:47`, `frontend/lib/site-settings-context.tsx:28`, `frontend/components/admin/CreateLessonModal.tsx:52`.
 
 PASS Playwright đọc HTML lang (`vi`, `zh-TW`, `en`) và kiểm i18n trên `fl19-site-settings.spec.ts` (mở form lesson legacy ở `vi`/`zh-TW` đã kiểm trước đó và đối chiếu tĩnh `CreateLessonModal.tsx`/`EditLessonModal.tsx`).
