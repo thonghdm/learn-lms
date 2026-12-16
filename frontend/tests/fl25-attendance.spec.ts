@@ -938,4 +938,215 @@ test.describe("FL-25 targeted regressions", () => {
       expect(sheetPaperBg).toBe("rgb(255, 255, 255)");
     }
   });
+
+  test("S-26 slow-network double submission sends one request, shows upload percentage, preserves signature on 500, and retries cleanly", async ({
+    page,
+  }) => {
+    await mockAuthAndShell(page, "en");
+    await page.addInitScript(() => {
+      const origSend = XMLHttpRequest.prototype.send;
+      XMLHttpRequest.prototype.send = function (body?: Document | XMLHttpRequestBodyInit | null) {
+        if (body instanceof FormData && this.upload) {
+          queueMicrotask(() => {
+            this.upload.dispatchEvent(
+              new ProgressEvent("progress", {
+                lengthComputable: true,
+                loaded: 64,
+                total: 128,
+              }),
+            );
+          });
+        }
+        return origSend.call(this, body);
+      };
+    });
+    const now = Date.now();
+    await page.route("**/learner/attendance/resolve*", (route) =>
+      route.fulfill({
+        json: {
+          session: {
+            id: "session-slow",
+            courseId: "course-1",
+            title: "Slow Network Session",
+            startsAt: new Date(now).toISOString(),
+            course: { id: "course-1", title: "Training", timezone: "UTC" },
+          },
+          phase: "IN",
+          requireLearnerSignature: true,
+          status: "REGISTERED",
+        },
+      }),
+    );
+
+    let submitCount = 0;
+    let releaseFirstSubmit!: () => void;
+    const firstSubmitPending = new Promise<void>((resolve) => {
+      releaseFirstSubmit = resolve;
+    });
+
+    await page.route("**/learner/attendance/submit", async (route) => {
+      submitCount++;
+      if (submitCount === 1) {
+        await firstSubmitPending;
+        return route.fulfill({ status: 500, json: { message: "Server error" } });
+      }
+      return route.fulfill({
+        status: 201,
+        json: { status: "CHECKED_IN", alreadyRecorded: false },
+      });
+    });
+
+    await page.goto(origin + "/attendance/scan?token=slow-token");
+    const canvas = page.locator("canvas");
+    await expect(canvas).toBeVisible();
+    await drawSignature(canvas);
+    const before = await canvas.evaluate((el) =>
+      (el as HTMLCanvasElement).toDataURL(),
+    );
+
+    const submitBtn = page.locator("main section button").last();
+    await submitBtn.click();
+    await submitBtn.click({ force: true });
+
+    expect(submitCount).toBe(1);
+    const progressbar = page.getByRole("progressbar");
+    await expect(progressbar).toBeVisible();
+    await expect(progressbar).toHaveAttribute("aria-valuenow", "50");
+    await expect(page.getByText("50%")).toBeVisible();
+
+    releaseFirstSubmit();
+
+    const errorAlert = page.locator("main section [role=alert]");
+    await expect(errorAlert).toBeVisible();
+    expect(
+      await canvas.evaluate((el) => (el as HTMLCanvasElement).toDataURL()),
+    ).toEqual(before);
+
+    await submitBtn.click();
+    await expect(canvas).toBeHidden();
+    expect(submitCount).toBe(2);
+  });
+
+  test("S-25 aborts in-flight signature GET on modal close, shows upload percentage, and clears stale error on redraw", async ({
+    page,
+  }) => {
+    await mockAuthAndShell(page, "en");
+    await page.addInitScript(() => {
+      const origSend = XMLHttpRequest.prototype.send;
+      XMLHttpRequest.prototype.send = function (body?: Document | XMLHttpRequestBodyInit | null) {
+        if (body instanceof FormData && this.upload) {
+          queueMicrotask(() => {
+            this.upload.dispatchEvent(
+              new ProgressEvent("progress", {
+                lengthComputable: true,
+                loaded: 75,
+                total: 100,
+              }),
+            );
+          });
+        }
+        return origSend.call(this, body);
+      };
+    });
+    const now = Date.now();
+    await page.route("**/team-center/attendance/sessions", (route) =>
+      route.fulfill({
+        json: [
+          {
+            id: "session-sig-2",
+            title: "Signature Progress Session",
+            courseId: "course-1",
+            course: {
+              id: "course-1",
+              title: "Training",
+              code: "TR",
+              deliveryMode: "OFFLINE",
+              timezone: "UTC",
+            },
+            status: "CHECK_IN_OPEN",
+            startsAt: new Date(now - 60000).toISOString(),
+            endsAt: new Date(now + 3600000).toISOString(),
+            serverNow: new Date(now).toISOString(),
+            requireCheckOut: false,
+            proctorSigned: true,
+            proctorUserId: "operator",
+          },
+        ],
+      }),
+    );
+
+    let holdSigGet = true;
+    let releaseSigGet!: () => void;
+    const sigGetPending = new Promise<void>((resolve) => {
+      releaseSigGet = resolve;
+    });
+    const abortedUrls: string[] = [];
+    page.on("requestfailed", (req) => {
+      if (req.url().includes("proctor-signature")) {
+        abortedUrls.push(req.url());
+      }
+    });
+
+    let postCount = 0;
+    let releaseFirstPost!: () => void;
+    const firstPostPending = new Promise<void>((resolve) => {
+      releaseFirstPost = resolve;
+    });
+
+    await page.route("**/sessions/session-sig-2/proctor-signature", async (route) => {
+      if (route.request().method() === "GET") {
+        if (holdSigGet) {
+          await sigGetPending;
+          return route.abort("aborted").catch(() => {});
+        }
+        return route.fulfill({
+          status: 200,
+          contentType: "image/png",
+          body: Buffer.from(VALID_1X1_PNG_BASE64, "base64"),
+        });
+      }
+      postCount++;
+      if (postCount === 1) {
+        await firstPostPending;
+        return route.fulfill({ status: 500, json: { message: "Upload failed" } });
+      }
+      return route.fulfill({ status: 201, json: { signed: true } });
+    });
+
+    await page.goto(origin + "/team-center?attendanceCourse=course-1");
+    const sigGetRequest = page.waitForRequest(
+      (req) =>
+        req.url().includes("proctor-signature") && req.method() === "GET",
+    );
+    await page.getByRole("button", { name: "Signed" }).click();
+    await sigGetRequest;
+    await page.keyboard.press("Escape");
+    releaseSigGet();
+    await expect.poll(() => abortedUrls.length).toBeGreaterThan(0);
+
+    holdSigGet = false;
+    await page.getByRole("button", { name: "Signed" }).click();
+    await expect(
+      page.getByRole("img", { name: "Proctor signature" }),
+    ).toBeVisible();
+
+    await drawSignature(page.locator("canvas"));
+    await page.getByRole("button", { name: "Save" }).click();
+
+    const progressbar = page.getByRole("progressbar");
+    await expect(progressbar).toBeVisible();
+    await expect(progressbar).toHaveAttribute("aria-valuenow", "75");
+    await expect(page.getByText("75%")).toBeVisible();
+
+    releaseFirstPost();
+    const errorAlert = page.getByRole("dialog").getByRole("alert");
+    await expect(errorAlert).toBeVisible();
+
+    await drawSignature(page.locator("canvas"));
+    await expect(errorAlert).toBeHidden();
+
+    await page.getByRole("button", { name: "Save" }).click();
+    await expect(page.getByRole("dialog")).toBeHidden();
+    expect(postCount).toBe(2);
+  });
 });

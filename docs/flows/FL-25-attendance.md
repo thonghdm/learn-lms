@@ -70,9 +70,9 @@ Các ca hồi quy trong [ma trận FL-25](../FL-25-IMPLEMENTATION.md) dùng Post
 
 - [x] **B9** — Mở QR qua mốc 45 giây hoặc để phiên hết hạn. Trước đây lần tải lại làm mất QR và đồng hồ tiếp tục tick sau khi hết hạn. Giờ nền giữ QR khi tải hoặc lỗi, poll tạm dừng ở tab ẩn và đồng hồ dừng khi hết hạn, thay mã QR bằng thông báo hết hạn. Kiểm tra Network, QR hiện tại và thông báo hết hạn.
 
-- [ ] Mở liên kết QR trên mạng chậm. Vẽ chữ ký, bấm gửi hai lần và kiểm tra một yêu cầu. Cho lần gửi trả lỗi từ máy chủ rồi thử lại với cùng chữ ký.
+- [x] Mở liên kết QR trên mạng chậm. Vẽ chữ ký, bấm gửi hai lần và kiểm tra một yêu cầu. Cho lần gửi trả lỗi từ máy chủ rồi thử lại với cùng chữ ký.
 
-- [ ] **Hủy request và tiến độ chữ ký** — Các helper đọc danh sách, mã QR, roster và xử lý token điểm danh nhận signal tùy chọn. Với callback tải chữ ký, kiểm tra chỉ báo phần trăm khi biết tổng số byte.
+- [x] **Hủy request và tiến độ chữ ký** — Các helper đọc danh sách, mã QR, roster và xử lý token điểm danh nhận signal tùy chọn. Với callback tải chữ ký, kiểm tra chỉ báo phần trăm khi biết tổng số byte.
 
 - [x] **Happy path** — Mở pha, quét và nộp đúng, đóng và in roster.
 - [x] **Validation** — Token rỗng/sai/quá dài, chữ ký quá lớn hoặc PNG hỏng/thiếu `IEND`/sai zlib.
@@ -86,7 +86,7 @@ Các ca hồi quy trong [ma trận FL-25](../FL-25-IMPLEMENTATION.md) dùng Post
 
 - [x] **PASS** · B-017 · Jest `admin-courses.e2e-spec.ts` (19/19) và `fl24-offline-sessions.e2e-spec.ts` (19/19) kiểm contract gate trên khóa offline.
 - [x] **PASS** · R16–R20 · Jest `fl25-attendance.e2e-spec.ts` (14/14) kiểm đồng thời chéo, nhất quán lưu trữ chữ ký, kiểm tra cấu trúc/giải nén PNG, phân quyền/IDOR/chống rò rỉ.
-- [x] **PASS** · UI & Live · Playwright `fl25-attendance.spec.ts` (18/18), `fl24-offline-sessions.spec.ts` (2/2 S-31) và `backend/scripts/verify-fl25-live-runner.mjs` (`FL25_LIVE_PASS`).
+- [x] **PASS** · UI & Live · Playwright `fl25-attendance.spec.ts` (20/20), `fl24-offline-sessions.spec.ts` (3/3: 1 S-10 với SSR course fixture + 2 S-31) và `backend/scripts/verify-fl25-live-runner.mjs` (`FL25_LIVE_PASS`).
 
 ### Cập nhật tải và mutation trên Team Center
 
@@ -100,6 +100,6 @@ Checklist hồi quy:
 - [x] lọc/phân trang roster giữ hàng cũ, pager bị khóa khi tải và request bị hủy không hiện toast rỗng;
 - [x] bấm chuyển pha/sửa/hủy liên tục chỉ gửi một request, hộp thoại chặn đóng (cả Escape và click ngoài) khi đang gửi;
 - [x] lỗi GET chữ ký có nút thử lại, object URL được thu hồi khi rời modal;
-- [ ] upload chữ ký hiển thị tiến độ thật khi có byte count và xóa lỗi cũ khi vẽ lại chữ ký.
+- [x] upload chữ ký hiển thị tiến độ thật khi có byte count và xóa lỗi cũ khi vẽ lại chữ ký.
 
 Tổng quan: [PROJECT_OVERVIEW.md](../PROJECT_OVERVIEW.md#trạng-thái-tải-và-lỗi-dùng-chung-ở-frontend).
