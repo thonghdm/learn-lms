@@ -38,10 +38,10 @@ sequenceDiagram
 | Bước | Xử lý | Nhánh lỗi và việc cần đối soát | Bằng chứng |
 | --- | --- | --- | --- |
 | 1 | Xác thực scope proctor/admin theo đường xử lý | Proctor khác buổi bị từ chối theo scope. | `backend/src/attendance/attendance-access.service.ts:67` |
-| 2 | Mở/đóng pha, đổi token epoch | Kiểm trạng thái cũ và đồng thời. | `backend/src/team-center/team-attendance.service.ts:81` |
-| 3 | Tạo payload/URL quét theo pha | Kiểm chưa mở, đóng rồi hoặc token cũ. | `backend/src/team-center/team-attendance.service.ts:140` |
-| 4 | Resolve lại trong ghi, lưu ký nếu yêu cầu | Token hết hạn, thiếu chữ ký hoặc sai trạng thái tạo lỗi. | `backend/src/learner/learner-attendance.service.ts:110` |
-| 5 | Hủy điểm danh kèm lý do | Kiểm role, nhánh trạng thái và audit. | `backend/src/team-center/team-attendance.service.ts:390` |
+| 2 | Mở/đóng pha dưới khóa buổi | Kiểm trạng thái cũ và đồng thời. | `backend/src/team-center/team-attendance.service.ts:88` |
+| 3 | Sinh QR theo pha và phút máy chủ | Kiểm chưa mở, đóng rồi hoặc token cũ. | `backend/src/team-center/team-attendance.service.ts:147` |
+| 4 | Resolve lại trong ghi, lưu ký nếu yêu cầu | Token hết hạn, thiếu chữ ký hoặc sai trạng thái tạo lỗi. | `backend/src/learner/learner-attendance.service.ts:120` |
+| 5 | Hủy điểm danh kèm lý do | Kiểm role, nhánh trạng thái và audit. | `backend/src/team-center/team-attendance.service.ts:422` |
 
 **Dữ liệu biên** Token cũ/epoch cũ, đã check in, yêu cầu chữ ký, chỉnh tay, hủy.
 
@@ -58,6 +58,13 @@ Học viên mở liên kết QR để điểm danh. Màn hình có khung chờ k
 Danh sách khóa học và bảng điểm danh dùng giao diện v2. Hộp thoại QR và chữ ký theo vùng hiển thị. Mã QR, bản xem trước và khung ký trên `/attendance/scan` giữ nền trắng ở cả hai chế độ màu.
 
 ## Checklist QA
+
+Các ca hồi quy trong [ma trận FL-25](../FL-25-IMPLEMENTATION.md) dùng PostgreSQL riêng và trình duyệt Chromium.
+
+- [x] Nối `::ignored` vào QR hợp lệ hoặc thêm số 0 đầu trường phút. Trước đây API có thể chấp nhận chuỗi đã sửa. Bây giờ trả 400, vẫn chấp nhận phút hiện tại và phút liền trước theo chính sách cũ.
+- [x] Gửi ghi chú toàn dấu cách hoặc tab khi sửa hoặc hủy. Trước đây chuỗi không rỗng vượt qua DTO. Bây giờ trả 400 trước khi ghi. Hai yêu cầu hủy hợp lệ đồng thời chỉ tạo một audit, giữ chữ ký và giờ vào/ra.
+- [x] Mở QR từ danh sách cũ, cho lần làm mới sau 45 giây trả 500. Trước đây ảnh có thể còn sau khi hết hạn. Đồng hồ dùng giờ phản hồi QR, giữ ảnh còn hạn, ẩn khi đến hạn và hiện mã mới khi polling phục hồi.
+- [x] Cho upload trả 500 rồi ký lại. Trước đây thông báo cũ vẫn hiện. Nay nét ký còn sau lỗi, có thể gửi lại nguyên chữ ký hoặc xóa và ký lại để bỏ lỗi cũ.
 
 - [ ] Ký ở chiều dọc, xoay ngang và kiểm tra nét ký còn nguyên. Xóa chữ ký, kiểm tra nút xác nhận bị khóa nếu bắt buộc ký, sau đó ký lại và gửi.
 

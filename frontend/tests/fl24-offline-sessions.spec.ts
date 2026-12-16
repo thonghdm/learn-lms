@@ -65,6 +65,9 @@ async function mockCommonSession(
   role: "admin" | "student" = "admin",
   userId = "user-1",
 ) {
+  await page.route("**/api/bff/admin/surveys/templates", (route) =>
+    route.fulfill({ json: [] }),
+  );
   await page.route("**/api/auth/session", (route) =>
     route.fulfill({
       json: {
@@ -329,8 +332,9 @@ test.describe("FL-24 Offline Sessions UI (Mocked BFF)", () => {
     expect(rosterRequests).toBe(1);
     await page.keyboard.press("Escape");
 
+    const signatureRequest = page.waitForRequest((req) => req.url().includes("proctor-signature"));
     await page.getByRole("button", { name: "Preview attendance sheet" }).click();
-    await page.waitForRequest((req) => req.url().includes("proctor-signature"));
+    await signatureRequest;
     await page.keyboard.press("Escape");
     releaseSignature();
     await expect.poll(() => failedSignatureUrls.length).toBeGreaterThan(0);
@@ -384,12 +388,13 @@ test.describe("FL-24 Offline Sessions UI (Mocked BFF)", () => {
     ];
 
     for (const [locale, tabLabel] of localeTabLabels) {
-      await page.addInitScript((loc) => {
-        localStorage.setItem("lets-learn-admin-locale", loc);
-      }, locale);
       for (const width of [390, 1440]) {
         await page.setViewportSize({ width, height: 850 });
         await page.goto(`${origin}/admin/courses/fl24-course`);
+        await page.evaluate((loc) => {
+          localStorage.setItem("lets-learn-admin-locale", loc);
+          window.dispatchEvent(new Event("lets-learn-locale-change"));
+        }, locale);
         await page.getByRole("tab", { name: tabLabel }).click();
         await expect(page.getByText("Safety Workshop")).toBeVisible();
         const scrollWidth = await page.evaluate(

@@ -24,26 +24,27 @@ export function AttendanceQrModal({
     keepPreviousData: true,
     preserveDataOnError: true,
   });
+  const serverNow = resource.data?.serverNow ?? session.serverNow;
   const [clock, setClock] = useState<{
     serverNow: string;
     value: number;
   } | null>(null);
   const now =
-    clock?.serverNow === session.serverNow
+    clock?.serverNow === serverNow
       ? clock.value
-      : Date.parse(session.serverNow);
+      : Date.parse(serverNow);
   const serverTimeBase = useRef(0);
   const monotonicTimeBase = useRef(0);
   const expired = now > new Date(session.endsAt).getTime();
   const reload = resource.reload;
   useEffect(() => {
-    serverTimeBase.current = new Date(session.serverNow).getTime();
+    serverTimeBase.current = new Date(serverNow).getTime();
     monotonicTimeBase.current = performance.now();
-  }, [session.serverNow]);
+  }, [serverNow]);
   usePolling(
     () => {
       setClock({
-        serverNow: session.serverNow,
+        serverNow,
         value:
           serverTimeBase.current +
           (performance.now() - monotonicTimeBase.current),
@@ -56,7 +57,8 @@ export function AttendanceQrModal({
   useEffect(() => {
     if (expired) reload();
   }, [expired, reload]);
-  const qr = !expired && resource.data ? qrcode(0, "M") : null;
+  const tokenExpired = resource.data && now >= Date.parse(resource.data.expiresAt);
+  const qr = !expired && resource.data && !tokenExpired ? qrcode(0, "M") : null;
   if (qr && resource.data) {
     qr.addData(resource.data.scanUrl);
     qr.make();
@@ -85,7 +87,9 @@ export function AttendanceQrModal({
           backgroundError={resource.backgroundError}
           retry={reload}
         >
-          {qr && resource.data ? (
+          {tokenExpired ? (
+            <p role="status">{d.scanExpiredTitle}</p>
+          ) : qr && resource.data ? (
             <div className="space-y-4 text-center">
               <p>{resource.data.phase === "IN" ? d.submitIn : d.submitOut}</p>
               <div className="mx-auto max-w-sm rounded-lg bg-white p-4">

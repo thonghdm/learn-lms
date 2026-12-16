@@ -121,7 +121,13 @@ function AttendanceScanContent({ token }: { token: string }) {
             {record.requireLearnerSignature ? (
               <div className="space-y-2">
                 <p>{d.drawSignature}</p>
-                <SignatureCanvas onChange={setSignature} disabled={busy} />
+                <SignatureCanvas
+                  onChange={(value) => {
+                    setSignature(value);
+                    setError(null);
+                  }}
+                  disabled={busy}
+                />
               </div>
             ) : null}
             {error ? (

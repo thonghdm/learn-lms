@@ -10,6 +10,7 @@ import {
   IsNotEmpty,
   IsOptional,
   IsString,
+  Matches,
   IsUUID,
   MaxLength,
   Min,
@@ -67,8 +68,8 @@ export class AttendanceRosterQuery extends PageQueryDto {
 export class ManualAttendanceDto {
   @IsIn(['CHECKED_IN', 'CHECKED_OUT', 'ABSENT']) status:
     'CHECKED_IN' | 'CHECKED_OUT' | 'ABSENT';
-  @IsString() @IsNotEmpty() @MaxLength(10000) note: string;
+  @IsString() @Matches(/\S/) @MaxLength(10000) note: string;
 }
 export class CancelAttendanceDto {
-  @IsString() @IsNotEmpty() @MaxLength(10000) note: string;
+  @IsString() @Matches(/\S/) @MaxLength(10000) note: string;
 }

@@ -1,3 +1,7 @@
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { signAttendanceToken } from '../src/attendance/attendance-qr';
 import { INestApplication, ValidationPipe } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { Test } from '@nestjs/testing';
@@ -41,6 +45,7 @@ describe('FL-24 offline sessions (e2e)', () => {
   let testDb: IsolatedPostgresTestDb | undefined;
   let jwt: JwtService;
   let passwordHash: string;
+  let signatureDir: string;
 
   let adminId: string;
   let adminToken: string;
@@ -63,6 +68,9 @@ describe('FL-24 offline sessions (e2e)', () => {
   let learnerTokens: string[] = [];
 
   beforeAll(async () => {
+    signatureDir = await mkdtemp(join(tmpdir(), 'fl25-signatures-'));
+    process.env.MEDIA_STORAGE_DRIVER = 'local';
+    process.env.MEDIA_LOCAL_DIR = signatureDir;
     process.env.TRAINING_WORKER_ENABLED = 'false';
     process.env.EMAIL_ENABLED = 'false';
     process.env.INTERNAL_API_KEY = TEST_INTERNAL_API_KEY;
@@ -332,7 +340,115 @@ describe('FL-24 offline sessions (e2e)', () => {
   afterAll(async () => {
     await app?.close();
     await testDb?.cleanup();
+    if (signatureDir) await rm(signatureDir, { recursive: true, force: true });
   }, 30000);
+
+  describe('FL-25 attendance', () => {
+    async function setupAttendance() {
+      const userId = learnerIds[0];
+      const session = await db.offlineSession.create({
+        data: {
+          courseId: offlineCourseId,
+          title: 'FL-25',
+          startsAt: new Date(Date.now() - 60000),
+          endsAt: new Date(Date.now() + 3600000),
+          proctorUserId: proctorId,
+          qrSecret: 'test-secret',
+          attendances: { create: { userId } },
+        },
+      });
+      const client = request(app.getHttpServer());
+      const base = `/team-center/attendance/sessions/${session.id}`;
+      const auth = `Bearer ${proctorToken}`;
+      const phase = (name: string) =>
+        client.post(`${base}/${name}`).set('Authorization', auth);
+      const qr = (token = proctorToken) =>
+        client.get(`${base}/qr`).set('Authorization', `Bearer ${token}`);
+      const submit = (token: string, signature?: Buffer) => {
+        const req = client.post('/learner/attendance/submit')
+          .set('Authorization', `Bearer ${learnerTokens[0]}`);
+        return signature
+          ? req.field('token', token).attach('signature', signature, 'signature.png')
+          : req.send({ token });
+      };
+      const patch = (note: string, cancel = false) =>
+        client.patch(`${base}/roster/${userId}${cancel ? '/cancel' : ''}`)
+          .set('Authorization', auth)
+          .send(cancel ? { note } : { note, status: 'CHECKED_IN' });
+      const where = { sessionId_userId: { sessionId: session.id, userId } };
+      const read = () => db.offlineAttendance.findUniqueOrThrow({ where });
+      return { session, phase, qr, submit, patch, where, read };
+    }
+
+    it('rejects trailing QR fields and expired buckets', async () => {
+      const { phase, qr, submit, session } = await setupAttendance();
+      await phase('start-checkin').expect(201);
+      const { token, serverNow, expiresAt } = (await qr().expect(200)).body;
+      const bucket = Math.floor(Date.parse(serverNow) / 60000);
+      expect(Date.parse(expiresAt)).toBe((bucket + 2) * 60000);
+      await db.offlineSession.update({ where: { id: session.id }, data: { requireLearnerSignature: false } });
+      await submit(signAttendanceToken(session.id, 'IN', session.qrSecret, 1)).expect(400);
+      await submit(token.replace(':IN:', ':IN:0')).expect(400);
+      await submit(token + '::ignored').expect(400);
+    });
+
+    it('rejects whitespace manual and cancellation reasons', async () => {
+      const { phase, patch, read } = await setupAttendance();
+      await phase('start-checkin').expect(201);
+      await patch('   ').expect(400);
+      await patch('Verified').expect(200);
+      await patch(' \t ', true).expect(400);
+      expect((await read()).status).toBe('CHECKED_IN');
+    });
+
+    it('serializes transitions, QR receipts and cancellation with academic history', async () => {
+      const { phase, qr, submit, patch, read } = await setupAttendance();
+      const opened = await Promise.all([phase('start-checkin'), phase('start-checkin')]);
+      expect(opened.map(r => r.status).sort()).toEqual([201, 409]);
+      await qr(otherProctorToken).expect(403);
+      const entry = (await qr().expect(200)).body.token;
+      await submit(entry).expect(400);
+      const png = Buffer.from(
+        'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jYxoAAAAASUVORK5CYII=',
+        'base64',
+      );
+      async function race(token: string, signature?: Buffer) {
+        const results = await Promise.all([
+          submit(token, signature).expect(201),
+          submit(token, signature).expect(201),
+        ]);
+        expect(results.map(r => r.body.alreadyRecorded).sort()).toEqual([false, true]);
+      }
+      await race(entry, png);
+      const { checkedInAt, learnerSignedAt, learnerSignatureKey } = await read();
+      expect(learnerSignedAt).toBeInstanceOf(Date);
+      expect(learnerSignatureKey).toBeTruthy();
+      expect(checkedInAt).toBeInstanceOf(Date);
+      await phase('start-checkout').expect(201);
+      await submit(entry).expect(400);
+      await race((await qr().expect(200)).body.token);
+      const { id, checkedOutAt } = await read();
+      expect(checkedOutAt).toBeInstanceOf(Date);
+      await phase('close').expect(201);
+      const learner = { userId: learnerIds[0], courseId: offlineCourseId };
+      expect(await db.enrollment.findFirstOrThrow({ where: learner })).toMatchObject({
+        status: 'ACTIVE', progress: 0,
+      });
+      expect(await db.certificate.count({ where: learner })).toBe(0);
+      const note = 'Duplicate registration';
+      const cancelled = await Promise.all([patch(note, true), patch(note, true)]);
+      expect(cancelled.map(r => r.status).sort()).toEqual([200, 409]);
+      expect(await read()).toMatchObject({
+        status: 'CANCELLED', checkedInAt, checkedOutAt, learnerSignedAt,
+        learnerSignatureKey, learnerSignatureDriver: 'local', note,
+      });
+      const logs = await db.auditLog.findMany({ where: { resourceId: id, action: 'ATTENDANCE_CANCELLED' } });
+      expect(logs).toMatchObject([{
+        actorId: proctorId, auditScope: 'ACADEMIC', organizationId: 'default-academic',
+        metadataJson: { previousStatus: 'CHECKED_OUT', note },
+      }]);
+    });
+  });
 
   const futureRange = (offsetHoursStart = 24, durationHours = 2) => {
     const start = new Date(Date.now() + offsetHoursStart * 3600_000);

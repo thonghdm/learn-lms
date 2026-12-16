@@ -160,14 +160,16 @@ export class TeamAttendanceService {
     )
       throw new BadRequestException('Attendance is not open');
     const phase = s.status === 'CHECK_IN_OPEN' ? 'IN' : 'OUT';
-    const token = signAttendanceToken(id, phase, s.qrSecret);
+    const bucket = Math.floor(now / 60000);
+    const token = signAttendanceToken(id, phase, s.qrSecret, bucket);
     const origin = (
       process.env.FRONTEND_URL || 'http://localhost:3000'
     ).replace(/\/$/, '');
     return {
       token,
       phase,
-      expiresAt: new Date((Math.floor(now / 60000) + 2) * 60000),
+      serverNow: new Date(now),
+      expiresAt: new Date((bucket + 2) * 60000),
       refreshAfterSeconds: 45,
       scanUrl: `${origin}/attendance/scan?token=${encodeURIComponent(token)}`,
     };
