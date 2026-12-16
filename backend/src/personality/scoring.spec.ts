@@ -40,6 +40,21 @@ describe('personality scoring v1', () => {
           }
   });
 
+  it.each([
+    [-3, 3, 'ISXX'],
+    [-2, 2, 'ISXX'],
+    [-1, 1, 'ISXX'],
+    [0, 0, 'XXXX'],
+    [1, -1, 'ENXX'],
+    [2, -2, 'ENXX'],
+    [3, -3, 'ENXX'],
+  ] as const)('scores both polarities for %i', (value, inverse, type) => {
+    const answers = answersFor('XXXX').set('EI0', value).set('SN1', value);
+    const result = scorePersonality(items, answers);
+    expect(result.scores).toEqual({ EI: value, SN: inverse, TF: 0, JP: 0 });
+    expect(result.personalityType).toBe(type);
+  });
+
   it('preserves neutral and tied axes', () => {
     expect(scorePersonality(items, answersFor('XXXX'))).toEqual({
       personalityType: 'XXXX',
