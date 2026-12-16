@@ -128,7 +128,7 @@ export class AdminController {
     @Param('id') id: string,
     @Body() updateData: UpdateCourseDto,
   ) {
-    return this.adminService.updateCourse(req.user.id, id, updateData);
+    return this.adminService.updateCourse(req.user, id, updateData);
   }
 
   @Patch('courses/:id/status')
@@ -139,7 +139,7 @@ export class AdminController {
     @Body() dto: UpdateCourseStatusDto,
   ) {
     return this.adminService.updateCourseStatus(
-      req.user.id,
+      req.user,
       id,
       dto.status,
       dto.isPublic,

@@ -24,6 +24,12 @@ function deriveActionAndResource(
 
   const rawEntity = segments[0] || 'system';
   const subAction = segments[2];
+  if (rawEntity === 'settings' && segments[1] === 'reset-defaults') {
+    return {
+      action: 'SITESETTINGS.RESET_DEFAULTS',
+      resourceType: 'SiteSettings',
+    };
+  }
   if (rawEntity === 'personality') {
     const entity = segments[1];
     const resource = entity === 'questions' ? 'PersonalityQuestion'
@@ -89,9 +95,10 @@ export class AuditInterceptor implements NestInterceptor {
     }
 
     const { action, resourceType } = deriveActionAndResource(method, path);
-    const hasDomainAudit = /^\/admin\/courses\/[^/]+\/homework(?:\/|$)/.test(
-      path,
-    );
+    const hasDomainAudit =
+      (method === 'POST' &&
+        /^\/admin\/course-assignments(?:\/[^/]+\/sync)?\/?$/.test(path)) ||
+      /^\/admin\/courses\/[^/]+\/homework(?:\/|$)/.test(path);
     const ipAddress = extractClientIp(req);
     const actor = req.user as
       { id?: string; email?: string; username?: string } | undefined;

@@ -516,6 +516,7 @@ export function CertificateStudio({
           <CompactMediaPicker
             id="certificate-background"
             label={d.background}
+            uploadContext={{ purpose: "CERTIFICATE_TEMPLATE" }}
             value={
               typeof layout.backgroundUrl === "string"
                 ? layout.backgroundUrl

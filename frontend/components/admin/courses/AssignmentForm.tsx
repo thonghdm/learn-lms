@@ -1,4 +1,5 @@
 "use client";
+import { useBuilderError } from "@/hooks/useCourseBuilder";
 import { useRef, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { Calendar, Check, RotateCcw, X } from "lucide-react";
@@ -7,7 +8,6 @@ import { Badge } from "@/components/ui/badge";
 import { Button, ButtonLoading } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useAdminResource } from "@/hooks/useAdminResource";
-import { enterpriseError } from "@/lib/admin-enterprise";
 import api from "@/lib/api";
 import { useLocale } from "@/lib/i18n/use-locale";
 import type {
@@ -76,14 +76,17 @@ export function AssignmentForm({
   mode,
   onSaved,
   onShowList,
+  onUncertain,
 }: {
   mode: "course" | "program";
   onSaved: (result: AssignmentCreateResponse) => void;
   onShowList: () => void;
+  onUncertain: () => void;
 }) {
   const { t, intlTag } = useLocale();
   const a = t.courseAssignments;
   const copy = a.studio;
+  const reportError = useBuilderError(onUncertain);
   const options = useAdminResource<CourseAssignmentOptions>(
     `/admin/course-assignments/options?type=${mode}`,
   );
@@ -204,7 +207,7 @@ export function AssignmentForm({
         },
       );
     } catch (error) {
-      toast.error(enterpriseError(error, t));
+      reportError(error);
     } finally {
       busyLock.current = false;
       setBusy(false);

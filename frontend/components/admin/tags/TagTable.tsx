@@ -13,8 +13,8 @@ export function TagTable({
   onDelete,
 }: {
   tags: Tag[];
-  onEdit: (tag: Tag) => void;
-  onDelete: (tag: Tag) => void;
+  onEdit?: (tag: Tag) => void;
+  onDelete?: (tag: Tag) => void;
 }) {
   const { locale, intlTag, t } = useLocale();
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
@@ -64,7 +64,8 @@ export function TagTable({
                     variant="outline"
                     className="size-8 rounded-full bg-card text-muted-foreground hover:border-primary/40 hover:text-primary"
                     aria-label={`${c.edit}: ${name}`}
-                    onClick={() => onEdit(tag)}
+                    disabled={!onEdit}
+                    onClick={() => onEdit?.(tag)}
                   >
                     <Pencil aria-hidden="true" className="size-3.5" />
                   </Button>
@@ -74,7 +75,8 @@ export function TagTable({
                     variant="outline"
                     className="size-8 rounded-full bg-card text-destructive/80 hover:border-destructive/40 hover:bg-destructive/5 hover:text-destructive"
                     aria-label={`${c.delete}: ${name}`}
-                    onClick={() => onDelete(tag)}
+                    disabled={!onDelete}
+                    onClick={() => onDelete?.(tag)}
                   >
                     <Trash2 aria-hidden="true" className="size-3.5" />
                   </Button>

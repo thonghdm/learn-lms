@@ -30,6 +30,7 @@ import { Label } from "@/components/ui/label";
 import { MediaPickerModal } from "@/components/admin/media/MediaPickerModal";
 import {
   MAX_UPLOAD_BYTES,
+  appendUploadContext,
   mediaError,
   mediaUrl,
 } from "@/lib/admin-media";
@@ -38,7 +39,7 @@ import { ProgressLoading, Spinner } from "@/components/ui/loading";
 import { useLocale } from "@/lib/i18n/use-locale";
 import { stripHtmlToText, toEditorHtml } from "@/lib/html-text";
 import { cn } from "@/lib/utils";
-import type { MediaAsset } from "@/types/admin-tags-media";
+import type { MediaAsset, MediaUploadContext } from "@/types/admin-tags-media";
 
 const IMAGE_ACCEPT = ["image/jpeg", "image/png", "image/webp", "image/gif"];
 
@@ -63,6 +64,7 @@ export interface AdminRichTextEditorProps {
   countMode?: "text" | "html";
   editorClassName?: string;
   className?: string;
+  uploadContext?: MediaUploadContext;
 }
 
 export function AdminRichTextEditor({
@@ -79,6 +81,7 @@ export function AdminRichTextEditor({
   countMode = "text",
   editorClassName,
   className,
+  uploadContext,
 }: AdminRichTextEditorProps) {
   const autoId = useId();
   const id = idProp ?? autoId;
@@ -190,11 +193,12 @@ export function AdminRichTextEditor({
       try {
         const form = new FormData();
         form.append("file", file);
+        appendUploadContext(form, uploadContext);
         const { data } = await api.post<MediaAsset>(
           "/admin/media/upload",
           form,
           {
-            headers: { "Content-Type": "multipart/form-data" },
+            headers: { "Content-Type": undefined },
             onUploadProgress: ({ loaded, total }) => {
               if (total && total > 0) setUploadProgress(Math.round(loaded * 100 / total));
             },
@@ -207,9 +211,10 @@ export function AdminRichTextEditor({
       } finally {
         uploadingRef.current = false;
         setUploadingImage(false);
+        setUploadProgress(null);
       }
     },
-    [disabled, editor, insertImageAsset, t],
+    [disabled, editor, insertImageAsset, t, uploadContext],
   );
 
   useEffect(() => {

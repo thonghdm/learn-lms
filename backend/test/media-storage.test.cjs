@@ -6,6 +6,7 @@ const {
   S3Client,
   PutObjectCommand,
   DeleteObjectCommand,
+  ListObjectsV2Command,
 } = require('@aws-sdk/client-s3');
 const {
   MediaStorageService,
@@ -19,6 +20,8 @@ const settings = {
   B2_APPLICATION_KEY: 'test-secret',
 };
 const key = 'lets-learn/2026-12-07/00000000-0000-4000-8000-000000000000.pdf';
+const deletableKey =
+  'lms/development/library/images/00000000-0000-4000-8000-000000000000.png';
 const file = {
   originalname: '../../Cover.PNG',
   buffer: Buffer.from('image'),
@@ -60,7 +63,7 @@ test('B2 base service (no external requests)', async (t) => {
       const second = await service.uploadFile(file);
       assert.match(
         first.key,
-        /^lets-learn\/\d{4}-\d{2}-\d{2}\/[0-9a-f-]{36}\.png$/,
+        /^lms\/(?:development|test|staging|production)\/library\/images\/[0-9a-f-]{36}\.png$/,
       );
       assert.notEqual(first.key, second.key);
       assert.ok(calls[0] instanceof PutObjectCommand);
@@ -68,6 +71,7 @@ test('B2 base service (no external requests)', async (t) => {
       assert.equal(calls[0].input.Key, first.key);
       assert.equal(calls[0].input.Body, file.buffer);
       assert.equal(calls[0].input.ContentType, file.mimetype);
+      assert.equal(calls[0].input.Metadata['original-name'], 'Cover.PNG');
     },
   );
 
@@ -126,12 +130,36 @@ test('B2 base service (no external requests)', async (t) => {
       calls.push(command);
       return {};
     });
-    await service.deleteFile(key);
+    await assert.rejects(service.deleteFile(key), /Invalid LMS media key/);
+    await service.deleteFile(deletableKey);
     assert.ok(calls[0] instanceof DeleteObjectCommand);
     assert.deepEqual(calls[0].input, {
       Bucket: settings.B2_BUCKET_NAME,
-      Key: key,
+      Key: deletableKey,
     });
+  });
+
+  await t.test('lists only application-owned prefixes', async (t) => {
+    const calls = [];
+    t.mock.method(S3Client.prototype, 'send', async (command) => {
+      calls.push(command);
+      return {
+        Contents: [
+          { Key: 'lms/development/library/images/', Size: 0 },
+          { Key: 'lms/development/library/images/00000000-0000-4000-8000-000000000001.png', Size: 5 },
+        ],
+        IsTruncated: false,
+      };
+    });
+    await assert.rejects(service.listObjects(''), /Invalid LMS media prefix/);
+    await assert.rejects(service.listObjects('foreign-app/'), /Invalid LMS media prefix/);
+    const listed = await service.listObjects('lms/development/');
+    assert.ok(calls[0] instanceof ListObjectsV2Command);
+    assert.equal(listed.length, 1);
+    assert.equal(
+      listed[0].key,
+      'lms/development/library/images/00000000-0000-4000-8000-000000000001.png',
+    );
   });
 
   await t.test(
@@ -143,7 +171,7 @@ test('B2 base service (no external requests)', async (t) => {
       await assert.rejects(service.uploadFile(file), {
         message: 'B2 media upload failed',
       });
-      await assert.rejects(service.deleteFile(key), {
+      await assert.rejects(service.deleteFile(deletableKey), {
         message: 'B2 media deletion failed',
       });
     },

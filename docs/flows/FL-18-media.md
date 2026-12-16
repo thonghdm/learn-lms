@@ -1,6 +1,6 @@
 # FL-18 — Media, tệp và thu gom
 
-[Quay về tổng quan](../PROJECT_OVERVIEW.md#6-sơ-đồ-điều-hướng-toàn-app-và-các-flow)
+[Quay về tổng quan](../PROJECT_OVERVIEW.md#6-sơ-đồ-điều-hướng-toàn-app-và-các-flow) · [Báo cáo kiểm toán FL-18 (MED-01..19)](../FL-18-AUDIT-AND-IMPLEMENTATION-PLAN.md)
 
 **Màn hình** [S-39](../PROJECT_OVERVIEW.md#s-39), [S-31](../PROJECT_OVERVIEW.md#s-31). **Phát hiện** [B-022](../BUGS.md#b-022).
 
@@ -32,10 +32,10 @@ sequenceDiagram
 
 | Bước | Xử lý | Nhánh lỗi và việc cần đối soát | Bằng chứng |
 | --- | --- | --- | --- |
-| 1 | Thực hiện upload và thao tác folder/asset | Kiểm file quá lớn, MIME và lỗi lưu. | `backend/src/admin/media/media.controller.ts:60` |
-| 2 | Đọc hoặc stream tệp theo driver | Xử lý upstream lỗi và timeout ở nhánh fetch. | `backend/src/admin/media/media-files.service.ts:33` |
-| 3 | Trả asset theo policy media | Kiểm quyền và bản ghi asset vắng. | `backend/src/admin/media/media-assets.controller.ts:13` |
-| 4 | Worker xử lý dọn tài sản | Kiểm trạng thái lặp và driver lỗi. | `backend/src/admin/media/media-cleanup.worker.ts:20` |
+| 1 | Định tuyến khóa lưu trữ theo mục đích và upload | Kiểm MIME, dung lượng, quyền, thực thể liên kết và bản nháp tạm theo mục đích (`temporary/{course-covers,lesson-*,program-covers}/`). | `backend/src/media-storage/storage-key.factory.ts`, `backend/src/admin/media/media.controller.ts:60` |
+| 2 | Đọc hoặc stream tệp theo driver (hỗ trợ cả khóa mới và legacy) | Xử lý upstream lỗi và timeout ở nhánh fetch; tách quyền đọc (`STORAGE_TRUSTED_READ_PREFIXES`) khỏi quyền ghi/xóa (`isDeletableB2Key`). | `backend/src/admin/media/media-files.service.ts` |
+| 3 | Trả asset theo policy media | Kiểm quyền và bản ghi asset vắng; `EXPORT` và tệp tạm giới hạn chủ sở hữu hoặc `Role.isSystemAdmin`. | `backend/src/admin/media/media-assets.controller.ts:13` |
+| 4 | Worker xử lý dọn tài sản & kiểm kê chỉ đọc | Kiểm `scheduledDeleteAt`, khóa `MediaAsset FOR UPDATE` đồng bộ với writer (`409` nếu đã xóa), bảo vệ tham chiếu chéo bảng và kiểm kê `INACCESSIBLE` tách biệt `MISSING`. | `backend/src/admin/media/media-cleanup.worker.ts:20`, `backend/src/admin/media/storage-inventory.service.ts` |
 
 **Dữ liệu biên** Local/B2, folder có con, asset đang dùng, filename Unicode.
 
@@ -58,10 +58,13 @@ Danh sách giữ dữ liệu khi tải lại. Tải ảnh hiển thị tiến đ
 - [ ] **Thao tác lặp** — Nhấp upload/xóa lặp.
 - [ ] **Dữ liệu cũ hoặc rỗng** — Folder rỗng và asset bị mất tệp.
 - [ ] **Ca đặc thù** — Kiểm cleanup rồi truy cập nội dung đã tham chiếu.
+- [ ] **MED-19 Định tuyến & legacy** — Kiểm tự động chọn tiền tố theo `purpose`, đổi tên folder không đổi `storageKey`, nhân bản khóa học tách `ownerCourseId`, đọc tệp legacy và báo cáo `GET /admin/media/storage/inventory`.
 
 ### Ca hồi quy đã chạy trên worktree
 
 - [x] **PASS** · B-022 · Jest admin-tags-media.e2e-spec.ts kiểm category ATTENDANCE_SIGNATURE.
+- [x] **PASS** · MED-01..19 & P18-01..04 · `node --test test/media-storage.test.cjs` (10/10, mocked B2), `node --test test/storage-routing-med19.test.cjs` (9/9), `node --test test/fl18-media-audit.test.cjs` (8/8), `pnpm --filter lets-learn test --runInBand homework-file-safety` (5/5), `node --test frontend/lib/bff.test.ts` (11/11).
+- [ ] **Chưa kiểm chứng** · PostgreSQL 16 E2E cô lập (`backend/test/fl18-concurrency.e2e-spec.ts` Cases A–E và E2E liên quan), kiểm tra upload trên trình duyệt và Backblaze B2 bucket staging thật.
 
 ## Hồi quy liên quan [FL-06](FL-06-lesson.md)
 

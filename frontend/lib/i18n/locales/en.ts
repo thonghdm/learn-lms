@@ -1346,6 +1346,7 @@ export const en: Messages = {
     showMoreAvailableCourses: (count) => `Show ${count} more`,
     noAvailableCourses: "No courses match these filters.",
     removeCourse: (title) => `Remove ${title}`,
+    publishRequirements: "Add at least one course and publish all member courses before publishing this program.",
     electiveCreditsRequired: "Required elective courses",
     certificateEnabled: "Enable certificate",
     selectCertificateTemplate: "Select a certificate template",
@@ -1355,7 +1356,7 @@ export const en: Messages = {
       "The current certificate template is inactive. Choose an active template or turn certificates off.",
     deleteTitle: "Delete program?",
     deleteHint:
-      "Programs with assignments or pending enrollment requests cannot be deleted.",
+      "Archive programs that have assignments or enrollment requests. They cannot be deleted.",
     search: "Search programs",
     count: "Course count",
     searchHint: "Search by program, code, or course title",
@@ -1506,6 +1507,13 @@ export const en: Messages = {
     deleteTitle: "Delete assignment rule?",
     deleteHint: "Existing enrollments will be preserved.",
     targetRequired: "Select at least one org unit, role or learner.",
+    groupUnionHint: "A selected unit (including its subunits) OR any selected role qualifies a learner. Each person counts once.",
+    sync: "Sync",
+    syncNext: "Sync next page",
+    syncEmpty: "No matching learners remain on this page.",
+    syncIneligible: "This rule is not automatic or has no eligible published content.",
+    syncFailed: "Sync failed. Check permissions and retry this page.",
+    syncResult: (s, k, f) => `Enrolled ${s}, skipped ${k}, failed ${f}.`,
     unionHint:
       "Active learners matching any selected target are included, with each learner counted once.",
     policies: {
@@ -3648,6 +3656,17 @@ export const en: Messages = {
     previewContentTitle: "Sample Lesson: Store Operations Standard",
     previewContentSubtitle:
       "Protected learner view rendered with your active watermark settings.",
+    readOnlyNotice:
+      "You have view-only access to site settings. Editing controls are disabled.",
+    conflictReload:
+      "Site settings were updated in another session. Reload before saving.",
+    reloadAction: "Reload settings",
+    watermarkImageRequired:
+      "A watermark image is required when using the Image / Logo layout.",
+    watermarkContentRequired:
+      "Select at least one watermark field, custom text, or image when watermark is enabled.",
+    showLegacyNavHint:
+      "Show navigation links to the legacy organization workspace for signed-in users.",
   },
   learningCenter: {
     nav: {
@@ -4209,6 +4228,15 @@ export const en: Messages = {
     },
   },
   learnerSupport: {
+    guide: "Find answers to common questions.",
+    community: "Community",
+    discuss: "Ask questions in your course discussions.",
+    articles: [
+      ["Create an account", "Dashboard", "Find courses", "Profile setup"],
+      ["Enrollment", "Course structure", "Assignments", "Discussions"],
+      ["Profile", "Notifications", "Privacy", "Passwords"],
+      ["Payment methods", "Billing cycles", "Refund policy", "Subscriptions"],
+    ],
     cta: "Ready to start learning?",
     intro:
       "Create a free account, save courses, and pick up where you left off.",

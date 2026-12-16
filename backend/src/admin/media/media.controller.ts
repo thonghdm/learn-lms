@@ -19,9 +19,11 @@ import { PermissionsGuard } from '../../rbac/permissions.guard';
 import { RequirePermission } from '../../rbac/permissions.decorator';
 import { MediaService } from './media.service';
 import { MediaFoldersService } from './media-folders.service';
+import { StorageInventoryService } from './storage-inventory.service';
 import {
   CreateFolderDto,
   MediaQueryDto,
+  StorageInventoryQueryDto,
   TransferAssetsDto,
   UpdateFolderDto,
   UploadMediaDto,
@@ -35,7 +37,19 @@ export class MediaController {
   constructor(
     private readonly service: MediaService,
     private readonly folders: MediaFoldersService,
+    private readonly inventory: StorageInventoryService,
   ) {}
+  @Get('storage/inventory')
+  @RequirePermission('media', 'view')
+  async storageInventory(
+    @Query() query: StorageInventoryQueryDto,
+    @Req() req: { user: { id: string } },
+  ) {
+    await this.service.assertSystemAdmin(req.user.id);
+    return this.inventory.generateReport({
+      includeRemote: query.includeRemote === 'true',
+    });
+  }
   @Get() @RequirePermission('media', 'view') list(
     @Query() query: MediaQueryDto,
   ) {
@@ -61,7 +75,7 @@ export class MediaController {
   @RequirePermission('media', 'create')
   @UseInterceptors(
     FileInterceptor('file', {
-      limits: { fileSize: MAX_MEDIA_BYTES, files: 1, fields: 2 },
+      limits: { fileSize: MAX_MEDIA_BYTES, files: 1, fields: 10 },
     }),
   )
   upload(

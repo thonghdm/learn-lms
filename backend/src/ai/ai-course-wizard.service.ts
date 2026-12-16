@@ -13,6 +13,7 @@ import {
   requireAcademicCourseActor,
 } from '../courses/academic-course-lifecycle';
 import { MediaFilesService } from '../admin/media/media-files.service';
+import { finalizeTemporaryMediaAssets } from '../admin/media/media-finalization.helper';
 import { AiJsonService } from './ai-json.service';
 import { aiArray, aiField, aiObject } from './ai-json.helpers';
 import {
@@ -206,6 +207,9 @@ export class AiCourseWizardService {
         if (validCount !== mediaIds.size) {
           throw new BadRequestException('Invalid or unauthorized media IDs');
         }
+        await finalizeTemporaryMediaAssets(db, actorId, {
+          ids: [...mediaIds],
+        });
       }
       await validateTags(db, dto.tagIds);
       const targetInstructorId = dto.instructorId || actorId;

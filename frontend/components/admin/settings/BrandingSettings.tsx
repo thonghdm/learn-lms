@@ -108,6 +108,9 @@ export function BrandingSettings({
                 id={`settings-${key}`}
                 label={label}
                 value={form[key] ?? ""}
+                uploadContext={{
+                  purpose: key === "logoUrl" ? "SITE_LOGO" : "SITE_BANNER",
+                }}
                 logo={key === "logoUrl"}
                 disabled={disabled}
                 onChange={(value) => change({ [key]: value })}

@@ -2,9 +2,17 @@ const assert = require('node:assert/strict');
 const bcrypt = require('bcrypt');
 const { JwtService } = require('@nestjs/jwt');
 const { signSessionToken } = require('./test-auth-token.cjs');
+const {
+  INTERNAL_API_KEY_HEADER,
+  resolveInternalApiKey,
+} = require('../dist/auth/internal-api-key.guard');
 async function verifyLiveSiteSettings(app, db, secret) {
   const base = await app.getUrl(),
-    jwt = new JwtService({ secret });
+    jwt = new JwtService({ secret }),
+    internalKey = resolveInternalApiKey(),
+    internalHeaders = internalKey
+      ? { [INTERNAL_API_KEY_HEADER]: internalKey }
+      : {};
   let checks = 0;
   const equal = (actual, expected) => {
     assert.deepEqual(actual, expected);
@@ -19,14 +27,34 @@ async function verifyLiveSiteSettings(app, db, secret) {
         ...extra,
       },
     });
+  const sysRole =
+    (await db.role.findFirst({ where: { isSystemAdmin: true } })) ??
+    (await db.role.create({
+      data: {
+        code: 'live-settings-sys-admin',
+        name: 'Live Settings System Admin',
+        isSystemAdmin: true,
+        level: 1,
+      },
+    }));
   const admin = await makeUser('live-settings-admin', {
     role: 'admin',
+    canAccessConsole: true,
     employeeCode: 'EMP-REAL',
     firstName: 'An',
     lastName: 'Nguyen',
+    memberships: {
+      create: { organizationId: 'default-academic', role: 'admin' },
+    },
+    userRoles: {
+      create: { roleId: sysRole.id },
+    },
   });
   const learner = await makeUser('live-settings-learner', {
     password: await bcrypt.hash('original-test-password', 4),
+    memberships: {
+      create: { organizationId: 'default-academic' },
+    },
   });
   const api = async (method, path, body, expected = 200, actor = admin.id) => {
     const bearer = actor
@@ -35,6 +63,7 @@ async function verifyLiveSiteSettings(app, db, secret) {
     const response = await fetch(base + path, {
       method,
       headers: {
+        ...internalHeaders,
         ...(bearer ? { Authorization: `Bearer ${bearer}` } : {}),
         ...(body === undefined ? {} : { 'Content-Type': 'application/json' }),
       },
@@ -68,6 +97,21 @@ async function verifyLiveSiteSettings(app, db, secret) {
     401,
     null,
   );
+  const adminInitial = await api('GET', '/admin/settings');
+  let expectedUpdatedAt = adminInitial.updatedAt;
+  await api('PATCH', '/admin/settings', { siteName: 'Missing Version' }, 400);
+  await api(
+    'PATCH',
+    '/admin/settings',
+    { siteName: 'Bad Version', expectedUpdatedAt: 'not-a-date' },
+    400,
+  );
+  await api(
+    'PATCH',
+    '/admin/settings',
+    { siteName: 'Stale Version', expectedUpdatedAt: '2020-01-01T00:00:00.000Z' },
+    409,
+  );
   data = await api('PATCH', '/admin/settings', {
     videoIdleTimeoutSeconds: 0,
     myCoursesDefaultTab: 'COURSES',
@@ -75,7 +119,9 @@ async function verifyLiveSiteSettings(app, db, secret) {
     logoUrl: '/images/logo.png',
     defaultCourseCoverUrl: '/media/course.png',
     defaultProgramCoverUrl: 'https://example.com/program.png',
+    expectedUpdatedAt,
   });
+  expectedUpdatedAt = data.updatedAt;
   equal(data.videoIdleTimeoutSeconds, 0);
   equal(data.myCoursesDefaultTab, 'COURSES');
   data = await api('GET', '/site-settings/public', undefined, 200, null);
@@ -89,33 +135,42 @@ async function verifyLiveSiteSettings(app, db, secret) {
     await api(
       'PATCH',
       '/admin/settings',
-      { videoIdleTimeoutSeconds: value },
+      { videoIdleTimeoutSeconds: value, expectedUpdatedAt },
       400,
     );
-  for (const value of [0, 60, 900, 7200])
-    equal(
-      (
-        await api('PATCH', '/admin/settings', {
-          videoIdleTimeoutSeconds: value,
-        })
-      ).videoIdleTimeoutSeconds,
-      value,
-    );
+  for (const value of [0, 60, 900, 7200]) {
+    const savedIdle = await api('PATCH', '/admin/settings', {
+      videoIdleTimeoutSeconds: value,
+      expectedUpdatedAt,
+    });
+    expectedUpdatedAt = savedIdle.updatedAt;
+    equal(savedIdle.videoIdleTimeoutSeconds, value);
+  }
   for (const value of ['OTHER', 'courses', null, 0])
-    await api('PATCH', '/admin/settings', { myCoursesDefaultTab: value }, 400);
+    await api(
+      'PATCH',
+      '/admin/settings',
+      { myCoursesDefaultTab: value, expectedUpdatedAt },
+      400,
+    );
   for (const value of [
     'javascript:alert(1)',
     '//external.invalid/logo.png',
     '/other/logo.png',
   ])
-    await api('PATCH', '/admin/settings', { logoUrl: value }, 400);
+    await api(
+      'PATCH',
+      '/admin/settings',
+      { logoUrl: value, expectedUpdatedAt },
+      400,
+    );
   await api(
     'PATCH',
     '/admin/settings',
-    { watermarkCustomText: 'x'.repeat(41) },
+    { watermarkCustomText: 'x'.repeat(41), expectedUpdatedAt },
     400,
   );
-  await api('PATCH', '/admin/settings', {
+  const watermarkSaved = await api('PATCH', '/admin/settings', {
     watermarkEnabled: true,
     watermarkFields: ['employeeCode', 'fullName', 'viewDate', 'image'],
     watermarkImageUrl: '/media/watermark.png',
@@ -123,7 +178,9 @@ async function verifyLiveSiteSettings(app, db, secret) {
     watermarkCustomText: 'Internal',
     showLogo: false,
     mbtiEnabled: false,
+    expectedUpdatedAt,
   });
+  expectedUpdatedAt = watermarkSaved.updatedAt;
   data = await api('GET', '/site-settings/public');
   equal(data.watermarkImageUrl, '/media/watermark.png');
   equal(data.mbtiEnabled, false);
@@ -132,14 +189,30 @@ async function verifyLiveSiteSettings(app, db, secret) {
   equal(profile.employeeCode, 'EMP-REAL');
   equal(profile.firstName, 'An');
   await api('PUT', '/users/profile', { mbtiType: 'INTJ' }, 403, learner.id);
+  const certSaved = await api('PATCH', '/admin/certificates/settings', {
+    autoIssueCertificates: false,
+  });
+  equal(certSaved.autoIssueCertificates, false);
+  expectedUpdatedAt = (await api('GET', '/admin/settings')).updatedAt;
   await api(
     'POST',
     '/admin/settings/reset-defaults',
-    undefined,
+    { expectedUpdatedAt },
     403,
     learner.id,
   );
-  await api('POST', '/admin/settings/reset-defaults', undefined, 201);
+  await api('POST', '/admin/settings/reset-defaults', {}, 400);
+  const resetSaved = await api(
+    'POST',
+    '/admin/settings/reset-defaults',
+    { expectedUpdatedAt },
+    201,
+  );
+  expectedUpdatedAt = resetSaved.updatedAt;
+  equal(
+    (await api('GET', '/admin/certificates/settings')).autoIssueCertificates,
+    false,
+  );
   data = await api('GET', '/site-settings/public', undefined, 200, null);
   equal(data.myCoursesDefaultTab, 'PROGRAMS');
   equal(data.videoIdleTimeoutSeconds, 900);

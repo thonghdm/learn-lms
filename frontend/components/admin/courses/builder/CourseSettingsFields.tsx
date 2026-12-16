@@ -28,11 +28,13 @@ const DEFAULT_TEMPLATE_VALUE = "__ORG_DEFAULT__";
 export function CourseSettingsFields({
   value,
   onChange,
+  courseId,
   creation = false,
   deliveryMode,
 }: {
   value: CourseSettingsPayload;
   onChange: (value: CourseSettingsPayload) => void;
+  courseId?: string;
   creation?: boolean;
   deliveryMode?: DeliveryMode;
 }) {
@@ -81,6 +83,7 @@ export function CourseSettingsFields({
             <Label htmlFor={`${id}-cover`}>{fields.imageUrl}</Label>
             <CourseCoverInput
               id={`${id}-cover`}
+              courseId={courseId}
               value={value.imageUrl}
               onValueChange={(v) => set("imageUrl", v)}
             />
@@ -102,6 +105,7 @@ export function CourseSettingsFields({
               label={fields.description}
               required
               placeholder={fields.descriptionPlaceholder}
+              uploadContext={{ purpose: "LIBRARY_IMAGE" }}
               value={value.description}
               onChange={(html) => set("description", html)}
             />

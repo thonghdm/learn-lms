@@ -58,6 +58,7 @@ import { MediaAssetsController } from './media/media-assets.controller';
 import { MediaService } from './media/media.service';
 import { MediaFoldersService } from './media/media-folders.service';
 import { MediaCleanupWorker } from './media/media-cleanup.worker';
+import { StorageInventoryService } from './media/storage-inventory.service';
 
 @Module({
   imports: [
@@ -122,6 +123,7 @@ import { MediaCleanupWorker } from './media/media-cleanup.worker';
     MediaService,
     MediaFoldersService,
     MediaCleanupWorker,
+    StorageInventoryService,
   ],
 })
 export class AdminModule {}

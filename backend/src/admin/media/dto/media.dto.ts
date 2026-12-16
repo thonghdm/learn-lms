@@ -6,6 +6,7 @@ import {
   ArrayUnique,
   IsArray,
   IsEnum,
+  IsIn,
   IsOptional,
   IsString,
   IsUUID,
@@ -13,6 +14,29 @@ import {
   MinLength,
   ValidateIf,
 } from 'class-validator';
+
+export const UPLOADABLE_MEDIA_CATEGORIES = [
+  MediaCategory.MEDIA,
+  MediaCategory.EXPORT,
+] as const;
+
+export const MEDIA_UPLOAD_PURPOSES = [
+  'LIBRARY_IMAGE',
+  'LIBRARY_VIDEO',
+  'LIBRARY_DOCUMENT',
+  'COURSE_COVER',
+  'LESSON_VIDEO',
+  'LESSON_IMAGE',
+  'LESSON_ATTACHMENT',
+  'PROGRAM_COVER',
+  'CERTIFICATE_TEMPLATE',
+  'USER_AVATAR',
+  'SITE_LOGO',
+  'SITE_BANNER',
+  'TEMPORARY',
+] as const;
+
+export type MediaUploadPurpose = (typeof MEDIA_UPLOAD_PURPOSES)[number];
 
 export class MediaQueryDto {
   @IsOptional()
@@ -53,7 +77,34 @@ export class UploadMediaDto {
   @Transform(({ value }) => (value === '' ? undefined : value))
   @IsUUID()
   folderId?: string;
-  @IsOptional() @IsEnum(MediaCategory) category?: MediaCategory;
+  @IsOptional()
+  @IsIn(UPLOADABLE_MEDIA_CATEGORIES)
+  category?: MediaCategory;
+  @IsOptional()
+  @Transform(({ value }) => (value === '' ? undefined : value))
+  @IsIn(MEDIA_UPLOAD_PURPOSES)
+  purpose?: MediaUploadPurpose;
+  @IsOptional()
+  @Transform(({ value }) => (value === '' ? undefined : value))
+  @IsUUID()
+  courseId?: string;
+  @IsOptional()
+  @Transform(({ value }) => (value === '' ? undefined : value))
+  @IsUUID()
+  lessonId?: string;
+  @IsOptional()
+  @Transform(({ value }) => (value === '' ? undefined : value))
+  @IsUUID()
+  programId?: string;
+  @IsOptional()
+  @Transform(({ value }) => (value === '' ? undefined : value))
+  @IsUUID()
+  userId?: string;
+}
+export class StorageInventoryQueryDto {
+  @IsOptional()
+  @IsIn(['true', 'false'])
+  includeRemote?: 'true' | 'false';
 }
 export class TransferAssetsDto {
   @IsArray()

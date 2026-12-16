@@ -1043,6 +1043,10 @@ export interface Messages {
   attendance: AttendanceMessages;
   teamCenter: TeamCenterMessages;
   learnerSupport: {
+    guide: string;
+    community: string;
+    discuss: string;
+    articles: string[][];
     cta: string;
     intro: string;
     help: string;
@@ -2164,6 +2168,7 @@ export interface ProgramsMessages {
   showMoreAvailableCourses: (count: number) => string;
   noAvailableCourses: string;
   removeCourse: (title: string) => string;
+  publishRequirements: string;
   electiveCreditsRequired: string;
   certificateEnabled: string;
   selectCertificateTemplate: string;
@@ -2222,6 +2227,13 @@ export interface CourseAssignmentsMessages {
   deleteHint: string;
   targetRequired: string;
   unionHint: string;
+  groupUnionHint: string;
+  sync: string;
+  syncNext: string;
+  syncEmpty: string;
+  syncIneligible: string;
+  syncFailed: string;
+  syncResult: (success: number, skipped: number, failed: number) => string;
   policies: Record<"AUTO_ENROLL" | "SELF_ENROLL" | "APPROVAL_REQUIRED", string>;
   studio: {
     tabs: {
@@ -3286,6 +3298,12 @@ export interface SiteSettingsMessages {
   previewCanvasLabel: string;
   previewContentTitle: string;
   previewContentSubtitle: string;
+  readOnlyNotice: string;
+  conflictReload: string;
+  reloadAction: string;
+  watermarkImageRequired: string;
+  watermarkContentRequired: string;
+  showLegacyNavHint: string;
 }
 
 export interface LearningUiMessages {

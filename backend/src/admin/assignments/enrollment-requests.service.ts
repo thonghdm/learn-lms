@@ -17,7 +17,7 @@ import {
 } from '../../enrollments/program-registration';
 import { PrismaService } from '../../prisma/prisma.service';
 import { reviewScope } from './review-scope';
-import { RbacService } from '../../rbac/rbac.service';
+import { RbacService, SessionActor } from '../../rbac/rbac.service';
 import { pagination, userSummary } from '../courses/course-builder.helpers';
 import { RequestsQueryDto, ReviewRequestDto } from './assignment.dto';
 import { EnrollmentTargetsService } from './enrollment-targets.service';
@@ -80,85 +80,83 @@ export class EnrollmentRequestsService {
     ]);
     return { items, pagination: pagination(page, pageSize, total) };
   }
-  review(actorId: string, id: string, approve: boolean, dto: ReviewRequestDto) {
-    return this.rbac.mutate(async (db) => {
-      const scope = await reviewScope(db, actorId, 'update');
-      const request = await db.enrollmentRequest.findFirst({
-        where: { id, ...scope },
-      });
-      if (!request) throw new NotFoundException('Enrollment request not found');
-      if (request.status !== 'PENDING')
-        throw new ConflictException('Request already reviewed');
-      if (approve) await requireAcademicLearner(db, request.userId);
-      const courses = await this.targets.courses(
-        db,
-        request.courseId,
-        request.programId,
-      );
-      if (request.programId) {
-        await lockEnrollmentRequestTarget(db, request.userId, {
-          programId: request.programId,
+  review(
+    actor: SessionActor,
+    id: string,
+    approve: boolean,
+    dto: ReviewRequestDto,
+  ) {
+    return this.rbac.mutateAcademic(
+      actor,
+      'course_assignment',
+      'update',
+      async (db) => {
+        const actorId = actor.id;
+        const scope = await reviewScope(db, actorId, 'update');
+        const request = await db.enrollmentRequest.findFirst({
+          where: { id, ...scope },
         });
-        if (approve) {
-          const program = await loadPublishedProgramForRegistration(
-            db,
-            request.programId,
-          );
-          if (program.enrollmentMode === CourseEnrollmentMode.ASSIGNED_ONLY)
-            throw new ForbiddenException('This program requires an assignment');
-          await applyProgramCourseRegistration(
-            db,
-            request.userId,
-            program.courses,
-            async (courseIds) => {
-              const schedule = await this.targets.findEarliestDueRuleForUser(
-                db,
-                request.userId,
-                courseIds,
-                program.id,
+        if (!request)
+          throw new NotFoundException('Enrollment request not found');
+        if (request.status !== 'PENDING')
+          throw new ConflictException('Request already reviewed');
+        if (approve) await requireAcademicLearner(db, request.userId);
+        const courses = await this.targets.courses(
+          db,
+          request.courseId,
+          request.programId,
+        );
+        if (request.programId) {
+          await lockEnrollmentRequestTarget(db, request.userId, {
+            programId: request.programId,
+          });
+          if (approve) {
+            const program = await loadPublishedProgramForRegistration(
+              db,
+              request.programId,
+            );
+            if (program.enrollmentMode === CourseEnrollmentMode.ASSIGNED_ONLY)
+              throw new ForbiddenException(
+                'This program requires an assignment',
               );
-              await this.targets.enroll(
-                db,
-                [{ id: request.userId }],
-                courseIds,
-                schedule ?? undefined,
-              );
-            },
-          );
+            await applyProgramCourseRegistration(
+              db,
+              request.userId,
+              program.courses,
+              async (courseIds) => {
+                await this.targets.enrollApproved(
+                  db,
+                  request.userId,
+                  courseIds,
+                  program.id,
+                );
+              },
+            );
+          }
+        } else if (request.courseId) {
+          if (approve)
+            assertCourseRegistrationAllowed(
+              await loadPublishedCourseRegistrationMode(db, request.courseId),
+            );
+          await lockEnrollmentRequestTarget(db, request.userId, {
+            courseId: request.courseId,
+          });
         }
-      } else if (request.courseId) {
-        if (approve)
-          assertCourseRegistrationAllowed(
-            await loadPublishedCourseRegistrationMode(db, request.courseId),
-          );
-        await lockEnrollmentRequestTarget(db, request.userId, {
-          courseId: request.courseId,
+        const reviewed = await db.enrollmentRequest.update({
+          where: { id },
+          data: {
+            status: approve ? 'APPROVED' : 'REJECTED',
+            reviewedById: actorId,
+            reviewedAt: new Date(),
+            reviewNote: dto.reviewNote,
+          },
+          include,
         });
-      }
-      const reviewed = await db.enrollmentRequest.update({
-        where: { id },
-        data: {
-          status: approve ? 'APPROVED' : 'REJECTED',
-          reviewedById: actorId,
-          reviewedAt: new Date(),
-          reviewNote: dto.reviewNote,
-        },
-        include,
-      });
-      if (approve && request.courseId) {
-        const earliestRule = await this.targets.findEarliestDueRuleForUser(
-          db,
-          request.userId,
-          courses,
-        );
-        await this.targets.enroll(
-          db,
-          [{ id: request.userId }],
-          courses,
-          earliestRule ?? undefined,
-        );
-      }
-      return reviewed;
-    });
+        if (approve && request.courseId) {
+          await this.targets.enrollApproved(db, request.userId, courses);
+        }
+        return reviewed;
+      },
+    );
   }
 }

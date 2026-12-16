@@ -1,5 +1,7 @@
+import { reconcileCoursePublication } from './assignments/assignment-reconciliation';
+import { EnrollmentTargetsService } from './assignments/enrollment-targets.service';
 import { CourseBuilderService } from './courses/course-builder.service';
-import { Db, RbacService } from '../rbac/rbac.service';
+import { Db, RbacService, SessionActor } from '../rbac/rbac.service';
 import {
   contentSnapshot,
   validateTags,
@@ -14,6 +16,7 @@ import { CourseStatus, Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { lockTransactionKeyShared } from '../prisma/transaction-lock';
 import { createLegacyDefaultHomeworkAssignment } from '../homework/homework-default';
+import { finalizeTemporaryMediaAssets } from './media/media-finalization.helper';
 import { CreateCourseDto } from '../courses/dto/create-course.dto';
 import { UpdateCourseDto } from '../courses/dto/update-course.dto';
 import {
@@ -32,6 +35,12 @@ import {
   MediaFilesService,
   type StoredAssetFile,
 } from './media/media-files.service';
+import {
+  classifyTransactionFailure,
+  safeRollbackStoredFile,
+} from './media/media-rollback.helper';
+import type { StorageKeyContext } from '../media-storage/storage-key.factory';
+import { randomUUID } from 'node:crypto';
 import { courseDisplayOrder } from '../courses/course-display-order';
 import { CreateLessonDto } from '../lessons/dto/create-lesson.dto';
 import {
@@ -140,6 +149,7 @@ export class AdminService {
     private readonly builder: CourseBuilderService,
     private readonly rbac: RbacService,
     private readonly mediaFiles: MediaFilesService,
+    private readonly targets: EnrollmentTargetsService,
   ) {}
 
   private formatAdminCourse<
@@ -447,6 +457,9 @@ export class AdminService {
           courseData.surveyTemplateId,
         );
       }
+      await finalizeTemporaryMediaAssets(db, actorId, {
+        texts: [courseData.imageUrl, courseData.description],
+      });
       const created = await db.course.create({
         data: {
           code,
@@ -494,138 +507,171 @@ export class AdminService {
     }
   }
 
-  async updateCourse(actorId: string, id: string, updateDto: UpdateCourseDto) {
-    return this.rbac.mutate(async (db) => {
-      await requireAcademicCourseActor(db, actorId, 'course', 'update');
-      const course = await lockAcademicCourse(db, id);
+  async updateCourse(
+    session: SessionActor,
+    id: string,
+    updateDto: UpdateCourseDto,
+  ) {
+    return this.rbac.mutateAcademic(
+      session,
+      'course',
+      'update',
+      async (db, actor) => {
+        const course = await lockAcademicCourse(db, id);
 
-      const {
-        instructorId,
-        isPublished,
-        status: requestedStatus,
-        isPublic: requestedIsPublic,
-        code: rawCode,
-        imageUrl,
-        tagIds,
-        deliveryMode,
-        ...rest
-      } = updateDto;
+        const {
+          instructorId,
+          isPublished,
+          status: requestedStatus,
+          isPublic: requestedIsPublic,
+          code: rawCode,
+          imageUrl,
+          tagIds,
+          deliveryMode,
+          ...rest
+        } = updateDto;
 
-      if (deliveryMode !== undefined && deliveryMode !== course.deliveryMode)
-        throw new BadRequestException('deliveryMode is immutable');
-      if (rest.requireAttendanceForCompletion)
-        throw new BadRequestException(
-          'Attendance-based course completion is not enabled',
-        );
-      if (rest.trainingHours != null && course.deliveryMode !== 'OFFLINE')
-        throw new BadRequestException(
-          'Training hours require an OFFLINE course',
-        );
-      assertSafeCourseUrl(imageUrl, 'image');
-      if (rest.title !== undefined && !rest.title.trim()) {
-        throw new BadRequestException('Course title cannot be empty');
-      }
-      if (rest.description !== undefined && !rest.description.trim()) {
-        throw new BadRequestException('Course description cannot be empty');
-      }
-      const data: Prisma.CourseUpdateInput = {};
-      if (rest.trainingHours !== undefined)
-        data.trainingHours = rest.trainingHours;
-      for (const key of [
-        'enrollmentMode',
-        'primaryLanguage',
-        'certificationEnabled',
-        'certificateTemplateId',
-        'surveyTemplateId',
-      ] as const) {
-        if (rest[key] !== undefined) Object.assign(data, { [key]: rest[key] });
-      }
-      if (rest.certificateTemplateId || rest.surveyTemplateId) {
-        const currentCourse = await db.course.findUnique({
-          where: { id },
-          select: { certificateTemplateId: true, surveyTemplateId: true },
-        });
+        if (deliveryMode !== undefined && deliveryMode !== course.deliveryMode)
+          throw new BadRequestException('deliveryMode is immutable');
+        if (rest.requireAttendanceForCompletion)
+          throw new BadRequestException(
+            'Attendance-based course completion is not enabled',
+          );
+        if (rest.trainingHours != null && course.deliveryMode !== 'OFFLINE')
+          throw new BadRequestException(
+            'Training hours require an OFFLINE course',
+          );
+        assertSafeCourseUrl(imageUrl, 'image');
+        if (rest.title !== undefined && !rest.title.trim()) {
+          throw new BadRequestException('Course title cannot be empty');
+        }
+        if (rest.description !== undefined && !rest.description.trim()) {
+          throw new BadRequestException('Course description cannot be empty');
+        }
+        const data: Prisma.CourseUpdateInput = {};
+        if (rest.trainingHours !== undefined)
+          data.trainingHours = rest.trainingHours;
+        for (const key of [
+          'enrollmentMode',
+          'primaryLanguage',
+          'certificationEnabled',
+          'certificateTemplateId',
+          'surveyTemplateId',
+        ] as const) {
+          if (rest[key] !== undefined)
+            Object.assign(data, { [key]: rest[key] });
+        }
+        if (rest.certificateTemplateId || rest.surveyTemplateId) {
+          const currentCourse = await db.course.findUnique({
+            where: { id },
+            select: { certificateTemplateId: true, surveyTemplateId: true },
+          });
+          if (
+            rest.certificateTemplateId &&
+            rest.certificateTemplateId !== currentCourse?.certificateTemplateId
+          ) {
+            await this.validateActiveCertificateTemplate(
+              db,
+              rest.certificateTemplateId,
+            );
+          }
+          if (
+            rest.surveyTemplateId &&
+            rest.surveyTemplateId !== currentCourse?.surveyTemplateId
+          ) {
+            await this.validateActiveSurveyTemplate(db, rest.surveyTemplateId);
+          }
+        }
+        if (rest.title !== undefined) data.title = rest.title.trim();
+        if (rest.description !== undefined)
+          data.description = rest.description.trim();
+        if (rest.price !== undefined) data.price = rest.price;
+        if (imageUrl !== undefined) data.imageUrl = imageUrl.trim() || null;
+
+        if (rawCode !== undefined) {
+          const normalizedCode = normalizeCourseCode(rawCode);
+          await this.ensureUniqueCourseCode(db, normalizedCode, id);
+          data.code = normalizedCode;
+        }
+
+        if (instructorId !== undefined) {
+          await this.validateActiveAcademicUser(db, instructorId);
+          data.author = { connect: { id: instructorId } };
+        }
+
         if (
-          rest.certificateTemplateId &&
-          rest.certificateTemplateId !== currentCourse?.certificateTemplateId
+          requestedStatus !== undefined ||
+          isPublished !== undefined ||
+          requestedIsPublic !== undefined
         ) {
-          await this.validateActiveCertificateTemplate(
-            db,
-            rest.certificateTemplateId,
+          const nextStatus = resolveCourseStatus(
+            requestedStatus,
+            isPublished,
+            course.status,
+          );
+          Object.assign(
+            data,
+            await publicationUpdate(db, course, nextStatus, requestedIsPublic),
           );
         }
-        if (
-          rest.surveyTemplateId &&
-          rest.surveyTemplateId !== currentCourse?.surveyTemplateId
-        ) {
-          await this.validateActiveSurveyTemplate(db, rest.surveyTemplateId);
+
+        await validateTags(db, tagIds);
+        if (tagIds !== undefined) {
+          await db.courseTag.deleteMany({ where: { courseId: id } });
+          data.courseTags = { create: tagIds.map((tagId) => ({ tagId })) };
         }
-      }
-      if (rest.title !== undefined) data.title = rest.title.trim();
-      if (rest.description !== undefined)
-        data.description = rest.description.trim();
-      if (rest.price !== undefined) data.price = rest.price;
-      if (imageUrl !== undefined) data.imageUrl = imageUrl.trim() || null;
-
-      if (rawCode !== undefined) {
-        const normalizedCode = normalizeCourseCode(rawCode);
-        await this.ensureUniqueCourseCode(db, normalizedCode, id);
-        data.code = normalizedCode;
-      }
-
-      if (instructorId !== undefined) {
-        await this.validateActiveAcademicUser(db, instructorId);
-        data.author = { connect: { id: instructorId } };
-      }
-
-      if (
-        requestedStatus !== undefined ||
-        isPublished !== undefined ||
-        requestedIsPublic !== undefined
-      ) {
-        const nextStatus = resolveCourseStatus(
-          requestedStatus,
-          isPublished,
-          course.status,
-        );
-        Object.assign(
+        await finalizeTemporaryMediaAssets(db, actor.id, {
+          texts: [
+            typeof data.imageUrl === 'string' ? data.imageUrl : undefined,
+            typeof data.description === 'string' ? data.description : undefined,
+          ],
+        });
+        const updated = await db.course.update({
+          where: { id },
           data,
-          await publicationUpdate(db, course, nextStatus, requestedIsPublic),
+          include: ADMIN_COURSE_INCLUDE,
+        });
+
+        await reconcileCoursePublication(
+          db,
+          this.targets,
+          actor,
+          course,
+          updated.status,
         );
-      }
-
-      await validateTags(db, tagIds);
-      if (tagIds !== undefined) {
-        await db.courseTag.deleteMany({ where: { courseId: id } });
-        data.courseTags = { create: tagIds.map((tagId) => ({ tagId })) };
-      }
-      const updated = await db.course.update({
-        where: { id },
-        data,
-        include: ADMIN_COURSE_INCLUDE,
-      });
-
-      return this.formatAdminCourse(updated);
-    });
+        return this.formatAdminCourse(updated);
+      },
+    );
   }
 
   async updateCourseStatus(
-    actorId: string,
+    session: SessionActor,
     id: string,
     status: CourseStatus,
     isPublic?: boolean,
   ) {
-    return this.rbac.mutate(async (db) => {
-      await requireAcademicCourseActor(db, actorId, 'course', 'update');
-      const course = await lockAcademicCourse(db, id);
-      const updated = await db.course.update({
-        where: { id },
-        data: await publicationUpdate(db, course, status, isPublic),
-        include: ADMIN_COURSE_INCLUDE,
-      });
+    return this.rbac.mutateAcademic(
+      session,
+      'course',
+      'update',
+      async (db, actor) => {
+        const course = await lockAcademicCourse(db, id);
+        const updated = await db.course.update({
+          where: { id },
+          data: await publicationUpdate(db, course, status, isPublic),
+          include: ADMIN_COURSE_INCLUDE,
+        });
 
-      return this.formatAdminCourse(updated);
-    });
+        await reconcileCoursePublication(
+          db,
+          this.targets,
+          actor,
+          course,
+          updated.status,
+        );
+        return this.formatAdminCourse(updated);
+      },
+    );
   }
 
   async duplicateCourse(actorId: string, id: string) {
@@ -636,6 +682,7 @@ export class AdminService {
         imageUrl: true,
         lessons: {
           select: {
+            id: true,
             primaryMediaId: true,
             attachmentMediaIds: true,
             videoUrl: true,
@@ -647,6 +694,10 @@ export class AdminService {
     if (!preSource) {
       throw new NotFoundException('Course not found');
     }
+    const newCourseId = randomUUID();
+    const lessonIdMap = new Map<string, string>(
+      preSource.lessons.map((lesson) => [lesson.id, randomUUID()]),
+    );
     const referencedMediaIds = extractMediaAssetIdsFromCourse(preSource);
     const preAssets = referencedMediaIds.length
       ? await this.prisma.mediaAsset.findMany({
@@ -660,17 +711,78 @@ export class AdminService {
         source: (typeof preAssets)[number];
       }
     >();
+    const resolveDuplicateContext = (
+      asset: (typeof preAssets)[number],
+    ): StorageKeyContext => {
+      const assetPath = `/media/assets/${asset.id}`;
+      if (preSource.imageUrl?.includes(assetPath)) {
+        return {
+          purpose: 'COURSE_COVER',
+          workspaceId: 'default-academic',
+          courseId: newCourseId,
+        };
+      }
+      const matchedLesson = preSource.lessons.find(
+        (lesson) =>
+          lesson.primaryMediaId === asset.id ||
+          (Array.isArray(lesson.attachmentMediaIds) &&
+            lesson.attachmentMediaIds.includes(asset.id)) ||
+          lesson.videoUrl?.includes(assetPath) ||
+          lesson.content?.includes(assetPath),
+      );
+      if (matchedLesson) {
+        const targetLessonId = lessonIdMap.get(matchedLesson.id)!;
+        const purpose = asset.mimeType.startsWith('video/')
+          ? 'LESSON_VIDEO'
+          : asset.mimeType.startsWith('image/')
+            ? 'LESSON_IMAGE'
+            : 'LESSON_ATTACHMENT';
+        return {
+          purpose,
+          workspaceId: 'default-academic',
+          courseId: newCourseId,
+          lessonId: targetLessonId,
+        };
+      }
+      if (asset.mimeType.startsWith('image/')) {
+        return {
+          purpose: 'COURSE_COVER',
+          workspaceId: 'default-academic',
+          courseId: newCourseId,
+        };
+      }
+      if (preSource.lessons.length > 0) {
+        return {
+          purpose: 'LESSON_ATTACHMENT',
+          workspaceId: 'default-academic',
+          courseId: newCourseId,
+          lessonId: lessonIdMap.get(preSource.lessons[0].id)!,
+        };
+      }
+      return {
+        purpose: 'LIBRARY_DOCUMENT',
+        workspaceId: 'default-academic',
+      };
+    };
     try {
       for (const asset of preAssets) {
-        if (asset.category === 'MEDIA' && asset.ownerCourseId === preSource.id) {
-          const stored = await this.mediaFiles.copy(asset);
+        if (
+          asset.category === 'MEDIA' &&
+          asset.ownerCourseId === preSource.id
+        ) {
+          const stored = await this.mediaFiles.copy(
+            asset,
+            resolveDuplicateContext(asset),
+          );
           copiedFiles.set(asset.id, { stored, source: asset });
         }
       }
     } catch {
       await Promise.allSettled(
         [...copiedFiles.values()].map((item) =>
-          this.mediaFiles.remove(item.stored),
+          safeRollbackStoredFile(this.prisma, this.mediaFiles, item.stored, {
+            outcome: 'STORAGE_FAILURE_BEFORE_DB',
+          }),
         ),
       );
       throw new ConflictException({
@@ -680,6 +792,7 @@ export class AdminService {
       });
     }
 
+    let callbackCompleted = false;
     try {
       const duplicated = await this.rbac.mutate(async (db) => {
         await requireAcademicCourseActor(db, actorId, 'course', 'create');
@@ -695,7 +808,15 @@ export class AdminService {
           throw new NotFoundException('Course not found');
         }
 
-        const liveMediaIds = extractMediaAssetIdsFromCourse(source);
+        const liveMediaIds = [...extractMediaAssetIdsFromCourse(source)].sort();
+        if (liveMediaIds.length) {
+          await db.$queryRaw`
+            SELECT id FROM "MediaAsset"
+            WHERE id = ANY(${liveMediaIds}::text[])
+            ORDER BY id
+            FOR UPDATE
+          `;
+        }
         const liveAssets = liveMediaIds.length
           ? await db.mediaAsset.findMany({
               where: { id: { in: liveMediaIds } },
@@ -717,7 +838,10 @@ export class AdminService {
                 'Cannot duplicate course because referenced media is outside the allowed media library.',
             });
           }
-          if (asset.ownerCourseId !== null && asset.ownerCourseId !== source.id) {
+          if (
+            asset.ownerCourseId !== null &&
+            asset.ownerCourseId !== source.id
+          ) {
             throw new ConflictException({
               code: 'COURSE_DUPLICATE_MEDIA_RESTRICTED',
               message:
@@ -769,6 +893,7 @@ export class AdminService {
 
         const created = await db.course.create({
           data: {
+            id: newCourseId,
             code: copyCode,
             status: CourseStatus.DRAFT,
             isPublic: false,
@@ -828,13 +953,14 @@ export class AdminService {
         for (const lesson of source.lessons) {
           const nextAttachments = Array.isArray(lesson.attachmentMediaIds)
             ? lesson.attachmentMediaIds.map((raw) =>
-                typeof raw === 'string'
-                  ? (clonedIdMap.get(raw) ?? raw)
-                  : raw,
+                typeof raw === 'string' ? (clonedIdMap.get(raw) ?? raw) : raw,
               )
             : [];
           await db.lesson.create({
             data: {
+              ...(lessonIdMap.has(lesson.id)
+                ? { id: lessonIdMap.get(lesson.id) }
+                : {}),
               courseId: created.id,
               title: lesson.title,
               description: lesson.description,
@@ -860,14 +986,18 @@ export class AdminService {
           include: ADMIN_COURSE_INCLUDE,
         });
         await createLegacyDefaultHomeworkAssignment(db, fullCreated);
+        callbackCompleted = true;
         return fullCreated;
       });
 
       return this.formatAdminCourse(duplicated);
     } catch (error) {
+      const outcome = classifyTransactionFailure(error, callbackCompleted);
       await Promise.allSettled(
         [...copiedFiles.values()].map((item) =>
-          this.mediaFiles.remove(item.stored),
+          safeRollbackStoredFile(this.prisma, this.mediaFiles, item.stored, {
+            outcome,
+          }),
         ),
       );
       throw error;

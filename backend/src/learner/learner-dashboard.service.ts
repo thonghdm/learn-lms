@@ -10,7 +10,7 @@ import {
   submissionPolicy,
 } from '../homework/submission-policy';
 import { getCourseLocks } from '../progress/course-gate.util';
-import { ancestorIdsFor } from '../enrollments/mandatory-course';
+import { ancestorIdsFor, applicableRules, courseAudience } from '../enrollments/mandatory-course';
 import { visibleLearningCourse } from '../enrollments/active-enrollment';
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
@@ -37,6 +37,7 @@ type CourseSnapshot = {
 };
 
 type RuleSnapshot = {
+  targetType: 'INDIVIDUAL' | 'GROUP';
   id: string;
   course: CourseSnapshot | null;
   program: { courses: { course: CourseSnapshot }[] } | null;
@@ -207,11 +208,13 @@ export class LearnerDashboardService {
                 },
               ],
             },
-            audienceFilter,
+            applicableRules,
+            learner.memberships.length ? courseAudience(userId, roleIds, ancestorIds) : { id: { in: [] } },
           ],
         },
         select: {
           id: true,
+          targetType: true,
           orgUnitIds: true,
           roleIds: true,
           userIds: true,
@@ -669,8 +672,9 @@ export class LearnerDashboardService {
       sourceType: 'ROLE' | 'ORG_UNIT' | 'DIRECT';
       labelI18n: unknown | null;
     }[] = [];
-    if (this.stringIds(rule.userIds).includes(userId))
+    if (rule.targetType === 'INDIVIDUAL' && this.stringIds(rule.userIds).includes(userId))
       sources.push({ key: 'DIRECT', sourceType: 'DIRECT', labelI18n: null });
+    if (rule.targetType === 'INDIVIDUAL') return sources;
     for (const roleId of this.stringIds(rule.roleIds)) {
       if (roleIds.includes(roleId)) {
         const role = userRoles.find((item) => item.roleId === roleId);

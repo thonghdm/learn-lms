@@ -10,6 +10,7 @@ import { useLocale } from "@/lib/i18n/use-locale";
 import {
   IMAGE_URL_REGEX,
   MAX_UPLOAD_BYTES,
+  appendUploadContext,
   mediaError,
   mediaUrl,
 } from "@/lib/admin-media";
@@ -23,11 +24,13 @@ export function CourseCoverInput({
   id,
   value,
   onValueChange,
+  courseId,
   disabled,
   className,
 }: Omit<InputProps, "value" | "onChange"> & {
   value: string;
   onValueChange: (value: string) => void;
+  courseId?: string;
 }) {
   const { t } = useLocale();
   const m = t.media;
@@ -57,6 +60,7 @@ export function CourseCoverInput({
     }
     const body = new FormData();
     body.append("file", file);
+    appendUploadContext(body, { purpose: "COURSE_COVER", courseId });
     uploadLock.current = true;
     setProgress(null);
     setUploading(true);

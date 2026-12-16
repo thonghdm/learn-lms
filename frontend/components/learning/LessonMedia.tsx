@@ -174,7 +174,11 @@ export function LessonMedia({
             aria-label={d.fullscreen}
             className="absolute end-2 top-2 z-20 opacity-80"
             onClick={() => {
-              void root.current?.requestFullscreen().catch(() => {});
+              if (document.fullscreenElement === root.current) {
+                void document.exitFullscreen().catch(() => {});
+              } else {
+                void root.current?.requestFullscreen().catch(() => {});
+              }
             }}
           >
             <Maximize aria-hidden />

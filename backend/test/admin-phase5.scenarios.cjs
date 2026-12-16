@@ -1,17 +1,40 @@
 const assert = require('node:assert/strict');
+const { randomUUID } = require('node:crypto');
 module.exports = async function scenarios(app, db) {
   const { JwtService } = require('@nestjs/jwt');
   const { jwtConstants } = require('../dist/auth/constants');
   const { signSessionToken } = require('./test-auth-token.cjs');
+  const {
+    INTERNAL_API_KEY_HEADER,
+    resolveInternalApiKey,
+  } = require('../dist/auth/internal-api-key.guard');
+  const internalKey = resolveInternalApiKey();
+  const internalHeaders = internalKey
+    ? { [INTERNAL_API_KEY_HEADER]: internalKey }
+    : {};
   const jwt = new JwtService({ secret: jwtConstants.secret });
+  const sysRole =
+    (await db.role.findFirst({ where: { isSystemAdmin: true } })) ??
+    (await db.role.create({
+      data: {
+        code: 'phase5-sys-admin',
+        name: 'Phase 5 System Admin',
+        isSystemAdmin: true,
+        level: 1,
+      },
+    }));
   const admin = await db.user.create({
     data: {
       username: 'settings-admin',
       email: 'admin@test.invalid',
       password: 'unused',
       role: 'admin',
+      canAccessConsole: true,
       memberships: {
         create: { organizationId: 'default-academic', role: 'admin' },
+      },
+      userRoles: {
+        create: { roleId: sysRole.id },
       },
     },
   });
@@ -31,6 +54,7 @@ module.exports = async function scenarios(app, db) {
     const res = await fetch((await app.getUrl()) + path, {
       method,
       headers: {
+        ...internalHeaders,
         ...(bearer ? { Authorization: 'Bearer ' + bearer } : {}),
         ...(body === undefined ? {} : { 'Content-Type': 'application/json' }),
       },
@@ -48,25 +72,47 @@ module.exports = async function scenarios(app, db) {
   );
   await call('GET', settings, 403, undefined, learner);
   await call('GET', settings, 401, undefined, null);
-  await call('PATCH', settings, 400, { videoIdleTimeoutSeconds: 59 });
-  await call('PATCH', settings, 400, { watermarkCustomText: 'x'.repeat(41) });
-  await call('PATCH', settings, 400, { watermarkFields: ['unsupported'] });
-  await call('PATCH', settings, 400, { logoUrl: 'javascript:alert(1)' });
+  const initialAdminSettings = await call('GET', settings, 200);
+  let expectedUpdatedAt = initialAdminSettings.updatedAt;
+  assert.equal(initialAdminSettings.capabilities?.update, true);
+  await call('PATCH', settings, 400, { siteName: 'Missing Version' });
+  await call('PATCH', settings, 409, {
+    siteName: 'Stale Version',
+    expectedUpdatedAt: '2020-01-01T00:00:00.000Z',
+  });
+  await call('PATCH', settings, 400, {
+    videoIdleTimeoutSeconds: 59,
+    expectedUpdatedAt,
+  });
+  await call('PATCH', settings, 400, {
+    watermarkCustomText: 'x'.repeat(41),
+    expectedUpdatedAt,
+  });
+  await call('PATCH', settings, 400, {
+    watermarkFields: ['unsupported'],
+    expectedUpdatedAt,
+  });
+  await call('PATCH', settings, 400, {
+    logoUrl: 'javascript:alert(1)',
+    expectedUpdatedAt,
+  });
   const asset = await db.mediaAsset.create({
     data: {
       originalName: 'logo.png',
-      storageKey: 'unused.png',
+      storageKey: `${randomUUID()}.png`,
       mimeType: 'image/png',
       sizeBytes: 1,
     },
   });
   const url = '/media/assets/' + asset.id;
-  await call('PATCH', settings, 200, {
+  const savedSettings = await call('PATCH', settings, 200, {
     siteName: 'Training',
     logoUrl: url,
     watermarkFields: ['fullName'],
     watermarkEnabled: true,
+    expectedUpdatedAt,
   });
+  expectedUpdatedAt = savedSettings.updatedAt;
   const publicSettings = await call(
     'GET',
     '/site-settings/public',
@@ -84,7 +130,11 @@ module.exports = async function scenarios(app, db) {
     true,
   );
   await call('DELETE', '/admin/media/assets/' + asset.id, 409);
-  await call('POST', settings + '/reset-defaults', 201, {});
+  await call('POST', settings + '/reset-defaults', 400, {});
+  const resetSettings = await call('POST', settings + '/reset-defaults', 201, {
+    expectedUpdatedAt,
+  });
+  expectedUpdatedAt = resetSettings.updatedAt;
   assert.equal(await media.inUse(asset), false);
   await call('PATCH', '/admin/notification-settings', 400, {
     notificationEmails: ['bad'],
@@ -102,6 +152,17 @@ module.exports = async function scenarios(app, db) {
   await call('PATCH', '/admin/certificates/settings', 200, {
     autoIssueCertificates: false,
   });
+  assert.equal(
+    (await call('GET', '/admin/certificates/settings', 200))
+      .autoIssueCertificates,
+    false,
+  );
+  const afterCertSettings = await call('GET', settings, 200);
+  expectedUpdatedAt = afterCertSettings.updatedAt;
+  const resetAfterCert = await call('POST', settings + '/reset-defaults', 201, {
+    expectedUpdatedAt,
+  });
+  expectedUpdatedAt = resetAfterCert.updatedAt;
   assert.equal(
     (await call('GET', '/admin/certificates/settings', 200))
       .autoIssueCertificates,
@@ -140,11 +201,46 @@ module.exports = async function scenarios(app, db) {
     await call('PATCH', route + '/' + defaultId + '/set-default', 409, {});
     await call('DELETE', route + '/' + defaultId, 200);
   }
+  const certCourse = await db.course.create({
+    data: {
+      organizationId: 'default-academic',
+      authorId: admin.id,
+      title: 'Training',
+      price: 0,
+      status: 'PUBLISHED',
+      isPublic: true,
+      certificationEnabled: true,
+      lessons: {
+        create: {
+          title: 'Lesson 1',
+          order: 1,
+          content: 'Content',
+        },
+      },
+    },
+    include: { lessons: true },
+  });
+  await db.enrollment.create({
+    data: {
+      userId: learner.id,
+      courseId: certCourse.id,
+      status: 'ACTIVE',
+    },
+  });
+  await db.videoProgress.create({
+    data: {
+      userId: learner.id,
+      lessonId: certCourse.lessons[0].id,
+      courseId: certCourse.id,
+      completed: true,
+      watchTime: 60,
+    },
+  });
   const cert = await db.certificate.create({
     data: {
       organizationId: 'default-academic',
       userId: learner.id,
-      courseId: 'test',
+      courseId: certCourse.id,
       courseTitle: 'Training',
       approvalStatus: 'PENDING',
     },

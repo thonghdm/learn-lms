@@ -4,7 +4,7 @@ import Link from "next/link";
 import { Mail, ChevronRight } from "lucide-react";
 import { useLocale } from "@/lib/i18n/use-locale";
 import { supportEmail } from "@/lib/site-config";
-import { ContactForm } from "./mobile-contact-form";
+import { ContactForm } from "./contact-form";
 
 export function ContactView() {
   const { t } = useLocale();

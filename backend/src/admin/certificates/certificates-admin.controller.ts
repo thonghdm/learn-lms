@@ -36,10 +36,11 @@ export class CertificatesAdminController {
   }
   @Patch('settings')
   @RequirePermission('certificate', 'create')
-  async updateSettings(@Body() dto: CertificateSettingsDto) {
+  async updateSettings(@Body() dto: CertificateSettingsDto, @Req() req) {
     return {
-      autoIssueCertificates: (await this.settings.update(dto))
-        .autoIssueCertificates,
+      autoIssueCertificates: (
+        await this.settings.updateCertificateSettings(dto, req.user)
+      ).autoIssueCertificates,
     };
   }
   @Get('approvals') @RequirePermission('certificate', 'view') list(

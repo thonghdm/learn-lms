@@ -46,6 +46,7 @@ export default function TagsPage() {
           </p>
         </div>
         <Button
+          disabled={!resource.data?.capabilities?.create}
           onClick={() => setEditing("new")}
           className="h-10 rounded-xl px-4 font-medium"
         >
@@ -82,8 +83,8 @@ export default function TagsPage() {
       >
         <TagTable
           tags={resource.data?.items ?? []}
-          onEdit={setEditing}
-          onDelete={setDeleting}
+          onEdit={resource.data?.capabilities?.update ? setEditing : undefined}
+          onDelete={resource.data?.capabilities?.delete ? setDeleting : undefined}
         />
       </EnterpriseState>
 
