@@ -2697,9 +2697,12 @@ export const vi: Messages = {
       "Tra cứu dấu vết kiểm toán của các thao tác ghi trong hệ thống; có thể lọc theo thời gian, người thao tác và loại hành vi.",
     refresh: "Làm mới",
     exportCsv: "Xuất CSV",
+    exportLimitExceeded:
+      "Dữ liệu vượt quá giới hạn xuất CSV (5.000 dòng). Hãy thu hẹp bộ lọc và thử lại.",
     filters: {
       startDate: "Thời gian bắt đầu",
       endDate: "Thời gian kết thúc",
+      invalidDateRange: "Ngày bắt đầu phải trước hoặc bằng ngày kết thúc.",
       action: "Loại thao tác",
       actionAll: "Tất cả",
       status: "Kết quả",

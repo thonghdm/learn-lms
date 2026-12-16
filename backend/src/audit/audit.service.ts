@@ -1,7 +1,16 @@
-import { Injectable, Logger } from '@nestjs/common';
+import {
+  BadRequestException,
+  Injectable,
+  Logger,
+  PayloadTooLargeException,
+} from '@nestjs/common';
 import { AuditSource, AuditStatus, Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { csvCell } from '../organizations/training-policy';
+import {
+  sanitizeAuditErrorMessage,
+  sanitizeAuditMetadata,
+} from './audit-sanitize';
 import { AuditLogsQueryDto } from './dto/audit-logs-query.dto';
 
 export interface AuditRecordInput {
@@ -21,6 +30,7 @@ export interface AuditRecordInput {
 }
 
 const SEVEN_DAYS_MS = 7 * 24 * 60 * 60 * 1000;
+const AUDIT_CSV_MAX_ROWS = 5000;
 
 export function extractClientIp(req: {
   headers?: Record<string, string | string[] | undefined>;
@@ -61,10 +71,8 @@ export class AuditService {
           path: input.path || null,
           ipAddress: input.ipAddress || null,
           status: input.status ?? AuditStatus.SUCCESS,
-          errorMessage: input.errorMessage
-            ? input.errorMessage.slice(0, 1000)
-            : null,
-          metadataJson: input.metadataJson,
+          errorMessage: sanitizeAuditErrorMessage(input.errorMessage),
+          metadataJson: sanitizeAuditMetadata(input.metadataJson),
         },
       });
     } catch (error) {
@@ -93,10 +101,8 @@ export class AuditService {
         path: input.path || null,
         ipAddress: input.ipAddress || null,
         status: input.status ?? AuditStatus.SUCCESS,
-        errorMessage: input.errorMessage
-          ? input.errorMessage.slice(0, 1000)
-          : null,
-        metadataJson: input.metadataJson,
+        errorMessage: sanitizeAuditErrorMessage(input.errorMessage),
+        metadataJson: sanitizeAuditMetadata(input.metadataJson),
       },
     });
   }
@@ -106,18 +112,33 @@ export class AuditService {
     const createdAt: Prisma.DateTimeFilter = {};
 
     if (query.startDate) {
-      createdAt.gte = new Date(query.startDate);
+      const start = new Date(query.startDate);
+      if (Number.isNaN(start.getTime())) {
+        throw new BadRequestException('Invalid startDate');
+      }
+      createdAt.gte = start;
     } else if (query.search) {
-      // Spec Fig 5.31: global search defaults to last 7 days when startDate is omitted
       createdAt.gte = new Date(Date.now() - SEVEN_DAYS_MS);
     }
 
     if (query.endDate) {
       const end = new Date(query.endDate);
+      if (Number.isNaN(end.getTime())) {
+        throw new BadRequestException('Invalid endDate');
+      }
       if (query.endDate.length <= 10) {
         end.setUTCHours(23, 59, 59, 999);
       }
       createdAt.lte = end;
+    }
+
+    if (
+      query.startDate &&
+      createdAt.gte instanceof Date &&
+      createdAt.lte instanceof Date &&
+      createdAt.gte > createdAt.lte
+    ) {
+      throw new BadRequestException('Invalid date range');
     }
 
     if (createdAt.gte || createdAt.lte) {
@@ -171,7 +192,7 @@ export class AuditService {
       this.prisma.auditLog.count({ where }),
       this.prisma.auditLog.findMany({
         where,
-        orderBy: { createdAt: 'desc' },
+        orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
         skip,
         take: pageSize,
       }),
@@ -199,9 +220,14 @@ export class AuditService {
     const where = this.buildWhere(query);
     const rows = await this.prisma.auditLog.findMany({
       where,
-      orderBy: { createdAt: 'desc' },
-      take: 5000,
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+      take: AUDIT_CSV_MAX_ROWS + 1,
     });
+    if (rows.length > AUDIT_CSV_MAX_ROWS) {
+      throw new PayloadTooLargeException(
+        `CSV export exceeds the ${AUDIT_CSV_MAX_ROWS.toLocaleString()} row limit. Narrow the filters and try again.`,
+      );
+    }
 
     const header = [
       'Time',
@@ -235,6 +261,6 @@ export class AuditService {
       ),
     ];
 
-    return `\uFEFF${lines.join('\n')}`;
+    return `\uFEFF${lines.join('\r\n')}`;
   }
 }

@@ -21,6 +21,7 @@ import { CourseEnrollmentMode, CourseStatus } from '@prisma/client';
 export class PageQueryDto {
   @ValidateIf((_object, value) => value !== undefined)
   @IsString()
+  @MaxLength(200)
   search?: string;
   @ValidateIf((_object, value) => value !== undefined)
   @Type(() => Number)

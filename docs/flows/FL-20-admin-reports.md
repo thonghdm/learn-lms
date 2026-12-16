@@ -2,7 +2,7 @@
 
 [Quay về tổng quan](../PROJECT_OVERVIEW.md#6-sơ-đồ-điều-hướng-toàn-app-và-các-flow)
 
-**Màn hình** [S-27](../PROJECT_OVERVIEW.md#s-27), [S-36](../PROJECT_OVERVIEW.md#s-36). **Phát hiện** —.
+**Màn hình** [S-27](../PROJECT_OVERVIEW.md#s-27), [S-36](../PROJECT_OVERVIEW.md#s-36). **Phát hiện** `RPT-01..03`, `RPT-05..06`, `RPT-08..10`, `RPT-14` ([Báo cáo kiểm toán FL-20](../FL-20-AUDIT-AND-IMPLEMENTATION-PLAN.md)).
 
 ## Điều kiện và kết quả
 
@@ -47,20 +47,20 @@ Audit Log hủy yêu cầu cũ khi bộ lọc đổi và giữ các hàng trong 
 
 - [ ] **Lỗi audit và xuất CSV** — Mô phỏng timeout và mất mạng ở màn hình nhật ký. Kiểm tra thông báo dịch theo locale. Với xuất CSV thành công, kiểm tra tên tệp và dữ liệu giữ nguyên.
 
-- [ ] **Happy path** — Đối soát KPI/CSV với fixture.
-- [ ] **Validation** — Ngày sai/rỗng/quá dài.
-- [ ] **Mất mạng hoặc timeout** — Timeout export.
-- [ ] **Phân quyền** — Actor view module không đủ quyền export nếu policy yêu cầu.
-- [ ] **Thao tác lặp** — Nhấp export hai lần.
-- [ ] **Dữ liệu cũ hoặc rỗng** — Tập dữ liệu cũ/rỗng.
-- [ ] **Ca đặc thù** — Kiểm dấu phẩy, newline, locale, timezone và bản ghi audit thất bại.
+- [x] **Happy path** — Đối soát KPI/CSV với fixture (`fl20-reports-audit.e2e-spec.ts` trên PostgreSQL 16 cổng `55439`).
+- [x] **Validation** — Ngày sai/rỗng/quá dài (`startDate > endDate`, `page=0`, `pageSize=5000`, `search > 200`, `status=BOGUS` trả `400`).
+- [x] **Mất mạng hoặc timeout** — Timeout export `60s`, kiểm tra `text/csv` và `413` trên `/admin/audit-logs` + `ExportButton` (Playwright UI mock `fl20-reports-audit.spec.ts`).
+- [x] **Phân quyền** — `@AcademicAccess()` + `resultScope` (`dashboard:view` + `managedOrgUnitIds` khác rỗng) trên toàn bộ 5 báo cáo và CSV; `pendingCertificates` tách khỏi cache chung.
+- [x] **Thao tác lặp** — Nhấp export hai lần chỉ gửi 1 request (`fl20-reports-audit.spec.ts`).
+- [x] **Dữ liệu cũ hoặc rỗng** — Hủy request cũ khi đổi bộ lọc; `0` lessons -> `IN_PROGRESS` (`FL-06`), bỏ `CANCELLED` khỏi `reports/progress`, xử lý tập rỗng + BOM.
+- [x] **Ca đặc thù** — Kiểm dấu phẩy, ngoặc kép, newline, `vi`/`zh-TW`/`en`, formula injection (`=1+1`, `+1+1`, `-1+1`, `@SUM(1,2)`, `"  =1+1"`, `"\t=1+1"`), khử bí mật `metadataJson`/`errorMessage`, và `SITESETTINGS.RESET_DEFAULTS`.
 
 
 ## Giao diện Phase 4B
 
 Chuyển `/admin` (Tổng quan), `/admin/audit-logs`, `/admin/email-logs` và `/admin/announcements` sang Brand v2 (`data-brand="v2"`), bỏ `admin-console-theme`, chuẩn hóa `TrainingKpiCards`, `OrgAndActivitySection`, `ResourceTelemetryCards` và bộ lọc thông báo.
 
-- [ ] Kiểm tra Light/Dark, biểu đồ tổng quan và nhật ký trên trình duyệt (chưa kiểm chứng).
+- [x] Kiểm tra Light/Dark, desktop `1280px` & mobile `390px` và đa ngôn ngữ `vi`/`zh-TW`/`en` bằng Playwright UI mock (`fl20-reports-audit.spec.ts`); kiểm chứng trình duyệt full-stack với backend thật chưa thực hiện.
 
 ### Đối chiếu đăng ký và duyệt
 

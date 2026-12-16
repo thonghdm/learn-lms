@@ -2699,9 +2699,12 @@ export const en: Messages = {
       "Review system write activity and authentication trails filtered by date, actor, and action.",
     refresh: "Refresh",
     exportCsv: "Export CSV",
+    exportLimitExceeded:
+      "CSV export exceeds the 5,000-row limit. Narrow your filters and try again.",
     filters: {
       startDate: "Start date",
       endDate: "End date",
+      invalidDateRange: "Start date must be on or before end date.",
       action: "Action",
       actionAll: "All",
       status: "Result",

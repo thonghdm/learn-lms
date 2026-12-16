@@ -1554,9 +1554,11 @@ export interface Messages {
     description: string;
     refresh: string;
     exportCsv: string;
+    exportLimitExceeded: string;
     filters: {
       startDate: string;
       endDate: string;
+      invalidDateRange: string;
       action: string;
       actionAll: string;
       status: string;

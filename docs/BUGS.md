@@ -287,3 +287,14 @@ B-014, B-022, B-026 giữ nguyên trạng thái đã sửa. Các phát hiện b�
 [Bảng tái hiện, mức độ và bằng chứng F17-01 đến F17-10](FL-17-AUDIT-AND-IMPLEMENTATION-PLAN.md) · [Luồng FL-17](flows/FL-17-training-rules.md).
 
 Đã xử lý việc lấy người nhận thiếu membership học viện, xét quyền và đơn vị trước khi chờ khóa, thêm khóa vào gói đã giao thiếu đồng bộ, lưu chương trình làm mất quota, xóa liên kết yêu cầu đã xử lý và đọc hạn cũ khi hết nghĩa vụ. Kiểm lại bằng giao chồng lấn, thay đổi chương trình, chuyển đơn vị và thu hồi quyền với PostgreSQL. B-005, B-025, B-028 vẫn qua hồi quy. Fixture Phase 3 dùng quyền hệ thống thực, mẫu khảo sát có câu hỏi và thứ tự sửa nội dung phù hợp FL-16.
+
+## Hồi quy FL-20 (16/12/2026)
+
+[Báo cáo kiểm toán FL-20](FL-20-AUDIT-AND-IMPLEMENTATION-PLAN.md) · [Luồng FL-20](flows/FL-20-admin-reports.md).
+
+- `RPT-01`, `RPT-02` · High · Đã sửa. Bổ sung `@AcademicAccess()`, `resultScope` và `Cache-Control: private, no-store` cho toàn bộ 5 báo cáo + CSV export; tách `pendingCertificates` khỏi cache chung `/admin/overview/summary` theo cây `OrgUnit` quản lý.
+- `RPT-03` · High · Đã sửa. Đồng bộ điều kiện hoàn thành (có bài học, `progress >= 100`, bài tập bắt buộc `APPROVED`, bài kiểm tra bắt buộc `passed`) trên `summary` (`completedEnrollments`, `topUnits`) và `reports/progress` (chỉ tính `ACTIVE`).
+- `RPT-05` · High · Đã sửa. Chặn formula injection có khoảng trắng/ký tự điều khiển đứng đầu (`csvCell`) và giữ nguyên số âm hợp lệ.
+- `RPT-06` · High · Đã sửa. Khử dữ liệu nhạy cảm đệ quy trong `AuditLog.metadataJson` và `errorMessage` (`audit-sanitize.ts`).
+- `RPT-08`, `RPT-09`, `RPT-10` · Medium/Low · Đã sửa. Phân trang DB cho `reports/assessments`, giới hạn xuất CSV (`10.000` / `5.000` trả `413`), chuẩn hóa UTC cho `aiTrend`, chia batch truy vấn `buildSummary`, chặn `startDate > endDate` (`400`), kiểm enum `status` và sắp xếp tất định `AuditLog`.
+- `RPT-14` · High · Đã sửa. Sửa lỗi xuất CSV `/admin/audit-logs` gửi nhầm `pageSize=5000`, kiểm `text/csv`, dùng `extractFilename` và kiểm tra khoảng ngày trước khi gửi.

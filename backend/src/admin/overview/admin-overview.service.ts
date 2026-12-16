@@ -1,9 +1,13 @@
 import { resultScope } from '../assessments/result-scope';
-import { ForbiddenException } from '@nestjs/common';
+import { ForbiddenException, Injectable } from '@nestjs/common';
 import { reviewScope } from '../assignments/review-scope';
-import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
+import { roleInclude } from '../../rbac/rbac.service';
+import {
+  activeAcademicUser,
+  managedOrgUnitIds,
+} from '../../team-center/team-scope.service';
 import { academic, academicUser } from './report-data.service';
 
 const DAY = 86400000;
@@ -142,6 +146,7 @@ export class AdminOverviewService {
     const totalAttempts = stats?.total ?? 0;
     const passedAttempts = stats?.passed ?? 0;
     const averageScore = stats?.average ?? 0;
+    const pendingCertificates = await this.scopedPendingCertificates(actorId);
     return {
       ...summary,
       trainingKpis: {
@@ -153,8 +158,42 @@ export class AdminOverviewService {
           : 0,
         averageScore: Math.round(averageScore * 10) / 10,
       },
-      actionAlerts: { ...summary.actionAlerts, pendingEnrollments },
+      actionAlerts: {
+        ...summary.actionAlerts,
+        pendingCertificates,
+        pendingEnrollments,
+      },
     };
+  }
+
+  private async scopedPendingCertificates(actorId: string): Promise<number> {
+    const actor = await this.db.user.findFirst({
+      where: { id: actorId, ...activeAcademicUser },
+      include: roleInclude,
+    });
+    if (!actor) return 0;
+    if (actor.userRoles.some(({ role }) => role.isSystemAdmin)) {
+      return this.db.certificate.count({
+        where: { organizationId: academic, approvalStatus: 'PENDING' },
+      });
+    }
+    if (
+      !actor.canAccessConsole ||
+      !actor.userRoles.some(
+        ({ role }) => role.permissions?.['certificate']?.['view'] === true,
+      )
+    ) {
+      return 0;
+    }
+    const units = await managedOrgUnitIds(this.db, actorId);
+    if (!units.length) return 0;
+    return this.db.certificate.count({
+      where: {
+        organizationId: academic,
+        approvalStatus: 'PENDING',
+        user: { ...activeAcademicUser, orgUnitId: { in: units } },
+      },
+    });
   }
 
   private async sharedSummary(
@@ -307,15 +346,44 @@ export class AdminOverviewService {
       course: { organizationId: academic },
       user: academicUser,
     };
+    const completedSqlPredicate = Prisma.sql`
+      e.progress >= 100
+      AND EXISTS (
+        SELECT 1 FROM "Lesson" l WHERE l."courseId" = e."courseId"
+      )
+      AND NOT EXISTS (
+        SELECT 1 FROM "HomeworkAssignment" ha
+        WHERE ha."courseId" = e."courseId"
+          AND ha.status = 'PUBLISHED'
+          AND ha."requiredForCompletion" = TRUE
+          AND NOT EXISTS (
+            SELECT 1 FROM "HomeworkSubmission" hs
+            WHERE hs."assignmentId" = ha.id
+              AND hs."userId" = e."userId"
+              AND hs."currentStatus" = 'APPROVED'
+          )
+      )
+      AND NOT EXISTS (
+        SELECT 1 FROM "CourseAssessmentLink" cal
+        JOIN "Assessment" a ON a.id = cal."assessmentId"
+        WHERE cal."courseId" = e."courseId"
+          AND cal."requiredForCompletion" = TRUE
+          AND a.status = 'PUBLISHED'
+          AND NOT EXISTS (
+            SELECT 1 FROM "AssessmentAttempt" aa
+            WHERE aa."assessmentId" = cal."assessmentId"
+              AND aa."userId" = e."userId"
+              AND aa.passed = TRUE
+          )
+      )
+    `;
     const topUnitsQuery = this.db.$queryRaw<TopUnitRow[]>`
       SELECT ou.id,
         ou."nameI18n" AS "nameI18n",
         COUNT(DISTINCT u.id)::int AS "memberCount",
         ROUND(
           100.0 * COUNT(DISTINCT e.id) FILTER (
-            WHERE e.progress >= 100 AND EXISTS (
-              SELECT 1 FROM "Lesson" l WHERE l."courseId" = e."courseId"
-            )
+            WHERE ${completedSqlPredicate}
           )
           / NULLIF(COUNT(DISTINCT e.id), 0),
           1
@@ -335,6 +403,20 @@ export class AdminOverviewService {
       HAVING COUNT(DISTINCT e.id) > 0
       ORDER BY "completionRate" DESC, "memberCount" DESC, ou.id ASC
       LIMIT 5`;
+    const completedEnrollmentCountQuery = this.db.$queryRaw<
+      [{ count: number }]
+    >`
+      SELECT COUNT(*)::int AS count
+      FROM "Enrollment" e
+      JOIN "Course" c ON c.id = e."courseId" AND c."organizationId" = ${academic}
+      JOIN "User" u ON u.id = e."userId"
+      WHERE e.status = 'ACTIVE'
+        AND EXISTS (
+          SELECT 1 FROM "Membership" m
+          WHERE m."userId" = u.id
+            AND m."organizationId" = ${academic}
+        )
+        AND ${completedSqlPredicate}`;
     const videoSummaryQuery = this.db.$queryRaw<VideoSummary[]>`
       SELECT
         COALESCE(
@@ -368,17 +450,6 @@ export class AdminOverviewService {
       usersByActive,
       usersByRole,
       aiByFeature,
-      aiTrend,
-      media,
-      videoSummaryRows,
-      audit,
-      activityDay,
-      activityWeek,
-      activityMonth,
-      enrollments,
-      completedEnrollmentCount,
-      pendingCertificates,
-      topUnits,
     ] = await Promise.all([
       this.db.orgUnit.findMany({
         select: { id: true, nameI18n: true },
@@ -406,8 +477,18 @@ export class AdminOverviewService {
         where: aiWhere,
         _sum: { points: true, totalTokens: true },
       }),
+    ]);
+
+    const [
+      aiTrend,
+      media,
+      videoSummaryRows,
+      audit,
+      activityDay,
+      activityWeek,
+    ] = await Promise.all([
       this.db.$queryRaw<{ date: Date; points: number }[]>`
-        SELECT date_trunc('day', a."createdAt") AS date,
+        SELECT (date_trunc('day', a."createdAt" AT TIME ZONE 'UTC') AT TIME ZONE 'UTC') AS date,
           COALESCE(SUM(a.points), 0)::float8 AS points
         FROM "AiUsageLog" a
         LEFT JOIN "Course" c ON c.id = a."courseId"
@@ -431,26 +512,25 @@ export class AdminOverviewService {
       auditAggregates,
       activityQuery('day'),
       activityQuery('week'),
+    ]);
+
+    const [
+      activityMonth,
+      enrollments,
+      completedEnrollmentRows,
+      topUnits,
+    ] = await Promise.all([
       activityQuery('month'),
       this.db.enrollment.aggregate({
         where: enrollmentWhere,
         _count: { _all: true },
       }),
-      this.db.enrollment.count({
-        where: {
-          ...enrollmentWhere,
-          progress: { gte: 100 },
-          AND: { course: { lessons: { some: {} } } },
-        },
-      }),
-      this.db.certificate.count({
-        where: {
-          organizationId: academic,
-          approvalStatus: 'PENDING',
-        },
-      }),
+      completedEnrollmentCountQuery,
       topUnitsQuery,
     ]);
+    const completedEnrollmentCount = Number(
+      completedEnrollmentRows[0]?.count ?? 0,
+    );
 
     const videoSummary = videoSummaryRows[0] ?? {
       audioSeconds: 0,
@@ -573,7 +653,7 @@ export class AdminOverviewService {
         topUnits,
       },
       actionAlerts: {
-        pendingCertificates,
+        pendingCertificates: 0,
         pendingEnrollments: 0,
         failedLogins24h,
       },

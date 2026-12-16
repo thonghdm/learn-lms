@@ -2495,9 +2495,12 @@ export const zhTW: Messages = {
       "查詢系統內所有新增、編輯、刪除與登入稽核軌跡，支援依時間、操作者與行為篩選。",
     refresh: "重新整理",
     exportCsv: "匯出 CSV",
+    exportLimitExceeded:
+      "資料超過 CSV 匯出上限（5,000 筆），請縮小篩選範圍後重試。",
     filters: {
       startDate: "開始時間",
       endDate: "結束時間",
+      invalidDateRange: "開始日期必須早於或等於結束日期。",
       action: "操作類型",
       actionAll: "全部",
       status: "結果",

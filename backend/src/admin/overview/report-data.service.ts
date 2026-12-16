@@ -115,7 +115,33 @@ export class ReportDataService {
     }
     if (name === 'repeat-views' && !exportCsv)
       return this.repeatViewsPage(q, scope);
+    if (name === 'assessments' && !exportCsv)
+      return this.assessmentsPage(q, scope);
+    if (exportCsv && name === 'assessments') {
+      const users = await this.db.user.findMany({
+        where: { ...this.users(q, scope), ...activeAcademicUser },
+        select: { id: true },
+      });
+      if (users.length > 0) {
+        const total = await this.db.assessmentAttempt.count({
+          where: this.assessmentsWhere(
+            q,
+            users.map((u) => u.id),
+          ),
+        });
+        if (total > REPORT_CSV_MAX_ROWS) {
+          throw new PayloadTooLargeException(
+            `CSV export exceeds the ${REPORT_CSV_MAX_ROWS.toLocaleString()} row limit. Narrow the filters and try again.`,
+          );
+        }
+      }
+    }
     const rows = await this.rows(name, q, scope);
+    if (exportCsv && name === 'progress' && rows.length > REPORT_CSV_MAX_ROWS) {
+      throw new PayloadTooLargeException(
+        `CSV export exceeds the ${REPORT_CSV_MAX_ROWS.toLocaleString()} row limit. Narrow the filters and try again.`,
+      );
+    }
     let summary: Record<string, number> = { total: rows.length };
     if (name === 'progress')
       summary = {
@@ -145,6 +171,110 @@ export class ReportDataService {
       summary,
       items: rows.slice((page - 1) * pageSize, page * pageSize),
       pagination: pagination(page, pageSize, rows.length),
+    };
+  }
+  private assessmentsWhere(
+    q: ReportQueryDto,
+    userIds: string[],
+  ): Prisma.AssessmentAttemptWhereInput {
+    return {
+      userId: { in: userIds },
+      ...(filterValue(q.assessmentId)
+        ? { assessmentId: q.assessmentId }
+        : {}),
+      ...(filterValue(q.status) && q.status !== 'ALL'
+        ? { passed: ['PASS', 'PASSED'].includes(q.status!.toUpperCase()) }
+        : {}),
+      assessment: {
+        ...academicAssessment,
+        AND: [
+          {
+            OR: [
+              { courseLinks: { none: {} } },
+              {
+                courseLinks: {
+                  some: { course: { organizationId: academic } },
+                },
+              },
+            ],
+          },
+          ...(filterValue(q.courseId)
+            ? [
+                {
+                  courseLinks: {
+                    some: {
+                      courseId: q.courseId,
+                      course: { organizationId: academic },
+                    },
+                  },
+                },
+              ]
+            : []),
+        ],
+      },
+    };
+  }
+  private async assessmentsPage(q: ReportQueryDto, scope?: ReportScope) {
+    const users = await this.db.user.findMany({
+      where: { ...this.users(q, scope), ...activeAcademicUser },
+      select: reportLearner,
+    });
+    if (!users.length) {
+      return {
+        summary: { totalAttempts: 0, passed: 0, averageScore: 0 },
+        items: [],
+        pagination: pagination(q.page, q.pageSize, 0),
+      };
+    }
+    const userMap = new Map(users.map((u) => [u.id, u]));
+    const where = this.assessmentsWhere(
+      q,
+      users.map((u) => u.id),
+    );
+    const [totalAttempts, passed, aggregate, rows] = await Promise.all([
+      this.db.assessmentAttempt.count({ where }),
+      this.db.assessmentAttempt.count({ where: { ...where, passed: true } }),
+      this.db.assessmentAttempt.aggregate({ where, _avg: { score: true } }),
+      this.db.assessmentAttempt.findMany({
+        where,
+        select: {
+          id: true,
+          userId: true,
+          score: true,
+          maxScore: true,
+          passed: true,
+          submittedAt: true,
+          assessment: { select: { id: true, title: true } },
+        },
+        orderBy: [{ submittedAt: 'desc' }, { id: 'asc' }],
+        skip: (q.page - 1) * q.pageSize,
+        take: q.pageSize,
+      }),
+    ]);
+    return {
+      summary: {
+        totalAttempts,
+        passed,
+        averageScore: aggregate._avg.score ?? 0,
+      },
+      items: rows.map((r) => {
+        const user = userMap.get(r.userId)!;
+        return {
+          id: r.id,
+          userId: r.userId,
+          username: user.username,
+          email: user.email,
+          employeeCode: user.employeeCode,
+          orgUnitName: user.orgUnit?.nameI18n ?? null,
+          assessmentId: r.assessment.id,
+          assessmentTitle: r.assessment.title,
+          score: r.score,
+          maxScore: r.maxScore,
+          passed: r.passed,
+          submittedAt: r.submittedAt,
+        };
+      }),
+      pagination: pagination(q.page, q.pageSize, totalAttempts),
     };
   }
   private repeatViewsWhere(
@@ -539,7 +669,11 @@ export class ReportDataService {
   ): Promise<Row[]> {
     if (name === 'progress') {
       const enrollments = await this.db.enrollment.findMany({
-        where: { user: this.users(q, scope), course: this.courses(q) },
+        where: {
+          status: 'ACTIVE',
+          user: this.users(q, scope),
+          course: this.courses(q),
+        },
         select: {
           id: true,
           progress: true,
@@ -559,19 +693,80 @@ export class ReportDataService {
         },
         orderBy: { id: 'asc' },
       });
-      const progress = await this.db.videoProgress.findMany({
-        where: { user: this.users(q, scope), course: this.courses(q) },
-        select: {
-          userId: true,
-          courseId: true,
-          lessonId: true,
-          completed: true,
-          watchTime: true,
-        },
-      });
+      const userIds = [...new Set(enrollments.map((e) => e.user.id))];
+      const courseIds = [...new Set(enrollments.map((e) => e.course.id))];
+      const [progress, homework, assessmentLinks] = enrollments.length
+        ? await Promise.all([
+            this.db.videoProgress.findMany({
+              where: {
+                userId: { in: userIds },
+                courseId: { in: courseIds },
+              },
+              select: {
+                userId: true,
+                courseId: true,
+                lessonId: true,
+                completed: true,
+                watchTime: true,
+              },
+            }),
+            this.db.homeworkAssignment.findMany({
+              where: {
+                courseId: { in: courseIds },
+                status: 'PUBLISHED',
+                requiredForCompletion: true,
+              },
+              select: {
+                courseId: true,
+                submissions: {
+                  where: { userId: { in: userIds }, currentStatus: 'APPROVED' },
+                  select: { userId: true },
+                },
+              },
+            }),
+            this.db.courseAssessmentLink.findMany({
+              where: {
+                courseId: { in: courseIds },
+                requiredForCompletion: true,
+                assessment: { status: 'PUBLISHED' },
+              },
+              select: {
+                courseId: true,
+                assessment: {
+                  select: {
+                    attempts: {
+                      where: { userId: { in: userIds }, passed: true },
+                      select: { userId: true },
+                    },
+                  },
+                },
+              },
+            }),
+          ])
+        : [[], [], []];
       const byUserLesson = new Map(
         progress.map((p) => [p.userId + ':' + p.lessonId, p]),
       );
+      const watchTimeByEnrollment = new Map<string, number>();
+      for (const p of progress) {
+        const key = `${p.userId}:${p.courseId}`;
+        watchTimeByEnrollment.set(
+          key,
+          (watchTimeByEnrollment.get(key) ?? 0) + p.watchTime,
+        );
+      }
+      const homeworkByCourse = new Map<string, Set<string>[]>();
+      for (const h of homework) {
+        const list = homeworkByCourse.get(h.courseId) ?? [];
+        list.push(new Set(h.submissions.map((s) => s.userId)));
+        homeworkByCourse.set(h.courseId, list);
+      }
+      const assessmentsByCourse = new Map<string, Set<string>[]>();
+      for (const link of assessmentLinks) {
+        const list = assessmentsByCourse.get(link.courseId) ?? [];
+        list.push(new Set(link.assessment.attempts.map((a) => a.userId)));
+        assessmentsByCourse.set(link.courseId, list);
+      }
       const rows = enrollments.flatMap((e) => {
         const base = {
           enrollmentId: e.id,
@@ -601,23 +796,29 @@ export class ReportDataService {
               watchTime: p?.watchTime ?? 0,
             };
           });
+        const watchTime =
+          watchTimeByEnrollment.get(`${e.user.id}:${e.course.id}`) ?? 0;
+        const reqHw = homeworkByCourse.get(e.course.id) ?? [];
+        const reqQuiz = assessmentsByCourse.get(e.course.id) ?? [];
+        const homeworkDone = reqHw.every((s) => s.has(e.user.id));
+        const assessmentsDone = reqQuiz.every((s) => s.has(e.user.id));
+        const completed =
+          e.course.lessons.length > 0 &&
+          e.progress >= 100 &&
+          homeworkDone &&
+          assessmentsDone;
         return [
           {
             ...base,
             chapterId: null,
             chapterTitle: null,
             progress: e.progress,
-            status:
-              e.course.lessons.length > 0 && e.progress >= 100
-                ? 'COMPLETED'
-                : e.progress > 0
-                  ? 'IN_PROGRESS'
-                  : 'NOT_STARTED',
-            watchTime: progress
-              .filter(
-                (p) => p.userId === e.user.id && p.courseId === e.course.id,
-              )
-              .reduce((n, p) => n + p.watchTime, 0),
+            status: completed
+              ? 'COMPLETED'
+              : e.progress > 0 || watchTime > 0
+                ? 'IN_PROGRESS'
+                : 'NOT_STARTED',
+            watchTime,
           },
         ];
       });
@@ -627,11 +828,7 @@ export class ReportDataService {
     }
     if (name === 'repeat-views') {
       const rows = await this.db.videoProgress.findMany({
-        where: {
-          user: this.users(q, scope),
-          course: this.courses(q),
-          viewCount: { gte: q.minViews },
-        },
+        where: this.repeatViewsWhere(q, scope),
         take: REPORT_CSV_MAX_ROWS + 1,
         select: {
           id: true,
@@ -672,45 +869,14 @@ export class ReportDataService {
         where: { ...this.users(q, scope), ...activeAcademicUser },
         select: reportLearner,
       });
+      if (!users.length) return [];
       const userMap = new Map(users.map((u) => [u.id, u]));
-      const where: Prisma.AssessmentAttemptWhereInput = {
-        userId: { in: users.map((u) => u.id) },
-        ...(filterValue(q.assessmentId)
-          ? { assessmentId: q.assessmentId }
-          : {}),
-        ...(filterValue(q.status)
-          ? { passed: ['PASS', 'PASSED'].includes(q.status!.toUpperCase()) }
-          : {}),
-        assessment: {
-          ...academicAssessment,
-          AND: [
-            {
-              OR: [
-                { courseLinks: { none: {} } },
-                {
-                  courseLinks: {
-                    some: { course: { organizationId: academic } },
-                  },
-                },
-              ],
-            },
-            ...(filterValue(q.courseId)
-              ? [
-                  {
-                    courseLinks: {
-                      some: {
-                        courseId: q.courseId,
-                        course: { organizationId: academic },
-                      },
-                    },
-                  },
-                ]
-              : []),
-          ],
-        },
-      };
       const rows = await this.db.assessmentAttempt.findMany({
-        where,
+        where: this.assessmentsWhere(
+          q,
+          users.map((u) => u.id),
+        ),
+        take: REPORT_CSV_MAX_ROWS,
         select: {
           id: true,
           userId: true,
@@ -722,20 +888,23 @@ export class ReportDataService {
         },
         orderBy: [{ submittedAt: 'desc' }, { id: 'asc' }],
       });
-      return rows.map((r) => ({
-        id: r.id,
-        userId: r.userId,
-        username: userMap.get(r.userId)!.username,
-        email: userMap.get(r.userId)!.email,
-        employeeCode: userMap.get(r.userId)!.employeeCode,
-        orgUnitName: userMap.get(r.userId)!.orgUnit?.nameI18n ?? null,
-        assessmentId: r.assessment.id,
-        assessmentTitle: r.assessment.title,
-        score: r.score,
-        maxScore: r.maxScore,
-        passed: r.passed,
-        submittedAt: r.submittedAt,
-      }));
+      return rows.map((r) => {
+        const user = userMap.get(r.userId)!;
+        return {
+          id: r.id,
+          userId: r.userId,
+          username: user.username,
+          email: user.email,
+          employeeCode: user.employeeCode,
+          orgUnitName: user.orgUnit?.nameI18n ?? null,
+          assessmentId: r.assessment.id,
+          assessmentTitle: r.assessment.title,
+          score: r.score,
+          maxScore: r.maxScore,
+          passed: r.passed,
+          submittedAt: r.submittedAt,
+        };
+      });
     }
     return [];
   }

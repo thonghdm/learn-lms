@@ -17,6 +17,7 @@ import {
 import { useLocale } from "@/lib/i18n/use-locale";
 import { resolveMultiLang } from "@/components/admin/shared/MultiLangInput";
 import { downloadCsv, enterpriseError } from "@/lib/admin-enterprise";
+import { extractFilename } from "@/lib/blob-utils";
 import api from "@/lib/api";
 import type { Messages } from "@/lib/i18n/types";
 import type { MultiName } from "@/types/admin-overview-logs";
@@ -78,8 +79,21 @@ export function ExportButton({
     lock.current = true;
     setBusy(true);
     try {
-      const r = await api.get<Blob>(url, { responseType: "blob" });
-      downloadCsv(r.data, filename);
+      const r = await api.get<Blob>(url, {
+        responseType: "blob",
+        timeout: 60000,
+      });
+      const contentType = String(
+        r.headers["content-type"] || "",
+      ).toLowerCase();
+      if (!contentType.includes("text/csv")) {
+        throw new Error(t.common.admin.failed);
+      }
+      const resolvedFilename = extractFilename(
+        r.headers["content-disposition"],
+        filename,
+      );
+      downloadCsv(r.data, resolvedFilename);
     } catch (e) {
       toast.error(
         isAxiosError(e) && e.response?.status === 413

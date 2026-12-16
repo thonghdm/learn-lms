@@ -2,6 +2,7 @@
 
 import { Suspense, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
+import { isAxiosError } from "axios";
 import { Download, RefreshCw, RotateCcw, Search } from "lucide-react";
 import { toast } from "sonner";
 import {
@@ -27,7 +28,7 @@ import {
 } from "@/components/ui/table";
 import { InlineLoading, PageLoading } from "@/components/ui/loading";
 import { useAsyncResource } from "@/hooks/useAsyncResource";
-import { downloadBlob } from "@/lib/blob-utils";
+import { downloadBlob, extractFilename } from "@/lib/blob-utils";
 import api from "@/lib/api";
 import { useLocale } from "@/lib/i18n/use-locale";
 
@@ -122,15 +123,8 @@ function AuditLogTable({
   const exportLock = useRef(false);
   const [exporting, setExporting] = useState(false);
 
-  function buildParams(
-    filters: typeof emptyFilters,
-    targetPage: number,
-    targetPageSize: number,
-  ) {
-    const params: Record<string, string | number> = {
-      page: targetPage,
-      pageSize: targetPageSize,
-    };
+  function buildFilterParams(filters: typeof emptyFilters) {
+    const params: Record<string, string | number> = {};
     if (filters.startDate) params.startDate = filters.startDate;
     if (filters.endDate) params.endDate = filters.endDate;
     if (filters.action !== "ALL") params.action = filters.action;
@@ -144,6 +138,18 @@ function AuditLogTable({
       params.resourceName = filters.resourceName.trim();
     if (filters.search.trim()) params.search = filters.search.trim();
     return params;
+  }
+
+  function buildParams(
+    filters: typeof emptyFilters,
+    targetPage: number,
+    targetPageSize: number,
+  ) {
+    return {
+      ...buildFilterParams(filters),
+      page: targetPage,
+      pageSize: targetPageSize,
+    };
   }
 
   const resource = useAsyncResource(
@@ -167,6 +173,14 @@ function AuditLogTable({
 
   const handleApply = (e: React.FormEvent) => {
     e.preventDefault();
+    if (
+      draftFilters.startDate &&
+      draftFilters.endDate &&
+      draftFilters.startDate > draftFilters.endDate
+    ) {
+      toast.error(dict.filters.invalidDateRange);
+      return;
+    }
     setPage(1);
     setAppliedFilters({ ...draftFilters });
   };
@@ -182,14 +196,28 @@ function AuditLogTable({
     exportLock.current = true;
     setExporting(true);
     try {
-      const res = await api.get<string>("/admin/audit-logs/export.csv", {
-        params: buildParams(appliedFilters, 1, 5000),
-        responseType: "text",
+      const res = await api.get<Blob>("/admin/audit-logs/export.csv", {
+        params: buildFilterParams(appliedFilters),
+        responseType: "blob",
+        timeout: 60000,
       });
-      const blob = new Blob([res.data], { type: "text/csv;charset=utf-8;" });
-      downloadBlob(blob, "audit-logs.csv");
+      const contentType = String(
+        res.headers["content-type"] || "",
+      ).toLowerCase();
+      if (!contentType.includes("text/csv")) {
+        throw new Error(dict.table.loadFailed);
+      }
+      const filename = extractFilename(
+        res.headers["content-disposition"],
+        "audit-logs.csv",
+      );
+      downloadBlob(res.data, filename);
     } catch (err) {
-      toast.error(getErrorMessage(err, t, dict.table.loadFailed));
+      toast.error(
+        isAxiosError(err) && err.response?.status === 413
+          ? dict.exportLimitExceeded
+          : getErrorMessage(err, t, dict.table.loadFailed),
+      );
     } finally {
       exportLock.current = false;
       setExporting(false);
