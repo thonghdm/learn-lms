@@ -198,6 +198,80 @@ describe('FL-27 bootstrap, migrations, and background workers', () => {
         await testDb.cleanup();
       }
     }, 30000);
+
+    it('respects disable flags on all nine workers and prevents local tick overlap on FL-27 modified workers', async () => {
+      const testDb = createIsolatedPostgresTestDb('worker_flags_overlap');
+      const prevEnv = { ...process.env };
+      const setIntervalSpy = jest.spyOn(global, 'setInterval');
+      try {
+        process.env.DATABASE_URL = testDb.databaseUrl;
+        process.env.TRAINING_WORKER_ENABLED = 'false';
+        process.env.ENTERPRISE_USER_WORKER_ENABLED = 'false';
+        process.env.HOMEWORK_FILE_PURGE_WORKER_ENABLED = 'false';
+        process.env.AUTH_SESSION_CLEANUP_ENABLED = 'false';
+        process.env.MEDIA_CLEANUP_WORKER_ENABLED = 'false';
+        process.env.ORG_UNIT_TRANSFER_WORKER_ENABLED = 'false';
+        process.env.ANNOUNCEMENT_WORKER_ENABLED = 'false';
+        process.env.PERSONALITY_RETENTION_WORKER_ENABLED = 'false';
+
+        const moduleRef = await Test.createTestingModule({
+          imports: [AppModule],
+        }).compile();
+
+        const app = moduleRef.createNestApplication();
+        await app.init();
+        try {
+          const workerIntervalCalls = setIntervalSpy.mock.calls.filter(
+            ([, ms]) => ms === 60_000 || ms === 3_600_000,
+          );
+          expect(workerIntervalCalls).toHaveLength(0);
+
+          const personality = app.get(PersonalityRetentionWorker);
+          const db = app.get(PrismaService);
+          let releasePurge!: () => void;
+          const purgeStarted = new Promise<void>((res) => {
+            jest.spyOn(db, '$transaction').mockImplementationOnce(
+              () =>
+                new Promise<never>((resolveTx) => {
+                  releasePurge = () => resolveTx(undefined as never);
+                  res();
+                }),
+            );
+          });
+          const p1 = personality.purge();
+          await purgeStarted;
+          const p2 = personality.purge();
+          await p2;
+          expect(db.$transaction).toHaveBeenCalledTimes(1);
+          releasePurge();
+          await p1;
+
+          const training = app.get(TrainingService);
+          let releaseTraining!: () => void;
+          const openRenewalsSpy = jest
+            .spyOn(training, 'openRenewals')
+            .mockImplementationOnce(
+              () =>
+                new Promise<void>((res) => {
+                  releaseTraining = res;
+                }),
+            );
+          const t1 = training.tick();
+          const t2 = training.tick();
+          await t2;
+          expect(openRenewalsSpy).toHaveBeenCalledTimes(1);
+          releaseTraining();
+          await t1;
+          openRenewalsSpy.mockRestore();
+        } finally {
+          await app.close();
+        }
+      } finally {
+        setIntervalSpy.mockRestore();
+        process.env = prevEnv;
+        await testDb.cleanup();
+      }
+    }, 30000);
   });
 
   describe('training renewal and notification workers on PostgreSQL', () => {
@@ -610,23 +684,153 @@ describe('FL-27 bootstrap, migrations, and background workers', () => {
               nextAttemptAt: now,
             },
           });
-          let releaseSlowDelete!: () => void;
-          const slowDeleteStarted = new Promise<void>((res) => {
+          let releaseWorkerA!: () => void;
+          let releaseWorkerB!: () => void;
+          const workerAStarted = new Promise<void>((res) => {
             jest.spyOn(media, 'remove').mockImplementationOnce(
               () =>
                 new Promise<void>((_, rej) => {
-                  releaseSlowDelete = () => rej(new Error('late timeout'));
+                  releaseWorkerA = () => rej(new Error('late timeout'));
                   res();
                 }),
             );
           });
-          const pSlow = worker1.processPending(now);
-          await slowDeleteStarted;
-          const rReclaim = await worker2.processPending(new Date(now.getTime() + 6 * 60_000));
-          expect(rReclaim.deleted).toBe(1);
-          releaseSlowDelete();
-          await pSlow;
-          expect((await db.homeworkFileDeletion.findUniqueOrThrow({ where: { id: fenceJob.id } })).status).toBe('COMPLETED');
+          const workerBStarted = new Promise<void>((res) => {
+            jest.spyOn(media, 'remove').mockImplementationOnce(
+              () =>
+                new Promise<void>((resolveRemove) => {
+                  releaseWorkerB = () => resolveRemove();
+                  res();
+                }),
+            );
+          });
+          const reclaimNow = new Date(now.getTime() + 6 * 60_000);
+          const expectedLeaseB = new Date(reclaimNow.getTime() + 5 * 60_000);
+          const pWorkerA = worker1.processPending(now);
+          await workerAStarted;
+          const pWorkerB = worker2.processPending(reclaimNow);
+          await workerBStarted;
+
+          const midState = await db.homeworkFileDeletion.findUniqueOrThrow({
+            where: { id: fenceJob.id },
+          });
+          expect(midState.status).toBe('PROCESSING');
+          expect(midState.attempts).toBe(2);
+          expect(midState.nextAttemptAt.getTime()).toBe(expectedLeaseB.getTime());
+
+          const updateManySpy = jest.spyOn(db.homeworkFileDeletion, 'updateMany');
+          releaseWorkerA();
+          const rWorkerA = await pWorkerA;
+          expect(rWorkerA.failed).toBe(0);
+          expect(updateManySpy).toHaveBeenLastCalledWith(
+            expect.objectContaining({
+              where: expect.objectContaining({
+                id: fenceJob.id,
+                status: 'PROCESSING',
+                nextAttemptAt: new Date(now.getTime() + 5 * 60_000),
+              }),
+            }),
+          );
+          const lastUpdateResult = await updateManySpy.mock.results.at(-1)?.value;
+          expect(lastUpdateResult).toEqual({ count: 0 });
+          updateManySpy.mockRestore();
+
+          const afterWorkerA = await db.homeworkFileDeletion.findUniqueOrThrow({
+            where: { id: fenceJob.id },
+          });
+          expect(afterWorkerA.status).toBe('PROCESSING');
+          expect(afterWorkerA.attempts).toBe(2);
+          expect(afterWorkerA.nextAttemptAt.getTime()).toBe(expectedLeaseB.getTime());
+
+          releaseWorkerB();
+          const rWorkerB = await pWorkerB;
+          expect(rWorkerB.deleted).toBe(1);
+          const afterWorkerB = await db.homeworkFileDeletion.findUniqueOrThrow({
+            where: { id: fenceJob.id },
+          });
+          expect(afterWorkerB.status).toBe('COMPLETED');
+          expect(afterWorkerB.attempts).toBe(2);
+
+          const completeFenceKey = '66666666-6666-4666-8666-666666666666.pdf';
+          const completeFenceJob = await db.homeworkFileDeletion.create({
+            data: {
+              storageDriver: 'local',
+              storageKey: completeFenceKey,
+              ownerType: 'HomeworkSubmission',
+              ownerId: 'sub-6',
+              status: 'PENDING',
+              nextAttemptAt: now,
+            },
+          });
+          let releaseCompleteA!: () => void;
+          let releaseCompleteB!: () => void;
+          const completeAStarted = new Promise<void>((res) => {
+            jest.spyOn(media, 'remove').mockImplementationOnce(
+              () =>
+                new Promise<void>((resolveRemove) => {
+                  releaseCompleteA = () => resolveRemove();
+                  res();
+                }),
+            );
+          });
+          const completeBStarted = new Promise<void>((res) => {
+            jest.spyOn(media, 'remove').mockImplementationOnce(
+              () =>
+                new Promise<void>((resolveRemove) => {
+                  releaseCompleteB = () => resolveRemove();
+                  res();
+                }),
+            );
+          });
+          const pCompleteA = worker1.processPending(now);
+          await completeAStarted;
+          const pCompleteB = worker2.processPending(reclaimNow);
+          await completeBStarted;
+          releaseCompleteA();
+          const rCompleteA = await pCompleteA;
+          expect(rCompleteA.deleted).toBe(0);
+          const stillProcessingB = await db.homeworkFileDeletion.findUniqueOrThrow({
+            where: { id: completeFenceJob.id },
+          });
+          expect(stillProcessingB.status).toBe('PROCESSING');
+          expect(stillProcessingB.attempts).toBe(2);
+          expect(stillProcessingB.nextAttemptAt.getTime()).toBe(expectedLeaseB.getTime());
+          releaseCompleteB();
+          const rCompleteB = await pCompleteB;
+          expect(rCompleteB.deleted).toBe(1);
+          expect(
+            (await db.homeworkFileDeletion.findUniqueOrThrow({ where: { id: completeFenceJob.id } })).status,
+          ).toBe('COMPLETED');
+
+          const dbFailKey = '77777777-7777-4777-8777-777777777777.pdf';
+          writeFileSync(join(localDir, dbFailKey), 'db-fail-bytes');
+          const dbFailJob = await db.homeworkFileDeletion.create({
+            data: {
+              storageDriver: 'local',
+              storageKey: dbFailKey,
+              ownerType: 'HomeworkSubmission',
+              ownerId: 'sub-7',
+              status: 'PENDING',
+              nextAttemptAt: now,
+            },
+          });
+          const txSpy = jest
+            .spyOn(db, '$transaction')
+            .mockRejectedValueOnce(new Error('DB connection lost after remove'));
+          const rDbFail = await worker1.processPending(now);
+          txSpy.mockRestore();
+          expect(rDbFail.failed).toBe(1);
+          expect(existsSync(join(localDir, dbFailKey))).toBe(false);
+          const dbFailedRow = await db.homeworkFileDeletion.findUniqueOrThrow({
+            where: { id: dbFailJob.id },
+          });
+          expect(dbFailedRow.status).toBe('FAILED');
+          expect(dbFailedRow.attempts).toBe(1);
+          const rDbRecover = await worker1.processPending(new Date(now.getTime() + 60_000));
+          expect(rDbRecover.deleted).toBe(1);
+          expect(
+            (await db.homeworkFileDeletion.findUniqueOrThrow({ where: { id: dbFailJob.id } })).status,
+          ).toBe('COMPLETED');
         } finally {
           await app.close();
         }

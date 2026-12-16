@@ -1,4 +1,5 @@
 import { randomBytes } from 'crypto';
+import { createServer, connect as netConnect } from 'net';
 import { PrismaService } from '../src/prisma/prisma.service';
 import { runAutoMigrations } from '../src/prisma/auto-migrate';
 import {
@@ -312,4 +313,141 @@ describe('postgresql migrations', () => {
     expect(caught!.message).not.toContain('secret_pw_999');
     expect(elapsed).toBeGreaterThanOrEqual(80);
   }, 30000);
+
+  it('recovers when an unavailable database becomes reachable within the retry window', async () => {
+    const schemaName = `e2e_recover_${randomBytes(6).toString('hex')}`;
+    const baseUrl = resolveBaseDatabaseUrl();
+    const pgTarget = new URL(baseUrl);
+    const pgHost = pgTarget.hostname;
+    const pgPort = Number(pgTarget.port || 5432);
+
+    const probe = createServer();
+    await new Promise<void>((resolveProbe) => probe.listen(0, '127.0.0.1', resolveProbe));
+    const proxyPort = (probe.address() as { port: number }).port;
+    await new Promise<void>((resolveClose) => probe.close(() => resolveClose()));
+
+    const proxyUrl = new URL(buildSchemaDatabaseUrl(baseUrl, schemaName));
+    proxyUrl.hostname = '127.0.0.1';
+    proxyUrl.port = String(proxyPort);
+
+    const sockets = new Set<import('net').Socket>();
+    let rejectedFirst = false;
+    const server = createServer((client) => {
+      if (!rejectedFirst) {
+        rejectedFirst = true;
+        client.destroy();
+        return;
+      }
+      sockets.add(client);
+      const upstream = netConnect(pgPort, pgHost);
+      sockets.add(upstream);
+      client.pipe(upstream);
+      upstream.pipe(client);
+      const cleanup = () => {
+        sockets.delete(client);
+        sockets.delete(upstream);
+        client.destroy();
+        upstream.destroy();
+      };
+      client.on('error', cleanup);
+      upstream.on('error', cleanup);
+      client.on('close', cleanup);
+      upstream.on('close', cleanup);
+    });
+    await new Promise<void>((resolveListen) =>
+      server.listen(proxyPort, '127.0.0.1', resolveListen),
+    );
+
+    const cleanupDb = new PrismaService({
+      datasources: { db: { url: buildSchemaDatabaseUrl(baseUrl, schemaName) } },
+    });
+    try {
+      const result = await runAutoMigrations({
+        enabled: true,
+        databaseUrl: proxyUrl.toString(),
+        retries: 5,
+        retryDelayMs: 500,
+      });
+      expect(result.ran).toBe(true);
+      expect(result.attempts).toBeGreaterThanOrEqual(2);
+      expect(
+        await cleanupDb.organization.count({ where: { id: 'default-academic' } }),
+      ).toBe(1);
+    } finally {
+      for (const s of sockets) s.destroy();
+      await new Promise<void>((res) => server.close(() => res()));
+      await cleanupDb
+        .$executeRawUnsafe(`DROP SCHEMA IF EXISTS "${schemaName}" CASCADE`)
+        .catch(() => undefined);
+      await cleanupDb.$disconnect();
+    }
+  }, 30000);
+
+  it('retries and recovers when a blocked migration releases Prisma advisory lock', async () => {
+    const testDb = createIsolatedPostgresTestDb('lock_timeout');
+    const lockDb = new PrismaService({
+      datasources: { db: { url: testDb.databaseUrl } },
+    });
+    try {
+      await lockDb.$connect();
+      let lockReady!: () => void;
+      const lockAcquired = new Promise<void>((res) => {
+        lockReady = res;
+      });
+      const lockHolder = lockDb.$transaction(
+        async (tx) => {
+          await tx.$executeRawUnsafe('SELECT pg_advisory_lock(72707369)');
+          lockReady();
+          await new Promise((res) => setTimeout(res, 13_000));
+          await tx.$executeRawUnsafe('SELECT pg_advisory_unlock(72707369)');
+        },
+        { timeout: 20_000 },
+      );
+      await lockAcquired;
+      const result = await runAutoMigrations({
+        enabled: true,
+        databaseUrl: testDb.databaseUrl,
+        retries: 2,
+        retryDelayMs: 2000,
+      });
+      await lockHolder;
+      expect(result.ran).toBe(true);
+      expect(result.attempts).toBeGreaterThanOrEqual(2);
+    } finally {
+      await lockDb.$disconnect();
+      await testDb.cleanup();
+    }
+  }, 45000);
+
+  it('produces an observable safe outcome when two contenders race on a nonexistent schema', async () => {
+    const schemaName = `e2e_cold_race_${randomBytes(6).toString('hex')}`;
+    const databaseUrl = buildSchemaDatabaseUrl(resolveBaseDatabaseUrl(), schemaName);
+    const db = new PrismaService({ datasources: { db: { url: databaseUrl } } });
+    try {
+      const outcomes = await Promise.allSettled([
+        runAutoMigrations({ enabled: true, databaseUrl, retries: 1, retryDelayMs: 200 }),
+        runAutoMigrations({ enabled: true, databaseUrl, retries: 1, retryDelayMs: 200 }),
+      ]);
+      const fulfilled = outcomes.filter((o) => o.status === 'fulfilled');
+      const rejected = outcomes.filter(
+        (o): o is PromiseRejectedResult => o.status === 'rejected',
+      );
+      expect(fulfilled.length).toBeGreaterThanOrEqual(1);
+      for (const failure of rejected) {
+        const msg = String(failure.reason?.message ?? failure.reason);
+        expect(msg).not.toContain(new URL(databaseUrl).password);
+      }
+      const migrations = await db.$queryRaw<Array<{ migration_name: string; finished_at: Date | null }>>`
+        SELECT migration_name, finished_at FROM "_prisma_migrations"
+      `;
+      expect(migrations.length).toBeGreaterThan(0);
+      expect(migrations.every((m) => m.finished_at !== null)).toBe(true);
+      expect(
+        await db.organization.count({ where: { id: 'default-academic' } }),
+      ).toBe(1);
+    } finally {
+      await db.$executeRawUnsafe(`DROP SCHEMA IF EXISTS "${schemaName}" CASCADE`);
+      await db.$disconnect();
+    }
+  }, 45000);
 });

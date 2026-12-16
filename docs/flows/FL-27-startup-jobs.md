@@ -37,11 +37,11 @@ sequenceDiagram
 
 | Bước | Xử lý | Nhánh lỗi và việc cần đối soát | Bằng chứng |
 | --- | --- | --- | --- |
-| 1 | Kiểm tra `JWT_SECRET`, `INTERNAL_API_KEY` rồi chạy migration, bật `enableShutdownHooks()` và dựng app | Thiếu/trùng secret production hoặc lỗi DB dừng trước khi lắng nghe `/health`. | `backend/src/main.ts:11-54` |
+| 1 | Kiểm tra `JWT_SECRET`, `INTERNAL_API_KEY`, `MEDIA_STORAGE_DRIVER=b2` rồi chạy migration, bật `enableShutdownHooks()` và dựng app | Thiếu/trùng secret production, thiếu khóa `B2_*` khi bật `b2` hoặc lỗi DB dừng trước khi lắng nghe `/health`. | `backend/src/main.ts:11-54`, `backend/src/admin/media/media-files.service.ts:59-82` |
 | 2 | Thử migration theo `AUTO_MIGRATE_RETRIES` (`0..20`) và `AUTO_MIGRATE_RETRY_DELAY_MS` (`0..60000`) | Lỗi tham số/URL bị từ chối sớm; lỗi kết nối retry có giới hạn và che mật khẩu URL. | `backend/src/prisma/auto-migrate.ts:84-162` |
 | 3 | `TrainingService` mở gia hạn (`30d`) và `NotificationsService` phát nhắc việc/email (`60s`) | Bắt `P2002` từng chứng chỉ khi đua; claim email có lease 5 phút và `DELIVERY_UNCERTAIN`. | `backend/src/organizations/training.service.ts:133-156`, `backend/src/organizations/notifications.service.ts:263-468` |
 | 4 | `LeaveDateService` vô hiệu hóa nhân sự có `leaveDate <= now` (`60s`) | Khóa `TenantConfig FOR UPDATE`, bảo vệ admin cuối, thu hồi `AuthSession` và SSE. | `backend/src/admin/enterprise-users/leave-date.service.ts:31-79` |
-| 5 | `HomeworkFilePurgeWorker` xóa tệp bài tập tới hạn (`60s`) | Claim `PROCESSING` kèm lease fencing (`nextAttemptAt: leaseUntil`), kiểm tham chiếu 6 bảng, backoff tối đa 24h. | `backend/src/homework/homework-file-purge.worker.ts:40-202` |
+| 5 | `HomeworkFilePurgeWorker` xóa tệp bài tập tới hạn (`60s`) | Claim `PROCESSING` kèm lease fencing (`status: 'PROCESSING', nextAttemptAt: leaseUntil`) ở cả `COMPLETED` và `FAILED`, kiểm tham chiếu 6 bảng, backoff tối đa 24h. | `backend/src/homework/homework-file-purge.worker.ts:40-204` |
 | 6 | Các worker chu kỳ khác (`AuthSessionCleanupService`, `PersonalityRetentionWorker`, `MediaCleanupWorker`, `OrgUnitTransferService`, `AnnouncementsService`) | Mỗi worker có cờ tắt qua env, chống chồng tick cục bộ và dọn timer trong `onModuleDestroy()`. | `backend/src/personality/personality-retention.worker.ts:19-62`, `backend/src/admin/media/media-cleanup.worker.ts:20-60` |
 
 **Dữ liệu biên** Migration đã áp dụng, schema rỗng hoặc seeded, deploy nhiều process trên schema đã tồn tại, quyền DB thấp, lease quá hạn.
