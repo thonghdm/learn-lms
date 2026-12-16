@@ -1,7 +1,14 @@
 "use client";
 
 import { useAsyncResource } from "@/hooks/useAsyncResource";
+import { classifyApiError } from "@/lib/api-error";
 import type { TeamQuery } from "@/types/team-center";
+
+export function retainTeamSnapshot(error: unknown) {
+  return !["unauthorized", "forbidden", "not_found"].includes(
+    classifyApiError(error).kind,
+  );
+}
 
 export function useTeamResource<T>(
   token: string | undefined,
@@ -14,7 +21,7 @@ export function useTeamResource<T>(
     {
       enabled: Boolean(token),
       keepPreviousData: true,
-      preserveDataOnError: true,
+      preserveDataOnError: retainTeamSnapshot,
     },
   );
 }

@@ -299,3 +299,9 @@ B-014, B-022, B-026 giữ nguyên trạng thái đã sửa. Các phát hiện b�
 - `RPT-08`, `RPT-09`, `RPT-10` · Medium/Low · Đã sửa. Phân trang DB cho `reports/assessments`, giới hạn xuất CSV (`10.000` / `5.000` trả `413`), chuẩn hóa UTC cho `aiTrend` ở Round 1 (đã chuyển sang biên ngày `Asia/Ho_Chi_Minh` ở Final Remediation `D20-03`, giữ lưu trữ và API transport UTC), chia batch truy vấn `buildSummary`, chặn `startDate > endDate` (`400`), kiểm enum `status` và sắp xếp tất định `AuditLog`.
 - `RPT-14` · High · Đã sửa. Sửa lỗi xuất CSV `/admin/audit-logs` gửi nhầm `pageSize=5000`, kiểm `text/csv`, dùng `extractFilename` và kiểm tra khoảng ngày trước khi gửi.
 - Final Remediation (`D20-03`, `D20-07`, `D20-08`, `RPT-R11`, `RPT-R12`, `RPT-R13`) · Đã hoàn tất và kiểm chứng trên PostgreSQL 16 + full-stack browser smoke (Next.js + NestJS): thêm `AuditScope` (`PLATFORM`/`ACADEMIC`/`ORG`) không phá hủy dữ liệu lịch sử, ẩn telemetry qua `capabilities.viewOperationalTelemetry`, chuẩn hóa múi giờ báo cáo `Asia/Ho_Chi_Minh`, tính `activeLearnersToday` từ hoạt động học tập thực (`VideoProgress`, `AssessmentAttempt`, `HomeworkSubmissionAttempt`) và xác minh vòng đời `AuditInterceptor` sau Guard, trước `ValidationPipe`.
+
+## FL-23 · Phạm vi, CSV và trình bày báo cáo
+
+- P1. Trước đây 403 khi tải lại vẫn giữ snapshot và preview có thể cũ sau điều chuyển. Loại dữ liệu bị từ chối, kiểm tra lại phạm vi và preview định kỳ. Khi bộ lọc đang chờ, khóa xuất để tránh tải khác bảng. Áp giới hạn 10.000 dòng cả cây đơn vị và private, no-store cho báo cáo.
+- P2. Truy vấn units bỏ qua status và nhận search quá dài. Dùng kiểm tra FL-20 cho cả CSV và JSON. Bỏ truy vấn gốc thừa, tránh poll chồng yêu cầu chậm, dùng ngày UTC+7 cho phản hồi và chứng chỉ. Sửa nhãn ghi danh vì số liệu gồm cả khóa tự chọn.
+- P3. Skeleton cây từng có sáu cột thay vì tám. [Điều kiện tái hiện và kiểm tra hồi quy](flows/FL-23-team.md#checklist-qa).

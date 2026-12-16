@@ -50,6 +50,8 @@ export function TeamRepeatViewsTab({
       />
       <div className="flex justify-end">
         <TeamExport
+          ready={resource.status === "success"}
+          search={query.search}
           token={token}
           report="repeat-views"
           query={effective}

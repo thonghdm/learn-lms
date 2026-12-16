@@ -1,4 +1,5 @@
 "use client";
+import { BUSINESS_TIMEZONE } from "@/lib/business-timezone";
 import { TableSkeleton } from "@/components/ui/loading";
 import { ShieldAlert } from "lucide-react";
 import { useState } from "react";
@@ -43,6 +44,8 @@ export function TeamSatisfactionTab({
       <TeamReportFilters filters={filters} query={query} onChange={setQuery} />
       <div className="flex justify-end">
         <TeamExport
+          ready={resource.status === "success"}
+          search={query.search}
           token={token}
           report="satisfaction"
           query={effective}
@@ -76,7 +79,9 @@ export function TeamSatisfactionTab({
               {
                 label: d.averageRating,
                 value:
-                  s.averageRating === null ? d.suppressedValue : s.averageRating,
+                  s.averageRating === null
+                    ? d.suppressedValue
+                    : s.averageRating,
               },
               {
                 label: d.npsScore,
@@ -138,6 +143,7 @@ export function TeamSatisfactionTab({
                   <TableCell>
                     {item.submittedAt
                       ? new Intl.DateTimeFormat(intlTag, {
+                          timeZone: BUSINESS_TIMEZONE,
                           dateStyle: "medium",
                         }).format(new Date(item.submittedAt))
                       : d.timestampHidden}

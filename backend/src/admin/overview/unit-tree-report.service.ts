@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, PayloadTooLargeException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
 import { csvCell } from '../../organizations/training-policy';
@@ -272,12 +272,13 @@ export class UnitTreeReportService {
     tree: UnitTreeRow[],
     locale: 'vi' | 'en' | 'zh-TW' = 'vi',
     directLabel = '(trực thuộc)',
+    maxRows = Infinity,
   ): string {
     const headers = {
       vi: [
         'Đơn vị',
         'Nhân viên',
-        'Ghi danh bắt buộc',
+        'Lượt ghi danh đang hoạt động',
         'Hoàn thành',
         'Chưa hoàn thành',
         'Tỷ lệ hoàn thành (%)',
@@ -287,7 +288,7 @@ export class UnitTreeReportService {
       en: [
         'Unit',
         'Employees',
-        'Required enrollments',
+        'Active enrollments',
         'Completed',
         'Not completed',
         'Completion rate (%)',
@@ -297,7 +298,7 @@ export class UnitTreeReportService {
       'zh-TW': [
         '單位',
         '員工',
-        '必要選課數',
+        '有效選課數',
         '已完成',
         '未完成',
         '完成率 (%)',
@@ -309,6 +310,10 @@ export class UnitTreeReportService {
     const lines: string[] = [header.map(csvCell).join(',')];
     const walk = (rows: UnitTreeRow[]) => {
       for (const r of rows) {
+        if (lines.length > maxRows)
+          throw new PayloadTooLargeException(
+            `CSV export exceeds the ${maxRows.toLocaleString()} row limit. Narrow the filters and try again.`,
+          );
         const name =
           unitName(r.nameI18n, r.code, locale) +
           (r.isDirectRow ? ` ${directLabel}` : '');

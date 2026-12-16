@@ -37,10 +37,34 @@ async function run() {
     await db.user.update({ where: { id: manager.id }, data: { orgUnitId: north.id } });
     const staff = await user('staff', child.id);
     const outsider = await user('outsider', south.id);
-    const cert = u => db.certificate.create({ data: { organizationId: 'default-academic', userId: u.id, courseTitle: 'Course', approvalStatus: 'PENDING', source: 'EXTERNAL' } });
+    const cert = (u) =>
+      db.certificate.create({
+        data: {
+          organizationId: 'default-academic',
+          userId: u.id,
+          courseTitle: 'Course',
+          approvalStatus: 'PENDING',
+          source: 'EXTERNAL',
+          issuedAt: new Date('2024-12-31T17:00:00Z'),
+        },
+      });
     const self = await cert(manager), pending = await cert(staff), outside = await cert(outsider);
+    const { signSessionToken } = await import('./test-auth-token.cjs');
+    const { INTERNAL_API_KEY_HEADER, resolveInternalApiKey } = dist(
+      'auth/internal-api-key.guard',
+    );
+    const token = await signSessionToken(db, jwt, { sub: manager.id });
+    const internalKey = resolveInternalApiKey();
     const request = async (p, method = 'GET') => {
-      const r = await fetch(base + '/team-center/' + p, { method, headers: { Authorization: `Bearer ${jwt.sign({ sub: manager.id })}`, 'Content-Type': 'application/json' }, ...(method === 'POST' ? { body: '{}' } : {}) });
+      const r = await fetch(base + '/team-center/' + p, {
+        method,
+        headers: {
+          Authorization: `Bearer ${token}`,
+          ...(internalKey ? { [INTERNAL_API_KEY_HEADER]: internalKey } : {}),
+          'Content-Type': 'application/json',
+        },
+        ...(method === 'POST' ? { body: '{}' } : {}),
+      });
       return { status: r.status, body: await r.json() };
     };
     for (const action of ['approve', 'reject']) {
@@ -54,7 +78,10 @@ async function run() {
     r = await request('certificates');
     assert.equal(r.body.items.length, 2); assert.equal(r.body.items.find(i => i.id === self.id).isSelf, true);
     r = await request(`certificates/${pending.id}/approve`, 'POST');
-    assert.equal(r.status, 200); assert.equal(r.body.approvalStatus, 'APPROVED'); assert.equal(r.body.approvedById, manager.id); assert.ok(r.body.issuedAt);
+    assert.equal(r.status, 200);
+    assert.equal(r.body.approvalStatus, 'APPROVED');
+    assert.equal(r.body.approvedById, manager.id);
+    assert.equal(r.body.issuedAt, pending.issuedAt.toISOString());
     assert.equal((await request(`certificates/${pending.id}/reject`, 'POST')).status, 409);
     const rejected = await cert(staff);
     assert.equal((await request(`certificates/${rejected.id}/reject`, 'POST')).body.approvalStatus, 'REJECTED');
@@ -71,6 +98,36 @@ async function run() {
     }
     const admin = app.get(dist('admin/certificates/certificates-admin.service').CertificatesAdminService);
     assert.equal((await admin.list({ page: 1, pageSize: 50 })).pagination.total, 6);
+    const race = await cert(staff);
+    const decisions = await Promise.all(
+      ['approve', 'reject'].map((action) =>
+        request(`certificates/${race.id}/${action}`, 'POST'),
+      ),
+    );
+    assert.deepEqual(decisions.map((d) => d.status).sort(), [200, 409]);
+    assert.equal(
+      await db.auditLog.count({
+        where: { resourceId: race.id, auditScope: 'ACADEMIC' },
+      }),
+      1,
+    );
+    const moving = await cert(staff);
+    assert.equal(
+      (await request(`certificates/${moving.id}/preview`)).status,
+      200,
+    );
+    await db.user.update({
+      where: { id: staff.id },
+      data: { orgUnitId: south.id },
+    });
+    assert.equal(
+      (await request(`certificates/${moving.id}/approve`, 'POST')).status,
+      403,
+    );
+    assert.equal(
+      (await request(`certificates/${moving.id}/preview`)).status,
+      403,
+    );
     console.log('[PASS] Scoped list/search/source/preview, self & cross-scope 403, approve/reject/conflict, auto-issue true/false, admin unscoped');
   } finally {
     if (app) await app.close();

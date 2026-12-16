@@ -44,6 +44,8 @@ function TeamUnitsTab({
       <TeamReportFilters filters={filters} query={query} onChange={setQuery} />
       <div className="flex justify-end">
         <TeamExport
+          ready={resource.status === "success"}
+          search={query.search}
           token={token}
           report="units"
           query={effective}
@@ -52,7 +54,7 @@ function TeamUnitsTab({
       </div>
       <TeamState
         {...resource}
-        skeleton={<TableSkeleton columns={6} />}
+        skeleton={<TableSkeleton columns={8} />}
         retry={resource.reload}
       >
         {s ? (

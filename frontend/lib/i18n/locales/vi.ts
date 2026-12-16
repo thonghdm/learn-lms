@@ -546,7 +546,7 @@ export const vi: Messages = {
     completionRate: "Tỷ lệ hoàn thành",
     distinctEmployees: "Số nhân viên",
     distinctHint: "Số nhân viên đã loại trùng giữa các đơn vị",
-    totalEnrollments: "Lượt cần học",
+    totalEnrollments: "Lượt ghi danh đang hoạt động",
     completedEnrollments: "Đã hoàn thành",
     notCompletedEnrollments: "Chưa hoàn thành",
     overdueEnrollments: "Quá hạn",

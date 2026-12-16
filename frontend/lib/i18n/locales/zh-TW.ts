@@ -506,7 +506,7 @@ export const zhTW: Messages = {
     completionRate: "完成率",
     distinctEmployees: "員工人數",
     distinctHint: "跨單位去重後的員工人數",
-    totalEnrollments: "應學人次",
+    totalEnrollments: "有效選課數",
     completedEnrollments: "已完成",
     notCompletedEnrollments: "未完成",
     overdueEnrollments: "逾期",

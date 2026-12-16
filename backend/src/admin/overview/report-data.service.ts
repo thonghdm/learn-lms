@@ -86,11 +86,7 @@ export class ReportDataService {
     private readonly unitTree: UnitTreeReportService,
     private readonly progressBatch: CourseProgressBatchService,
   ) {}
-  private validateReportQuery(
-    name: ReportName,
-    q: ReportQueryDto,
-    strict = false,
-  ) {
+  validateReportQuery(name: ReportName, q: ReportQueryDto, strict = false) {
     const has = (v: unknown) => v !== undefined && v !== '';
     const hasFilter = (v?: string) => !!v && v !== 'ALL';
     if (name === 'progress') {

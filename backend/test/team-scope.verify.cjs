@@ -144,13 +144,31 @@ async function run() {
     pass('Plain user: hasAccess=false and data endpoints guarded with 403');
 
     // (5)
-    const rbac = { mutate: (fn) => fn(db) };
+    const admin = await mk('scope_admin');
+    const rbac = {
+      mutate: (fn) => fn(db),
+      user: async (id) => {
+        assert.equal(id, admin.id);
+        return { ...admin, userRoles: [{ role: { isSystemAdmin: true } }] };
+      },
+    };
     const orgUnits = new OrgUnitsService(db, rbac, null, null);
     const badRequest = (fn, label) => expectStatus(fn, 400, label);
-    await badRequest(() => orgUnits.update(root.id, { parentId: grand.id }), 'A->B->A');
-    await badRequest(() => orgUnits.update(root.id, { parentId: root.id }), 'A->A');
     await badRequest(
-      () => orgUnits.create(mgrA.id, { code: 'LOOP', nameI18n: { vi: 'x', en: 'x', 'zh-TW': 'x' }, parentId: 'missing' }),
+      () => orgUnits.update(admin.id, root.id, { parentId: grand.id }),
+      'A->B->A',
+    );
+    await badRequest(
+      () => orgUnits.update(admin.id, root.id, { parentId: root.id }),
+      'A->A',
+    );
+    await badRequest(
+      () =>
+        orgUnits.create(admin.id, {
+          code: 'LOOP',
+          nameI18n: { vi: 'x', en: 'x', 'zh-TW': 'x' },
+          parentId: 'missing',
+        }),
       'create with unknown parent',
     );
     // corrupt data directly: cycle must not hang the SQL walk

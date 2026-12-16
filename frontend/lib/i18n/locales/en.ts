@@ -549,7 +549,7 @@ export const en: Messages = {
     completionRate: "Completion rate",
     distinctEmployees: "Employees",
     distinctHint: "Employees counted once across units",
-    totalEnrollments: "Required enrollments",
+    totalEnrollments: "Active enrollments",
     completedEnrollments: "Completed",
     notCompletedEnrollments: "Incomplete",
     overdueEnrollments: "Overdue",

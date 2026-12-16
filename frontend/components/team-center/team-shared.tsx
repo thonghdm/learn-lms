@@ -153,12 +153,16 @@ export function TeamReportFilters({
   );
 }
 export function TeamExport({
+  ready,
+  search,
   token,
   report,
   query,
   locale,
 }: {
   token: string;
+  ready: boolean;
+  search?: string;
   report: TeamReportName;
   query: TeamQuery;
   locale: string;
@@ -180,6 +184,7 @@ export function TeamExport({
   return (
     <ButtonLoading
       variant="outline"
+      disabled={!ready || query.search !== (search || "")}
       loading={download.pending}
       loadingText={t.common.loading.exporting}
       onClick={() => void download.run()}

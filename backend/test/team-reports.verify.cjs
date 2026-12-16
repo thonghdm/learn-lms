@@ -73,7 +73,7 @@ async function run() {
     try {
       json = JSON.parse(text);
     } catch {}
-    return { status: res.status, text, json, bom };
+    return { status: res.status, headers: res.headers, text, json, bom };
   };
 
   try {
@@ -101,9 +101,9 @@ async function run() {
         data: { code, nameI18n: { vi: code, en: code, 'zh-TW': code }, parentId: parentId ?? null, managerUserId: managerUserId ?? null },
       });
     const north = await unit('NORTH', null, mgrN.id);
-    const store1 = await unit('STORE1', north.id);
+    const store1 = await unit('T031', north.id);
     const south = await unit('SOUTH', null, mgrS.id);
-    const store2 = await unit('STORE2', south.id);
+    const store2 = await unit('T038', south.id);
     const u1 = await mkUser('n_u1', store1.id);
     const u2 = await mkUser('n_u2', store1.id);
     const u3 = await mkUser('s_u3', store2.id);
@@ -145,7 +145,7 @@ async function run() {
     // filters
     r = await get(mgrN, '/team-center/filters');
     assert.equal(r.status, 200);
-    assert.deepEqual(r.json.units.map((u) => u.code).sort(), ['NORTH', 'STORE1']);
+    assert.deepEqual(r.json.units.map((u) => u.code).sort(), ['NORTH', 'T031']);
     assert.equal(r.json.courses.length, 1);
     pass('filters expose only managed units and published courses');
 
@@ -153,7 +153,7 @@ async function run() {
     r = await get(mgrN, '/team-center/reports/units');
     assert.equal(r.status, 200);
     assert.equal(r.json.summary.distinctEmployees, 2);
-    assert.equal(r.json.tree[0].children[0].code, 'STORE1');
+    assert.equal(r.json.tree[0].children[0].code, 'T031');
     r = await get(mgrN, '/team-center/reports/units/export.csv');
     assert.equal(r.bom, true, 'CSV must start with UTF-8 BOM');
     pass('units tree is scoped; CSV has BOM');
@@ -185,6 +185,18 @@ async function run() {
     assert.ok(!r.text.includes('n_u2') && !r.text.includes('s_u3') && !r.text.includes('secret'));
 
     for (let idx = 1; idx <= 4; idx++) {
+      if (idx === 4) {
+        const four = await get(mgrN, '/team-center/reports/satisfaction');
+        assert.equal(four.json.privacy.anonymousSuppressed, true);
+        assert.equal(four.json.summary.totalResponses, 1);
+        const hidden = await get(
+          mgrN,
+          '/team-center/reports/satisfaction/export.csv',
+        );
+        assert.ok(
+          !hidden.text.includes('secret') && !hidden.text.includes('anon_'),
+        );
+      }
       const extraAnon = await mkUser(`n_anon_${idx}`, store1.id);
       await db.enrollment.create({ data: { userId: extraAnon.id, courseId: course.id, status: 'ACTIVE' } });
       await db.courseReview.create({ data: { userId: extraAnon.id, courseId: course.id, rating: 3, comment: `anon_${idx}`, anonymous: true } });
@@ -244,6 +256,167 @@ async function run() {
     assert.equal(sat.pagination.total ?? sat.pagination.totalItems ?? 7, 7);
     pass('Admin report contract preserved ({summary, items, pagination}) with units tree and real satisfaction');
 
+    await db.orgUnit.update({
+      where: { id: store1.id },
+      data: { managerUserId: mgrN.id },
+    });
+    await db.orgUnit.update({
+      where: { id: store2.id },
+      data: { managerUserId: mgrN.id },
+    });
+    const combined = (await get(mgrN, '/team-center/reports/units')).json;
+    assert.equal(combined.summary.distinctEmployees, 7);
+    assert.equal(combined.summary.totalEnrollments, 7);
+    assert.equal(combined.tree.length, 2);
+    const allowedOrgUnitIds = [north.id, store1.id, store2.id];
+    const admin = await reports.report('units', q, false, {
+      allowedOrgUnitIds,
+    });
+    assert.deepEqual(combined.tree, admin.tree);
+    for (const name of ['repeat-views', 'satisfaction']) {
+      const actual = await get(
+        mgrN,
+        '/team-center/reports/' + name + '?page=1&pageSize=10',
+      );
+      const expected = await reports.report(
+        name,
+        { page: 1, pageSize: 10 },
+        false,
+        { allowedOrgUnitIds },
+        true,
+      );
+      assert.deepEqual(actual.json, JSON.parse(JSON.stringify(expected)));
+    }
+    await db.orgUnit.update({
+      where: { id: store2.id },
+      data: { managerUserId: null },
+    });
+    const second = await db.lesson.create({
+      data: { title: 'L2', order: 2, courseId: course.id },
+    });
+    const enrollment = await db.enrollment.findFirstOrThrow({
+      where: { userId: u1.id },
+    });
+    await db.videoProgress.updateMany({
+      where: { userId: u1.id },
+      data: { completed: true },
+    });
+    const exam = await db.assessment.create({
+      data: {
+        title: 'Transfer',
+        status: 'PUBLISHED',
+        courseLinks: {
+          create: {
+            courseId: course.id,
+            placement: 'POST_COURSE',
+            requiredForCompletion: true,
+          },
+        },
+      },
+    });
+    await db.assessmentAttempt.create({
+      data: {
+        userId: u1.id,
+        assessmentId: exam.id,
+        answersJson: [],
+        score: 10,
+        maxScore: 10,
+        passed: true,
+      },
+    });
+    const before = await get(mgrN, '/team-center/reports/units?search=n_u1');
+    assert.equal(before.json.summary.averageProgress, 50);
+    await db.user.update({
+      where: { id: u1.id },
+      data: { orgUnitId: store2.id },
+    });
+    const after = await get(mgrS, '/team-center/reports/units?search=n_u1');
+    assert.equal(after.json.summary.averageProgress, 50);
+    await db.videoProgress.create({
+      data: {
+        userId: u1.id,
+        lessonId: second.id,
+        courseId: course.id,
+        completed: true,
+      },
+    });
+    assert.equal(
+      (await get(mgrS, '/team-center/reports/units')).json.summary
+        .completedEnrollments,
+      1,
+    );
+    assert.equal(
+      (await db.enrollment.findFirstOrThrow({ where: { userId: u1.id } })).id,
+      enrollment.id,
+    );
+    await db.offlineSession.create({
+      data: {
+        courseId: course.id,
+        title: 'FL23',
+        proctorUserId: plain.id,
+        qrSecret: 'fixture',
+        startsAt: new Date('2026-12-31T17:00Z'),
+        endsAt: new Date('2026-12-31T18:00Z'),
+      },
+    });
+    const proctor = (await get(plain, '/team-center/scope')).json;
+    assert.equal(proctor.hasAttendanceAccess, true);
+    assert.equal(proctor.hasDashboardAccess, false);
+    assert.equal(proctor.hasCertificatesAccess, false);
+    assert.equal(
+      (await get(plain, '/team-center/attendance/sessions')).json.length,
+      1,
+    );
+    assert.equal(
+      (await get(mgrN, '/team-center/attendance/sessions')).json.length,
+      0,
+    );
+    for (const [actor, total, visible] of [
+      [mgrN, 5, false],
+      [mgrS, 2, true],
+    ]) {
+      const current = await get(actor, '/team-center/reports/units');
+      assert.equal(current.json.summary.totalEnrollments, total);
+      const csv = await get(
+        actor,
+        '/team-center/reports/repeat-views/export.csv?minViews=2',
+      );
+      assert.equal(csv.text.includes('n_u1'), visible);
+    }
+    pass(
+      'overlapping and independent roots, report parity and employee transfer',
+    );
+    for (const suffix of ['', '/export.csv']) {
+      const url = '/team-center/reports/units' + suffix;
+      assert.equal(
+        (await get(mgrN, url + '?search=' + 'a'.repeat(201))).status,
+        400,
+      );
+      assert.equal((await get(mgrN, url + '?status=PASS')).status, 400);
+      assert.match(
+        (await get(mgrN, url)).headers.get('cache-control'),
+        /no-store/,
+      );
+    }
+    const treeService = app.get(
+      dist('admin/overview/unit-tree-report.service').UnitTreeReportService,
+    );
+    const row = combined.tree.find((unit) => unit.id === north.id).children[0];
+    const tree = Array(10000).fill(row);
+    treeService.buildUnitReport = async () => ({ tree });
+    const exportUrl = '/team-center/reports/units/export.csv';
+    assert.equal((await get(mgrN, exportUrl)).status, 200);
+    tree.push(row);
+    assert.equal((await get(mgrN, exportUrl)).status, 413);
+    pass('unit query validation, cache policy and export boundary');
+    await db.membership.updateMany({
+      where: { userId: mgrN.id },
+      data: { active: false },
+    });
+    assert.equal((await get(mgrN, '/team-center/scope')).json.hasAccess, false);
+    assert.equal((await get(mgrN, exportUrl)).status, 403);
+    assert.equal((await get(mgrN, '/team-center/filters')).status, 403);
+    pass('revoked membership with the same session');
     console.log(`\nAll ${passed} team-report scenarios passed on schema ${schemaName}`);
   } finally {
     await app.close().catch(() => {});

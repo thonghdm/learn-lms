@@ -19,16 +19,13 @@ import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { courseDisplayOrder } from '../courses/course-display-order';
 import {
   filterValue,
+  REPORT_CSV_MAX_ROWS,
   ReportDataService,
   ReportName,
 } from '../admin/overview/report-data.service';
 import { UnitTreeReportService } from '../admin/overview/unit-tree-report.service';
 import { PrismaService } from '../prisma/prisma.service';
-import {
-  TeamReportQueryDto,
-  TeamRequest,
-  TeamUnitsQueryDto,
-} from './team-center.dto';
+import { TeamReportQueryDto, TeamRequest } from './team-center.dto';
 import { TeamManagerGuard } from './team-manager.guard';
 import {
   ACADEMIC_ORGANIZATION_ID,
@@ -79,16 +76,18 @@ export class TeamCenterController {
   }
 
   @Get('reports/units')
+  @Header('Cache-Control', 'private, no-store')
   @UseGuards(TeamManagerGuard)
-  async units(@Req() req: TeamRequest, @Query() q: TeamUnitsQueryDto) {
+  async units(@Req() req: TeamRequest, @Query() q: TeamReportQueryDto) {
     return this.unitTree.buildUnitReport(await this.unitParams(req, q));
   }
 
   @Get('reports/units/export.csv')
+  @Header('Cache-Control', 'private, no-store')
   @UseGuards(TeamManagerGuard)
   @Header('Content-Type', 'text/csv; charset=utf-8')
   @Header('Content-Disposition', 'attachment; filename="units.csv"')
-  async unitsCsv(@Req() req: TeamRequest, @Query() q: TeamUnitsQueryDto) {
+  async unitsCsv(@Req() req: TeamRequest, @Query() q: TeamReportQueryDto) {
     const { tree } = await this.unitTree.buildUnitReport(
       await this.unitParams(req, q),
     );
@@ -98,16 +97,23 @@ export class TeamCenterController {
       'zh-TW': '(直屬)',
     } as const;
     const locale = q.locale ?? 'vi';
-    return this.unitTree.flattenForCsv(tree, locale, directLabels[locale]);
+    return this.unitTree.flattenForCsv(
+      tree,
+      locale,
+      directLabels[locale],
+      REPORT_CSV_MAX_ROWS,
+    );
   }
 
   @Get('reports/repeat-views')
+  @Header('Cache-Control', 'private, no-store')
   @UseGuards(TeamManagerGuard)
   repeatViews(@Req() req: TeamRequest, @Query() q: TeamReportQueryDto) {
     return this.scoped(req, 'repeat-views', q, false);
   }
 
   @Get('reports/repeat-views/export.csv')
+  @Header('Cache-Control', 'private, no-store')
   @UseGuards(TeamManagerGuard)
   @Header('Content-Type', 'text/csv; charset=utf-8')
   @Header('Content-Disposition', 'attachment; filename="repeat-views.csv"')
@@ -131,7 +137,8 @@ export class TeamCenterController {
     return this.scoped(req, 'satisfaction', q, true);
   }
 
-  private async unitParams(req: TeamRequest, q: TeamUnitsQueryDto) {
+  private async unitParams(req: TeamRequest, q: TeamReportQueryDto) {
+    this.reports.validateReportQuery('units', q, true);
     const rootOrgUnitId = filterValue(q.orgUnitId) ? q.orgUnitId : undefined;
     if (rootOrgUnitId)
       await this.scope.assertOrgUnitInScope(
