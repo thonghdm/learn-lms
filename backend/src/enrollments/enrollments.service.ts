@@ -310,11 +310,44 @@ export class EnrollmentsService {
         throw new ConflictException('Completed courses cannot be cancelled');
       if (await isMandatoryCourse(db, userId, courseId))
         throw new ConflictException('Mandatory courses cannot be cancelled');
-      return db.enrollment.update({
+      const cancelled = await db.enrollment.update({
         where: { ...where, id: entry.id },
         data: { status: 'CANCELLED' },
         select: enrollmentFields,
       });
+      const openRegistrations = await db.offlineAttendance.findMany({
+        where: {
+          userId,
+          status: 'REGISTERED',
+          checkedInAt: null,
+          checkedOutAt: null,
+          session: {
+            courseId,
+            status: { in: ['SCHEDULED', 'CHECK_IN_OPEN'] },
+          },
+        },
+        select: { id: true, sessionId: true },
+      });
+      const sessionIds = [...new Set(openRegistrations.map((r) => r.sessionId))].sort();
+      for (const sessionId of sessionIds) {
+        await db.$queryRaw`
+          SELECT "id" FROM "OfflineSession"
+          WHERE "id" = ${sessionId}
+          FOR UPDATE
+        `;
+      }
+      if (openRegistrations.length > 0) {
+        await db.offlineAttendance.updateMany({
+          where: {
+            id: { in: openRegistrations.map((r) => r.id) },
+            status: 'REGISTERED',
+            checkedInAt: null,
+            checkedOutAt: null,
+          },
+          data: { status: 'CANCELLED', updatedById: userId },
+        });
+      }
+      return cancelled;
     });
   }
 }

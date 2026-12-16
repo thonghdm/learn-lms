@@ -67,7 +67,7 @@ export const formatSessionDateTime = (
     hour: "2-digit",
     minute: "2-digit",
     timeZone: resolvedZone,
-    timeZoneName: variant === "short" ? "short" : undefined,
+    timeZoneName: "short",
   };
   try {
     return new Intl.DateTimeFormat(intlTag, options).format(new Date(value));

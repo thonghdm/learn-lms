@@ -41,15 +41,16 @@ export function OfflineSessionsTab({ courseId, onSaved }: { courseId: string; on
     keepPreviousData: true,
     preserveDataOnError: true,
   });
-  const { busy, run } = useBuilderMutation();
+  const reload = resource.reload;
+  const { busy, run } = useBuilderMutation(reload);
   const [editing, setEditing] = useState<OfflineSession | "new" | null>(null);
   const [removing, setRemoving] = useState<OfflineSession | null>(null);
   const [assigning, setAssigning] = useState<OfflineSession | null>(null);
   const options = useAdminResource<SessionOptions>(`${url}/options`);
   const permissions = options.data?.permissions ?? {
-    create: auth?.user?.role === "admin",
-    update: auth?.user?.role === "admin",
-    delete: auth?.user?.role === "admin",
+    create: false,
+    update: false,
+    delete: false,
   };
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState("ALL");
@@ -64,7 +65,6 @@ export function OfflineSessionsTab({ courseId, onSaved }: { courseId: string; on
     sessionId: string;
     action: "start-checkin" | "start-checkout" | "close";
   } | null>(null);
-  const reload = resource.reload;
   const backgroundError = resource.backgroundError;
   const lastBgErrorRef = useRef<unknown>(null);
   useEffect(() => {
@@ -76,7 +76,13 @@ export function OfflineSessionsTab({ courseId, onSaved }: { courseId: string; on
     lastBgErrorRef.current = backgroundError;
     toast.error(getLocalizedApiError(backgroundError, t));
   }, [backgroundError, t]);
-  usePolling(reload, 30_000);
+  usePolling(
+    () => {
+      if (!resource.loading && !busy) reload();
+    },
+    30_000,
+    { pauseWhenHidden: true },
+  );
   const visible = resource.data?.filter(
     (s) =>
       (status === "ALL" || s.status === status) &&

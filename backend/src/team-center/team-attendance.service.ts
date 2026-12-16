@@ -33,7 +33,10 @@ export class TeamAttendanceService {
   async list(actorId: string) {
     await this.access.member(this.db, actorId);
     const sessions = await this.db.offlineSession.findMany({
-      where: { proctorUserId: actorId, course: { organizationId: academic } },
+      where: {
+        proctorUserId: actorId,
+        course: { organizationId: academic, deliveryMode: 'OFFLINE' },
+      },
       include: {
         course: {
           select: {
@@ -268,7 +271,12 @@ export class TeamAttendanceService {
       checkedOut: activeRows.filter((r) => r.status === 'CHECKED_OUT').length,
     };
     const search = q.search?.trim().toLowerCase();
-    const filtered = rows.filter(
+    const visibleRows = rows.filter(
+      (r) =>
+        r.status !== 'CANCELLED' ||
+        Boolean(r.checkedInAt || r.checkedOutAt || r.note),
+    );
+    const filtered = visibleRows.filter(
       (r) =>
         (!q.filter ||
           q.filter === 'ALL' ||

@@ -52,7 +52,9 @@ export class LearnerAttendanceService {
       session.status !== (phase === 'IN' ? 'CHECK_IN_OPEN' : 'CHECK_OUT_OPEN')
     )
       throw new BadRequestException('Attendance token phase is not open');
-    await this.access.learner(db, userId, session.courseId);
+    await this.access.learner(db, userId, session.courseId, {
+      requirePublished: true,
+    });
     const record = await db.offlineAttendance.findUnique({
       where: { sessionId_userId: { sessionId: session.id, userId } },
     });

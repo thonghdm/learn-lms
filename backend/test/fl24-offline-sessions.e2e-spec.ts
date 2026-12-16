@@ -1,0 +1,790 @@
+import { INestApplication, ValidationPipe } from '@nestjs/common';
+import { JwtService } from '@nestjs/jwt';
+import { Test } from '@nestjs/testing';
+import { AuditScope } from '@prisma/client';
+import * as bcrypt from 'bcrypt';
+import supertest from 'supertest';
+import { AppModule } from '../src/app.module';
+import { jwtConstants } from '../src/auth/constants';
+import { PrismaService } from '../src/prisma/prisma.service';
+import {
+  createIsolatedPostgresTestDb,
+  IsolatedPostgresTestDb,
+} from './postgres-test-db';
+import { signSessionToken } from './test-auth-token';
+
+jest.setTimeout(60000);
+
+const TEST_INTERNAL_API_KEY =
+  process.env.INTERNAL_API_KEY?.trim() ||
+  'fl24-e2e-internal-key-0123456789abcdef';
+
+function request(server: unknown) {
+  const client = supertest(server as Parameters<typeof supertest>[0]);
+  return {
+    get: (url: string) =>
+      client.get(url).set('x-internal-api-key', TEST_INTERNAL_API_KEY),
+    post: (url: string) =>
+      client.post(url).set('x-internal-api-key', TEST_INTERNAL_API_KEY),
+    put: (url: string) =>
+      client.put(url).set('x-internal-api-key', TEST_INTERNAL_API_KEY),
+    patch: (url: string) =>
+      client.patch(url).set('x-internal-api-key', TEST_INTERNAL_API_KEY),
+    delete: (url: string) =>
+      client.delete(url).set('x-internal-api-key', TEST_INTERNAL_API_KEY),
+  };
+}
+
+describe('FL-24 offline sessions (e2e)', () => {
+  let app: INestApplication;
+  let db: PrismaService;
+  let testDb: IsolatedPostgresTestDb | undefined;
+  let jwt: JwtService;
+  let passwordHash: string;
+
+  let adminId: string;
+  let adminToken: string;
+  let proctorId: string;
+  let proctorToken: string;
+  let otherProctorToken: string;
+  let noPermId: string;
+  let noPermToken: string;
+  let privateUserId: string;
+  let privateCourseId: string;
+
+  let unitAId: string;
+  let unitBId: string;
+  let offlineCourseId: string;
+  let onlineCourseId: string;
+  let draftOfflineCourseId: string;
+  let archivedOfflineCourseId: string;
+
+  let learnerIds: string[] = [];
+  let learnerTokens: string[] = [];
+
+  beforeAll(async () => {
+    process.env.TRAINING_WORKER_ENABLED = 'false';
+    process.env.EMAIL_ENABLED = 'false';
+    process.env.INTERNAL_API_KEY = TEST_INTERNAL_API_KEY;
+    testDb = createIsolatedPostgresTestDb('fl24');
+    db = testDb.db;
+
+    const module = await Test.createTestingModule({ imports: [AppModule] })
+      .overrideProvider(PrismaService)
+      .useValue(db)
+      .compile();
+
+    app = module.createNestApplication();
+    app.useGlobalPipes(
+      new ValidationPipe({ whitelist: true, transform: true }),
+    );
+    await app.init();
+
+    passwordHash = await bcrypt.hash('password123', 4);
+    jwt = new JwtService({ secret: jwtConstants.secret });
+
+    const adminRole = await db.role.create({
+      data: {
+        nameI18n: { vi: 'FL24 Admin', en: 'FL24 Admin' },
+        code: 'fl24_admin',
+        level: 1,
+        isSystemAdmin: true,
+        permissions: {},
+      },
+    });
+    const learnerRole = await db.role.create({
+      data: {
+        nameI18n: { vi: 'FL24 Learner', en: 'FL24 Learner' },
+        code: 'fl24_learner',
+        level: 2,
+        isSystemAdmin: false,
+        permissions: {},
+      },
+    });
+
+    await db.organization.upsert({
+      where: { id: 'default-academic' },
+      update: { timezone: 'Asia/Ho_Chi_Minh' },
+      create: {
+        id: 'default-academic',
+        name: 'Academic Learning',
+        timezone: 'Asia/Ho_Chi_Minh',
+      },
+    });
+
+    const privateOrg = await db.organization.create({
+      data: {
+        id: 'fl24-private-org',
+        name: 'Private Org',
+        timezone: 'UTC',
+      },
+    });
+
+    const unitA = await db.orgUnit.create({
+      data: {
+        code: 'FL24-UNIT-A',
+        nameI18n: { vi: 'Đơn vị A', en: 'Unit A' },
+      },
+    });
+    const unitB = await db.orgUnit.create({
+      data: {
+        code: 'FL24-UNIT-B',
+        nameI18n: { vi: 'Đơn vị B', en: 'Unit B' },
+      },
+    });
+    unitAId = unitA.id;
+    unitBId = unitB.id;
+
+    const admin = await db.user.create({
+      data: {
+        username: 'fl24-admin',
+        email: 'fl24-admin@example.test',
+        password: passwordHash,
+        role: 'admin',
+        canAccessConsole: true,
+        memberships: {
+          create: { organizationId: 'default-academic', role: 'admin' },
+        },
+        userRoles: { create: { roleId: adminRole.id } },
+      },
+    });
+    adminId = admin.id;
+    adminToken = await signSessionToken(db, jwt, {
+      sub: admin.id,
+      username: admin.username,
+      role: 'admin',
+    });
+
+    const proctor = await db.user.create({
+      data: {
+        username: 'fl24-proctor',
+        email: 'fl24-proctor@example.test',
+        password: passwordHash,
+        role: 'student',
+        memberships: {
+          create: { organizationId: 'default-academic', role: 'member' },
+        },
+        userRoles: { create: { roleId: learnerRole.id } },
+      },
+    });
+    proctorId = proctor.id;
+    proctorToken = await signSessionToken(db, jwt, {
+      sub: proctor.id,
+      username: proctor.username,
+      role: 'student',
+    });
+
+    const otherProctor = await db.user.create({
+      data: {
+        username: 'fl24-other-proctor',
+        email: 'fl24-other-proctor@example.test',
+        password: passwordHash,
+        role: 'student',
+        memberships: {
+          create: { organizationId: 'default-academic', role: 'member' },
+        },
+        userRoles: { create: { roleId: learnerRole.id } },
+      },
+    });
+    otherProctorToken = await signSessionToken(db, jwt, {
+      sub: otherProctor.id,
+      username: otherProctor.username,
+      role: 'student',
+    });
+
+    const noPerm = await db.user.create({
+      data: {
+        username: 'fl24-noperm',
+        email: 'fl24-noperm@example.test',
+        password: passwordHash,
+        role: 'student',
+        memberships: {
+          create: { organizationId: 'default-academic', role: 'member' },
+        },
+        userRoles: { create: { roleId: learnerRole.id } },
+      },
+    });
+    noPermId = noPerm.id;
+    noPermToken = await signSessionToken(db, jwt, {
+      sub: noPerm.id,
+      username: noPerm.username,
+      role: 'student',
+    });
+
+    const privateUser = await db.user.create({
+      data: {
+        username: 'fl24-private-user',
+        email: 'fl24-private-user@example.test',
+        password: passwordHash,
+        role: 'student',
+        memberships: {
+          create: { organizationId: privateOrg.id, role: 'member' },
+        },
+      },
+    });
+    privateUserId = privateUser.id;
+
+    const offlineCourse = await db.course.create({
+      data: {
+        title: 'FL24 Offline Course',
+        code: 'FL24-OFF-1',
+        price: 0,
+        organizationId: 'default-academic',
+        deliveryMode: 'OFFLINE',
+        status: 'PUBLISHED',
+        isPublic: true,
+        enrollmentMode: 'PUBLIC',
+        authorId: adminId,
+      },
+    });
+    offlineCourseId = offlineCourse.id;
+
+    const onlineCourse = await db.course.create({
+      data: {
+        title: 'FL24 Online Course',
+        code: 'FL24-ON-1',
+        price: 0,
+        organizationId: 'default-academic',
+        deliveryMode: 'ONLINE',
+        status: 'PUBLISHED',
+        isPublic: true,
+        enrollmentMode: 'PUBLIC',
+        authorId: adminId,
+      },
+    });
+    onlineCourseId = onlineCourse.id;
+
+    const draftCourse = await db.course.create({
+      data: {
+        title: 'FL24 Draft Offline Course',
+        code: 'FL24-DRAFT-1',
+        price: 0,
+        organizationId: 'default-academic',
+        deliveryMode: 'OFFLINE',
+        status: 'DRAFT',
+        isPublic: false,
+        enrollmentMode: 'PUBLIC',
+        authorId: adminId,
+      },
+    });
+    draftOfflineCourseId = draftCourse.id;
+
+    const archivedCourse = await db.course.create({
+      data: {
+        title: 'FL24 Archived Offline Course',
+        code: 'FL24-ARCH-1',
+        price: 0,
+        organizationId: 'default-academic',
+        deliveryMode: 'OFFLINE',
+        status: 'ARCHIVED',
+        isPublic: false,
+        enrollmentMode: 'PUBLIC',
+        authorId: adminId,
+      },
+    });
+    archivedOfflineCourseId = archivedCourse.id;
+
+    const privateCourse = await db.course.create({
+      data: {
+        title: 'FL24 Private Offline Course',
+        code: 'FL24-PRIV-1',
+        price: 0,
+        organizationId: privateOrg.id,
+        deliveryMode: 'OFFLINE',
+        status: 'PUBLISHED',
+        isPublic: false,
+        authorId: privateUserId,
+      },
+    });
+    privateCourseId = privateCourse.id;
+
+    for (let i = 0; i < 6; i++) {
+      const learner = await db.user.create({
+        data: {
+          username: `fl24-learner-${i}`,
+          email: `fl24-learner-${i}@example.test`,
+          password: passwordHash,
+          role: 'student',
+          orgUnitId: unitAId,
+          memberships: {
+            create: { organizationId: 'default-academic', role: 'member' },
+          },
+          userRoles: { create: { roleId: learnerRole.id } },
+          enrollments: {
+            create: [
+              { courseId: offlineCourseId, status: 'ACTIVE' },
+              { courseId: draftOfflineCourseId, status: 'ACTIVE' },
+            ],
+          },
+        },
+      });
+      learnerIds.push(learner.id);
+      learnerTokens.push(
+        await signSessionToken(db, jwt, {
+          sub: learner.id,
+          username: learner.username,
+          role: 'student',
+        }),
+      );
+    }
+  }, 60000);
+
+  afterAll(async () => {
+    await app?.close();
+    await testDb?.cleanup();
+  }, 30000);
+
+  const futureRange = (offsetHoursStart = 24, durationHours = 2) => {
+    const start = new Date(Date.now() + offsetHoursStart * 3600_000);
+    const end = new Date(start.getTime() + durationHours * 3600_000);
+    return { startsAt: start.toISOString(), endsAt: end.toISOString() };
+  };
+
+  it('rejects session creation on ONLINE (400), ARCHIVED (409), private org (404), and unauthorized user (403)', async () => {
+    const range = futureRange();
+    await request(app.getHttpServer())
+      .post(`/admin/courses/${onlineCourseId}/sessions`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({
+        title: 'Online reject',
+        proctorUserId: proctorId,
+        ...range,
+      })
+      .expect(400);
+
+    await request(app.getHttpServer())
+      .post(`/admin/courses/${archivedOfflineCourseId}/sessions`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({
+        title: 'Archived reject',
+        proctorUserId: proctorId,
+        ...range,
+      })
+      .expect(409);
+
+    await request(app.getHttpServer())
+      .post(`/admin/courses/${privateCourseId}/sessions`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({
+        title: 'Private reject',
+        proctorUserId: proctorId,
+        ...range,
+      })
+      .expect(404);
+
+    await request(app.getHttpServer())
+      .post(`/admin/courses/${offlineCourseId}/sessions`)
+      .set('Authorization', `Bearer ${noPermToken}`)
+      .send({
+        title: 'No perm reject',
+        proctorUserId: proctorId,
+        ...range,
+      })
+      .expect(403);
+  });
+
+  it('rejects non-academic proctor (400) and enforces proctor scope on Team Center', async () => {
+    const range = futureRange();
+    await request(app.getHttpServer())
+      .post(`/admin/courses/${offlineCourseId}/sessions`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({
+        title: 'Invalid proctor',
+        proctorUserId: privateUserId,
+        ...range,
+      })
+      .expect(400);
+
+    const created = await request(app.getHttpServer())
+      .post(`/admin/courses/${offlineCourseId}/sessions`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({
+        title: 'Scoped Session',
+        proctorUserId: proctorId,
+        capacity: 5,
+        ...range,
+      })
+      .expect(201);
+
+    const proctorList = await request(app.getHttpServer())
+      .get('/team-center/attendance/sessions')
+      .set('Authorization', `Bearer ${proctorToken}`)
+      .expect(200);
+    expect(proctorList.body.some((s: { id: string }) => s.id === created.body.id)).toBe(true);
+
+    const otherList = await request(app.getHttpServer())
+      .get('/team-center/attendance/sessions')
+      .set('Authorization', `Bearer ${otherProctorToken}`)
+      .expect(200);
+    expect(otherList.body.some((s: { id: string }) => s.id === created.body.id)).toBe(false);
+
+    await request(app.getHttpServer())
+      .get(`/team-center/attendance/sessions/${created.body.id}/roster`)
+      .set('Authorization', `Bearer ${otherProctorToken}`)
+      .expect(403);
+  });
+
+  it('validates timezone offsets and stores exact UTC instants with organization timezone', async () => {
+    await request(app.getHttpServer())
+      .post(`/admin/courses/${offlineCourseId}/sessions`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({
+        title: 'Naive Timestamp',
+        proctorUserId: proctorId,
+        startsAt: '2027-05-10T09:00:00',
+        endsAt: '2027-05-10T11:00:00',
+      })
+      .expect(400);
+
+    const created = await request(app.getHttpServer())
+      .post(`/admin/courses/${offlineCourseId}/sessions`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({
+        title: 'VN Timezone Session',
+        proctorUserId: proctorId,
+        startsAt: '2027-05-10T09:00:00+07:00',
+        endsAt: '2027-05-10T11:00:00+07:00',
+      })
+      .expect(201);
+
+    expect(created.body.startsAt).toBe('2027-05-10T02:00:00.000Z');
+    expect(created.body.endsAt).toBe('2027-05-10T04:00:00.000Z');
+
+    const listRes = await request(app.getHttpServer())
+      .get(`/admin/courses/${offlineCourseId}/sessions`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .expect(200);
+    const found = listRes.body.find((s: { id: string }) => s.id === created.body.id);
+    expect(found.course.timezone).toBe('Asia/Ho_Chi_Minh');
+  });
+
+  it('enforces capacity under real PostgreSQL concurrency and handles duplicate register + cancel', async () => {
+    const range = futureRange(48, 2);
+    const created = await request(app.getHttpServer())
+      .post(`/admin/courses/${offlineCourseId}/sessions`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({
+        title: 'Concurrent Capacity Session',
+        proctorUserId: proctorId,
+        capacity: 2,
+        ...range,
+      })
+      .expect(201);
+    const sessionId = created.body.id;
+
+    const draftSession = await request(app.getHttpServer())
+      .post(`/admin/courses/${draftOfflineCourseId}/sessions`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({
+        title: 'Draft Course Session',
+        proctorUserId: proctorId,
+        capacity: 5,
+        ...range,
+      })
+      .expect(201);
+    await request(app.getHttpServer())
+      .post(`/learner/offline-sessions/${draftSession.body.id}/register`)
+      .set('Authorization', `Bearer ${learnerTokens[0]}`)
+      .expect(403);
+
+    const raceResults = await Promise.all(
+      learnerTokens.slice(0, 5).map((token) =>
+        request(app.getHttpServer())
+          .post(`/learner/offline-sessions/${sessionId}/register`)
+          .set('Authorization', `Bearer ${token}`),
+      ),
+    );
+    const succeeded = raceResults.filter((r) => r.status === 201);
+    const conflicts = raceResults.filter((r) => r.status === 409);
+    expect(succeeded).toHaveLength(2);
+    expect(conflicts).toHaveLength(3);
+
+    const activeCount = await db.offlineAttendance.count({
+      where: { sessionId, status: { not: 'CANCELLED' } },
+    });
+    expect(activeCount).toBe(2);
+
+    const winnerIdx = raceResults.findIndex((r) => r.status === 201);
+    const loserIdx = raceResults.findIndex((r) => r.status === 409);
+
+    const dupResults = await Promise.all([
+      request(app.getHttpServer())
+        .post(`/learner/offline-sessions/${sessionId}/register`)
+        .set('Authorization', `Bearer ${learnerTokens[winnerIdx]}`),
+      request(app.getHttpServer())
+        .post(`/learner/offline-sessions/${sessionId}/register`)
+        .set('Authorization', `Bearer ${learnerTokens[winnerIdx]}`),
+    ]);
+    expect(dupResults.every((r) => r.status === 201)).toBe(true);
+    expect(
+      await db.offlineAttendance.count({
+        where: { sessionId, status: { not: 'CANCELLED' } },
+      }),
+    ).toBe(2);
+
+    const cancelRes = await request(app.getHttpServer())
+      .delete(`/learner/offline-sessions/${sessionId}/register`)
+      .set('Authorization', `Bearer ${learnerTokens[winnerIdx]}`)
+      .expect(200);
+    expect(cancelRes.body.registeredCount).toBe(1);
+    expect(cancelRes.body.remainingSeats).toBe(1);
+
+    await request(app.getHttpServer())
+      .delete(`/learner/offline-sessions/${sessionId}/register`)
+      .set('Authorization', `Bearer ${learnerTokens[winnerIdx]}`)
+      .expect(404);
+
+    await request(app.getHttpServer())
+      .post(`/learner/offline-sessions/${sessionId}/register`)
+      .set('Authorization', `Bearer ${learnerTokens[loserIdx]}`)
+      .expect(201);
+
+    const rosterRes = await request(app.getHttpServer())
+      .get(`/team-center/attendance/sessions/${sessionId}/roster`)
+      .set('Authorization', `Bearer ${proctorToken}`)
+      .expect(200);
+    expect(rosterRes.body.summary.expected).toBe(2);
+    expect(
+      rosterRes.body.items.some(
+        (item: { userId: string }) => item.userId === learnerIds[winnerIdx],
+      ),
+    ).toBe(false);
+  });
+
+  it('preserves historical attendance on session cancel, keeps Enrollment intact, and blocks FL-25 overwrite', async () => {
+    const now = Date.now();
+    const created = await request(app.getHttpServer())
+      .post(`/admin/courses/${offlineCourseId}/sessions`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({
+        title: 'Live Attendance Session',
+        proctorUserId: proctorId,
+        capacity: 5,
+        requireLearnerSignature: false,
+        requireCheckOut: false,
+        startsAt: new Date(now - 30 * 60_000).toISOString(),
+        endsAt: new Date(now + 90 * 60_000).toISOString(),
+      })
+      .expect(201);
+    const sessionId = created.body.id;
+
+    await request(app.getHttpServer())
+      .post(`/learner/offline-sessions/${sessionId}/register`)
+      .set('Authorization', `Bearer ${learnerTokens[0]}`)
+      .expect(201);
+    await request(app.getHttpServer())
+      .post(`/learner/offline-sessions/${sessionId}/register`)
+      .set('Authorization', `Bearer ${learnerTokens[1]}`)
+      .expect(201);
+    await request(app.getHttpServer())
+      .post(`/learner/offline-sessions/${sessionId}/register`)
+      .set('Authorization', `Bearer ${learnerTokens[2]}`)
+      .expect(201);
+
+    await request(app.getHttpServer())
+      .post(`/team-center/attendance/sessions/${sessionId}/start-checkin`)
+      .set('Authorization', `Bearer ${proctorToken}`)
+      .expect(201);
+
+    const qrRes = await request(app.getHttpServer())
+      .get(`/team-center/attendance/sessions/${sessionId}/qr`)
+      .set('Authorization', `Bearer ${proctorToken}`)
+      .expect(200);
+
+    await request(app.getHttpServer())
+      .post('/learner/attendance/submit')
+      .set('Authorization', `Bearer ${learnerTokens[0]}`)
+      .send({ token: qrRes.body.token })
+      .expect(201);
+
+    await request(app.getHttpServer())
+      .patch(`/team-center/attendance/sessions/${sessionId}/roster/${learnerIds[1]}/cancel`)
+      .set('Authorization', `Bearer ${proctorToken}`)
+      .send({ note: 'Cancelled by proctor' })
+      .expect(409);
+
+    await request(app.getHttpServer())
+      .patch(`/team-center/attendance/sessions/${sessionId}/roster/${learnerIds[0]}/cancel`)
+      .set('Authorization', `Bearer ${proctorToken}`)
+      .send({ note: 'Left room early' })
+      .expect(200);
+
+    await request(app.getHttpServer())
+      .post(`/learner/offline-sessions/${sessionId}/register`)
+      .set('Authorization', `Bearer ${learnerTokens[0]}`)
+      .expect(409);
+
+    await request(app.getHttpServer())
+      .post(`/learner/attendance/submit`)
+      .set('Authorization', `Bearer ${learnerTokens[0]}`)
+      .send({ token: qrRes.body.token })
+      .expect(404);
+
+    await request(app.getHttpServer())
+      .delete(`/admin/courses/${offlineCourseId}/sessions/${sessionId}`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .expect(200);
+
+    await request(app.getHttpServer())
+      .delete(`/admin/courses/${offlineCourseId}/sessions/${sessionId}`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .expect(409);
+
+    const savedSession = await db.offlineSession.findUniqueOrThrow({
+      where: { id: sessionId },
+    });
+    expect(savedSession.status).toBe('CANCELLED');
+
+    const att0 = await db.offlineAttendance.findUniqueOrThrow({
+      where: { sessionId_userId: { sessionId, userId: learnerIds[0] } },
+    });
+    expect(att0.status).toBe('CANCELLED');
+    expect(att0.checkedInAt).not.toBeNull();
+    expect(att0.note).toBe('Left room early');
+
+    const att2 = await db.offlineAttendance.findUniqueOrThrow({
+      where: { sessionId_userId: { sessionId, userId: learnerIds[2] } },
+    });
+    expect(att2.status).toBe('CANCELLED');
+
+    const enrollmentCount = await db.enrollment.count({
+      where: { userId: learnerIds[0], courseId: offlineCourseId },
+    });
+    expect(enrollmentCount).toBe(1);
+  });
+
+  it('preserves session seat and roster after OrgUnit transfer and cancels open seat on course unenroll', async () => {
+    const range = futureRange(72, 2);
+    const created = await request(app.getHttpServer())
+      .post(`/admin/courses/${offlineCourseId}/sessions`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({
+        title: 'Transfer & Unenroll Session',
+        proctorUserId: proctorId,
+        capacity: 5,
+        ...range,
+      })
+      .expect(201);
+    const sessionId = created.body.id;
+
+    await request(app.getHttpServer())
+      .post(`/learner/offline-sessions/${sessionId}/register`)
+      .set('Authorization', `Bearer ${learnerTokens[4]}`)
+      .expect(201);
+
+    await request(app.getHttpServer())
+      .patch(`/admin/users/${learnerIds[4]}`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ orgUnitId: unitBId })
+      .expect(200);
+
+    const rosterAfterTransfer = await request(app.getHttpServer())
+      .get(`/team-center/attendance/sessions/${sessionId}/roster`)
+      .set('Authorization', `Bearer ${proctorToken}`)
+      .expect(200);
+    const transferredItem = rosterAfterTransfer.body.items.find(
+      (i: { userId: string }) => i.userId === learnerIds[4],
+    );
+    expect(transferredItem).toBeDefined();
+    expect(transferredItem.status).toBe('REGISTERED');
+    expect(transferredItem.user.orgUnit.nameI18n.en).toBe('Unit B');
+
+    await request(app.getHttpServer())
+      .delete(`/enrollments/${offlineCourseId}`)
+      .set('Authorization', `Bearer ${learnerTokens[4]}`)
+      .expect(200);
+
+    const attAfterUnenroll = await db.offlineAttendance.findUniqueOrThrow({
+      where: { sessionId_userId: { sessionId, userId: learnerIds[4] } },
+    });
+    expect(attAfterUnenroll.status).toBe('CANCELLED');
+  });
+
+  it('supports admin update, reorder, roster assign/unassign, and hard-delete of unused sessions with audit logs', async () => {
+    const range = futureRange(96, 2);
+    const s1 = await request(app.getHttpServer())
+      .post(`/admin/courses/${offlineCourseId}/sessions`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({
+        title: 'Admin Flow S1',
+        proctorUserId: proctorId,
+        capacity: 4,
+        ...range,
+      })
+      .expect(201);
+    const s2 = await request(app.getHttpServer())
+      .post(`/admin/courses/${offlineCourseId}/sessions`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({
+        title: 'Admin Flow S2',
+        proctorUserId: proctorId,
+        capacity: 4,
+        ...range,
+      })
+      .expect(201);
+
+    await request(app.getHttpServer())
+      .patch(`/admin/courses/${offlineCourseId}/sessions/${s1.body.id}`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ title: 'Admin Flow S1 Updated' })
+      .expect(200);
+
+    const existingList = await request(app.getHttpServer())
+      .get(`/admin/courses/${offlineCourseId}/sessions`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .expect(200);
+    const allIds = existingList.body.map((s: { id: string }) => s.id);
+    const reversedIds = [...allIds].reverse();
+    await request(app.getHttpServer())
+      .put(`/admin/courses/${offlineCourseId}/sessions/reorder`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ orderedIds: reversedIds })
+      .expect(200);
+
+    await request(app.getHttpServer())
+      .post(`/admin/courses/${offlineCourseId}/sessions/${s1.body.id}/roster`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ userIds: [learnerIds[0]] })
+      .expect(201);
+
+    await request(app.getHttpServer())
+      .delete(
+        `/admin/courses/${offlineCourseId}/sessions/${s1.body.id}/roster/${learnerIds[0]}`,
+      )
+      .set('Authorization', `Bearer ${adminToken}`)
+      .expect(200);
+
+    const delRes = await request(app.getHttpServer())
+      .delete(`/admin/courses/${offlineCourseId}/sessions/${s2.body.id}`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .expect(200);
+    expect(delRes.body.deleted).toBe(true);
+    expect(
+      await db.offlineSession.findUnique({ where: { id: s2.body.id } }),
+    ).toBeNull();
+  });
+
+  it('records ACADEMIC audit logs for FL-24 operations', async () => {
+    const actions = [
+      'OFFLINE_SESSION_CREATE',
+      'OFFLINE_SESSION_UPDATE',
+      'OFFLINE_SESSION_REORDER',
+      'OFFLINE_SESSION_ROSTER_ASSIGN',
+      'OFFLINE_SESSION_ROSTER_REMOVE',
+      'OFFLINE_SESSION_DELETE',
+      'OFFLINE_SESSION_REGISTER',
+      'OFFLINE_SESSION_UNREGISTER',
+      'OFFLINE_SESSION_CANCEL',
+    ];
+    for (const action of actions) {
+      const log = await db.auditLog.findFirst({
+        where: {
+          action,
+          auditScope: AuditScope.ACADEMIC,
+          organizationId: 'default-academic',
+        },
+      });
+      expect(log).not.toBeNull();
+    }
+  });
+});

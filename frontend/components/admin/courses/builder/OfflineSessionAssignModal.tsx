@@ -202,6 +202,8 @@ export function OfflineSessionAssignModal({
         setOrgUnitIds([]);
         onAssigned();
         assignedResource.reloadFresh();
+      } else {
+        assignedResource.reloadFresh();
       }
     } finally {
       setActiveAction(null);
@@ -217,6 +219,8 @@ export function OfflineSessionAssignModal({
       );
       if (removed) {
         onAssigned();
+        assignedResource.reloadFresh();
+      } else {
         assignedResource.reloadFresh();
       }
     } finally {

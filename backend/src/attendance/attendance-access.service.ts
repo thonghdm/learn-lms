@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   ForbiddenException,
   Injectable,
   NotFoundException,
@@ -71,10 +72,28 @@ export class AttendanceAccessService {
     lock = false,
   ) {
     const session = await this.session(db, id, lock);
+    if (session.course.deliveryMode !== 'OFFLINE')
+      throw new NotFoundException('Session not found');
     if (session.proctorUserId !== actorId)
       throw new ForbiddenException('Session is assigned to another proctor');
     await this.member(db, actorId);
     return session;
+  }
+  async activeAcademicTarget(
+    db: Prisma.TransactionClient,
+    userId: string,
+    message = 'Target user must be an active academic member',
+  ) {
+    const user = await db.user.findFirst({
+      where: {
+        id: userId,
+        active: true,
+        memberships: { some: { organizationId: academic, active: true } },
+      },
+      select: { id: true },
+    });
+    if (!user) throw new BadRequestException(message);
+    return user;
   }
   async member(db: Prisma.TransactionClient, userId: string) {
     const user = await db.user.findFirst({
@@ -92,6 +111,7 @@ export class AttendanceAccessService {
     db: Prisma.TransactionClient,
     userId: string,
     courseId: string,
+    options?: { requirePublished?: boolean },
   ) {
     await this.member(db, userId);
     const enrollment = await db.enrollment.findFirst({
@@ -101,8 +121,20 @@ export class AttendanceAccessService {
         status: 'ACTIVE',
         course: { organizationId: academic },
       },
+      include: {
+        course: {
+          select: {
+            status: true,
+            deliveryMode: true,
+          },
+        },
+      },
     });
     if (!enrollment) throw new ForbiddenException('Active enrollment required');
+    if (enrollment.course.deliveryMode !== 'OFFLINE')
+      throw new BadRequestException('Offline course required');
+    if (options?.requirePublished && enrollment.course.status !== 'PUBLISHED')
+      throw new ForbiddenException('Course is not published');
     return enrollment;
   }
 }
