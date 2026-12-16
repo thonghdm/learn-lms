@@ -30,7 +30,7 @@ flowchart LR
 
 Quyền quản trị và báo cáo Personality yêu cầu tài khoản đang hoạt động có membership `default-academic`; System Admin ở tổ chức riêng hoặc membership Academic đã tắt bị từ chối. Manager chỉ nhận cohort trong cây OrgUnit đang quản lý. Khi manager chỉ quản một nút con, báo cáo trả nhóm tại nút gốc trong phạm vi của manager, không bỏ sót và không gom người ngoài phạm vi. Worker retention tôn trọng `PERSONALITY_RETENTION_WORKER_ENABLED=false`, chống chạy chồng trong cùng tiến trình và không đổi `retentionDays`. Lời mời chỉ gọi `shown` sau khi hộp thoại đã render; request này bị hủy khi rời trang hoặc đổi tài khoản.
 
-Đã chạy `personality.e2e-spec.ts` với PostgreSQL schema cô lập: 7/7 test pass; scoring/import: 20/20 pass. Test đỏ khi tháo fix quyền/phạm vi và xanh sau khi áp lại. Các ca chưa chạy được giữ là PARTIAL trong [kế hoạch FL-29](../FL-29-IMPLEMENTATION.md): full actor matrix, migration redeploy matrix, concurrency đầy đủ, live BFF, ba locale và controlled-clock B9.
+Đã chạy `personality.e2e-spec.ts` (7/7 pass) và `fl29-personality-assessment.e2e-spec.ts` (5/5 pass) trên PostgreSQL 16 schema cô lập; scoring/import unit test: 20/20 pass; Playwright `personality.spec.ts` (12/12 pass) và `fl29-personality-assessment.spec.ts` (19/19 pass) cùng live BFF `fl29-live-bff.spec.ts` (1/1 pass). Xem chi tiết ma trận AC01–AC18 tại [kế hoạch FL-29](../FL-29-IMPLEMENTATION.md).
 
 ## Trạng thái tải ở màn học viên
 
