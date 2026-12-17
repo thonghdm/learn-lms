@@ -238,8 +238,11 @@ export function EnrollmentsTab() {
                             variant={
                               item.status === "ACTIVE" ? "success" : "secondary"
                             }
+                            dot
                           >
-                            {item.status}
+                            {item.status === "ACTIVE"
+                              ? m.activeStatus
+                              : m.cancelledStatus}
                           </Badge>
                           {item.cancellationReason ? (
                             <Badge variant="outline">
@@ -252,7 +255,11 @@ export function EnrollmentsTab() {
                         <div className="flex flex-wrap gap-1">
                           {item.activeSources.map((src) => (
                             <Badge key={src.id} variant="secondary">
-                              {src.sourceType}
+                              {src.sourceType in m.sourceTypes
+                                ? m.sourceTypes[
+                                    src.sourceType as keyof typeof m.sourceTypes
+                                  ]
+                                : src.sourceType}
                             </Badge>
                           ))}
                         </div>

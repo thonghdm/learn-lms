@@ -273,7 +273,7 @@ export class AssignmentPreviewService {
     }
 
     const page = query.page ?? 1;
-    const pageSize = Math.min(query.pageSize ?? 20, 100);
+    const pageSize = Math.min(query.pageSize ?? 10, 100);
     const search = query.search?.trim().toLowerCase() ?? '';
 
     const where: Prisma.AssignmentChangePreviewItemWhereInput = {
@@ -333,7 +333,7 @@ export class AssignmentPreviewService {
       if (!uIds.length && !cIds.length) {
         return {
           items: [],
-          pagination: pagination(0, page, pageSize),
+          pagination: pagination(page, pageSize, 0),
           nextCursor: null,
         };
       }
@@ -407,7 +407,7 @@ export class AssignmentPreviewService {
           offlineSessionIds: row.offlineSessionIds,
         };
       }),
-      pagination: pagination(total, page, pageSize),
+      pagination: pagination(page, pageSize, total),
       nextCursor: last
         ? { afterUserId: last.userId, afterCourseId: last.courseId }
         : null,

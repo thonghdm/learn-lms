@@ -199,7 +199,23 @@ export function EditAssignmentExecutionSection({
     <div className="space-y-3 rounded-lg border bg-card p-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="text-sm font-semibold">{p.editExecutionHeading}</p>
-        {operation ? <Badge variant="outline">{operation.status}</Badge> : null}
+        {operation ? (
+          <Badge
+            variant={
+              operation.status === "COMPLETED"
+                ? "success"
+                : operation.status === "NEEDS_REVIEW" ||
+                    operation.status === "FAILED"
+                  ? "destructive"
+                  : operation.status === "CANCELLED"
+                    ? "secondary"
+                    : "info"
+            }
+            dot
+          >
+            {p.operationStatuses[operation.status]}
+          </Badge>
+        ) : null}
       </div>
 
       {staleReason ? (
@@ -294,9 +310,10 @@ export function EditAssignmentExecutionSection({
         </div>
       ) : (
         <div className="space-y-2.5 text-xs">
-          <div className="flex flex-wrap items-center gap-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <span>
-              {p.operationStatusLabel}: <strong>{operation.status}</strong>
+              {p.operationStatusLabel}:{" "}
+              <strong>{p.operationStatuses[operation.status]}</strong>
             </span>
             <span>
               {p.operationProgressLabel(
@@ -305,6 +322,9 @@ export function EditAssignmentExecutionSection({
               )}
             </span>
           </div>
+          {operation.status !== "COMPLETED" && operation.status !== "CANCELLED" ? (
+            <p className="text-muted-foreground">{p.operationPartialNotice}</p>
+          ) : null}
 
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
             <div className="rounded border p-2">
@@ -420,7 +440,7 @@ export function EditAssignmentExecutionSection({
           {operation.status === "COMPLETED" ? (
             <div className="flex items-center gap-2 rounded-md border border-success/40 bg-success-soft p-2.5 text-success-foreground">
               <CheckCircle2 className="size-4 shrink-0" />
-              <span>{p.operationCompletedBanner}</span>
+              <span>{p.operationEditCompletedBanner}</span>
             </div>
           ) : null}
 

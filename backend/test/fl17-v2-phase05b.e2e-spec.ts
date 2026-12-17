@@ -702,6 +702,30 @@ describe('FL-17 V2 Phase 05B — Assignment Diff Preview & Stale Detection (P01-
     expect(deleteRes.body.actionType).toBe('DELETE');
     expect(deleteRes.body.summary.audience.proposedEligibleUsers).toBe(0);
     expect(deleteRes.body.summary.pairs.totalAffectedPairs).toBe(24);
+
+    const pagedItemsRes = await apiGet(
+      `/admin/assignment-previews/${deleteRes.body.previewId}/items?page=1&pageSize=10`,
+      admin.token,
+    ).expect(200);
+    expect(pagedItemsRes.body.items).toHaveLength(10);
+    expect(pagedItemsRes.body.pagination).toEqual({
+      page: 1,
+      pageSize: 10,
+      total: 24,
+      totalPages: 3,
+    });
+
+    const emptySearchItemsRes = await apiGet(
+      `/admin/assignment-previews/${deleteRes.body.previewId}/items?page=2&pageSize=10&search=no-such-user-99999`,
+      admin.token,
+    ).expect(200);
+    expect(emptySearchItemsRes.body.items).toHaveLength(0);
+    expect(emptySearchItemsRes.body.pagination).toEqual({
+      page: 2,
+      pageSize: 10,
+      total: 0,
+      totalPages: 1,
+    });
   });
 
   it('P19-P24: Stale preview detection (revision, eligibility, learning drift, expiration, payload), actor/org isolation, and read-only zero access changes', async () => {

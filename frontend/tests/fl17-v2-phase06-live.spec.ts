@@ -51,10 +51,10 @@ test.describe("FL-17 V2 Phase 06 — Full-Stack Live Browser -> BFF -> NestJS ->
       .check();
 
     await page
-      .getByRole("button", { name: /Confirm Smart Revoke/i })
+      .getByRole("button", { name: /Confirm deletion & revoke access/i })
       .click();
 
-    await expect(page.getByText("COMPLETED", { exact: true })).toBeVisible({
+    await expect(page.getByText("Completed", { exact: true })).toBeVisible({
       timeout: 20_000,
     });
   });

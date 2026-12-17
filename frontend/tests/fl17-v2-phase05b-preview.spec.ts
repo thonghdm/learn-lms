@@ -259,14 +259,14 @@ test.describe("FL-17 V2 Phase 05B — Assignment Diff Preview UI (Mocked BFF)", 
     await page.locator("#edit-assignment-note").fill("Draft note preserved");
     await page.locator("#edit-assignment-policy").selectOption("SELF_ENROLL");
 
-    await page.getByRole("button", { name: /Preview impact/i }).click();
-    await expect(page.getByText("Edit Assignment Impact Preview")).toBeVisible();
-    await expect(page.getByText(/Offline seat warning:/i)).toBeVisible();
+    await page.getByRole("button", { name: /Preview changes/i }).click();
+    await expect(page.getByText("Assignment Change Preview")).toBeVisible();
+    await expect(page.getByText(/Offline session notice:/i)).toBeVisible();
     await expect(page.getByText("Jane Doe")).toBeVisible();
 
     returnStaleOnValidate = true;
-    await page.getByRole("button", { name: /Validate preview snapshot/i }).click();
-    await expect(page.getByText(/This preview is stale/i)).toBeVisible();
+    await page.getByRole("button", { name: /Check for new changes/i }).click();
+    await expect(page.getByText(/Underlying data or assignment version changed/i)).toBeVisible();
 
     await page.getByRole("button", { name: /Back to edit/i }).click();
     await expect(page.locator("#edit-assignment-note")).toHaveValue(
@@ -276,10 +276,10 @@ test.describe("FL-17 V2 Phase 05B — Assignment Diff Preview UI (Mocked BFF)", 
 
     await page.getByRole("button", { name: /^Delete$/i }).click();
     await expect(
-      page.getByText("Delete Assignment Impact Preview"),
+      page.getByText("Delete Assignment Preview"),
     ).toBeVisible();
     await expect(
-      page.getByText(/Destructive Smart Revoke execution is not enabled/i),
+      page.getByText(/Read-only preview mode is active/i),
     ).toBeVisible();
 
     for (const width of [320, 1440]) {
@@ -291,8 +291,8 @@ test.describe("FL-17 V2 Phase 05B — Assignment Diff Preview UI (Mocked BFF)", 
     }
 
     for (const [locale, expectedDelTitle] of [
-      ["vi", /Xem trước tác động xóa quy tắc/i],
-      ["zh-TW", /刪除指派規則影響預覽/i],
+      ["vi", /Xem trước tác động xóa phân công/i],
+      ["zh-TW", /刪除指派影響預覽/i],
     ] as const) {
       await page.addInitScript((loc) => {
         localStorage.setItem("lets-learn-admin-locale", loc);

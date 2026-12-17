@@ -58,15 +58,19 @@ export function EnterprisePagination({
   onPage,
   onSize,
   disabled,
+  summaryFormatter,
 }: {
   pagination: Pagination;
   disabled?: boolean;
   onPage: (page: number) => void;
   onSize: (size: number) => void;
+  summaryFormatter?: (from: number, to: number, total: number) => string;
 }) {
   const { t } = useLocale();
   const p = pagination;
   const from = p.total ? (p.page - 1) * p.pageSize + 1 : 0;
+  const to = Math.min(p.page * p.pageSize, p.total);
+  const formatSummary = summaryFormatter ?? t.common.admin.paginationSummary;
   return (
     <AdminPagination
       {...p}
@@ -74,11 +78,7 @@ export function EnterprisePagination({
       onPageChange={onPage}
       onPageSizeChange={onSize}
       rowsPerPageLabel={t.courses.pagination.rowsPerPage}
-      summaryText={t.common.admin.paginationSummary(
-        from,
-        Math.min(p.page * p.pageSize, p.total),
-        p.total,
-      )}
+      summaryText={formatSummary(from, to, p.total)}
       previousLabel={t.courses.pagination.previous}
       nextLabel={t.courses.pagination.next}
     />

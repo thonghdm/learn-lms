@@ -342,7 +342,7 @@ test.describe("FL-17 V2 Phase 06 — Smart Revoke Execution UX", () => {
     );
     await revokeRadio.check();
     const confirmBtn = page.getByRole("button", {
-      name: /Confirm Smart Revoke/i,
+      name: /Confirm deletion & revoke access/i,
     });
     await expect(confirmBtn).toBeDisabled();
 
@@ -351,14 +351,14 @@ test.describe("FL-17 V2 Phase 06 — Smart Revoke Execution UX", () => {
 
     // First click hits 409 PREVIEW_STALE -> preserves draft & refreshes preview
     await confirmBtn.click();
-    await expect(page.getByText(/stale/i).first()).toBeVisible();
+    await expect(page.getByText(/changed/i).first()).toBeVisible();
     await expect(revokeRadio).toBeChecked();
 
     // Second click succeeds -> polls NEEDS_REVIEW -> Retry -> COMPLETED
     await confirmBtn.click();
-    await expect(page.getByText("NEEDS_REVIEW")).toBeVisible({ timeout: 5000 });
-    await page.getByRole("button", { name: /Retry operation/i }).click();
-    await expect(page.getByText("COMPLETED", { exact: true })).toBeVisible({ timeout: 5000 });
+    await expect(page.getByText("Needs review").first()).toBeVisible({ timeout: 5000 });
+    await page.getByRole("button", { name: /^Retry$/i }).click();
+    await expect(page.getByText("Completed", { exact: true }).first()).toBeVisible({ timeout: 5000 });
 
     const overflow = await page.evaluate(
       () =>

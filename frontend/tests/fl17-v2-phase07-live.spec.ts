@@ -49,17 +49,17 @@ test.describe("FL-17 V2 Phase 07 — Full-Stack Live Browser -> BFF -> NestJS ->
 
     await page.getByRole("button", { name: "Edit", exact: true }).first().click();
     await page.locator("#edit-assignment-policy").selectOption("SELF_ENROLL");
-    await page.getByRole("button", { name: /Preview impact/i }).click();
+    await page.getByRole("button", { name: /Preview changes/i }).click();
 
     await expect(
-      page.getByRole("button", { name: /Confirm update \(Retain enrollments\)/i }),
+      page.getByRole("button", { name: /Confirm assignment update/i }),
     ).toBeVisible({ timeout: 10_000 });
     await page
-      .getByRole("button", { name: /Confirm update \(Retain enrollments\)/i })
+      .getByRole("button", { name: /Confirm assignment update/i })
       .click();
 
     await expect(
-      page.getByText("COMPLETED", { exact: true }).first(),
+      page.getByText("Completed", { exact: true }).first(),
     ).toBeVisible({
       timeout: 20_000,
     });

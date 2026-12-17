@@ -2282,6 +2282,19 @@ export interface CourseAssignmentsMessages {
     confirmSmartRevokeButton: string;
     operationAcceptedPending: string;
     operationStatusLabel: string;
+    operationStatuses: Record<
+      | "PENDING"
+      | "READY"
+      | "PROCESSING"
+      | "RETRY_PENDING"
+      | "NEEDS_REVIEW"
+      | "COMPLETED"
+      | "FAILED"
+      | "CANCELLED",
+      string
+    >;
+    operationPartialNotice: string;
+    operationEditCompletedBanner: string;
     operationProgressLabel: (resolved: number, total: number) => string;
     operationAppliedLabel: string;
     operationRetainedLabel: string;
@@ -2300,6 +2313,7 @@ export interface CourseAssignmentsMessages {
     removedUsers: string;
     unchangedUsers: string;
     pairsHeading: string;
+    pairsHelper: string;
     totalAffectedPairs: string;
     uniqueEmployees: string;
     existingActive: string;
@@ -2308,15 +2322,32 @@ export interface CourseAssignmentsMessages {
     effectiveDeadlineChanges: string;
     affectedPendingRequests: string;
     protectionHeading: string;
+    protectionHelper: string;
+    protectionRevokeScopeNote: string;
+    protectionAllAffectedNote: string;
+    noRevocableHint: string;
     protectedLearning: string;
     protectedOtherSource: string;
     protectedLegacyUnknown: string;
     excludedAdminManual: string;
+    protectedOfflineSeat: string;
+    protectedOfflineAttendance: string;
+    showAllProtections: string;
+    hideZeroProtections: string;
     offlineWarning: (seats: number, attended: number, sessions: number) => string;
     affectedItemsHeading: string;
+    paginationSummary: (from: number, to: number, total: number) => string;
     searchItemsPlaceholder: string;
     allOutcomes: string;
     emptyItems: string;
+    deadlineStatus: {
+      extended: string;
+      shortened: string;
+      added: string;
+      removed: string;
+      previousPrefix: string;
+      proposedPrefix: string;
+    };
     columns: {
       employee: string;
       course: string;
@@ -2363,6 +2394,16 @@ export interface CourseAssignmentsMessages {
     allReasons: string;
     reasons: Record<
       "ADMIN_MANUAL" | "SMART_REVOKE" | "LEARNER_SELF" | "LEGACY_UNKNOWN",
+      string
+    >;
+    sourceTypes: Record<
+      | "COURSE_ASSIGNMENT"
+      | "PROGRAM_ASSIGNMENT"
+      | "SELF_ENROLLMENT"
+      | "APPROVAL_REQUEST"
+      | "ADMIN_MANUAL"
+      | "MANUAL_RETENTION"
+      | "LEGACY_UNKNOWN",
       string
     >;
     columns: {

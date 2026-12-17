@@ -47,6 +47,8 @@ export function DeleteAssignmentExecutionSection({
   const completedNotifiedRef = useRef(false);
 
   const registeredSeats = preview.summary.offlineImpact.registeredSeatPairs;
+  const hasRevocableOrSeats =
+    preview.summary.pairs.potentiallyRevocable > 0 || registeredSeats > 0;
   const needsSeatConsent =
     actionMode === "DELETE_RULE_REVOKE_ELIGIBLE" && registeredSeats > 0;
 
@@ -97,7 +99,7 @@ export function DeleteAssignmentExecutionSection({
           previewId: preview.previewId,
           previewHash: preview.previewHash,
           expectedRevision: preview.ruleRevision,
-          actionMode,
+          actionMode: hasRevocableOrSeats ? actionMode : "DELETE_RULE_KEEP_ENROLLMENTS",
           offlineSeatConsent: needsSeatConsent ? offlineSeatConsent : false,
           idempotencyKey: idempotencyKeyRef.current,
           proposedPayload: { action: "DELETE" },
@@ -233,8 +235,9 @@ export function DeleteAssignmentExecutionSection({
                     ? "secondary"
                     : "info"
             }
+            dot
           >
-            {operation.status}
+            {p.operationStatuses[operation.status]}
           </Badge>
         </div>
 
@@ -244,6 +247,9 @@ export function DeleteAssignmentExecutionSection({
             operation.progress.totalItems,
           )}
         </p>
+        {operation.status !== "COMPLETED" && operation.status !== "CANCELLED" ? (
+          <p className="text-xs text-muted-foreground">{p.operationPartialNotice}</p>
+        ) : null}
 
         <div className="grid grid-cols-2 gap-2 text-xs sm:grid-cols-4">
           <div className="rounded-lg border p-2">
@@ -391,52 +397,54 @@ export function DeleteAssignmentExecutionSection({
         </div>
       ) : null}
 
-      <div className="space-y-2">
-        <label className="flex cursor-pointer items-start gap-3 rounded-lg border p-3 hover:bg-muted/40">
-          <input
-            type="radio"
-            name="delete-action-mode"
-            value="DELETE_RULE_KEEP_ENROLLMENTS"
-            checked={actionMode === "DELETE_RULE_KEEP_ENROLLMENTS"}
-            onChange={() => {
-              setActionMode("DELETE_RULE_KEEP_ENROLLMENTS");
-              setStaleReason(null);
-              setErrorMessage(null);
-            }}
-            className="mt-1"
-          />
-          <div className="space-y-0.5 text-sm">
-            <p className="font-medium">{p.keepEnrollmentsLabel}</p>
-            <p className="text-xs text-muted-foreground">
-              {p.keepEnrollmentsHint}
-            </p>
-          </div>
-        </label>
+      {hasRevocableOrSeats ? (
+        <div className="space-y-2">
+          <label className="flex cursor-pointer items-start gap-3 rounded-lg border p-3 hover:bg-muted/40">
+            <input
+              type="radio"
+              name="delete-action-mode"
+              value="DELETE_RULE_KEEP_ENROLLMENTS"
+              checked={actionMode === "DELETE_RULE_KEEP_ENROLLMENTS"}
+              onChange={() => {
+                setActionMode("DELETE_RULE_KEEP_ENROLLMENTS");
+                setStaleReason(null);
+                setErrorMessage(null);
+              }}
+              className="mt-1"
+            />
+            <div className="space-y-0.5 text-sm">
+              <p className="font-medium">{p.keepEnrollmentsLabel}</p>
+              <p className="text-xs text-muted-foreground">
+                {p.keepEnrollmentsHint}
+              </p>
+            </div>
+          </label>
 
-        <label className="flex cursor-pointer items-start gap-3 rounded-lg border border-destructive/30 p-3 hover:bg-destructive-soft/30">
-          <input
-            type="radio"
-            name="delete-action-mode"
-            value="DELETE_RULE_REVOKE_ELIGIBLE"
-            checked={actionMode === "DELETE_RULE_REVOKE_ELIGIBLE"}
-            onChange={() => {
-              setActionMode("DELETE_RULE_REVOKE_ELIGIBLE");
-              setStaleReason(null);
-              setErrorMessage(null);
-            }}
-            className="mt-1"
-          />
-          <div className="space-y-0.5 text-sm">
-            <p className="flex items-center gap-1.5 font-medium text-destructive">
-              <ShieldAlert aria-hidden="true" className="size-4 shrink-0" />
-              {p.revokeEligibleLabel}
-            </p>
-            <p className="text-xs text-muted-foreground">
-              {p.revokeEligibleHint}
-            </p>
-          </div>
-        </label>
-      </div>
+          <label className="flex cursor-pointer items-start gap-3 rounded-lg border border-destructive/30 p-3 hover:bg-destructive-soft/30">
+            <input
+              type="radio"
+              name="delete-action-mode"
+              value="DELETE_RULE_REVOKE_ELIGIBLE"
+              checked={actionMode === "DELETE_RULE_REVOKE_ELIGIBLE"}
+              onChange={() => {
+                setActionMode("DELETE_RULE_REVOKE_ELIGIBLE");
+                setStaleReason(null);
+                setErrorMessage(null);
+              }}
+              className="mt-1"
+            />
+            <div className="space-y-0.5 text-sm">
+              <p className="flex items-center gap-1.5 font-medium text-destructive">
+                <ShieldAlert aria-hidden="true" className="size-4 shrink-0" />
+                {p.revokeEligibleLabel}
+              </p>
+              <p className="text-xs text-muted-foreground">
+                {p.revokeEligibleHint}
+              </p>
+            </div>
+          </label>
+        </div>
+      ) : null}
 
       {needsSeatConsent ? (
         <label className="flex cursor-pointer items-start gap-3 rounded-lg border border-warning/40 bg-warning-soft p-3 text-xs text-warning-foreground">
