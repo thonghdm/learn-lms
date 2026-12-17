@@ -103,4 +103,4 @@ Từ FL-17, danh sách và trạng thái enrollment trả hạn bắt buộc the
 
 [FL-17 · D17-07](FL-17-training-rules.md) · Kiểm giao trước khóa DRAFT và xuất bản sau khi đổi vai trò. Đối soát chỉ thêm quyền AUTO_ENROLL còn thiếu, giữ ID và tiến độ, không tự duyệt yêu cầu.
 
-[FL-17 V2 · Release 1](../FL-17-V2-IMPLEMENTATION.md) · Tự đăng ký (`SELF_ENROLLMENT`) và duyệt yêu cầu (`APPROVAL_REQUEST`) ghi nhận `EnrollmentSource` độc lập trên `Enrollment`; hủy qua `DELETE /enrollments/:courseId` lưu `cancellationReason = 'LEARNER_SELF'`; bản ghi `ADMIN_MANUAL` được bảo vệ khỏi tự động kích hoạt lại.
+[FL-17 V2 · Release 1](../FL-17-V2-IMPLEMENTATION.md) · Tự đăng ký (`SELF_ENROLLMENT`) và duyệt yêu cầu (`APPROVAL_REQUEST`) ghi nhận `EnrollmentSource` độc lập trên `Enrollment`; hủy qua `DELETE /enrollments/:courseId` lưu `cancellationReason = 'LEARNER_SELF'`; bản ghi `ADMIN_MANUAL` bị chặn kích hoạt lại trên cả tự đăng ký, đăng ký gói, duyệt yêu cầu và đối soát tự động (trả `409 Conflict` khi tự đăng ký hoặc duyệt yêu cầu khóa).

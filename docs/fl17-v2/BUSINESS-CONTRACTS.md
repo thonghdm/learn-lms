@@ -63,7 +63,8 @@ erDiagram
   - `APPROVAL_REQUEST`: Granted by an approved `EnrollmentRequest`. `sourceKey = "APPROVAL_REQUEST:<requestId>"`.
   - `ADMIN_MANUAL`: Explicit administrative enrollment (reserved for future explicit admin enroll/reactivate). `sourceKey = "ADMIN_MANUAL:<actorId|system>"`.
   - `MANUAL_RETENTION`: Explicitly retained access when the last assignment source is removed (reserved for Release 2 Smart Revoke). `sourceKey = "MANUAL_RETENTION:<ruleId|operationId>"`.
-  - `LEGACY_UNKNOWN`: Conservative backfill for pre-V2 `ACTIVE` enrollments whose origin cannot be proven from existing records. `sourceKey = "LEGACY_UNKNOWN"`.
+  - `LEGACY_UNKNOWN`: Conservative backfill for pre-V2 `ACTIVE` enrollments whose origin cannot be proven from existing records (including pre-V2 `ACTIVE` rows with `assignmentRuleId` via corrective migration `20261228100000_fl17_v2_harden_legacy_provenance`, preserving known rule references while preventing unsafe auto-revocation). `sourceKey = "LEGACY_UNKNOWN"`.
+- **Release 1 Lifecycle Limitation (Tracking-Only):** In Release 1, `EnrollmentSource` is **append/upsert provenance tracking only** (Smart Revoke / source invalidation is deferred to Release 2). Therefore, an `EnrollmentSource.status = 'ACTIVE'` row is **not** standalone proof of valid current access. Runtime access remains gated by `Enrollment.status === 'ACTIVE'`, `User.active === true`, active `'default-academic'` `Membership`, and `Course.status === 'PUBLISHED'`. Release 2 Smart Revoke MUST verify rule existence (`assignmentRuleId IS NOT NULL`, `policy = 'AUTO_ENROLL'`), live audience membership, program membership, and `EnrollmentRequest.status = 'APPROVED'` before treating any source as a valid active grant.
 - **Uniqueness:** `@@unique([enrollmentId, sourceKey])` guarantees idempotency across repeated syncs, HR reconciliations, overlapping OrgUnits/roles, and retries.
 - **Referential Integrity:** `assignmentRuleId`, `programId`, and `enrollmentRequestId` on `EnrollmentSource` use `onDelete: SetNull` so deleting a rule never erases historical provenance.
 
@@ -72,7 +73,7 @@ erDiagram
 - Effective deadline for `(userId, courseId)` is `MIN(rule.dueAt)` across all currently applicable `AUTO_ENROLL` rules (`dueAt IS NOT NULL`) for that user and course.
 - When a rule's `dueAt` is edited in Release 1 (`PATCH /admin/course-assignments/:id`):
   1. Only `CourseAssignmentRule.dueAt` (and `revision`, `updatedAt`) is updated.
-  2. For all existing `ACTIVE` enrollments in `courseIds` of that rule (if `policy = AUTO_ENROLL`), `Enrollment.dueAt` is recalculated from all currently applicable `AUTO_ENROLL` rules (`mandatoryDeadlines` / SQL equivalent), preserving unrelated deadline sources and never setting `dueAt = null` if another rule supplies a deadline.
+  2. For all existing `ACTIVE` enrollments in `courseIds` of that rule (if `policy = AUTO_ENROLL`), `Enrollment.dueAt` is recalculated from all currently applicable `AUTO_ENROLL` rules (`recalculateEnrollmentDeadlinesForCourses()`), preserving unrelated non-assignment deadline sources (when `assignmentRuleId IS NULL` and no `COURSE_ASSIGNMENT`/`PROGRAM_ASSIGNMENT` `EnrollmentSource` exists) and never setting `dueAt = null` if another rule supplies a deadline. The same recalculation runs on `AUTO_ENROLL` rule deletion (`AssignmentsService.remove`), HR reconciliation (`reconcileAutoEnrollForUser`), and `PUBLISHED` program content/status changes (`ProgramsService.save`).
   3. No enrollments are created, activated, or revoked; progress and certificates are untouched.
 
 ### BC03 — Enrollment States and Cancellation Reasons
@@ -82,11 +83,11 @@ erDiagram
   - `ADMIN_MANUAL`: Explicitly cancelled by an administrator (protected from auto-reactivation).
   - `SMART_REVOKE`: Revoked by Release 2 Smart Revoke (reserved).
   - `LEGACY_UNKNOWN`: Pre-V2 `CANCELLED` enrollment whose cancellation reason is unknown.
-- **Protection Rule (Decision 5.5):** `EnrollmentTargetsService.enroll()` MUST NOT reactivate an enrollment where `status = 'CANCELLED'` AND `cancellationReason = 'ADMIN_MANUAL'`. (Pre-V2 `LEARNER_SELF` and `LEGACY_UNKNOWN` preserve existing `FL-17` reactivation behavior for `AUTO_ENROLL`, while `ADMIN_MANUAL` requires explicit authorized reactivation).
+- **Protection Rule (Confirmed BC03/BC04):** An `ADMIN_MANUAL` cancellation (`status = 'CANCELLED'`, `cancellationReason = 'ADMIN_MANUAL'`) requires an explicit, authorized administrative reactivation action (deferred to Release 2; no unapproved reactivation endpoint is introduced in Release 1). Neither automatic synchronization (`syncRulePage`, `reconcileAutoEnrollForUser`, `reconcileGrants`, `AssignmentsService.create`, course/program publication or restoration) nor ordinary enrollment paths (`EnrollmentsService.enroll`, `applyProgramCourseRegistration`, `EnrollmentRequestsService.review`) may silently reactivate it. Direct self-enrollment and course request approval return `409 Conflict` when encountering an `ADMIN_MANUAL` cancellation. Pre-V2 `LEARNER_SELF` and `LEGACY_UNKNOWN` `CANCELLED` enrollments preserve existing `FL-03`/`FL-17` reactivation behavior.
 
 ### BC04 — Explicit Reactivation
-- Reactivating an `ADMIN_MANUAL`-cancelled enrollment requires an explicit authorized action (future Release 2 endpoint) and preserves the same canonical `Enrollment.id` and historical `VideoProgress` / `AssessmentAttempt` / `HomeworkSubmission` / `Certificate`.
-- Learner self-enrollment (`EnrollmentsService.enroll`) on a `PUBLIC` course continues to reactivate `LEARNER_SELF` / `LEGACY_UNKNOWN` `CANCELLED` enrollments, and rejects `ADMIN_MANUAL`? Wait: Decision 5.5 states *"An enrollment cancelled explicitly by an administrator must not be automatically reactivated by: Background synchronization, Manual Sync button, Organization transfer, Role or position changes, Creating another assignment rule, Editing an existing assignment rule."* Self-enrollment is learner-initiated, while automatic assignment/HR/sync paths are strictly blocked from reactivating `ADMIN_MANUAL`.
+- Reactivating an `ADMIN_MANUAL`-cancelled enrollment requires an explicit authorized action (deferred to Release 2) and preserves the same canonical `Enrollment.id` and historical `VideoProgress` / `AssessmentAttempt` / `HomeworkSubmission` / `Certificate`.
+- Learner self-enrollment (`EnrollmentsService.enroll`) on a `PUBLIC` course continues to reactivate `LEARNER_SELF` / `LEGACY_UNKNOWN` `CANCELLED` enrollments, and rejects `ADMIN_MANUAL` with `409 Conflict`. Program registration (`applyProgramCourseRegistration`) skips `ADMIN_MANUAL`-cancelled courses via `NON_ADMIN_MANUAL_CANCELLED`.
 
 ### BC05 — Assignment Rule Lifecycle (Release 1)
 - **Immutable identity:** `courseId`, `programId`, `organizationId` (`default-academic`), `targetType`, `orgUnitIds`, `roleIds`, `userIds`, `policy` CANNOT be changed via `PATCH /admin/course-assignments/:id`.
@@ -120,7 +121,7 @@ erDiagram
 ### BC12 — Atomicity, Batch Limits, Idempotency, and Recovery
 - All Release 1 source writes (`INSERT ... ON CONFLICT ("enrollmentId", "sourceKey") DO UPDATE`) are idempotent and ordered deterministically (`ORDER BY enrollmentId, sourceType, sourceKey`) to prevent deadlocks.
 - `CourseAssignmentRule` updates are atomic within `TenantConfig FOR UPDATE`.
-- Target design scale: 1,000 employees × 50 courses = 50,000 pairs. Batch SQL (`unnest` + `INSERT ... ON CONFLICT`) avoids N+1 queries; full 50,000-pair Smart Revoke benchmarking is deferred to Release 2.
+- Target design scale: 1,000 employees × 50 courses = 50,000 pairs. Batch SQL (`unnest` + `INSERT ... ON CONFLICT`) avoids N+1 queries, **but** Release 1 E2E benchmarking showed that holding `TenantConfig FOR UPDATE` across a 5,000–50,000-pair `dueAt` recalculation (5.6s–10.5s) blocks concurrent HR `reconcileAutoEnrollForUser` (`TenantConfig FOR SHARE`, 5s Prisma timeout). **Release 2 Architecture Gate:** Release 2 Smart Revoke, target/policy edits, and large-scale deadline recalculations at 50,000 pairs MUST use durable batch/chunked execution (never a single long-lived `TenantConfig FOR UPDATE` transaction).
 
 ## 3. Release Boundaries
 

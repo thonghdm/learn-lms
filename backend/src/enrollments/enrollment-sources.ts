@@ -1,7 +1,15 @@
-import {
-  EnrollmentSourceType,
-  Prisma,
-} from '@prisma/client';
+import { EnrollmentSourceType, Prisma } from '@prisma/client';
+
+export const ADMIN_MANUAL_REACTIVATION_MESSAGE =
+  'Enrollment was cancelled by an administrator and requires explicit reactivation';
+
+export const NON_ADMIN_MANUAL_CANCELLED: Prisma.EnrollmentWhereInput = {
+  status: 'CANCELLED',
+  OR: [
+    { cancellationReason: null },
+    { cancellationReason: { not: 'ADMIN_MANUAL' } },
+  ],
+};
 
 export interface RecordEnrollmentSourcesInput {
   userIds: string[];
@@ -100,9 +108,12 @@ export async function recordEnrollmentSourcesBatch(
 export async function recalculateEnrollmentDeadlinesForCourses(
   db: Prisma.TransactionClient,
   courseIds: string[],
+  userIds?: string[],
 ): Promise<number> {
   const uniqueCourseIds = [...new Set(courseIds)].sort();
   if (!uniqueCourseIds.length) return 0;
+  const uniqueUserIds = userIds ? [...new Set(userIds)].sort() : null;
+  if (uniqueUserIds && !uniqueUserIds.length) return 0;
 
   return db.$executeRaw`
     WITH RECURSIVE rule_org_units AS (
@@ -128,10 +139,22 @@ export async function recalculateEnrollmentDeadlinesForCourses(
         AND NOT (child."id" = ANY(rou.path))
     ),
     target_enrollments AS (
-      SELECT e."id", e."userId", e."courseId"
+      SELECT
+        e."id",
+        e."userId",
+        e."courseId",
+        (
+          e."assignmentRuleId" IS NOT NULL
+          OR EXISTS (
+            SELECT 1 FROM "EnrollmentSource" es
+            WHERE es."enrollmentId" = e."id"
+              AND es."sourceType" IN ('COURSE_ASSIGNMENT', 'PROGRAM_ASSIGNMENT')
+          )
+        ) AS has_assignment_origin
       FROM "Enrollment" e
       INNER JOIN "Course" c ON c."id" = e."courseId"
       WHERE e."courseId" = ANY(${uniqueCourseIds}::text[])
+        AND (${uniqueUserIds}::text[] IS NULL OR e."userId" = ANY(${uniqueUserIds}::text[]))
         AND e."status" = 'ACTIVE'
         AND c."organizationId" = 'default-academic'
     ),
@@ -198,14 +221,24 @@ export async function recalculateEnrollmentDeadlinesForCourses(
     )
     UPDATE "Enrollment" e
     SET
-      "dueAt" = ad.min_due_at,
+      "dueAt" = CASE
+        WHEN te.has_assignment_origin THEN ad.min_due_at
+        WHEN ad.min_due_at IS NOT NULL THEN LEAST(e."dueAt", ad.min_due_at)
+        ELSE e."dueAt"
+      END,
       "assignmentRuleId" = COALESCE(ad.primary_rule_id, e."assignmentRuleId"),
       "updatedAt" = timezone('UTC', CURRENT_TIMESTAMP)
     FROM target_enrollments te
     LEFT JOIN applicable_deadlines ad ON ad.enrollment_id = te."id"
     WHERE e."id" = te."id"
       AND (
-        e."dueAt" IS DISTINCT FROM ad.min_due_at
+        e."dueAt" IS DISTINCT FROM (
+          CASE
+            WHEN te.has_assignment_origin THEN ad.min_due_at
+            WHEN ad.min_due_at IS NOT NULL THEN LEAST(e."dueAt", ad.min_due_at)
+            ELSE e."dueAt"
+          END
+        )
         OR (ad.primary_rule_id IS NOT NULL AND e."assignmentRuleId" IS DISTINCT FROM ad.primary_rule_id)
       )
   `;

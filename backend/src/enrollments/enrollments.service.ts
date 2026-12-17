@@ -2,7 +2,11 @@ import { CourseCompletionService } from '../progress/course-completion.service';
 import { computeCourseProgress } from '../learner/learning-progress.util';
 import { RbacService } from '../rbac/rbac.service';
 import { isMandatoryCourse, mandatoryDeadlines } from './mandatory-course';
-import { recordEnrollmentSourcesBatch } from './enrollment-sources';
+import {
+  ADMIN_MANUAL_REACTIVATION_MESSAGE,
+  NON_ADMIN_MANUAL_CANCELLED,
+  recordEnrollmentSourcesBatch,
+} from './enrollment-sources';
 import {
   activeEnrollment,
   enrollmentFields,
@@ -45,10 +49,16 @@ export class EnrollmentsService {
       const where = { userId, courseId };
       const existing = await db.enrollment.findUnique({
         where: { userId_courseId: where },
-        select: { id: true, status: true },
+        select: { id: true, status: true, cancellationReason: true },
       });
       if (existing?.status === 'ACTIVE')
         throw new ConflictException('User is already enrolled in this course');
+      if (
+        existing?.status === 'CANCELLED' &&
+        existing.cancellationReason === 'ADMIN_MANUAL'
+      ) {
+        throw new ConflictException(ADMIN_MANUAL_REACTIVATION_MESSAGE);
+      }
       assertCourseRegistrationAllowed(mode);
 
       if (mode === CourseEnrollmentMode.APPROVAL_REQUIRED) {
@@ -61,7 +71,7 @@ export class EnrollmentsService {
       }
       const granted = existing
         ? await db.enrollment.updateMany({
-            where: { id: existing.id, status: 'CANCELLED' },
+            where: { id: existing.id, ...NON_ADMIN_MANUAL_CANCELLED },
             data: {
               status: 'ACTIVE',
               cancellationReason: null,
@@ -108,10 +118,15 @@ export class EnrollmentsService {
 
     return {
       isEnrolled: !!enrollment,
-      enrollment: enrollment ? {
-        ...enrollment,
-        dueAt: (await mandatoryDeadlines(this.prisma, userId, [courseId])).get(courseId) ?? null,
-      } : null,
+      enrollment: enrollment
+        ? {
+            ...enrollment,
+            dueAt:
+              (await mandatoryDeadlines(this.prisma, userId, [courseId])).get(
+                courseId,
+              ) ?? null,
+          }
+        : null,
       requestStatus: enrollment ? null : (latestRequest?.status ?? null),
     };
   }
@@ -350,7 +365,9 @@ export class EnrollmentsService {
         },
         select: { id: true, sessionId: true },
       });
-      const sessionIds = [...new Set(openRegistrations.map((r) => r.sessionId))].sort();
+      const sessionIds = [
+        ...new Set(openRegistrations.map((r) => r.sessionId)),
+      ].sort();
       for (const sessionId of sessionIds) {
         await db.$queryRaw`
           SELECT "id" FROM "OfflineSession"

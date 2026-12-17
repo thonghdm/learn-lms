@@ -4,7 +4,10 @@ import {
   EnrollmentSourceType,
   type Prisma,
 } from '@prisma/client';
-import { recordEnrollmentSourcesBatch } from './enrollment-sources';
+import {
+  NON_ADMIN_MANUAL_CANCELLED,
+  recordEnrollmentSourcesBatch,
+} from './enrollment-sources';
 import {
   ensurePendingEnrollmentRequest,
   lockEnrollmentRequestTarget,
@@ -59,7 +62,11 @@ export async function applyProgramCourseRegistration(
     await grantPublicCourses(selfEnrollIds);
   } else if (selfEnrollIds.length) {
     await db.enrollment.updateMany({
-      where: { userId, courseId: { in: selfEnrollIds }, status: 'CANCELLED' },
+      where: {
+        userId,
+        courseId: { in: selfEnrollIds },
+        ...NON_ADMIN_MANUAL_CANCELLED,
+      },
       data: {
         status: 'ACTIVE',
         cancellationReason: null,

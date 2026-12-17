@@ -1,5 +1,6 @@
 import { recordAssignment } from './assignment-reconciliation';
 import {
+  recalculateEnrollmentDeadlinesForCourses,
   recordEnrollmentSourcesBatch,
   ruleSourceMeta,
 } from '../../enrollments/enrollment-sources';
@@ -115,6 +116,21 @@ export class EnrollmentTargetsService {
             });
           total += changed;
         }
+      }
+      const activeUserEnrollments = await tx.enrollment.findMany({
+        where: {
+          userId,
+          status: 'ACTIVE',
+          course: { organizationId: 'default-academic' },
+        },
+        select: { courseId: true },
+      });
+      if (activeUserEnrollments.length) {
+        await recalculateEnrollmentDeadlinesForCourses(
+          tx,
+          activeUserEnrollments.map((e) => e.courseId),
+          [userId],
+        );
       }
       return total;
     });

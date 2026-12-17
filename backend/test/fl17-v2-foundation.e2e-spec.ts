@@ -1,8 +1,7 @@
-import { execFileSync } from 'child_process';
 import { randomBytes } from 'crypto';
-import { resolve } from 'path';
 import { Test } from '@nestjs/testing';
 import { ValidationPipe } from '@nestjs/common';
+import { JwtService } from '@nestjs/jwt';
 import request from 'supertest';
 import { AppModule } from '../src/app.module';
 import { PrismaService } from '../src/prisma/prisma.service';
@@ -10,8 +9,12 @@ import { AssignmentsService } from '../src/admin/assignments/assignments.service
 import { EnrollmentTargetsService } from '../src/admin/assignments/enrollment-targets.service';
 import { EnrollmentsService } from '../src/enrollments/enrollments.service';
 import { EnrollmentRequestsService } from '../src/admin/assignments/enrollment-requests.service';
-import { CourseCompletionService } from '../src/progress/course-completion.service';
-import { RbacService } from '../src/rbac/rbac.service';
+import { ProgramsService } from '../src/admin/programs/programs.service';
+import { CoursesService } from '../src/courses/courses.service';
+import { LearnerCatalogService } from '../src/learner/learner-catalog.service';
+import { UnitTreeReportService } from '../src/admin/overview/unit-tree-report.service';
+import { OfflineSessionsService } from '../src/attendance/offline-sessions.service';
+import { mandatoryDeadlines } from '../src/enrollments/mandatory-course';
 import {
   buildSchemaDatabaseUrl,
   createIsolatedPostgresTestDb,
@@ -19,8 +22,6 @@ import {
   IsolatedPostgresTestDb,
   resolveBaseDatabaseUrl,
 } from './postgres-test-db';
-
-const BACKEND_ROOT = resolve(__dirname, '..');
 
 describe('FL-17 V2 Release 1 foundation, migration, provenance and metadata editing', () => {
   jest.setTimeout(120_000);
@@ -32,8 +33,9 @@ describe('FL-17 V2 Release 1 foundation, migration, provenance and metadata edit
         resolveBaseDatabaseUrl(),
         schemaName,
       );
-      const prismaCli = require.resolve('prisma/build/index.js');
-      const db = new PrismaService({ datasources: { db: { url: databaseUrl } } });
+      const db = new PrismaService({
+        datasources: { db: { url: databaseUrl } },
+      });
 
       try {
         deployMigrations(databaseUrl);
@@ -51,7 +53,7 @@ describe('FL-17 V2 Release 1 foundation, migration, provenance and metadata edit
           `DROP TYPE IF EXISTS "EnrollmentSourceType", "EnrollmentSourceStatus", "EnrollmentCancellationReason"`,
         );
         await db.$executeRawUnsafe(
-          `DELETE FROM "_prisma_migrations" WHERE "migration_name" = '20261227100000_fl17_v2_enrollment_foundation'`,
+          `DELETE FROM "_prisma_migrations" WHERE "migration_name" IN ('20261227100000_fl17_v2_enrollment_foundation', '20261228100000_fl17_v2_harden_legacy_provenance')`,
         );
 
         const author = await db.user.create({
@@ -151,11 +153,16 @@ describe('FL-17 V2 Release 1 foundation, migration, provenance and metadata edit
 
         expect(byId.get(e1Id)?.status).toBe('ACTIVE');
         expect(byId.get(e1Id)?.progress).toBe(75);
-        expect(byId.get(e1Id)?.sources).toHaveLength(1);
-        expect(byId.get(e1Id)?.sources[0].sourceType).toBe('COURSE_ASSIGNMENT');
-        expect(byId.get(e1Id)?.sources[0].sourceKey).toBe(
-          `COURSE_ASSIGNMENT:${ruleId}`,
-        );
+        const e1Types = (byId.get(e1Id)?.sources ?? [])
+          .map((s) => s.sourceType)
+          .sort();
+        expect(e1Types).toEqual(['COURSE_ASSIGNMENT', 'LEGACY_UNKNOWN']);
+        expect(
+          byId
+            .get(e1Id)
+            ?.sources.find((s) => s.sourceType === 'COURSE_ASSIGNMENT')
+            ?.sourceKey,
+        ).toBe(`COURSE_ASSIGNMENT:${ruleId}`);
 
         expect(byId.get(e2Id)?.status).toBe('ACTIVE');
         expect(byId.get(e2Id)?.sources).toHaveLength(1);
@@ -165,9 +172,9 @@ describe('FL-17 V2 Release 1 foundation, migration, provenance and metadata edit
         expect(byId.get(e3Id)?.cancellationReason).toBe('LEGACY_UNKNOWN');
         expect(byId.get(e3Id)?.sources).toHaveLength(0);
 
-        expect(await db.videoProgress.count({ where: { courseId: c1.id } })).toBe(
-          1,
-        );
+        expect(
+          await db.videoProgress.count({ where: { courseId: c1.id } }),
+        ).toBe(1);
         expect(await db.certificate.count({ where: { courseId: c1.id } })).toBe(
           1,
         );
@@ -188,6 +195,11 @@ describe('FL-17 V2 Release 1 foundation, migration, provenance and metadata edit
     let targets: EnrollmentTargetsService;
     let enrollments: EnrollmentsService;
     let requests: EnrollmentRequestsService;
+    let programs: ProgramsService;
+    let coursesService: CoursesService;
+    let catalog: LearnerCatalogService;
+    let unitReport: UnitTreeReportService;
+    let offlineSessions: OfflineSessionsService;
     let adminActor: { id: string; sessionId: string };
     let adminToken: string;
     let viewerToken: string;
@@ -199,7 +211,7 @@ describe('FL-17 V2 Release 1 foundation, migration, provenance and metadata edit
       const session = await db.authSession.create({
         data: { userId, expiresAt: new Date(Date.now() + 3600_000) },
       });
-      const jwt = await app.get(require('@nestjs/jwt').JwtService);
+      const jwt = app.get(JwtService);
       return {
         sessionId: session.id,
         token: jwt.sign({ sub: userId, jti: session.id }),
@@ -233,6 +245,11 @@ describe('FL-17 V2 Release 1 foundation, migration, provenance and metadata edit
       targets = app.get(EnrollmentTargetsService);
       enrollments = app.get(EnrollmentsService);
       requests = app.get(EnrollmentRequestsService);
+      programs = app.get(ProgramsService);
+      coursesService = app.get(CoursesService);
+      catalog = app.get(LearnerCatalogService);
+      unitReport = app.get(UnitTreeReportService);
+      offlineSessions = app.get(OfflineSessionsService);
 
       const admin = await db.user.create({
         data: {
@@ -373,7 +390,11 @@ describe('FL-17 V2 Release 1 foundation, migration, provenance and metadata edit
     it('records APPROVAL_REQUEST source when approving an enrollment request', async () => {
       await enrollments.enroll(learnerId, approvalCourseId);
       const reqRow = await db.enrollmentRequest.findFirstOrThrow({
-        where: { userId: learnerId, courseId: approvalCourseId, status: 'PENDING' },
+        where: {
+          userId: learnerId,
+          courseId: approvalCourseId,
+          status: 'PENDING',
+        },
       });
       await requests.review(adminActor, reqRow.id, true, {
         reviewNote: 'Approved',
@@ -507,6 +528,600 @@ describe('FL-17 V2 Release 1 foundation, migration, provenance and metadata edit
       });
       expect(audit).toBeTruthy();
       expect(audit?.auditScope).toBe('ACADEMIC');
+    });
+
+    it('R1-02: blocks silent reactivation of ADMIN_MANUAL across all enrollment, program, request, sync, HR, and publication paths', async () => {
+      const u = await db.user.create({
+        data: {
+          username: 'v2_r102_user',
+          email: 'v2_r102_user@test.invalid',
+          password: 'x',
+          memberships: {
+            create: { organizationId: 'default-academic', active: true },
+          },
+        },
+      });
+      const cPub = await db.course.create({
+        data: {
+          title: 'R1-02 Public Course',
+          price: 0,
+          authorId: adminActor.id,
+          status: 'PUBLISHED',
+          isPublic: true,
+          enrollmentMode: 'PUBLIC',
+          lessons: {
+            create: {
+              title: 'R1-02 Lesson',
+              order: 1,
+              content: 'Lesson body',
+            },
+          },
+        },
+      });
+      const cApp = await db.course.create({
+        data: {
+          title: 'R1-02 Approval Course',
+          price: 0,
+          authorId: adminActor.id,
+          status: 'PUBLISHED',
+          isPublic: true,
+          enrollmentMode: 'APPROVAL_REQUIRED',
+        },
+      });
+      await db.enrollment.createMany({
+        data: [
+          {
+            userId: u.id,
+            courseId: cPub.id,
+            status: 'CANCELLED',
+            cancellationReason: 'ADMIN_MANUAL',
+            cancelledAt: new Date(),
+            cancelledById: adminActor.id,
+          },
+          {
+            userId: u.id,
+            courseId: cApp.id,
+            status: 'CANCELLED',
+            cancellationReason: 'ADMIN_MANUAL',
+            cancelledAt: new Date(),
+            cancelledById: adminActor.id,
+          },
+        ],
+      });
+
+      await expect(enrollments.enroll(u.id, cPub.id)).rejects.toThrow();
+
+      const prog = await programs.save(adminActor, {
+        title: 'R1-02 Program',
+        status: 'PUBLISHED',
+        enrollmentMode: 'PUBLIC',
+        courses: [{ courseId: cPub.id }],
+      });
+      await catalog.enrollInProgram(u.id, prog.id);
+
+      const reqRow = await db.enrollmentRequest.create({
+        data: { userId: u.id, courseId: cApp.id, status: 'PENDING' },
+      });
+      await expect(
+        requests.review(adminActor, reqRow.id, true, {}),
+      ).rejects.toThrow();
+      const reqAfter = await db.enrollmentRequest.findUniqueOrThrow({
+        where: { id: reqRow.id },
+      });
+      expect(reqAfter.status).toBe('PENDING');
+
+      const directRule = await assignments.create(adminActor, {
+        courseId: cPub.id,
+        targetType: 'INDIVIDUAL',
+        userIds: [u.id],
+        policy: 'AUTO_ENROLL',
+      });
+      const progRule = await assignments.create(adminActor, {
+        programId: prog.id,
+        targetType: 'INDIVIDUAL',
+        userIds: [u.id],
+        policy: 'AUTO_ENROLL',
+      });
+      await assignments.sync(adminActor, directRule.rule!.id);
+      await assignments.sync(adminActor, progRule.rule!.id);
+      await targets.reconcileAutoEnrollForUser(u.id);
+
+      await coursesService.update(cPub.id, { status: 'DRAFT' }, adminActor);
+      await coursesService.update(
+        cPub.id,
+        { status: 'PUBLISHED', isPublic: true },
+        adminActor,
+      );
+      await programs.save(adminActor, { status: 'ARCHIVED' }, prog.id);
+      await programs.save(adminActor, { status: 'PUBLISHED' }, prog.id);
+
+      for (const cid of [cPub.id, cApp.id]) {
+        const enr = await db.enrollment.findUniqueOrThrow({
+          where: { userId_courseId: { userId: u.id, courseId: cid } },
+          include: { sources: true },
+        });
+        expect(enr.status).toBe('CANCELLED');
+        expect(enr.cancellationReason).toBe('ADMIN_MANUAL');
+        expect(enr.sources).toHaveLength(0);
+      }
+    });
+
+    it('R1-03: preserves enrollment access across rule delete (SetNull), transfer, role/membership change, program removal, unenroll, and revoked source re-grant', async () => {
+      const unitA = await db.orgUnit.create({
+        data: { code: 'R103_A', nameI18n: { en: 'Unit A' }, active: true },
+      });
+      const unitB = await db.orgUnit.create({
+        data: { code: 'R103_B', nameI18n: { en: 'Unit B' }, active: true },
+      });
+      const u = await db.user.create({
+        data: {
+          username: 'v2_r103_user',
+          email: 'v2_r103_user@test.invalid',
+          password: 'x',
+          orgUnitId: unitA.id,
+          memberships: {
+            create: { organizationId: 'default-academic', active: true },
+          },
+        },
+      });
+      const c = await db.course.create({
+        data: {
+          title: 'R1-03 Course',
+          price: 0,
+          authorId: adminActor.id,
+          status: 'PUBLISHED',
+          isPublic: true,
+          enrollmentMode: 'PUBLIC',
+        },
+      });
+      const c2 = await db.course.create({
+        data: {
+          title: 'R1-03 Course 2',
+          price: 0,
+          authorId: adminActor.id,
+          status: 'PUBLISHED',
+          isPublic: false,
+          enrollmentMode: 'ASSIGNED_ONLY',
+        },
+      });
+      const prog = await programs.save(adminActor, {
+        title: 'R1-03 Program',
+        status: 'PUBLISHED',
+        enrollmentMode: 'ASSIGNED_ONLY',
+        courses: [{ courseId: c.id }, { courseId: c2.id }],
+      });
+
+      const groupRule = await assignments.create(adminActor, {
+        courseId: c.id,
+        targetType: 'GROUP',
+        orgUnitIds: [unitA.id],
+        policy: 'AUTO_ENROLL',
+      });
+      const progRule = await assignments.create(adminActor, {
+        programId: prog.id,
+        targetType: 'INDIVIDUAL',
+        userIds: [u.id],
+        policy: 'AUTO_ENROLL',
+      });
+
+      await db.user.update({
+        where: { id: u.id },
+        data: { orgUnitId: unitB.id },
+      });
+      await targets.reconcileAutoEnrollForUser(u.id);
+
+      await programs.save(
+        adminActor,
+        { courses: [{ courseId: c2.id }] },
+        prog.id,
+      );
+
+      await assignments.remove(adminActor, groupRule.rule!.id);
+
+      const enr = await db.enrollment.findUniqueOrThrow({
+        where: { userId_courseId: { userId: u.id, courseId: c.id } },
+        include: { sources: true },
+      });
+      expect(enr.status).toBe('ACTIVE');
+      const deletedRuleSrc = enr.sources.find(
+        (s) => s.sourceKey === `COURSE_ASSIGNMENT:${groupRule.rule!.id}`,
+      );
+      expect(deletedRuleSrc).toBeTruthy();
+      expect(deletedRuleSrc?.assignmentRuleId).toBeNull();
+      expect(deletedRuleSrc?.status).toBe('ACTIVE');
+
+      await db.enrollmentSource.update({
+        where: { id: deletedRuleSrc!.id },
+        data: {
+          status: 'REVOKED',
+          revokedAt: new Date(),
+          revokeReason: 'TEST_REVOKED',
+        },
+      });
+      await assignments.sync(adminActor, progRule.rule!.id);
+      const progSrc = await db.enrollmentSource.findUniqueOrThrow({
+        where: {
+          enrollmentId_sourceKey: {
+            enrollmentId: enr.id,
+            sourceKey: `PROGRAM_ASSIGNMENT:${progRule.rule!.id}`,
+          },
+        },
+      });
+      expect(progSrc.status).toBe('ACTIVE');
+
+      await enrollments.enroll(u.id, c.id).catch(() => undefined);
+      await assignments.remove(adminActor, progRule.rule!.id);
+      await enrollments.unenroll(u.id, c.id);
+      const cancelled = await db.enrollment.findUniqueOrThrow({
+        where: { userId_courseId: { userId: u.id, courseId: c.id } },
+      });
+      expect(cancelled.status).toBe('CANCELLED');
+      expect(cancelled.cancellationReason).toBe('LEARNER_SELF');
+    });
+
+    it('R1-04: keeps direct, multi-program, approval request, and program assignment sources distinct without manufacturing restricted grants', async () => {
+      const u = await db.user.create({
+        data: {
+          username: 'v2_r104_user',
+          email: 'v2_r104_user@test.invalid',
+          password: 'x',
+          memberships: {
+            create: { organizationId: 'default-academic', active: true },
+          },
+        },
+      });
+      const cPub = await db.course.create({
+        data: {
+          title: 'R1-04 Public',
+          price: 0,
+          authorId: adminActor.id,
+          status: 'PUBLISHED',
+          isPublic: true,
+          enrollmentMode: 'PUBLIC',
+        },
+      });
+      const cApp = await db.course.create({
+        data: {
+          title: 'R1-04 Approval',
+          price: 0,
+          authorId: adminActor.id,
+          status: 'PUBLISHED',
+          isPublic: true,
+          enrollmentMode: 'APPROVAL_REQUIRED',
+        },
+      });
+      const cAssn = await db.course.create({
+        data: {
+          title: 'R1-04 Assigned Only',
+          price: 0,
+          authorId: adminActor.id,
+          status: 'PUBLISHED',
+          isPublic: true,
+          enrollmentMode: 'ASSIGNED_ONLY',
+        },
+      });
+
+      const p1 = await programs.save(adminActor, {
+        title: 'R1-04 Program 1',
+        status: 'PUBLISHED',
+        enrollmentMode: 'PUBLIC',
+        courses: [
+          { courseId: cPub.id },
+          { courseId: cApp.id },
+          { courseId: cAssn.id },
+        ],
+      });
+      const p2 = await programs.save(adminActor, {
+        title: 'R1-04 Program 2',
+        status: 'PUBLISHED',
+        enrollmentMode: 'APPROVAL_REQUIRED',
+        courses: [{ courseId: cPub.id }, { courseId: cAssn.id }],
+      });
+
+      await enrollments.enroll(u.id, cPub.id);
+      await catalog.enrollInProgram(u.id, p1.id);
+
+      const p2Req = await db.enrollmentRequest.create({
+        data: { userId: u.id, programId: p2.id, status: 'PENDING' },
+      });
+      await requests.review(adminActor, p2Req.id, true, {});
+
+      const cAppReq = await db.enrollmentRequest.findFirstOrThrow({
+        where: { userId: u.id, courseId: cApp.id, status: 'PENDING' },
+      });
+      await requests.review(adminActor, cAppReq.id, true, {});
+
+      const p1Rule = await assignments.create(adminActor, {
+        programId: p1.id,
+        targetType: 'INDIVIDUAL',
+        userIds: [u.id],
+        policy: 'AUTO_ENROLL',
+      });
+
+      const pubEnr = await db.enrollment.findUniqueOrThrow({
+        where: { userId_courseId: { userId: u.id, courseId: cPub.id } },
+        include: { sources: true },
+      });
+      expect(pubEnr.sources.map((s) => s.sourceKey).sort()).toEqual([
+        `APPROVAL_REQUEST:${p2Req.id}`,
+        `PROGRAM_ASSIGNMENT:${p1Rule.rule!.id}`,
+        'SELF_ENROLLMENT',
+      ]);
+
+      const appEnr = await db.enrollment.findUniqueOrThrow({
+        where: { userId_courseId: { userId: u.id, courseId: cApp.id } },
+        include: { sources: true },
+      });
+      expect(appEnr.sources.map((s) => s.sourceKey).sort()).toEqual([
+        `APPROVAL_REQUEST:${cAppReq.id}`,
+        `PROGRAM_ASSIGNMENT:${p1Rule.rule!.id}`,
+      ]);
+
+      const assnEnr = await db.enrollment.findUniqueOrThrow({
+        where: { userId_courseId: { userId: u.id, courseId: cAssn.id } },
+        include: { sources: true },
+      });
+      expect(assnEnr.sources.map((s) => s.sourceKey)).toEqual([
+        `PROGRAM_ASSIGNMENT:${p1Rule.rule!.id}`,
+      ]);
+    });
+
+    it('R1-05: maintains deadline consistency across rule edits, deletions, org transfers, program changes, non-assignment sources, completed enrollments, and reporting', async () => {
+      const unit1 = await db.orgUnit.create({
+        data: { code: 'R105_U1', nameI18n: { en: 'U1' }, active: true },
+      });
+      const unit2 = await db.orgUnit.create({
+        data: { code: 'R105_U2', nameI18n: { en: 'U2' }, active: true },
+      });
+      const u = await db.user.create({
+        data: {
+          username: 'v2_r105_user',
+          email: 'v2_r105_user@test.invalid',
+          password: 'x',
+          orgUnitId: unit1.id,
+          memberships: {
+            create: { organizationId: 'default-academic', active: true },
+          },
+        },
+      });
+      const c = await db.course.create({
+        data: {
+          title: 'R1-05 Course',
+          price: 0,
+          authorId: adminActor.id,
+          status: 'PUBLISHED',
+          isPublic: true,
+          enrollmentMode: 'PUBLIC',
+        },
+      });
+      await db.lesson.create({
+        data: { title: 'L1', order: 1, courseId: c.id },
+      });
+      const cNonAssign = await db.course.create({
+        data: {
+          title: 'R1-05 Non-Assignment',
+          price: 0,
+          authorId: adminActor.id,
+          status: 'PUBLISHED',
+          isPublic: true,
+          enrollmentMode: 'PUBLIC',
+        },
+      });
+      const customDue = new Date('2027-09-09T00:00:00.000Z');
+      await db.enrollment.create({
+        data: {
+          userId: u.id,
+          courseId: cNonAssign.id,
+          status: 'ACTIVE',
+          dueAt: customDue,
+        },
+      });
+
+      const ruleUnit = await assignments.create(adminActor, {
+        courseId: c.id,
+        targetType: 'GROUP',
+        orgUnitIds: [unit1.id],
+        policy: 'AUTO_ENROLL',
+        dueAt: '2027-03-01T00:00:00.000Z',
+      });
+      const prog = await programs.save(adminActor, {
+        title: 'R1-05 Program',
+        status: 'PUBLISHED',
+        enrollmentMode: 'ASSIGNED_ONLY',
+        courses: [{ courseId: c.id }],
+      });
+      const ruleProg = await assignments.create(adminActor, {
+        programId: prog.id,
+        targetType: 'INDIVIDUAL',
+        userIds: [u.id],
+        policy: 'AUTO_ENROLL',
+        dueAt: '2027-04-01T00:00:00.000Z',
+      });
+
+      await apiReq(adminToken).patch(
+        `/admin/course-assignments/${ruleUnit.rule!.id}`,
+        { expectedRevision: 1, dueAt: '2027-02-01T00:00:00.000Z' },
+      );
+      let enr = await db.enrollment.findUniqueOrThrow({
+        where: { userId_courseId: { userId: u.id, courseId: c.id } },
+      });
+      expect(enr.dueAt?.toISOString()).toBe('2027-02-01T00:00:00.000Z');
+
+      await db.user.update({
+        where: { id: u.id },
+        data: { orgUnitId: unit2.id },
+      });
+      await targets.reconcileAutoEnrollForUser(u.id);
+      enr = await db.enrollment.findUniqueOrThrow({
+        where: { userId_courseId: { userId: u.id, courseId: c.id } },
+      });
+      expect(enr.dueAt?.toISOString()).toBe('2027-04-01T00:00:00.000Z');
+
+      await programs.save(adminActor, { status: 'ARCHIVED' }, prog.id);
+      enr = await db.enrollment.findUniqueOrThrow({
+        where: { userId_courseId: { userId: u.id, courseId: c.id } },
+      });
+      expect(enr.dueAt).toBeNull();
+
+      await programs.save(adminActor, { status: 'PUBLISHED' }, prog.id);
+      enr = await db.enrollment.findUniqueOrThrow({
+        where: { userId_courseId: { userId: u.id, courseId: c.id } },
+      });
+      expect(enr.dueAt?.toISOString()).toBe('2027-04-01T00:00:00.000Z');
+
+      await assignments.remove(adminActor, ruleProg.rule!.id);
+      enr = await db.enrollment.findUniqueOrThrow({
+        where: { userId_courseId: { userId: u.id, courseId: c.id } },
+      });
+      expect(enr.dueAt).toBeNull();
+
+      const liveDeadlines = await mandatoryDeadlines(db, u.id, [c.id]);
+      expect(liveDeadlines.get(c.id) ?? null).toBeNull();
+
+      const nonAssignEnr = await db.enrollment.findUniqueOrThrow({
+        where: { userId_courseId: { userId: u.id, courseId: cNonAssign.id } },
+      });
+      expect(nonAssignEnr.dueAt?.toISOString()).toBe(customDue.toISOString());
+
+      await db.enrollment.update({
+        where: { id: enr.id },
+        data: { progress: 100, dueAt: new Date('2020-01-01T00:00:00.000Z') },
+      });
+      const lesson = await db.lesson.findFirstOrThrow({
+        where: { courseId: c.id },
+      });
+      await db.videoProgress.create({
+        data: {
+          userId: u.id,
+          lessonId: lesson.id,
+          courseId: c.id,
+          completed: true,
+          watchTime: 60,
+        },
+      });
+      const treeResult = await unitReport.buildUnitReport({
+        courseId: c.id,
+      });
+      const nodeU2 = treeResult.tree.find((n) => n.id === unit2.id);
+      expect(nodeU2?.overdueEnrollments ?? 0).toBe(0);
+    });
+
+    it('R1-06: handles overlapping metadata/sync/approval/enrollment operations, FL-24 seats, cross-org 404, and inactive membership 403', async () => {
+      const otherOrg = await db.organization.create({
+        data: { name: 'Private Org' },
+      });
+      const privateCourse = await db.course.create({
+        data: {
+          title: 'Private Course',
+          price: 0,
+          authorId: adminActor.id,
+          organizationId: otherOrg.id,
+          status: 'PUBLISHED',
+        },
+      });
+      const privateRule = await db.courseAssignmentRule.create({
+        data: {
+          courseId: privateCourse.id,
+          targetType: 'INDIVIDUAL',
+          userIds: [],
+          policy: 'AUTO_ENROLL',
+        },
+      });
+      const crossOrgRes = await apiReq(adminToken).patch(
+        `/admin/course-assignments/${privateRule.id}`,
+        { expectedRevision: 1, note: 'Cross-org probe' },
+      );
+      expect(crossOrgRes.status).toBe(404);
+
+      const inactiveAdmin = await db.user.create({
+        data: {
+          username: 'v2_inactive_mem',
+          email: 'v2_inactive_mem@test.invalid',
+          password: 'x',
+          canAccessConsole: true,
+          memberships: {
+            create: { organizationId: 'default-academic', active: false },
+          },
+        },
+      });
+      const sysRole = await db.role.findFirstOrThrow({
+        where: { isSystemAdmin: true },
+      });
+      await db.userRole.create({
+        data: { userId: inactiveAdmin.id, roleId: sysRole.id },
+      });
+      const inactiveAuth = await makeToken(inactiveAdmin.id);
+      const inactiveRes = await apiReq(inactiveAuth.token).patch(
+        `/admin/course-assignments/${privateRule.id}`,
+        { expectedRevision: 1, note: 'Inactive probe' },
+      );
+      expect(inactiveRes.status).toBe(403);
+
+      const overlapRule = await assignments.create(adminActor, {
+        courseId,
+        targetType: 'INDIVIDUAL',
+        userIds: [learnerId],
+        policy: 'AUTO_ENROLL',
+        note: 'Overlap base',
+      });
+      const [patchRes, syncRes] = await Promise.all([
+        apiReq(adminToken).patch(
+          `/admin/course-assignments/${overlapRule.rule!.id}`,
+          { expectedRevision: 1, note: 'Overlap edited' },
+        ),
+        apiReq(adminToken).post(
+          `/admin/course-assignments/${overlapRule.rule!.id}/sync`,
+          {},
+        ),
+      ]);
+      expect([patchRes.status, syncRes.status]).toEqual([200, 200]);
+
+      const offlineCourse = await db.course.create({
+        data: {
+          title: 'R1-06 Offline Course',
+          price: 0,
+          authorId: adminActor.id,
+          status: 'PUBLISHED',
+          isPublic: true,
+          deliveryMode: 'OFFLINE',
+          enrollmentMode: 'PUBLIC',
+        },
+      });
+      const offRule = await assignments.create(adminActor, {
+        courseId: offlineCourse.id,
+        targetType: 'INDIVIDUAL',
+        userIds: [learnerId],
+        policy: 'AUTO_ENROLL',
+        dueAt: '2027-06-01T00:00:00.000Z',
+      });
+      const session = await offlineSessions.create(
+        offlineCourse.id,
+        adminActor.id,
+        {
+          title: 'Session 1',
+          startsAt: '2027-01-15T09:00:00+07:00',
+          endsAt: '2027-01-15T11:00:00+07:00',
+          capacity: 10,
+          proctorUserId: adminActor.id,
+        },
+      );
+      await db.offlineAttendance.create({
+        data: {
+          sessionId: session.id,
+          userId: learnerId,
+          status: 'REGISTERED',
+        },
+      });
+      await apiReq(adminToken).patch(
+        `/admin/course-assignments/${offRule.rule!.id}`,
+        { expectedRevision: 1, dueAt: '2027-07-01T00:00:00.000Z' },
+      );
+      const seat = await db.offlineAttendance.findUniqueOrThrow({
+        where: {
+          sessionId_userId: { sessionId: session.id, userId: learnerId },
+        },
+      });
+      expect(seat.status).toBe('REGISTERED');
     });
   });
 });

@@ -168,4 +168,106 @@ test.describe("FL-17 V2 Release 1 — Assignment Metadata Editing UI (Mocked BFF
       expect(overflow).toBe(false);
     }
   });
+
+  test("renders vi and zh-TW locales and dark mode without horizontal overflow", async ({
+    page,
+  }) => {
+    await page.route("**/api/auth/session", (route) =>
+      route.fulfill({
+        json: {
+          user: {
+            id: "admin-1",
+            name: "Admin User",
+            email: "admin@test.invalid",
+            role: "admin",
+            isSystemAdmin: true,
+          },
+          expires: "2099-01-01T00:00:00.000Z",
+        },
+      }),
+    );
+    await page.route("**/api/bff/admin/overview/capabilities*", (route) =>
+      route.fulfill({
+        json: {
+          canAccessConsole: true,
+          isSystemAdmin: true,
+          modules: {
+            course: { view: true, create: true, update: true, delete: true },
+            course_assignment: {
+              view: true,
+              create: true,
+              update: true,
+              delete: true,
+            },
+          },
+        },
+      }),
+    );
+    await page.route("**/api/bff/admin/courses*", (route) =>
+      route.fulfill({
+        json: {
+          items: [],
+          pagination: { page: 1, pageSize: 10, total: 0, totalPages: 1 },
+          counts: { DRAFT: 0, PUBLISHED: 0, ARCHIVED: 0, total: 0 },
+          capabilities: { view: true, create: true, update: true, delete: true },
+        },
+      }),
+    );
+    await page.route("**/api/bff/admin/course-assignments/options*", (route) =>
+      route.fulfill({
+        json: { orgUnits: [], roles: [], users: [], courses: [] },
+      }),
+    );
+    await page.route("**/api/bff/admin/course-assignments?*", (route) =>
+      route.fulfill({
+        json: {
+          items: [baseRule],
+          pagination: { page: 1, pageSize: 10, total: 1, totalPages: 1 },
+          capabilities: { view: true, create: true, update: true, delete: true },
+        },
+      }),
+    );
+
+    for (const [locale, expectedTitle, expectedSave] of [
+      ["vi", "Chỉnh sửa phân công", "Lưu thay đổi"],
+      ["zh-TW", "編輯指派規則", "儲存變更"],
+    ] as const) {
+      await page.addInitScript((loc) => {
+        localStorage.setItem("lets-learn-admin-locale", loc);
+      }, locale);
+      await page.setViewportSize({ width: 1440, height: 900 });
+      await page.goto(`${origin}/admin/courses?tab=assignments`, {
+        waitUntil: "networkidle",
+      });
+      await page
+        .getByRole("tab", { name: /Course assignments|Phân công|課程指派/i })
+        .first()
+        .click();
+      await page
+        .getByRole("tab", { name: /Assigned list|Danh sách đã phân công|已指派/i })
+        .first()
+        .click();
+      await page.evaluate(() => {
+        document.documentElement.classList.add("dark");
+      });
+      await page.getByRole("button", { name: /Chỉnh sửa|編輯/ }).first().click();
+      const dialog = page.getByRole("dialog");
+      await expect(dialog.getByText(expectedTitle)).toBeVisible();
+      await expect(
+        dialog.getByRole("button", { name: expectedSave }),
+      ).toBeVisible();
+
+      for (const width of [320, 1440]) {
+        await page.setViewportSize({ width, height: 800 });
+        const overflow = await page.evaluate(
+          () =>
+            document.documentElement.scrollWidth >
+            document.documentElement.clientWidth,
+        );
+        expect(overflow).toBe(false);
+      }
+      await page.keyboard.press("Escape");
+      await expect(dialog).toBeHidden();
+    }
+  });
 });

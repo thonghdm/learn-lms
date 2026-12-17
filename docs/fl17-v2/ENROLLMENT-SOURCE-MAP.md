@@ -26,4 +26,16 @@ All runtime, migration, and script paths that create, update, cancel, reactivate
 ## 3. Seed & Migration Paths
 
 - `backend/prisma/migrations/20261216100000_team_center_enrollment_foundation/migration.sql:115`: Backfilled `Enrollment.dueAt` and `Enrollment.assignmentRuleId` from matching `AUTO_ENROLL` rules with `dueAt IS NOT NULL`.
+- `backend/prisma/migrations/20261227100000_fl17_v2_enrollment_foundation/migration.sql`: Created `EnrollmentSource`, backfilled `LEGACY_UNKNOWN` cancellation reasons, known `assignmentRuleId` links, and remaining `ACTIVE` rows.
+- `backend/prisma/migrations/20261228100000_fl17_v2_harden_legacy_provenance/migration.sql`: Corrective migration adding `LEGACY_UNKNOWN` (`ACTIVE`) alongside backfilled `COURSE_ASSIGNMENT`/`PROGRAM_ASSIGNMENT` links so pre-V2 `ACTIVE` enrollments whose origin could be self-enrollment or approval are never treated as exclusively rule-granted.
 - `backend/scripts/seed-demo.cjs`, `seed-sample-data.cjs`, `seed-offline-sessions.cjs`, `seed-team-center-demo.ts`, `seed-team-center-fixtures.cjs`: Create sample `Enrollment` rows directly via Prisma.
+
+## 4. Final Source Identity Strategy (Release 1)
+
+| Source Type | `sourceKey` Format | `programId` | Semantics & FL-03 / B-005 Alignment |
+| --- | --- | --- | --- |
+| `COURSE_ASSIGNMENT` | `COURSE_ASSIGNMENT:<ruleId>` | `null` | Direct `AUTO_ENROLL` rule (`courseId != null`). Independent per rule. |
+| `PROGRAM_ASSIGNMENT` | `PROGRAM_ASSIGNMENT:<ruleId>` | `<programId>` | Program `AUTO_ENROLL` rule (`programId != null`). Independent per rule. |
+| `SELF_ENROLLMENT` | `SELF_ENROLLMENT` | `null` | Course-level self-enrollment on a `PUBLIC` course (direct or via `PUBLIC` program registration). |
+| `APPROVAL_REQUEST` | `APPROVAL_REQUEST:<requestId>` | `<programId>` or `null` | Approved `EnrollmentRequest`. For program approvals, only `PUBLIC` courses actually granted by FL-03/B-005 receive this source (`APPROVAL_REQUIRED` / `ASSIGNED_ONLY` courses never receive manufactured grants). |
+| `LEGACY_UNKNOWN` | `LEGACY_UNKNOWN` | `null` | Conservative protection for pre-V2 `ACTIVE` enrollments with uncertain origin. |

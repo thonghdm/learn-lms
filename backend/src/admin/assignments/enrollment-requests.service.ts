@@ -6,6 +6,7 @@ import {
 } from '@nestjs/common';
 import { CourseEnrollmentMode, Prisma } from '@prisma/client';
 import { lockEnrollmentRequestTarget } from '../../enrollments/pending-enrollment-request';
+import { ADMIN_MANUAL_REACTIVATION_MESSAGE } from '../../enrollments/enrollment-sources';
 import {
   requireAcademicLearner,
   assertCourseRegistrationAllowed,
@@ -143,6 +144,23 @@ export class EnrollmentRequestsService {
           await lockEnrollmentRequestTarget(db, request.userId, {
             courseId: request.courseId,
           });
+          if (approve) {
+            const existingEnrollment = await db.enrollment.findUnique({
+              where: {
+                userId_courseId: {
+                  userId: request.userId,
+                  courseId: request.courseId,
+                },
+              },
+              select: { status: true, cancellationReason: true },
+            });
+            if (
+              existingEnrollment?.status === 'CANCELLED' &&
+              existingEnrollment.cancellationReason === 'ADMIN_MANUAL'
+            ) {
+              throw new ConflictException(ADMIN_MANUAL_REACTIVATION_MESSAGE);
+            }
+          }
         }
         const reviewed = await db.enrollmentRequest.update({
           where: { id },

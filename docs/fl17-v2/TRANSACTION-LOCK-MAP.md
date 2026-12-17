@@ -28,6 +28,7 @@ TenantConfig (FOR UPDATE / FOR SHARE)
 ```
 
 **Verified invariants:**
-- `EnrollmentTargetsService.enroll` orders `INSERT ... SELECT ... ORDER BY u, c` so batch upserts never deadlock on `(userId, courseId)` unique index.
-- `EnrollmentsService.unenroll` locks `TenantConfig FOR UPDATE` (via `rbac.mutate`) -> `enrollment-request` advisory lock -> `Enrollment FOR UPDATE` -> `OfflineSession FOR UPDATE` (sorted by `sessionId ASC`). This is compatible with FL-24 (`Enrollment FOR SHARE -> OfflineSession FOR UPDATE`).
-- Release 1 `PATCH /admin/course-assignments/:id` will run inside `rbac.mutateAcademic()` (`TenantConfig FOR UPDATE`) and use atomic `UPDATE "CourseAssignmentRule" SET ... "revision" = "revision" + 1 WHERE "id" = $1 AND "revision" = $2`, avoiding any read-then-write race.
+- `EnrollmentTargetsService.enroll` orders `INSERT ... SELECT ... ORDER BY u, c` to reduce row-lock inversion on `(userId, courseId)` unique index (deterministic ordering reduces deadlock probability but does not by itself eliminate all PostgreSQL deadlocks such as index-page or multi-statement lock interactions; admin mutations are serialized by `TenantConfig FOR UPDATE`).
+- `EnrollmentsService.unenroll` locks `lockEnrollmentRequestTarget` -> `Enrollment FOR UPDATE` -> `OfflineSession FOR UPDATE` (sorted by `sessionId ASC`). This is compatible with FL-24 (`Enrollment FOR SHARE -> OfflineSession FOR UPDATE`).
+- Release 1 `PATCH /admin/course-assignments/:id` runs inside `rbac.mutateAcademic()` (`TenantConfig FOR UPDATE`) and uses atomic `UPDATE "CourseAssignmentRule" SET ... "revision" = "revision" + 1 WHERE "id" = $1 AND "revision" = $2`, preventing lost updates.
+- **Lock-Hold Limitation:** Holding `TenantConfig FOR UPDATE` during large `dueAt` recalculations (5k–50k pairs, 5.6s–10.5s) blocks `reconcileAutoEnrollForUser` (`TenantConfig FOR SHARE`, 5s timeout). Release 2 MUST move bulk recalculation/revocation to durable chunked/background execution outside `TenantConfig FOR UPDATE`.

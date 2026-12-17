@@ -117,14 +117,14 @@ Dùng thao tác này sau lỗi HR hoặc chuyển cây vượt 100 người. M�
 
 Xem [Tài liệu triển khai FL-17 V2](../FL-17-V2-IMPLEMENTATION.md) và [Hợp đồng nghiệp vụ](../fl17-v2/BUSINESS-CONTRACTS.md).
 
-- **Nguồn ghi danh độc lập (`EnrollmentSource`):** Mọi đường cấp quyền (`AUTO_ENROLL` trực tiếp/qua gói, tự đăng ký `SELF_ENROLLMENT`, duyệt yêu cầu `APPROVAL_REQUEST`) đều ghi nhận nguồn riêng qua `recordEnrollmentSourcesBatch` (`ON CONFLICT ("enrollmentId", "sourceKey")`), giữ nguyên một `Enrollment` duy nhất theo `(userId, courseId)` và bảo toàn lịch sử khi xóa rule (`onDelete: SetNull`).
-- **Bảo vệ hủy thủ công:** `Enrollment.cancellationReason = 'ADMIN_MANUAL'` không bị tự động kích hoạt lại bởi tạo rule, sync thủ công, chuyển đơn vị hay đổi vai trò.
-- **Sửa metadata quy tắc (`PATCH /admin/course-assignments/:id`):** Yêu cầu `course_assignment:update` trong `default-academic`, `expectedRevision` (`409 ASSIGNMENT_REVISION_CONFLICT` khi xung đột), chỉ cho phép sửa `note` và `dueAt` (từ chối `400` các trường cố định như `courseId`, `programId`, `targetType`, `policy`), tính lại `Enrollment.dueAt` tối thiểu cho các khóa thuộc rule `AUTO_ENROLL`, và ghi `AuditLog` `COURSE_ASSIGNMENT.UPDATE`.
-- **Phạm vi chưa bật ở Release 1:** Smart Revoke, Diff Preview (`409 PREVIEW_STALE`), đổi đối tượng hoặc đổi chính sách phân công để sang Release 2.
+- **Nguồn ghi danh độc lập (`EnrollmentSource`):** Mọi đường cấp quyền (`AUTO_ENROLL` trực tiếp/qua gói, tự đăng ký `SELF_ENROLLMENT`, duyệt yêu cầu `APPROVAL_REQUEST`) đều ghi nhận nguồn riêng qua `recordEnrollmentSourcesBatch` (`ON CONFLICT ("enrollmentId", "sourceKey")`), giữ nguyên một `Enrollment` duy nhất theo `(userId, courseId)` và bảo toàn lịch sử khi xóa rule (`onDelete: SetNull`). Ở Release 1, `EnrollmentSource` chỉ phục vụ ghi nhận lịch sử (chưa bật Smart Revoke / vô hiệu hóa nguồn).
+- **Bảo vệ hủy thủ công:** `Enrollment.cancellationReason = 'ADMIN_MANUAL'` yêu cầu thao tác kích hoạt lại tường minh có thẩm quyền (Release 2); mọi đường tự đăng ký, đăng ký gói, duyệt yêu cầu, tạo rule, sync thủ công, đối soát HR hay xuất bản/khôi phục khóa-gói đều không được tự kích hoạt lại.
+- **Sửa metadata quy tắc (`PATCH /admin/course-assignments/:id`):** Yêu cầu `course_assignment:update` trong `default-academic`, `expectedRevision` (`409 ASSIGNMENT_REVISION_CONFLICT` khi xung đột), chỉ cho phép sửa `note` và `dueAt` (từ chối `400` các trường cố định như `courseId`, `programId`, `targetType`, `policy`), tính lại `Enrollment.dueAt` tối thiểu cho các khóa thuộc rule `AUTO_ENROLL` (bảo toàn hạn không xuất phát từ rule, đồng thời đồng bộ khi xóa rule, chuyển đơn vị HR hoặc đổi nội dung/trạng thái gói), và ghi `AuditLog` `COURSE_ASSIGNMENT.UPDATE`.
+- **Phạm vi chưa bật ở Release 1:** Smart Revoke, Diff Preview (`409 PREVIEW_STALE`), đổi đối tượng hoặc đổi chính sách phân công để sang Release 2 (yêu cầu xử lý theo lô bền vững cho quy mô 50.000 cặp).
 
 ### QA FL-17 V2 Release 1
 
-- [x] Backfill bảo thủ migration `20261227100000_fl17_v2_enrollment_foundation` giữ nguyên trạng thái, tiến độ, chứng chỉ và đánh dấu `LEGACY_UNKNOWN`.
+- [x] Backfill bảo thủ migration `20261227100000_fl17_v2_enrollment_foundation` + migration hiệu chỉnh `20261228100000_fl17_v2_harden_legacy_provenance` giữ nguyên trạng thái, tiến độ, chứng chỉ và bảo vệ bằng `LEGACY_UNKNOWN`.
 - [x] Đa nguồn `EnrollmentSource` không trùng lặp khi sync hoặc HR reconcile; xóa rule vẫn giữ provenance.
-- [x] Chặn tự động kích hoạt lại `ADMIN_MANUAL`; `PATCH /admin/course-assignments/:id` kiểm RBAC, 400 trường cấm, 409 xung đột `revision`, tính lại `dueAt` và ghi `AuditLog`.
-- [x] Playwright kiểm tra `EditAssignmentDialog` (giữ nháp khi 409, tải lại bản mới nhất, không tràn màn hình 320–1440px).
+- [x] Chặn kích hoạt lại `ADMIN_MANUAL` trên mọi đường ghi danh/đồng bộ; `PATCH /admin/course-assignments/:id` kiểm RBAC, 400 trường cấm, 409 xung đột `revision`, tính lại `dueAt` (bảo toàn hạn ngoài rule) và ghi `AuditLog`.
+- [x] Playwright kiểm tra `EditAssignmentDialog` (giữ nháp khi 409, tải lại bản mới nhất, `vi`/`en`/`zh-TW`, sáng/tối, không tràn màn hình 320–1440px).

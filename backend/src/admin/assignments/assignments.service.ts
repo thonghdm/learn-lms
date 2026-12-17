@@ -414,8 +414,15 @@ export class AssignmentsService {
           where: { id },
         });
         if (!rule) throw new NotFoundException('Assignment rule not found');
-        await this.targets.courses(db, rule.courseId, rule.programId);
+        const courseIds = await this.targets.courses(
+          db,
+          rule.courseId,
+          rule.programId,
+        );
         await db.courseAssignmentRule.delete({ where: { id } });
+        if (rule.policy === 'AUTO_ENROLL' && rule.dueAt && courseIds.length) {
+          await recalculateEnrollmentDeadlinesForCourses(db, courseIds);
+        }
         return { deleted: true };
       },
     );
