@@ -1126,7 +1126,7 @@ export const vi: Messages = {
     },
     homeworkEnabled: "Bật bài tập",
     homeworkPrompt: "Yêu cầu bài tập",
-    dueAt: "Hạn nộp",
+    dueAt: "Hạn hoàn thành khóa",
     homeworkRequired: "Bắt buộc để hoàn thành",
     allowResubmit: "Cho phép nộp lại trước khi duyệt",
     homeworkStudio: {
@@ -1359,7 +1359,8 @@ export const vi: Messages = {
     showMoreAvailableCourses: (count) => `Hiển thị thêm ${count}`,
     noAvailableCourses: "Không có khóa học phù hợp với bộ lọc.",
     removeCourse: (title) => `Xóa ${title}`,
-    publishRequirements: "Thêm ít nhất một khóa học và xuất bản tất cả khóa thành viên trước khi xuất bản chương trình.",
+    publishRequirements:
+      "Thêm ít nhất một khóa học và xuất bản tất cả khóa thành viên trước khi xuất bản chương trình.",
     electiveCreditsRequired: "Số khóa học tự chọn bắt buộc",
     certificateEnabled: "Bật chứng chỉ",
     selectCertificateTemplate: "Chọn mẫu chứng chỉ",
@@ -1516,11 +1517,13 @@ export const vi: Messages = {
     deleteTitle: "Xóa quy tắc phân công?",
     deleteHint: "Các Lượt đăng ký đã tạo được giữ lại.",
     targetRequired: "Chọn ít nhất một đơn vị, vai trò hoặc người học.",
-    groupUnionHint: "Thuộc đơn vị đã chọn (kể cả đơn vị con) HOẶC có ít nhất một vai trò đã chọn là đủ. Mỗi người chỉ tính một lần.",
+    groupUnionHint:
+      "Thuộc đơn vị đã chọn (kể cả đơn vị con) HOẶC có ít nhất một vai trò đã chọn là đủ. Mỗi người chỉ tính một lần.",
     sync: "Đồng bộ",
     syncNext: "Đồng bộ trang tiếp",
     syncEmpty: "Không còn người phù hợp trên trang này.",
-    syncIneligible: "Quy tắc không tự ghi danh hoặc chưa có nội dung đã xuất bản.",
+    syncIneligible:
+      "Quy tắc không tự ghi danh hoặc chưa có nội dung đã xuất bản.",
     syncFailed: "Đồng bộ thất bại. Kiểm tra quyền và thử lại trang này.",
     syncResult: (s, k, f) => `Đã ghi danh ${s}, bỏ qua ${k}, lỗi ${f}.`,
     unionHint:
@@ -1592,7 +1595,8 @@ export const vi: Messages = {
         loadMoreUsers: (count) => `Tải thêm ${count} học viên`,
         includedByParent: "Đã gồm từ đơn vị cha",
         orDivider: "HOẶC",
-        bothGroupsTitle: "Đang gộp theo điều kiện HOẶC (không phải lọc giao nhau)",
+        bothGroupsTitle:
+          "Đang gộp theo điều kiện HOẶC (không phải lọc giao nhau)",
         bothGroupsSummary: (unitUsers, roleUsers, totalUsers) =>
           `Đơn vị đã chọn (${unitUsers} người) + Vai trò đã chọn (${roleUsers} người) = ${totalUsers} người nhận (đã loại trùng). Nếu chỉ muốn giao cho vai trò bên trong đơn vị đó, hãy chuyển sang tab Cá nhân.`,
         selectedCount: (count) => `Đã chọn ${count}`,
@@ -4252,7 +4256,12 @@ export const vi: Messages = {
       ["Tạo tài khoản", "Bảng điều khiển", "Tìm khóa học", "Thiết lập hồ sơ"],
       ["Đăng ký khóa học", "Cấu trúc khóa học", "Nộp bài tập", "Thảo luận"],
       ["Hồ sơ", "Thông báo", "Quyền riêng tư", "Mật khẩu"],
-      ["Phương thức thanh toán", "Chu kỳ thanh toán", "Chính sách hoàn tiền", "Gói đăng ký"],
+      [
+        "Phương thức thanh toán",
+        "Chu kỳ thanh toán",
+        "Chính sách hoàn tiền",
+        "Gói đăng ký",
+      ],
     ],
     cta: "Sẵn sàng bắt đầu học?",
     intro: "Tạo tài khoản miễn phí, lưu khóa học và tiếp tục từ lần học trước.",
@@ -4380,13 +4389,15 @@ export const vi: Messages = {
         badge: "Nội bộ",
         items: {
           dashboardTitle: "Không gian học viên",
-          dashboardDesc: "Khóa bắt buộc, hạn chót, bài tập và bài kiểm tra sắp tới.",
+          dashboardDesc:
+            "Khóa bắt buộc, hạn chót, bài tập và bài kiểm tra sắp tới.",
           catalogTitle: "Danh mục đào tạo",
           catalogDesc: "Tìm kiếm khóa học nội bộ và lộ trình nhiều giai đoạn.",
           teamTitle: "Trung tâm nhóm",
           teamDesc: "Quản lý theo dõi tiến độ đơn vị và duyệt chứng chỉ ngoài.",
           attendanceTitle: "Điểm danh buổi học",
-          attendanceDesc: "Quét mã QR và ký xác nhận tham gia đào tạo trực tiếp.",
+          attendanceDesc:
+            "Quét mã QR và ký xác nhận tham gia đào tạo trực tiếp.",
         },
       },
     },
