@@ -182,9 +182,47 @@ export class EnrollmentTargetsService {
           })
         : [];
 
+    const withdrawnPairs = new Set<string>();
+    if (candidateRuleIds.length > 0) {
+      const withdrawnItems = await tx.assignmentOperationItem.findMany({
+        where: {
+          userId,
+          status: { in: ['APPLIED', 'RETAINED', 'PROTECTED'] },
+          operation: {
+            organizationId: 'default-academic',
+            ruleId: { in: candidateRuleIds },
+            type: {
+              in: [
+                'DELETE_RULE_KEEP_ENROLLMENTS',
+                'DELETE_RULE_REVOKE_ELIGIBLE',
+              ],
+            },
+            status: {
+              in: [
+                'PENDING',
+                'READY',
+                'PROCESSING',
+                'RETRY_PENDING',
+                'NEEDS_REVIEW',
+              ],
+            },
+          },
+        },
+        select: {
+          courseId: true,
+          operation: { select: { ruleId: true } },
+        },
+      });
+      for (const item of withdrawnItems) {
+        if (item.operation.ruleId) {
+          withdrawnPairs.add(`${item.operation.ruleId}:${item.courseId}`);
+        }
+      }
+    }
+
     let total = 0;
     for (const rule of rules) {
-      const eligibleCourseIds =
+      const rawCourseIds =
         rule.courseId && rule.course
           ? rule.course.organizationId === 'default-academic' &&
             rule.course.status === 'PUBLISHED'
@@ -201,6 +239,9 @@ export class EnrollmentTargetsService {
                 )
                 .map(({ courseId }) => courseId)
             : [];
+      const eligibleCourseIds = rawCourseIds.filter(
+        (cid) => !withdrawnPairs.has(`${rule.id}:${cid}`),
+      );
       if (eligibleCourseIds.length) {
         const source = ruleSourceMeta(rule);
         const changed = await this.enroll(

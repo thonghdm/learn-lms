@@ -40,6 +40,7 @@ import type {
 import { AssignmentSyncButton } from "./AssignmentSyncButton";
 import { AssignmentForm } from "./AssignmentForm";
 import { AssignmentPreviewPanel } from "./AssignmentPreviewPanel";
+import { DeleteAssignmentExecutionSection } from "./DeleteAssignmentExecutionSection";
 import { EditAssignmentDialog } from "./EditAssignmentDialog";
 
 type AssignmentView = "create" | "list";
@@ -327,15 +328,26 @@ export function CourseAssignmentsTab({ mode }: { mode: "course" | "program" }) {
                 </Button>
               ) : null}
             </div>
-          ) : deletePreview ? (
-            <AssignmentPreviewPanel
-              preview={deletePreview}
-              onPreviewRefreshed={(next) => setDeletePreview(next)}
-              onRefreshRequested={async () => {
-                if (deleting) await loadDeletePreview(deleting);
-              }}
-              onReloadRuleList={() => resource.reload()}
-            />
+          ) : deletePreview && deleting ? (
+            <div className="space-y-4">
+              <AssignmentPreviewPanel
+                preview={deletePreview}
+                onPreviewRefreshed={(next) => setDeletePreview(next)}
+                onRefreshRequested={async () => {
+                  if (deleting) await loadDeletePreview(deleting);
+                }}
+                onReloadRuleList={() => resource.reload()}
+              />
+              <DeleteAssignmentExecutionSection
+                ruleId={deleting.id}
+                preview={deletePreview}
+                onPreviewRefreshed={(next) => setDeletePreview(next)}
+                onRefreshRequested={async () => {
+                  if (deleting) await loadDeletePreview(deleting);
+                }}
+                onCompleted={() => resource.reload()}
+              />
+            </div>
           ) : null}
           <DialogFooter>
             <Button

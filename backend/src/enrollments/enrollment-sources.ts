@@ -206,8 +206,19 @@ export async function recalculateEnrollmentDeadlinesForCourses(
         ON aoi."operationId" = op."id"
        AND aoi."userId" = te."userId"
        AND aoi."courseId" = te."courseId"
-       AND aoi."status" = 'APPLIED'
+       AND (
+         (op."type" = 'DEADLINE_RECONCILE' AND aoi."status" = 'APPLIED')
+         OR (
+           op."type" IN ('DELETE_RULE_KEEP_ENROLLMENTS', 'DELETE_RULE_REVOKE_ELIGIBLE')
+           AND aoi."status" IN ('APPLIED', 'RETAINED', 'PROTECTED')
+         )
+       )
       WHERE u.active AND te.course_status <> 'ARCHIVED'
+        AND NOT (
+          op."id" IS NOT NULL
+          AND op."type" IN ('DELETE_RULE_KEEP_ENROLLMENTS', 'DELETE_RULE_REVOKE_ELIGIBLE')
+          AND aoi."id" IS NOT NULL
+        )
       GROUP BY te."id"
     )
     UPDATE "Enrollment" e

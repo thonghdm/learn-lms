@@ -49,3 +49,13 @@ On isolated PostgreSQL 16 (`127.0.0.1:55496`), `fl17-v2-phase05b-scale.e2e-spec.
 - `500 × 50` (`25,000` pairs): `3,265 ms`, `rssDelta = 38 MB`
 - `1,000 × 50` (`50,000` pairs): `6,794 ms`, `rssDelta = 203 MB`, concurrent HR `[524, 372, 395] ms`, concurrent learner `[31, 3, 20] ms`
 - Preview storage across all 4 tiers: `52,076,544` bytes (~49.7 MB)
+
+## Phase 06 Smart Revoke Scale Gate (S29 — 50,000 Pairs)
+
+On isolated PostgreSQL 16 (`127.0.0.1:55497`), `fl17-v2-phase06-scale.e2e-spec.ts` executed `DELETE_RULE_REVOKE_ELIGIBLE` across `1,000` employees × `50` courses (`49,999` active + `1` `ADMIN_MANUAL` = `50,000` pairs) with mixed protections (`SELF_ENROLLMENT`, `LEGACY_UNKNOWN`, `Certificate`, `OfflineAttendance` `REGISTERED`/`CHECKED_IN`, `ADMIN_MANUAL`), `0` timeouts, `0` deadlocks, and `0` `TenantConfig FOR UPDATE` lock holds during batch execution:
+- Delete preview planning: `10,493 ms`
+- Confirmation admission (`POST .../operations/delete`): `201 ms`
+- Manifest preparation: `6,029 ms`
+- Total batch execution (`50` batches × `1,000` items): `36,966 ms` (`p50 = 674 ms`, `p95 = 928 ms`, `p99 = 3,757 ms`, `max = 3,757 ms`)
+- Concurrent HR updates (`5` samples): `[32, 21, 38, 17, 27] ms`, `0` timeouts
+- RSS delta: `313 MB`

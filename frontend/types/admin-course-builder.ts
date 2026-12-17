@@ -417,6 +417,53 @@ export interface AssignmentChangePreviewResponse {
   executionEnabled: boolean;
 }
 
+export type DeleteAssignmentMode =
+  | "DELETE_RULE_KEEP_ENROLLMENTS"
+  | "DELETE_RULE_REVOKE_ELIGIBLE";
+
+export type AssignmentOperationStatus =
+  | "PENDING"
+  | "READY"
+  | "PROCESSING"
+  | "RETRY_PENDING"
+  | "NEEDS_REVIEW"
+  | "COMPLETED"
+  | "FAILED"
+  | "CANCELLED";
+
+export interface AssignmentOperationResponse {
+  id: string;
+  organizationId: string;
+  type: "DEADLINE_RECONCILE" | DeleteAssignmentMode;
+  ruleId: string | null;
+  targetRuleId: string | null;
+  previewId: string | null;
+  previewHash: string | null;
+  actionMode: DeleteAssignmentMode | null;
+  offlineSeatConsent: boolean;
+  status: AssignmentOperationStatus;
+  manifestSealed: boolean;
+  totalItems: number;
+  progress: {
+    totalItems: number;
+    resolvedItems: number;
+    pending: number;
+    processing: number;
+    retrying: number;
+    applied: number;
+    retained: number;
+    protected: number;
+    skipped: number;
+    failed: number;
+  };
+  failureCode: string | null;
+  failureMessage: string | null;
+  startedAt: string | null;
+  completedAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
 export interface AssignmentPreviewItemRow {
   userId: string;
   courseId: string;

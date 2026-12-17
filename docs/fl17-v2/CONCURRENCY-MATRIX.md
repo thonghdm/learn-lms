@@ -15,11 +15,11 @@
 | C09 | Concurrent `EnrollmentRequest` approve/reject (`FL-03`) | R1 (existing FL-03) | Yes (`fl17-v2-foundation.e2e-spec.ts`, competing approval decisions) | **PASS** |
 | C10 | Concurrent `PATCH /admin/course-assignments/:id` vs `POST :id/sync` | R1 | Yes (`fl17-v2-foundation.e2e-spec.ts` R1-06) | **PASS** (200 + 200 in R1-06) |
 | C11 | Diff Preview vs concurrent rule mutation (`409 PREVIEW_STALE`) | R2 Phase 05B | Yes (`fl17-v2-phase05b.e2e-spec.ts` P19–P23) | **PASS** (`409 PREVIEW_STALE` with refreshed preview) |
-| C12 | Smart Revoke vs active `VideoProgress` (`FL-06`) | R2 | No | **DEFERRED** to Release 2 |
-| C13 | Smart Revoke vs `AssessmentAttempt` / `AssessmentTimer` (`FL-08`) | R2 | No | **DEFERRED** to Release 2 |
-| C14 | Smart Revoke vs `HomeworkSubmission` (`FL-07`) | R2 | No | **DEFERRED** to Release 2 |
-| C15 | Smart Revoke vs `CourseCompletion` / `Certificate` (`FL-10`) | R2 | No | **DEFERRED** to Release 2 |
-| C16 | Smart Revoke vs `OfflineAttendance` FL-24 seat / FL-25 check-in | R2 | No | **DEFERRED** to Release 2 |
+| C12 | Smart Revoke vs active `VideoProgress` (`FL-06`) | R2 Phase 06 | Yes (`fl17-v2-phase06.e2e-spec.ts`) | **PASS** (protected & retained) |
+| C13 | Smart Revoke vs `AssessmentAttempt` / `AssessmentTimer` (`FL-08`) | R2 Phase 06 | Yes (`fl17-v2-phase06.e2e-spec.ts`) | **PASS** (protected & retained) |
+| C14 | Smart Revoke vs `HomeworkSubmission` (`FL-07`) | R2 Phase 06 | Yes (`fl17-v2-phase06.e2e-spec.ts`) | **PASS** (protected & retained) |
+| C15 | Smart Revoke vs `CourseCompletion` / `Certificate` (`FL-10`) | R2 Phase 06 | Yes (`fl17-v2-phase06.e2e-spec.ts`) | **PASS** (protected & retained) |
+| C16 | Smart Revoke vs `OfflineAttendance` FL-24 seat / FL-25 check-in | R2 Phase 06 | Yes (`fl17-v2-phase06.e2e-spec.ts`) | **PASS** (consent required; `CHECKED_IN` + signature preserved) |
 | C17 | Policy transition (`AUTO_ENROLL` <-> `APPROVAL_REQUIRED`) vs `PENDING` request | R2 | No | **DEFERRED** to Release 2 |
 | C18 | Background chunked reconciliation worker vs concurrent admin edit | R2 Phase 05A | Yes (`fl17-v2-phase05a.e2e-spec.ts` D03/D14/D16 + `fl17-v2-phase05a-scale.e2e-spec.ts` D24) | **PASS** (rule reservation `409`, `REVISION_DRIFT` -> `NEEDS_REVIEW`, concurrent HR `0` timeouts) |
 

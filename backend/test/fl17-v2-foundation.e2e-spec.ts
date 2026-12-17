@@ -732,7 +732,7 @@ describe('FL-17 V2 Release 1 foundation, migration, provenance and metadata edit
       );
       expect(deletedRuleSrc).toBeTruthy();
       expect(deletedRuleSrc?.assignmentRuleId).toBeNull();
-      expect(deletedRuleSrc?.status).toBe('ACTIVE');
+      expect(deletedRuleSrc?.status).toBe('REVOKED');
 
       await db.enrollmentSource.update({
         where: { id: deletedRuleSrc!.id },

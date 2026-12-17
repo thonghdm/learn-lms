@@ -483,11 +483,12 @@ export class LearnerDashboardService {
     const groups = new Map<string, GroupBuilder>();
     const activeRuleIds = rules.map((r) => r.id);
     const appliedOverrides = new Map<string, Date | null>();
+    const withdrawnPairs = new Set<string>();
     if (activeRuleIds.length > 0) {
       const appliedItems = await this.db.assignmentOperationItem.findMany({
         where: {
           userId,
-          status: 'APPLIED',
+          status: { in: ['APPLIED', 'RETAINED', 'PROTECTED'] },
           operation: {
             organizationId: 'default-academic',
             ruleId: { in: activeRuleIds },
@@ -504,8 +505,10 @@ export class LearnerDashboardService {
         },
         select: {
           courseId: true,
+          status: true,
           operation: {
             select: {
+              type: true,
               ruleId: true,
               proposedConfig: true,
             },
@@ -514,13 +517,16 @@ export class LearnerDashboardService {
       });
       for (const item of appliedItems) {
         if (!item.operation.ruleId) continue;
-        const cfg = item.operation.proposedConfig as {
-          dueAt?: string | null;
-        } | null;
-        appliedOverrides.set(
-          `${item.operation.ruleId}:${item.courseId}`,
-          cfg?.dueAt ? new Date(cfg.dueAt) : null,
-        );
+        const key = `${item.operation.ruleId}:${item.courseId}`;
+        if (item.operation.type === 'DEADLINE_RECONCILE') {
+          if (item.status !== 'APPLIED') continue;
+          const cfg = item.operation.proposedConfig as {
+            dueAt?: string | null;
+          } | null;
+          appliedOverrides.set(key, cfg?.dueAt ? new Date(cfg.dueAt) : null);
+        } else {
+          withdrawnPairs.add(key);
+        }
       }
     }
 
@@ -540,6 +546,7 @@ export class LearnerDashboardService {
       ];
       for (const course of courses) {
         const key = `${rule.id}:${course.id}`;
+        if (withdrawnPairs.has(key)) continue;
         const effectiveDueAt = appliedOverrides.has(key)
           ? (appliedOverrides.get(key) ?? null)
           : rule.dueAt;

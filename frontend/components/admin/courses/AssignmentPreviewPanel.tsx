@@ -138,12 +138,14 @@ export function AssignmentPreviewPanel({
 
   return (
     <div className="space-y-4">
-      <div className="rounded-lg border border-info/30 bg-info-soft p-3 text-xs text-info-foreground">
-        <div className="flex items-start gap-2">
-          <ShieldCheck aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
-          <p>{p.smartRevokeDisabledHint}</p>
+      {!preview.executionEnabled ? (
+        <div className="rounded-lg border border-info/30 bg-info-soft p-3 text-xs text-info-foreground">
+          <div className="flex items-start gap-2">
+            <ShieldCheck aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
+            <p>{p.smartRevokeDisabledHint}</p>
+          </div>
         </div>
-      </div>
+      ) : null}
 
       {staleMessage ? (
         <div

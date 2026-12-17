@@ -1,7 +1,9 @@
 import { AssignmentOperationItemStatus } from '@prisma/client';
 import {
+  IsBoolean,
   IsDateString,
   IsEnum,
+  IsIn,
   IsInt,
   IsNotEmpty,
   IsOptional,
@@ -36,6 +38,38 @@ export class CreateDeadlineReconcileOperationDto {
   @IsNotEmpty()
   @MaxLength(128)
   idempotencyKey?: string;
+}
+
+export class ConfirmDeleteAssignmentOperationDto {
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(128)
+  previewId: string;
+
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(128)
+  previewHash: string;
+
+  @IsInt()
+  @Min(1)
+  expectedRevision: number;
+
+  @IsIn(['DELETE_RULE_KEEP_ENROLLMENTS', 'DELETE_RULE_REVOKE_ELIGIBLE'])
+  actionMode: 'DELETE_RULE_KEEP_ENROLLMENTS' | 'DELETE_RULE_REVOKE_ELIGIBLE';
+
+  @IsOptional()
+  @IsBoolean()
+  offlineSeatConsent?: boolean;
+
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(128)
+  idempotencyKey: string;
+
+  @IsOptional()
+  @ValidateIf((_object, value) => value !== null && value !== undefined)
+  proposedPayload?: Record<string, unknown>;
 }
 
 export class OperationItemsQueryDto extends PageQueryDto {

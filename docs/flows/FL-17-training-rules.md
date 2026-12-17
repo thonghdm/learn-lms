@@ -99,6 +99,13 @@ Từ `/admin/courses` chọn tab chương trình, giao khóa, giao chương trì
 - **Điểm vào & API:** `POST /admin/course-assignments/:id/edit-preview`, `POST /admin/course-assignments/:id/delete-preview`, `GET /admin/assignment-previews/:previewId`, `GET /admin/assignment-previews/:previewId/items`, `POST /admin/assignment-previews/:previewId/validate`.
 - **Hành vi:** Chỉ đọc (`RepeatableRead`, 0 ms khóa `TenantConfig`), phân loại đủ cặp người dùng–khóa học, đánh giá tính hợp lệ nguồn độc lập, xếp thứ tự ưu tiên bảo vệ học tập/offline/legacy, tạo `previewHash` tất định, trả `409 PREVIEW_STALE` khi dữ liệu/revision/quyền trôi lệch, và **chưa** bật nút xác nhận thu hồi phá hủy.
 - **Chi tiết & kiểm chứng:** [Phase 05B Implementation](../fl17-v2/PHASE-05B-IMPLEMENTATION.md) · [Phase 05B Verification (P01–P28)](../fl17-v2/PHASE-05B-VERIFICATION.md).
+
+## Phase 06 — Smart Revoke & Bảo vệ dữ liệu học tập (Release 2)
+
+- **Điểm vào & API:** `POST /admin/course-assignments/:id/operations/delete` (yêu cầu `course_assignment:delete`, `previewId`, `previewHash`, `expectedRevision`, `actionMode`, `idempotencyKey`, và `offlineSeatConsent` khi giải phóng chỗ offline). `DELETE /admin/course-assignments/:id` chỉ hỗ trợ xóa giữ ghi danh (`<= 500` dòng active, vô hiệu hóa `EnrollmentSource` và tạo `MANUAL_RETENTION`).
+- **Hành vi:** Mặc định `DELETE_RULE_KEEP_ENROLLMENTS` giữ mọi ghi danh và tạo `MANUAL_RETENTION` khi không còn nguồn hợp lệ khác; `DELETE_RULE_REVOKE_ELIGIBLE` chỉ chuyển `CANCELLED` (`SMART_REVOKE`) với ghi danh chưa bắt đầu học và không có nguồn độc lập, `LEGACY_UNKNOWN`, chứng chỉ, bài nộp, bài kiểm tra, timer, video hay điểm danh offline; giữ nguyên `Enrollment.id`, lịch sử học tập và `ADMIN_MANUAL`; chặn HR/xuất bản/tính hạn khôi phục nguồn đã thu hồi.
+- **Chi tiết & kiểm chứng:** [Phase 06 Implementation](../fl17-v2/PHASE-06-IMPLEMENTATION.md) · [Phase 06 Verification (S01–S32)](../fl17-v2/PHASE-06-VERIFICATION.md).
+- [x] Xác nhận xóa quy tắc giữ ghi danh mặc định, Smart Revoke có đồng ý chỗ offline, phục hồi `PREVIEW_STALE` và `NEEDS_REVIEW` trên trình duyệt thực (`S31`).
 - [x] Đổi tab lúc options đang chờ và kiểm tra khôi phục gói có hoặc thiếu quyền giao.
 - [ ] QA phát hành kiểm tra đổi tài khoản thực, màn hình nhỏ và hai giao diện sáng/tối.
 

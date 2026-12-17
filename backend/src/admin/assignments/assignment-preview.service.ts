@@ -3,6 +3,8 @@ import {
   BadRequestException,
   ConflictException,
   ForbiddenException,
+  HttpException,
+  HttpStatus,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
@@ -25,22 +27,21 @@ import {
   PreviewItemsQueryDto,
   ValidateAssignmentPreviewDto,
 } from './assignment-preview.dto';
+import {
+  expandOrgUnitTree,
+  isSourceAuthoritativelyValid,
+  matchesRuleAudienceForUser,
+  PrimaryProtectionCategory,
+  PROTECTION_PRECEDENCE,
+  sortedStringIds,
+} from './smart-revoke-decision';
 
 const PREVIEW_TTL_MS = 15 * 60 * 1000;
 const USER_CHUNK_SIZE = 1_000;
 const ITEM_INSERT_BATCH_SIZE = 2_000;
-
-export type PrimaryProtectionCategory =
-  | 'COMPLETED_OR_CERTIFIED'
-  | 'OFFLINE_ACTIVE_OR_ATTENDED'
-  | 'OFFLINE_REGISTERED_SEAT'
-  | 'ACTIVE_ASSESSMENT_TIMER'
-  | 'ASSESSMENT_ATTEMPT'
-  | 'HOMEWORK_SUBMISSION'
-  | 'IN_PROGRESS_LEARNING'
-  | 'OTHER_ACTIVE_SOURCE'
-  | 'LEGACY_UNKNOWN'
-  | 'ADMIN_MANUAL_EXCLUDED';
+const MAX_CONCURRENT_PREVIEWS_PER_ACTOR = 2;
+const MAX_CONCURRENT_PREVIEWS_PER_TENANT = 6;
+const MAX_UNCONSUMED_PREVIEWS_PER_ACTOR = 5;
 
 export type PairOutcome =
   | 'POTENTIAL_NEW_GRANT'
@@ -133,28 +134,11 @@ interface PreviewSummary {
   requiredConfirmPermissions: string[];
 }
 
-const PROTECTION_PRECEDENCE: PrimaryProtectionCategory[] = [
-  'COMPLETED_OR_CERTIFIED',
-  'OFFLINE_ACTIVE_OR_ATTENDED',
-  'OFFLINE_REGISTERED_SEAT',
-  'ACTIVE_ASSESSMENT_TIMER',
-  'ASSESSMENT_ATTEMPT',
-  'HOMEWORK_SUBMISSION',
-  'IN_PROGRESS_LEARNING',
-  'OTHER_ACTIVE_SOURCE',
-  'LEGACY_UNKNOWN',
-];
-
 function sha256(value: unknown): string {
   return createHash('sha256').update(JSON.stringify(value)).digest('hex');
 }
 
-function sortedIds(value: unknown): string[] {
-  if (!Array.isArray(value)) return [];
-  return [
-    ...new Set(value.filter((v): v is string => typeof v === 'string')),
-  ].sort();
-}
+const sortedIds = sortedStringIds;
 
 function hasTimezoneOffset(value: string): boolean {
   return /(?:Z|[+-]\d{2}:\d{2})$/i.test(value.trim());
@@ -177,10 +161,44 @@ function minDate(a: Date | null, b: Date | null): Date | null {
 
 @Injectable()
 export class AssignmentPreviewService {
+  private readonly activeBuildsByActor = new Map<string, number>();
+  private activeBuildsTenant = 0;
+
   constructor(
     private readonly db: PrismaService,
     private readonly targets: EnrollmentTargetsService,
   ) {}
+
+  private acquirePreviewBuildSlot(actorId: string): () => void {
+    const actorCount = this.activeBuildsByActor.get(actorId) ?? 0;
+    if (
+      actorCount >= MAX_CONCURRENT_PREVIEWS_PER_ACTOR ||
+      this.activeBuildsTenant >= MAX_CONCURRENT_PREVIEWS_PER_TENANT
+    ) {
+      throw new HttpException(
+        {
+          code: 'PREVIEW_CONCURRENCY_LIMIT',
+          message:
+            'Too many concurrent preview builds in progress. Please wait and try again.',
+        },
+        HttpStatus.TOO_MANY_REQUESTS,
+      );
+    }
+    this.activeBuildsByActor.set(actorId, actorCount + 1);
+    this.activeBuildsTenant += 1;
+    let released = false;
+    return () => {
+      if (released) return;
+      released = true;
+      const current = this.activeBuildsByActor.get(actorId) ?? 1;
+      if (current <= 1) {
+        this.activeBuildsByActor.delete(actorId);
+      } else {
+        this.activeBuildsByActor.set(actorId, current - 1);
+      }
+      this.activeBuildsTenant = Math.max(0, this.activeBuildsTenant - 1);
+    };
+  }
 
   async createEditPreview(
     actor: SessionActor,
@@ -390,6 +408,14 @@ export class AssignmentPreviewService {
       preview.actionType === 'DELETE' ? 'delete' : 'update';
     await this.requireAuthorizedActor(this.db, actor, requiredAction);
 
+    if (preview.consumedAt || preview.operationId) {
+      throw new ConflictException({
+        code: 'PREVIEW_ALREADY_CONSUMED',
+        reason: 'PREVIEW_ALREADY_CONSUMED',
+        message: 'Assignment preview has already been consumed by an operation.',
+      });
+    }
+
     if (preview.expiresAt.getTime() <= Date.now()) {
       throw new ConflictException({
         code: 'PREVIEW_STALE',
@@ -582,58 +608,66 @@ export class AssignmentPreviewService {
     const requiredAction = actionType === 'DELETE' ? 'delete' : 'update';
     await this.requireAuthorizedActor(this.db, actor, requiredAction);
 
-    const computed = await this.db.$transaction(
-      async (tx) => {
-        const rule = await tx.courseAssignmentRule.findFirst({
-          where: { id: ruleId, ...academicRules },
-        });
-        if (!rule) {
-          throw new NotFoundException('Assignment rule not found');
-        }
-        if (rule.revision !== dto.expectedRevision) {
-          throw new ConflictException({
-            code: 'ASSIGNMENT_REVISION_CONFLICT',
-            message: 'Assignment rule was modified by another administrator.',
-            currentRevision: rule.revision,
+    const releaseSlot = this.acquirePreviewBuildSlot(actor.id);
+    let computed: Awaited<
+      ReturnType<AssignmentPreviewService['computePreviewInTx']>
+    >;
+    try {
+      computed = await this.db.$transaction(
+        async (tx) => {
+          const rule = await tx.courseAssignmentRule.findFirst({
+            where: { id: ruleId, ...academicRules },
           });
-        }
+          if (!rule) {
+            throw new NotFoundException('Assignment rule not found');
+          }
+          if (rule.revision !== dto.expectedRevision) {
+            throw new ConflictException({
+              code: 'ASSIGNMENT_REVISION_CONFLICT',
+              message: 'Assignment rule was modified by another administrator.',
+              currentRevision: rule.revision,
+            });
+          }
 
-        const canonicalProposed: CanonicalProposedPayload =
-          actionType === 'DELETE'
-            ? {
-                action: 'DELETE',
-                targetType: rule.targetType,
-                orgUnitIds: [],
-                roleIds: [],
-                userIds: [],
-                policy: rule.policy,
-                dueAt: null,
-                note: null,
-              }
-            : await this.canonicalizeEditPayload(
-                tx,
-                rule,
-                dto as EditAssignmentPreviewDto,
-              );
+          const canonicalProposed: CanonicalProposedPayload =
+            actionType === 'DELETE'
+              ? {
+                  action: 'DELETE',
+                  targetType: rule.targetType,
+                  orgUnitIds: [],
+                  roleIds: [],
+                  userIds: [],
+                  policy: rule.policy,
+                  dueAt: null,
+                  note: null,
+                }
+              : await this.canonicalizeEditPayload(
+                  tx,
+                  rule,
+                  dto as EditAssignmentPreviewDto,
+                );
 
-        const proposedPayloadHash =
-          actionType === 'DELETE'
-            ? sha256({ action: 'DELETE' })
-            : sha256(canonicalProposed);
+          const proposedPayloadHash =
+            actionType === 'DELETE'
+              ? sha256({ action: 'DELETE' })
+              : sha256(canonicalProposed);
 
-        return this.computePreviewInTx(
-          tx,
-          actor.id,
-          rule,
-          actionType,
-          canonicalProposed,
-          proposedPayloadHash,
-        );
-      },
-      { isolationLevel: 'RepeatableRead' },
-    );
+          return this.computePreviewInTx(
+            tx,
+            actor.id,
+            rule,
+            actionType,
+            canonicalProposed,
+            proposedPayloadHash,
+          );
+        },
+        { isolationLevel: 'RepeatableRead' },
+      );
+    } finally {
+      releaseSlot();
+    }
 
-    await this.cleanupExpiredPreviews();
+    await this.cleanupExpiredPreviews(actor.id);
     const stored = await this.storeComputedPreview(
       actor.id,
       ruleId,
@@ -1787,16 +1821,41 @@ export class AssignmentPreviewService {
     return created;
   }
 
-  private async cleanupExpiredPreviews() {
+  private async cleanupExpiredPreviews(actorId?: string) {
     await this.db.$executeRaw`
-      DELETE FROM "AssignmentChangePreview"
-      WHERE "id" IN (
-        SELECT "id" FROM "AssignmentChangePreview"
-        WHERE "expiresAt" < timezone('UTC', CURRENT_TIMESTAMP) - interval '1 hour'
-        ORDER BY "expiresAt" ASC
+      DELETE FROM "AssignmentChangePreview" p
+      WHERE p."id" IN (
+        SELECT sub."id" FROM "AssignmentChangePreview" sub
+        WHERE sub."expiresAt" < timezone('UTC', CURRENT_TIMESTAMP) - interval '5 minutes'
+          AND sub."consumedAt" IS NULL
+          AND sub."operationId" IS NULL
+          AND NOT EXISTS (
+            SELECT 1 FROM "AssignmentOperation" op
+            WHERE op."previewId" = sub."id"
+          )
+        ORDER BY sub."expiresAt" ASC
         LIMIT 100
       )
     `;
+
+    if (actorId) {
+      await this.db.$executeRaw`
+        DELETE FROM "AssignmentChangePreview" p
+        WHERE p."id" IN (
+          SELECT sub."id" FROM "AssignmentChangePreview" sub
+          WHERE sub."organizationId" = ${academic}
+            AND sub."actorId" = ${actorId}
+            AND sub."consumedAt" IS NULL
+            AND sub."operationId" IS NULL
+            AND NOT EXISTS (
+              SELECT 1 FROM "AssignmentOperation" op
+              WHERE op."previewId" = sub."id"
+            )
+          ORDER BY sub."createdAt" DESC
+          OFFSET ${MAX_UNCONSUMED_PREVIEWS_PER_ACTOR - 1}
+        )
+      `;
+    }
   }
 
   private formatPreviewResponse(preview: {
@@ -1826,7 +1885,7 @@ export class AssignmentPreviewService {
       expiresAt: preview.expiresAt,
       validatedAt: preview.validatedAt,
       createdAt: preview.createdAt,
-      executionEnabled: false,
+      executionEnabled: preview.actionType === 'DELETE',
     };
   }
 
@@ -1908,174 +1967,9 @@ export class AssignmentPreviewService {
     throw new NotFoundException('Assignment rule has no course or program');
   }
 
-  private expandOrgUnits(
-    units: Array<{ id: string; parentId: string | null }>,
-    rootIds: string[],
-  ): Set<string> {
-    const expanded = new Set(rootIds);
-    let changed = true;
-    while (changed) {
-      changed = false;
-      for (const u of units) {
-        if (u.parentId && expanded.has(u.parentId) && !expanded.has(u.id)) {
-          expanded.add(u.id);
-          changed = true;
-        }
-      }
-    }
-    return expanded;
-  }
-
-  private matchesRuleAudience(
-    userId: string,
-    userMeta: {
-      activeAcademic: boolean;
-      orgUnitId: string | null;
-      roleIds: Set<string>;
-    },
-    rule: {
-      targetType: AssignmentTargetType;
-      orgUnitIds: Prisma.JsonValue;
-      roleIds: Prisma.JsonValue;
-      userIds: Prisma.JsonValue;
-    },
-    expandedUnits: Set<string>,
-  ): boolean {
-    if (!userMeta.activeAcademic) return false;
-    if (rule.targetType === 'INDIVIDUAL') {
-      return sortedIds(rule.userIds).includes(userId);
-    }
-    if (userMeta.orgUnitId && expandedUnits.has(userMeta.orgUnitId)) {
-      return true;
-    }
-    const rIds = sortedIds(rule.roleIds);
-    return rIds.some((rid) => userMeta.roleIds.has(rid));
-  }
-
-  private isSourceAuthoritativelyValid(
-    src: {
-      sourceType: string;
-      assignmentRuleId: string | null;
-      enrollmentRequestId: string | null;
-      assignmentRule: {
-        id: string;
-        policy: AssignmentPolicy;
-        courseId: string | null;
-        programId: string | null;
-        targetType: AssignmentTargetType;
-        orgUnitIds: Prisma.JsonValue;
-        roleIds: Prisma.JsonValue;
-        userIds: Prisma.JsonValue;
-        course: { organizationId: string; status: CourseStatus } | null;
-        program: {
-          status: string;
-          courses: Array<{ courseId: string }>;
-        } | null;
-      } | null;
-      enrollmentRequest: {
-        id: string;
-        userId: string;
-        courseId: string | null;
-        programId: string | null;
-        status: string;
-      } | null;
-    },
-    userId: string,
-    course: {
-      id: string;
-      status: CourseStatus;
-      enrollmentMode: CourseEnrollmentMode;
-    },
-    userMeta:
-      | {
-          activeAcademic: boolean;
-          orgUnitId: string | null;
-          roleIds: Set<string>;
-        }
-      | undefined,
-    allUnits: Array<{ id: string; parentId: string | null }>,
-    otherMatchedAutoRuleIds: Set<string>,
-  ): boolean {
-    switch (src.sourceType) {
-      case 'COURSE_ASSIGNMENT': {
-        if (
-          !src.assignmentRule ||
-          src.assignmentRule.policy !== 'AUTO_ENROLL'
-        ) {
-          return false;
-        }
-        if (src.assignmentRule.courseId !== course.id) return false;
-        if (course.status !== 'PUBLISHED') return false;
-        if (otherMatchedAutoRuleIds.has(src.assignmentRule.id)) return true;
-        if (!userMeta) return false;
-        const expanded = this.expandOrgUnits(
-          allUnits,
-          src.assignmentRule.targetType === 'GROUP'
-            ? sortedIds(src.assignmentRule.orgUnitIds)
-            : [],
-        );
-        return this.matchesRuleAudience(
-          userId,
-          userMeta,
-          src.assignmentRule,
-          expanded,
-        );
-      }
-      case 'PROGRAM_ASSIGNMENT': {
-        if (
-          !src.assignmentRule ||
-          src.assignmentRule.policy !== 'AUTO_ENROLL'
-        ) {
-          return false;
-        }
-        if (
-          !src.assignmentRule.program ||
-          src.assignmentRule.program.status !== 'PUBLISHED'
-        ) {
-          return false;
-        }
-        if (course.status !== 'PUBLISHED') return false;
-        if (
-          !src.assignmentRule.program.courses.some(
-            (pc) => pc.courseId === course.id,
-          )
-        ) {
-          return false;
-        }
-        if (otherMatchedAutoRuleIds.has(src.assignmentRule.id)) return true;
-        if (!userMeta) return false;
-        const expanded = this.expandOrgUnits(
-          allUnits,
-          src.assignmentRule.targetType === 'GROUP'
-            ? sortedIds(src.assignmentRule.orgUnitIds)
-            : [],
-        );
-        return this.matchesRuleAudience(
-          userId,
-          userMeta,
-          src.assignmentRule,
-          expanded,
-        );
-      }
-      case 'APPROVAL_REQUEST': {
-        const req = src.enrollmentRequest;
-        if (!req || req.status !== 'APPROVED' || req.userId !== userId) {
-          return false;
-        }
-        if (req.courseId === course.id) return true;
-        if (req.programId && course.enrollmentMode === 'PUBLIC') return true;
-        return false;
-      }
-      case 'SELF_ENROLLMENT':
-        return course.enrollmentMode === 'PUBLIC';
-      case 'ADMIN_MANUAL':
-      case 'MANUAL_RETENTION':
-        return true;
-      case 'LEGACY_UNKNOWN':
-      default:
-        return false;
-    }
-  }
+  private readonly expandOrgUnits = expandOrgUnitTree;
+  private readonly matchesRuleAudience = matchesRuleAudienceForUser;
+  private readonly isSourceAuthoritativelyValid = isSourceAuthoritativelyValid;
 
   private async requireAuthorizedActor(
     db: Db,

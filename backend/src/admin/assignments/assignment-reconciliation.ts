@@ -36,6 +36,39 @@ export async function reconcileGrants(
   if (requireAuthority && !allowed)
     throw new ForbiddenException('Assignment permission required');
   if (!courseIds.length) return;
+  const withdrawnItems = await db.assignmentOperationItem.findMany({
+    where: {
+      courseId: { in: courseIds },
+      status: { in: ['APPLIED', 'RETAINED', 'PROTECTED'] },
+      operation: {
+        organizationId: 'default-academic',
+        ruleId: { in: rules.map((r) => r.id) },
+        type: {
+          in: ['DELETE_RULE_KEEP_ENROLLMENTS', 'DELETE_RULE_REVOKE_ELIGIBLE'],
+        },
+        status: {
+          in: [
+            'PENDING',
+            'READY',
+            'PROCESSING',
+            'RETRY_PENDING',
+            'NEEDS_REVIEW',
+          ],
+        },
+      },
+    },
+    select: {
+      userId: true,
+      courseId: true,
+      operation: { select: { ruleId: true } },
+    },
+  });
+  const withdrawnPairs = new Set<string>();
+  for (const item of withdrawnItems) {
+    if (item.operation.ruleId) {
+      withdrawnPairs.add(`${item.operation.ruleId}:${item.userId}:${item.courseId}`);
+    }
+  }
   const recipients = new Map<string, { id: string }[]>();
   const allMatchedByRule = new Map<string, { id: string }[]>();
   const seen = new Set<string>();
@@ -71,33 +104,39 @@ export async function reconcileGrants(
   for (const rule of rules) {
     const source = ruleSourceMeta(rule);
     const users = recipients.get(rule.id);
-    if (users?.length) {
-      const changed = await targets.enroll(db, users, courseIds, {
-        dueAt: rule.dueAt,
-        assignmentRuleId: rule.id,
-        programId: rule.programId,
-        sourceType: source.sourceType,
-        sourceKey: source.sourceKey,
-        grantedById: actor.id,
-        onlyMissing: true,
-      });
-      await recordAssignment(db, actor.id, rule.id, 'RECONCILE', {
-        ...scope,
-        matched: users.length,
-        changed,
-      });
-    }
-    const allMatched = allMatchedByRule.get(rule.id) ?? [];
-    const secondary = users
-      ? allMatched.filter((u) => !users.some((primary) => primary.id === u.id))
-      : allMatched;
-    if (secondary.length) {
-      await recordEnrollmentSourcesBatch(db, {
-        userIds: secondary.map((u) => u.id),
-        courseIds,
-        ...source,
-        grantedById: actor.id,
-      });
+    for (const cid of courseIds) {
+      const eligiblePrimary = (users ?? []).filter(
+        (u) => !withdrawnPairs.has(`${rule.id}:${u.id}:${cid}`),
+      );
+      if (eligiblePrimary.length) {
+        const changed = await targets.enroll(db, eligiblePrimary, [cid], {
+          dueAt: rule.dueAt,
+          assignmentRuleId: rule.id,
+          programId: rule.programId,
+          sourceType: source.sourceType,
+          sourceKey: source.sourceKey,
+          grantedById: actor.id,
+          onlyMissing: true,
+        });
+        await recordAssignment(db, actor.id, rule.id, 'RECONCILE', {
+          ...scope,
+          matched: eligiblePrimary.length,
+          changed,
+        });
+      }
+      const allMatched = allMatchedByRule.get(rule.id) ?? [];
+      const secondary = (users
+        ? allMatched.filter((u) => !users.some((primary) => primary.id === u.id))
+        : allMatched
+      ).filter((u) => !withdrawnPairs.has(`${rule.id}:${u.id}:${cid}`));
+      if (secondary.length) {
+        await recordEnrollmentSourcesBatch(db, {
+          userIds: secondary.map((u) => u.id),
+          courseIds: [cid],
+          ...source,
+          grantedById: actor.id,
+        });
+      }
     }
   }
 }

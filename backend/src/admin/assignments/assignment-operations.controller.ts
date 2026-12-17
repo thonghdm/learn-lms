@@ -17,6 +17,7 @@ import {
 } from '../../rbac/permissions.decorator';
 import { PermissionsGuard } from '../../rbac/permissions.guard';
 import {
+  ConfirmDeleteAssignmentOperationDto,
   CreateDeadlineReconcileOperationDto,
   OperationItemsQueryDto,
 } from './assignment-operations.dto';
@@ -40,6 +41,17 @@ export class AssignmentOperationsController {
   }
 
   @Header('Cache-Control', 'private, no-store')
+  @Post('course-assignments/:id/operations/delete')
+  @RequirePermission('course_assignment', 'delete')
+  confirmDeleteRule(
+    @Req() req,
+    @Param('id') id: string,
+    @Body() dto: ConfirmDeleteAssignmentOperationDto,
+  ) {
+    return this.operations.createDeleteRuleOperation(req.user, id, dto);
+  }
+
+  @Header('Cache-Control', 'private, no-store')
   @Get('assignment-operations/:id')
   @RequirePermission('course_assignment', 'view')
   getOperation(@Param('id') id: string) {
@@ -59,7 +71,7 @@ export class AssignmentOperationsController {
   @Header('Cache-Control', 'private, no-store')
   @Post('assignment-operations/:id/retry')
   @HttpCode(200)
-  @RequirePermission('course_assignment', 'update')
+  @RequirePermission('course_assignment', 'view')
   retryOperation(@Req() req, @Param('id') id: string) {
     return this.operations.retryOperation(req.user, id);
   }
@@ -67,7 +79,7 @@ export class AssignmentOperationsController {
   @Header('Cache-Control', 'private, no-store')
   @Post('assignment-operations/:id/cancel')
   @HttpCode(200)
-  @RequirePermission('course_assignment', 'update')
+  @RequirePermission('course_assignment', 'view')
   cancelOperation(@Req() req, @Param('id') id: string) {
     return this.operations.cancelOperation(req.user, id);
   }

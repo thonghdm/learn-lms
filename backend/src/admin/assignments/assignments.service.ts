@@ -1,6 +1,10 @@
 import { recordAssignment, syncRulePage } from './assignment-reconciliation';
 import { academicRules } from '../../enrollments/mandatory-course';
-import { recalculateEnrollmentDeadlinesForCourses } from '../../enrollments/enrollment-sources';
+import {
+  recalculateEnrollmentDeadlinesForCourses,
+  recordEnrollmentSourcesBatch,
+} from '../../enrollments/enrollment-sources';
+import { isSourceAuthoritativelyValid } from './smart-revoke-decision';
 import {
   UnprocessableEntityException,
   BadRequestException,
@@ -428,8 +432,8 @@ export class AssignmentsService {
       'course_assignment',
       'delete',
       async (db) => {
-        const rule = await db.courseAssignmentRule.findUnique({
-          where: { id },
+        const rule = await db.courseAssignmentRule.findFirst({
+          where: { id, ...academicRules },
         });
         if (!rule) throw new NotFoundException('Assignment rule not found');
         await this.operations?.assertNoActiveRuleOperation(db, id);
@@ -438,11 +442,158 @@ export class AssignmentsService {
           rule.courseId,
           rule.programId,
         );
+        if (courseIds.length > 0) {
+          const probe = await db.enrollment.findMany({
+            where: { courseId: { in: courseIds }, status: 'ACTIVE' },
+            select: { id: true },
+            take: 501,
+          });
+          if (probe.length > 500) {
+            throw new UnprocessableEntityException({
+              code: 'ASSIGNMENT_DELETE_PREVIEW_REQUIRED',
+              message:
+                'Assignment rule affects more than 500 enrollments; use the preview and durable delete operation.',
+            });
+          }
+
+          await db.enrollmentSource.updateMany({
+            where: {
+              assignmentRuleId: id,
+              status: 'ACTIVE',
+              organizationId: academic,
+            },
+            data: {
+              status: 'REVOKED',
+              revokedById: actor.id,
+              revokedAt: new Date(),
+              revokeReason: 'RULE_DELETED_KEEP_ENROLLMENTS',
+            },
+          });
+
+          const affectedEnrollments = await db.enrollment.findMany({
+            where: {
+              courseId: { in: courseIds },
+              status: 'ACTIVE',
+              OR: [
+                { assignmentRuleId: id },
+                { sources: { some: { assignmentRuleId: id } } },
+              ],
+            },
+            include: {
+              course: {
+                select: { id: true, status: true, enrollmentMode: true },
+              },
+              sources: {
+                where: { status: 'ACTIVE' },
+                include: {
+                  assignmentRule: {
+                    include: {
+                      course: { select: { organizationId: true, status: true } },
+                      program: {
+                        select: {
+                          status: true,
+                          courses: { select: { courseId: true } },
+                        },
+                      },
+                    },
+                  },
+                  enrollmentRequest: {
+                    select: {
+                      id: true,
+                      userId: true,
+                      courseId: true,
+                      programId: true,
+                      status: true,
+                    },
+                  },
+                },
+              },
+            },
+          });
+
+          if (affectedEnrollments.length > 0) {
+            const allUnits = await db.orgUnit.findMany({
+              select: { id: true, parentId: true },
+            });
+            const affectedUserIds = [
+              ...new Set(affectedEnrollments.map((e) => e.userId)),
+            ];
+            const users = await db.user.findMany({
+              where: { id: { in: affectedUserIds } },
+              select: {
+                id: true,
+                active: true,
+                orgUnitId: true,
+                memberships: {
+                  where: { organizationId: academic, active: true },
+                  select: { id: true },
+                },
+                userRoles: { select: { roleId: true } },
+              },
+            });
+            const userMetaMap = new Map(
+              users.map((u) => [
+                u.id,
+                {
+                  activeAcademic: u.active && u.memberships.length > 0,
+                  orgUnitId: u.orgUnitId,
+                  roleIds: new Set(u.userRoles.map((r) => r.roleId)),
+                },
+              ]),
+            );
+
+            for (const enrollment of affectedEnrollments) {
+              const userMeta = userMetaMap.get(enrollment.userId);
+              const hasLegacy = enrollment.sources.some(
+                (s) => s.sourceType === 'LEGACY_UNKNOWN',
+              );
+              const hasValidOther = enrollment.sources.some(
+                (s) =>
+                  s.assignmentRuleId !== id &&
+                  isSourceAuthoritativelyValid(
+                    s,
+                    enrollment.userId,
+                    enrollment.course,
+                    userMeta,
+                    allUnits,
+                  ),
+              );
+              if (!hasLegacy && !hasValidOther) {
+                await recordEnrollmentSourcesBatch(db, {
+                  userIds: [enrollment.userId],
+                  courseIds: [enrollment.courseId],
+                  sourceType: 'MANUAL_RETENTION',
+                  sourceKey: `MANUAL_RETENTION:${id}`,
+                  programId: rule.programId,
+                  grantedById: actor.id,
+                });
+              }
+            }
+          }
+        }
+
         await db.courseAssignmentRule.delete({ where: { id } });
         if (rule.policy === 'AUTO_ENROLL' && rule.dueAt && courseIds.length) {
           await recalculateEnrollmentDeadlinesForCourses(db, courseIds);
         }
-        return { deleted: true };
+        await db.auditLog.create({
+          data: {
+            actorId: actor.id,
+            resourceId: id,
+            resourceType: 'CourseAssignmentRule',
+            action: 'COURSE_ASSIGNMENT.DELETE',
+            source: 'HTTP',
+            auditScope: 'ACADEMIC',
+            organizationId: academic,
+            metadataJson: {
+              actionMode: 'DELETE_RULE_KEEP_ENROLLMENTS',
+              policy: rule.policy,
+              courseId: rule.courseId,
+              programId: rule.programId,
+            },
+          },
+        });
+        return { deleted: true, actionMode: 'DELETE_RULE_KEEP_ENROLLMENTS' };
       },
     );
   }

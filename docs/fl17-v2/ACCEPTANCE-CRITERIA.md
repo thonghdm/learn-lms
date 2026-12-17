@@ -41,8 +41,8 @@ Evidence from the original audit is retained for R1-AC01–R1-AC05. See [command
 | --- | --- | --- |
 | **AC01 – AC20** | Phase 01 Source Audit, Phase 02 Business Contracts, Phase 03 Provenance & Safe Migration, Phase 04 Basic Metadata Editing | **PARTIAL** (see R1-AC15 and R1-AC27) |
 | **AC21 – AC28** | Diff Preview (`409 PREVIEW_STALE`), Target/Policy Editing, Explicit Admin Cancel/Reactivate | **PARTIAL** (Phase 05B Diff Preview, `409 PREVIEW_STALE`, and confirmation validation **PASS** via P01–P28; target/policy execution & Smart Revoke **DEFERRED**) |
-| **AC29 – AC38** | Smart Revoke Execution (`MANUAL_RETENTION`, FL-06/07/08/10 protection, FL-24 seat confirmation, FL-25 preservation) | **DEFERRED** to Release 2 |
-| **AC39 – AC48** | Persistent Background Batch/Worker Infrastructure, 50,000-Pair Scale Gate (without `TenantConfig FOR UPDATE` blocking), Advanced AND/OR Targeting, Full-Stack Live E2E | **PARTIAL** (Phase 05A durable worker + D01–D24 50,000-pair gate **PASS**; AND/OR targeting & Smart Revoke **DEFERRED**) |
+| **AC29 – AC38** | Smart Revoke Execution (`MANUAL_RETENTION`, FL-06/07/08/10 protection, FL-24 seat confirmation, FL-25 preservation) | **PASS** (Phase 06 S01–S32 **PASS**; see [Phase 06 Verification](PHASE-06-VERIFICATION.md)) |
+| **AC39 – AC48** | Persistent Background Batch/Worker Infrastructure, 50,000-Pair Scale Gate (without `TenantConfig FOR UPDATE` blocking), Advanced AND/OR Targeting, Full-Stack Live E2E | **PARTIAL** (Phase 05A D01–D24, Phase 06 S29/S31 50k + live full-stack **PASS**; AND/OR targeting & policy transitions **DEFERRED**) |
 
 ## 3. Phase 05A Gate Criteria (D01–D24)
 
