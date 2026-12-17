@@ -120,7 +120,7 @@ Từ `/admin/courses` chọn tab chương trình, giao khóa, giao chương trì
 
 ## Phase 08 — Cổng nghiệm thu cuối kỳ Release 2
 
-- **Khắc phục & siết cuối kỳ:** Sửa `processEditRuleBatchInTx` để giải quyết `EnrollmentRequest` `PENDING` cấp chương trình xuyên ranh giới lô (`AssignmentOperationItem` `APPLIED` tích lũy + `grantedPairs`), chuẩn hóa tạm dừng `DUPLICATE_ASSIGNMENT_RULE` khi hoàn tất `EDIT_RULE`, và trả `executionEnabled: true` từ `validatePreview`.
+- **Khắc phục & siết cuối kỳ:** Sửa `processEditRuleBatchInTx` để giải quyết `EnrollmentRequest` `PENDING` cấp chương trình xuyên ranh giới lô (`AssignmentOperationItem` `APPLIED` tích lũy đã xác minh `Enrollment` và `EnrollmentSource` hiện đang `ACTIVE` + `grantedPairs`, không tự duyệt nếu ghi danh ở lô trước đã bị hủy sau đó), chuẩn hóa tạm dừng `DUPLICATE_ASSIGNMENT_RULE` khi hoàn tất `EDIT_RULE`, và trả `executionEnabled: true` từ `validatePreview`.
 - **Kiểm chứng & vận hành:** [Release 2 Final Gate](../fl17-v2/RELEASE-2-FINAL-GATE.md) · [Release 2 Deployment Runbook](../fl17-v2/RELEASE-2-DEPLOYMENT-RUNBOOK.md). Đã chạy `fl17-v2-phase08-gate.e2e-spec.ts` (3/3), hồi quy 18 suite E2E (111/111), scale/migration/worker (19/19), Playwright mock (4/4) và live full-stack (`fl17-v2-phase07-live.spec.ts` 1/1).
 
 ## D17-07 · Xuất bản và phục hồi ghi danh

@@ -45,12 +45,17 @@
 
 ## 4. Backup, Restore & Migration Recovery
 
+- **Clean-database restoration requirement (do not restore in-place with `--clean`):**
+  - `pg_restore --clean --if-exists` against an already-migrated Release 2 database only drops objects present in the pre-upgrade dump and leaves Release 2-only tables, columns, enums, and `_prisma_migrations` entries behind.
+  - Always restore `pre_r2_backup.dump` into a **clean target database** (drop and recreate the database or target schema first, then run `pg_restore --dbname="$CLEAN_DATABASE_URL" pre_r2_backup.dump`).
+- **Data-loss warning on rollback:**
+  - Restoring `pre_r2_backup.dump` **permanently discards all post-backup writes** committed after the backup was taken (including new enrollments, cancellations, assignment operations, completions, and audit logs).
 - **If `prisma migrate deploy` fails before any Release 2 traffic:**
   - Inspect `_prisma_migrations` and PostgreSQL logs.
-  - Restore `pre_r2_backup.dump` (`pg_restore --clean --if-exists --dbname="$DATABASE_URL" pre_r2_backup.dump`) or resolve the failed migration with `prisma migrate resolve --rolled-back <migration_name>` after fixing the environmental cause, then re-run `prisma migrate deploy`.
+  - Either fix the environmental cause and resolve the failed migration with `prisma migrate resolve --rolled-back <migration_name>` before re-running `prisma migrate deploy`, or restore `pre_r2_backup.dump` into a **clean target database**.
 - **If an emergency rollback is required after Release 2 traffic:**
   - Drain Release 2 backend/workers first.
-  - Restore `pre_r2_backup.dump` into a clean target database before starting Release 1 binaries.
+  - Restore `pre_r2_backup.dump` into a **clean target database** before starting Release 1 binaries (accepting loss of post-backup writes, or use forward-recovery with a Release 2 hotfix if post-backup writes must be preserved).
 
 ## 5. Worker Lifecycle, Graceful Shutdown & Operational Recovery
 

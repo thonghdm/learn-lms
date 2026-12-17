@@ -4,6 +4,7 @@ import { JwtService } from '@nestjs/jwt';
 import { Test } from '@nestjs/testing';
 import request from 'supertest';
 import { AppModule } from '../src/app.module';
+import { AssignmentOperationsService } from '../src/admin/assignments/assignment-operations.service';
 import { AssignmentOperationsWorker } from '../src/admin/assignments/assignment-operations.worker';
 import { PrismaService } from '../src/prisma/prisma.service';
 import {
@@ -726,6 +727,145 @@ describe('FL-17 V2 Phase 08 — Release 2 Acceptance Gate (G02–G05)', () => {
       where: { id: enr2.id },
     });
     expect(enr2After?.status).toBe('ACTIVE');
+  });
+
+  it('G03: keeps program PENDING request PENDING across batch boundaries when an earlier APPLIED enrollment is cancelled before the final batch', async () => {
+    const sysAdmin = await createActor([], { isSystemAdmin: true });
+    const unit = uid('unit');
+    await db.orgUnit.create({
+      data: { id: unit, code: unit, nameI18n: { en: 'Unit' }, active: true },
+    });
+    const learner = await createLearner(unit);
+
+    const c1 = await db.course.create({
+      data: {
+        id: uid('c1'),
+        code: uid('C1'),
+        title: 'Prog Cancel Course 1',
+        price: 0,
+        authorId: sysAdmin.userId,
+        organizationId: 'default-academic',
+        status: 'PUBLISHED',
+        isPublic: true,
+        enrollmentMode: 'APPROVAL_REQUIRED',
+      },
+    });
+    const c2 = await db.course.create({
+      data: {
+        id: uid('c2'),
+        code: uid('C2'),
+        title: 'Prog Cancel Course 2',
+        price: 0,
+        authorId: sysAdmin.userId,
+        organizationId: 'default-academic',
+        status: 'PUBLISHED',
+        isPublic: true,
+        enrollmentMode: 'APPROVAL_REQUIRED',
+      },
+    });
+    const program = await db.learningProgram.create({
+      data: {
+        id: uid('prog'),
+        code: uid('PROG'),
+        title: 'Multi-Course Cancel Program',
+        status: 'PUBLISHED',
+        courses: {
+          create: [
+            { courseId: c1.id, order: 0 },
+            { courseId: c2.id, order: 1 },
+          ],
+        },
+      },
+    });
+    const progRule = await db.courseAssignmentRule.create({
+      data: {
+        id: uid('prule'),
+        programId: program.id,
+        targetType: 'INDIVIDUAL',
+        userIds: [learner],
+        policy: 'APPROVAL_REQUIRED',
+        createdById: sysAdmin.userId,
+      },
+    });
+    const progReq = await db.enrollmentRequest.create({
+      data: {
+        id: uid('preq'),
+        userId: learner,
+        programId: program.id,
+        status: 'PENDING',
+      },
+    });
+
+    const editPrev = await apiPost(
+      `/admin/course-assignments/${progRule.id}/edit-preview`,
+      sysAdmin.token,
+    ).send({
+      expectedRevision: 1,
+      policy: 'AUTO_ENROLL',
+      targetType: 'INDIVIDUAL',
+      userIds: [learner],
+      orgUnitIds: [],
+      roleIds: [],
+    });
+    expect(editPrev.status).toBe(200);
+
+    const editConfirm = await apiPost(
+      `/admin/course-assignments/${progRule.id}/operations/edit`,
+      sysAdmin.token,
+    ).send({
+      previewId: editPrev.body.previewId,
+      previewHash: editPrev.body.previewHash,
+      expectedRevision: editPrev.body.ruleRevision,
+      idempotencyKey: uid('idem-prog-cancel'),
+      proposedPayload: {
+        policy: 'AUTO_ENROLL',
+        targetType: 'INDIVIDUAL',
+        userIds: [learner],
+        orgUnitIds: [],
+        roleIds: [],
+      },
+    });
+    expect(editConfirm.status).toBe(201);
+
+    const opsService = app.get(AssignmentOperationsService);
+    const claimed = await opsService.claimNextOperation(opsService.workerId);
+    expect(claimed).not.toBeNull();
+    let manifestReady = claimed!.manifestSealed;
+    while (!manifestReady) {
+      const prep = await opsService.prepareOperationManifest(claimed!, {
+        workerId: opsService.workerId,
+      });
+      manifestReady = prep.manifestSealed;
+    }
+
+    const batch1 = await opsService.processOperationBatch(claimed!, {
+      workerId: opsService.workerId,
+      batchSize: 1,
+    });
+    expect(batch1.completed).toBe(false);
+
+    const activeFirst = await db.enrollment.findFirst({
+      where: { userId: learner, status: 'ACTIVE' },
+    });
+    expect(activeFirst).not.toBeNull();
+
+    const cancelRes = await apiPost(
+      `/admin/enrollments/${activeFirst!.id}/cancel`,
+      sysAdmin.token,
+    ).send({
+      reason: 'Cancelled before second batch',
+      expectedUpdatedAt: activeFirst!.updatedAt.toISOString(),
+    });
+    expect(cancelRes.status).toBe(200);
+
+    await opsService.releaseLeaseOnShutdown(claimed!);
+    await worker.tick({ batchSize: 1 });
+
+    const reqAfter = await db.enrollmentRequest.findUnique({
+      where: { id: progReq.id },
+    });
+    expect(reqAfter?.status).toBe('PENDING');
+    expect(reqAfter?.reviewedById).toBeNull();
   });
 
   it('G04 & G05: pauses on duplicate rule at finalization, protects offline check-in drift, and never auto-restores cancelled seats on reactivate', async () => {

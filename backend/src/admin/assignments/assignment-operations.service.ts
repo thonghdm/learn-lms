@@ -5275,9 +5275,34 @@ export class AssignmentOperationsService {
               select: { userId: true, courseId: true },
             })
           : [];
+      const priorAppliedKeys = new Set(
+        priorAppliedItems.map((item) => `${item.userId}:${item.courseId}`),
+      );
+      const activePriorEnrollments =
+        priorAppliedItems.length > 0
+          ? await tx.enrollment.findMany({
+              where: {
+                userId: { in: programReqUserIds },
+                courseId: {
+                  in: [...new Set(priorAppliedItems.map((i) => i.courseId))],
+                },
+                status: 'ACTIVE',
+                sources: {
+                  some: {
+                    assignmentRuleId: rule.id,
+                    status: 'ACTIVE',
+                  },
+                },
+              },
+              select: { userId: true, courseId: true },
+            })
+          : [];
       const allGrantedByOp = new Set<string>(grantedPairs);
-      for (const item of priorAppliedItems) {
-        allGrantedByOp.add(`${item.userId}:${item.courseId}`);
+      for (const enrollment of activePriorEnrollments) {
+        const pk = `${enrollment.userId}:${enrollment.courseId}`;
+        if (priorAppliedKeys.has(pk)) {
+          allGrantedByOp.add(pk);
+        }
       }
 
       const eligibleRequestIds: Array<{ id: string; pk: string }> = [];
