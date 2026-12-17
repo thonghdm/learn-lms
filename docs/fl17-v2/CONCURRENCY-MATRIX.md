@@ -14,7 +14,7 @@
 | C08 | Learner `DELETE /enrollments/:courseId` vs `OfflineSessionsService` roster (`FL-24`) | R1 (existing FL-24) | Yes (`fl24-offline-sessions.e2e-spec.ts` + R1-06) | **PASS** |
 | C09 | Concurrent `EnrollmentRequest` approve/reject (`FL-03`) | R1 (existing FL-03) | Yes (`fl17-v2-foundation.e2e-spec.ts`, competing approval decisions) | **PASS** |
 | C10 | Concurrent `PATCH /admin/course-assignments/:id` vs `POST :id/sync` | R1 | Yes (`fl17-v2-foundation.e2e-spec.ts` R1-06) | **PASS** (200 + 200 in R1-06) |
-| C11 | Diff Preview vs concurrent rule mutation (`409 PREVIEW_STALE`) | R2 | No | **DEFERRED** to Release 2 |
+| C11 | Diff Preview vs concurrent rule mutation (`409 PREVIEW_STALE`) | R2 Phase 05B | Yes (`fl17-v2-phase05b.e2e-spec.ts` P19–P23) | **PASS** (`409 PREVIEW_STALE` with refreshed preview) |
 | C12 | Smart Revoke vs active `VideoProgress` (`FL-06`) | R2 | No | **DEFERRED** to Release 2 |
 | C13 | Smart Revoke vs `AssessmentAttempt` / `AssessmentTimer` (`FL-08`) | R2 | No | **DEFERRED** to Release 2 |
 | C14 | Smart Revoke vs `HomeworkSubmission` (`FL-07`) | R2 | No | **DEFERRED** to Release 2 |

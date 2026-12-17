@@ -46,4 +46,4 @@ Implemented in `AssignmentOperationsService` (`backend/src/admin/assignments/ass
 - `GET /admin/assignment-operations/:id` (`course_assignment:view`, scoped to `default-academic`, returns progress without employee PII)
 - `GET /admin/assignment-operations/:id/items` (`course_assignment:view`, paginated item outcomes)
 - `POST /admin/assignment-operations/:id/retry` (`course_assignment:update`, resumes `NEEDS_REVIEW`/`RETRY_PENDING`)
-- `POST /admin/assignment-operations/:id/cancel` (`course_assignment:update`, permitted only before effects, reverts `CourseAssignmentRule` to `beforeState`)
+- `POST /admin/assignment-operations/:id/cancel` (`course_assignment:update`, permitted only before effects, transitions `PENDING`/`READY`/`RETRY_PENDING`/`NEEDS_REVIEW` operations with zero effects to `CANCELLED` without modifying `CourseAssignmentRule`)

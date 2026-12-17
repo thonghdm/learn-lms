@@ -604,8 +604,9 @@ model CourseAssignmentRule {
   createdAt DateTime @default(now())
   updatedAt DateTime @default(now()) @updatedAt
   enrollments Enrollment[]
-  enrollmentSources EnrollmentSource[]
-  assignmentOperations AssignmentOperation[]
+  enrollmentSources       EnrollmentSource[]
+  assignmentOperations    AssignmentOperation[]
+  assignmentChangePreviews AssignmentChangePreview[]
   @@index([courseId])
   @@index([programId])
 }
@@ -865,6 +866,59 @@ model AssignmentReconciliationRequest {
 
   @@index([status, nextAttemptAt, createdAt])
   @@index([userId, status])
+}
+
+enum AssignmentPreviewActionType {
+  EDIT
+  DELETE
+}
+
+model AssignmentChangePreview {
+  id                  String                      @id @default(uuid())
+  organizationId      String                      @default("default-academic")
+  actorId             String
+  ruleId              String?
+  targetRuleId        String
+  actionType          AssignmentPreviewActionType
+  ruleRevision        Int
+  previewHash         String
+  proposedPayloadHash String
+  proposedPayload     Json
+  beforeSnapshot      Json
+  summaryJson         Json
+  totalPairs          Int                         @default(0)
+  expiresAt           DateTime
+  validatedAt         DateTime?
+  consumedAt          DateTime?
+  createdAt           DateTime                    @default(now())
+
+  rule  CourseAssignmentRule?         @relation(fields: [ruleId], references: [id], onDelete: SetNull)
+  items AssignmentChangePreviewItem[]
+
+  @@index([organizationId, actorId, targetRuleId, createdAt])
+  @@index([expiresAt])
+  @@index([previewHash])
+}
+
+model AssignmentChangePreviewItem {
+  id                        String   @id @default(uuid())
+  previewId                 String
+  userId                    String
+  courseId                  String
+  pairOutcome               String
+  primaryProtectionCategory String?
+  protectionReasons         Json     @default("[]")
+  validOtherSources         Json     @default("[]")
+  currentDueAt              DateTime?
+  proposedDueAt             DateTime?
+  effectiveDeadlineChanged  Boolean  @default(false)
+  pendingRequestIds         Json     @default("[]")
+  offlineSessionIds         Json     @default("[]")
+
+  preview AssignmentChangePreview @relation(fields: [previewId], references: [id], onDelete: Cascade)
+
+  @@unique([previewId, userId, courseId])
+  @@index([previewId, pairOutcome, userId, courseId])
 }
 
 model VideoProgress {

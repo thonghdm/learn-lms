@@ -131,5 +131,6 @@ erDiagram
 | `CourseAssignmentRule.revision` & `updatedAt` | **Included** | Used by `409 PREVIEW_STALE` |
 | `PATCH /admin/course-assignments/:id` (`note`, `dueAt`, `expectedRevision`) | **Included** | Target & policy editing |
 | Deadline recalculation on `dueAt` edit | **Bounded by BC12** | — |
-| Diff Preview / Smart Revoke / Bulk Revoke | **Excluded** | **Deferred** (Phase 05B) |
-| Durable Assignment Operations (`AssignmentOperation`, `AssignmentReconciliationRequest`, 50k batch reconciliation) | **Excluded** | **Phase 05A Implemented** |
+| Diff Preview / `409 PREVIEW_STALE` / Validation | **Excluded** | **Phase 05B Implemented** (read-only) |
+| Smart Revoke / Bulk Revoke / Target & Policy Execution | **Excluded** | **Deferred** (Smart Revoke phase) |
+| Durable Assignment Operations (`AssignmentOperation`, `AssignmentReconciliationRequest`, 50k batch reconciliation) | **Excluded** | **Phase 05A Implemented & Hardened** |

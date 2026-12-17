@@ -93,6 +93,12 @@ Từ `/admin/courses` chọn tab chương trình, giao khóa, giao chương trì
 
 - **Điểm vào & API:** `POST /admin/course-assignments/:id/operations/deadline-reconcile`, `GET /admin/assignment-operations/:id`, `GET /admin/assignment-operations/:id/items`, `POST /admin/assignment-operations/:id/retry`, `POST /admin/assignment-operations/:id/cancel`.
 - **Chi tiết & kiểm chứng:** [Phase 05A Implementation](../fl17-v2/PHASE-05A-IMPLEMENTATION.md) · [Phase 05A Verification (D01–D24)](../fl17-v2/PHASE-05A-VERIFICATION.md) · [Phase 05A Hardening (H01–H15)](../fl17-v2/PHASE-05A-HARDENING.md). Giữ nguyên giới hạn 500 dòng trên `PATCH /admin/course-assignments/:id` và chưa bật Smart Revoke.
+
+## Phase 05B — Xem trước tác động phân công & phát hiện bản cũ (Release 2)
+
+- **Điểm vào & API:** `POST /admin/course-assignments/:id/edit-preview`, `POST /admin/course-assignments/:id/delete-preview`, `GET /admin/assignment-previews/:previewId`, `GET /admin/assignment-previews/:previewId/items`, `POST /admin/assignment-previews/:previewId/validate`.
+- **Hành vi:** Chỉ đọc (`RepeatableRead`, 0 ms khóa `TenantConfig`), phân loại đủ cặp người dùng–khóa học, đánh giá tính hợp lệ nguồn độc lập, xếp thứ tự ưu tiên bảo vệ học tập/offline/legacy, tạo `previewHash` tất định, trả `409 PREVIEW_STALE` khi dữ liệu/revision/quyền trôi lệch, và **chưa** bật nút xác nhận thu hồi phá hủy.
+- **Chi tiết & kiểm chứng:** [Phase 05B Implementation](../fl17-v2/PHASE-05B-IMPLEMENTATION.md) · [Phase 05B Verification (P01–P28)](../fl17-v2/PHASE-05B-VERIFICATION.md).
 - [x] Đổi tab lúc options đang chờ và kiểm tra khôi phục gói có hoặc thiếu quyền giao.
 - [ ] QA phát hành kiểm tra đổi tài khoản thực, màn hình nhỏ và hai giao diện sáng/tối.
 

@@ -135,31 +135,52 @@ export class EnrollmentTargetsService {
     tx: Prisma.TransactionClient,
     userId: string,
   ) {
-    const rules = await tx.courseAssignmentRule.findMany({
+    const candidateRules = await tx.courseAssignmentRule.findMany({
       where: {
         policy: 'AUTO_ENROLL',
         AND: [applicableRules, await assignmentAudience(tx, userId)],
       },
-      select: {
-        id: true,
-        courseId: true,
-        programId: true,
-        dueAt: true,
-        course: { select: { id: true, organizationId: true, status: true } },
-        program: {
-          select: {
-            id: true,
-            status: true,
-            courses: {
-              select: {
-                courseId: true,
-                course: { select: { organizationId: true, status: true } },
+      select: { id: true },
+      orderBy: { id: 'asc' },
+    });
+    const candidateRuleIds = candidateRules.map((r) => r.id);
+    if (candidateRuleIds.length > 0) {
+      await tx.$queryRaw`
+        SELECT "id" FROM "CourseAssignmentRule"
+        WHERE "id" = ANY(${candidateRuleIds}::text[])
+        ORDER BY "id" ASC
+        FOR SHARE
+      `;
+    }
+    const rules =
+      candidateRuleIds.length > 0
+        ? await tx.courseAssignmentRule.findMany({
+            where: { id: { in: candidateRuleIds } },
+            select: {
+              id: true,
+              courseId: true,
+              programId: true,
+              dueAt: true,
+              course: {
+                select: { id: true, organizationId: true, status: true },
+              },
+              program: {
+                select: {
+                  id: true,
+                  status: true,
+                  courses: {
+                    select: {
+                      courseId: true,
+                      course: {
+                        select: { organizationId: true, status: true },
+                      },
+                    },
+                  },
+                },
               },
             },
-          },
-        },
-      },
-    });
+          })
+        : [];
 
     let total = 0;
     for (const rule of rules) {

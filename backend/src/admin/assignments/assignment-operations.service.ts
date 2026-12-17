@@ -52,6 +52,8 @@ const DEFAULT_BATCH_SIZE = 1_000;
 const DEFAULT_MANIFEST_CHUNK_SIZE = 2_000;
 const MAX_BACKOFF_MS = 15 * 60 * 1000;
 
+export class OperationLeaseExpiredError extends Error {}
+
 export interface EnqueueReconciliationInput {
   userId: string;
   triggerType: string;
@@ -701,6 +703,38 @@ export class AssignmentOperationsService {
           'Operation actor is inactive, lacks academic membership, or lost course_assignment:update.',
       };
     }
+    const lockedMemberships = await tx.$queryRaw<
+      Array<{ id: string; active: boolean }>
+    >`
+      SELECT "id", "active" FROM "Membership"
+      WHERE "userId" = ${effectiveActorId}
+        AND "organizationId" = ${academic}
+      ORDER BY "id" ASC
+      FOR SHARE
+    `;
+    if (!lockedMemberships.some((m) => m.active)) {
+      return {
+        ok: false,
+        code: 'ACTOR_PERMISSION_REVOKED',
+        message:
+          'Operation actor is inactive, lacks academic membership, or lost course_assignment:update.',
+      };
+    }
+    const lockedUserRoles = await tx.$queryRaw<Array<{ roleId: string }>>`
+      SELECT "roleId" FROM "UserRole"
+      WHERE "userId" = ${effectiveActorId}
+      ORDER BY "roleId" ASC
+      FOR SHARE
+    `;
+    const roleIds = [...new Set(lockedUserRoles.map((r) => r.roleId))].sort();
+    if (roleIds.length > 0) {
+      await tx.$queryRaw`
+        SELECT "id" FROM "Role"
+        WHERE "id" = ANY(${roleIds}::text[])
+        ORDER BY "id" ASC
+        FOR SHARE
+      `;
+    }
     const actorUser = await tx.user.findFirst({
       where: {
         id: effectiveActorId,
@@ -725,6 +759,28 @@ export class AssignmentOperationsService {
       };
     }
     return { ok: true };
+  }
+
+  private async assertLeaseStillValidInTx(
+    tx: Prisma.TransactionClient,
+    operationId: string,
+    workerId: string,
+    fenceToken: number,
+  ): Promise<void> {
+    const rows = await tx.$queryRaw<Array<{ lease_valid: boolean }>>`
+      SELECT
+        ("leaseExpiresAt" IS NOT NULL AND "leaseExpiresAt" > timezone('UTC', clock_timestamp())) AS lease_valid
+      FROM "AssignmentOperation"
+      WHERE "id" = ${operationId}
+        AND "leaseOwner" = ${workerId}
+        AND "fenceToken" = ${fenceToken}
+        AND "status" = 'PROCESSING'::"AssignmentOperationStatus"
+    `;
+    if (!rows[0]?.lease_valid) {
+      throw new OperationLeaseExpiredError(
+        'Operation lease expired before committing effects.',
+      );
+    }
   }
 
   private async pauseForReviewInTx(
@@ -829,7 +885,88 @@ export class AssignmentOperationsService {
     const proposed = (op.proposedConfig ?? {}) as {
       dueAt?: string | null;
       note?: string | null;
+      courseIds?: string[];
     };
+    const opCourseIds = Array.isArray(proposed.courseIds)
+      ? proposed.courseIds
+      : [];
+    if (opCourseIds.length > 0) {
+      const missingInserted = await tx.$executeRaw`
+        INSERT INTO "AssignmentOperationItem" (
+          "id",
+          "operationId",
+          "organizationId",
+          "userId",
+          "courseId",
+          "enrollmentId",
+          "status",
+          "previousDueAt",
+          "createdAt",
+          "updatedAt"
+        )
+        SELECT
+          gen_random_uuid()::text,
+          ${op.id},
+          ${academic},
+          e."userId",
+          e."courseId",
+          e."id",
+          'PENDING'::"AssignmentOperationItemStatus",
+          e."dueAt",
+          timezone('UTC', CURRENT_TIMESTAMP),
+          timezone('UTC', CURRENT_TIMESTAMP)
+        FROM "Enrollment" e
+        INNER JOIN "Course" c ON c."id" = e."courseId"
+        WHERE e."courseId" = ANY(${opCourseIds}::text[])
+          AND e."status" = 'ACTIVE'
+          AND c."organizationId" = ${academic}
+          AND NOT EXISTS (
+            SELECT 1 FROM "AssignmentOperationItem" existing
+            WHERE existing."operationId" = ${op.id}
+              AND existing."userId" = e."userId"
+              AND existing."courseId" = e."courseId"
+          )
+        ORDER BY e."userId" ASC, e."courseId" ASC
+        LIMIT ${DEFAULT_BATCH_SIZE}
+        ON CONFLICT ("operationId", "userId", "courseId") DO NOTHING
+      `;
+      if (missingInserted > 0) {
+        await this.assertLeaseStillValidInTx(
+          tx,
+          op.id,
+          workerId,
+          op.fenceToken,
+        );
+        const newTotal = await tx.assignmentOperationItem.count({
+          where: { operationId: op.id },
+        });
+        const intervalLiteral = `${OPERATION_LEASE_MS} milliseconds`;
+        await tx.$executeRaw`
+          UPDATE "AssignmentOperation"
+          SET
+            "totalItems" = ${newTotal},
+            "leaseExpiresAt" = timezone('UTC', CURRENT_TIMESTAMP) + ${intervalLiteral}::interval,
+            "updatedAt" = timezone('UTC', CURRENT_TIMESTAMP)
+          WHERE "id" = ${op.id}
+            AND "leaseOwner" = ${workerId}
+            AND "fenceToken" = ${op.fenceToken}
+            AND "status" = 'PROCESSING'::"AssignmentOperationStatus"
+        `;
+        return {
+          operationId: op.id,
+          status: 'PROCESSING' as AssignmentOperationStatus,
+          processedItems: 0,
+          appliedItems: 0,
+          skippedItems: 0,
+          fenced: false,
+          needsReview: false,
+          completed: false,
+        };
+      }
+    }
+
+    await this.assertLeaseStillValidInTx(tx, op.id, workerId, op.fenceToken);
+
     const nextDueAt = proposed.dueAt ? new Date(proposed.dueAt) : null;
     const nextNote = proposed.note ?? null;
     const nextRevision = rule.revision + 1;
@@ -1208,6 +1345,18 @@ export class AssignmentOperationsService {
         { timeout: 10_000 },
       );
     } catch (error) {
+      if (error instanceof OperationLeaseExpiredError) {
+        return {
+          operationId: claimed.id,
+          status: claimed.status,
+          manifestSealed: claimed.manifestSealed,
+          totalItems: claimed.totalItems,
+          insertedItems: 0,
+          fenced: true,
+          needsReview: false,
+          completed: false,
+        };
+      }
       const transient = this.isTransientDbError(error);
       const message =
         error instanceof Error ? error.message : 'Manifest preparation failed';
@@ -1519,6 +1668,13 @@ export class AssignmentOperationsService {
           `;
           void lockedEnrollments;
 
+          await this.assertLeaseStillValidInTx(
+            tx,
+            op.id,
+            workerId,
+            op.fenceToken,
+          );
+
           const proposedConfig = (op.proposedConfig ?? {}) as {
             dueAt?: string | null;
             courseIds?: string[];
@@ -1825,6 +1981,18 @@ export class AssignmentOperationsService {
         { timeout: 10_000 },
       );
     } catch (error) {
+      if (error instanceof OperationLeaseExpiredError) {
+        return {
+          operationId: claimed.id,
+          status: claimed.status,
+          processedItems: 0,
+          appliedItems: 0,
+          skippedItems: 0,
+          fenced: true,
+          needsReview: false,
+          completed: false,
+        };
+      }
       const transient = this.isTransientDbError(error);
       const message =
         error instanceof Error ? error.message : 'Operation batch failed';

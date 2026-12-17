@@ -18,6 +18,8 @@ const EXPECTED_TABLES = [
   'AssessmentAttemptGrant',
   'AssessmentQuestion',
   'AssessmentTimer',
+  'AssignmentChangePreview',
+  'AssignmentChangePreviewItem',
   'AssignmentOperation',
   'AssignmentOperationItem',
   'AssignmentReconciliationRequest',

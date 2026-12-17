@@ -20,6 +20,10 @@ All FL-17 assignment, program, and enrollment routes operate exclusively on `org
 | `POST /admin/course-assignments/:id/operations/deadline-reconcile` *(Phase 05A)* | `JwtAuthGuard`, `PermissionsGuard`, `@AcademicAccess()` | `course_assignment:update` | `default-academic` | Yes (`rbac.mutateAcademic`) |
 | `GET /admin/assignment-operations/:id` & `/items` *(Phase 05A)* | `JwtAuthGuard`, `PermissionsGuard`, `@AcademicAccess()` | `course_assignment:view` | `default-academic` (`404` cross-org) | N/A (read-only) |
 | `POST /admin/assignment-operations/:id/retry\|cancel` *(Phase 05A)* | `JwtAuthGuard`, `PermissionsGuard`, `@AcademicAccess()` | `course_assignment:update` | `default-academic` (`404` cross-org) | Yes (`rbac.mutateAcademic`) |
+| `POST /admin/course-assignments/:id/edit-preview` *(Phase 05B)* | `JwtAuthGuard`, `PermissionsGuard`, `@AcademicAccess()` | `course_assignment:update` | `default-academic` (`404` cross-org) | Read-only (`RepeatableRead`) |
+| `POST /admin/course-assignments/:id/delete-preview` *(Phase 05B)* | `JwtAuthGuard`, `PermissionsGuard`, `@AcademicAccess()` | `course_assignment:delete` | `default-academic` (`404` cross-org) | Read-only (`RepeatableRead`) |
+| `GET /admin/assignment-previews/:previewId` & `/items` *(Phase 05B)* | `JwtAuthGuard`, `PermissionsGuard`, `@AcademicAccess()` | `course_assignment:view` | `default-academic` + `actorId === actor.id` (`403` otherwise) | N/A (read-only) |
+| `POST /admin/assignment-previews/:previewId/validate` *(Phase 05B)* | `JwtAuthGuard`, `PermissionsGuard`, `@AcademicAccess()` | `course_assignment:update` (`EDIT`) / `course_assignment:delete` (`DELETE`) | `default-academic` + `actorId === actor.id` (`403` otherwise) | Read-only (`RepeatableRead`) |
 
 ## 3. Release 1 RBAC Decision
 

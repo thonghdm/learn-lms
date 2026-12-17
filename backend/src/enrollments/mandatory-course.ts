@@ -92,7 +92,7 @@ export async function mandatoryDeadlines(
   const deadlines = new Map<string, Date | null>();
   if (!courseIds.length) return deadlines;
   const courseId = { in: courseIds };
-  const rules = await db.courseAssignmentRule.findMany({
+  const candidateRules = await db.courseAssignmentRule.findMany({
     where: {
       policy: 'AUTO_ENROLL',
       AND: [
@@ -103,20 +103,37 @@ export async function mandatoryDeadlines(
         audience ?? (await assignmentAudience(db, userId)),
       ],
     },
-    select: {
-      id: true,
-      dueAt: true,
-      courseId: true,
-      program: {
-        select: {
-          courses: {
-            where: { courseId, course: { status: { not: 'ARCHIVED' } } },
-            select: { courseId: true },
-          },
-        },
-      },
-    },
+    select: { id: true },
+    orderBy: { id: 'asc' },
   });
+  const candidateIds = candidateRules.map((r) => r.id);
+  if (candidateIds.length > 0) {
+    await db.$queryRaw`
+      SELECT "id" FROM "CourseAssignmentRule"
+      WHERE "id" = ANY(${candidateIds}::text[])
+      ORDER BY "id" ASC
+      FOR SHARE
+    `;
+  }
+  const rules =
+    candidateIds.length > 0
+      ? await db.courseAssignmentRule.findMany({
+          where: { id: { in: candidateIds } },
+          select: {
+            id: true,
+            dueAt: true,
+            courseId: true,
+            program: {
+              select: {
+                courses: {
+                  where: { courseId, course: { status: { not: 'ARCHIVED' } } },
+                  select: { courseId: true },
+                },
+              },
+            },
+          },
+        })
+      : [];
   const ruleIds = rules.map((r) => r.id);
   const appliedOverrides = new Map<string, Date | null>();
   if (ruleIds.length > 0) {

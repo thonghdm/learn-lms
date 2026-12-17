@@ -320,3 +320,122 @@ export interface AiUsage {
     createdAt: string;
   }[];
 }
+
+export type AssignmentPreviewActionType = "EDIT" | "DELETE";
+
+export type PrimaryProtectionCategory =
+  | "COMPLETED_OR_CERTIFIED"
+  | "OFFLINE_ACTIVE_OR_ATTENDED"
+  | "OFFLINE_REGISTERED_SEAT"
+  | "ACTIVE_ASSESSMENT_TIMER"
+  | "ASSESSMENT_ATTEMPT"
+  | "HOMEWORK_SUBMISSION"
+  | "IN_PROGRESS_LEARNING"
+  | "OTHER_ACTIVE_SOURCE"
+  | "LEGACY_UNKNOWN"
+  | "ADMIN_MANUAL_EXCLUDED";
+
+export type PairOutcome =
+  | "POTENTIAL_NEW_GRANT"
+  | "REVOKE_CANDIDATE"
+  | "PROTECTED_OTHER_SOURCE"
+  | "PROTECTED_LEGACY_UNKNOWN"
+  | "PROTECTED_LEARNING"
+  | "EXCLUDED_ADMIN_MANUAL"
+  | "DEADLINE_CHANGE"
+  | "PENDING_REQUEST_AFFECTED"
+  | "UNCHANGED"
+  | "NO_ACCESS_CHANGE";
+
+export interface AssignmentPreviewSummary {
+  ruleId: string;
+  ruleRevision: number;
+  actionType: AssignmentPreviewActionType;
+  targetContentType: "COURSE" | "PROGRAM";
+  targetContentId: string;
+  targetContentTitle: string;
+  audience: {
+    currentEligibleUsers: number;
+    proposedEligibleUsers: number;
+    addedUsers: number;
+    removedUsers: number;
+    unchangedUsers: number;
+  };
+  courses: {
+    totalCoveredCourses: number;
+    publishedCourses: number;
+    draftCourses: number;
+    archivedCourses: number;
+    addedCourseIds: string[];
+    removedCourseIds: string[];
+  };
+  pairs: {
+    totalAffectedPairs: number;
+    uniqueAffectedEmployees: number;
+    existingActiveEnrollments: number;
+    potentialNewGrants: number;
+    potentiallyRevocable: number;
+    protectedByOtherValidSource: number;
+    protectedByLegacyUnknown: number;
+    protectedByLearning: number;
+    excludedAdminManual: number;
+    effectiveDeadlineChanges: number;
+    affectedPendingRequests: number;
+    unchangedPairs: number;
+  };
+  protectionBreakdown: Record<PrimaryProtectionCategory, number>;
+  sourceBreakdown: {
+    COURSE_ASSIGNMENT: number;
+    PROGRAM_ASSIGNMENT: number;
+    APPROVAL_REQUEST: number;
+    SELF_ENROLLMENT: number;
+    ADMIN_MANUAL: number;
+    MANUAL_RETENTION: number;
+    LEGACY_UNKNOWN: number;
+  };
+  offlineImpact: {
+    registeredSeatPairs: number;
+    activeOrAttendedPairs: number;
+    totalAffectedSessions: number;
+  };
+  requiredConfirmPermissions: string[];
+}
+
+export interface AssignmentChangePreviewResponse {
+  previewId: string;
+  ruleId: string;
+  actionType: AssignmentPreviewActionType;
+  ruleRevision: number;
+  previewHash: string;
+  proposedPayloadHash: string;
+  proposedPayload: Record<string, unknown>;
+  summary: AssignmentPreviewSummary;
+  totalPairs: number;
+  expiresAt: string;
+  validatedAt: string | null;
+  createdAt: string;
+  executionEnabled: boolean;
+}
+
+export interface AssignmentPreviewItemRow {
+  userId: string;
+  courseId: string;
+  user: {
+    id: string;
+    username: string;
+    firstName: string;
+    lastName: string;
+    employeeCode: string | null;
+    orgUnit: { id: string; nameI18n: MultiLangValue } | null;
+  } | null;
+  course: { id: string; code: string | null; title: string } | null;
+  pairOutcome: PairOutcome;
+  primaryProtectionCategory: PrimaryProtectionCategory | null;
+  protectionReasons: string[];
+  validOtherSources: string[];
+  currentDueAt: string | null;
+  proposedDueAt: string | null;
+  effectiveDeadlineChanged: boolean;
+  pendingRequestIds: string[];
+  offlineSessionIds: string[];
+}

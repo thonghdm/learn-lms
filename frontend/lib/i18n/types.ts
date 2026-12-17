@@ -2246,6 +2246,77 @@ export interface CourseAssignmentsMessages {
   conflictHint: string;
   reloadLatest: string;
   clearDueAt: string;
+  preview: {
+    previewChanges: string;
+    deletePreviewTitle: string;
+    deletePreviewSubtitle: string;
+    editPreviewTitle: string;
+    editPreviewSubtitle: string;
+    validateSnapshot: string;
+    refreshPreview: string;
+    backToEdit: string;
+    staleBanner: string;
+    validatedSuccess: string;
+    smartRevokeDisabledHint: string;
+    policyPreviewOnlyHint: string;
+    audienceHeading: string;
+    currentAudience: string;
+    proposedAudience: string;
+    addedUsers: string;
+    removedUsers: string;
+    unchangedUsers: string;
+    pairsHeading: string;
+    totalAffectedPairs: string;
+    uniqueEmployees: string;
+    existingActive: string;
+    potentialNewGrants: string;
+    potentiallyRevocable: string;
+    effectiveDeadlineChanges: string;
+    affectedPendingRequests: string;
+    protectionHeading: string;
+    protectedLearning: string;
+    protectedOtherSource: string;
+    protectedLegacyUnknown: string;
+    excludedAdminManual: string;
+    offlineWarning: (seats: number, attended: number, sessions: number) => string;
+    affectedItemsHeading: string;
+    searchItemsPlaceholder: string;
+    allOutcomes: string;
+    emptyItems: string;
+    columns: {
+      employee: string;
+      course: string;
+      outcome: string;
+      protection: string;
+      deadline: string;
+    };
+    outcomes: Record<
+      | "POTENTIAL_NEW_GRANT"
+      | "REVOKE_CANDIDATE"
+      | "PROTECTED_OTHER_SOURCE"
+      | "PROTECTED_LEGACY_UNKNOWN"
+      | "PROTECTED_LEARNING"
+      | "EXCLUDED_ADMIN_MANUAL"
+      | "DEADLINE_CHANGE"
+      | "PENDING_REQUEST_AFFECTED"
+      | "UNCHANGED"
+      | "NO_ACCESS_CHANGE",
+      string
+    >;
+    protections: Record<
+      | "COMPLETED_OR_CERTIFIED"
+      | "OFFLINE_ACTIVE_OR_ATTENDED"
+      | "OFFLINE_REGISTERED_SEAT"
+      | "ACTIVE_ASSESSMENT_TIMER"
+      | "ASSESSMENT_ATTEMPT"
+      | "HOMEWORK_SUBMISSION"
+      | "IN_PROGRESS_LEARNING"
+      | "OTHER_ACTIVE_SOURCE"
+      | "LEGACY_UNKNOWN"
+      | "ADMIN_MANUAL_EXCLUDED",
+      string
+    >;
+  };
   policies: Record<"AUTO_ENROLL" | "SELF_ENROLL" | "APPROVAL_REQUIRED", string>;
   studio: {
     tabs: {

@@ -32,6 +32,8 @@ import { AssignmentsService } from './assignments/assignments.service';
 import { AssignmentOperationsController } from './assignments/assignment-operations.controller';
 import { AssignmentOperationsService } from './assignments/assignment-operations.service';
 import { AssignmentOperationsWorker } from './assignments/assignment-operations.worker';
+import { AssignmentPreviewController } from './assignments/assignment-preview.controller';
+import { AssignmentPreviewService } from './assignments/assignment-preview.service';
 import { EnrollmentRequestsController } from './assignments/enrollment-requests.controller';
 import { EnrollmentRequestsService } from './assignments/enrollment-requests.service';
 import { EnrollmentTargetsService } from './assignments/enrollment-targets.service';
@@ -93,6 +95,7 @@ import { StorageInventoryService } from './media/storage-inventory.service';
     ProgramsController,
     AssignmentsController,
     AssignmentOperationsController,
+    AssignmentPreviewController,
     EnrollmentRequestsController,
     AdminController,
     OrgUnitsController,
@@ -115,6 +118,7 @@ import { StorageInventoryService } from './media/storage-inventory.service';
     AssignmentsService,
     AssignmentOperationsService,
     AssignmentOperationsWorker,
+    AssignmentPreviewService,
     EnrollmentRequestsService,
     EnrollmentTargetsService,
     AdminService,

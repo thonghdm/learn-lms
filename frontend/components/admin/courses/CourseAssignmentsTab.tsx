@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useCallback, useState } from "react";
 import { Pencil, Plus, Search, Trash2 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -18,18 +18,28 @@ import {
 } from "@/components/admin/shared/EnterpriseUI";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { resolveMultiLang } from "@/components/admin/shared/MultiLangInput";
-import { ConfirmActionDialog } from "@/components/admin/shared/ConfirmActionDialog";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { classifyApiError } from "@/lib/api-error";
 import { useAdminResource, useDebouncedValue } from "@/hooks/useAdminResource";
-import { useBuilderMutation, useListPage } from "@/hooks/useCourseBuilder";
+import { useListPage } from "@/hooks/useCourseBuilder";
 import { userName } from "@/lib/admin-enterprise";
 import { useLocale } from "@/lib/i18n/use-locale";
 import api from "@/lib/api";
 import type {
+  AssignmentChangePreviewResponse,
   AssignmentRule,
   PageResponse,
 } from "@/types/admin-course-builder";
 import { AssignmentSyncButton } from "./AssignmentSyncButton";
 import { AssignmentForm } from "./AssignmentForm";
+import { AssignmentPreviewPanel } from "./AssignmentPreviewPanel";
 import { EditAssignmentDialog } from "./EditAssignmentDialog";
 
 type AssignmentView = "create" | "list";
@@ -48,12 +58,49 @@ export function CourseAssignmentsTab({ mode }: { mode: "course" | "program" }) {
   const [view, setView] = useState<AssignmentView>("create");
   const [editing, setEditing] = useState<AssignmentRule | null>(null);
   const [deleting, setDeleting] = useState<AssignmentRule | null>(null);
+  const [deletePreview, setDeletePreview] =
+    useState<AssignmentChangePreviewResponse | null>(null);
+  const [deletePreviewLoading, setDeletePreviewLoading] = useState(false);
+  const [deletePreviewError, setDeletePreviewError] = useState<string | null>(
+    null,
+  );
   const resource = useAdminResource<PageResponse<AssignmentRule>>(
     `/admin/course-assignments?${new URLSearchParams({ type: mode, search, page: String(list.page), pageSize: String(list.pageSize) })}`,
     { keepPreviousData: true },
   );
-  const { run } = useBuilderMutation(resource.reload);
   const permissions = resource.data?.capabilities;
+
+  const loadDeletePreview = useCallback(
+    async (rule: AssignmentRule) => {
+      setDeletePreviewLoading(true);
+      setDeletePreviewError(null);
+      try {
+        const res = await api.post<AssignmentChangePreviewResponse>(
+          `/admin/course-assignments/${rule.id}/delete-preview`,
+          { expectedRevision: rule.revision },
+        );
+        setDeletePreview(res.data);
+      } catch (error) {
+        const classified = classifyApiError(error);
+        setDeletePreviewError(
+          classified.serverMessage || t.common.loading.errorTitle,
+        );
+      } finally {
+        setDeletePreviewLoading(false);
+      }
+    },
+    [t.common.loading.errorTitle],
+  );
+
+  const openDeletePreview = useCallback(
+    (rule: AssignmentRule) => {
+      setDeleting(rule);
+      setDeletePreview(null);
+      setDeletePreviewError(null);
+      void loadDeletePreview(rule);
+    },
+    [loadDeletePreview],
+  );
   return (
     <div className="space-y-4">
       <Tabs
@@ -212,7 +259,7 @@ export function CourseAssignmentsTab({ mode }: { mode: "course" | "program" }) {
                                   size="icon-sm"
                                   aria-label={t.common.admin.delete}
                                   disabled={!permissions?.delete}
-                                  onClick={() => setDeleting(rule)}
+                                  onClick={() => openDeletePreview(rule)}
                                 >
                                   <Trash2 aria-hidden="true" />
                                 </Button>
@@ -246,28 +293,62 @@ export function CourseAssignmentsTab({ mode }: { mode: "course" | "program" }) {
         onSaved={() => resource.reload()}
         onReload={() => resource.reload()}
       />
-      <ConfirmActionDialog
+      <Dialog
         open={deleting !== null}
-        onOpenChange={(value) => !value && setDeleting(null)}
-        title={a.deleteTitle}
-        description={a.deleteHint}
-        destructive
-        confirmLabel={t.common.admin.delete}
-        cancelLabel={t.common.admin.cancel}
-        onConfirm={async () => {
-          if (
-            deleting &&
-            (await run(
-              () => api.delete(`/admin/course-assignments/${deleting.id}`),
-              t.common.admin.deleted,
-            ))
-          ) {
-            if (resource.data?.items.length === 1 && list.page > 1)
-              list.setPage(list.page - 1);
-            else resource.reload();
-          } else throw new Error();
+        onOpenChange={(value) => {
+          if (!value && !deletePreviewLoading) setDeleting(null);
         }}
-      />
+      >
+        <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-4xl">
+          <DialogHeader>
+            <DialogTitle>{a.preview.deletePreviewTitle}</DialogTitle>
+            <DialogDescription>
+              {a.preview.deletePreviewSubtitle}
+            </DialogDescription>
+          </DialogHeader>
+          {deletePreviewLoading ? (
+            <div className="py-8 text-center text-sm text-muted-foreground">
+              {t.common.loading.default}
+            </div>
+          ) : deletePreviewError ? (
+            <div
+              role="alert"
+              className="space-y-3 rounded-lg border border-destructive/40 bg-destructive-soft p-4 text-sm text-destructive"
+            >
+              <p>{deletePreviewError}</p>
+              {deleting ? (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => loadDeletePreview(deleting)}
+                >
+                  {t.common.loading.retry}
+                </Button>
+              ) : null}
+            </div>
+          ) : deletePreview ? (
+            <AssignmentPreviewPanel
+              preview={deletePreview}
+              onPreviewRefreshed={(next) => setDeletePreview(next)}
+              onRefreshRequested={async () => {
+                if (deleting) await loadDeletePreview(deleting);
+              }}
+              onReloadRuleList={() => resource.reload()}
+            />
+          ) : null}
+          <DialogFooter>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setDeleting(null)}
+              disabled={deletePreviewLoading}
+            >
+              {t.common.admin.cancel}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

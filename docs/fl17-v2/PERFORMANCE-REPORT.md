@@ -40,3 +40,12 @@ On isolated PostgreSQL 16 (`127.0.0.1:55495`), `fl17-v2-phase05a-scale.e2e-spec.
 - Concurrent HR updates (`5` samples): `p50 = 482 ms`, `max = 526 ms`, `0` timeouts
 - Concurrent learner progress (`4` samples): `p50 = 17 ms`, `max = 33 ms`, `0` timeouts
 - Outcomes: `50,000` applied, `0` skipped, `0` failed, `rssDelta = 90 MB`
+
+## Phase 05B Diff Preview Scale Gate (P25 — 50,000 Pairs)
+
+On isolated PostgreSQL 16 (`127.0.0.1:55496`), `fl17-v2-phase05b-scale.e2e-spec.ts` measured read-only `delete-preview` planning without `TenantConfig FOR UPDATE` (`0 ms` lock hold, `0` timeouts, `0` deadlocks):
+- `10 × 50` (`500` pairs): `235 ms`, `rssDelta = 0 MB`
+- `100 × 50` (`5,000` pairs): `715 ms`, `rssDelta = 8 MB`
+- `500 × 50` (`25,000` pairs): `3,265 ms`, `rssDelta = 38 MB`
+- `1,000 × 50` (`50,000` pairs): `6,794 ms`, `rssDelta = 203 MB`, concurrent HR `[524, 372, 395] ms`, concurrent learner `[31, 3, 20] ms`
+- Preview storage across all 4 tiers: `52,076,544` bytes (~49.7 MB)
