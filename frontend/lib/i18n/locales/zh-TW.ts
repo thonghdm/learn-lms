@@ -1493,12 +1493,18 @@ export const zhTW: Messages = {
         showEmptyUnits: "顯示 0 人單位",
         hiddenEmptyUnits: (count) => `已隱藏 ${count} 個 0 人單位`,
         memberCount: (count) => `${count} 人`,
+        subtreeMemberCount: (total, direct) =>
+          `${total} 人（直屬 ${direct} 人）`,
         selectAllFiltered: (count) => `全選（${count}）`,
         clearSelectedUsers: "清除",
         selectedUsersCount: (count) => `已選 ${count} 人`,
         selectedOnlyUsers: (count) => `僅顯示已選（${count}）`,
         loadMoreUsers: (count) => `載入其餘 ${count} 位學員`,
         includedByParent: "已包含於上層單位",
+        orDivider: "或",
+        bothGroupsTitle: "目前採用「或」條件合併（非交集篩選）",
+        bothGroupsSummary: (unitUsers, roleUsers, totalUsers) =>
+          `已選單位（${unitUsers} 人）＋ 已選角色（${roleUsers} 人）＝ ${totalUsers} 位接收者（已去重）。若僅需指派特定單位內的特定角色，請改用「個人」分頁。`,
         selectedCount: (count) => `已選 ${count} 項`,
         expandAll: "全部展開",
         collapseAll: "全部收合",

@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from "react";
 import {
+  AlertTriangle,
   Check,
   ChevronDown,
   ChevronRight,
@@ -22,6 +23,7 @@ import {
 } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { resolveMultiLang } from "@/components/admin/shared/MultiLangInput";
+import { toggleHierarchicalUnitId } from "@/components/admin/shared/OrgUnitTreePicker";
 import { userName } from "@/lib/admin-enterprise";
 import { useLocale } from "@/lib/i18n/use-locale";
 import type {
@@ -95,7 +97,31 @@ export function AssignmentStudioTargetsPicker<
     () => new Set(value.orgUnitIds),
     [value.orgUnitIds],
   );
+  const selectedRoleSet = useMemo(
+    () => new Set(value.roleIds),
+    [value.roleIds],
+  );
   const selectedUserSet = useMemo(() => new Set(value.userIds), [value.userIds]);
+
+  const bothGroupTypesSelected =
+    value.targetType === "GROUP" &&
+    value.orgUnitIds.length > 0 &&
+    value.roleIds.length > 0;
+
+  const groupAudienceCounts = useMemo(() => {
+    if (!bothGroupTypesSelected) return null;
+    let unitUsers = 0;
+    let roleUsers = 0;
+    let totalUsers = 0;
+    for (const user of users) {
+      const inUnit = user.orgUnitPathIds.some((id) => selectedUnitSet.has(id));
+      const inRole = user.roleIds.some((id) => selectedRoleSet.has(id));
+      if (inUnit) unitUsers += 1;
+      if (inRole) roleUsers += 1;
+      if (inUnit || inRole) totalUsers += 1;
+    }
+    return { unitUsers, roleUsers, totalUsers };
+  }, [bothGroupTypesSelected, selectedRoleSet, selectedUnitSet, users]);
 
   const childrenByParent = useMemo(() => {
     const children = new Map<string, typeof orgUnits>();
@@ -107,6 +133,15 @@ export function AssignmentStudioTargetsPicker<
     }
     return children;
   }, [orgUnits, unitsById]);
+
+  const directMemberCounts = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const user of users) {
+      if (!user.orgUnitId) continue;
+      counts.set(user.orgUnitId, (counts.get(user.orgUnitId) ?? 0) + 1);
+    }
+    return counts;
+  }, [users]);
 
   const inheritedUnitSet = useMemo(() => {
     const inherited = new Set<string>();
@@ -258,6 +293,14 @@ export function AssignmentStudioTargetsPicker<
     id: string,
   ) => {
     const current = value[field];
+    if (field === "orgUnitIds") {
+      if (!selectedUnitSet.has(id) && inheritedUnitSet.has(id)) return;
+      onChange({
+        ...value,
+        orgUnitIds: toggleHierarchicalUnitId(current, id, childrenByParent),
+      });
+      return;
+    }
     onChange({
       ...value,
       [field]: current.includes(id)
@@ -420,6 +463,7 @@ export function AssignmentStudioTargetsPicker<
                     const isSelected = selectedUnitSet.has(unit.id);
                     const isInherited =
                       !isSelected && inheritedUnitSet.has(unit.id);
+                    const directCount = directMemberCounts.get(unit.id) ?? 0;
                     return (
                       <div
                         key={unit.id}
@@ -467,9 +511,11 @@ export function AssignmentStudioTargetsPicker<
 
                         <button
                           type="button"
+                          disabled={isInherited}
                           aria-pressed={isSelected}
+                          title={isInherited ? copy.includedByParent : undefined}
                           onClick={() => toggleId("orgUnitIds", unit.id)}
-                          className="flex min-w-0 flex-1 items-center gap-2.5 text-left"
+                          className="flex min-w-0 flex-1 items-center gap-2.5 text-left disabled:cursor-default"
                         >
                           <span
                             aria-hidden="true"
@@ -477,7 +523,7 @@ export function AssignmentStudioTargetsPicker<
                               isSelected
                                 ? "border-primary bg-primary text-primary-foreground"
                                 : isInherited
-                                  ? "border-primary/45 bg-primary/15 text-primary"
+                                  ? "border-primary/40 bg-primary/12 text-primary"
                                   : "border-muted-foreground/35 bg-background"
                             }`}
                           >
@@ -485,16 +531,25 @@ export function AssignmentStudioTargetsPicker<
                               <Check className="size-3" />
                             ) : null}
                           </span>
-                          <span className="min-w-0 flex-1 truncate text-sm font-medium">
+                          <span
+                            className={`min-w-0 flex-1 truncate text-sm font-medium ${
+                              isInherited ? "text-foreground/80" : ""
+                            }`}
+                          >
                             {name}
                           </span>
                           {isInherited ? (
-                            <span className="hidden shrink-0 rounded-full bg-primary/10 px-2 py-0.5 text-[11px] text-primary sm:inline">
+                            <span className="inline-flex shrink-0 items-center rounded-full bg-primary/10 px-2 py-0.5 text-[11px] font-medium text-primary">
                               {copy.includedByParent}
                             </span>
                           ) : null}
                           <span className="shrink-0 rounded-full bg-muted px-2 py-0.5 text-xs tabular-nums text-muted-foreground">
-                            {copy.memberCount(unit.memberCount)}
+                            {hasChildren && directCount !== unit.memberCount
+                              ? copy.subtreeMemberCount(
+                                  unit.memberCount,
+                                  directCount,
+                                )
+                              : copy.memberCount(unit.memberCount)}
                           </span>
                         </button>
                       </div>
@@ -507,6 +562,14 @@ export function AssignmentStudioTargetsPicker<
                 {copy.noUnits}
               </p>
             )}
+          </div>
+
+          <div className="flex items-center py-0.5" role="separator">
+            <div className="h-px flex-1 bg-border" />
+            <span className="mx-3 inline-flex items-center rounded-full border bg-muted/70 px-2.5 py-0.5 text-[11px] font-semibold tracking-wide text-muted-foreground">
+              {copy.orDivider}
+            </span>
+            <div className="h-px flex-1 bg-border" />
           </div>
 
           <div className="space-y-2.5">
@@ -581,6 +644,30 @@ export function AssignmentStudioTargetsPicker<
               </p>
             )}
           </div>
+
+          {groupAudienceCounts ? (
+            <div
+              role="status"
+              className="flex items-start gap-2.5 rounded-lg border border-warning/30 bg-warning-soft px-3.5 py-2.5 text-xs leading-5 text-foreground"
+            >
+              <AlertTriangle
+                aria-hidden="true"
+                className="mt-0.5 size-4 shrink-0 text-warning"
+              />
+              <div className="space-y-0.5">
+                <p className="font-semibold text-warning">
+                  {copy.bothGroupsTitle}
+                </p>
+                <p className="tabular-nums text-foreground/90">
+                  {copy.bothGroupsSummary(
+                    groupAudienceCounts.unitUsers,
+                    groupAudienceCounts.roleUsers,
+                    groupAudienceCounts.totalUsers,
+                  )}
+                </p>
+              </div>
+            </div>
+          ) : null}
         </div>
       ) : (
         <div className="space-y-3">

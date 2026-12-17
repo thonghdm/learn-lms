@@ -2322,12 +2322,20 @@ export interface CourseAssignmentsMessages {
       showEmptyUnits: string;
       hiddenEmptyUnits: (count: number) => string;
       memberCount: (count: number) => string;
+      subtreeMemberCount: (total: number, direct: number) => string;
       selectAllFiltered: (count: number) => string;
       clearSelectedUsers: string;
       selectedUsersCount: (count: number) => string;
       selectedOnlyUsers: (count: number) => string;
       loadMoreUsers: (count: number) => string;
       includedByParent: string;
+      orDivider: string;
+      bothGroupsTitle: string;
+      bothGroupsSummary: (
+        unitUsers: number,
+        roleUsers: number,
+        totalUsers: number,
+      ) => string;
       selectedCount: (count: number) => string;
       expandAll: string;
       collapseAll: string;

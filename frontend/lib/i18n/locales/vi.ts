@@ -1583,12 +1583,18 @@ export const vi: Messages = {
         showEmptyUnits: "Hiện đơn vị 0 người",
         hiddenEmptyUnits: (count) => `Đã ẩn ${count} đơn vị 0 người`,
         memberCount: (count) => `${count} người`,
+        subtreeMemberCount: (total, direct) =>
+          `${total} người (${direct} trực tiếp)`,
         selectAllFiltered: (count) => `Chọn tất cả (${count})`,
         clearSelectedUsers: "Bỏ chọn",
         selectedUsersCount: (count) => `Đã chọn ${count} người`,
         selectedOnlyUsers: (count) => `Chỉ xem đã chọn (${count})`,
         loadMoreUsers: (count) => `Tải thêm ${count} học viên`,
         includedByParent: "Đã gồm từ đơn vị cha",
+        orDivider: "HOẶC",
+        bothGroupsTitle: "Đang gộp theo điều kiện HOẶC (không phải lọc giao nhau)",
+        bothGroupsSummary: (unitUsers, roleUsers, totalUsers) =>
+          `Đơn vị đã chọn (${unitUsers} người) + Vai trò đã chọn (${roleUsers} người) = ${totalUsers} người nhận (đã loại trùng). Nếu chỉ muốn giao cho vai trò bên trong đơn vị đó, hãy chuyển sang tab Cá nhân.`,
         selectedCount: (count) => `Đã chọn ${count}`,
         expandAll: "Mở rộng tất cả",
         collapseAll: "Thu gọn tất cả",

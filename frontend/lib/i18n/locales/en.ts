@@ -1584,12 +1584,18 @@ export const en: Messages = {
         showEmptyUnits: "Show empty units",
         hiddenEmptyUnits: (count) => `${count} empty units hidden`,
         memberCount: (count) => `${count} members`,
+        subtreeMemberCount: (total, direct) =>
+          `${total} members (${direct} direct)`,
         selectAllFiltered: (count) => `Select all (${count})`,
         clearSelectedUsers: "Clear",
         selectedUsersCount: (count) => `${count} selected`,
         selectedOnlyUsers: (count) => `Selected only (${count})`,
         loadMoreUsers: (count) => `Load ${count} more learners`,
         includedByParent: "Included by parent",
+        orDivider: "OR",
+        bothGroupsTitle: "Combining with OR (not an intersection filter)",
+        bothGroupsSummary: (unitUsers, roleUsers, totalUsers) =>
+          `Selected units (${unitUsers}) + selected roles (${roleUsers}) = ${totalUsers} recipients (deduplicated). To target a specific role inside a unit only, switch to the Individual tab.`,
         selectedCount: (count) => `${count} selected`,
         expandAll: "Expand all",
         collapseAll: "Collapse all",
