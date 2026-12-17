@@ -15,6 +15,7 @@ import {
   applicableRules,
   courseAudience,
 } from '../enrollments/mandatory-course';
+import { resolveEffectiveAppliedRulePairState } from '../admin/assignments/effective-rule-state';
 import { visibleLearningCourse } from '../enrollments/active-enrollment';
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
@@ -518,14 +519,19 @@ export class LearnerDashboardService {
       for (const item of appliedItems) {
         if (!item.operation.ruleId) continue;
         const key = `${item.operation.ruleId}:${item.courseId}`;
-        if (item.operation.type === 'DEADLINE_RECONCILE') {
-          if (item.status !== 'APPLIED') continue;
-          const cfg = item.operation.proposedConfig as {
-            dueAt?: string | null;
-          } | null;
-          appliedOverrides.set(key, cfg?.dueAt ? new Date(cfg.dueAt) : null);
-        } else {
+        const effective = resolveEffectiveAppliedRulePairState({
+          operationType: item.operation.type,
+          itemStatus: item.status,
+          proposedConfig: item.operation.proposedConfig,
+          userId,
+          userOrgUnitId: learner.orgUnitId,
+          userRoleIds: roleIds,
+          unitsById,
+        });
+        if (effective.withdrawnFromAutoEnroll) {
           withdrawnPairs.add(key);
+        } else if (effective.overrideDueAt.hasOverride) {
+          appliedOverrides.set(key, effective.overrideDueAt.dueAt);
         }
       }
     }

@@ -18,8 +18,10 @@ import {
 import { PermissionsGuard } from '../../rbac/permissions.guard';
 import {
   ConfirmDeleteAssignmentOperationDto,
+  ConfirmEditAssignmentOperationDto,
   CreateDeadlineReconcileOperationDto,
   OperationItemsQueryDto,
+  RetryAssignmentOperationDto,
 } from './assignment-operations.dto';
 import { AssignmentOperationsService } from './assignment-operations.service';
 
@@ -52,6 +54,17 @@ export class AssignmentOperationsController {
   }
 
   @Header('Cache-Control', 'private, no-store')
+  @Post('course-assignments/:id/operations/edit')
+  @RequirePermission('course_assignment', 'update')
+  confirmEditRule(
+    @Req() req,
+    @Param('id') id: string,
+    @Body() dto: ConfirmEditAssignmentOperationDto,
+  ) {
+    return this.operations.createEditRuleOperation(req.user, id, dto);
+  }
+
+  @Header('Cache-Control', 'private, no-store')
   @Get('assignment-operations/:id')
   @RequirePermission('course_assignment', 'view')
   getOperation(@Param('id') id: string) {
@@ -69,11 +82,22 @@ export class AssignmentOperationsController {
   }
 
   @Header('Cache-Control', 'private, no-store')
+  @Get('assignment-operations/:id/remaining-preview')
+  @RequirePermission('course_assignment', 'view')
+  getRemainingImpactPreview(@Param('id') id: string) {
+    return this.operations.getRemainingImpactPreview(id);
+  }
+
+  @Header('Cache-Control', 'private, no-store')
   @Post('assignment-operations/:id/retry')
   @HttpCode(200)
   @RequirePermission('course_assignment', 'view')
-  retryOperation(@Req() req, @Param('id') id: string) {
-    return this.operations.retryOperation(req.user, id);
+  retryOperation(
+    @Req() req,
+    @Param('id') id: string,
+    @Body() dto?: RetryAssignmentOperationDto,
+  ) {
+    return this.operations.retryOperation(req.user, id, dto);
   }
 
   @Header('Cache-Control', 'private, no-store')

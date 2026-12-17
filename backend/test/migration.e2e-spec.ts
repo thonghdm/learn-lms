@@ -22,6 +22,7 @@ const EXPECTED_TABLES = [
   'AssignmentChangePreviewItem',
   'AssignmentOperation',
   'AssignmentOperationItem',
+  'AssignmentPreviewSlot',
   'AssignmentReconciliationRequest',
   'AuditLog',
   'AuthSession',

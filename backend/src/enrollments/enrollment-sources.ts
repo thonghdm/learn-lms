@@ -119,7 +119,17 @@ export async function recalculateEnrollmentDeadlinesForCourses(
     WITH RECURSIVE relevant_rules AS MATERIALIZED (
       SELECT r.*
       FROM "CourseAssignmentRule" r
-      WHERE r."policy" = 'AUTO_ENROLL'
+      WHERE (
+          r."policy" = 'AUTO_ENROLL'
+          OR EXISTS (
+            SELECT 1 FROM "AssignmentOperation" op
+            WHERE op."ruleId" = r."id"
+              AND op."organizationId" = 'default-academic'
+              AND op."type" = 'EDIT_RULE'
+              AND op."status" IN ('PENDING', 'READY', 'PROCESSING', 'RETRY_PENDING', 'NEEDS_REVIEW')
+              AND (op."proposedConfig"->>'policy') = 'AUTO_ENROLL'
+          )
+        )
         AND (r."courseId" = ANY(${uniqueCourseIds}::text[])
           OR r."programId" IN (
             SELECT l."programId" FROM "LearningProgramCourse" l
@@ -153,6 +163,38 @@ export async function recalculateEnrollmentDeadlinesForCourses(
       SELECT roles.id, ur."userId" FROM (
         SELECT id, jsonb_array_elements_text("roleIds") AS role_id
         FROM relevant_rules WHERE "targetType" = 'GROUP' AND jsonb_typeof("roleIds") = 'array'
+      ) roles JOIN "UserRole" ur ON ur."roleId" = roles.role_id
+    ),
+    active_edit_ops AS MATERIALIZED (
+      SELECT op."id", op."ruleId", op."proposedConfig"
+      FROM "AssignmentOperation" op
+      WHERE op."organizationId" = 'default-academic'
+        AND op."type" = 'EDIT_RULE'
+        AND op."status" IN ('PENDING', 'READY', 'PROCESSING', 'RETRY_PENDING', 'NEEDS_REVIEW')
+        AND op."ruleId" IN (SELECT id FROM relevant_rules)
+    ),
+    edit_org_units AS (
+      SELECT op."id" AS op_id, jsonb_array_elements_text(op."proposedConfig"->'orgUnitIds') AS unit_id
+      FROM active_edit_ops op
+      WHERE (op."proposedConfig"->>'targetType') = 'GROUP'
+        AND jsonb_typeof(op."proposedConfig"->'orgUnitIds') = 'array'
+      UNION
+      SELECT eou.op_id, child.id FROM "OrgUnit" child
+      JOIN edit_org_units eou ON child."parentId" = eou.unit_id
+    ),
+    edit_audience AS MATERIALIZED (
+      SELECT op."id" AS op_id, jsonb_array_elements_text(op."proposedConfig"->'userIds') AS user_id
+      FROM active_edit_ops op
+      WHERE (op."proposedConfig"->>'targetType') = 'INDIVIDUAL'
+        AND jsonb_typeof(op."proposedConfig"->'userIds') = 'array'
+      UNION
+      SELECT eou.op_id, u.id FROM edit_org_units eou JOIN "User" u ON u."orgUnitId" = eou.unit_id
+      UNION
+      SELECT roles.op_id, ur."userId" FROM (
+        SELECT op."id" AS op_id, jsonb_array_elements_text(op."proposedConfig"->'roleIds') AS role_id
+        FROM active_edit_ops op
+        WHERE (op."proposedConfig"->>'targetType') = 'GROUP'
+          AND jsonb_typeof(op."proposedConfig"->'roleIds') = 'array'
       ) roles JOIN "UserRole" ur ON ur."roleId" = roles.role_id
     ),
     target_enrollments AS (
@@ -195,9 +237,9 @@ export async function recalculateEnrollmentDeadlinesForCourses(
       FROM target_enrollments te
       INNER JOIN "User" u ON u."id" = te."userId"
       INNER JOIN "Membership" m ON m."userId" = u."id" AND m."organizationId" = 'default-academic' AND m."active" = TRUE
-      JOIN audience a ON a.user_id = te."userId"
-      JOIN rule_courses rc ON rc.id = a.rule_id AND rc."courseId" = te."courseId"
-      JOIN relevant_rules r ON r.id = a.rule_id
+      JOIN rule_courses rc ON rc."courseId" = te."courseId"
+      JOIN relevant_rules r ON r.id = rc.id
+      LEFT JOIN audience a ON a.rule_id = r.id AND a.user_id = te."userId"
       LEFT JOIN "AssignmentOperation" op
         ON op."ruleId" = r."id"
        AND op."organizationId" = 'default-academic'
@@ -209,15 +251,32 @@ export async function recalculateEnrollmentDeadlinesForCourses(
        AND (
          (op."type" = 'DEADLINE_RECONCILE' AND aoi."status" = 'APPLIED')
          OR (
-           op."type" IN ('DELETE_RULE_KEEP_ENROLLMENTS', 'DELETE_RULE_REVOKE_ELIGIBLE')
+           op."type" IN ('DELETE_RULE_KEEP_ENROLLMENTS', 'DELETE_RULE_REVOKE_ELIGIBLE', 'EDIT_RULE')
            AND aoi."status" IN ('APPLIED', 'RETAINED', 'PROTECTED')
          )
        )
+      LEFT JOIN edit_audience ea
+        ON ea.op_id = op."id"
+       AND ea.user_id = te."userId"
       WHERE u.active AND te.course_status <> 'ARCHIVED'
-        AND NOT (
-          op."id" IS NOT NULL
-          AND op."type" IN ('DELETE_RULE_KEEP_ENROLLMENTS', 'DELETE_RULE_REVOKE_ELIGIBLE')
-          AND aoi."id" IS NOT NULL
+        AND (
+          op."id" IS NULL
+          OR op."type" NOT IN ('DELETE_RULE_KEEP_ENROLLMENTS', 'DELETE_RULE_REVOKE_ELIGIBLE')
+          OR aoi."id" IS NULL
+        )
+        AND (
+          (
+            op."id" IS NOT NULL
+            AND op."type" = 'EDIT_RULE'
+            AND aoi."id" IS NOT NULL
+            AND (op."proposedConfig"->>'policy') = 'AUTO_ENROLL'
+            AND ea.user_id IS NOT NULL
+          )
+          OR (
+            (op."id" IS NULL OR op."type" <> 'EDIT_RULE' OR aoi."id" IS NULL)
+            AND r."policy" = 'AUTO_ENROLL'
+            AND a.user_id IS NOT NULL
+          )
         )
       GROUP BY te."id"
     )

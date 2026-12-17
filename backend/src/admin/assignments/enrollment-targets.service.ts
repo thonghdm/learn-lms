@@ -20,6 +20,7 @@ import {
   applicableRules,
   assignmentAudience,
 } from '../../enrollments/mandatory-course';
+import { resolveEffectiveAppliedRulePairState } from './effective-rule-state';
 import { PrismaService } from '../../prisma/prisma.service';
 import { Db } from '../../rbac/rbac.service';
 import { activeAcademicUser } from '../../team-center/team-scope.service';
@@ -195,6 +196,7 @@ export class EnrollmentTargetsService {
               in: [
                 'DELETE_RULE_KEEP_ENROLLMENTS',
                 'DELETE_RULE_REVOKE_ELIGIBLE',
+                'EDIT_RULE',
               ],
             },
             status: {
@@ -210,11 +212,45 @@ export class EnrollmentTargetsService {
         },
         select: {
           courseId: true,
-          operation: { select: { ruleId: true } },
+          status: true,
+          operation: {
+            select: { ruleId: true, type: true, proposedConfig: true },
+          },
         },
       });
+      const hasEdit = withdrawnItems.some(
+        (i) => i.operation.type === 'EDIT_RULE',
+      );
+      let userOrgUnitId: string | null = null;
+      let userRoleIds: string[] = [];
+      let unitsById = new Map<string, { id: string; parentId: string | null }>();
+      if (hasEdit) {
+        const [u, units] = await Promise.all([
+          tx.user.findUnique({
+            where: { id: userId },
+            select: {
+              orgUnitId: true,
+              userRoles: { select: { roleId: true } },
+            },
+          }),
+          tx.orgUnit.findMany({ select: { id: true, parentId: true } }),
+        ]);
+        userOrgUnitId = u?.orgUnitId ?? null;
+        userRoleIds = u?.userRoles.map((r) => r.roleId) ?? [];
+        unitsById = new Map(units.map((unit) => [unit.id, unit]));
+      }
       for (const item of withdrawnItems) {
-        if (item.operation.ruleId) {
+        if (!item.operation.ruleId) continue;
+        const effective = resolveEffectiveAppliedRulePairState({
+          operationType: item.operation.type,
+          itemStatus: item.status,
+          proposedConfig: item.operation.proposedConfig,
+          userId,
+          userOrgUnitId,
+          userRoleIds,
+          unitsById,
+        });
+        if (effective.withdrawnFromAutoEnroll) {
           withdrawnPairs.add(`${item.operation.ruleId}:${item.courseId}`);
         }
       }
@@ -682,32 +718,111 @@ export class EnrollmentTargetsService {
       orderBy: [{ dueAt: 'asc' }, { createdAt: 'asc' }, { id: 'asc' }],
       select: { id: true, courseId: true, dueAt: true, policy: true },
     });
+    const ruleIds = rules.map((r) => r.id);
+    const activeEditOverrides = new Map<
+      string,
+      { policy: string; dueAt: Date | null }
+    >();
+    const deletedRulePairs = new Set<string>();
+    if (ruleIds.length > 0) {
+      const opItems = await db.assignmentOperationItem.findMany({
+        where: {
+          userId,
+          courseId: { in: courseIds },
+          status: { in: ['APPLIED', 'RETAINED', 'PROTECTED'] },
+          operation: {
+            organizationId: 'default-academic',
+            ruleId: { in: ruleIds },
+            status: {
+              in: [
+                'PENDING',
+                'READY',
+                'PROCESSING',
+                'RETRY_PENDING',
+                'NEEDS_REVIEW',
+              ],
+            },
+          },
+        },
+        select: {
+          courseId: true,
+          operation: {
+            select: { ruleId: true, type: true, proposedConfig: true },
+          },
+        },
+      });
+      for (const item of opItems) {
+        if (!item.operation.ruleId) continue;
+        const key = `${item.operation.ruleId}:${item.courseId}`;
+        if (
+          item.operation.type === 'DELETE_RULE_KEEP_ENROLLMENTS' ||
+          item.operation.type === 'DELETE_RULE_REVOKE_ELIGIBLE'
+        ) {
+          deletedRulePairs.add(key);
+        } else if (item.operation.type === 'EDIT_RULE') {
+          const cfg = (item.operation.proposedConfig ?? {}) as {
+            policy?: string;
+            dueAt?: string | null;
+          };
+          activeEditOverrides.set(key, {
+            policy: cfg.policy ?? 'AUTO_ENROLL',
+            dueAt: cfg.dueAt ? new Date(cfg.dueAt) : null,
+          });
+        }
+      }
+    }
     const scheduled = new Set(courseIds);
     for (const rule of rules) {
-      if (rule.policy === 'AUTO_ENROLL') continue;
-      const ids = rule.courseId
+      const ids = (rule.courseId
         ? [rule.courseId].filter((id) => scheduled.has(id))
-        : [...scheduled];
-      if (!ids.length) continue;
-      await this.enroll(db, [{ id: userId }], ids, {
-        dueAt: rule.dueAt,
-        independentDueAt: rule.dueAt,
-        assignmentRuleId: rule.id,
+        : [...scheduled]
+      ).filter((cid) => {
+        const key = `${rule.id}:${cid}`;
+        if (deletedRulePairs.has(key)) return false;
+        const effPolicy =
+          activeEditOverrides.get(key)?.policy ?? rule.policy;
+        return effPolicy !== 'AUTO_ENROLL';
       });
-      for (const id of ids) scheduled.delete(id);
+      if (!ids.length) continue;
+      for (const cid of ids) {
+        const key = `${rule.id}:${cid}`;
+        const effDueAt = activeEditOverrides.has(key)
+          ? (activeEditOverrides.get(key)?.dueAt ?? null)
+          : rule.dueAt;
+        await this.enroll(db, [{ id: userId }], [cid], {
+          dueAt: effDueAt,
+          independentDueAt: effDueAt,
+          assignmentRuleId: rule.id,
+        });
+        scheduled.delete(cid);
+      }
     }
     const remaining = new Set(courseIds);
     for (const rule of rules) {
       if (!remaining.size) break;
-      if (rule.policy !== 'AUTO_ENROLL') continue;
-      if (rule.courseId && !remaining.has(rule.courseId)) continue;
-      const ids = rule.courseId ? [rule.courseId] : [...remaining];
-      await this.enroll(db, [{ id: userId }], ids, {
-        dueAt: rule.dueAt,
-        assignmentRuleId: rule.id,
-        programId: rule.courseId ? null : (programId ?? null),
-      });
-      for (const id of ids) remaining.delete(id);
+      const ids = (rule.courseId ? [rule.courseId] : [...remaining]).filter(
+        (cid) => {
+          if (!remaining.has(cid)) return false;
+          const key = `${rule.id}:${cid}`;
+          if (deletedRulePairs.has(key)) return false;
+          const effPolicy =
+            activeEditOverrides.get(key)?.policy ?? rule.policy;
+          return effPolicy === 'AUTO_ENROLL';
+        },
+      );
+      if (!ids.length) continue;
+      for (const cid of ids) {
+        const key = `${rule.id}:${cid}`;
+        const effDueAt = activeEditOverrides.has(key)
+          ? (activeEditOverrides.get(key)?.dueAt ?? null)
+          : rule.dueAt;
+        await this.enroll(db, [{ id: userId }], [cid], {
+          dueAt: effDueAt,
+          assignmentRuleId: rule.id,
+          programId: rule.courseId ? null : (programId ?? null),
+        });
+        remaining.delete(cid);
+      }
     }
     const unscheduled = [...remaining].filter((id) => scheduled.has(id));
     if (unscheduled.length)

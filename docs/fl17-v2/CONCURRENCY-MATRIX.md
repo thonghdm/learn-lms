@@ -20,7 +20,7 @@
 | C14 | Smart Revoke vs `HomeworkSubmission` (`FL-07`) | R2 Phase 06 | Yes (`fl17-v2-phase06.e2e-spec.ts`) | **PASS** (protected & retained) |
 | C15 | Smart Revoke vs `CourseCompletion` / `Certificate` (`FL-10`) | R2 Phase 06 | Yes (`fl17-v2-phase06.e2e-spec.ts`) | **PASS** (protected & retained) |
 | C16 | Smart Revoke vs `OfflineAttendance` FL-24 seat / FL-25 check-in | R2 Phase 06 | Yes (`fl17-v2-phase06.e2e-spec.ts`) | **PASS** (consent required; `CHECKED_IN` + signature preserved) |
-| C17 | Policy transition (`AUTO_ENROLL` <-> `APPROVAL_REQUIRED`) vs `PENDING` request | R2 | No | **DEFERRED** to Release 2 |
+| C17 | Policy transition (`AUTO_ENROLL` <-> `APPROVAL_REQUIRED`) vs `PENDING` request | R2 Phase 07 | Yes (`fl17-v2-phase07.e2e-spec.ts`) | **PASS** (resolves `PENDING` only after grant succeeds, `reviewedById: null`, no `APPROVAL_REQUEST` source, skips `ADMIN_MANUAL`) |
 | C18 | Background chunked reconciliation worker vs concurrent admin edit | R2 Phase 05A | Yes (`fl17-v2-phase05a.e2e-spec.ts` D03/D14/D16 + `fl17-v2-phase05a-scale.e2e-spec.ts` D24) | **PASS** (rule reservation `409`, `REVISION_DRIFT` -> `NEEDS_REVIEW`, concurrent HR `0` timeouts) |
 
 C05–C07 and C09 exercise simultaneous starts. Only the separate [contention test](PERFORMANCE-REPORT.md) establishes the admin-before-HR lock order for metadata, removal and archive. Smart Revoke versus rule deletion remains deferred, including the same-rule reservation check in Phase 05A.

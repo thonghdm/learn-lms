@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { AlertTriangle, CheckCircle2, RefreshCw, ShieldAlert } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
-import { ButtonLoading } from "@/components/ui/button";
+import { Button, ButtonLoading } from "@/components/ui/button";
 import api from "@/lib/api";
 import { classifyApiError } from "@/lib/api-error";
 import { useLocale } from "@/lib/i18n/use-locale";
@@ -11,6 +11,7 @@ import type {
   AssignmentChangePreviewResponse,
   AssignmentOperationResponse,
   DeleteAssignmentMode,
+  RemainingImpactPreviewResponse,
 } from "@/types/admin-course-builder";
 
 const TERMINAL_STATUSES = new Set(["COMPLETED", "FAILED", "CANCELLED"]);
@@ -39,6 +40,9 @@ export function DeleteAssignmentExecutionSection({
   const [staleReason, setStaleReason] = useState<string | null>(null);
   const [operation, setOperation] =
     useState<AssignmentOperationResponse | null>(null);
+  const [remainingPreview, setRemainingPreview] =
+    useState<RemainingImpactPreviewResponse | null>(null);
+  const [renewedConsent, setRenewedConsent] = useState(false);
   const idempotencyKeyRef = useRef<string | null>(null);
   const completedNotifiedRef = useRef(false);
 
@@ -130,14 +134,42 @@ export function DeleteAssignmentExecutionSection({
     }
   };
 
+  const handleLoadRemainingPreview = async () => {
+    if (!operation || submitting) return;
+    setSubmitting(true);
+    setErrorMessage(null);
+    try {
+      const res = await api.get<RemainingImpactPreviewResponse>(
+        `/admin/assignment-operations/${operation.id}/remaining-preview`,
+      );
+      setRemainingPreview(res.data);
+      setRenewedConsent(false);
+    } catch (error: unknown) {
+      const classified = classifyApiError(error);
+      setErrorMessage(classified.serverMessage || t.common.loading.errorTitle);
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
   const handleRetry = async () => {
     if (!operation || submitting) return;
     setSubmitting(true);
     setErrorMessage(null);
     try {
+      const body =
+        remainingPreview && remainingPreview.requiresRenewedOfflineConsent
+          ? {
+              remainingPreviewHash: remainingPreview.remainingPreviewHash,
+              renewedOfflineSeatConsent: renewedConsent,
+            }
+          : undefined;
       const res = await api.post<AssignmentOperationResponse>(
         `/admin/assignment-operations/${operation.id}/retry`,
+        body,
       );
+      setRemainingPreview(null);
+      setRenewedConsent(false);
       setOperation(res.data);
     } catch (error: unknown) {
       const classified = classifyApiError(error);
@@ -265,17 +297,58 @@ export function DeleteAssignmentExecutionSection({
           </div>
         ) : null}
 
+        {remainingPreview ? (
+          <div className="space-y-2 rounded-lg border bg-muted/40 p-3 text-xs">
+            <p className="font-semibold">{p.remainingImpactHeading}</p>
+            <p>{p.remainingCountLabel(remainingPreview.remainingCount)}</p>
+            {remainingPreview.requiresRenewedOfflineConsent ? (
+              <label className="flex cursor-pointer items-start gap-2">
+                <input
+                  type="checkbox"
+                  checked={renewedConsent}
+                  onChange={(e) => setRenewedConsent(e.target.checked)}
+                  className="mt-0.5"
+                />
+                <span>
+                  {p.renewedOfflineConsentLabel(
+                    remainingPreview.newlyAddedOfflineSeats.length,
+                  )}
+                </span>
+              </label>
+            ) : null}
+          </div>
+        ) : null}
+
         {(canRetry || canCancel) ? (
           <div className="flex flex-wrap gap-2">
+            {operation.status === "NEEDS_REVIEW" &&
+            operation.failureCode === "OFFLINE_SEAT_CONSENT_REQUIRED" &&
+            !remainingPreview ? (
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                disabled={submitting}
+                onClick={handleLoadRemainingPreview}
+              >
+                {p.loadRemainingPreview}
+              </Button>
+            ) : null}
             {canRetry ? (
               <ButtonLoading
                 type="button"
                 size="sm"
                 loading={submitting}
+                disabled={Boolean(
+                  remainingPreview?.requiresRenewedOfflineConsent &&
+                    !renewedConsent,
+                )}
                 onClick={handleRetry}
               >
                 <RefreshCw aria-hidden="true" />
-                {p.retryOperation}
+                {remainingPreview?.requiresRenewedOfflineConsent
+                  ? p.retryWithConsentButton
+                  : p.retryOperation}
               </ButtonLoading>
             ) : null}
             {canCancel ? (

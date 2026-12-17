@@ -15,10 +15,8 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { resolveMultiLang } from "@/components/admin/shared/MultiLangInput";
 import api from "@/lib/api";
 import { classifyApiError } from "@/lib/api-error";
-import { userName } from "@/lib/admin-enterprise";
 import { useLocale } from "@/lib/i18n/use-locale";
 import type {
   AssignmentChangePreviewResponse,
@@ -26,6 +24,8 @@ import type {
   AssignmentRule,
 } from "@/types/admin-course-builder";
 import { AssignmentPreviewPanel } from "./AssignmentPreviewPanel";
+import { AssignmentTargetsPicker } from "./AssignmentTargetsPicker";
+import { EditAssignmentExecutionSection } from "./EditAssignmentExecutionSection";
 
 function toLocalDateTimeInput(value: string | null): string {
   if (!value) return "";
@@ -33,6 +33,14 @@ function toLocalDateTimeInput(value: string | null): string {
   if (Number.isNaN(date.getTime())) return "";
   const pad = (n: number) => String(n).padStart(2, "0");
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
+}
+
+function sameSortedIds(a: string[], b: string[]): boolean {
+  const left = [...new Set(a)].sort();
+  const right = [...new Set(b)].sort();
+  return (
+    left.length === right.length && left.every((id, idx) => id === right[idx])
+  );
 }
 
 export function EditAssignmentDialog({
@@ -46,13 +54,24 @@ export function EditAssignmentDialog({
   onSaved: () => void;
   onReload: () => Promise<void> | void;
 }) {
-  const { t, locale } = useLocale();
+  const { t } = useLocale();
   const a = t.courseAssignments;
   const [dueAt, setDueAt] = useState(() => toLocalDateTimeInput(rule?.dueAt ?? null));
   const [note, setNote] = useState(() => rule?.note ?? "");
   const [policy, setPolicy] = useState<AssignmentPolicy>(
     () => rule?.policy ?? "AUTO_ENROLL",
   );
+  const [targets, setTargets] = useState<{
+    targetType: "GROUP" | "INDIVIDUAL";
+    orgUnitIds: string[];
+    roleIds: string[];
+    userIds: string[];
+  }>(() => ({
+    targetType: rule?.targetType ?? "GROUP",
+    orgUnitIds: rule?.targets.orgUnits.map((u) => u.id) ?? [],
+    roleIds: rule?.targets.roles.map((r) => r.id) ?? [],
+    userIds: rule?.targets.users.map((u) => u.id) ?? [],
+  }));
   const [preview, setPreview] = useState<AssignmentChangePreviewResponse | null>(
     null,
   );
@@ -64,6 +83,22 @@ export function EditAssignmentDialog({
   const expectedRevision = rule?.revision ?? 1;
   const conflict = conflictRevision !== null && conflictRevision === expectedRevision;
   const policyChanged = rule ? policy !== rule.policy : false;
+  const targetsChanged = rule
+    ? targets.targetType !== rule.targetType ||
+      !sameSortedIds(
+        targets.orgUnitIds,
+        rule.targets.orgUnits.map((u) => u.id),
+      ) ||
+      !sameSortedIds(
+        targets.roleIds,
+        rule.targets.roles.map((r) => r.id),
+      ) ||
+      !sameSortedIds(
+        targets.userIds,
+        rule.targets.users.map((u) => u.id),
+      )
+    : false;
+  const requiresDurableEdit = policyChanged || targetsChanged;
 
   const handleReloadLatest = async () => {
     setErrorMessage(null);
@@ -84,6 +119,10 @@ export function EditAssignmentDialog({
         `/admin/course-assignments/${rule.id}/edit-preview`,
         {
           expectedRevision,
+          targetType: targets.targetType,
+          orgUnitIds: targets.targetType === "GROUP" ? targets.orgUnitIds : [],
+          roleIds: targets.targetType === "GROUP" ? targets.roleIds : [],
+          userIds: targets.targetType === "INDIVIDUAL" ? targets.userIds : [],
           policy,
           ...(dueAt !== toLocalDateTimeInput(rule.dueAt ?? null)
             ? { dueAt: dueAt ? new Date(dueAt).toISOString() : null }
@@ -108,7 +147,7 @@ export function EditAssignmentDialog({
 
   const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (!rule || busyLock.current || policyChanged) return;
+    if (!rule || busyLock.current || requiresDurableEdit) return;
     busyLock.current = true;
     setBusy(true);
     setErrorMessage(null);
@@ -145,30 +184,13 @@ export function EditAssignmentDialog({
     }
   };
 
-  const targets = rule
-    ? [
-        ...rule.targets.orgUnits.map((unit) => ({
-          id: `unit-${unit.id}`,
-          label: resolveMultiLang(unit.nameI18n, locale),
-        })),
-        ...rule.targets.roles.map((role) => ({
-          id: `role-${role.id}`,
-          label: resolveMultiLang(role.nameI18n, locale),
-        })),
-        ...rule.targets.users.map((user) => ({
-          id: `user-${user.id}`,
-          label: userName(user),
-        })),
-      ]
-    : [];
-
   return (
     <Dialog
       open={rule !== null}
       onOpenChange={(open) => !open && !busy && !previewBusy && onClose()}
     >
       <DialogContent
-        className={`max-h-[90vh] overflow-y-auto ${preview ? "sm:max-w-4xl" : "sm:max-w-lg"}`}
+        className={`max-h-[90vh] overflow-y-auto ${preview ? "sm:max-w-4xl" : "sm:max-w-2xl"}`}
       >
         <DialogHeader>
           <DialogTitle>
@@ -185,6 +207,16 @@ export function EditAssignmentDialog({
               onPreviewRefreshed={(next) => setPreview(next)}
               onRefreshRequested={requestEditPreview}
               onReloadRuleList={onReload}
+            />
+            <EditAssignmentExecutionSection
+              ruleId={rule.id}
+              preview={preview}
+              onPreviewRefreshed={(next) => setPreview(next)}
+              onRefreshRequested={requestEditPreview}
+              onCompleted={async () => {
+                toast.success(a.updated);
+                await onReload();
+              }}
             />
             <DialogFooter>
               <Button
@@ -208,27 +240,14 @@ export function EditAssignmentDialog({
           </div>
         ) : rule ? (
           <form onSubmit={handleSubmit} className="space-y-4">
-            <div className="space-y-2 rounded-lg border bg-muted/40 p-3 text-sm">
+            <div className="space-y-1.5 rounded-lg border bg-muted/40 p-3 text-sm">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="font-semibold">
                   {rule.course?.title ?? rule.program?.title}
                 </span>
                 <Badge variant="secondary">{a.policies[rule.policy]}</Badge>
               </div>
-              <div className="flex flex-wrap items-center gap-1.5">
-                <span className="text-xs text-muted-foreground">
-                  {rule.targetType === "GROUP" ? a.group : a.individual}:
-                </span>
-                {targets.slice(0, 5).map((target) => (
-                  <Badge key={target.id} variant="outline">
-                    {target.label}
-                  </Badge>
-                ))}
-                {targets.length > 5 ? (
-                  <Badge variant="secondary">+{targets.length - 5}</Badge>
-                ) : null}
-              </div>
-              <p className="text-xs text-muted-foreground">{a.editReadOnlyHint}</p>
+              <p className="text-xs text-muted-foreground">{a.editFullHint}</p>
             </div>
 
             {conflict ? (
@@ -257,6 +276,13 @@ export function EditAssignmentDialog({
               </div>
             ) : null}
 
+            <AssignmentTargetsPicker
+              value={targets}
+              onChange={setTargets}
+              mode={rule.programId ? "program" : "course"}
+              exclusiveGroup
+            />
+
             <div className="space-y-1.5">
               <Label htmlFor="edit-assignment-policy">{a.policy}</Label>
               <select
@@ -276,7 +302,7 @@ export function EditAssignmentDialog({
                   </option>
                 ))}
               </select>
-              {policyChanged ? (
+              {requiresDurableEdit ? (
                 <p className="text-xs text-warning">
                   {a.preview.policyPreviewOnlyHint}
                 </p>
@@ -332,7 +358,7 @@ export function EditAssignmentDialog({
               </Button>
               <ButtonLoading
                 type="button"
-                variant="secondary"
+                variant={requiresDurableEdit ? "default" : "secondary"}
                 loading={previewBusy}
                 disabled={busy || previewBusy || conflict}
                 onClick={requestEditPreview}
@@ -340,13 +366,15 @@ export function EditAssignmentDialog({
                 <Eye aria-hidden="true" />
                 {a.preview.previewChanges}
               </ButtonLoading>
-              <ButtonLoading
-                type="submit"
-                loading={busy}
-                disabled={busy || previewBusy || conflict || policyChanged}
-              >
-                {a.saveChanges}
-              </ButtonLoading>
+              {!requiresDurableEdit ? (
+                <ButtonLoading
+                  type="submit"
+                  loading={busy}
+                  disabled={busy || previewBusy || conflict}
+                >
+                  {a.saveChanges}
+                </ButtonLoading>
+              ) : null}
             </DialogFooter>
           </form>
         ) : null}

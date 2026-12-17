@@ -25,6 +25,7 @@ export const courseListTabs = [
   "course-assignments",
   "program-assignments",
   "enrollment-requests",
+  "enrollments",
 ] as const;
 export function localDateTime(iso: string | null) {
   if (!iso) return "";

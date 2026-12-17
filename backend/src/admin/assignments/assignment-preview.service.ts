@@ -161,42 +161,67 @@ function minDate(a: Date | null, b: Date | null): Date | null {
 
 @Injectable()
 export class AssignmentPreviewService {
-  private readonly activeBuildsByActor = new Map<string, number>();
-  private activeBuildsTenant = 0;
-
   constructor(
     private readonly db: PrismaService,
     private readonly targets: EnrollmentTargetsService,
   ) {}
 
-  private acquirePreviewBuildSlot(actorId: string): () => void {
-    const actorCount = this.activeBuildsByActor.get(actorId) ?? 0;
-    if (
-      actorCount >= MAX_CONCURRENT_PREVIEWS_PER_ACTOR ||
-      this.activeBuildsTenant >= MAX_CONCURRENT_PREVIEWS_PER_TENANT
-    ) {
-      throw new HttpException(
-        {
-          code: 'PREVIEW_CONCURRENCY_LIMIT',
-          message:
-            'Too many concurrent preview builds in progress. Please wait and try again.',
+  private async acquirePreviewBuildSlot(
+    actorId: string,
+  ): Promise<() => Promise<void>> {
+    const slotId = await this.db.$transaction(async (tx) => {
+      await tx.$executeRaw`
+        SELECT pg_advisory_xact_lock(hashtext(${`preview_slot:${academic}`}))
+      `;
+      await tx.$executeRaw`
+        DELETE FROM "AssignmentPreviewSlot"
+        WHERE "organizationId" = ${academic}
+          AND "expiresAt" < timezone('UTC', CURRENT_TIMESTAMP)
+      `;
+      const counts = await tx.$queryRaw<
+        Array<{ tenant_count: bigint; actor_count: bigint }>
+      >`
+        SELECT
+          COUNT(*)::bigint AS tenant_count,
+          COUNT(*) FILTER (WHERE "actorId" = ${actorId})::bigint AS actor_count
+        FROM "AssignmentPreviewSlot"
+        WHERE "organizationId" = ${academic}
+          AND "expiresAt" >= timezone('UTC', CURRENT_TIMESTAMP)
+      `;
+      const tenantCount = Number(counts[0]?.tenant_count ?? 0);
+      const actorCount = Number(counts[0]?.actor_count ?? 0);
+      if (
+        actorCount >= MAX_CONCURRENT_PREVIEWS_PER_ACTOR ||
+        tenantCount >= MAX_CONCURRENT_PREVIEWS_PER_TENANT
+      ) {
+        throw new HttpException(
+          {
+            code: 'PREVIEW_CONCURRENCY_LIMIT',
+            message:
+              'Too many concurrent preview builds in progress. Please wait and try again.',
+          },
+          HttpStatus.TOO_MANY_REQUESTS,
+        );
+      }
+      const expiresAt = new Date(Date.now() + 2 * 60 * 1000);
+      const created = await tx.assignmentPreviewSlot.create({
+        data: {
+          organizationId: academic,
+          actorId,
+          expiresAt,
         },
-        HttpStatus.TOO_MANY_REQUESTS,
-      );
-    }
-    this.activeBuildsByActor.set(actorId, actorCount + 1);
-    this.activeBuildsTenant += 1;
+        select: { id: true },
+      });
+      return created.id;
+    });
+
     let released = false;
-    return () => {
+    return async () => {
       if (released) return;
       released = true;
-      const current = this.activeBuildsByActor.get(actorId) ?? 1;
-      if (current <= 1) {
-        this.activeBuildsByActor.delete(actorId);
-      } else {
-        this.activeBuildsByActor.set(actorId, current - 1);
-      }
-      this.activeBuildsTenant = Math.max(0, this.activeBuildsTenant - 1);
+      await this.db.assignmentPreviewSlot
+        .deleteMany({ where: { id: slotId } })
+        .catch(() => undefined);
     };
   }
 
@@ -608,7 +633,7 @@ export class AssignmentPreviewService {
     const requiredAction = actionType === 'DELETE' ? 'delete' : 'update';
     await this.requireAuthorizedActor(this.db, actor, requiredAction);
 
-    const releaseSlot = this.acquirePreviewBuildSlot(actor.id);
+    const releaseSlot = await this.acquirePreviewBuildSlot(actor.id);
     let computed: Awaited<
       ReturnType<AssignmentPreviewService['computePreviewInTx']>
     >;
@@ -664,7 +689,7 @@ export class AssignmentPreviewService {
         { isolationLevel: 'RepeatableRead' },
       );
     } finally {
-      releaseSlot();
+      await releaseSlot();
     }
 
     await this.cleanupExpiredPreviews(actor.id);
@@ -680,6 +705,9 @@ export class AssignmentPreviewService {
   private async canonicalizeEditPayload(
     db: Db,
     rule: {
+      id?: string;
+      courseId?: string | null;
+      programId?: string | null;
       targetType: AssignmentTargetType;
       orgUnitIds: Prisma.JsonValue;
       roleIds: Prisma.JsonValue;
@@ -765,6 +793,45 @@ export class AssignmentPreviewService {
           ? null
           : dto.note.trim() || null
         : rule.note?.trim() || null;
+
+    if (!options?.skipDbValidation && rule.id) {
+      const duplicates = await db.courseAssignmentRule.findMany({
+        where: {
+          id: { not: rule.id },
+          ...(rule.courseId
+            ? { courseId: rule.courseId }
+            : { programId: rule.programId }),
+          targetType,
+          policy,
+          dueAt: dueAt ? new Date(dueAt) : null,
+          AND: [
+            academicRules,
+            note ? { note } : { OR: [{ note: null }, { note: '' }] },
+          ],
+        },
+        select: { orgUnitIds: true, roleIds: true, userIds: true },
+      });
+      const sameSorted = (raw: Prisma.JsonValue, target: string[]) => {
+        const list = sortedIds(raw);
+        return (
+          list.length === target.length &&
+          list.every((id, idx) => id === target[idx])
+        );
+      };
+      if (
+        duplicates.some(
+          (dup) =>
+            sameSorted(dup.orgUnitIds, orgUnitIds) &&
+            sameSorted(dup.roleIds, roleIds) &&
+            sameSorted(dup.userIds, userIds),
+        )
+      ) {
+        throw new ConflictException({
+          code: 'DUPLICATE_ASSIGNMENT_RULE',
+          message: 'An identical assignment rule already exists.',
+        });
+      }
+    }
 
     return {
       action: 'EDIT',
@@ -1885,7 +1952,7 @@ export class AssignmentPreviewService {
       expiresAt: preview.expiresAt,
       validatedAt: preview.validatedAt,
       createdAt: preview.createdAt,
-      executionEnabled: preview.actionType === 'DELETE',
+      executionEnabled: true,
     };
   }
 

@@ -673,7 +673,7 @@ describe('FL-17 V2 Phase 05B — Assignment Diff Preview & Stale Detection (P01-
       .expect(200);
 
     expect(editRes1.body.previewHash).toBe(editRes2.body.previewHash);
-    expect(editRes1.body.executionEnabled).toBe(false);
+    expect(editRes1.body.executionEnabled).toBe(true);
 
     const summary = editRes1.body.summary;
     expect(summary.audience.currentEligibleUsers).toBe(12);

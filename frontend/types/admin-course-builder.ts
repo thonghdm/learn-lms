@@ -431,15 +431,17 @@ export type AssignmentOperationStatus =
   | "FAILED"
   | "CANCELLED";
 
+export type EditRemovalMode = "RETAIN_ENROLLMENTS" | "REVOKE_ELIGIBLE";
+
 export interface AssignmentOperationResponse {
   id: string;
   organizationId: string;
-  type: "DEADLINE_RECONCILE" | DeleteAssignmentMode;
+  type: "DEADLINE_RECONCILE" | DeleteAssignmentMode | "EDIT_RULE";
   ruleId: string | null;
   targetRuleId: string | null;
   previewId: string | null;
   previewHash: string | null;
-  actionMode: DeleteAssignmentMode | null;
+  actionMode: DeleteAssignmentMode | EditRemovalMode | null;
   offlineSeatConsent: boolean;
   status: AssignmentOperationStatus;
   manifestSealed: boolean;
@@ -462,6 +464,79 @@ export interface AssignmentOperationResponse {
   completedAt: string | null;
   createdAt: string;
   updatedAt: string;
+}
+
+export interface RemainingImpactPreviewResponse {
+  operationId: string;
+  type: string;
+  status: AssignmentOperationStatus;
+  failureCode: string | null;
+  remainingCount: number;
+  remainingPreviewHash: string;
+  requiresRenewedOfflineConsent: boolean;
+  newlyAddedOfflineSeats: Array<{
+    userId: string;
+    courseId: string;
+    enrollmentId: string | null;
+    sessionIds: string[];
+  }>;
+  attendedDriftPairs: Array<{
+    userId: string;
+    courseId: string;
+    sessionIds: string[];
+  }>;
+}
+
+export interface AdminEnrollmentItem {
+  id: string;
+  userId: string;
+  courseId: string;
+  status: "ACTIVE" | "CANCELLED";
+  cancellationReason:
+    | "ADMIN_MANUAL"
+    | "SMART_REVOKE"
+    | "LEARNER_SELF"
+    | "LEGACY_UNKNOWN"
+    | null;
+  cancelledAt: string | null;
+  cancelledById: string | null;
+  progress: number;
+  dueAt: string | null;
+  independentDueAt: string | null;
+  updatedAt: string;
+  user: {
+    id: string;
+    firstName: string | null;
+    lastName: string | null;
+    username: string;
+    email: string;
+    employeeCode: string | null;
+    active: boolean;
+    orgUnit: {
+      id: string;
+      code: string;
+      nameI18n: MultiLangValue;
+    } | null;
+  };
+  course: {
+    id: string;
+    code: string | null;
+    title: string;
+    status: "DRAFT" | "PUBLISHED" | "ARCHIVED";
+    deliveryMode: "ONLINE" | "OFFLINE";
+    enrollmentMode: "PUBLIC" | "ASSIGNED_ONLY" | "APPROVAL_REQUIRED";
+  };
+  activeSources: Array<{
+    id: string;
+    sourceType: string;
+    sourceKey: string;
+    assignmentRuleId: string | null;
+    programId: string | null;
+    grantedAt: string;
+  }>;
+  hasProtectedLearning: boolean;
+  registeredOfflineSessionIds: string[];
+  attendedOfflineSessionIds: string[];
 }
 
 export interface AssignmentPreviewItemRow {

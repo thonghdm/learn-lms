@@ -13,8 +13,11 @@ import {
   AssignmentOperationItemStatus,
   AssignmentOperationStatus,
   AssignmentOperationType,
+  AssignmentPolicy,
   AssignmentReconciliationRequest,
+  AssignmentTargetType,
   EnrollmentCancellationReason,
+  EnrollmentSourceType,
   EnrollmentStatus,
   Prisma,
 } from '@prisma/client';
@@ -30,11 +33,14 @@ import { academicRules } from '../../enrollments/mandatory-course';
 import {
   recalculateEnrollmentDeadlinesForCourses,
   recordEnrollmentSourcesBatch,
+  ruleSourceMeta,
 } from '../../enrollments/enrollment-sources';
 import {
   ConfirmDeleteAssignmentOperationDto,
+  ConfirmEditAssignmentOperationDto,
   CreateDeadlineReconcileOperationDto,
   OperationItemsQueryDto,
+  RetryAssignmentOperationDto,
 } from './assignment-operations.dto';
 import {
   EnrollmentTargetsService,
@@ -43,6 +49,7 @@ import {
 import {
   DeleteAssignmentMode,
   evaluateSmartRevokePairDecision,
+  expandOrgUnitTree,
   isSourceAuthoritativelyValid,
 } from './smart-revoke-decision';
 
@@ -417,6 +424,10 @@ export class AssignmentOperationsService {
           rule.programId,
         );
 
+        const consentedOfflineSeats = dto.offlineSeatConsent
+          ? await this.buildConsentedOfflineSeatsSnapshot(db, preview.id)
+          : [];
+
         const operation = await db.assignmentOperation.create({
           data: {
             organizationId: academic,
@@ -431,6 +442,7 @@ export class AssignmentOperationsService {
             previewHash: preview.previewHash,
             actionMode: dto.actionMode,
             offlineSeatConsent: Boolean(dto.offlineSeatConsent),
+            consentedOfflineSeats: consentedOfflineSeats as unknown as Prisma.InputJsonValue,
             idempotencyKey: dto.idempotencyKey,
             payloadHash,
             proposedConfig: {
@@ -480,6 +492,404 @@ export class AssignmentOperationsService {
               previewId: preview.id,
               previewHash: preview.previewHash,
               offlineSeatConsent: Boolean(dto.offlineSeatConsent),
+              idempotencyKey: dto.idempotencyKey,
+            },
+          },
+        });
+
+        return this.formatOperation(db, operation);
+      },
+    );
+  }
+
+  async createEditRuleOperation(
+    actor: SessionActor,
+    ruleId: string,
+    dto: ConfirmEditAssignmentOperationDto,
+  ) {
+    const preview = await this.db.assignmentChangePreview.findFirst({
+      where: {
+        id: dto.previewId,
+        organizationId: academic,
+        targetRuleId: ruleId,
+        actionType: 'EDIT',
+      },
+    });
+    if (!preview) {
+      throw new NotFoundException('Assignment edit preview not found');
+    }
+    if (preview.actorId !== actor.id) {
+      throw new ForbiddenException('Preview belongs to another administrator.');
+    }
+    if (preview.consumedAt || preview.operationId) {
+      throw new ConflictException({
+        code: 'PREVIEW_ALREADY_CONSUMED',
+        message: 'This preview snapshot has already been confirmed.',
+      });
+    }
+    if (preview.expiresAt.getTime() <= Date.now()) {
+      throw new ConflictException({
+        code: 'PREVIEW_STALE',
+        reason: 'PREVIEW_EXPIRED',
+        message: 'Preview snapshot has expired. Please refresh preview.',
+      });
+    }
+    if (preview.previewHash !== dto.previewHash) {
+      throw new ConflictException({
+        code: 'PREVIEW_STALE',
+        reason: 'PREVIEW_HASH_MISMATCH',
+        message: 'Preview hash does not match the server snapshot.',
+      });
+    }
+    if (preview.ruleRevision !== dto.expectedRevision) {
+      throw new ConflictException({
+        code: 'PREVIEW_STALE',
+        reason: 'RULE_REVISION_CHANGED',
+        message: 'Assignment rule revision has changed since preview.',
+      });
+    }
+
+    const removalMode = dto.removalMode ?? 'RETAIN_ENROLLMENTS';
+    const previewSummary = (preview.summaryJson ?? {}) as {
+      potentialNewGrants?: number;
+      potentiallyRevocable?: number;
+      offlineImpact?: { registeredSeatPairs?: number };
+    };
+    const registeredSeatPairs =
+      previewSummary.offlineImpact?.registeredSeatPairs ?? 0;
+    if (
+      removalMode === 'REVOKE_ELIGIBLE' &&
+      registeredSeatPairs > 0 &&
+      dto.offlineSeatConsent !== true
+    ) {
+      throw new BadRequestException({
+        code: 'OFFLINE_SEAT_CONSENT_REQUIRED',
+        message:
+          'Explicit offline seat consent is required to release registered offline seats.',
+      });
+    }
+
+    const precheckRule = await this.db.courseAssignmentRule.findFirst({
+      where: { id: ruleId, ...academicRules },
+    });
+    if (!precheckRule) {
+      throw new ConflictException({
+        code: 'PREVIEW_STALE',
+        reason: 'RULE_DELETED',
+        message: 'Assignment rule no longer exists.',
+      });
+    }
+    if (precheckRule.revision !== dto.expectedRevision) {
+      throw new ConflictException({
+        code: 'PREVIEW_STALE',
+        reason: 'RULE_REVISION_CHANGED',
+        message: 'Assignment rule revision has changed since preview.',
+      });
+    }
+
+    const canonicalProposed = await this.canonicalizeEditPayload(
+      this.db,
+      precheckRule,
+      dto.proposedPayload,
+    );
+    const proposedPayloadHash = this.hashPayload(canonicalProposed);
+    if (proposedPayloadHash !== preview.proposedPayloadHash) {
+      throw new ConflictException({
+        code: 'PREVIEW_STALE',
+        reason: 'PAYLOAD_CHANGED',
+        message: 'Proposed payload does not match the previewed configuration.',
+      });
+    }
+
+    const precheckCourseIds = await this.targets.courses(
+      this.db,
+      precheckRule.courseId,
+      precheckRule.programId,
+    );
+    if (precheckCourseIds.length > 0) {
+      const [
+        driftedCourse,
+        driftedEnrollment,
+        driftedAttendance,
+        driftedOtherRule,
+        driftedRequest,
+      ] = await Promise.all([
+        this.db.course.findFirst({
+          where: {
+            id: { in: precheckCourseIds },
+            updatedAt: { gt: preview.createdAt },
+          },
+          select: { id: true },
+        }),
+        this.db.enrollment.findFirst({
+          where: {
+            courseId: { in: precheckCourseIds },
+            updatedAt: { gt: preview.createdAt },
+          },
+          select: { id: true },
+        }),
+        this.db.offlineAttendance.findFirst({
+          where: {
+            session: { courseId: { in: precheckCourseIds } },
+            updatedAt: { gt: preview.createdAt },
+          },
+          select: { id: true },
+        }),
+        this.db.courseAssignmentRule.findFirst({
+          where: {
+            updatedAt: { gt: preview.createdAt },
+            OR: [
+              { courseId: { in: precheckCourseIds } },
+              {
+                program: {
+                  courses: { some: { courseId: { in: precheckCourseIds } } },
+                },
+              },
+            ],
+          },
+          select: { id: true },
+        }),
+        canonicalProposed.policy === 'AUTO_ENROLL'
+          ? this.db.enrollmentRequest.findFirst({
+              where: {
+                updatedAt: { gt: preview.createdAt },
+                OR: [
+                  { courseId: { in: precheckCourseIds } },
+                  ...(precheckRule.programId
+                    ? [{ programId: precheckRule.programId }]
+                    : []),
+                ],
+              },
+              select: { id: true },
+            })
+          : Promise.resolve(null),
+      ]);
+      if (
+        driftedCourse ||
+        driftedEnrollment ||
+        driftedAttendance ||
+        driftedOtherRule ||
+        driftedRequest
+      ) {
+        throw new ConflictException({
+          code: 'PREVIEW_STALE',
+          reason: 'PREVIEW_DRIFT_DETECTED',
+          message:
+            'Affected courses, enrollments, requests, or rules changed since preview creation.',
+        });
+      }
+    }
+
+    const requiresCreatePermission =
+      (previewSummary.potentialNewGrants ?? 0) > 0 ||
+      (canonicalProposed.policy === 'AUTO_ENROLL' &&
+        (precheckRule.policy !== 'AUTO_ENROLL' ||
+          canonicalProposed.targetType !== precheckRule.targetType ||
+          this.hashPayload({ ids: canonicalProposed.orgUnitIds }) !==
+            this.hashPayload({ ids: this.sortedStringList(precheckRule.orgUnitIds) }) ||
+          this.hashPayload({ ids: canonicalProposed.roleIds }) !==
+            this.hashPayload({ ids: this.sortedStringList(precheckRule.roleIds) }) ||
+          this.hashPayload({ ids: canonicalProposed.userIds }) !==
+            this.hashPayload({ ids: this.sortedStringList(precheckRule.userIds) })));
+    const requiresDeletePermission = removalMode === 'REVOKE_ELIGIBLE';
+
+    const payloadHash = this.hashPayload({
+      type: 'EDIT_RULE',
+      ruleId,
+      expectedRevision: dto.expectedRevision,
+      previewId: dto.previewId,
+      previewHash: dto.previewHash,
+      removalMode,
+      offlineSeatConsent: Boolean(dto.offlineSeatConsent),
+      proposedPayloadHash,
+    });
+
+    return this.rbac.mutateAcademic(
+      actor,
+      'course_assignment',
+      'update',
+      async (db, dbActor) => {
+        if (
+          requiresCreatePermission &&
+          !hasPermission(dbActor, 'course_assignment', 'create')
+        ) {
+          throw new ForbiddenException(
+            'course_assignment:create permission is required to expand learning grants.',
+          );
+        }
+        if (
+          requiresDeletePermission &&
+          !hasPermission(dbActor, 'course_assignment', 'delete')
+        ) {
+          throw new ForbiddenException(
+            'course_assignment:delete permission is required for Smart Revoke.',
+          );
+        }
+
+        const existing = await db.assignmentOperation.findFirst({
+          where: {
+            organizationId: academic,
+            actorId: actor.id,
+            idempotencyKey: dto.idempotencyKey,
+          },
+        });
+        if (existing) {
+          if (existing.payloadHash !== payloadHash) {
+            throw new ConflictException({
+              code: 'IDEMPOTENCY_KEY_CONFLICT',
+              message:
+                'Idempotency key was already used with a different payload.',
+            });
+          }
+          return this.formatOperation(db, existing);
+        }
+
+        const lockedRuleRows = await db.$queryRaw<
+          Array<{
+            id: string;
+            revision: number;
+            note: string | null;
+            dueAt: Date | null;
+            policy: AssignmentPolicy;
+            targetType: AssignmentTargetType;
+            orgUnitIds: Prisma.JsonValue;
+            roleIds: Prisma.JsonValue;
+            userIds: Prisma.JsonValue;
+            courseId: string | null;
+            programId: string | null;
+          }>
+        >`
+          SELECT "id", "revision", "note", "dueAt", "policy", "targetType", "orgUnitIds", "roleIds", "userIds", "courseId", "programId"
+          FROM "CourseAssignmentRule"
+          WHERE "id" = ${ruleId}
+          FOR UPDATE
+        `;
+        const rule = lockedRuleRows[0];
+        if (!rule) {
+          throw new ConflictException({
+            code: 'PREVIEW_STALE',
+            reason: 'RULE_DELETED',
+            message: 'Assignment rule no longer exists.',
+          });
+        }
+        if (rule.revision !== dto.expectedRevision) {
+          throw new ConflictException({
+            code: 'PREVIEW_STALE',
+            reason: 'RULE_REVISION_CHANGED',
+            message: 'Assignment rule revision has changed since preview.',
+          });
+        }
+        await this.assertNoActiveRuleOperation(db, ruleId);
+        await this.assertNoDuplicateRule(db, rule.id, rule.courseId, rule.programId, canonicalProposed);
+
+        const lockedPreview = await db.$queryRaw<
+          Array<{
+            id: string;
+            consumedAt: Date | null;
+            operationId: string | null;
+            expiresAt: Date;
+            previewHash: string;
+          }>
+        >`
+          SELECT "id", "consumedAt", "operationId", "expiresAt", "previewHash"
+          FROM "AssignmentChangePreview"
+          WHERE "id" = ${dto.previewId}
+          FOR UPDATE
+        `;
+        const pRow = lockedPreview[0];
+        if (!pRow || pRow.consumedAt || pRow.operationId) {
+          throw new ConflictException({
+            code: 'PREVIEW_ALREADY_CONSUMED',
+            message: 'This preview snapshot has already been confirmed.',
+          });
+        }
+
+        const courseIds = await this.targets.courses(
+          db,
+          rule.courseId,
+          rule.programId,
+        );
+
+        const consentedOfflineSeats =
+          removalMode === 'REVOKE_ELIGIBLE' && dto.offlineSeatConsent
+            ? await this.buildConsentedOfflineSeatsSnapshot(db, preview.id)
+            : [];
+
+        const operation = await db.assignmentOperation.create({
+          data: {
+            organizationId: academic,
+            type: 'EDIT_RULE',
+            source: 'ADMIN',
+            ruleId: rule.id,
+            targetRuleId: rule.id,
+            ruleRevision: rule.revision,
+            actorId: actor.id,
+            authorizedById: actor.id,
+            previewId: preview.id,
+            previewHash: preview.previewHash,
+            actionMode: removalMode,
+            offlineSeatConsent:
+              removalMode === 'REVOKE_ELIGIBLE' && Boolean(dto.offlineSeatConsent),
+            consentedOfflineSeats: consentedOfflineSeats as unknown as Prisma.InputJsonValue,
+            idempotencyKey: dto.idempotencyKey,
+            payloadHash,
+            proposedConfig: {
+              ...canonicalProposed,
+              removalMode,
+              offlineSeatConsent:
+                removalMode === 'REVOKE_ELIGIBLE' &&
+                Boolean(dto.offlineSeatConsent),
+              previewId: preview.id,
+              previewHash: preview.previewHash,
+              courseIds,
+              requiresCreatePermission,
+              requiresDeletePermission,
+            },
+            beforeState: {
+              note: rule.note,
+              dueAt: rule.dueAt?.toISOString() ?? null,
+              revision: rule.revision,
+              policy: rule.policy,
+              targetType: rule.targetType,
+              orgUnitIds: this.sortedStringList(rule.orgUnitIds),
+              roleIds: this.sortedStringList(rule.roleIds),
+              userIds: this.sortedStringList(rule.userIds),
+              courseId: rule.courseId,
+              programId: rule.programId,
+            },
+            status: 'PENDING',
+            manifestSealed: false,
+          },
+        });
+
+        await db.$executeRaw`
+          UPDATE "AssignmentChangePreview"
+          SET
+            "consumedAt" = timezone('UTC', CURRENT_TIMESTAMP),
+            "operationId" = ${operation.id}
+          WHERE "id" = ${preview.id}
+        `;
+
+        await db.auditLog.create({
+          data: {
+            actorId: actor.id,
+            resourceId: operation.id,
+            resourceType: 'AssignmentOperation',
+            action: 'COURSE_ASSIGNMENT_OPERATION.CREATE',
+            source: 'HTTP',
+            auditScope: 'ACADEMIC',
+            organizationId: academic,
+            metadataJson: {
+              operationId: operation.id,
+              type: 'EDIT_RULE',
+              ruleId: rule.id,
+              ruleRevision: rule.revision,
+              previewId: preview.id,
+              previewHash: preview.previewHash,
+              removalMode,
+              offlineSeatConsent:
+                removalMode === 'REVOKE_ELIGIBLE' &&
+                Boolean(dto.offlineSeatConsent),
               idempotencyKey: dto.idempotencyKey,
             },
           },
@@ -743,20 +1153,159 @@ export class AssignmentOperationsService {
     };
   }
 
-  async retryOperation(actor: SessionActor, id: string) {
+  async getRemainingImpactPreview(id: string) {
+    const op = await this.db.assignmentOperation.findFirst({
+      where: { id, organizationId: academic },
+    });
+    if (!op) throw new NotFoundException('Assignment operation not found');
+
+    const remainingItems = await this.db.assignmentOperationItem.findMany({
+      where: {
+        operationId: op.id,
+        status: { in: ['PENDING', 'RETRY_PENDING', 'FAILED', 'PROCESSING'] },
+      },
+      orderBy: [{ userId: 'asc' }, { courseId: 'asc' }],
+      select: {
+        id: true,
+        userId: true,
+        courseId: true,
+        enrollmentId: true,
+        status: true,
+        pairOutcome: true,
+      },
+    });
+
+    const consentedMap = this.buildConsentedOfflineMap(op);
+    const newlyAddedOfflineSeats: Array<{
+      userId: string;
+      courseId: string;
+      enrollmentId: string | null;
+      sessionIds: string[];
+    }> = [];
+    const attendedDriftPairs: Array<{
+      userId: string;
+      courseId: string;
+      sessionIds: string[];
+    }> = [];
+
+    if (remainingItems.length > 0) {
+      const userIds = [...new Set(remainingItems.map((i) => i.userId))];
+      const courseIds = [...new Set(remainingItems.map((i) => i.courseId))];
+      const attendances = await this.db.$queryRaw<
+        Array<{
+          userId: string;
+          courseId: string;
+          sessionId: string;
+          status: string;
+          checkedInAt: Date | null;
+          checkedOutAt: Date | null;
+          learnerSignatureKey: string | null;
+        }>
+      >`
+        SELECT oa."userId", os."courseId", oa."sessionId", oa."status",
+               oa."checkedInAt", oa."checkedOutAt", oa."learnerSignatureKey"
+        FROM "OfflineAttendance" oa
+        INNER JOIN "OfflineSession" os ON os."id" = oa."sessionId"
+        WHERE oa."userId" = ANY(${userIds}::text[])
+          AND os."courseId" = ANY(${courseIds}::text[])
+          AND oa."status" <> 'CANCELLED'
+      `;
+
+      const regByPair = new Map<string, string[]>();
+      const attByPair = new Map<string, string[]>();
+      for (const oa of attendances) {
+        const pk = `${oa.userId}:${oa.courseId}`;
+        if (
+          oa.status === 'REGISTERED' &&
+          oa.checkedInAt === null &&
+          oa.checkedOutAt === null &&
+          oa.learnerSignatureKey === null
+        ) {
+          const list = regByPair.get(pk) ?? [];
+          list.push(oa.sessionId);
+          regByPair.set(pk, list);
+        } else {
+          const list = attByPair.get(pk) ?? [];
+          list.push(oa.sessionId);
+          attByPair.set(pk, list);
+        }
+      }
+
+      for (const item of remainingItems) {
+        const pk = `${item.userId}:${item.courseId}`;
+        const regSessions = [...new Set(regByPair.get(pk) ?? [])].sort();
+        const attSessions = [...new Set(attByPair.get(pk) ?? [])].sort();
+        if (attSessions.length > 0) {
+          attendedDriftPairs.push({
+            userId: item.userId,
+            courseId: item.courseId,
+            sessionIds: attSessions,
+          });
+        }
+        const consentedSet = consentedMap.get(pk);
+        const unconsented = regSessions.filter(
+          (sid) => !op.offlineSeatConsent || !consentedSet?.has(sid),
+        );
+        if (unconsented.length > 0) {
+          newlyAddedOfflineSeats.push({
+            userId: item.userId,
+            courseId: item.courseId,
+            enrollmentId: item.enrollmentId,
+            sessionIds: regSessions,
+          });
+        }
+      }
+    }
+
+    const remainingPreviewHash = this.hashPayload({
+      operationId: op.id,
+      status: op.status,
+      failureCode: op.failureCode,
+      remainingItemIds: remainingItems.map((i) => i.id),
+      newlyAddedOfflineSeats,
+      attendedDriftPairs,
+    });
+
+    return {
+      operationId: op.id,
+      type: op.type,
+      status: op.status,
+      failureCode: op.failureCode,
+      remainingCount: remainingItems.length,
+      remainingPreviewHash,
+      requiresRenewedOfflineConsent:
+        (op.actionMode === 'DELETE_RULE_REVOKE_ELIGIBLE' ||
+          op.actionMode === 'REVOKE_ELIGIBLE') &&
+        newlyAddedOfflineSeats.length > 0,
+      newlyAddedOfflineSeats,
+      attendedDriftPairs,
+    };
+  }
+
+  async retryOperation(
+    actor: SessionActor,
+    id: string,
+    dto?: RetryAssignmentOperationDto,
+  ) {
     const existingMeta = await this.db.assignmentOperation.findFirst({
       where: { id, organizationId: academic },
-      select: { type: true },
+      select: { type: true, proposedConfig: true, actionMode: true },
     });
-    const requiredAction =
-      existingMeta && this.isDeleteOperation(existingMeta.type)
-        ? 'delete'
-        : 'update';
+    const requiredActions = existingMeta
+      ? this.requiredActionsForOperation(existingMeta)
+      : (['update'] as const);
     return this.rbac.mutateAcademic(
       actor,
       'course_assignment',
-      requiredAction,
-      async (db) => {
+      requiredActions[0],
+      async (db, dbActor) => {
+        for (const action of requiredActions) {
+          if (!hasPermission(dbActor, 'course_assignment', action)) {
+            throw new ForbiddenException(
+              `course_assignment:${action} permission is required to retry this operation.`,
+            );
+          }
+        }
         const rows = await db.$queryRaw<
           Array<AssignmentOperation & { lease_valid: boolean }>
         >`
@@ -805,6 +1354,62 @@ export class AssignmentOperationsService {
           });
         }
 
+        let nextOfflineSeatConsent = op.offlineSeatConsent;
+        let nextConsentedOfflineSeats = this.parseConsentedOfflineSeats(op);
+
+        if (
+          op.status === 'NEEDS_REVIEW' &&
+          op.failureCode === 'OFFLINE_SEAT_CONSENT_REQUIRED'
+        ) {
+          const remainingPreview = await this.getRemainingImpactPreview(op.id);
+          if (remainingPreview.requiresRenewedOfflineConsent) {
+            if (!dto?.remainingPreviewHash) {
+              throw new BadRequestException({
+                code: 'REMAINING_PREVIEW_REQUIRED',
+                message:
+                  'Remaining-impact preview hash is required to retry after offline seat drift.',
+              });
+            }
+            if (
+              dto.remainingPreviewHash !== remainingPreview.remainingPreviewHash
+            ) {
+              throw new ConflictException({
+                code: 'PREVIEW_STALE',
+                reason: 'REMAINING_PREVIEW_STALE',
+                message:
+                  'Remaining impact changed since preview; please refresh remaining-impact preview.',
+              });
+            }
+            if (dto.renewedOfflineSeatConsent !== true) {
+              throw new BadRequestException({
+                code: 'OFFLINE_SEAT_CONSENT_REQUIRED',
+                message:
+                  'Explicit renewed offline seat consent is required for the newly detected seats.',
+              });
+            }
+            nextOfflineSeatConsent = true;
+            const merged = new Map<string, Set<string>>();
+            for (const entry of nextConsentedOfflineSeats) {
+              merged.set(
+                `${entry.userId}:${entry.courseId}`,
+                new Set(entry.sessionIds),
+              );
+            }
+            for (const seat of remainingPreview.newlyAddedOfflineSeats) {
+              const pk = `${seat.userId}:${seat.courseId}`;
+              const set = merged.get(pk) ?? new Set<string>();
+              for (const sid of seat.sessionIds) set.add(sid);
+              merged.set(pk, set);
+            }
+            nextConsentedOfflineSeats = [...merged.entries()].map(
+              ([pk, sids]) => {
+                const [userId, courseId] = pk.split(':');
+                return { userId, courseId, sessionIds: [...sids].sort() };
+              },
+            );
+          }
+        }
+
         await db.assignmentOperationItem.updateMany({
           where: {
             operationId: op.id,
@@ -827,6 +1432,8 @@ export class AssignmentOperationsService {
           data: {
             status: nextStatus,
             authorizedById: actor.id,
+            offlineSeatConsent: nextOfflineSeatConsent,
+            consentedOfflineSeats: nextConsentedOfflineSeats as unknown as Prisma.InputJsonValue,
             attempts: 0,
             nextRetryAt: null,
             leaseOwner: null,
@@ -1134,17 +1741,15 @@ export class AssignmentOperationsService {
         userRoles: { include: { role: true } },
       },
     });
-    const requiredAction = this.isDeleteOperation(op.type)
-      ? 'delete'
-      : 'update';
-    if (
-      !actorUser ||
-      !hasPermission(actorUser, 'course_assignment', requiredAction)
-    ) {
+    const requiredActions = this.requiredActionsForOperation(op);
+    const missingAction = requiredActions.find(
+      (action) => !actorUser || !hasPermission(actorUser, 'course_assignment', action),
+    );
+    if (!actorUser || missingAction) {
       return {
         ok: false,
         code: 'ACTOR_PERMISSION_REVOKED',
-        message: `Operation actor is inactive, lacks academic membership, or lost course_assignment:${requiredAction}.`,
+        message: `Operation actor is inactive, lacks academic membership, or lost course_assignment:${missingAction ?? 'update'}.`,
       };
     }
     return { ok: true };
@@ -1245,9 +1850,14 @@ export class AssignmentOperationsService {
       );
     }
     const lockedRuleRows = await tx.$queryRaw<
-      Array<{ id: string; revision: number }>
+      Array<{
+        id: string;
+        revision: number;
+        courseId: string | null;
+        programId: string | null;
+      }>
     >`
-      SELECT "id", "revision" FROM "CourseAssignmentRule"
+      SELECT "id", "revision", "courseId", "programId" FROM "CourseAssignmentRule"
       WHERE "id" = ${op.ruleId}
       FOR UPDATE
     `;
@@ -1364,6 +1974,36 @@ export class AssignmentOperationsService {
     if (isDelete) {
       await tx.courseAssignmentRule.deleteMany({
         where: { id: op.ruleId, revision: rule.revision },
+      });
+    } else if (op.type === 'EDIT_RULE') {
+      const editCfg = (op.proposedConfig ?? {}) as {
+        targetType: AssignmentTargetType;
+        orgUnitIds: string[];
+        roleIds: string[];
+        userIds: string[];
+        policy: AssignmentPolicy;
+        dueAt: string | null;
+        note: string | null;
+      };
+      await this.assertNoDuplicateRule(
+        tx,
+        rule.id,
+        rule.courseId,
+        rule.programId,
+        editCfg,
+      );
+      await tx.courseAssignmentRule.updateMany({
+        where: { id: op.ruleId, revision: rule.revision },
+        data: {
+          targetType: editCfg.targetType,
+          orgUnitIds: editCfg.orgUnitIds ?? [],
+          roleIds: editCfg.roleIds ?? [],
+          userIds: editCfg.userIds ?? [],
+          policy: editCfg.policy,
+          dueAt: nextDueAt,
+          note: nextNote,
+          revision: { increment: 1 },
+        },
       });
     } else {
       await tx.courseAssignmentRule.updateMany({
@@ -1593,29 +2233,61 @@ export class AssignmentOperationsService {
             : [null, null];
 
           const candidates =
-            courseIds.length > 0
+            op.type === 'EDIT_RULE' && op.previewId
               ? await tx.$queryRaw<
                   Array<{
-                    id: string;
+                    id: string | null;
                     userId: string;
                     courseId: string;
                     dueAt: Date | null;
+                    proposedDueAt: Date | null;
+                    pairOutcome: string | null;
                   }>
                 >`
-                  SELECT e."id", e."userId", e."courseId", e."dueAt"
-                  FROM "Enrollment" e
-                  INNER JOIN "Course" c ON c."id" = e."courseId"
-                  WHERE e."courseId" = ANY(${courseIds}::text[])
-                    AND e."status" = 'ACTIVE'
-                    AND c."organizationId" = ${academic}
+                  SELECT
+                    e."id" AS id,
+                    pi."userId",
+                    pi."courseId",
+                    pi."currentDueAt" AS "dueAt",
+                    pi."proposedDueAt",
+                    pi."pairOutcome"
+                  FROM "AssignmentChangePreviewItem" pi
+                  LEFT JOIN "Enrollment" e
+                    ON e."userId" = pi."userId"
+                   AND e."courseId" = pi."courseId"
+                  WHERE pi."previewId" = ${op.previewId}
                     AND (
                       ${cursorUserId ?? null}::text IS NULL
-                      OR (e."userId", e."courseId") > (${cursorUserId ?? ''}, ${cursorCourseId ?? ''})
+                      OR (pi."userId", pi."courseId") > (${cursorUserId ?? ''}, ${cursorCourseId ?? ''})
                     )
-                  ORDER BY e."userId" ASC, e."courseId" ASC
+                  ORDER BY pi."userId" ASC, pi."courseId" ASC
                   LIMIT ${chunkSize}
                 `
-              : [];
+              : courseIds.length > 0
+                ? await tx.$queryRaw<
+                    Array<{
+                      id: string | null;
+                      userId: string;
+                      courseId: string;
+                      dueAt: Date | null;
+                      proposedDueAt?: Date | null;
+                      pairOutcome?: string | null;
+                    }>
+                  >`
+                    SELECT e."id", e."userId", e."courseId", e."dueAt"
+                    FROM "Enrollment" e
+                    INNER JOIN "Course" c ON c."id" = e."courseId"
+                    WHERE e."courseId" = ANY(${courseIds}::text[])
+                      AND e."status" = 'ACTIVE'
+                      AND c."organizationId" = ${academic}
+                      AND (
+                        ${cursorUserId ?? null}::text IS NULL
+                        OR (e."userId", e."courseId") > (${cursorUserId ?? ''}, ${cursorCourseId ?? ''})
+                      )
+                    ORDER BY e."userId" ASC, e."courseId" ASC
+                    LIMIT ${chunkSize}
+                  `
+                : [];
 
           if (candidates.length > 0) {
             const candUserIds = candidates.map((c) => c.userId);
@@ -1624,6 +2296,10 @@ export class AssignmentOperationsService {
             const candDueAts = candidates.map((c) =>
               c.dueAt ? c.dueAt.toISOString() : null,
             );
+            const candProposedDueAts = candidates.map((c) =>
+              c.proposedDueAt ? c.proposedDueAt.toISOString() : null,
+            );
+            const candOutcomes = candidates.map((c) => c.pairOutcome ?? null);
 
             await tx.$executeRaw`
               INSERT INTO "AssignmentOperationItem" (
@@ -1634,7 +2310,9 @@ export class AssignmentOperationsService {
                 "courseId",
                 "enrollmentId",
                 "status",
+                "pairOutcome",
                 "previousDueAt",
+                "nextDueAt",
                 "createdAt",
                 "updatedAt"
               )
@@ -1646,15 +2324,19 @@ export class AssignmentOperationsService {
                 t.course_id,
                 t.enrollment_id,
                 'PENDING'::"AssignmentOperationItemStatus",
+                t.pair_outcome,
                 t.due_at::timestamptz,
+                t.next_due_at::timestamptz,
                 timezone('UTC', CURRENT_TIMESTAMP),
                 timezone('UTC', CURRENT_TIMESTAMP)
               FROM unnest(
                 ${candUserIds}::text[],
                 ${candCourseIds}::text[],
                 ${candEnrollmentIds}::text[],
-                ${candDueAts}::text[]
-              ) AS t(user_id, course_id, enrollment_id, due_at)
+                ${candOutcomes}::text[],
+                ${candDueAts}::text[],
+                ${candProposedDueAts}::text[]
+              ) AS t(user_id, course_id, enrollment_id, pair_outcome, due_at, next_due_at)
               ON CONFLICT ("operationId", "userId", "courseId") DO NOTHING
             `;
           }
@@ -2084,6 +2766,20 @@ export class AssignmentOperationsService {
               op,
               workerId,
               batchItems,
+              intervalLiteral,
+            );
+          }
+
+          if (op.type === 'EDIT_RULE') {
+            return this.processEditRuleBatchInTx(
+              tx,
+              op,
+              workerId,
+              batchItems.map((bi) => ({
+                ...bi,
+                previousDueAt: null,
+                pairOutcome: null,
+              })),
               intervalLiteral,
             );
           }
@@ -2757,6 +3453,8 @@ export class AssignmentOperationsService {
       }
     }
 
+    const consentedOfflineMap = this.buildConsentedOfflineMap(op);
+
     const decisions: Array<{
       item: (typeof batchItems)[number];
       enrollment: (typeof enrollments)[number] | undefined;
@@ -2816,19 +3514,25 @@ export class AssignmentOperationsService {
         }
       }
 
+      const registeredForPair = offlineRegisteredSessionsMap.get(pk) ?? [];
+      const consentedSessionsForPair = consentedOfflineMap.get(pk);
+      const pairHasBoundOfflineConsent =
+        op.offlineSeatConsent &&
+        (registeredForPair.length === 0 ||
+          registeredForPair.every((sid) => consentedSessionsForPair?.has(sid)));
+
       let decision = evaluateSmartRevokePairDecision({
         enrollmentStatus: enrollment.status as EnrollmentStatus,
         cancellationReason:
           enrollment.cancellationReason as EnrollmentCancellationReason | null,
         actionMode,
-        offlineSeatConsent: op.offlineSeatConsent,
+        offlineSeatConsent: pairHasBoundOfflineConsent,
         validOtherSources,
         hasLegacyUnknown,
         hasCompletedOrCertified:
           certSet.has(pk) || enrollment.progress >= 100,
         hasOfflineActiveOrAttended: offlineActiveSet.has(pk),
-        registeredOfflineSessionIds:
-          offlineRegisteredSessionsMap.get(pk) ?? [],
+        registeredOfflineSessionIds: registeredForPair,
         hasActiveAssessmentTimer: timerSet.has(pk),
         hasAssessmentAttempt: attemptSet.has(pk),
         hasHomeworkSubmission: homeworkSet.has(pk),
@@ -3054,39 +3758,6 @@ export class AssignmentOperationsService {
       `;
     }
 
-    const dueByPair = new Map<string, Date | null>();
-    if (retainedEnrollmentIds.length > 0) {
-      const retainedSet = new Set(retainedEnrollmentIds);
-      const retainedEnrollments = enrollments.filter((e) =>
-        retainedSet.has(e.id),
-      );
-      const retainedCourseIds = [
-        ...new Set(retainedEnrollments.map((e) => e.courseId)),
-      ].sort();
-      const retainedUserIds = [
-        ...new Set(retainedEnrollments.map((e) => e.userId)),
-      ].sort();
-      await tx.enrollment.updateMany({
-        where: {
-          id: { in: retainedEnrollmentIds },
-          assignmentRuleId: op.ruleId,
-        },
-        data: { assignmentRuleId: null },
-      });
-      await recalculateEnrollmentDeadlinesForCourses(
-        tx,
-        retainedCourseIds,
-        retainedUserIds,
-      );
-      const updatedDues = await tx.enrollment.findMany({
-        where: { id: { in: retainedEnrollmentIds } },
-        select: { userId: true, courseId: true, dueAt: true },
-      });
-      for (const u of updatedDues) {
-        dueByPair.set(pair(u.userId, u.courseId), u.dueAt);
-      }
-    }
-
     if (decisions.length > 0) {
       const bulkItemIds = decisions.map((d) => d.item.id);
       const bulkStatuses = decisions.map((d) => d.decision.itemStatus);
@@ -3100,11 +3771,7 @@ export class AssignmentOperationsService {
       );
       const bulkNextDue = decisions.map((d) => {
         if (d.decision.itemStatus === 'APPLIED') return null;
-        const pk = pair(d.item.userId, d.item.courseId);
-        const nextDue = dueByPair.has(pk)
-          ? dueByPair.get(pk)
-          : (d.enrollment?.dueAt ?? null);
-        return nextDue ? nextDue.toISOString() : null;
+        return d.enrollment?.dueAt ? d.enrollment.dueAt.toISOString() : null;
       });
 
       await tx.$executeRaw`
@@ -3137,6 +3804,41 @@ export class AssignmentOperationsService {
       `;
     }
 
+    if (retainedEnrollmentIds.length > 0) {
+      const retainedSet = new Set(retainedEnrollmentIds);
+      const retainedEnrollments = enrollments.filter((e) =>
+        retainedSet.has(e.id),
+      );
+      const retainedCourseIds = [
+        ...new Set(retainedEnrollments.map((e) => e.courseId)),
+      ].sort();
+      const retainedUserIds = [
+        ...new Set(retainedEnrollments.map((e) => e.userId)),
+      ].sort();
+      await tx.enrollment.updateMany({
+        where: {
+          id: { in: retainedEnrollmentIds },
+          assignmentRuleId: op.ruleId,
+        },
+        data: { assignmentRuleId: null },
+      });
+      await recalculateEnrollmentDeadlinesForCourses(
+        tx,
+        retainedCourseIds,
+        retainedUserIds,
+      );
+      const updatedDues = await tx.enrollment.findMany({
+        where: { id: { in: retainedEnrollmentIds } },
+        select: { id: true, dueAt: true },
+      });
+      for (const u of updatedDues) {
+        await tx.assignmentOperationItem.updateMany({
+          where: { operationId: op.id, enrollmentId: u.id },
+          data: { nextDueAt: u.dueAt },
+        });
+      }
+    }
+
     const counts = await this.recomputeCounts(tx, op.id);
     const allItemsResolved =
       counts.pending === 0 &&
@@ -3154,7 +3856,7 @@ export class AssignmentOperationsService {
         ? proposedConfig.courseIds
         : [];
       const missingCount =
-        opCourseIds.length > 0
+        op.type !== 'EDIT_RULE' && opCourseIds.length > 0
           ? await tx.$queryRaw<Array<{ id: string }>>`
               SELECT e."id"
               FROM "Enrollment" e
@@ -3411,5 +4113,1266 @@ export class AssignmentOperationsService {
       }
     }
     return { reconciled, pendingUserIds };
+  }
+
+  private requiredActionsForOperation(op: {
+    type: AssignmentOperationType;
+    proposedConfig: Prisma.JsonValue;
+    actionMode: string | null;
+  }): Array<'update' | 'create' | 'delete'> {
+    if (this.isDeleteOperation(op.type)) {
+      return ['delete'];
+    }
+    if (op.type === 'EDIT_RULE') {
+      const cfg = (op.proposedConfig ?? {}) as {
+        requiresCreatePermission?: boolean;
+        requiresDeletePermission?: boolean;
+        removalMode?: string;
+      };
+      const actions: Array<'update' | 'create' | 'delete'> = ['update'];
+      if (cfg.requiresCreatePermission) actions.push('create');
+      if (
+        cfg.requiresDeletePermission ||
+        op.actionMode === 'REVOKE_ELIGIBLE' ||
+        cfg.removalMode === 'REVOKE_ELIGIBLE'
+      ) {
+        actions.push('delete');
+      }
+      return actions;
+    }
+    return ['update'];
+  }
+
+  private sortedStringList(raw: Prisma.JsonValue | undefined): string[] {
+    if (!Array.isArray(raw)) return [];
+    return [
+      ...new Set(raw.filter((v): v is string => typeof v === 'string')),
+    ].sort();
+  }
+
+  private async canonicalizeEditPayload(
+    db: Db,
+    rule: {
+      targetType: AssignmentTargetType;
+      orgUnitIds: Prisma.JsonValue;
+      roleIds: Prisma.JsonValue;
+      userIds: Prisma.JsonValue;
+      policy: AssignmentPolicy;
+      dueAt: Date | null;
+      note: string | null;
+    },
+    rawPayload: Record<string, unknown>,
+  ): Promise<{
+    action: 'EDIT';
+    targetType: AssignmentTargetType;
+    orgUnitIds: string[];
+    roleIds: string[];
+    userIds: string[];
+    policy: AssignmentPolicy;
+    dueAt: string | null;
+    note: string | null;
+  }> {
+    const targetType =
+      (rawPayload.targetType as AssignmentTargetType | undefined) ??
+      rule.targetType;
+    if (targetType !== 'GROUP' && targetType !== 'INDIVIDUAL') {
+      throw new BadRequestException('Invalid targetType.');
+    }
+    const rawOrgUnitIds = Array.isArray(rawPayload.orgUnitIds)
+      ? rawPayload.orgUnitIds.filter((v): v is string => typeof v === 'string')
+      : targetType === 'GROUP'
+        ? this.sortedStringList(rule.orgUnitIds)
+        : [];
+    const rawRoleIds = Array.isArray(rawPayload.roleIds)
+      ? rawPayload.roleIds.filter((v): v is string => typeof v === 'string')
+      : targetType === 'GROUP'
+        ? this.sortedStringList(rule.roleIds)
+        : [];
+    const rawUserIds = Array.isArray(rawPayload.userIds)
+      ? rawPayload.userIds.filter((v): v is string => typeof v === 'string')
+      : targetType === 'INDIVIDUAL'
+        ? this.sortedStringList(rule.userIds)
+        : [];
+
+    if (
+      targetType === 'GROUP' &&
+      rawPayload.userIds !== undefined &&
+      rawUserIds.length > 0
+    ) {
+      throw new BadRequestException(
+        'GROUP assignments cannot specify individual userIds.',
+      );
+    }
+    if (
+      targetType === 'INDIVIDUAL' &&
+      ((rawPayload.orgUnitIds !== undefined && rawOrgUnitIds.length > 0) ||
+        (rawPayload.roleIds !== undefined && rawRoleIds.length > 0))
+    ) {
+      throw new BadRequestException(
+        'INDIVIDUAL assignments cannot specify orgUnitIds or roleIds.',
+      );
+    }
+
+    const orgUnitIds =
+      targetType === 'GROUP' ? [...new Set(rawOrgUnitIds)].sort() : [];
+    const roleIds =
+      targetType === 'GROUP' ? [...new Set(rawRoleIds)].sort() : [];
+    const userIds =
+      targetType === 'INDIVIDUAL' ? [...new Set(rawUserIds)].sort() : [];
+
+    await this.targets.validate(db, {
+      targetType,
+      orgUnitIds,
+      roleIds,
+      userIds,
+    });
+
+    const policy =
+      (rawPayload.policy as AssignmentPolicy | undefined) ?? rule.policy;
+    if (
+      policy !== 'AUTO_ENROLL' &&
+      policy !== 'SELF_ENROLL' &&
+      policy !== 'APPROVAL_REQUIRED'
+    ) {
+      throw new BadRequestException('Invalid policy.');
+    }
+
+    let dueAt: string | null = null;
+    if (rawPayload.dueAt !== undefined) {
+      if (rawPayload.dueAt === null) {
+        dueAt = null;
+      } else if (typeof rawPayload.dueAt === 'string') {
+        const parsed = new Date(rawPayload.dueAt);
+        if (Number.isNaN(parsed.getTime())) {
+          throw new BadRequestException('Invalid dueAt timestamp.');
+        }
+        dueAt = parsed.toISOString();
+      } else {
+        throw new BadRequestException('Invalid dueAt timestamp.');
+      }
+    } else {
+      dueAt = rule.dueAt ? rule.dueAt.toISOString() : null;
+    }
+
+    const note =
+      rawPayload.note !== undefined
+        ? rawPayload.note === null
+          ? null
+          : typeof rawPayload.note === 'string'
+            ? rawPayload.note.trim() || null
+            : null
+        : rule.note?.trim() || null;
+
+    return {
+      action: 'EDIT',
+      targetType,
+      orgUnitIds,
+      roleIds,
+      userIds,
+      policy,
+      dueAt,
+      note,
+    };
+  }
+
+  private async assertNoDuplicateRule(
+    db: Db,
+    ruleId: string,
+    courseId: string | null,
+    programId: string | null,
+    proposed: {
+      targetType: AssignmentTargetType;
+      orgUnitIds: string[];
+      roleIds: string[];
+      userIds: string[];
+      policy: AssignmentPolicy;
+      dueAt: string | null;
+      note: string | null;
+    },
+  ): Promise<void> {
+    const duplicates = await db.courseAssignmentRule.findMany({
+      where: {
+        id: { not: ruleId },
+        ...(courseId ? { courseId } : { programId }),
+        targetType: proposed.targetType,
+        policy: proposed.policy,
+        dueAt: proposed.dueAt ? new Date(proposed.dueAt) : null,
+        AND: [
+          academicRules,
+          proposed.note
+            ? { note: proposed.note }
+            : { OR: [{ note: null }, { note: '' }] },
+        ],
+      },
+      select: { orgUnitIds: true, roleIds: true, userIds: true },
+    });
+    const sameSorted = (raw: Prisma.JsonValue, target: string[]) => {
+      const list = this.sortedStringList(raw);
+      return (
+        list.length === target.length &&
+        list.every((id, idx) => id === target[idx])
+      );
+    };
+    if (
+      duplicates.some(
+        (dup) =>
+          sameSorted(dup.orgUnitIds, proposed.orgUnitIds) &&
+          sameSorted(dup.roleIds, proposed.roleIds) &&
+          sameSorted(dup.userIds, proposed.userIds),
+      )
+    ) {
+      throw new ConflictException({
+        code: 'DUPLICATE_ASSIGNMENT_RULE',
+        message: 'An identical assignment rule already exists.',
+      });
+    }
+  }
+
+  private async buildConsentedOfflineSeatsSnapshot(
+    db: Db,
+    previewId: string,
+  ): Promise<Array<{ userId: string; courseId: string; sessionIds: string[] }>> {
+    const items = await db.assignmentChangePreviewItem.findMany({
+      where: {
+        previewId,
+        primaryProtectionCategory: 'OFFLINE_REGISTERED_SEAT',
+      },
+      select: {
+        userId: true,
+        courseId: true,
+        offlineSessionIds: true,
+      },
+      orderBy: [{ userId: 'asc' }, { courseId: 'asc' }],
+    });
+    return items
+      .map((item) => ({
+        userId: item.userId,
+        courseId: item.courseId,
+        sessionIds: this.sortedStringList(item.offlineSessionIds),
+      }))
+      .filter((item) => item.sessionIds.length > 0);
+  }
+
+  private parseConsentedOfflineSeats(op: AssignmentOperation): Array<{
+    userId: string;
+    courseId: string;
+    sessionIds: string[];
+  }> {
+    const raw = (op as AssignmentOperation & { consentedOfflineSeats?: unknown })
+      .consentedOfflineSeats;
+    if (!Array.isArray(raw)) return [];
+    return raw
+      .filter(
+        (entry): entry is { userId: string; courseId: string; sessionIds: string[] } =>
+          Boolean(
+            entry &&
+              typeof entry === 'object' &&
+              typeof (entry as { userId?: unknown }).userId === 'string' &&
+              typeof (entry as { courseId?: unknown }).courseId === 'string' &&
+              Array.isArray((entry as { sessionIds?: unknown }).sessionIds),
+          ),
+      )
+      .map((entry) => ({
+        userId: entry.userId,
+        courseId: entry.courseId,
+        sessionIds: [...new Set(entry.sessionIds)].sort(),
+      }));
+  }
+
+  private buildConsentedOfflineMap(
+    op: AssignmentOperation,
+  ): Map<string, Set<string>> {
+    const map = new Map<string, Set<string>>();
+    for (const entry of this.parseConsentedOfflineSeats(op)) {
+      map.set(`${entry.userId}:${entry.courseId}`, new Set(entry.sessionIds));
+    }
+    return map;
+  }
+
+  private async processEditRuleBatchInTx(
+    tx: Prisma.TransactionClient,
+    op: AssignmentOperation,
+    workerId: string,
+    batchItems: Array<{
+      id: string;
+      userId: string;
+      courseId: string;
+      enrollmentId: string | null;
+      previousDueAt: Date | null;
+      pairOutcome: string | null;
+    }>,
+    intervalLiteral: string,
+  ): Promise<BatchProcessResult> {
+    if (!op.ruleId) {
+      return this.pauseForReviewInTx(
+        tx,
+        op,
+        workerId,
+        'RULE_DELETED',
+        'Referenced assignment rule was deleted.',
+      );
+    }
+
+    const rule = await tx.courseAssignmentRule.findFirst({
+      where: { id: op.ruleId, ...academicRules },
+      include: {
+        course: { select: { id: true, organizationId: true, status: true } },
+        program: {
+          select: {
+            id: true,
+            status: true,
+            courses: { select: { courseId: true } },
+          },
+        },
+      },
+    });
+    if (!rule) {
+      return this.pauseForReviewInTx(
+        tx,
+        op,
+        workerId,
+        'RULE_DELETED',
+        'Referenced assignment rule was deleted.',
+      );
+    }
+
+    const proposed = (op.proposedConfig ?? {}) as {
+      targetType: AssignmentTargetType;
+      orgUnitIds: string[];
+      roleIds: string[];
+      userIds: string[];
+      policy: AssignmentPolicy;
+      dueAt: string | null;
+      note: string | null;
+      removalMode?: 'RETAIN_ENROLLMENTS' | 'REVOKE_ELIGIBLE';
+      courseIds?: string[];
+    };
+    const removalMode =
+      op.actionMode === 'REVOKE_ELIGIBLE' ||
+      proposed.removalMode === 'REVOKE_ELIGIBLE'
+        ? 'DELETE_RULE_REVOKE_ELIGIBLE'
+        : 'DELETE_RULE_KEEP_ENROLLMENTS';
+    const actingAdminId = op.authorizedById ?? op.actorId ?? null;
+
+    const uniqueUserIds = [...new Set(batchItems.map((i) => i.userId))].sort();
+    const uniqueCourseIds = [
+      ...new Set(batchItems.map((i) => i.courseId)),
+    ].sort();
+
+    const [
+      enrollments,
+      users,
+      courses,
+      allUnits,
+      allCandidateRules,
+      certs,
+      videos,
+      homeworks,
+      attempts,
+      timers,
+      offlineAttendances,
+      previewItems,
+      pendingRequests,
+    ] = await Promise.all([
+      tx.enrollment.findMany({
+        where: {
+          userId: { in: uniqueUserIds },
+          courseId: { in: uniqueCourseIds },
+        },
+        include: {
+          sources: {
+            where: { status: 'ACTIVE' },
+            include: {
+              assignmentRule: {
+                include: {
+                  course: { select: { organizationId: true, status: true } },
+                  program: {
+                    select: {
+                      status: true,
+                      courses: { select: { courseId: true } },
+                    },
+                  },
+                },
+              },
+              enrollmentRequest: {
+                select: {
+                  id: true,
+                  userId: true,
+                  courseId: true,
+                  programId: true,
+                  status: true,
+                },
+              },
+            },
+          },
+        },
+      }),
+      tx.user.findMany({
+        where: { id: { in: uniqueUserIds } },
+        select: {
+          id: true,
+          active: true,
+          orgUnitId: true,
+          memberships: {
+            where: { organizationId: academic, active: true },
+            select: { id: true },
+          },
+          userRoles: { select: { roleId: true } },
+        },
+      }),
+      tx.course.findMany({
+        where: { id: { in: uniqueCourseIds } },
+        select: {
+          id: true,
+          organizationId: true,
+          status: true,
+          enrollmentMode: true,
+        },
+      }),
+      tx.orgUnit.findMany({
+        select: { id: true, parentId: true },
+      }),
+      tx.courseAssignmentRule.findMany({
+        where: {
+          policy: 'AUTO_ENROLL',
+          AND: [
+            academicRules,
+            {
+              OR: [
+                { courseId: { in: uniqueCourseIds } },
+                {
+                  program: {
+                    courses: { some: { courseId: { in: uniqueCourseIds } } },
+                  },
+                },
+              ],
+            },
+          ],
+        },
+        include: {
+          program: {
+            select: {
+              id: true,
+              status: true,
+              courses: { select: { courseId: true } },
+            },
+          },
+        },
+      }),
+      tx.certificate.findMany({
+        where: {
+          userId: { in: uniqueUserIds },
+          courseId: { in: uniqueCourseIds },
+          approvalStatus: 'APPROVED',
+        },
+        select: { userId: true, courseId: true },
+      }),
+      tx.videoProgress.findMany({
+        where: {
+          userId: { in: uniqueUserIds },
+          courseId: { in: uniqueCourseIds },
+        },
+        select: { userId: true, courseId: true },
+      }),
+      tx.homeworkSubmission.findMany({
+        where: {
+          userId: { in: uniqueUserIds },
+          assignment: { courseId: { in: uniqueCourseIds } },
+        },
+        select: { userId: true, assignment: { select: { courseId: true } } },
+      }),
+      tx.assessmentAttempt.findMany({
+        where: {
+          userId: { in: uniqueUserIds },
+          assessment: {
+            courseLinks: { some: { courseId: { in: uniqueCourseIds } } },
+          },
+        },
+        select: {
+          userId: true,
+          assessment: {
+            select: {
+              courseLinks: {
+                where: { courseId: { in: uniqueCourseIds } },
+                select: { courseId: true },
+              },
+            },
+          },
+        },
+      }),
+      tx.assessmentTimer.findMany({
+        where: {
+          userId: { in: uniqueUserIds },
+          expiresAt: { gt: new Date() },
+          assessment: {
+            courseLinks: { some: { courseId: { in: uniqueCourseIds } } },
+          },
+        },
+        select: {
+          userId: true,
+          assessment: {
+            select: {
+              courseLinks: {
+                where: { courseId: { in: uniqueCourseIds } },
+                select: { courseId: true },
+              },
+            },
+          },
+        },
+      }),
+      tx.$queryRaw<
+        Array<{
+          userId: string;
+          courseId: string;
+          sessionId: string;
+          status: string;
+          checkedInAt: Date | null;
+          checkedOutAt: Date | null;
+          learnerSignatureKey: string | null;
+        }>
+      >`
+        SELECT oa."userId", os."courseId", oa."sessionId", oa."status",
+               oa."checkedInAt", oa."checkedOutAt", oa."learnerSignatureKey"
+        FROM "OfflineAttendance" oa
+        INNER JOIN "OfflineSession" os ON os."id" = oa."sessionId"
+        WHERE oa."userId" = ANY(${uniqueUserIds}::text[])
+          AND os."courseId" = ANY(${uniqueCourseIds}::text[])
+          AND oa."status" <> 'CANCELLED'
+      `,
+      op.previewId
+        ? tx.assignmentChangePreviewItem.findMany({
+            where: {
+              previewId: op.previewId,
+              userId: { in: uniqueUserIds },
+              courseId: { in: uniqueCourseIds },
+            },
+            select: {
+              userId: true,
+              courseId: true,
+              pairOutcome: true,
+              primaryProtectionCategory: true,
+            },
+          })
+        : Promise.resolve([]),
+      proposed.policy === 'AUTO_ENROLL'
+        ? tx.enrollmentRequest.findMany({
+            where: {
+              userId: { in: uniqueUserIds },
+              status: 'PENDING',
+              OR: [
+                { courseId: { in: uniqueCourseIds } },
+                ...(rule.programId ? [{ programId: rule.programId }] : []),
+              ],
+            },
+            select: {
+              id: true,
+              userId: true,
+              courseId: true,
+              programId: true,
+            },
+          })
+        : Promise.resolve([]),
+    ]);
+
+    const enrollmentMap = new Map(
+      enrollments.map((e) => [`${e.userId}:${e.courseId}`, e]),
+    );
+    const userMetaMap = new Map(
+      users.map((u) => [
+        u.id,
+        {
+          active: u.active,
+          hasAcademicMembership: u.memberships.length > 0,
+          orgUnitId: u.orgUnitId,
+          roleIds: u.userRoles.map((r) => r.roleId),
+        },
+      ]),
+    );
+    const courseMetaMap = new Map(courses.map((c) => [c.id, c]));
+    const certSet = new Set(certs.map((c) => `${c.userId}:${c.courseId}`));
+    const videoSet = new Set(videos.map((v) => `${v.userId}:${v.courseId}`));
+    const homeworkSet = new Set(
+      homeworks.map((h) => `${h.userId}:${h.assignment.courseId}`),
+    );
+    const attemptSet = new Set<string>();
+    for (const a of attempts) {
+      const links = a.assessment.courseLinks as Array<{ courseId: string }>;
+      for (const link of links) {
+        attemptSet.add(`${a.userId}:${link.courseId}`);
+      }
+    }
+    const timerSet = new Set<string>();
+    for (const t of timers) {
+      const links = t.assessment.courseLinks as Array<{ courseId: string }>;
+      for (const link of links) {
+        timerSet.add(`${t.userId}:${link.courseId}`);
+      }
+    }
+    const offlineActiveSet = new Set<string>();
+    const offlineRegisteredSessionsMap = new Map<string, string[]>();
+    for (const oa of offlineAttendances) {
+      const pk = `${oa.userId}:${oa.courseId}`;
+      if (
+        oa.status !== 'REGISTERED' ||
+        oa.checkedInAt !== null ||
+        oa.checkedOutAt !== null ||
+        oa.learnerSignatureKey !== null
+      ) {
+        offlineActiveSet.add(pk);
+      } else {
+        const list = offlineRegisteredSessionsMap.get(pk) ?? [];
+        list.push(oa.sessionId);
+        offlineRegisteredSessionsMap.set(pk, list);
+      }
+    }
+    const previewOutcomeMap = new Map(
+      previewItems.map((pi) => [`${pi.userId}:${pi.courseId}`, pi]),
+    );
+
+    const consentedOfflineMap = this.buildConsentedOfflineMap(op);
+    const currentOrgExpanded =
+      rule.targetType === 'GROUP'
+        ? expandOrgUnitTree(allUnits, this.sortedStringList(rule.orgUnitIds))
+        : new Set<string>();
+    const proposedOrgExpanded =
+      proposed.targetType === 'GROUP'
+        ? expandOrgUnitTree(allUnits, proposed.orgUnitIds ?? [])
+        : new Set<string>();
+
+    const sourceMeta = ruleSourceMeta(rule);
+    const proposedDueAt = proposed.dueAt ? new Date(proposed.dueAt) : null;
+
+    let appliedCount = 0;
+    let skippedCount = 0;
+    const grantUserIdsByCourse = new Map<string, Set<string>>();
+    const grantedPairs = new Set<string>();
+    const adminManualBlockedUsers = new Set<string>();
+    const revokeSourceEnrollmentIds: string[] = [];
+    const revokeSourceReasons: string[] = [];
+    const retentionEnrollmentIds: string[] = [];
+    const revokedEnrollmentIds: string[] = [];
+    const recalculateCourses = new Set<string>();
+    const recalculateUsers = new Set<string>();
+    const sessionsToReleaseByPair = new Map<string, string[]>();
+    const itemUpdates: Array<{
+      id: string;
+      status: AssignmentOperationItemStatus;
+      reasonCode: string;
+      actionTaken: string;
+      enrollmentId: string | null;
+      nextDueAt: Date | null;
+      seatsReleased: number;
+      pendingRequestsResolved: number;
+    }> = [];
+
+    const matchesAudience = (
+      targetType: AssignmentTargetType,
+      orgExpanded: Set<string>,
+      roleIds: string[],
+      userIds: string[],
+      userId: string,
+      userMeta: {
+        active: boolean;
+        hasAcademicMembership: boolean;
+        orgUnitId: string | null;
+        roleIds: string[];
+      },
+    ) => {
+      if (!userMeta.active || !userMeta.hasAcademicMembership) return false;
+      if (targetType === 'INDIVIDUAL') {
+        return userIds.includes(userId);
+      }
+      if (userMeta.orgUnitId && orgExpanded.has(userMeta.orgUnitId)) {
+        return true;
+      }
+      return userMeta.roleIds.some((rid) => roleIds.includes(rid));
+    };
+
+    const currentRoleIds = this.sortedStringList(rule.roleIds);
+    const currentUserIds = this.sortedStringList(rule.userIds);
+    const proposedRoleIds = proposed.roleIds ?? [];
+    const proposedUserIds = proposed.userIds ?? [];
+
+    for (const item of batchItems) {
+      const pk = `${item.userId}:${item.courseId}`;
+      const enrollment = enrollmentMap.get(pk);
+      const userMeta = userMetaMap.get(item.userId) ?? {
+        active: false,
+        hasAcademicMembership: false,
+        orgUnitId: null,
+        roleIds: [],
+      };
+      const courseMeta = courseMetaMap.get(item.courseId);
+
+      const courseGrantable =
+        courseMeta &&
+        courseMeta.organizationId === academic &&
+        (rule.courseId
+          ? courseMeta.status !== 'ARCHIVED'
+          : rule.program?.status === 'PUBLISHED' &&
+            courseMeta.status === 'PUBLISHED');
+
+      const inCurrentAudience = matchesAudience(
+        rule.targetType,
+        currentOrgExpanded,
+        currentRoleIds,
+        currentUserIds,
+        item.userId,
+        userMeta,
+      );
+      const inProposedAudience = matchesAudience(
+        proposed.targetType,
+        proposedOrgExpanded,
+        proposedRoleIds,
+        proposedUserIds,
+        item.userId,
+        userMeta,
+      );
+
+      const currentRuleApplies =
+        rule.policy === 'AUTO_ENROLL' &&
+        inCurrentAudience &&
+        Boolean(courseGrantable);
+      const proposedRuleApplies =
+        proposed.policy === 'AUTO_ENROLL' &&
+        inProposedAudience &&
+        Boolean(courseGrantable);
+
+      const hasRuleSource = Boolean(
+        enrollment?.sources.some((s) => s.assignmentRuleId === rule.id),
+      );
+      const isLosingRuleGrant =
+        (currentRuleApplies || hasRuleSource) && !proposedRuleApplies;
+
+      if (proposedRuleApplies) {
+        if (
+          enrollment?.status === 'CANCELLED' &&
+          enrollment.cancellationReason === 'ADMIN_MANUAL'
+        ) {
+          adminManualBlockedUsers.add(item.userId);
+          skippedCount += 1;
+          itemUpdates.push({
+            id: item.id,
+            status: 'SKIPPED',
+            reasonCode: 'ADMIN_MANUAL_EXCLUDED',
+            actionTaken: 'SKIPPED_ADMIN_MANUAL',
+            enrollmentId: enrollment.id,
+            nextDueAt: null,
+            seatsReleased: 0,
+            pendingRequestsResolved: 0,
+          });
+          continue;
+        }
+        const set = grantUserIdsByCourse.get(item.courseId) ?? new Set<string>();
+        set.add(item.userId);
+        grantUserIdsByCourse.set(item.courseId, set);
+        grantedPairs.add(pk);
+        recalculateCourses.add(item.courseId);
+        recalculateUsers.add(item.userId);
+        appliedCount += 1;
+        itemUpdates.push({
+          id: item.id,
+          status: 'APPLIED',
+          reasonCode:
+            !enrollment || enrollment.status === 'CANCELLED'
+              ? 'NEW_GRANT'
+              : 'SOURCE_GRANTED_OR_UPDATED',
+          actionTaken: 'GRANTED_OR_UPDATED',
+          enrollmentId: enrollment?.id ?? null,
+          nextDueAt: proposedDueAt,
+          seatsReleased: 0,
+          pendingRequestsResolved: 0,
+        });
+        continue;
+      }
+
+      if (isLosingRuleGrant) {
+        if (!enrollment) {
+          skippedCount += 1;
+          itemUpdates.push({
+            id: item.id,
+            status: 'SKIPPED',
+            reasonCode: 'ENROLLMENT_MISSING',
+            actionTaken: 'SKIPPED_NOT_ACTIVE',
+            enrollmentId: null,
+            nextDueAt: null,
+            seatsReleased: 0,
+            pendingRequestsResolved: 0,
+          });
+          continue;
+        }
+
+        const validOtherSources: string[] = [];
+        let hasLegacyUnknown = false;
+
+        for (const src of enrollment.sources) {
+          if (src.assignmentRuleId === rule.id) continue;
+          if (src.sourceType === 'LEGACY_UNKNOWN') {
+            hasLegacyUnknown = true;
+            continue;
+          }
+          if (
+            courseMeta &&
+            isSourceAuthoritativelyValid(
+              src,
+              item.userId,
+              {
+                id: courseMeta.id,
+                status: courseMeta.status,
+                enrollmentMode: courseMeta.enrollmentMode,
+              },
+              {
+                activeAcademic:
+                  userMeta.active && userMeta.hasAcademicMembership,
+                orgUnitId: userMeta.orgUnitId,
+                roleIds: new Set(userMeta.roleIds),
+              },
+              allUnits,
+            )
+          ) {
+            validOtherSources.push(src.sourceKey);
+          }
+        }
+
+        const registeredForPair = offlineRegisteredSessionsMap.get(pk) ?? [];
+        const consentedSessionsForPair = consentedOfflineMap.get(pk);
+        const pairHasBoundOfflineConsent =
+          op.offlineSeatConsent &&
+          (registeredForPair.length === 0 ||
+            registeredForPair.every((sid) => consentedSessionsForPair?.has(sid)));
+
+        let decision = evaluateSmartRevokePairDecision({
+          enrollmentStatus: enrollment.status as EnrollmentStatus,
+          cancellationReason:
+            enrollment.cancellationReason as EnrollmentCancellationReason | null,
+          actionMode: removalMode,
+          offlineSeatConsent: pairHasBoundOfflineConsent,
+          validOtherSources,
+          hasLegacyUnknown,
+          hasCompletedOrCertified:
+            certSet.has(pk) || enrollment.progress >= 100,
+          hasOfflineActiveOrAttended: offlineActiveSet.has(pk),
+          registeredOfflineSessionIds: registeredForPair,
+          hasActiveAssessmentTimer: timerSet.has(pk),
+          hasAssessmentAttempt: attemptSet.has(pk),
+          hasHomeworkSubmission: homeworkSet.has(pk),
+          hasInProgressLearning:
+            videoSet.has(pk) || enrollment.progress > 0,
+        });
+
+        if (decision.requiresFreshConsent) {
+          return this.pauseForReviewInTx(
+            tx,
+            op,
+            workerId,
+            'OFFLINE_SEAT_CONSENT_REQUIRED',
+            'An offline session seat registration was detected after preview; fresh confirmation with offline seat consent is required.',
+          );
+        }
+
+        const previewItem = previewOutcomeMap.get(pk);
+        const inApprovedDestructiveScope =
+          previewItem?.pairOutcome === 'REVOKE_CANDIDATE' ||
+          (pairHasBoundOfflineConsent &&
+            previewItem?.primaryProtectionCategory === 'OFFLINE_REGISTERED_SEAT');
+        if (
+          decision.itemStatus === 'APPLIED' &&
+          op.previewId &&
+          !inApprovedDestructiveScope
+        ) {
+          decision = {
+            itemStatus: 'RETAINED',
+            actionTaken: 'CREATED_MANUAL_RETENTION',
+            reasonCode: 'OUTSIDE_APPROVED_PREVIEW_SCOPE',
+            primaryProtectionCategory: decision.primaryProtectionCategory,
+            protectionReasons: decision.protectionReasons,
+            needsManualRetention: true,
+            releaseOfflineSessionIds: [],
+            requiresFreshConsent: false,
+          };
+        }
+
+        revokeSourceEnrollmentIds.push(enrollment.id);
+        revokeSourceReasons.push(decision.actionTaken);
+        if (decision.needsManualRetention) {
+          retentionEnrollmentIds.push(enrollment.id);
+        }
+        if (decision.itemStatus === 'APPLIED') {
+          revokedEnrollmentIds.push(enrollment.id);
+          if (decision.releaseOfflineSessionIds.length > 0) {
+            sessionsToReleaseByPair.set(pk, decision.releaseOfflineSessionIds);
+          }
+          appliedCount += 1;
+        } else if (decision.itemStatus === 'SKIPPED') {
+          skippedCount += 1;
+        } else {
+          recalculateCourses.add(item.courseId);
+          recalculateUsers.add(item.userId);
+        }
+
+        itemUpdates.push({
+          id: item.id,
+          status: decision.itemStatus,
+          reasonCode: decision.reasonCode,
+          actionTaken: decision.actionTaken,
+          enrollmentId: enrollment.id,
+          nextDueAt: null,
+          seatsReleased: 0,
+          pendingRequestsResolved: 0,
+        });
+        continue;
+      }
+
+      if (enrollment?.status === 'ACTIVE') {
+        appliedCount += 1;
+        recalculateCourses.add(item.courseId);
+        recalculateUsers.add(item.userId);
+        itemUpdates.push({
+          id: item.id,
+          status: 'APPLIED',
+          reasonCode: 'NO_ACCESS_CHANGE',
+          actionTaken: 'PRESERVED_EXISTING',
+          enrollmentId: enrollment.id,
+          nextDueAt: enrollment.dueAt,
+          seatsReleased: 0,
+          pendingRequestsResolved: 0,
+        });
+      } else {
+        skippedCount += 1;
+        itemUpdates.push({
+          id: item.id,
+          status: 'SKIPPED',
+          reasonCode: 'NO_ACCESS_CHANGE',
+          actionTaken: 'SKIPPED_NO_GRANT',
+          enrollmentId: enrollment?.id ?? null,
+          nextDueAt: null,
+          seatsReleased: 0,
+          pendingRequestsResolved: 0,
+        });
+      }
+    }
+
+    for (const [cid, uSet] of grantUserIdsByCourse.entries()) {
+      const targetUsers = [...uSet].sort().map((id) => ({ id }));
+      await this.targets.enroll(tx, targetUsers, [cid], {
+        dueAt: proposedDueAt,
+        assignmentRuleId: rule.id,
+        programId: rule.programId,
+        sourceType: sourceMeta.sourceType,
+        sourceKey: sourceMeta.sourceKey,
+        grantedById: actingAdminId,
+      });
+    }
+
+    if (sessionsToReleaseByPair.size > 0) {
+      const allSessionIds = [
+        ...new Set([...sessionsToReleaseByPair.values()].flat()),
+      ].sort();
+      await tx.$queryRaw`
+        SELECT "id" FROM "OfflineSession"
+        WHERE "id" = ANY(${allSessionIds}::text[])
+        ORDER BY "id" ASC
+        FOR UPDATE
+      `;
+      for (const [pk, sessionIds] of sessionsToReleaseByPair.entries()) {
+        const [userId] = pk.split(':');
+        const liveAttendances = await tx.offlineAttendance.findMany({
+          where: { sessionId: { in: sessionIds }, userId },
+          select: {
+            id: true,
+            status: true,
+            checkedInAt: true,
+            checkedOutAt: true,
+            learnerSignatureKey: true,
+          },
+        });
+        const drifted = liveAttendances.some(
+          (oa) =>
+            oa.status !== 'REGISTERED' ||
+            oa.checkedInAt !== null ||
+            oa.checkedOutAt !== null ||
+            oa.learnerSignatureKey !== null,
+        );
+        if (drifted) {
+          return this.pauseForReviewInTx(
+            tx,
+            op,
+            workerId,
+            'OFFLINE_ATTENDANCE_DRIFT',
+            'Learner checked in or signed attendance after preview; operation paused for review.',
+          );
+        }
+        const cancelled = await tx.offlineAttendance.updateMany({
+          where: {
+            sessionId: { in: sessionIds },
+            userId,
+            status: 'REGISTERED',
+            checkedInAt: null,
+            checkedOutAt: null,
+            learnerSignatureKey: null,
+          },
+          data: {
+            status: 'CANCELLED',
+            updatedById: actingAdminId,
+            note: 'Cancelled by Smart Revoke',
+          },
+        });
+        const itemUpdate = itemUpdates.find(
+          (u) =>
+            batchItems.find((b) => b.id === u.id && `${b.userId}:${b.courseId}` === pk),
+        );
+        if (itemUpdate) itemUpdate.seatsReleased = cancelled.count;
+      }
+    }
+
+    if (revokeSourceEnrollmentIds.length > 0) {
+      await tx.$executeRaw`
+        WITH target_revokes AS (
+          SELECT * FROM unnest(
+            ${revokeSourceEnrollmentIds}::text[],
+            ${revokeSourceReasons}::text[]
+          ) AS t(enrollment_id, reason)
+        )
+        UPDATE "EnrollmentSource" es
+        SET
+          "status" = 'REVOKED'::"EnrollmentSourceStatus",
+          "revokedAt" = timezone('UTC', CURRENT_TIMESTAMP),
+          "revokedById" = ${actingAdminId},
+          "revokeReason" = t.reason,
+          "updatedAt" = timezone('UTC', CURRENT_TIMESTAMP)
+        FROM target_revokes t
+        WHERE es."enrollmentId" = t.enrollment_id
+          AND es."assignmentRuleId" = ${rule.id}
+          AND es."status" = 'ACTIVE'::"EnrollmentSourceStatus"
+      `;
+    }
+
+    if (retentionEnrollmentIds.length > 0) {
+      const uniqueRetentionIds = [...new Set(retentionEnrollmentIds)].sort();
+      const retentionKey = `MANUAL_RETENTION:${op.id}`;
+      await tx.$executeRaw`
+        INSERT INTO "EnrollmentSource" (
+          "id",
+          "enrollmentId",
+          "organizationId",
+          "sourceType",
+          "status",
+          "sourceKey",
+          "assignmentRuleId",
+          "programId",
+          "grantedById",
+          "grantedAt",
+          "createdAt",
+          "updatedAt"
+        )
+        SELECT
+          gen_random_uuid()::text,
+          eid,
+          ${academic},
+          'MANUAL_RETENTION'::"EnrollmentSourceType",
+          'ACTIVE'::"EnrollmentSourceStatus",
+          ${retentionKey},
+          NULL,
+          ${rule.programId ?? null}::text,
+          ${actingAdminId}::text,
+          timezone('UTC', CURRENT_TIMESTAMP),
+          timezone('UTC', CURRENT_TIMESTAMP),
+          timezone('UTC', CURRENT_TIMESTAMP)
+        FROM unnest(${uniqueRetentionIds}::text[]) AS eid
+        ON CONFLICT ("enrollmentId", "sourceKey") DO UPDATE SET
+          "status" = 'ACTIVE'::"EnrollmentSourceStatus",
+          "grantedById" = COALESCE(EXCLUDED."grantedById", "EnrollmentSource"."grantedById"),
+          "revokedAt" = NULL,
+          "revokedById" = NULL,
+          "revokeReason" = NULL,
+          "updatedAt" = timezone('UTC', CURRENT_TIMESTAMP)
+      `;
+    }
+
+    if (revokedEnrollmentIds.length > 0) {
+      const uniqueRevokedIds = [...new Set(revokedEnrollmentIds)].sort();
+      await tx.$executeRaw`
+        UPDATE "Enrollment"
+        SET
+          "status" = 'CANCELLED'::"EnrollmentStatus",
+          "cancellationReason" = 'SMART_REVOKE'::"EnrollmentCancellationReason",
+          "cancelledAt" = timezone('UTC', CURRENT_TIMESTAMP),
+          "cancelledById" = ${actingAdminId},
+          "dueAt" = NULL,
+          "assignmentRuleId" = NULL,
+          "updatedAt" = timezone('UTC', CURRENT_TIMESTAMP)
+        WHERE "id" = ANY(${uniqueRevokedIds}::text[])
+          AND "status" = 'ACTIVE'::"EnrollmentStatus"
+      `;
+    }
+
+    const resolvedByPair = new Map<string, number>();
+    if (proposed.policy === 'AUTO_ENROLL' && pendingRequests.length > 0 && grantedPairs.size > 0) {
+      const eligibleRequestIds: Array<{ id: string; pk: string }> = [];
+      for (const req of pendingRequests) {
+        if (req.courseId && grantedPairs.has(`${req.userId}:${req.courseId}`)) {
+          eligibleRequestIds.push({
+            id: req.id,
+            pk: `${req.userId}:${req.courseId}`,
+          });
+        } else if (
+          !req.courseId &&
+          req.programId &&
+          req.programId === rule.programId &&
+          rule.program?.status === 'PUBLISHED' &&
+          !adminManualBlockedUsers.has(req.userId)
+        ) {
+          const progCourseIds = rule.program.courses.map((c) => c.courseId);
+          const allGranted =
+            progCourseIds.length > 0 &&
+            progCourseIds.every((cid) => grantedPairs.has(`${req.userId}:${cid}`));
+          if (allGranted) {
+            eligibleRequestIds.push({
+              id: req.id,
+              pk: `${req.userId}:${progCourseIds[0]}`,
+            });
+          }
+        }
+      }
+      if (eligibleRequestIds.length > 0) {
+        const reqIds = eligibleRequestIds.map((r) => r.id).sort();
+        const lockedPending = await tx.$queryRaw<Array<{ id: string }>>`
+          SELECT "id" FROM "EnrollmentRequest"
+          WHERE "id" = ANY(${reqIds}::text[])
+            AND "status" = 'PENDING'::"EnrollmentRequestStatus"
+          ORDER BY "id" ASC
+          FOR UPDATE
+        `;
+        const lockedSet = new Set(lockedPending.map((r) => r.id));
+        const confirmedIds = reqIds.filter((id) => lockedSet.has(id));
+        if (confirmedIds.length > 0) {
+          await tx.enrollmentRequest.updateMany({
+            where: { id: { in: confirmedIds }, status: 'PENDING' },
+            data: {
+              status: 'APPROVED',
+              reviewedById: null,
+              reviewedAt: new Date(),
+              reviewNote: 'Auto-resolved by AUTO_ENROLL assignment rule',
+            },
+          });
+          for (const entry of eligibleRequestIds) {
+            if (lockedSet.has(entry.id)) {
+              resolvedByPair.set(
+                entry.pk,
+                (resolvedByPair.get(entry.pk) ?? 0) + 1,
+              );
+            }
+          }
+        }
+      }
+    }
+
+    if (itemUpdates.length > 0) {
+      const now = new Date();
+      const ids = itemUpdates.map((u) => u.id);
+      const statuses = itemUpdates.map((u) => u.status);
+      const reasons = itemUpdates.map((u) => u.reasonCode);
+      const actions = itemUpdates.map((u) => u.actionTaken);
+      const enrollmentIds = itemUpdates.map((u) => u.enrollmentId);
+      const nextDueAts = itemUpdates.map((u) =>
+        u.nextDueAt ? u.nextDueAt.toISOString() : null,
+      );
+      const seatsReleased = itemUpdates.map((u) => u.seatsReleased);
+      const reqsResolved = itemUpdates.map((u) => {
+        const b = batchItems.find((bi) => bi.id === u.id);
+        return b ? (resolvedByPair.get(`${b.userId}:${b.courseId}`) ?? 0) : 0;
+      });
+
+      await tx.$executeRaw`
+        WITH bulk_items AS (
+          SELECT * FROM unnest(
+            ${ids}::text[],
+            ${statuses}::text[],
+            ${reasons}::text[],
+            ${actions}::text[],
+            ${enrollmentIds}::text[],
+            ${nextDueAts}::text[],
+            ${seatsReleased}::int4[],
+            ${reqsResolved}::int4[]
+          ) AS t(id, status, reason_code, action_taken, enrollment_id, next_due_at, seats_released, reqs_resolved)
+        )
+        UPDATE "AssignmentOperationItem" item
+        SET
+          "status" = b.status::"AssignmentOperationItemStatus",
+          "reasonCode" = b.reason_code,
+          "actionTaken" = b.action_taken,
+          "enrollmentId" = COALESCE(b.enrollment_id, item."enrollmentId"),
+          "nextDueAt" = b.next_due_at::timestamptz,
+          "offlineSeatsReleased" = b.seats_released,
+          "pendingRequestsResolved" = b.reqs_resolved,
+          "attempts" = item."attempts" + 1,
+          "lastFenceToken" = ${op.fenceToken},
+          "processedAt" = ${now},
+          "updatedAt" = ${now}
+        FROM bulk_items b
+        WHERE item."id" = b.id
+          AND item."operationId" = ${op.id}
+      `;
+    }
+
+    if (recalculateCourses.size > 0 && recalculateUsers.size > 0) {
+      await recalculateEnrollmentDeadlinesForCourses(
+        tx,
+        [...recalculateCourses],
+        [...recalculateUsers],
+      );
+    }
+
+    const counts = await this.recomputeCounts(tx, op.id);
+    const allItemsResolved =
+      counts.pending === 0 &&
+      counts.processing === 0 &&
+      counts.retrying === 0 &&
+      counts.failed === 0;
+    const lastItemId =
+      batchItems[batchItems.length - 1]?.id ?? op.checkpointCursor;
+
+    if (allItemsResolved) {
+      const fin = await this.finalizeOperationInTx(tx, op, workerId, counts);
+      return {
+        operationId: op.id,
+        status: fin.status,
+        processedItems: batchItems.length,
+        appliedItems: appliedCount,
+        skippedItems: skippedCount,
+        fenced: fin.fenced,
+        needsReview: fin.needsReview,
+        completed: fin.completed,
+      };
+    }
+
+    await tx.$executeRaw`
+      UPDATE "AssignmentOperation"
+      SET
+        "status" = 'PROCESSING'::"AssignmentOperationStatus",
+        "appliedCount" = ${counts.applied},
+        "retainedCount" = ${counts.retained},
+        "protectedCount" = ${counts.protected},
+        "skippedCount" = ${counts.skipped},
+        "failedCount" = ${counts.failed},
+        "checkpointCursor" = ${lastItemId},
+        "leaseExpiresAt" = timezone('UTC', CURRENT_TIMESTAMP) + ${intervalLiteral}::interval,
+        "updatedAt" = timezone('UTC', CURRENT_TIMESTAMP)
+      WHERE "id" = ${op.id}
+        AND "leaseOwner" = ${workerId}
+        AND "fenceToken" = ${op.fenceToken}
+        AND "status" = 'PROCESSING'::"AssignmentOperationStatus"
+    `;
+
+    return {
+      operationId: op.id,
+      status: 'PROCESSING',
+      processedItems: batchItems.length,
+      appliedItems: appliedCount,
+      skippedItems: skippedCount,
+      fenced: false,
+      needsReview: false,
+      completed: false,
+    };
   }
 }

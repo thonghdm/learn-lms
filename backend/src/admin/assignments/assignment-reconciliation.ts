@@ -6,6 +6,7 @@ import {
   ruleSourceMeta,
 } from '../../enrollments/enrollment-sources';
 import { Actor, Db, hasPermission } from '../../rbac/rbac.service';
+import { resolveEffectiveAppliedRulePairState } from './effective-rule-state';
 import type { EnrollmentTargetsService } from './enrollment-targets.service';
 
 type Scope = { courseId: string } | { programId: string };
@@ -44,7 +45,11 @@ export async function reconcileGrants(
         organizationId: 'default-academic',
         ruleId: { in: rules.map((r) => r.id) },
         type: {
-          in: ['DELETE_RULE_KEEP_ENROLLMENTS', 'DELETE_RULE_REVOKE_ELIGIBLE'],
+          in: [
+            'DELETE_RULE_KEEP_ENROLLMENTS',
+            'DELETE_RULE_REVOKE_ELIGIBLE',
+            'EDIT_RULE',
+          ],
         },
         status: {
           in: [
@@ -60,13 +65,65 @@ export async function reconcileGrants(
     select: {
       userId: true,
       courseId: true,
-      operation: { select: { ruleId: true } },
+      status: true,
+      operation: { select: { ruleId: true, type: true, proposedConfig: true } },
     },
   });
   const withdrawnPairs = new Set<string>();
+  const editItems = withdrawnItems.filter(
+    (item) => item.operation.type === 'EDIT_RULE',
+  );
+  let editUserMap = new Map<
+    string,
+    { orgUnitId: string | null; roleIds: string[] }
+  >();
+  let editUnitsById = new Map<string, { id: string; parentId: string | null }>();
+  if (editItems.length > 0) {
+    const editUserIds = [...new Set(editItems.map((i) => i.userId))];
+    const [users, units] = await Promise.all([
+      db.user.findMany({
+        where: { id: { in: editUserIds } },
+        select: {
+          id: true,
+          orgUnitId: true,
+          userRoles: { select: { roleId: true } },
+        },
+      }),
+      db.orgUnit.findMany({ select: { id: true, parentId: true } }),
+    ]);
+    editUserMap = new Map(
+      users.map((u) => [
+        u.id,
+        {
+          orgUnitId: u.orgUnitId,
+          roleIds: u.userRoles.map((r) => r.roleId),
+        },
+      ]),
+    );
+    editUnitsById = new Map(units.map((u) => [u.id, u]));
+  }
   for (const item of withdrawnItems) {
-    if (item.operation.ruleId) {
-      withdrawnPairs.add(`${item.operation.ruleId}:${item.userId}:${item.courseId}`);
+    if (!item.operation.ruleId) continue;
+    if (item.operation.type === 'EDIT_RULE') {
+      const userMeta = editUserMap.get(item.userId);
+      const effective = resolveEffectiveAppliedRulePairState({
+        operationType: item.operation.type,
+        itemStatus: item.status,
+        proposedConfig: item.operation.proposedConfig,
+        userId: item.userId,
+        userOrgUnitId: userMeta?.orgUnitId ?? null,
+        userRoleIds: userMeta?.roleIds ?? [],
+        unitsById: editUnitsById,
+      });
+      if (effective.withdrawnFromAutoEnroll) {
+        withdrawnPairs.add(
+          `${item.operation.ruleId}:${item.userId}:${item.courseId}`,
+        );
+      }
+    } else {
+      withdrawnPairs.add(
+        `${item.operation.ruleId}:${item.userId}:${item.courseId}`,
+      );
     }
   }
   const recipients = new Map<string, { id: string }[]>();
@@ -92,12 +149,18 @@ export async function reconcileGrants(
       const matched = allMatchedByRule.get(rule.id);
       if (!matched?.length) continue;
       const source = ruleSourceMeta(rule);
-      await recordEnrollmentSourcesBatch(db, {
-        userIds: matched.map((u) => u.id),
-        courseIds,
-        ...source,
-        grantedById: actor.id,
-      });
+      for (const cid of courseIds) {
+        const eligibleUsers = matched.filter(
+          (u) => !withdrawnPairs.has(`${rule.id}:${u.id}:${cid}`),
+        );
+        if (!eligibleUsers.length) continue;
+        await recordEnrollmentSourcesBatch(db, {
+          userIds: eligibleUsers.map((u) => u.id),
+          courseIds: [cid],
+          ...source,
+          grantedById: actor.id,
+        });
+      }
     }
     return;
   }
@@ -192,16 +255,57 @@ export async function syncRulePage(
     ? await targets.users(db, rule, { after, take: limit + 1 })
     : [];
   const users = matches.slice(0, limit);
+  const withdrawnItems =
+    users.length > 0 && courses.length > 0
+      ? await db.assignmentOperationItem.findMany({
+          where: {
+            userId: { in: users.map((u) => u.id) },
+            courseId: { in: courses },
+            status: { in: ['APPLIED', 'RETAINED', 'PROTECTED'] },
+            operation: {
+              organizationId: 'default-academic',
+              ruleId: id,
+              type: {
+                in: [
+                  'DELETE_RULE_KEEP_ENROLLMENTS',
+                  'DELETE_RULE_REVOKE_ELIGIBLE',
+                  'EDIT_RULE',
+                ],
+              },
+              status: {
+                in: [
+                  'PENDING',
+                  'READY',
+                  'PROCESSING',
+                  'RETRY_PENDING',
+                  'NEEDS_REVIEW',
+                ],
+              },
+            },
+          },
+          select: { userId: true, courseId: true },
+        })
+      : [];
+  const withdrawnSet = new Set(
+    withdrawnItems.map((item) => `${item.userId}:${item.courseId}`),
+  );
   const source = ruleSourceMeta(rule);
-  const success = await targets.enroll(db, users, courses, {
-    dueAt: rule.dueAt,
-    assignmentRuleId: id,
-    programId: rule.programId,
-    sourceType: source.sourceType,
-    sourceKey: source.sourceKey,
-    grantedById: actorId,
-    onlyMissing: true,
-  });
+  let success = 0;
+  for (const cid of courses) {
+    const eligibleUsers = users.filter(
+      (u) => !withdrawnSet.has(`${u.id}:${cid}`),
+    );
+    if (!eligibleUsers.length) continue;
+    success += await targets.enroll(db, eligibleUsers, [cid], {
+      dueAt: rule.dueAt,
+      assignmentRuleId: id,
+      programId: rule.programId,
+      sourceType: source.sourceType,
+      sourceKey: source.sourceKey,
+      grantedById: actorId,
+      onlyMissing: true,
+    });
+  }
   const result = {
     success,
     skipped: users.length * courses.length - success,

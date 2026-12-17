@@ -105,6 +105,8 @@ Từ FL-17, danh sách và trạng thái enrollment trả hạn bắt buộc the
 
 [FL-17 V2 · Release 1](../FL-17-V2-IMPLEMENTATION.md) · Tự đăng ký (`SELF_ENROLLMENT`) và duyệt yêu cầu (`APPROVAL_REQUEST`) ghi nhận `EnrollmentSource` độc lập trên `Enrollment`; hủy qua `DELETE /enrollments/:courseId` lưu `cancellationReason = 'LEARNER_SELF'`; bản ghi `ADMIN_MANUAL` bị chặn kích hoạt lại trên cả tự đăng ký, đăng ký gói, duyệt yêu cầu và đối soát tự động (trả `409 Conflict` khi tự đăng ký hoặc duyệt yêu cầu khóa).
 
+[FL-17 V2 · Phase 07](../fl17-v2/PHASE-07-IMPLEMENTATION.md) · Bổ sung luồng quản trị tường minh `POST /admin/enrollments/:id/cancel` (chuyển `CANCELLED` với `cancellationReason = 'ADMIN_MANUAL'`, thu hồi nguồn hiện hành và chặn dữ liệu học tập được bảo vệ) và `POST /admin/enrollments/:id/reactivate` (giữ nguyên `Enrollment.id`, ghi nguồn `ADMIN_MANUAL:<actorId>`, không tự khôi phục nguồn cũ hay chỗ offline đã hủy); chuyển đổi chính sách sang `AUTO_ENROLL` chỉ giải quyết `EnrollmentRequest` `PENDING` sau khi cấp quyền thành công (`reviewedById: null`, không tạo `APPROVAL_REQUEST`).
+
 ### Hồi quy B-005 và FL-17 V2
 
 Đăng ký trực tiếp rồi qua gói mở trên cùng khóa PUBLIC dùng lại một nguồn SELF_ENROLLMENT. Duyệt gói ghi APPROVAL_REQUEST theo yêu cầu. Lịch không bắt buộc áp dụng lúc duyệt có thể đặt hạn riêng, không tự cấp quyền. Trước sửa, tính lại hạn theo phân công có thể xóa hạn riêng. Thử thêm rồi bỏ hạn AUTO_ENROLL và kiểm tra hạn độc lập được phục hồi, ID và tiến độ giữ nguyên. Xem [FL-17](FL-17-training-rules.md).

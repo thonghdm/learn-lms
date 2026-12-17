@@ -105,9 +105,18 @@ Từ `/admin/courses` chọn tab chương trình, giao khóa, giao chương trì
 - **Điểm vào & API:** `POST /admin/course-assignments/:id/operations/delete` (yêu cầu `course_assignment:delete`, `previewId`, `previewHash`, `expectedRevision`, `actionMode`, `idempotencyKey`, và `offlineSeatConsent` khi giải phóng chỗ offline). `DELETE /admin/course-assignments/:id` chỉ hỗ trợ xóa giữ ghi danh (`<= 500` dòng active, vô hiệu hóa `EnrollmentSource` và tạo `MANUAL_RETENTION`).
 - **Hành vi:** Mặc định `DELETE_RULE_KEEP_ENROLLMENTS` giữ mọi ghi danh và tạo `MANUAL_RETENTION` khi không còn nguồn hợp lệ khác; `DELETE_RULE_REVOKE_ELIGIBLE` chỉ chuyển `CANCELLED` (`SMART_REVOKE`) với ghi danh chưa bắt đầu học và không có nguồn độc lập, `LEGACY_UNKNOWN`, chứng chỉ, bài nộp, bài kiểm tra, timer, video hay điểm danh offline; giữ nguyên `Enrollment.id`, lịch sử học tập và `ADMIN_MANUAL`; chặn HR/xuất bản/tính hạn khôi phục nguồn đã thu hồi.
 - **Chi tiết & kiểm chứng:** [Phase 06 Implementation](../fl17-v2/PHASE-06-IMPLEMENTATION.md) · [Phase 06 Verification (S01–S32)](../fl17-v2/PHASE-06-VERIFICATION.md).
-- [x] Xác nhận xóa quy tắc giữ ghi danh mặc định, Smart Revoke có đồng ý chỗ offline, phục hồi `PREVIEW_STALE` và `NEEDS_REVIEW` trên trình duyệt thực (`S31`).
+- [x] Xác nhận Smart Revoke (`DELETE_RULE_REVOKE_ELIGIBLE`) trên trình duyệt thực (`S31`, `fl17-v2-phase06-live.spec.ts`); các ca giữ ghi danh mặc định, đồng ý chỗ offline, phục hồi `PREVIEW_STALE` và `NEEDS_REVIEW` được kiểm chứng qua Playwright mock (`fl17-v2-phase06-smart-revoke.spec.ts`) và backend E2E (`fl17-v2-phase06.e2e-spec.ts`).
 - [x] Đổi tab lúc options đang chờ và kiểm tra khôi phục gói có hoặc thiếu quyền giao.
 - [ ] QA phát hành kiểm tra đổi tài khoản thực, màn hình nhỏ và hai giao diện sáng/tối.
+
+## Phase 07 — Sửa quy tắc phân công, chuyển đổi chính sách & quản trị ghi danh (Release 2)
+
+- **Điểm vào & API:** `POST /admin/course-assignments/:id/operations/edit`, `GET /admin/assignment-operations/:id/remaining-preview`, `POST /admin/assignment-operations/:id/retry` (hỗ trợ `remainingPreviewHash` & `renewedOfflineSeatConsent`), `GET /admin/enrollments`, `POST /admin/enrollments/:id/cancel`, `POST /admin/enrollments/:id/reactivate`.
+- **Hành vi:**
+  - Siết bàn giao Phase 06: ràng buộc `offlineSeatConsent` theo từng cặp/buổi offline cụ thể (`consentedOfflineSeats`), giới hạn đồng thời preview đa tiến trình qua bảng `AssignmentPreviewSlot`, chặn hồi sinh nguồn đã thu hồi trên `reconcileGrants` và `syncRulePage`.
+  - Cho phép sửa đối tượng (`GROUP`/`INDIVIDUAL`), chính sách (đủ 6 chuyển đổi `AUTO_ENROLL` <-> `SELF_ENROLL` <-> `APPROVAL_REQUIRED`), hạn và ghi chú qua thao tác bền vững; giữ nguyên bản sắc quy tắc (`courseId`/`programId`/`organizationId`), mặc định giữ ghi danh (`RETAIN_ENROLLMENTS`), hỗ trợ Smart Revoke có chọn lọc (`REVOKE_ELIGIBLE`), đồng bộ trạng thái hiệu lực theo cặp (`effective-rule-state.ts`) trước khi hoán đổi `CourseAssignmentRule`, và chỉ tự động duyệt `EnrollmentRequest` `PENDING` sau khi cấp quyền `AUTO_ENROLL` thành công (với `reviewedById: null`, không tạo nguồn `APPROVAL_REQUEST`).
+  - Quản trị ghi danh tường minh: hủy thủ công (`ADMIN_MANUAL`, thu hồi nguồn hiện hành, chặn dữ liệu học tập được bảo vệ) và kích hoạt lại có thẩm quyền (giữ nguyên `Enrollment.id`, ghi nguồn `ADMIN_MANUAL:<actorId>`).
+- **Chi tiết & kiểm chứng:** [Phase 07 Implementation](../fl17-v2/PHASE-07-IMPLEMENTATION.md) · [Phase 07 Verification (E01–E42)](../fl17-v2/PHASE-07-VERIFICATION.md).
 
 ## D17-07 · Xuất bản và phục hồi ghi danh
 

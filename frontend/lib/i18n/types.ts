@@ -2052,7 +2052,8 @@ export interface CourseBuilderMessages {
     | "programs"
     | "course-assignments"
     | "program-assignments"
-    | "enrollment-requests",
+    | "enrollment-requests"
+    | "enrollments",
     string
   >;
 }
@@ -2259,6 +2260,18 @@ export interface CourseAssignmentsMessages {
     validatedSuccess: string;
     smartRevokeDisabledHint: string;
     policyPreviewOnlyHint: string;
+    editExecutionHeading: string;
+    editRetainLabel: string;
+    editRetainHint: string;
+    editRevokeLabel: string;
+    editRevokeHint: string;
+    confirmEditRetainButton: string;
+    confirmEditRevokeButton: string;
+    remainingImpactHeading: string;
+    loadRemainingPreview: string;
+    remainingCountLabel: (count: number) => string;
+    renewedOfflineConsentLabel: (pairs: number) => string;
+    retryWithConsentButton: string;
     deleteExecutionHeading: string;
     keepEnrollmentsLabel: string;
     keepEnrollmentsHint: string;
@@ -2339,6 +2352,44 @@ export interface CourseAssignmentsMessages {
     >;
   };
   policies: Record<"AUTO_ENROLL" | "SELF_ENROLL" | "APPROVAL_REQUIRED", string>;
+  editFullHint: string;
+  enrollments: {
+    title: string;
+    description: string;
+    searchPlaceholder: string;
+    allStatuses: string;
+    activeStatus: string;
+    cancelledStatus: string;
+    allReasons: string;
+    reasons: Record<
+      "ADMIN_MANUAL" | "SMART_REVOKE" | "LEARNER_SELF" | "LEGACY_UNKNOWN",
+      string
+    >;
+    columns: {
+      learner: string;
+      course: string;
+      status: string;
+      sources: string;
+      progress: string;
+      actions: string;
+    };
+    protectedBadge: string;
+    offlineSeatsBadge: (count: number) => string;
+    cancelAction: string;
+    reactivateAction: string;
+    cancelTitle: string;
+    cancelSubtitle: string;
+    reactivateTitle: string;
+    reactivateSubtitle: string;
+    reasonLabel: string;
+    reasonPlaceholder: string;
+    offlineConsentLabel: (count: number) => string;
+    confirmCancel: string;
+    confirmReactivate: string;
+    cancelledToast: string;
+    reactivatedToast: string;
+    empty: string;
+  };
   studio: {
     tabs: {
       create: string;
