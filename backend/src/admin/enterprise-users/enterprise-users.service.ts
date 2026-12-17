@@ -352,7 +352,12 @@ export class EnterpriseUsersService {
                   : new Date(birthDate),
             leaveDate:
               leaveDate === undefined
-                ? undefined
+                ? !target.active &&
+                  dto.active === true &&
+                  target.leaveDate &&
+                  target.leaveDate <= new Date()
+                  ? null
+                  : undefined
                 : leaveDate === null
                   ? null
                   : parseBusinessEffectiveDate(leaveDate, 'leaveDate'),

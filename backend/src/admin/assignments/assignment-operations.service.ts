@@ -4575,8 +4575,7 @@ export class AssignmentOperationsService {
                 typeof (s as { sessionId?: unknown }).sessionId === 'string' &&
                 typeof (s as { attendanceId?: unknown }).attendanceId ===
                   'string' &&
-                typeof (s as { updatedAtMs?: unknown }).updatedAtMs ===
-                  'number',
+                Number.isFinite((s as { updatedAtMs?: unknown }).updatedAtMs),
               ),
           )
         : undefined;
@@ -4620,13 +4619,16 @@ export class AssignmentOperationsService {
       | undefined,
     seat: { sessionId: string; attendanceId: string; updatedAtMs: number },
   ): boolean {
-    if (!offlineSeatConsent || !consentedEntry) return false;
-    if (consentedEntry.seatKeys !== null) {
-      return consentedEntry.seatKeys.has(
-        `${seat.sessionId}:${seat.attendanceId}:${seat.updatedAtMs}`,
-      );
+    if (
+      !offlineSeatConsent ||
+      !consentedEntry ||
+      consentedEntry.seatKeys === null
+    ) {
+      return false;
     }
-    return consentedEntry.sessionIds.has(seat.sessionId);
+    return consentedEntry.seatKeys.has(
+      `${seat.sessionId}:${seat.attendanceId}:${seat.updatedAtMs}`,
+    );
   }
 
   private async processEditRuleBatchInTx(

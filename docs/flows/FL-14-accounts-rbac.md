@@ -96,3 +96,9 @@ Node `v24.24.0`, `pnpm 10.28.2`, PostgreSQL cô lập (`127.0.0.1:55514`, schema
 ### Đối chiếu [FL-17](FL-17-training-rules.md)
 
 Giao khóa tập trung cần course_assignment:create, độc lập quyền duyệt và phạm vi quản lý. Kiểm lại phiên, membership và quyền sau khóa TenantConfig. Tạo hoặc kích hoạt lại nhân viên, đổi vai trò và chuyển quyền quản trị chạy đồng bộ sau commit. Thử thu hồi quyền khi thao tác đang chờ khóa.
+
+### Hardening Gate 1 (`BIZ-02`, `BIZ-04`)
+
+- **Chuyển đổi quyền vai trò (`backend/scripts/transition-gate1-role-permissions.cjs`):** Hỗ trợ `--dry-run` (mặc định) và `--apply` idempotent dưới khóa `TenantConfig FOR UPDATE` + ghi `AuditLog`; chuyển `course_assignment` -> `enrollment_management` cho vai trò quản lý cửa hàng/khu vực/nhượng quyền, giữ nguyên `system_admin`, `hq_manager`/L&D trung tâm, và gắn cờ `AMBIGUOUS_REQUIRES_APPROVAL` cho vai trò tùy chỉnh mơ hồ.
+- **Hiển thị & tái kích hoạt `leaveDate`:** `userDraft` (`frontend/components/admin/users/user-form.ts`) quy đổi `leaveDate` sang múi giờ `Asia/Ho_Chi_Minh` (`UTC+7`) để tránh lệch lùi 1 ngày khi lưu lại; `EnterpriseUsersService.update` xóa `leaveDate` quá hạn về `null` khi tái kích hoạt tài khoản không truyền `leaveDate` mới, giữ nguyên `ADMIN_MANUAL` và `OrgUnitTransfer` đã hủy.
+- **Kiểm chứng:** `gate1-policies.e2e-spec.ts` (PG 16 cô lập) và `frontend/tests/gate1-roles-and-policies.spec.ts` (Playwright).

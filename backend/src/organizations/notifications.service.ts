@@ -155,6 +155,7 @@ export class NotificationsService implements OnModuleInit, OnModuleDestroy {
     });
   }
   async generateReminders(now = new Date()) {
+    if (process.env.PRIVATE_ORGANIZATIONS_ENABLED !== 'true') return;
     const cycles = await this.db.trainingCycle.findMany({
       where: {
         completedAt: null,
@@ -210,6 +211,7 @@ export class NotificationsService implements OnModuleInit, OnModuleDestroy {
     }
 
     if (row.invitationId) {
+      if (process.env.PRIVATE_ORGANIZATIONS_ENABLED !== 'true') return false;
       const invitation = await db.invitation.findUnique({
         where: { id: row.invitationId },
       });
@@ -234,6 +236,8 @@ export class NotificationsService implements OnModuleInit, OnModuleDestroy {
         }));
       return !!member?.active && member.user.active;
     }
+
+    if (process.env.PRIVATE_ORGANIZATIONS_ENABLED !== 'true') return false;
 
     const member =
       row.userId &&

@@ -36,6 +36,12 @@ describe('Gate 1 — Access, HR Lifecycle, Scope & Private Org Policies', () => 
       .set('x-internal-api-key', internalKey());
     return token ? req.set('Authorization', `Bearer ${token}`) : req;
   };
+  const apiPatch = (path: string, token?: string) => {
+    const req = request(app.getHttpServer())
+      .patch(path)
+      .set('x-internal-api-key', internalKey());
+    return token ? req.set('Authorization', `Bearer ${token}`) : req;
+  };
   const apiGet = (path: string, token?: string) => {
     const req = request(app.getHttpServer())
       .get(path)
@@ -493,5 +499,257 @@ describe('Gate 1 — Access, HR Lifecycle, Scope & Private Org Policies', () => 
     expect(rejected).toHaveLength(1);
 
     expect(trainingService).toBeDefined();
+
+    const acCourseRes = await apiGet('/organizations/' + privOrg.id + '/courses', user.token);
+    expect(acCourseRes.status).toBe(404);
+    const acAcceptRes = await apiPost('/organizations/invitations/accept', invitee.token).send({ token: rawToken });
+    expect(acAcceptRes.status).toBe(404);
+
+    await trainingService.tick(new Date());
+
+    const privInviteNotif = await db.notification.create({
+      data: {
+        organizationId: privOrg.id,
+        userId: invitee.userId,
+        recipient: invitee.email,
+        kind: 'invitation',
+        invitationId: (await db.invitation.findFirstOrThrow({ where: { organizationId: privOrg.id } })).id,
+        dedupeKey: uid('inv-notif'),
+        subject: 'Invite',
+        message: 'Msg',
+        emailStatus: 'pending',
+      },
+    });
+    expect(await notificationsService.isEligibleForDelivery(db, privInviteNotif)).toBe(false);
+
+    const activeAcademic = await createActor({}, { active: true, canAccessConsole: false });
+    const academicNotif = await db.notification.create({
+      data: {
+        organizationId: 'default-academic',
+        userId: activeAcademic.userId,
+        recipient: activeAcademic.email,
+        kind: 'enrollment',
+        dedupeKey: uid('acad-notif'),
+        subject: 'Academic',
+        message: 'Msg',
+        emailStatus: 'pending',
+      },
+    });
+    expect(await notificationsService.isEligibleForDelivery(db, academicNotif)).toBe(true);
+  });
+
+  it('Gate 1 hardening: role permission transition is idempotent, preserves central L&D/sysadmin, flags ambiguous roles, and enforces new roles', async () => {
+    const { runRolePermissionTransition } = await import(
+      '../scripts/transition-gate1-role-permissions.cjs'
+    );
+    const sysAdmin = await createActor({}, { isSystemAdmin: true });
+    const unitA = uid('unit-tr');
+    await db.orgUnit.create({
+      data: { id: unitA, code: unitA, nameI18n: { en: 'Unit TR' }, active: true },
+    });
+
+    const hqRole = await db.role.upsert({
+      where: { code: 'hq_manager' },
+      update: {
+        permissions: {
+          course: { view: true, create: true, update: true, delete: true },
+          course_assignment: { view: true, create: true, update: true, delete: true },
+        },
+      },
+      create: {
+        code: 'hq_manager',
+        nameI18n: { en: 'HQ Manager', vi: 'Quản lý trụ sở', 'zh-TW': '總部主管' },
+        level: 2,
+        isSystemAdmin: false,
+        permissions: {
+          course: { view: true, create: true, update: true, delete: true },
+          course_assignment: { view: true, create: true, update: true, delete: true },
+        },
+      },
+    });
+
+    const regionalRole = await db.role.create({
+      data: {
+        code: 'regional_manager',
+        nameI18n: { en: 'Regional Manager', vi: 'Quản lý khu vực', 'zh-TW': '區域主管' },
+        level: 4,
+        isSystemAdmin: false,
+        permissions: {
+          employee: { view: true },
+          course_assignment: { view: true, create: true, update: true, delete: false },
+        },
+      },
+    });
+
+    const ambiguousRole = await db.role.create({
+      data: {
+        code: uid('custom_ambig'),
+        nameI18n: { en: 'Custom Coordinator', vi: 'Điều phối', 'zh-TW': '協調員' },
+        level: 5,
+        isSystemAdmin: false,
+        permissions: {
+          course_assignment: { view: true, create: false, update: false, delete: false },
+        },
+      },
+    });
+
+    const dryRun = await runRolePermissionTransition(db, { apply: false });
+    expect(dryRun.mode).toBe('DRY_RUN');
+    expect(dryRun.transitionCount).toBeGreaterThanOrEqual(1);
+    expect(dryRun.ambiguousCount).toBeGreaterThanOrEqual(1);
+    expect(
+      (await db.role.findUnique({ where: { id: regionalRole.id } }))?.permissions,
+    ).toMatchObject({
+      course_assignment: { view: true, create: true, update: true, delete: false },
+    });
+
+    const applied = await runRolePermissionTransition(db, { apply: true });
+    expect(applied.mode).toBe('APPLY');
+    expect(applied.appliedCount).toBeGreaterThanOrEqual(1);
+
+    const regionalAfter = await db.role.findUnique({ where: { id: regionalRole.id } });
+    expect(regionalAfter?.permissions).toMatchObject({
+      course_assignment: { view: false, create: false, update: false, delete: false },
+      enrollment_management: { view: true, create: true, update: true },
+    });
+    const hqAfter = await db.role.findUnique({ where: { id: hqRole.id } });
+    expect(hqAfter?.permissions).toMatchObject({
+      course_assignment: { view: true, create: true, update: true, delete: true },
+    });
+    const ambigAfter = await db.role.findUnique({ where: { id: ambiguousRole.id } });
+    expect(ambigAfter?.permissions).toMatchObject({
+      course_assignment: { view: true },
+    });
+
+    const idempotent = await runRolePermissionTransition(db, { apply: true });
+    expect(idempotent.appliedCount).toBe(0);
+
+    const newRoleRes = await apiPost('/admin/roles', sysAdmin.token).send({
+      code: uid('NEW_SM'),
+      nameI18n: { en: 'New Store Manager', vi: 'Quản lý mới', 'zh-TW': '新門市主管' },
+      level: 6,
+      permissions: {
+        enrollment_management: { view: true, create: true, update: true },
+        dashboard: { view: true },
+      },
+    });
+    expect(newRoleRes.status).toBe(201);
+
+    const newMgrRes = await apiPost('/admin/users', sysAdmin.token).send({
+      username: uid('newmgr'),
+      email: `${uid('newmgr')}@example.com`,
+      password: 'Password123!',
+      firstName: 'New',
+      lastName: 'Manager',
+      orgUnitId: unitA,
+      roleIds: [newRoleRes.body.id],
+      canAccessConsole: true,
+    });
+    expect(newMgrRes.status).toBe(201);
+    await db.orgUnit.update({ where: { id: unitA }, data: { managerUserId: newMgrRes.body.id } });
+    const mgrSession = await db.authSession.create({
+      data: { id: uid('sess'), userId: newMgrRes.body.id, expiresAt: new Date(Date.now() + 3600_000) },
+    });
+    const mgrToken = jwt.sign({ sub: newMgrRes.body.id, jti: mgrSession.id, role: 'user' });
+
+    expect((await apiGet('/admin/course-assignments', mgrToken)).status).toBe(403);
+    expect((await apiGet('/admin/enrollment-requests', mgrToken)).status).toBe(200);
+  });
+
+  it('Gate 1 hardening: legacy leaveDate, offboarding concurrency, last-admin protection, and reactivation behavior', async () => {
+    const admin = await createActor({}, { isSystemAdmin: true });
+    const unitA = uid('unit-lc');
+    const unitB = uid('unit-lc2');
+    await db.orgUnit.createMany({
+      data: [
+        { id: unitA, code: unitA, nameI18n: { en: 'LC A' }, active: true },
+        { id: unitB, code: unitB, nameI18n: { en: 'LC B' }, active: true },
+      ],
+    });
+
+    const otherAdminCount = await db.user.count({
+      where: {
+        active: true,
+        canAccessConsole: true,
+        userRoles: { some: { role: { isSystemAdmin: true } } },
+        memberships: { some: { organizationId: 'default-academic', active: true } },
+        id: { not: admin.userId },
+      },
+    });
+    if (otherAdminCount === 0) {
+      await db.user.update({
+        where: { id: admin.userId },
+        data: { leaveDate: new Date('2026-12-01T00:00:00.000Z') },
+      });
+      await leaveDateService.suspendDeparted(new Date('2026-12-10T00:00:00.000Z'));
+      expect((await db.user.findUnique({ where: { id: admin.userId } }))?.active).toBe(true);
+      await db.user.update({ where: { id: admin.userId }, data: { leaveDate: null } });
+      const lastAdminPatch = await apiPatch(`/admin/users/${admin.userId}`, admin.token).send({
+        active: false,
+      });
+      expect([403, 409]).toContain(lastAdminPatch.status);
+    }
+
+    const legacyUser = await createActor({}, { orgUnitId: unitA, canAccessConsole: false });
+    await db.user.update({
+      where: { id: legacyUser.userId },
+      data: { leaveDate: new Date('2026-12-10T00:00:00.000Z') },
+    });
+    await leaveDateService.suspendDeparted(new Date('2026-12-09T23:59:59.999Z'));
+    expect((await db.user.findUnique({ where: { id: legacyUser.userId } }))?.active).toBe(true);
+
+    const [c1, c2] = await Promise.allSettled([
+      leaveDateService.suspendDeparted(new Date('2026-12-10T00:00:00.000Z')),
+      apiPatch(`/admin/users/${legacyUser.userId}`, admin.token).send({ active: false }),
+    ]);
+    expect([c1.status, c2.status]).toEqual(['fulfilled', 'fulfilled']);
+    expect((await db.user.findUnique({ where: { id: legacyUser.userId } }))?.active).toBe(false);
+
+    const course = await db.course.create({
+      data: {
+        id: uid('crs-lc'),
+        code: uid('CRSLC'),
+        title: 'Reactivation Course',
+        price: 0,
+        authorId: admin.userId,
+        organizationId: 'default-academic',
+        status: 'PUBLISHED',
+        isPublic: true,
+      },
+    });
+    const cancelledEnrollment = await db.enrollment.create({
+      data: {
+        id: uid('enr-man'),
+        userId: legacyUser.userId,
+        courseId: course.id,
+        status: 'CANCELLED',
+        cancellationReason: 'ADMIN_MANUAL',
+      },
+    });
+    const cancelledTransfer = await db.orgUnitTransfer.create({
+      data: {
+        id: uid('tr-old'),
+        userId: legacyUser.userId,
+        fromOrgUnitId: unitA,
+        toOrgUnitId: unitB,
+        startDate: new Date('2026-12-21T00:00:00.000Z'),
+        status: 'CANCELLED',
+        createdById: admin.userId,
+      },
+    });
+
+    const reactivateRes = await apiPatch(
+      `/admin/users/${legacyUser.userId}`,
+      admin.token,
+    ).send({ active: true });
+    expect(reactivateRes.status).toBe(200);
+    const reactivated = await db.user.findUnique({ where: { id: legacyUser.userId } });
+    expect(reactivated?.active).toBe(true);
+    expect(reactivated?.leaveDate).toBeNull();
+
+    await leaveDateService.suspendDeparted(new Date('2026-12-25T00:00:00.000Z'));
+    expect((await db.user.findUnique({ where: { id: legacyUser.userId } }))?.active).toBe(true);
+    expect((await db.enrollment.findUnique({ where: { id: cancelledEnrollment.id } }))?.status).toBe('CANCELLED');
+    expect((await db.orgUnitTransfer.findUnique({ where: { id: cancelledTransfer.id } }))?.status).toBe('CANCELLED');
   });
 });

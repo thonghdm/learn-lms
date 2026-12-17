@@ -19,6 +19,17 @@ export interface UserDraft {
   email: string;
   password: string;
 }
+const BUSINESS_UTC_OFFSET_MS = 7 * 60 * 60 * 1000;
+
+function formatBusinessDateInput(iso?: string | null): string {
+  if (!iso) return '';
+  const parsed = new Date(iso);
+  if (Number.isNaN(parsed.getTime())) return iso.slice(0, 10);
+  return new Date(parsed.getTime() + BUSINESS_UTC_OFFSET_MS)
+    .toISOString()
+    .slice(0, 10);
+}
+
 export function userDraft(user?: EnterpriseUser): UserDraft {
   return {
     firstName: user?.firstName ?? '',
@@ -29,7 +40,7 @@ export function userDraft(user?: EnterpriseUser): UserDraft {
     orgUnitId: user?.orgUnitId ?? '',
     hireDate: user?.hireDate?.slice(0, 10) ?? '',
     birthDate: user?.birthDate?.slice(0, 10) ?? '',
-    leaveDate: user?.leaveDate?.slice(0, 10) ?? '',
+    leaveDate: formatBusinessDateInput(user?.leaveDate),
     contentLanguage: user?.contentLanguage ?? 'ALL',
     mbtiType: user?.mbtiType ?? '',
     roleIds: user?.roles.map(role => role.id) ?? [],
