@@ -2,6 +2,7 @@ import { CourseCompletionService } from '../progress/course-completion.service';
 import { computeCourseProgress } from '../learner/learning-progress.util';
 import { RbacService } from '../rbac/rbac.service';
 import { isMandatoryCourse, mandatoryDeadlines } from './mandatory-course';
+import { recordEnrollmentSourcesBatch } from './enrollment-sources';
 import {
   activeEnrollment,
   enrollmentFields,
@@ -12,7 +13,11 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { CourseEnrollmentMode, EnrollmentRequestStatus } from '@prisma/client';
+import {
+  CourseEnrollmentMode,
+  EnrollmentRequestStatus,
+  EnrollmentSourceType,
+} from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import {
   ensurePendingEnrollmentRequest,
@@ -57,11 +62,23 @@ export class EnrollmentsService {
       const granted = existing
         ? await db.enrollment.updateMany({
             where: { id: existing.id, status: 'CANCELLED' },
-            data: { status: 'ACTIVE' },
+            data: {
+              status: 'ACTIVE',
+              cancellationReason: null,
+              cancelledAt: null,
+              cancelledById: null,
+            },
           })
         : await db.enrollment.createMany({ data: where, skipDuplicates: true });
       if (!granted.count)
         throw new ConflictException('User is already enrolled in this course');
+      await recordEnrollmentSourcesBatch(db, {
+        userIds: [userId],
+        courseIds: [courseId],
+        sourceType: EnrollmentSourceType.SELF_ENROLLMENT,
+        sourceKey: 'SELF_ENROLLMENT',
+        grantedById: userId,
+      });
       return db.enrollment.findUniqueOrThrow({
         where: { userId_courseId: where },
         select: {
@@ -312,7 +329,12 @@ export class EnrollmentsService {
         throw new ConflictException('Mandatory courses cannot be cancelled');
       const cancelled = await db.enrollment.update({
         where: { ...where, id: entry.id },
-        data: { status: 'CANCELLED' },
+        data: {
+          status: 'CANCELLED',
+          cancellationReason: 'LEARNER_SELF',
+          cancelledAt: new Date(),
+          cancelledById: userId,
+        },
         select: enrollmentFields,
       });
       const openRegistrations = await db.offlineAttendance.findMany({

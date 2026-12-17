@@ -1,12 +1,16 @@
 import { recordAssignment } from './assignment-reconciliation';
 import {
+  recordEnrollmentSourcesBatch,
+  ruleSourceMeta,
+} from '../../enrollments/enrollment-sources';
+import {
   BadRequestException,
   Injectable,
   Logger,
   NotFoundException,
   Optional,
 } from '@nestjs/common';
-import { AssignmentTargetType } from '@prisma/client';
+import { AssignmentTargetType, EnrollmentSourceType } from '@prisma/client';
 import {
   applicableRules,
   assignmentAudience,
@@ -90,6 +94,7 @@ export class EnrollmentTargetsService {
                   .map(({ courseId }) => courseId)
               : [];
         if (eligibleCourseIds.length) {
+          const source = ruleSourceMeta(rule);
           const changed = await this.enroll(
             tx,
             [{ id: userId }],
@@ -97,6 +102,9 @@ export class EnrollmentTargetsService {
             {
               dueAt: rule.dueAt,
               assignmentRuleId: rule.id,
+              programId: rule.programId,
+              sourceType: source.sourceType,
+              sourceKey: source.sourceKey,
               onlyMissing: true,
             },
           );
@@ -412,13 +420,17 @@ export class EnrollmentTargetsService {
     options?: {
       dueAt?: Date | null;
       assignmentRuleId?: string | null;
+      programId?: string | null;
+      sourceType?: EnrollmentSourceType;
+      sourceKey?: string;
+      grantedById?: string | null;
       onlyMissing?: boolean;
     },
   ) {
     if (!users.length || !courses.length) return 0;
     const userIds = [...new Set(users.map((u) => u.id))];
     const courseIds = [...new Set(courses)];
-    return db.$executeRaw`
+    const affected = await db.$executeRaw`
       INSERT INTO "Enrollment" AS e
         ("id", "userId", "courseId", "status", "dueAt", "assignmentRuleId", "updatedAt")
       SELECT gen_random_uuid()::text, u, c, 'ACTIVE', (${options?.dueAt ?? null}::timestamptz AT TIME ZONE 'UTC'),
@@ -427,6 +439,15 @@ export class EnrollmentTargetsService {
       ORDER BY u, c
       ON CONFLICT ("userId","courseId") DO UPDATE SET
         "status" = 'ACTIVE',
+        "cancellationReason" = CASE
+          WHEN e."status" <> 'ACTIVE' THEN NULL
+          ELSE e."cancellationReason" END,
+        "cancelledAt" = CASE
+          WHEN e."status" <> 'ACTIVE' THEN NULL
+          ELSE e."cancelledAt" END,
+        "cancelledById" = CASE
+          WHEN e."status" <> 'ACTIVE' THEN NULL
+          ELSE e."cancelledById" END,
         "dueAt" = LEAST(e."dueAt", EXCLUDED."dueAt"),
         "assignmentRuleId" = CASE
           WHEN e."assignmentRuleId" IS NULL OR e."dueAt" IS NULL AND EXCLUDED."dueAt" IS NOT NULL
@@ -434,10 +455,34 @@ export class EnrollmentTargetsService {
           THEN COALESCE(EXCLUDED."assignmentRuleId", e."assignmentRuleId")
           ELSE e."assignmentRuleId" END,
         "updatedAt" = timezone('UTC', CURRENT_TIMESTAMP)
-      WHERE e."status" <> 'ACTIVE'
-         OR (${!options?.onlyMissing} AND (e."assignmentRuleId" IS NULL AND EXCLUDED."assignmentRuleId" IS NOT NULL
+      WHERE (e."status" <> 'ACTIVE' AND e."cancellationReason" IS DISTINCT FROM 'ADMIN_MANUAL'::"EnrollmentCancellationReason")
+         OR (${!options?.onlyMissing} AND e."status" = 'ACTIVE' AND (e."assignmentRuleId" IS NULL AND EXCLUDED."assignmentRuleId" IS NOT NULL
          OR EXCLUDED."dueAt" IS NOT NULL AND (e."dueAt" IS NULL OR EXCLUDED."dueAt" < e."dueAt")))
     `;
+    const sourceType =
+      options?.sourceType ??
+      (options?.assignmentRuleId
+        ? options.programId
+          ? EnrollmentSourceType.PROGRAM_ASSIGNMENT
+          : EnrollmentSourceType.COURSE_ASSIGNMENT
+        : undefined);
+    const sourceKey =
+      options?.sourceKey ??
+      (options?.assignmentRuleId && sourceType
+        ? `${sourceType}:${options.assignmentRuleId}`
+        : undefined);
+    if (sourceType && sourceKey) {
+      await recordEnrollmentSourcesBatch(db, {
+        userIds,
+        courseIds,
+        sourceType,
+        sourceKey,
+        assignmentRuleId: options?.assignmentRuleId ?? null,
+        programId: options?.programId ?? null,
+        grantedById: options?.grantedById ?? null,
+      });
+    }
+    return affected;
   }
 
   async enrollApproved(
@@ -445,6 +490,8 @@ export class EnrollmentTargetsService {
     userId: string,
     courseIds: string[],
     programId?: string,
+    enrollmentRequestId?: string,
+    grantedById?: string,
   ) {
     if (!courseIds.length) return;
     const rules = await db.courseAssignmentRule.findMany({
@@ -461,16 +508,28 @@ export class EnrollmentTargetsService {
     });
     const remaining = new Set(courseIds);
     for (const rule of rules) {
-      if (!remaining.size) return;
+      if (!remaining.size) break;
       if (rule.courseId && !remaining.has(rule.courseId)) continue;
       const ids = rule.courseId ? [rule.courseId] : [...remaining];
       await this.enroll(db, [{ id: userId }], ids, {
         dueAt: rule.dueAt,
         assignmentRuleId: rule.id,
+        programId: rule.courseId ? null : (programId ?? null),
       });
       for (const id of ids) remaining.delete(id);
     }
     if (remaining.size) await this.enroll(db, [{ id: userId }], [...remaining]);
+    if (enrollmentRequestId) {
+      await recordEnrollmentSourcesBatch(db, {
+        userIds: [userId],
+        courseIds,
+        sourceType: EnrollmentSourceType.APPROVAL_REQUEST,
+        sourceKey: `APPROVAL_REQUEST:${enrollmentRequestId}`,
+        programId: programId ?? null,
+        enrollmentRequestId,
+        grantedById: grantedById ?? null,
+      });
+    }
   }
   async audienceOptions(db: Db) {
     const [allUnits, orgUnitCounts, roles, roleCounts, users] =

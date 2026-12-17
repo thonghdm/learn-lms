@@ -129,6 +129,8 @@ export class EnrollmentRequestsService {
                   request.userId,
                   courseIds,
                   program.id,
+                  request.id,
+                  actorId,
                 );
               },
             );
@@ -153,7 +155,14 @@ export class EnrollmentRequestsService {
           include,
         });
         if (approve && request.courseId) {
-          await this.targets.enrollApproved(db, request.userId, courses);
+          await this.targets.enrollApproved(
+            db,
+            request.userId,
+            courses,
+            undefined,
+            request.id,
+            actorId,
+          );
         }
         return reviewed;
       },

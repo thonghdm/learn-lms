@@ -1,6 +1,10 @@
 import { ForbiddenException, NotFoundException } from '@nestjs/common';
 import { CourseStatus, Prisma } from '@prisma/client';
 import { academicRules } from '../../enrollments/mandatory-course';
+import {
+  recordEnrollmentSourcesBatch,
+  ruleSourceMeta,
+} from '../../enrollments/enrollment-sources';
 import { Actor, Db, hasPermission } from '../../rbac/rbac.service';
 import type { EnrollmentTargetsService } from './enrollment-targets.service';
 
@@ -33,8 +37,10 @@ export async function reconcileGrants(
     throw new ForbiddenException('Assignment permission required');
   if (!courseIds.length) return;
   const recipients = new Map<string, { id: string }[]>();
+  const allMatchedByRule = new Map<string, { id: string }[]>();
   const seen = new Set<string>();
   await targets.resolveListTargets(db, rules, (id, users) => {
+    allMatchedByRule.set(id, users);
     const pending = users.filter((user) => !seen.has(user.id));
     for (const user of pending) seen.add(user.id);
     if (pending.length) recipients.set(id, pending);
@@ -49,21 +55,50 @@ export async function reconcileGrants(
     });
     if (active !== seen.size * courseIds.length)
       throw new ForbiddenException('Assignment permission required');
+    for (const rule of rules) {
+      const matched = allMatchedByRule.get(rule.id);
+      if (!matched?.length) continue;
+      const source = ruleSourceMeta(rule);
+      await recordEnrollmentSourcesBatch(db, {
+        userIds: matched.map((u) => u.id),
+        courseIds,
+        ...source,
+        grantedById: actor.id,
+      });
+    }
     return;
   }
   for (const rule of rules) {
+    const source = ruleSourceMeta(rule);
     const users = recipients.get(rule.id);
-    if (!users) continue;
-    const changed = await targets.enroll(db, users, courseIds, {
-      dueAt: rule.dueAt,
-      assignmentRuleId: rule.id,
-      onlyMissing: true,
-    });
-    await recordAssignment(db, actor.id, rule.id, 'RECONCILE', {
-      ...scope,
-      matched: users.length,
-      changed,
-    });
+    if (users?.length) {
+      const changed = await targets.enroll(db, users, courseIds, {
+        dueAt: rule.dueAt,
+        assignmentRuleId: rule.id,
+        programId: rule.programId,
+        sourceType: source.sourceType,
+        sourceKey: source.sourceKey,
+        grantedById: actor.id,
+        onlyMissing: true,
+      });
+      await recordAssignment(db, actor.id, rule.id, 'RECONCILE', {
+        ...scope,
+        matched: users.length,
+        changed,
+      });
+    }
+    const allMatched = allMatchedByRule.get(rule.id) ?? [];
+    const secondary = users
+      ? allMatched.filter((u) => !users.some((primary) => primary.id === u.id))
+      : allMatched;
+    if (secondary.length) {
+      await recordEnrollmentSourcesBatch(db, {
+        userIds: secondary.map((u) => u.id),
+        courseIds,
+        ...source,
+        grantedById: actor.id,
+      });
+    }
   }
 }
 
@@ -118,9 +153,14 @@ export async function syncRulePage(
     ? await targets.users(db, rule, { after, take: limit + 1 })
     : [];
   const users = matches.slice(0, limit);
+  const source = ruleSourceMeta(rule);
   const success = await targets.enroll(db, users, courses, {
     dueAt: rule.dueAt,
     assignmentRuleId: id,
+    programId: rule.programId,
+    sourceType: source.sourceType,
+    sourceKey: source.sourceKey,
+    grantedById: actorId,
     onlyMissing: true,
   });
   const result = {
@@ -143,7 +183,7 @@ export async function recordAssignment(
   db: Db,
   actorId: string | null,
   resourceId: string,
-  operation: 'CREATE' | 'SYNC' | 'RECONCILE',
+  operation: 'CREATE' | 'UPDATE' | 'SYNC' | 'RECONCILE',
   metadataJson: Prisma.InputJsonObject,
 ) {
   await db.auditLog.create({

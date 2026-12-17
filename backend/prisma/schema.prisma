@@ -54,6 +54,7 @@ model User {
   personalityAttempts PersonalityAttempt[]
   personalityPreference PersonalityPreference?
   authSessions AuthSession[]
+  cancelledEnrollments Enrollment[] @relation("EnrollmentCancelledBy")
 
   @@index([orgUnitId])
 }
@@ -568,6 +569,7 @@ model LearningProgram {
   courses LearningProgramCourse[]
   assignmentRules CourseAssignmentRule[]
   enrollmentRequests EnrollmentRequest[]
+  enrollmentSources EnrollmentSource[]
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
   @@index([pinned, learnerOrder, updatedAt])
@@ -595,9 +597,12 @@ model CourseAssignmentRule {
   policy AssignmentPolicy @default(AUTO_ENROLL)
   dueAt DateTime?
   note String?
+  revision Int @default(1)
   createdById String?
   createdAt DateTime @default(now())
+  updatedAt DateTime @default(now()) @updatedAt
   enrollments Enrollment[]
+  enrollmentSources EnrollmentSource[]
   @@index([courseId])
   @@index([programId])
 }
@@ -615,6 +620,7 @@ model EnrollmentRequest {
   reviewer User? @relation("ReviewedEnrollments", fields: [reviewedById], references: [id], onDelete: SetNull)
   reviewedAt DateTime?
   reviewNote String?
+  enrollmentSources EnrollmentSource[]
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
   @@index([status, createdAt])
@@ -642,23 +648,80 @@ enum EnrollmentStatus {
   CANCELLED
 }
 
+enum EnrollmentSourceType {
+  COURSE_ASSIGNMENT
+  PROGRAM_ASSIGNMENT
+  SELF_ENROLLMENT
+  APPROVAL_REQUEST
+  ADMIN_MANUAL
+  MANUAL_RETENTION
+  LEGACY_UNKNOWN
+}
+
+enum EnrollmentSourceStatus {
+  ACTIVE
+  REVOKED
+}
+
+enum EnrollmentCancellationReason {
+  LEARNER_SELF
+  ADMIN_MANUAL
+  SMART_REVOKE
+  LEGACY_UNKNOWN
+}
+
 model Enrollment {
-  id               String                @id @default(uuid())
-  userId           String
-  courseId         String
-  status           EnrollmentStatus      @default(ACTIVE)
-  progress         Float                 @default(0)
-  dueAt            DateTime?
-  assignmentRuleId String?
-  user             User                  @relation(fields: [userId], references: [id], onDelete: Cascade)
-  course           Course                @relation(fields: [courseId], references: [id], onDelete: Cascade)
-  assignmentRule   CourseAssignmentRule? @relation(fields: [assignmentRuleId], references: [id], onDelete: SetNull)
-  createdAt        DateTime              @default(now())
-  updatedAt        DateTime              @updatedAt
+  id                 String                        @id @default(uuid())
+  userId             String
+  courseId           String
+  status             EnrollmentStatus              @default(ACTIVE)
+  cancellationReason EnrollmentCancellationReason?
+  cancelledAt        DateTime?
+  cancelledById      String?
+  progress           Float                         @default(0)
+  dueAt              DateTime?
+  assignmentRuleId   String?
+  user               User                          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  course             Course                        @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  assignmentRule     CourseAssignmentRule?         @relation(fields: [assignmentRuleId], references: [id], onDelete: SetNull)
+  cancelledBy        User?                         @relation("EnrollmentCancelledBy", fields: [cancelledById], references: [id], onDelete: SetNull)
+  sources            EnrollmentSource[]
+  createdAt          DateTime                      @default(now())
+  updatedAt          DateTime                      @updatedAt
 
   @@unique([userId, courseId])
   @@index([courseId, status])
   @@index([dueAt])
+}
+
+model EnrollmentSource {
+  id                  String                 @id @default(uuid())
+  enrollmentId        String
+  organizationId      String                 @default("default-academic")
+  sourceType          EnrollmentSourceType
+  status              EnrollmentSourceStatus @default(ACTIVE)
+  sourceKey           String
+  assignmentRuleId    String?
+  programId           String?
+  enrollmentRequestId String?
+  grantedById         String?
+  grantedAt           DateTime               @default(now())
+  revokedById         String?
+  revokedAt           DateTime?
+  revokeReason        String?
+  createdAt           DateTime               @default(now())
+  updatedAt           DateTime               @updatedAt
+
+  enrollment          Enrollment             @relation(fields: [enrollmentId], references: [id], onDelete: Cascade)
+  assignmentRule      CourseAssignmentRule?  @relation(fields: [assignmentRuleId], references: [id], onDelete: SetNull)
+  program             LearningProgram?       @relation(fields: [programId], references: [id], onDelete: SetNull)
+  enrollmentRequest   EnrollmentRequest?     @relation(fields: [enrollmentRequestId], references: [id], onDelete: SetNull)
+
+  @@unique([enrollmentId, sourceKey])
+  @@index([organizationId, enrollmentId, status])
+  @@index([assignmentRuleId, status])
+  @@index([programId, status])
+  @@index([enrollmentRequestId])
 }
 
 model VideoProgress {
