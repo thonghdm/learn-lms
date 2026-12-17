@@ -316,3 +316,14 @@ B-014, B-022, B-026 giữ nguyên trạng thái đã sửa. Các phát hiện b�
 - **M06 (`BIZ-04`)** · Đã sửa · Đã kiểm chứng (`gate1-policies.e2e-spec.ts`, `fl17-v2-phase08-gate.e2e-spec.ts`): Tách quyền `enrollment_management` cho quản lý khu vực/cửa hàng theo `managedOrgUnitIds` khỏi quyền phân công trung tâm `course_assignment`.
 - **M19** · Đã sửa · Đã kiểm chứng (`gate1-m19.e2e-spec.ts`): Ràng buộc `consentedOfflineSeats` theo `{ sessionId, attendanceId, updatedAtMs }`, buộc xác nhận lại nếu chỗ offline bị hủy và đặt lại trên cùng buổi học sau khi duyệt operation.
 - **M22 (`BIZ-14`)** · Đã sửa · Đã kiểm chứng (`gate1-policies.e2e-spec.ts`): Kiểm tra `User.active` trên `TrainingService`, `NotificationsService`, `OrganizationAccess`; sửa race condition `OrganizationsService.accept` bằng cập nhật nguyên tử `acceptedAt: null`; tắt `/organizations*` qua cờ `PRIVATE_ORGANIZATIONS_ENABLED` / `NEXT_PUBLIC_PRIVATE_ORGANIZATIONS_ENABLED` (mặc định tắt) và giữ nguyên `NotificationsModule`.
+
+## Gate 2 · Xử lý M09, M25 (`feat/gate-2-storage-integrity-recovery`)
+
+- **M09 (Concurrency FL-18, `MediaCleanupWorker` & B2 staging):**
+  - `fl18-concurrency.e2e-spec.ts` (9/9 PASS trên PG 16 cổng `55439`): Sửa 5 ca lỗi trước đây bằng cách phân tách rõ thao tác chờ khóa `FOR UPDATE` (`blocks`) với cleanup `expiredOnly=true` dùng `FOR UPDATE SKIP LOCKED` (`skips`, bỏ qua ngay khi hàng bị khóa), dùng truy vấn đệ quy `pg_blocking_pids` (`WITH RECURSIVE blocked`) và làm ấm pool kết nối trước khi chồng lấn.
+  - `MediaCleanupWorker` (`backend/src/admin/media/media-cleanup.worker.ts`, `backend/.env.example`): Mặc định tắt (`MEDIA_CLEANUP_WORKER_ENABLED=false`) và khi bật chạy `dryRun` mặc định (`MEDIA_CLEANUP_DRY_RUN !== 'false'`) với giới hạn 100 bản ghi/lần và log JSON có cấu trúc.
+  - `admin-tags-media.e2e-spec.ts` (1/1 PASS trên PG 16 cổng `55439`), `media-storage.test.cjs` (10/10), `storage-routing-med19.test.cjs` (9/9), `fl18-media-audit.test.cjs` (8/8), `homework-file-safety.spec.ts` (5/5), `bff.test.ts` (11/11).
+  - Live Backblaze B2 staging: **BLOCKED** (chưa có bucket staging cô lập; `navi-shop` trong `.env` không được phép kiểm thử).
+- **M25 (An toàn tệp dùng chung, bảo toàn lịch sử & sao lưu/phục hồi):**
+  - `gate2-storage-recovery.e2e-spec.ts` (3/3 PASS trên PG 16 cổng `55439`): Xác minh `dryRun` không xóa tệp, báo `NotFoundException` khi thiếu tệp vật lý (`G2-08`), và bảo toàn 100% dữ liệu + SHA-256 tệp lịch sử (ảnh bìa, tệp bài tập, bài nộp, chứng chỉ ngoài, chữ ký điểm danh) khi hủy ghi danh và lưu trữ khóa học (`G2-11`).
+  - Diễn tập sao lưu/phục hồi `pg_dump` + `psql` trên schema cô lập (`gate2_backup_src` -> `gate2_backup_dst`): PASS (`1|1` `MediaAsset`, `6|6` `Role`, `42|42` `_prisma_migrations`), kèm tài liệu [RUNBOOK-BACKUP-RECOVERY.md](RUNBOOK-BACKUP-RECOVERY.md).

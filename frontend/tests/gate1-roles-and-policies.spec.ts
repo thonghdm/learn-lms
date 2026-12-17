@@ -157,10 +157,8 @@ test.describe("Gate 1 — Browser Verification of Roles, Signup, Organizations, 
     await page.locator('button[type="submit"]').click();
 
     await expect.poll(() => createdRolePayload).not.toBeNull();
-    const perms = (createdRolePayload?.permissions ?? {}) as Record<
-      string,
-      Record<string, boolean>
-    >;
+    const perms = ((createdRolePayload as Record<string, unknown> | null)
+      ?.permissions ?? {}) as Record<string, Record<string, boolean>>;
     expect(perms.enrollment_management).toEqual({
       view: true,
       create: true,

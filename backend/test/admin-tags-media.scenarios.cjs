@@ -21,6 +21,12 @@ async function verifyTagsMedia(app, db, secret, worker, storage) {
       },
     },
   });
+  const sysAdminRole = await db.role.findFirstOrThrow({
+    where: { isSystemAdmin: true },
+  });
+  await db.userRole.create({
+    data: { userId: admin.id, roleId: sysAdminRole.id },
+  });
   const employee = await db.user.create({
     data: {
       username: 'phase2-employee',
@@ -31,10 +37,15 @@ async function verifyTagsMedia(app, db, secret, worker, storage) {
   const jwt = new JwtService({ secret });
   const token = await signSessionToken(db, jwt, { sub: admin.id });
   let checks = 0;
+  const internalHeaders = () =>
+    process.env.INTERNAL_API_KEY
+      ? { 'x-internal-api-key': process.env.INTERNAL_API_KEY }
+      : {};
   const api = async (method, path, body, expected = 200, bearer = token) => {
     const response = await fetch(base + path, {
       method,
       headers: {
+        ...internalHeaders(),
         ...(bearer ? { Authorization: `Bearer ${bearer}` } : {}),
         ...(body === undefined ? {} : { 'Content-Type': 'application/json' }),
       },
@@ -51,7 +62,7 @@ async function verifyTagsMedia(app, db, secret, worker, storage) {
     Object.entries(fields).forEach(([key, value]) => body.append(key, value));
     const response = await fetch(base + '/admin/media/upload', {
       method: 'POST',
-      headers: { Authorization: `Bearer ${token}` },
+      headers: { ...internalHeaders(), Authorization: `Bearer ${token}` },
       body,
     });
     const text = await response.text();
@@ -142,6 +153,7 @@ async function verifyTagsMedia(app, db, secret, worker, storage) {
       fetch(base + '/admin/tags', {
         method: 'POST',
         headers: {
+          ...internalHeaders(),
           Authorization: `Bearer ${token}`,
           'Content-Type': 'application/json',
         },
@@ -239,7 +251,13 @@ async function verifyTagsMedia(app, db, secret, worker, storage) {
     ).assets[0].id,
     text.id,
   );
-  const served = await fetch(base + cover.url);
+  const unauthCover = await fetch(base + cover.url, {
+    headers: internalHeaders(),
+  });
+  assert.equal(unauthCover.status, 404);
+  const served = await fetch(base + cover.url, {
+    headers: { ...internalHeaders(), Authorization: `Bearer ${token}` },
+  });
   assert.equal(served.status, 200);
   assert.equal(served.headers.get('content-type'), 'image/png');
   assert.equal(served.headers.get('x-content-type-options'), 'nosniff');
@@ -247,17 +265,23 @@ async function verifyTagsMedia(app, db, secret, worker, storage) {
   assert.equal((await served.arrayBuffer()).byteLength, cover.sizeBytes);
   checks++;
   const attachment = await fetch(base + text.url, {
-    headers: { Authorization: `Bearer ${token}` },
+    headers: { ...internalHeaders(), Authorization: `Bearer ${token}` },
   });
   assert.equal(attachment.status, 200);
-  const unauthExport = await fetch(base + text.url);
+  const unauthExport = await fetch(base + text.url, {
+    headers: internalHeaders(),
+  });
   assert.equal(unauthExport.status, 404);
   checks++;
   assert.match(attachment.headers.get('content-disposition'), /^attachment/);
   assert.equal(await attachment.text(), 'Safe notes');
   checks++;
   const range = await fetch(base + cover.url, {
-    headers: { Range: 'bytes=0-7' },
+    headers: {
+      ...internalHeaders(),
+      Authorization: `Bearer ${token}`,
+      Range: 'bytes=0-7',
+    },
   });
   assert.equal(range.status, 206);
   assert.equal((await range.arrayBuffer()).byteLength, 8);

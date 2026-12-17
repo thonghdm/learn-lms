@@ -62,9 +62,11 @@ Danh sách giữ dữ liệu khi tải lại. Tải ảnh hiển thị tiến đ
 
 ### Ca hồi quy đã chạy trên worktree
 
-- [x] **PASS** · B-022 · Jest admin-tags-media.e2e-spec.ts kiểm category ATTENDANCE_SIGNATURE.
-- [x] **PASS** · MED-01..19 & P18-01..04 · `node --test test/media-storage.test.cjs` (10/10, mocked B2), `node --test test/storage-routing-med19.test.cjs` (9/9), `node --test test/fl18-media-audit.test.cjs` (8/8), `pnpm --filter lets-learn test --runInBand homework-file-safety` (5/5), `node --test frontend/lib/bff.test.ts` (11/11).
-- [ ] **Chưa kiểm chứng** · PostgreSQL 16 E2E cô lập (`backend/test/fl18-concurrency.e2e-spec.ts` Cases A–E và E2E liên quan), kiểm tra upload trên trình duyệt và Backblaze B2 bucket staging thật.
+- [x] **PASS** · B-022 · Jest `admin-tags-media.e2e-spec.ts` (1/1 trên PostgreSQL 16 cô lập cổng `55439`, gồm kiểm tra `ATTENDANCE_SIGNATURE`, `MED-01` khách `404` / admin `200`/`206` và `UserRole` `isSystemAdmin`).
+- [x] **PASS** · MED-01..19 & P18-01..04 · `node --test backend/test/media-storage.test.cjs` (10/10, mocked B2), `node --test backend/test/storage-routing-med19.test.cjs` (9/9), `node --test backend/test/fl18-media-audit.test.cjs` (8/8), `pnpm --filter lets-learn test -- --runInBand homework-file-safety` (5/5), `node --test frontend/lib/bff.test.ts` (11/11).
+- [x] **PASS** · Concurrency PostgreSQL 16 (`backend/test/fl18-concurrency.e2e-spec.ts`) · 9/9 PASS (`Case A1`, `Case A2`, `Case B`, `Case C`, `Case D`, `Case D2`, `Case F`, `Case G`, `Case E`) trên PostgreSQL 16 cô lập cổng `55439`. Đồng bộ assertion theo đúng cơ chế khóa thực tế (`FOR UPDATE` chặn vs `FOR UPDATE SKIP LOCKED` bỏ qua ngay cho `expiredOnly=true` và trả `{ deleted: false }`, dùng `WITH RECURSIVE blocked` cho `pg_blocking_pids` và làm ấm pool 3 kết nối) mà không hạ chuẩn bảo vệ tham chiếu/tệp.
+- [x] **PASS** · Gate 2 Storage & Recovery (`backend/test/gate2-storage-recovery.e2e-spec.ts` 3/3 + diễn tập `pg_dump`/`psql` schema cô lập) · Xác nhận `MediaCleanupWorker` mặc định tắt (`MEDIA_CLEANUP_WORKER_ENABLED=false`) và `dry-run` (`MEDIA_CLEANUP_DRY_RUN !== 'false'`), báo lỗi `NotFoundException` khi thiếu tệp vật lý, bảo toàn dữ liệu & SHA-256 tệp lịch sử (bìa, bài tập, bài nộp, chứng chỉ ngoài, chữ ký điểm danh) khi hủy ghi danh/lưu trữ khóa, và phục hồi DB `1|1`, `6|6`, `42|42`. Xem [Sổ tay Sao lưu & Phục hồi](../RUNBOOK-BACKUP-RECOVERY.md).
+- [ ] **BLOCKED** · Backblaze B2 staging bucket thật · Chưa có bucket staging cô lập và thông tin xác thực staging riêng (`backend/.env` chỉ có `B2_BUCKET_NAME=navi-shop`, không được phép chạy kiểm thử xóa/ghi lên bucket này). Kiểm thử upload trình duyệt trực tiếp trên B2 staging cũng giữ trạng thái `BLOCKED`.
 
 ## Hồi quy liên quan [FL-06](FL-06-lesson.md)
 
