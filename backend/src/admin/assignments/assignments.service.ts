@@ -2,6 +2,7 @@ import { recordAssignment, syncRulePage } from './assignment-reconciliation';
 import { academicRules } from '../../enrollments/mandatory-course';
 import { recalculateEnrollmentDeadlinesForCourses } from '../../enrollments/enrollment-sources';
 import {
+  UnprocessableEntityException,
   BadRequestException,
   ConflictException,
   Injectable,
@@ -284,6 +285,7 @@ export class AssignmentsService {
       'course_assignment',
       'update',
       async (db) => {
+        await db.$executeRaw`SET LOCAL statement_timeout = '1500ms'`;
         if (dto.dueAt === undefined && dto.note === undefined) {
           throw new BadRequestException(
             'At least one editable field is required',
@@ -375,6 +377,14 @@ export class AssignmentsService {
           const courseIds = current.courseId
             ? [current.courseId]
             : (current.program?.courses.map((c) => c.courseId) ?? []);
+          const candidates = await db.enrollment.findMany({
+            where: { courseId: { in: courseIds }, status: 'ACTIVE' },
+            select: { id: true },
+            take: 501,
+          });
+          if (candidates.length > 500) {
+            throw new UnprocessableEntityException('ASSIGNMENT_DEADLINE_LIMIT');
+          }
           recalculatedEnrollments =
             await recalculateEnrollmentDeadlinesForCourses(db, courseIds);
         }
@@ -402,6 +412,7 @@ export class AssignmentsService {
             summary?.targets.users.map((user: { id: string }) => user.id) ?? [],
         };
       },
+      3000,
     );
   }
   remove(actor: SessionActor, id: string) {

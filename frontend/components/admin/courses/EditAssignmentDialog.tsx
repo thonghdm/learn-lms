@@ -69,7 +69,9 @@ export function EditAssignmentDialog({
     try {
       await api.patch(`/admin/course-assignments/${rule.id}`, {
         expectedRevision,
-        dueAt: dueAt ? new Date(dueAt).toISOString() : null,
+        ...(dueAt !== toLocalDateTimeInput(rule.dueAt ?? null)
+          ? { dueAt: dueAt ? new Date(dueAt).toISOString() : null }
+          : {}),
         note: note.trim() || null,
       });
       toast.success(a.updated);
@@ -77,7 +79,9 @@ export function EditAssignmentDialog({
       onClose();
     } catch (error) {
       const classified = classifyApiError(error);
-      if (classified.status === 409) {
+      if (classified.status === 422) {
+        setErrorMessage(a.deadlineLimit);
+      } else if (classified.status === 409) {
         setConflictRevision(expectedRevision);
         setErrorMessage(classified.serverMessage || a.conflictHint);
       } else if (classified.isUncertainOutcome) {

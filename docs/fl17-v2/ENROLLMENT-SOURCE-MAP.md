@@ -39,3 +39,5 @@ All runtime, migration, and script paths that create, update, cancel, reactivate
 | `SELF_ENROLLMENT` | `SELF_ENROLLMENT` | `null` | Course-level self-enrollment on a `PUBLIC` course (direct or via `PUBLIC` program registration). |
 | `APPROVAL_REQUEST` | `APPROVAL_REQUEST:<requestId>` | `<programId>` or `null` | Approved `EnrollmentRequest`. For program approvals, only `PUBLIC` courses actually granted by FL-03/B-005 receive this source (`APPROVAL_REQUIRED` / `ASSIGNED_ONLY` courses never receive manufactured grants). |
 | `LEGACY_UNKNOWN` | `LEGACY_UNKNOWN` | `null` | Conservative protection for pre-V2 `ACTIVE` enrollments with uncertain origin. |
+
+Direct registration and open program registration both record SELF_ENROLLMENT against the same canonical course enrollment. R1-04 checks the source row ID before and after registering through a program. The open program is an entry point. Approval uses a separate request ID. A non-auto schedule applied by enrollApproved preserves its independent date and compatibility link without generating assignment provenance. A later mandatory grant cannot erase that date. See [BC01–BC02](BUSINESS-CONTRACTS.md).

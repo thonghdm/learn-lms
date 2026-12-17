@@ -9,11 +9,11 @@
 | C03 | Program course addition vs program assignment | R1 (existing FL-17) | Yes (`fl17.e2e-spec.ts` C) | **PASS** |
 | C04 | Operator role removal while queued for assignment | R1 (existing FL-17) | Yes (`fl17.e2e-spec.ts` D) | **PASS** |
 | C05 | Two admins concurrently `PATCH /admin/course-assignments/:id` with same `expectedRevision` | R1 | Yes (`fl17-v2-foundation.e2e-spec.ts`) | **PASS** (`200` + `409 ASSIGNMENT_REVISION_CONFLICT`) |
-| C06 | Concurrent `POST /enrollments` + `POST /admin/course-assignments` for same `(user, course)` | R1 | Yes (`fl17-v2-foundation.e2e-spec.ts` R1-06 + unique index) | **PASS** |
+| C06 | Concurrent `POST /enrollments` + `POST /admin/course-assignments` for same `(user, course)` | R1 | Yes (`fl17-v2-foundation.e2e-spec.ts` competing edits test, HTTP requests + unique index) | **PASS** |
 | C07 | Concurrent `POST /admin/course-assignments/:id/sync` + HR `reconcileAutoEnrollForUser` | R1 | Yes (`fl17-v2-foundation.e2e-spec.ts`) | **PASS** (no duplicate `EnrollmentSource`) |
 | C08 | Learner `DELETE /enrollments/:courseId` vs `OfflineSessionsService` roster (`FL-24`) | R1 (existing FL-24) | Yes (`fl24-offline-sessions.e2e-spec.ts` + R1-06) | **PASS** |
-| C09 | Concurrent `EnrollmentRequest` approve/reject (`FL-03`) | R1 (existing FL-03) | Yes (`admin-courses.e2e-spec.ts`) | **PASS** |
-| C10 | Concurrent `PATCH /admin/course-assignments/:id` vs `POST :id/sync` | R1 | Yes (`fl17-v2-foundation.e2e-spec.ts` R1-06) | **PASS** (`200` + `200`, serialized by `TenantConfig FOR UPDATE`) |
+| C09 | Concurrent `EnrollmentRequest` approve/reject (`FL-03`) | R1 (existing FL-03) | Yes (`fl17-v2-foundation.e2e-spec.ts`, competing approval decisions) | **PASS** |
+| C10 | Concurrent `PATCH /admin/course-assignments/:id` vs `POST :id/sync` | R1 | Yes (`fl17-v2-foundation.e2e-spec.ts` R1-06) | **PASS** (200 + 200 in R1-06) |
 | C11 | Diff Preview vs concurrent rule mutation (`409 PREVIEW_STALE`) | R2 | No | **DEFERRED** to Release 2 |
 | C12 | Smart Revoke vs active `VideoProgress` (`FL-06`) | R2 | No | **DEFERRED** to Release 2 |
 | C13 | Smart Revoke vs `AssessmentAttempt` / `AssessmentTimer` (`FL-08`) | R2 | No | **DEFERRED** to Release 2 |
@@ -21,4 +21,6 @@
 | C15 | Smart Revoke vs `CourseCompletion` / `Certificate` (`FL-10`) | R2 | No | **DEFERRED** to Release 2 |
 | C16 | Smart Revoke vs `OfflineAttendance` FL-24 seat / FL-25 check-in | R2 | No | **DEFERRED** to Release 2 |
 | C17 | Policy transition (`AUTO_ENROLL` <-> `APPROVAL_REQUIRED`) vs `PENDING` request | R2 | No | **DEFERRED** to Release 2 |
-| C18 | Background chunked reconciliation worker vs concurrent admin edit | R3 | No | **DEFERRED** to Release 3 |
+| C18 | Background chunked reconciliation worker vs concurrent admin edit | R2 Phase 05A | No | **DEFERRED** to Release 2 |
+
+C05–C07 and C09 exercise simultaneous starts. Only the separate [contention test](PERFORMANCE-REPORT.md) establishes the admin-before-HR lock order for metadata, removal and archive. Smart Revoke versus rule deletion remains deferred, including the same-rule reservation check in Phase 05A.

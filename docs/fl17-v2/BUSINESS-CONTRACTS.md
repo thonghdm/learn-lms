@@ -1,6 +1,6 @@
 # FL-17 V2 — Business Contracts and Architecture
 
-> **Scope:** Release 1 establishes the data foundation, business contracts, safe migration, and basic metadata editing (`note`, `dueAt`, `revision`) for `CourseAssignmentRule`. Destructive execution (Smart Revoke, Diff Preview UI, target/policy editing, rule deletion revoke) is **deferred to Release 2/3**.
+> **Scope:** Release 1 establishes the data foundation, business contracts, safe migration, and basic metadata editing (`note`, `dueAt`, `expectedRevision`) for `CourseAssignmentRule`. Destructive execution (Smart Revoke, Diff Preview UI, target/policy editing, rule deletion revoke) is **deferred to Release 2/3**.
 
 ## 1. Domain Model & Entity Relationships
 
@@ -59,22 +59,19 @@ erDiagram
 - **Source Types (`EnrollmentSourceType`):**
   - `COURSE_ASSIGNMENT`: Granted by a direct `CourseAssignmentRule` (`courseId != null`, `policy = AUTO_ENROLL`). `sourceKey = "COURSE_ASSIGNMENT:<ruleId>"`.
   - `PROGRAM_ASSIGNMENT`: Granted by a program `CourseAssignmentRule` (`programId != null`, `policy = AUTO_ENROLL`). `sourceKey = "PROGRAM_ASSIGNMENT:<ruleId>"`.
-  - `SELF_ENROLLMENT`: Learner self-enrolled on a `PUBLIC` course (directly or via `PUBLIC`/`APPROVED` program registration). `sourceKey = "SELF_ENROLLMENT"`.
-  - `APPROVAL_REQUEST`: Granted by an approved `EnrollmentRequest`. `sourceKey = "APPROVAL_REQUEST:<requestId>"`.
+  - `SELF_ENROLLMENT`: Learner self-enrolled on a `PUBLIC` course (directly or via open program registration). `sourceKey = "SELF_ENROLLMENT"`.
+  - `APPROVAL_REQUEST`: Granted by an approved `EnrollmentRequest`. Program approval covers only PUBLIC courses actually granted. It does not manufacture self-enrollment. `sourceKey = "APPROVAL_REQUEST:<requestId>"`.
   - `ADMIN_MANUAL`: Explicit administrative enrollment (reserved for future explicit admin enroll/reactivate). `sourceKey = "ADMIN_MANUAL:<actorId|system>"`.
   - `MANUAL_RETENTION`: Explicitly retained access when the last assignment source is removed (reserved for Release 2 Smart Revoke). `sourceKey = "MANUAL_RETENTION:<ruleId|operationId>"`.
   - `LEGACY_UNKNOWN`: Conservative backfill for pre-V2 `ACTIVE` enrollments whose origin cannot be proven from existing records (including pre-V2 `ACTIVE` rows with `assignmentRuleId` via corrective migration `20261228100000_fl17_v2_harden_legacy_provenance`, preserving known rule references while preventing unsafe auto-revocation). `sourceKey = "LEGACY_UNKNOWN"`.
-- **Release 1 Lifecycle Limitation (Tracking-Only):** In Release 1, `EnrollmentSource` is **append/upsert provenance tracking only** (Smart Revoke / source invalidation is deferred to Release 2). Therefore, an `EnrollmentSource.status = 'ACTIVE'` row is **not** standalone proof of valid current access. Runtime access remains gated by `Enrollment.status === 'ACTIVE'`, `User.active === true`, active `'default-academic'` `Membership`, and `Course.status === 'PUBLISHED'`. Release 2 Smart Revoke MUST verify rule existence (`assignmentRuleId IS NOT NULL`, `policy = 'AUTO_ENROLL'`), live audience membership, program membership, and `EnrollmentRequest.status = 'APPROVED'` before treating any source as a valid active grant.
+- **Release 1 Lifecycle Limitation (Tracking-Only):** In Release 1, `EnrollmentSource` is **append/upsert provenance tracking only** (Smart Revoke / source invalidation is deferred to Release 2). Therefore, an `EnrollmentSource.status = 'ACTIVE'` row is **not** standalone proof of valid current access. Runtime access remains gated by `Enrollment.status === 'ACTIVE'`, `User.active === true`, active `'default-academic'` `Membership`, and `Course.status === 'PUBLISHED'`. Release 2 Smart Revoke MUST verify rule existence (`assignmentRuleId IS NOT NULL`, `policy = 'AUTO_ENROLL'`), live audience membership and current published program coverage for assignment grants. For approvals verify the approved request, beneficiary and granted course. For self-enrollment verify the successful course grant and absence of later cancellation or revocation. Program context does not make an open registration a second grant. Uncertain historical grants require protection and review.
 - **Uniqueness:** `@@unique([enrollmentId, sourceKey])` guarantees idempotency across repeated syncs, HR reconciliations, overlapping OrgUnits/roles, and retries.
 - **Referential Integrity:** `assignmentRuleId`, `programId`, and `enrollmentRequestId` on `EnrollmentSource` use `onDelete: SetNull` so deleting a rule never erases historical provenance.
 
 ### BC02 — Mandatory Training Obligations and Deadlines
-- Assignment rules determine **training applicability**; `EnrollmentSource` records **granted access**.
-- Effective deadline for `(userId, courseId)` is `MIN(rule.dueAt)` across all currently applicable `AUTO_ENROLL` rules (`dueAt IS NOT NULL`) for that user and course.
-- When a rule's `dueAt` is edited in Release 1 (`PATCH /admin/course-assignments/:id`):
-  1. Only `CourseAssignmentRule.dueAt` (and `revision`, `updatedAt`) is updated.
-  2. For all existing `ACTIVE` enrollments in `courseIds` of that rule (if `policy = AUTO_ENROLL`), `Enrollment.dueAt` is recalculated from all currently applicable `AUTO_ENROLL` rules (`recalculateEnrollmentDeadlinesForCourses()`), preserving unrelated non-assignment deadline sources (when `assignmentRuleId IS NULL` and no `COURSE_ASSIGNMENT`/`PROGRAM_ASSIGNMENT` `EnrollmentSource` exists) and never setting `dueAt = null` if another rule supplies a deadline. The same recalculation runs on `AUTO_ENROLL` rule deletion (`AssignmentsService.remove`), HR reconciliation (`reconcileAutoEnrollForUser`), and `PUBLISHED` program content/status changes (`ProgramsService.save`).
-  3. No enrollments are created, activated, or revoked; progress and certificates are untouched.
+- FL-03 mandatory obligations come exclusively from live applicable AUTO_ENROLL rules. The learner's mandatory deadline is their earliest non-null date. An undated obligation still blocks cancellation.
+- Enrollment.dueAt stores the earlier of that minimum and Enrollment.independentDueAt. The latter snapshots non-auto schedules at approval (B-005) and preserves identified standalone legacy dates. A schedule by itself grants no access. Approval creates APPROVAL_REQUEST. Later schedule edits do not rewrite prior approval snapshots. Historical dates already overwritten before migration cannot be inferred. Reconcile ambiguous imports from authoritative records before rollout.
+- Recalculate active academic rows on admitted AUTO_ENROLL date edits, dated rule deletion, HR reconciliation for the affected user and changes to published program coverage. Metadata cannot create, cancel or reactivate an enrollment. Program grant processing and HR retain their existing authority.
 
 ### BC03 — Enrollment States and Cancellation Reasons
 - `Enrollment.status`: `ACTIVE` | `CANCELLED`.
@@ -91,19 +88,19 @@ erDiagram
 
 ### BC05 — Assignment Rule Lifecycle (Release 1)
 - **Immutable identity:** `courseId`, `programId`, `organizationId` (`default-academic`), `targetType`, `orgUnitIds`, `roleIds`, `userIds`, `policy` CANNOT be changed via `PATCH /admin/course-assignments/:id`.
-- **Release 1 editable fields:** `note` (trimmed string or `null`, max 10,000 chars), `dueAt` (ISO-8601 datetime with timezone or `null`), accompanied by required `revision: number` (`>= 1`).
+- **Release 1 editable fields:** `note` (trimmed string or `null`, max 10,000 chars), `dueAt` (ISO-8601 date string or `null`), accompanied by required `expectedRevision: number` (`>= 1`). Responses expose `revision`. Send ISO timestamps with offset. The DTO validates strict ISO dates and does not require an offset.
 - **Concurrency:** Atomic `UPDATE "CourseAssignmentRule" SET ..., "revision" = "revision" + 1 WHERE "id" = $1 AND "revision" = $2`. Mismatch returns `409 Conflict` (`ASSIGNMENT_REVISION_CONFLICT`).
 
 ### BC06 — Preview Revision and Stale Detection (Design for Release 2)
 - Future Diff Preview responses will bind `{ actorId, organizationId, ruleId, ruleRevision, requestedPatchHash, affectedPairs, sourceGrants, protectionCategories, effectiveDeadlines }`.
-- Confirmation endpoints in Release 2 will re-evaluate state inside `rbac.mutateAcademic()` and return `409 PREVIEW_STALE` if `ruleRevision` or computed outcome diverges.
+- Confirmation in Release 2 will recheck live grant validity, independent deadlines, protection outcomes and permission in a short admission transaction and return `409 PREVIEW_STALE` if `ruleRevision` or computed outcome diverges.
 
 ### BC07 — Smart Revoke Protection Categories (Design for Release 2)
 - **Deferred execution.** Categories designed for Release 2 evaluation:
   - `COMPLETED_OR_CERTIFIED` (protected)
   - `IN_PROGRESS_LEARNING` (`VideoProgress`, `HomeworkSubmission`, `AssessmentAttempt`, `AssessmentTimer`)
   - `OFFLINE_REGISTERED_SEAT` (requires separate explicit confirmation per D17-V2-04; `CHECKED_IN`/`CHECKED_OUT`/signatures never deleted)
-  - `OTHER_ACTIVE_SOURCE` (another `ACTIVE` `EnrollmentSource` exists)
+  - `OTHER_ACTIVE_SOURCE` (a different grant passes BC01 checks after applying the proposed change. ACTIVE alone is insufficient. LEGACY_UNKNOWN requires conservative review)
   - `MANUAL_RETENTION` (admin chooses to retain access)
 
 ### BC08 — Enrollment Policy Transitions (Design for Release 2)
@@ -119,9 +116,10 @@ erDiagram
 - Writes `AuditLog` with `action: 'COURSE_ASSIGNMENT.UPDATE'`, `resourceType: 'CourseAssignmentRule'`, `auditScope: 'ACADEMIC'`, `organizationId: 'default-academic'`, and `metadataJson: { previousNote, nextNote, previousDueAt, nextDueAt, previousRevision, nextRevision, recalculatedEnrollments }`.
 
 ### BC12 — Atomicity, Batch Limits, Idempotency, and Recovery
-- All Release 1 source writes (`INSERT ... ON CONFLICT ("enrollmentId", "sourceKey") DO UPDATE`) are idempotent and ordered deterministically (`ORDER BY enrollmentId, sourceType, sourceKey`) to prevent deadlocks.
+- All Release 1 source writes (`INSERT ... ON CONFLICT ("enrollmentId", "sourceKey") DO UPDATE`) are idempotent and ordered by enrollment ID within each source batch to reduce deadlock risk.
 - `CourseAssignmentRule` updates are atomic within `TenantConfig FOR UPDATE`.
-- Target design scale: 1,000 employees × 50 courses = 50,000 pairs. Batch SQL (`unnest` + `INSERT ... ON CONFLICT`) avoids N+1 queries, **but** Release 1 E2E benchmarking showed that holding `TenantConfig FOR UPDATE` across a 5,000–50,000-pair `dueAt` recalculation (5.6s–10.5s) blocks concurrent HR `reconcileAutoEnrollForUser` (`TenantConfig FOR SHARE`, 5s Prisma timeout). **Release 2 Architecture Gate:** Release 2 Smart Revoke, target/policy edits, and large-scale deadline recalculations at 50,000 pairs MUST use durable batch/chunked execution (never a single long-lived `TenantConfig FOR UPDATE` transaction).
+- PATCH has a 3 s transaction budget and 1.5 s statement budget after authorization. Changing an AUTO_ENROLL date, including clearing it, probes at most 501 active enrollments across the covered courses. Above 500, return 422 ASSIGNMENT_DEADLINE_LIMIT and roll back the entire request including revision and note. Unchanged dates and notes skip recalculation. Other policies change the schedule only.
+- HR retries only PostgreSQL 55P03 at the initial tenant lock, up to 11 transactions with a 2 s lock wait each. This covers one 20 s administrative transaction with a final attempt. Each attempt has the original 5 s Prisma timeout. No automatic replay after writes. See [recovery](RELEASE-1.md) and [Phase 05A](PHASE-05A.md) for 50,000 pairs.
 
 ## 3. Release Boundaries
 
@@ -131,6 +129,6 @@ erDiagram
 | Conservative backfill (`LEGACY_UNKNOWN` + proven links) | **Included** | — |
 | `Enrollment.cancellationReason` & `ADMIN_MANUAL` protection | **Included** (schema + guard in `enroll()`) | Admin cancel & explicit reactivate endpoints |
 | `CourseAssignmentRule.revision` & `updatedAt` | **Included** | Used by `409 PREVIEW_STALE` |
-| `PATCH /admin/course-assignments/:id` (`note`, `dueAt`, `revision`) | **Included** | Target & policy editing |
-| Deadline recalculation on `dueAt` edit | **Included** | — |
+| `PATCH /admin/course-assignments/:id` (`note`, `dueAt`, `expectedRevision`) | **Included** | Target & policy editing |
+| Deadline recalculation on `dueAt` edit | **Bounded by BC12** | — |
 | Diff Preview / Smart Revoke / Bulk Revoke | **Excluded** | **Deferred** |

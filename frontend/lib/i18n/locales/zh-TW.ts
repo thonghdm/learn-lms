@@ -1431,6 +1431,7 @@ export const zhTW: Messages = {
     editReadOnlyHint: "課程、學程、指派對象與報名政策無法在此變更。",
     saveChanges: "儲存變更",
     updated: "已更新指派規則",
+    deadlineLimit: "相關課程的有效註冊總數超過 500 筆時無法變更期限。請還原原期限以僅儲存備註。",
     conflictHint: "此規則已被其他管理員修改。系統已保留您未儲存的輸入；請先重新載入最新版本再儲存。",
     reloadLatest: "重新載入最新版本",
     clearDueAt: "清除期限",

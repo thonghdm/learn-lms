@@ -3,7 +3,7 @@
 **Test:** `backend/test/fl17-v2-perf.e2e-spec.ts` on isolated PostgreSQL 16 (`postgres:16-alpine`, `127.0.0.1:55439`).  
 **Workload:** Actual Release 1 `AssignmentsService.sync()` (1 page) and `AssignmentsService.updateMetadata()` (`note`-only vs `dueAt` edit inside `RbacService.mutateAcademic()` with `TenantConfig FOR UPDATE`) concurrent with `EnrollmentTargetsService.reconcileAutoEnrollForUser()` (`TenantConfig FOR SHARE`, 5,000 ms Prisma default interactive tx timeout).
 
-## 1. End-to-End Measurements
+## Historical benchmark at 922cfa8
 
 - **Sync Page (`AssignmentsService.sync`, 1st page):** `251 ms`, `1,000` enrollments created (`1` page of users × 50 courses).
 
@@ -14,10 +14,19 @@
 | 500 | 50 | 25,000 | 63 ms | 5,640 ms | 5,640 ms | No | **Yes** (`>5,000 ms`) |
 | 1,000 | 50 | 50,000 | 66 ms | 10,465 ms | 14 ms *(acquired before lock)* | No | No *(would timeout if queued behind `FOR UPDATE`)* |
 
-- **Query Count per `PATCH /admin/course-assignments/:id`:** ~7 SQL round-trips (`TenantConfig FOR UPDATE`, `sessionActor`, `findFirst` rule, duplicate check, atomic `updateMany` with `revision`, `recalculateEnrollmentDeadlinesForCourses` single SQL `UPDATE` when `dueAt` changed, `AuditLog` insert, reload + `resolveListTargets`).
+The nominal 500-pair point already contained 1,000 pairs from the first sync. The original timer included both promises and treated any rejection as timeout. At 50,000 pairs HR ran first, so that row provides no evidence of safe contention.
 
-## 2. Release 2 Architecture Gate
+## Final Release 1 gate
 
-1. **`note`-only metadata edits are constant-time (`63–94 ms`):** Safe at 50,000 pairs because `recalculateEnrollmentDeadlinesForCourses()` is skipped when `dueAt` is unchanged.
-2. **`dueAt` recalculation holds `TenantConfig FOR UPDATE` for `5.6s–10.5s` at 5k–50k pairs:** While `dueAt` edits fit inside `RbacService.mutate()`'s 20s timeout on an idle local PG 16 instance, holding `TenantConfig FOR UPDATE` for >5s **causes concurrent `reconcileAutoEnrollForUser()` (`TenantConfig FOR SHARE`, 5s timeout) to fail with transaction timeout**.
-3. **Mandatory Release 2 Requirement:** Do NOT blindly increase transaction timeouts. Release 2 Smart Revoke, target/policy edits, and 50,000-pair deadline/source maintenance **MUST** use durable batch processing / chunked execution outside a single long-lived `TenantConfig FOR UPDATE` transaction.
+PostgreSQL 16.15 on 127.0.0.1 port 55483, disposable schema. The test asserts each actual enrollment count before the edit. The service acquires TenantConfig FOR UPDATE before sessionActor. A test hook there starts reconciliation for an affected user. A separate connection checks pg_blocking_pids against the holder PID and the waiting FOR SHARE statement before allowing the writer to proceed. Missing contention or an HR rejection fails the test.
+
+| Active pairs | HR during note (ms) | HR during date PATCH (ms) | Date outcome |
+| ---: | ---: | ---: | --- |
+| 500 | 392 | 569 | committed |
+| 5,000 | 175 | 126 | 422 rollback |
+| 25,000 | 198 | 113 | 422 rollback |
+| 50,000 | 145 | 119 | 422 rollback |
+
+These are single observations of HR elapsed time including retries and reconciliation. They do not measure isolated PATCH latency. In the same run HR completed during removal of one course (1,000 pairs, 2,445 ms including an intentional 2,200 ms hold to exercise retry), archive (49,000 pairs, 1,928 ms) and deletion (49,000 pairs, 9,180 ms). Deletion uses a republished fixture with dates restored. Archive and deletion both assert zero residual dated rows. A separate earlier run with an affected user recorded 10,862 ms during deletion. Other writers may still queue. Program additions and restoration have functional coverage only at smaller scale.
+
+The 500-row admission rule counts all ACTIVE enrollments across the courses, including users outside the targeted audience. A probe stops at 501. PostgreSQL statement and Prisma transaction budgets also apply since row count alone cannot bound rule fan-out or IO. Delete, HR and program changes retain their prior APIs. No assertion of production latency or of durable processing at scale is made. See [Phase 05A](PHASE-05A.md).

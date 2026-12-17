@@ -115,10 +115,13 @@ test.describe("FL-17 V2 Release 1 — Assignment Metadata Editing UI (Mocked BFF
           },
         });
       }
+      if (body.dueAt) {
+        return route.fulfill({ status: 422, json: { message: "ASSIGNMENT_DEADLINE_LIMIT" } });
+      }
       currentRule = {
         ...currentRule,
         note: body.note ?? null,
-        dueAt: body.dueAt ?? null,
+        dueAt: currentRule.dueAt,
         revision: currentRule.revision + 1,
       };
       return route.fulfill({ json: currentRule });
@@ -138,6 +141,9 @@ test.describe("FL-17 V2 Release 1 — Assignment Metadata Editing UI (Mocked BFF
     await expect(dialog).toBeVisible();
     await expect(dialog.getByText("Workplace Safety 101")).toBeVisible();
 
+    const dateInput = dialog.locator('input[type="datetime-local"]');
+    const originalDate = await dateInput.inputValue();
+    await dialog.locator('input[type="datetime-local"]').fill("2027-06-02T10:00");
     return409 = true;
     await dialog.getByLabel("Note").fill("Updated draft note");
     await dialog.getByRole("button", { name: "Save changes" }).click();
@@ -148,8 +154,13 @@ test.describe("FL-17 V2 Release 1 — Assignment Metadata Editing UI (Mocked BFF
     await dialog.getByRole("button", { name: "Reload latest" }).click();
     await dialog.getByRole("button", { name: "Save changes" }).click();
 
+    await expect(dialog.getByRole("alert")).toContainText("500");
+    await dateInput.fill(originalDate);
+    await dialog.getByRole("button", { name: "Save changes" }).click();
     await expect(dialog).toBeHidden();
-    expect(patchPayloads).toHaveLength(2);
+    expect(patchPayloads).toHaveLength(3);
+    expect(patchPayloads[2]).toEqual({ expectedRevision: 2, note: "Updated draft note" });
+    expect(patchPayloads[0].dueAt).toBeTruthy();
     expect(patchPayloads[1]).toMatchObject({
       expectedRevision: 2,
       note: "Updated draft note",
@@ -169,7 +180,7 @@ test.describe("FL-17 V2 Release 1 — Assignment Metadata Editing UI (Mocked BFF
     }
   });
 
-  test("renders vi and zh-TW locales and dark mode without horizontal overflow", async ({
+  test("renders en, vi and zh-TW in both themes without horizontal overflow", async ({
     page,
   }) => {
     await page.route("**/api/auth/session", (route) =>
@@ -229,6 +240,7 @@ test.describe("FL-17 V2 Release 1 — Assignment Metadata Editing UI (Mocked BFF
     );
 
     for (const [locale, expectedTitle, expectedSave] of [
+      ["en", "Edit assignment", "Save changes"],
       ["vi", "Chỉnh sửa phân công", "Lưu thay đổi"],
       ["zh-TW", "編輯指派規則", "儲存變更"],
     ] as const) {
@@ -247,24 +259,24 @@ test.describe("FL-17 V2 Release 1 — Assignment Metadata Editing UI (Mocked BFF
         .getByRole("tab", { name: /Assigned list|Danh sách đã phân công|已指派/i })
         .first()
         .click();
-      await page.evaluate(() => {
-        document.documentElement.classList.add("dark");
-      });
-      await page.getByRole("button", { name: /Chỉnh sửa|編輯/ }).first().click();
+      await page.getByRole("button", { name: /Chỉnh sửa|編輯|^Edit$/ }).first().click();
       const dialog = page.getByRole("dialog");
       await expect(dialog.getByText(expectedTitle)).toBeVisible();
       await expect(
         dialog.getByRole("button", { name: expectedSave }),
       ).toBeVisible();
 
-      for (const width of [320, 1440]) {
-        await page.setViewportSize({ width, height: 800 });
-        const overflow = await page.evaluate(
-          () =>
-            document.documentElement.scrollWidth >
-            document.documentElement.clientWidth,
-        );
-        expect(overflow).toBe(false);
+      for (const dark of [false, true]) {
+        await page.evaluate((value) => document.documentElement.classList.toggle("dark", value), dark);
+        for (const width of [320, 390, 767, 768, 1440]) {
+          await page.setViewportSize({ width, height: 800 });
+          const overflow = await page.evaluate(
+            () =>
+              document.documentElement.scrollWidth >
+              document.documentElement.clientWidth,
+          );
+          expect(overflow).toBe(false);
+        }
       }
       await page.keyboard.press("Escape");
       await expect(dialog).toBeHidden();

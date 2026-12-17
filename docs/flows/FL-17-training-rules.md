@@ -128,3 +128,10 @@ Xem [Tài liệu triển khai FL-17 V2](../FL-17-V2-IMPLEMENTATION.md) và [Hợ
 - [x] Đa nguồn `EnrollmentSource` không trùng lặp khi sync hoặc HR reconcile; xóa rule vẫn giữ provenance.
 - [x] Chặn kích hoạt lại `ADMIN_MANUAL` trên mọi đường ghi danh/đồng bộ; `PATCH /admin/course-assignments/:id` kiểm RBAC, 400 trường cấm, 409 xung đột `revision`, tính lại `dueAt` (bảo toàn hạn ngoài rule) và ghi `AuditLog`.
 - [x] Playwright kiểm tra `EditAssignmentDialog` (giữ nháp khi 409, tải lại bản mới nhất, `vi`/`en`/`zh-TW`, sáng/tối, không tràn màn hình 320–1440px).
+
+### Cổng phát hành V2
+
+- Trước sửa, khi PATCH đổi hạn giữ khóa quá 5 giây, HR có thể mất đồng bộ sau khi nhân sự đã lưu. Nay giới hạn giao dịch PATCH 3 giây. Thử 500 ghi danh ACTIVE trên các khóa của rule AUTO_ENROLL rồi thử 5.000, 25.000 và 50.000. Mốc đầu được đổi hạn. Các mốc sau trả 422 ASSIGNMENT_DEADLINE_LIMIT, không đổi ghi chú, revision hay hạn. Khôi phục ngày ban đầu để lưu riêng ghi chú. Đổi hạn lịch không bắt buộc chỉ áp dụng cho lần duyệt sau.
+- Sau khi lấy khóa quản trị phải thấy HR chờ đúng PID. Kiểm tra sửa ghi chú, đổi hạn, bỏ khóa, lưu trữ gói và xóa rule. HR chỉ thử lại khi chưa lấy được khóa. Nếu hết lượt, kiểm tra log theo userId và chạy đồng bộ phân trang cho từng rule còn áp dụng. Xem [giới hạn khôi phục](../fl17-v2/RELEASE-1.md).
+- Duyệt có lịch SELF_ENROLL rồi thêm hạn AUTO_ENROLL sớm hơn. Khi bỏ hạn bắt buộc, hạn lưu phải trở về independentDueAt. Không tạo quyền AUTO_ENROLL từ lịch. Đăng ký trực tiếp rồi qua gói mở giữ cùng id nguồn SELF_ENROLLMENT. Quyền duyệt gói chỉ cấp cho khóa PUBLIC đủ điều kiện.
+- [Tổng quan](../PROJECT_OVERVIEW.md) · [Kết quả tranh chấp](../fl17-v2/PERFORMANCE-REPORT.md)

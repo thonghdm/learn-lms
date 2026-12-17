@@ -2242,6 +2242,7 @@ export interface CourseAssignmentsMessages {
   editReadOnlyHint: string;
   saveChanges: string;
   updated: string;
+  deadlineLimit: string;
   conflictHint: string;
   reloadLatest: string;
   clearDueAt: string;

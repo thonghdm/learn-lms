@@ -116,41 +116,56 @@ export async function recalculateEnrollmentDeadlinesForCourses(
   if (uniqueUserIds && !uniqueUserIds.length) return 0;
 
   return db.$executeRaw`
-    WITH RECURSIVE rule_org_units AS (
-      SELECT
-        r."id" AS rule_id,
-        ou."id" AS org_unit_id,
-        ARRAY[ou."id"] AS path
+    WITH RECURSIVE relevant_rules AS MATERIALIZED (
+      SELECT r.*
       FROM "CourseAssignmentRule" r
-      CROSS JOIN LATERAL jsonb_array_elements_text(r."orgUnitIds") AS elem(unit_id)
-      INNER JOIN "OrgUnit" ou ON ou."id" = elem.unit_id
       WHERE r."policy" = 'AUTO_ENROLL'
-        AND r."targetType" = 'GROUP'
-        AND jsonb_typeof(r."orgUnitIds") = 'array'
-        AND ou."active" = TRUE
+        AND (r."courseId" = ANY(${uniqueCourseIds}::text[])
+          OR r."programId" IN (
+            SELECT l."programId" FROM "LearningProgramCourse" l
+            JOIN "LearningProgram" p ON p.id = l."programId"
+            WHERE p.status = 'PUBLISHED' AND l."courseId" = ANY(${uniqueCourseIds}::text[])
+              AND NOT EXISTS (
+                SELECT FROM "LearningProgramCourse" x JOIN "Course" c ON c.id = x."courseId"
+                WHERE x."programId" = p.id AND c."organizationId" <> 'default-academic'
+              )
+          ))
+    ),
+    rule_courses AS MATERIALIZED (
+      SELECT id, "courseId" FROM relevant_rules WHERE "courseId" IS NOT NULL
+      UNION ALL
+      SELECT r.id, l."courseId" FROM relevant_rules r
+      JOIN "LearningProgramCourse" l ON l."programId" = r."programId"
+    ),
+    rule_org_units AS (
+      SELECT id AS rule_id, jsonb_array_elements_text("orgUnitIds") AS unit_id
+      FROM relevant_rules WHERE "targetType" = 'GROUP' AND jsonb_typeof("orgUnitIds") = 'array'
       UNION
-      SELECT
-        rou.rule_id,
-        child."id" AS org_unit_id,
-        rou.path || child."id"
-      FROM "OrgUnit" child
-      INNER JOIN rule_org_units rou ON child."parentId" = rou.org_unit_id
-      WHERE child."active" = TRUE
-        AND NOT (child."id" = ANY(rou.path))
+      SELECT rou.rule_id, child.id FROM "OrgUnit" child
+      JOIN rule_org_units rou ON child."parentId" = rou.unit_id
+    ),
+    audience AS MATERIALIZED (
+      SELECT id AS rule_id, jsonb_array_elements_text("userIds") AS user_id
+      FROM relevant_rules WHERE "targetType" = 'INDIVIDUAL' AND jsonb_typeof("userIds") = 'array'
+      UNION
+      SELECT rou.rule_id, u.id FROM rule_org_units rou JOIN "User" u ON u."orgUnitId" = rou.unit_id
+      UNION
+      SELECT roles.id, ur."userId" FROM (
+        SELECT id, jsonb_array_elements_text("roleIds") AS role_id
+        FROM relevant_rules WHERE "targetType" = 'GROUP' AND jsonb_typeof("roleIds") = 'array'
+      ) roles JOIN "UserRole" ur ON ur."roleId" = roles.role_id
     ),
     target_enrollments AS (
       SELECT
         e."id",
         e."userId",
+        c.status AS course_status,
         e."courseId",
-        (
-          e."assignmentRuleId" IS NOT NULL
-          OR EXISTS (
-            SELECT 1 FROM "EnrollmentSource" es
-            WHERE es."enrollmentId" = e."id"
-              AND es."sourceType" IN ('COURSE_ASSIGNMENT', 'PROGRAM_ASSIGNMENT')
-          )
-        ) AS has_assignment_origin
+        COALESCE(e."independentDueAt", CASE
+          WHEN e."assignmentRuleId" IS NULL AND e."dueAt" IS NOT NULL
+            AND NOT EXISTS (SELECT FROM "EnrollmentSource" s WHERE s."enrollmentId" = e.id
+              AND s."sourceType" IN ('COURSE_ASSIGNMENT','PROGRAM_ASSIGNMENT'))
+          THEN e."dueAt" END) AS "independentDueAt"
       FROM "Enrollment" e
       INNER JOIN "Course" c ON c."id" = e."courseId"
       WHERE e."courseId" = ANY(${uniqueCourseIds}::text[])
@@ -166,79 +181,24 @@ export async function recalculateEnrollmentDeadlinesForCourses(
       FROM target_enrollments te
       INNER JOIN "User" u ON u."id" = te."userId"
       INNER JOIN "Membership" m ON m."userId" = u."id" AND m."organizationId" = 'default-academic' AND m."active" = TRUE
-      INNER JOIN "CourseAssignmentRule" r ON r."policy" = 'AUTO_ENROLL'
-      LEFT JOIN "Course" rc ON rc."id" = r."courseId"
-      LEFT JOIN "LearningProgram" rp ON rp."id" = r."programId"
-      WHERE u."active" = TRUE
-        AND (
-          (r."courseId" = te."courseId" AND rc."organizationId" = 'default-academic' AND rc."status" <> 'ARCHIVED')
-          OR (
-            r."programId" IS NOT NULL
-            AND rp."status" = 'PUBLISHED'
-            AND EXISTS (
-              SELECT 1 FROM "LearningProgramCourse" lpc
-              INNER JOIN "Course" pc ON pc."id" = lpc."courseId"
-              WHERE lpc."programId" = r."programId"
-                AND lpc."courseId" = te."courseId"
-                AND pc."organizationId" = 'default-academic'
-                AND pc."status" <> 'ARCHIVED'
-            )
-          )
-        )
-        AND (
-          (
-            r."targetType" = 'INDIVIDUAL'
-            AND jsonb_typeof(r."userIds") = 'array'
-            AND EXISTS (
-              SELECT 1 FROM jsonb_array_elements_text(r."userIds") AS uid(val)
-              WHERE uid.val = te."userId"
-            )
-          )
-          OR (
-            r."targetType" = 'GROUP'
-            AND (
-              (
-                u."orgUnitId" IS NOT NULL
-                AND EXISTS (
-                  SELECT 1 FROM rule_org_units rou
-                  WHERE rou.rule_id = r."id"
-                    AND rou.org_unit_id = u."orgUnitId"
-                )
-              )
-              OR (
-                jsonb_typeof(r."roleIds") = 'array'
-                AND EXISTS (
-                  SELECT 1 FROM "UserRole" ur
-                  INNER JOIN jsonb_array_elements_text(r."roleIds") AS rid(val)
-                    ON rid.val = ur."roleId"
-                  WHERE ur."userId" = te."userId"
-                )
-              )
-            )
-          )
-        )
+      JOIN audience a ON a.user_id = te."userId"
+      JOIN rule_courses rc ON rc.id = a.rule_id AND rc."courseId" = te."courseId"
+      JOIN relevant_rules r ON r.id = a.rule_id
+      WHERE u.active AND te.course_status <> 'ARCHIVED'
       GROUP BY te."id"
     )
     UPDATE "Enrollment" e
     SET
-      "dueAt" = CASE
-        WHEN te.has_assignment_origin THEN ad.min_due_at
-        WHEN ad.min_due_at IS NOT NULL THEN LEAST(e."dueAt", ad.min_due_at)
-        ELSE e."dueAt"
-      END,
+      "independentDueAt" = te."independentDueAt",
+      "dueAt" = LEAST(te."independentDueAt", ad.min_due_at),
       "assignmentRuleId" = COALESCE(ad.primary_rule_id, e."assignmentRuleId"),
       "updatedAt" = timezone('UTC', CURRENT_TIMESTAMP)
     FROM target_enrollments te
     LEFT JOIN applicable_deadlines ad ON ad.enrollment_id = te."id"
     WHERE e."id" = te."id"
       AND (
-        e."dueAt" IS DISTINCT FROM (
-          CASE
-            WHEN te.has_assignment_origin THEN ad.min_due_at
-            WHEN ad.min_due_at IS NOT NULL THEN LEAST(e."dueAt", ad.min_due_at)
-            ELSE e."dueAt"
-          END
-        )
+        e."independentDueAt" IS DISTINCT FROM te."independentDueAt"
+        OR e."dueAt" IS DISTINCT FROM LEAST(te."independentDueAt", ad.min_due_at)
         OR (ad.primary_rule_id IS NOT NULL AND e."assignmentRuleId" IS DISTINCT FROM ad.primary_rule_id)
       )
   `;

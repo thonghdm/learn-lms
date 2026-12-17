@@ -44,7 +44,7 @@ describe('FL-17 V2 Release 1 foundation, migration, provenance and metadata edit
           `DROP TABLE IF EXISTS "EnrollmentSource" CASCADE`,
         );
         await db.$executeRawUnsafe(
-          `ALTER TABLE "Enrollment" DROP COLUMN IF EXISTS "cancellationReason", DROP COLUMN IF EXISTS "cancelledAt", DROP COLUMN IF EXISTS "cancelledById"`,
+          `ALTER TABLE "Enrollment" DROP COLUMN IF EXISTS "independentDueAt", DROP COLUMN IF EXISTS "cancellationReason", DROP COLUMN IF EXISTS "cancelledAt", DROP COLUMN IF EXISTS "cancelledById"`,
         );
         await db.$executeRawUnsafe(
           `ALTER TABLE "CourseAssignmentRule" DROP COLUMN IF EXISTS "revision", DROP COLUMN IF EXISTS "updatedAt"`,
@@ -53,7 +53,7 @@ describe('FL-17 V2 Release 1 foundation, migration, provenance and metadata edit
           `DROP TYPE IF EXISTS "EnrollmentSourceType", "EnrollmentSourceStatus", "EnrollmentCancellationReason"`,
         );
         await db.$executeRawUnsafe(
-          `DELETE FROM "_prisma_migrations" WHERE "migration_name" IN ('20261227100000_fl17_v2_enrollment_foundation', '20261228100000_fl17_v2_harden_legacy_provenance')`,
+          `DELETE FROM "_prisma_migrations" WHERE "migration_name" IN ('20261227100000_fl17_v2_enrollment_foundation', '20261228100000_fl17_v2_harden_legacy_provenance', '20261229100000_fl17_independent_deadline')`,
         );
 
         const author = await db.user.create({
@@ -124,6 +124,7 @@ describe('FL-17 V2 Release 1 foundation, migration, provenance and metadata edit
           learner3.id,
           c1.id,
         );
+        await db.$executeRaw`UPDATE "Enrollment" SET "dueAt" = '2027-03-01' WHERE id = ${e2Id}`;
         await db.videoProgress.create({
           data: {
             userId: learner1.id,
@@ -152,6 +153,9 @@ describe('FL-17 V2 Release 1 foundation, migration, provenance and metadata edit
         const byId = new Map(enrollments.map((e) => [e.id, e]));
 
         expect(byId.get(e1Id)?.status).toBe('ACTIVE');
+        expect(byId.get(e2Id)?.independentDueAt).toEqual(
+          new Date('2027-03-01'),
+        );
         expect(byId.get(e1Id)?.progress).toBe(75);
         const e1Types = (byId.get(e1Id)?.sources ?? [])
           .map((s) => s.sourceType)
@@ -819,7 +823,28 @@ describe('FL-17 V2 Release 1 foundation, migration, provenance and metadata edit
       });
 
       await enrollments.enroll(u.id, cPub.id);
+      const directGrant = await db.enrollmentSource.findFirstOrThrow({
+        where: {
+          enrollment: { userId: u.id, courseId: cPub.id },
+          sourceKey: 'SELF_ENROLLMENT',
+        },
+      });
       await catalog.enrollInProgram(u.id, p1.id);
+      expect(
+        await db.enrollmentSource.findMany({
+          where: { enrollmentId: directGrant.enrollmentId },
+          select: { id: true, sourceKey: true },
+        }),
+      ).toEqual([{ id: directGrant.id, sourceKey: 'SELF_ENROLLMENT' }]);
+      await db.courseAssignmentRule.create({
+        data: {
+          courseId: cApp.id,
+          targetType: 'INDIVIDUAL',
+          userIds: [u.id],
+          policy: 'APPROVAL_REQUIRED',
+          dueAt: new Date('2027-02-01'),
+        },
+      });
 
       const p2Req = await db.enrollmentRequest.create({
         data: { userId: u.id, programId: p2.id, status: 'PENDING' },
@@ -831,6 +856,11 @@ describe('FL-17 V2 Release 1 foundation, migration, provenance and metadata edit
       });
       await requests.review(adminActor, cAppReq.id, true, {});
 
+      const approved = await db.enrollment.findUniqueOrThrow({
+        where: { userId_courseId: { userId: u.id, courseId: cApp.id } },
+      });
+      expect(approved.dueAt).toEqual(new Date('2027-02-01'));
+      expect(approved.independentDueAt).toEqual(approved.dueAt);
       const p1Rule = await assignments.create(adminActor, {
         programId: p1.id,
         targetType: 'INDIVIDUAL',
@@ -838,6 +868,22 @@ describe('FL-17 V2 Release 1 foundation, migration, provenance and metadata edit
         policy: 'AUTO_ENROLL',
       });
 
+      await assignments.updateMetadata(adminActor, p1Rule.rule!.id, {
+        expectedRevision: 1,
+        dueAt: '2027-01-01T00:00:00.000Z',
+      });
+      expect(
+        (await db.enrollment.findUniqueOrThrow({ where: { id: approved.id } }))
+          .dueAt,
+      ).toEqual(new Date('2027-01-01'));
+      await assignments.updateMetadata(adminActor, p1Rule.rule!.id, {
+        expectedRevision: 2,
+        dueAt: null,
+      });
+      expect(
+        (await db.enrollment.findUniqueOrThrow({ where: { id: approved.id } }))
+          .dueAt,
+      ).toEqual(approved.dueAt);
       const pubEnr = await db.enrollment.findUniqueOrThrow({
         where: { userId_courseId: { userId: u.id, courseId: cPub.id } },
         include: { sources: true },
@@ -1004,6 +1050,141 @@ describe('FL-17 V2 Release 1 foundation, migration, provenance and metadata edit
       });
       const nodeU2 = treeResult.tree.find((n) => n.id === unit2.id);
       expect(nodeU2?.overdueEnrollments ?? 0).toBe(0);
+    });
+
+    it('observes a failed post-commit HR reconcile and recovers the missing grant via sync', async () => {
+      const unit = await db.orgUnit.create({
+        data: { code: 'HR_RETRY', nameI18n: { en: 'Retry' } },
+      });
+      const user = await db.user.create({
+        data: {
+          username: 'hr_retry',
+          email: 'hr_retry@test.invalid',
+          password: 'x',
+          memberships: {
+            create: { organizationId: 'default-academic', active: true },
+          },
+        },
+      });
+      const { rule } = await assignments.create(adminActor, {
+        courseId,
+        targetType: 'GROUP',
+        orgUnitIds: [unit.id],
+        policy: 'AUTO_ENROLL',
+      });
+      await db.user.update({
+        where: { id: user.id },
+        data: { orgUnitId: unit.id },
+      });
+      const log = jest
+        .spyOn(targets['logger'], 'error')
+        .mockImplementation(() => undefined);
+      try {
+        await db.$transaction(
+          async (tx) => {
+            await tx.$queryRaw`SELECT id FROM "TenantConfig" WHERE id='default' FOR UPDATE`;
+            expect(
+              await targets.reconcileAutoEnrollForUsers([user.id]),
+            ).toEqual({ reconciled: 0, failedUserIds: [user.id] });
+          },
+          { timeout: 30000 },
+        );
+        expect(log).toHaveBeenCalledWith(
+          expect.stringContaining(user.id),
+          expect.anything(),
+        );
+      } finally {
+        log.mockRestore();
+      }
+      const where = { userId: user.id, courseId };
+      expect(await db.enrollment.count({ where })).toBe(0);
+      expect((await assignments.sync(adminActor, rule!.id)).success).toBe(1);
+      expect((await assignments.sync(adminActor, rule!.id)).success).toBe(0);
+      expect(await db.enrollment.count({ where })).toBe(1);
+    });
+
+    it('exercises competing edits, grant paths and approval decisions', async () => {
+      const course = await db.course.create({
+        data: {
+          title: 'Race',
+          price: 0,
+          authorId: adminActor.id,
+          status: 'PUBLISHED',
+          isPublic: true,
+          enrollmentMode: 'PUBLIC',
+        },
+      });
+      const role = await db.role.findFirstOrThrow({
+        where: { isSystemAdmin: true },
+      });
+      const secondAdmin = await db.user.create({
+        data: {
+          username: 'v2_second_admin',
+          email: 'v2_second_admin@test.invalid',
+          password: 'x',
+          canAccessConsole: true,
+          memberships: {
+            create: { organizationId: 'default-academic', active: true },
+          },
+          userRoles: { create: { roleId: role.id } },
+        },
+      });
+      const secondToken = (await makeToken(secondAdmin.id)).token;
+      const learnerToken = (await makeToken(learnerId)).token;
+      const [created, self] = await Promise.all([
+        apiReq(adminToken).post('/admin/course-assignments', {
+          courseId: course.id,
+          targetType: 'INDIVIDUAL',
+          userIds: [learnerId],
+          policy: 'AUTO_ENROLL',
+        }),
+        apiReq(learnerToken).post('/enrollments', { courseId: course.id }),
+      ]);
+      expect(created.status).toBe(201);
+      const id = created.body.rule.id as string;
+      const responses = await Promise.all(
+        [adminToken, secondToken].map((token, index) =>
+          apiReq(token).patch('/admin/course-assignments/' + id, {
+            expectedRevision: 1,
+            note: String(index),
+          }),
+        ),
+      );
+      expect(responses.map((r) => r.status).sort()).toEqual([200, 409]);
+      expect(responses.find((r) => r.status === 409)?.body.code).toBe(
+        'ASSIGNMENT_REVISION_CONFLICT',
+      );
+      await Promise.all([
+        apiReq(adminToken)
+          .post('/admin/course-assignments/' + id + '/sync', {})
+          .expect(200),
+        targets.reconcileAutoEnrollForUser(learnerId),
+      ]);
+      const rows = await db.enrollment.findMany({
+        where: { userId: learnerId, courseId: course.id },
+        include: { sources: true },
+      });
+      expect(rows).toHaveLength(1);
+      expect([201, 409]).toContain(self.status);
+      expect(rows[0].sources.map((s) => s.sourceKey).sort()).toEqual([
+        'COURSE_ASSIGNMENT:' + id,
+        ...(self.status === 201 ? ['SELF_ENROLLMENT'] : []),
+      ]);
+      const { id: viewerId } = await db.user.findUniqueOrThrow({
+        where: { username: 'v2_viewer' },
+      });
+      const pending = await db.enrollmentRequest.create({
+        data: { courseId: approvalCourseId, userId: viewerId },
+      });
+      const results = await Promise.allSettled(
+        [true, false].map((approve) =>
+          requests.review(adminActor, pending.id, approve, {}),
+        ),
+      );
+      expect(results.filter((r) => r.status === 'fulfilled')).toHaveLength(1);
+      expect(results.find((r) => r.status === 'rejected')).toMatchObject({
+        reason: { status: 409 },
+      });
     });
 
     it('R1-06: handles overlapping metadata/sync/approval/enrollment operations, FL-24 seats, cross-org 404, and inactive membership 403', async () => {

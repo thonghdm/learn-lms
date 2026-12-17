@@ -1,5 +1,7 @@
 # FL-17 V2 — Acceptance Criteria Matrix
 
+Evidence from the original audit is retained for R1-AC01–R1-AC05. See [commands and final gate](RELEASE-1.md) for reruns and [measurements](PERFORMANCE-REPORT.md) for the controlled lock order.
+
 ## 1. Release 1 Gate Criteria (R1-AC01 – R1-AC28)
 
 | ID | Requirement | Evidence & Test File | Command | Actual Result | Status | Limitation |
@@ -16,28 +18,30 @@
 | R1-AC10 | Repeated synchronization does not duplicate sources | `ON CONFLICT ("enrollmentId", "sourceKey")` + `fl17-v2-foundation.e2e-spec.ts` | `test:e2e fl17-v2-foundation` | Sync + HR reconcile idempotent | PASS | — |
 | R1-AC11 | Unknown legacy provenance remains protected | `20261227100000` + corrective `20261228100000` + `fl17-v2-foundation.e2e-spec.ts` | `test:e2e fl17-v2-foundation` | Pre-V2 `ACTIVE` rows (even with `assignmentRuleId`) protected with `LEGACY_UNKNOWN` | PASS | — |
 | R1-AC12 | Migration does not alter enrollment states | `fl17-v2-foundation.e2e-spec.ts` | `test:e2e fl17-v2-foundation` | `ACTIVE`/`CANCELLED` unchanged | PASS | — |
-| R1-AC13 | Migration preserves historical learning data | `VideoProgress` & `Certificate` counts in `fl17-v2-foundation.e2e-spec.ts` | `test:e2e fl17-v2-foundation` | 100% preserved | PASS | — |
+| R1-AC13 | Migration preserves historical learning data | `VideoProgress` & `Certificate` counts in `fl17-v2-foundation.e2e-spec.ts` | `test:e2e fl17-v2-foundation` | Fixture progress and certificate counts preserved | PASS | — |
 | R1-AC14 | Manual cancellation is not accidentally reactivated | `NON_ADMIN_MANUAL_CANCELLED` + `enroll()` + `applyProgramCourseRegistration` + `requests.review()` | `test:e2e fl17-v2-foundation` | Blocked across all enrollment, program, request, sync, HR, and publication paths | PASS | Explicit reactivation endpoint deferred to R2 |
-| R1-AC15 | Migration and deployment compatibility verified | `migration.e2e-spec.ts` + `fl17-v2-foundation.e2e-spec.ts` | `test:e2e migration` | Empty, seeded, repeat deploy PASS | PARTIAL | Live rolling multi-replica overlap not tested in cluster (verified by expand-only schema design only) |
-| R1-AC16 | Basic metadata editing works | `PATCH /admin/course-assignments/:id` + `EditAssignmentDialog.tsx` | `test:e2e fl17-v2-foundation` + Playwright | `note`, `dueAt`, `revision` updated | PASS | — |
+| R1-AC15 | Migration and deployment compatibility verified | `migration.e2e-spec.ts` + `fl17-v2-foundation.e2e-spec.ts` | `test:e2e migration` | Empty, seeded, repeat deploy PASS | PARTIAL | Mixed writers unsafe. Drain old writers before migration. Cluster rollout unverified |
+| R1-AC16 | Basic metadata editing works | `PATCH /admin/course-assignments/:id` + `EditAssignmentDialog.tsx` | `test:e2e fl17-v2-foundation` + Playwright | `expectedRevision` in request, `revision` in response. Notes and bounded date edits verified | PASS | — |
 | R1-AC17 | Forbidden assignment fields cannot be changed | `forbidNonWhitelisted` + `UpdateAssignmentMetadataDto` | `test:e2e fl17-v2-foundation` + Playwright | `400` on `policy` / forbidden fields | PASS | — |
 | R1-AC18 | Update RBAC and organization isolation enforced | `course_assignment:update` + `academicRules` + R1-06 tests | `test:e2e fl17-v2-foundation` | `403` for view-only/inactive membership; `404` for cross-org | PASS | — |
 | R1-AC19 | Concurrent metadata edits do not overwrite each other | Atomic `revision` check in `assignments.service.ts` | `test:e2e fl17-v2-foundation` + Playwright | `409 ASSIGNMENT_REVISION_CONFLICT` | PASS | — |
-| R1-AC20 | Effective deadline reconciliation is correct | `recalculateEnrollmentDeadlinesForCourses` + `AssignmentsService.remove` + `ProgramsService.save` + `reconcileAutoEnrollForUser` | `test:e2e fl17-v2-foundation` | Earlier/later/removal/multi-rule/rule-delete/transfer/program-change/non-assignment/completed/reporting all consistent | PASS | At 5k–50k pairs, `dueAt` edit holds `TenantConfig FOR UPDATE` >5s (blocks concurrent HR sync; chunked R2 required) |
+| R1-AC20 | Effective deadline reconciliation is correct | `recalculateEnrollmentDeadlinesForCourses` + `AssignmentsService.remove` + `ProgramsService.save` + `reconcileAutoEnrollForUser` | `test:e2e fl17-v2-foundation` | Earlier/later/clear, overlap, delete, HR, archive, restore, independent schedule and report checks passed | PASS | AUTO_ENROLL date edits limited to 500 ACTIVE rows. Larger requests roll back with 422 |
 | R1-AC21 | No learning access is granted or revoked by metadata edits | `updateMetadata` only recalculates `dueAt` on `ACTIVE` rows | `test:e2e fl17-v2-foundation` | No enrollments created/cancelled | PASS | — |
 | R1-AC22 | Audit records reflect actual changes | `COURSE_ASSIGNMENT.UPDATE` in `AuditLog` | `test:e2e fl17-v2-foundation` | `ACADEMIC` audit entry verified | PASS | — |
-| R1-AC23 | Frontend state, accessibility and error handling verified | `EditAssignmentDialog.tsx` + `fl17-v2-edit-assignment.spec.ts` | `playwright test fl17-v2-edit-assignment` | 409 draft preserved, reload works | PASS | Mocked BFF |
-| R1-AC24 | Three languages and responsive behavior verified | `vi.ts`, `en.ts`, `zh-TW.ts` + viewports `320..1440` + dark mode | `playwright test fl17-v2-edit-assignment` | 0 overflow across light/dark and `vi`/`en`/`zh-TW` | PASS | Mocked BFF |
-| R1-AC25 | Relevant existing business-flow regressions pass | `fl17`, `fl17-publication`, `admin-courses`, `admin-phase3`, `fl15`, `fl24`, `fl25`, `migration` | `test:e2e` | Re-run after hardening fixes | PASS | — |
-| R1-AC26 | PostgreSQL integration tests pass | `fl17-v2-foundation.e2e-spec.ts` + `fl17-v2-perf.e2e-spec.ts` | `test:e2e` on PG 16 (`55439`) | 10/10 + 1/1 passed | PASS | — |
-| R1-AC27 | Backend and frontend build, TypeScript and lint checked | `nest build`, `next build`, `tsc --noEmit`, `eslint` on changed files | See Release 1 report | Builds & `tsc` PASS; changed-file lint 0 errors/0 warnings; full repo lint has 2 pre-existing baseline errors | PARTIAL | Pre-existing baseline lint errors in `CreateLessonModal.tsx` & `EditLessonModal.tsx`; 2 pre-existing backend unit spec failures |
-| R1-AC28 | Documentation, final diff, commit and remote SHA verified | `docs/FL-17-V2-IMPLEMENTATION.md` + `docs/fl17-v2/*` + `git push` | `git rev-parse` | Verified after final push | PASS | — |
+| R1-AC23 | Frontend state, accessibility and error handling verified | `EditAssignmentDialog.tsx` + `fl17-v2-edit-assignment.spec.ts` | `playwright test fl17-v2-edit-assignment` | 409 draft and reload, 422 recovery and note-only payload verified | PASS | Mocked errors plus live BFF success with seeded session |
+| R1-AC24 | Three languages and responsive behavior verified | `vi.ts`, `en.ts`, `zh-TW.ts` + viewports `320..1440` + dark mode | `playwright test fl17-v2-edit-assignment` | No document overflow at 320, 390, 767, 768 and 1440 across light/dark and `vi`/`en`/`zh-TW` | PASS | Mocked BFF |
+| R1-AC25 | Relevant existing business-flow regressions pass | `fl17`, `fl17-publication`, `admin-courses`, `admin-phase3`, `fl15`, `fl24`, `fl25`, `migration` | `test:e2e` | Included in 99/99 PostgreSQL run | PASS | — |
+| R1-AC26 | PostgreSQL integration tests pass | `fl17-v2-foundation.e2e-spec.ts` + `fl17-v2-perf.e2e-spec.ts` | `test:e2e` on PG 16.15 (`55483`) | 12 foundation tests plus one scale test with 11 forced waits | PASS | — |
+| R1-AC27 | Backend and frontend build, TypeScript and lint checked | `nest build`, `next build`, `tsc --noEmit`, `eslint` on changed files | See Release 1 report | Builds & `tsc` PASS; changed-file lint 0 errors/0 warnings; frontend lint has 2 pre-existing baseline errors | PARTIAL | Pre-existing baseline lint errors in `CreateLessonModal.tsx` & `EditLessonModal.tsx`; 2 pre-existing backend unit spec failures |
+| R1-AC28 | Documentation, final diff, commit and remote SHA verified | `docs/FL-17-V2-IMPLEMENTATION.md` + `docs/fl17-v2/*` + `git push` | `git rev-parse` | Verify via git ls-remote after commit, see delivery message | EXTERNAL | — |
 
 ## 2. Master 48-Criterion Plan Status
 
 | Master Range | Scope | Status in Release 1 |
 | --- | --- | --- |
-| **AC01 – AC20** | Phase 01 Source Audit, Phase 02 Business Contracts, Phase 03 Provenance & Safe Migration, Phase 04 Basic Metadata Editing | **PASS** (with R1-AC15/R1-AC27 partial limitations noted above) |
+| **AC01 – AC20** | Phase 01 Source Audit, Phase 02 Business Contracts, Phase 03 Provenance & Safe Migration, Phase 04 Basic Metadata Editing | **PARTIAL** (see R1-AC15 and R1-AC27) |
 | **AC21 – AC28** | Diff Preview (`409 PREVIEW_STALE`), Target/Policy Editing, Explicit Admin Cancel/Reactivate | **DEFERRED** to Release 2 |
 | **AC29 – AC38** | Smart Revoke Execution (`MANUAL_RETENTION`, FL-06/07/08/10 protection, FL-24 seat confirmation, FL-25 preservation) | **DEFERRED** to Release 2 |
-| **AC39 – AC48** | Persistent Background Batch/Worker Infrastructure, 50,000-Pair Scale Gate (without `TenantConfig FOR UPDATE` blocking), Advanced AND/OR Targeting | **DEFERRED** to Release 2/3 |
+| **AC39 – AC48** | Persistent Background Batch/Worker Infrastructure, 50,000-Pair Scale Gate (without `TenantConfig FOR UPDATE` blocking), Advanced AND/OR Targeting, Full-Stack Live E2E | **DEFERRED** to Release 2/3 |
+
+Master scopes retain the repository’s groupings. The checked-in baseline has no individual definitions for all 48 IDs. No new ID-to-requirement mapping is inferred. Phase 05A brings the durable prerequisite forward without changing acceptance meanings. No Smart Revoke scenario is credited.

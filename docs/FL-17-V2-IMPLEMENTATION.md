@@ -1,7 +1,7 @@
 # FL-17 V2 — Master Implementation Document (Release 1)
 
 ## 1. Executive Summary
-Release 1 of **FL-17 V2** establishes the multi-source enrollment provenance foundation (`EnrollmentSource`), conservative PostgreSQL migration + corrective hardening migration, `ADMIN_MANUAL` cancellation protection across all enrollment and sync paths, optimistic concurrency (`CourseAssignmentRule.revision`), and safe metadata editing (`PATCH /admin/course-assignments/:id` for `note` and `dueAt`) while preserving 100% of existing LMS enrollment, learning progress, certificate, attendance, and reporting behavior.
+Release 1 of **FL-17 V2** establishes the multi-source enrollment provenance foundation (`EnrollmentSource`), conservative PostgreSQL migration + corrective hardening migration, `ADMIN_MANUAL` cancellation protection across all enrollment and sync paths, optimistic concurrency (`CourseAssignmentRule.revision`), and safe metadata editing (`PATCH /admin/course-assignments/:id` for `note` and `dueAt`) with the [final gate and evidence](fl17-v2/RELEASE-1.md). Changing an AUTO_ENROLL deadline is limited to 500 active enrollments across covered courses.
 
 ## 2. Git Baseline and Branch
 - **Baseline:** `origin/main` at `4c5d2e988474250b4f01914debaec729610b73b8`
@@ -10,8 +10,8 @@ Release 1 of **FL-17 V2** establishes the multi-source enrollment provenance fou
 
 ## 3. Release Roadmap
 - **Release 1 (This Delivery):** Phase 01 Source Audit, Phase 02 Business Contracts, Phase 03 Enrollment Sources & Safe Migration, Phase 04 Basic Assignment Metadata Editing, Release 1 Hardening.
-- **Release 2 (Deferred):** Diff Preview (`409 PREVIEW_STALE`), Smart Revoke execution (with mandatory `EnrollmentSource` live-validity checks and durable batch/chunked execution for 50,000-pair scale), `MANUAL_RETENTION`, FL-24 seat confirmation, target/policy editing, explicit admin cancel/reactivate.
-- **Release 3 (Deferred):** Persistent background job infrastructure, advanced AND/OR targeting.
+- **Release 2 (Deferred):** [Phase 05A — Durable Assignment Operations](fl17-v2/PHASE-05A.md) first, then Diff Preview (`409 PREVIEW_STALE`), Smart Revoke execution (with mandatory `EnrollmentSource` live-validity checks and durable batch/chunked execution for 50,000-pair scale), `MANUAL_RETENTION`, FL-24 seat confirmation, target/policy editing, explicit admin cancel/reactivate.
+- **Release 3 (Deferred):** Advanced AND/OR targeting.
 
 ## 4. Supporting Documentation
 - [Source Audit](fl17-v2/SOURCE-AUDIT.md)
@@ -24,7 +24,9 @@ Release 1 of **FL-17 V2** establishes the multi-source enrollment provenance fou
 - [Performance Report (10–1,000 users × 50 courses)](fl17-v2/PERFORMANCE-REPORT.md)
 - [Release 1 Summary](fl17-v2/RELEASE-1.md)
 
-## 5. Release 1 Hardening Findings
+## 5. Historical hardening findings at 922cfa8
+
+The [final gate](fl17-v2/RELEASE-1.md) supersedes these measurements and the assignment-origin heuristic.
 
 | Finding ID | Severity | Reproduction | File & Line Evidence | Resolution | Regression Test | Actual Result | Remaining Limitations |
 | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -34,5 +36,5 @@ Release 1 of **FL-17 V2** establishes the multi-source enrollment provenance fou
 | **R1-04** | **P1 High** | Multi-program `PUBLIC` / `APPROVAL_REQUIRED` / `ASSIGNED_ONLY` source semantics needed verification against FL-03 and B-005. | `backend/src/enrollments/program-registration.ts:43-91`, `backend/src/admin/assignments/enrollment-targets.service.ts:488-533` | Verified and documented final source identity strategy in `ENROLLMENT-SOURCE-MAP.md`. | `fl17-v2-foundation.e2e-spec.ts` (`R1-04`) | PASS | `SELF_ENROLLMENT` is course-level (`sourceKey = 'SELF_ENROLLMENT'`) |
 | **R1-05** | **P1 High** | `recalculateEnrollmentDeadlinesForCourses()` could clear non-assignment `dueAt`, and wasn't called on rule deletion, HR transfer, or program republish/course removal. | `backend/src/enrollments/enrollment-sources.ts:108-220`, `assignments.service.ts:417-427`, `enrollment-targets.service.ts:120-133`, `programs.service.ts:353-377` | Added `has_assignment_origin` guard to preserve non-assignment `dueAt`, optional `userIds` filter, and wired recalculation into `remove()`, `reconcileAutoEnrollForUser()`, and `ProgramsService.save()`. | `fl17-v2-foundation.e2e-spec.ts` (`R1-05`) | PASS | — |
 | **R1-06** | **P1 High** | Needed overlapping R1 concurrency & isolation verification and accurate deadlock wording. | `docs/fl17-v2/TRANSACTION-LOCK-MAP.md`, `backend/test/fl17-v2-foundation.e2e-spec.ts` | Corrected lock-map deadlock wording; added R1-06 tests for metadata vs sync, FL-24 seat, cross-org `404`, and inactive membership `403`. | `fl17-v2-foundation.e2e-spec.ts` (`R1-06`) | PASS | — |
-| **R1-07** | **P1 High** | Prior perf benchmark only timed raw `enroll()`/`recalculate()`, not full R1 `updateMetadata()` + `TenantConfig FOR UPDATE` blocking. | `backend/test/fl17-v2-perf.e2e-spec.ts`, `docs/fl17-v2/PERFORMANCE-REPORT.md` | Measured full `updateMetadata()` (`63–94 ms` note-only, `5.6s–10.5s` `dueAt` at 5k–50k pairs); observed concurrent HR `reconcileAutoEnrollForUser()` timing out at `>5s` behind `TenantConfig FOR UPDATE`. | `fl17-v2-perf.e2e-spec.ts` | PASS | R2 MUST use durable chunked/batch execution for 50k pairs |
+| **R1-07** | **P1 High** | Prior perf benchmark only timed raw `enroll()`/`recalculate()`, not full R1 `updateMetadata()` + `TenantConfig FOR UPDATE` blocking. | `backend/test/fl17-v2-perf.e2e-spec.ts`, `docs/fl17-v2/PERFORMANCE-REPORT.md` | Measured full `updateMetadata()` (`63–94 ms` note-only, `5.6s–10.5s` `dueAt` at 5k–50k pairs); observed concurrent HR `reconcileAutoEnrollForUser()` timing out at `>5s` behind `TenantConfig FOR UPDATE`. | `fl17-v2-perf.e2e-spec.ts` | FAILED contention | R2 MUST use durable chunked/batch execution for 50k pairs |
 | **R1-08** | **P1 High** | Acceptance & concurrency matrices needed strict alignment with original 48 AC / 18 C meanings and honest R1/R2 status. | `docs/fl17-v2/ACCEPTANCE-CRITERIA.md`, `docs/fl17-v2/CONCURRENCY-MATRIX.md` | Restored original C11–C18 & AC21–AC48 `DEFERRED` statuses; marked R1-AC15 and R1-AC27 `PARTIAL`. | Doc audit | PASS | Live cluster rolling-upgrade overlap unverified |

@@ -134,13 +134,14 @@ export class RbacService {
     module: RbacModuleKey,
     action: RbacAction,
     work: (db: Db, current: Actor) => Promise<T>,
+    timeout?: number,
   ) {
     return this.mutate(async (db) => {
       const current = await this.sessionActor(db, actor);
       if (!hasPermission(current, module, action))
         throw new ForbiddenException('Permission denied');
       return work(db, current);
-    });
+    }, timeout);
   }
 
   async sessionActor(db: Db, actor: SessionActor) {
@@ -164,14 +165,14 @@ export class RbacService {
     return current;
   }
 
-  async mutate<T>(work: (db: Db) => Promise<T>): Promise<T> {
+  async mutate<T>(work: (db: Db) => Promise<T>, timeout = 20000): Promise<T> {
     try {
       return await this.db.$transaction(
         async (db) => {
           await db.$queryRaw`SELECT "id" FROM "TenantConfig" WHERE "id" = 'default' FOR UPDATE`;
           return work(db);
         },
-        { timeout: 20000 },
+        { timeout },
       );
     } catch (error) {
       if (error instanceof Prisma.PrismaClientKnownRequestError) {

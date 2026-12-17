@@ -1521,6 +1521,7 @@ export const en: Messages = {
     editReadOnlyHint: "Course, program, targets, and enrollment policy cannot be changed.",
     saveChanges: "Save changes",
     updated: "Assignment updated",
+    deadlineLimit: "Deadline changes are limited to 500 active enrollments across these courses. Restore the original deadline to save just the note.",
     conflictHint: "This rule was modified by another administrator. Your unsaved edits are preserved; reload the latest version before saving.",
     reloadLatest: "Reload latest",
     clearDueAt: "Clear deadline",

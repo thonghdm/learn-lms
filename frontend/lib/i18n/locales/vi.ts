@@ -1520,6 +1520,7 @@ export const vi: Messages = {
     editReadOnlyHint: "Khóa học, chương trình, đối tượng và chính sách ghi danh không thể thay đổi.",
     saveChanges: "Lưu thay đổi",
     updated: "Đã cập nhật phân công",
+    deadlineLimit: "Chỉ sửa được hạn khi các khóa liên quan có tối đa 500 lượt ghi danh đang hoạt động. Khôi phục hạn cũ để chỉ lưu ghi chú.",
     conflictHint: "Quy tắc này đã được quản trị viên khác thay đổi. Nội dung bạn đang nhập vẫn được giữ; hãy tải lại phiên bản mới nhất trước khi lưu.",
     reloadLatest: "Tải lại bản mới nhất",
     clearDueAt: "Xóa hạn",
