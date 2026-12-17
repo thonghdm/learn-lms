@@ -33,6 +33,7 @@ describe('FL-01 Authentication Lifecycle (PostgreSQL)', () => {
     delete process.env.TRUST_PROXY;
 
     isolated = createIsolatedPostgresTestDb('auth_fl01');
+    delete process.env.INTERNAL_API_KEY;
     db = isolated.db;
 
     const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
@@ -325,6 +326,17 @@ describe('FL-01 Authentication Lifecycle (PostgreSQL)', () => {
   });
 
   it('supports per-session logout across multiple devices and revokes all sessions on password change, admin reset, and deactivation', async () => {
+    const sysAdminRole =
+      (await db.role.findFirst({ where: { isSystemAdmin: true } })) ??
+      (await db.role.create({
+        data: {
+          code: 'FL01_SYS_ADMIN',
+          nameI18n: { en: 'FL01 System Admin', vi: 'FL01 System Admin', 'zh-TW': 'FL01 System Admin' },
+          level: 100,
+          permissions: {},
+          isSystemAdmin: true,
+        },
+      }));
     const adminUser = await db.user.create({
       data: {
         username: 'fl01_session_admin',
@@ -334,6 +346,9 @@ describe('FL-01 Authentication Lifecycle (PostgreSQL)', () => {
         canAccessConsole: true,
         memberships: {
           create: { organizationId: 'default-academic', role: 'admin' },
+        },
+        userRoles: {
+          create: { roleId: sysAdminRole.id },
         },
       },
     });

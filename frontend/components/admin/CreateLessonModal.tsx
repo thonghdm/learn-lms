@@ -115,7 +115,7 @@ export default function CreateLessonModal({
         </DialogHeader>
         <Form {...form}>
           <form
-            onSubmit={form.handleSubmit(handleSubmit)}
+            onSubmit={(event) => void form.handleSubmit(handleSubmit)(event)}
             className="space-y-4"
           >
             <FormAlert message={submitError} />
