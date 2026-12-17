@@ -5,8 +5,13 @@ import {
   OnModuleInit,
   Optional,
 } from '@nestjs/common';
-import { eligibleAdminWhere, isAdmin, RbacService } from '../../rbac/rbac.service';
+import {
+  eligibleAdminWhere,
+  isAdmin,
+  RbacService,
+} from '../../rbac/rbac.service';
 import { NotificationRealtimeService } from '../../learner/notification-realtime.service';
+import { AssignmentOperationsService } from '../assignments/assignment-operations.service';
 
 @Injectable()
 export class LeaveDateService implements OnModuleInit, OnModuleDestroy {
@@ -16,6 +21,7 @@ export class LeaveDateService implements OnModuleInit, OnModuleDestroy {
   constructor(
     private readonly rbac: RbacService,
     @Optional() private readonly realtime?: NotificationRealtimeService,
+    @Optional() private readonly operations?: AssignmentOperationsService,
   ) {}
 
   onModuleInit() {
@@ -62,6 +68,11 @@ export class LeaveDateService implements OnModuleInit, OnModuleDestroy {
             where: { userId: user.id, revokedAt: null },
             data: { revokedAt: now },
           });
+          await this.operations?.enqueueReconciliation(db, {
+            userId: user.id,
+            triggerType: 'LEAVE_DATE_SUSPEND',
+            triggerSource: 'LEAVE_DATE_WORKER',
+          });
           suspended.push(user.id);
           if (eligible) admins--;
         }
@@ -69,6 +80,11 @@ export class LeaveDateService implements OnModuleInit, OnModuleDestroy {
       });
       for (const userId of suspendedUserIds) {
         this.realtime?.invalidateUser(userId);
+      }
+      if (suspendedUserIds.length > 0) {
+        await this.operations?.flushPendingReconciliationsForUsers(
+          suspendedUserIds,
+        );
       }
     } catch (error) {
       this.logger.error('Leave-date suspension failed', error);

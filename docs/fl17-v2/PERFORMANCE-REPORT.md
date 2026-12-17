@@ -31,11 +31,12 @@ These are single observations of HR elapsed time including retries and reconcili
 
 The 500-row admission rule counts all ACTIVE enrollments across the courses, including users outside the targeted audience. A probe stops at 501. PostgreSQL statement and Prisma transaction budgets also apply since row count alone cannot bound rule fan-out or IO. Delete, HR and program changes retain their prior APIs. No assertion of production latency or of durable processing at scale is made. See [Phase 05A](PHASE-05A.md).
 
-## Phase 05A Durable Batch Gate (D24 — 50,000 Pairs)
+## Phase 05A Durable Batch Gate (D24 — 50,000 Pairs, Post-Hardening)
 
-On isolated PostgreSQL 16 (`127.0.0.1:55490`), `fl17-v2-phase05a-scale.e2e-spec.ts` executed `DEADLINE_RECONCILE` across `1,000` employees × `50` courses (`50,000` distinct pairs) in `50` bounded batches of `1,000` items without `TenantConfig FOR UPDATE`:
-- Admission (`POST .../deadline-reconcile`): `4,443 ms`
-- Total batch execution: `14,348 ms` (`p50 = 277 ms`, `p95 = 381 ms`, `p99 = 523 ms`, `max = 523 ms`)
-- Concurrent HR updates (`5` samples): `p50 = 129 ms`, `max = 463 ms`, `0` timeouts
-- Concurrent learner progress (`4` samples): `p50 = 22 ms`, `max = 75 ms`, `0` timeouts
-- Outcomes: `50,000` applied, `0` skipped, `0` failed, `rssDelta = 72 MB`
+On isolated PostgreSQL 16 (`127.0.0.1:55495`), `fl17-v2-phase05a-scale.e2e-spec.ts` executed `DEADLINE_RECONCILE` across `1,000` employees × `50` courses (`50,000` distinct pairs) with separated short admission, bounded `2,000`-row keyset manifest preparation, and `50` bounded batches of `1,000` items without `TenantConfig FOR UPDATE`:
+- Admission (`POST .../deadline-reconcile`): `163 ms` (down from `4,443 ms` pre-hardening)
+- Manifest preparation (`25` chunks × `2,000` items): `5,792 ms`
+- Total batch execution: `13,573 ms` (`p50 = 239 ms`, `p95 = 482 ms`, `p99 = 526 ms`, `max = 526 ms`)
+- Concurrent HR updates (`5` samples): `p50 = 482 ms`, `max = 526 ms`, `0` timeouts
+- Concurrent learner progress (`4` samples): `p50 = 17 ms`, `max = 33 ms`, `0` timeouts
+- Outcomes: `50,000` applied, `0` skipped, `0` failed, `rssDelta = 90 MB`

@@ -378,18 +378,22 @@ export class EnterpriseUsersService {
             },
           });
         }
+        const deactivated = target.active && !result.active;
         const shouldReconcile =
-          result.active &&
-          (changeRoles ||
-            !target.active ||
-            (dto.orgUnitId !== undefined &&
-              dto.orgUnitId !== target.orgUnitId));
+          deactivated ||
+          (result.active &&
+            (changeRoles ||
+              !target.active ||
+              (dto.orgUnitId !== undefined &&
+                dto.orgUnitId !== target.orgUnitId)));
         if (shouldReconcile) {
-          const triggerType = !target.active
-            ? 'USER_REACTIVATE'
-            : changeRoles
-              ? 'ROLE_CHANGE'
-              : 'ORG_UNIT_TRANSFER';
+          const triggerType = deactivated
+            ? 'USER_DEACTIVATE'
+            : !target.active
+              ? 'USER_REACTIVATE'
+              : changeRoles
+                ? 'ROLE_CHANGE'
+                : 'ORG_UNIT_TRANSFER';
           await this.operations?.enqueueReconciliation(db, {
             userId: id,
             triggerType,

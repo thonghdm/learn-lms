@@ -27,7 +27,10 @@ import {
   CreateDeadlineReconcileOperationDto,
   OperationItemsQueryDto,
 } from './assignment-operations.dto';
-import { EnrollmentTargetsService } from './enrollment-targets.service';
+import {
+  EnrollmentTargetsService,
+  ReconciliationFencedError,
+} from './enrollment-targets.service';
 
 export const ACTIVE_OPERATION_STATUSES: AssignmentOperationStatus[] = [
   'PENDING',
@@ -46,6 +49,7 @@ export const TERMINAL_OPERATION_STATUSES: AssignmentOperationStatus[] = [
 const OPERATION_LEASE_MS = 30_000;
 const RECONCILIATION_LEASE_MS = 30_000;
 const DEFAULT_BATCH_SIZE = 1_000;
+const DEFAULT_MANIFEST_CHUNK_SIZE = 2_000;
 const MAX_BACKOFF_MS = 15 * 60 * 1000;
 
 export interface EnqueueReconciliationInput {
@@ -253,15 +257,7 @@ export class AssignmentOperationsService {
           throw new ConflictException('Assignment already exists');
         }
 
-        const updated = await db.courseAssignmentRule.updateMany({
-          where: { id: ruleId, revision: dto.expectedRevision },
-          data: {
-            note: nextNote,
-            dueAt: nextDueAt,
-            revision: { increment: 1 },
-          },
-        });
-        if (updated.count === 0) {
+        if (rule.revision !== dto.expectedRevision) {
           throw new ConflictException({
             code: 'ASSIGNMENT_REVISION_CONFLICT',
             message:
@@ -272,7 +268,6 @@ export class AssignmentOperationsService {
         const courseIds = rule.courseId
           ? [rule.courseId]
           : (rule.program?.courses.map((c) => c.courseId) ?? []);
-        const appliedRevision = dto.expectedRevision + 1;
 
         const created = await db.assignmentOperation.create({
           data: {
@@ -281,8 +276,9 @@ export class AssignmentOperationsService {
             source: 'ADMIN',
             ruleId: rule.id,
             ruleRevision: dto.expectedRevision,
-            appliedRevision,
+            appliedRevision: null,
             actorId: actor.id,
+            authorizedById: actor.id,
             idempotencyKey: dto.idempotencyKey ?? null,
             payloadHash,
             proposedConfig: {
@@ -297,80 +293,33 @@ export class AssignmentOperationsService {
               revision: rule.revision,
             },
             status: 'PENDING',
-          },
-        });
-
-        if (courseIds.length > 0) {
-          await db.$executeRaw`
-            INSERT INTO "AssignmentOperationItem" (
-              "id",
-              "operationId",
-              "organizationId",
-              "userId",
-              "courseId",
-              "enrollmentId",
-              "status",
-              "previousDueAt",
-              "createdAt",
-              "updatedAt"
-            )
-            SELECT
-              gen_random_uuid()::text,
-              ${created.id},
-              ${academic},
-              e."userId",
-              e."courseId",
-              e."id",
-              'PENDING'::"AssignmentOperationItemStatus",
-              e."dueAt",
-              timezone('UTC', CURRENT_TIMESTAMP),
-              timezone('UTC', CURRENT_TIMESTAMP)
-            FROM "Enrollment" e
-            INNER JOIN "Course" c ON c."id" = e."courseId"
-            WHERE e."courseId" = ANY(${courseIds}::text[])
-              AND e."status" = 'ACTIVE'
-              AND c."organizationId" = ${academic}
-            ORDER BY e."userId" ASC, e."courseId" ASC
-            ON CONFLICT ("operationId", "userId", "courseId") DO NOTHING
-          `;
-        }
-
-        const totalItems = await db.assignmentOperationItem.count({
-          where: { operationId: created.id },
-        });
-
-        const sealed = await db.assignmentOperation.update({
-          where: { id: created.id },
-          data: {
-            manifestSealed: true,
-            totalItems,
-            status: totalItems === 0 ? 'COMPLETED' : 'READY',
-            completedAt: totalItems === 0 ? new Date() : null,
+            manifestSealed: false,
+            totalItems: 0,
           },
         });
 
         await db.auditLog.create({
           data: {
             actorId: actor.id,
-            resourceId: sealed.id,
+            resourceId: created.id,
             resourceType: 'AssignmentOperation',
             action: 'COURSE_ASSIGNMENT_OPERATION.CREATE',
             source: 'HTTP',
             auditScope: 'ACADEMIC',
             organizationId: academic,
             metadataJson: {
-              operationId: sealed.id,
-              type: sealed.type,
-              ruleId: sealed.ruleId,
+              operationId: created.id,
+              type: created.type,
+              ruleId: created.ruleId,
               ruleRevision: dto.expectedRevision,
-              appliedRevision,
-              totalItems,
-              status: sealed.status,
+              appliedRevision: null,
+              totalItems: 0,
+              status: created.status,
             },
           },
         });
 
-        return this.formatOperation(db, sealed);
+        return this.formatOperation(db, created);
       },
     );
   }
@@ -434,8 +383,12 @@ export class AssignmentOperationsService {
       'course_assignment',
       'update',
       async (db) => {
-        const rows = await db.$queryRaw<AssignmentOperation[]>`
-          SELECT * FROM "AssignmentOperation"
+        const rows = await db.$queryRaw<
+          Array<AssignmentOperation & { lease_valid: boolean }>
+        >`
+          SELECT *,
+            ("leaseExpiresAt" IS NOT NULL AND "leaseExpiresAt" > timezone('UTC', CURRENT_TIMESTAMP)) AS lease_valid
+          FROM "AssignmentOperation"
           WHERE "id" = ${id} AND "organizationId" = ${academic}
           FOR UPDATE
         `;
@@ -447,11 +400,7 @@ export class AssignmentOperationsService {
             message: 'Terminal operations cannot be retried.',
           });
         }
-        if (
-          op.status === 'PROCESSING' &&
-          op.leaseExpiresAt &&
-          op.leaseExpiresAt.getTime() > Date.now()
-        ) {
+        if (op.status === 'PROCESSING' && op.lease_valid) {
           throw new ConflictException({
             code: 'OPERATION_IN_PROGRESS',
             message: 'Operation currently holds an active lease.',
@@ -474,10 +423,7 @@ export class AssignmentOperationsService {
             message: 'Referenced assignment rule no longer exists.',
           });
         }
-        if (
-          op.appliedRevision !== null &&
-          rule.revision !== op.appliedRevision
-        ) {
+        if (op.ruleRevision !== null && rule.revision !== op.ruleRevision) {
           throw new ConflictException({
             code: 'ASSIGNMENT_REVISION_CONFLICT',
             message:
@@ -499,10 +445,15 @@ export class AssignmentOperationsService {
         });
 
         const counts = await this.recomputeCounts(db, op.id);
+        const nextStatus: AssignmentOperationStatus = op.manifestSealed
+          ? 'READY'
+          : 'PENDING';
         const updated = await db.assignmentOperation.update({
           where: { id: op.id },
           data: {
-            status: 'READY',
+            status: nextStatus,
+            authorizedById: actor.id,
+            attempts: 0,
             nextRetryAt: null,
             leaseOwner: null,
             leaseExpiresAt: null,
@@ -530,6 +481,9 @@ export class AssignmentOperationsService {
               operationId: updated.id,
               previousStatus: op.status,
               nextStatus: updated.status,
+              originalActorId: op.actorId,
+              previousAuthorizedById: op.authorizedById,
+              nextAuthorizedById: actor.id,
             },
           },
         });
@@ -576,24 +530,6 @@ export class AssignmentOperationsService {
           });
         }
 
-        if (op.ruleId && op.beforeState && typeof op.beforeState === 'object') {
-          const before = op.beforeState as {
-            dueAt?: string | null;
-            note?: string | null;
-            revision?: number;
-          };
-          if (op.appliedRevision !== null) {
-            await db.courseAssignmentRule.updateMany({
-              where: { id: op.ruleId, revision: op.appliedRevision },
-              data: {
-                dueAt: before.dueAt ? new Date(before.dueAt) : null,
-                note: before.note ?? null,
-                revision: { increment: 1 },
-              },
-            });
-          }
-        }
-
         const cancelled = await db.assignmentOperation.update({
           where: { id: op.id },
           data: {
@@ -617,6 +553,7 @@ export class AssignmentOperationsService {
               operationId: cancelled.id,
               previousStatus: op.status,
               ruleId: cancelled.ruleId,
+              originalActorId: op.actorId,
             },
           },
         });
@@ -661,6 +598,7 @@ export class AssignmentOperationsService {
       ruleRevision: op.ruleRevision,
       appliedRevision: op.appliedRevision,
       actorId: op.actorId,
+      authorizedById: op.authorizedById,
       status: op.status,
       manifestSealed: op.manifestSealed,
       totalItems: op.totalItems,
@@ -701,7 +639,11 @@ export class AssignmentOperationsService {
         FROM "AssignmentOperation"
         WHERE "organizationId" = ${academic}
           AND (
-            "status" = 'READY'::"AssignmentOperationStatus"
+            (
+              "status" = 'PENDING'::"AssignmentOperationStatus"
+              AND "manifestSealed" = FALSE
+            )
+            OR "status" = 'READY'::"AssignmentOperationStatus"
             OR (
               "status" = 'RETRY_PENDING'::"AssignmentOperationStatus"
               AND ("nextRetryAt" IS NULL OR "nextRetryAt" <= timezone('UTC', CURRENT_TIMESTAMP))
@@ -731,6 +673,602 @@ export class AssignmentOperationsService {
     return rows[0] ?? null;
   }
 
+  private async verifyAndLockAuthorizingActor(
+    tx: Prisma.TransactionClient,
+    op: AssignmentOperation,
+  ): Promise<{ ok: true } | { ok: false; code: string; message: string }> {
+    if (op.source !== 'ADMIN') return { ok: true };
+    const effectiveActorId = op.authorizedById ?? op.actorId;
+    if (!effectiveActorId) {
+      return {
+        ok: false,
+        code: 'ACTOR_MISSING',
+        message: 'Admin operation has no actor.',
+      };
+    }
+    const lockedUser = await tx.$queryRaw<
+      Array<{ id: string; active: boolean }>
+    >`
+      SELECT "id", "active" FROM "User"
+      WHERE "id" = ${effectiveActorId}
+      FOR SHARE
+    `;
+    if (!lockedUser[0] || !lockedUser[0].active) {
+      return {
+        ok: false,
+        code: 'ACTOR_PERMISSION_REVOKED',
+        message:
+          'Operation actor is inactive, lacks academic membership, or lost course_assignment:update.',
+      };
+    }
+    const actorUser = await tx.user.findFirst({
+      where: {
+        id: effectiveActorId,
+        active: true,
+        memberships: {
+          some: { organizationId: academic, active: true },
+        },
+      },
+      include: {
+        userRoles: { include: { role: true } },
+      },
+    });
+    if (
+      !actorUser ||
+      !hasPermission(actorUser, 'course_assignment', 'update')
+    ) {
+      return {
+        ok: false,
+        code: 'ACTOR_PERMISSION_REVOKED',
+        message:
+          'Operation actor is inactive, lacks academic membership, or lost course_assignment:update.',
+      };
+    }
+    return { ok: true };
+  }
+
+  private async pauseForReviewInTx(
+    tx: Prisma.TransactionClient,
+    op: AssignmentOperation,
+    workerId: string,
+    code: string,
+    message: string,
+  ): Promise<BatchProcessResult> {
+    await tx.assignmentOperation.updateMany({
+      where: {
+        id: op.id,
+        leaseOwner: workerId,
+        fenceToken: op.fenceToken,
+        status: 'PROCESSING',
+      },
+      data: {
+        status: 'NEEDS_REVIEW',
+        failureCode: code,
+        failureMessage: message,
+        leaseOwner: null,
+        leaseExpiresAt: null,
+      },
+    });
+    await tx.auditLog.create({
+      data: {
+        actorId: null,
+        resourceId: op.id,
+        resourceType: 'AssignmentOperation',
+        action: 'COURSE_ASSIGNMENT_OPERATION.NEEDS_REVIEW',
+        source: 'SYSTEM',
+        auditScope: 'ACADEMIC',
+        organizationId: academic,
+        metadataJson: {
+          operationId: op.id,
+          failureCode: code,
+          failureMessage: message,
+          fenceToken: op.fenceToken,
+        },
+      },
+    });
+    return {
+      operationId: op.id,
+      status: 'NEEDS_REVIEW',
+      processedItems: 0,
+      appliedItems: 0,
+      skippedItems: 0,
+      fenced: false,
+      needsReview: true,
+      completed: false,
+    };
+  }
+
+  private async finalizeOperationInTx(
+    tx: Prisma.TransactionClient,
+    op: AssignmentOperation,
+    workerId: string,
+    counts: {
+      applied: number;
+      retained: number;
+      protected: number;
+      skipped: number;
+      failed: number;
+    },
+  ): Promise<BatchProcessResult> {
+    if (!op.ruleId) {
+      return this.pauseForReviewInTx(
+        tx,
+        op,
+        workerId,
+        'RULE_DELETED',
+        'Referenced assignment rule was deleted.',
+      );
+    }
+    const lockedRuleRows = await tx.$queryRaw<
+      Array<{ id: string; revision: number }>
+    >`
+      SELECT "id", "revision" FROM "CourseAssignmentRule"
+      WHERE "id" = ${op.ruleId}
+      FOR UPDATE
+    `;
+    const rule = lockedRuleRows[0];
+    if (!rule) {
+      return this.pauseForReviewInTx(
+        tx,
+        op,
+        workerId,
+        'RULE_DELETED',
+        'Referenced assignment rule was deleted.',
+      );
+    }
+    if (op.ruleRevision !== null && rule.revision !== op.ruleRevision) {
+      return this.pauseForReviewInTx(
+        tx,
+        op,
+        workerId,
+        'REVISION_DRIFT',
+        `Rule revision ${rule.revision} diverged from operation revision ${op.ruleRevision}.`,
+      );
+    }
+
+    const proposed = (op.proposedConfig ?? {}) as {
+      dueAt?: string | null;
+      note?: string | null;
+    };
+    const nextDueAt = proposed.dueAt ? new Date(proposed.dueAt) : null;
+    const nextNote = proposed.note ?? null;
+    const nextRevision = rule.revision + 1;
+
+    await tx.courseAssignmentRule.updateMany({
+      where: { id: op.ruleId, revision: rule.revision },
+      data: {
+        dueAt: nextDueAt,
+        note: nextNote,
+        revision: { increment: 1 },
+      },
+    });
+
+    await tx.$executeRaw`
+      UPDATE "AssignmentOperation"
+      SET
+        "status" = 'COMPLETED'::"AssignmentOperationStatus",
+        "appliedRevision" = ${nextRevision},
+        "appliedCount" = ${counts.applied},
+        "retainedCount" = ${counts.retained},
+        "protectedCount" = ${counts.protected},
+        "skippedCount" = ${counts.skipped},
+        "failedCount" = ${counts.failed},
+        "leaseOwner" = NULL,
+        "leaseExpiresAt" = NULL,
+        "completedAt" = timezone('UTC', CURRENT_TIMESTAMP),
+        "updatedAt" = timezone('UTC', CURRENT_TIMESTAMP)
+      WHERE "id" = ${op.id}
+        AND "leaseOwner" = ${workerId}
+        AND "fenceToken" = ${op.fenceToken}
+        AND "status" = 'PROCESSING'::"AssignmentOperationStatus"
+    `;
+    await tx.auditLog.create({
+      data: {
+        actorId: op.actorId,
+        resourceId: op.id,
+        resourceType: 'AssignmentOperation',
+        action: 'COURSE_ASSIGNMENT_OPERATION.COMPLETED',
+        source: 'SYSTEM',
+        auditScope: 'ACADEMIC',
+        organizationId: academic,
+        metadataJson: {
+          operationId: op.id,
+          ruleId: op.ruleId,
+          totalItems: op.totalItems,
+          originalActorId: op.actorId,
+          authorizedById: op.authorizedById,
+          ruleRevision: rule.revision,
+          appliedRevision: nextRevision,
+          ...counts,
+        },
+      },
+    });
+    return {
+      operationId: op.id,
+      status: 'COMPLETED',
+      processedItems: 0,
+      appliedItems: 0,
+      skippedItems: 0,
+      fenced: false,
+      needsReview: false,
+      completed: true,
+    };
+  }
+
+  async prepareOperationManifest(
+    claimed: AssignmentOperation,
+    options?: {
+      workerId?: string;
+      leaseMs?: number;
+      chunkSize?: number;
+    },
+  ): Promise<{
+    operationId: string;
+    status: AssignmentOperationStatus;
+    manifestSealed: boolean;
+    totalItems: number;
+    insertedItems: number;
+    fenced: boolean;
+    needsReview: boolean;
+    completed: boolean;
+  }> {
+    const workerId = options?.workerId ?? this.workerId;
+    const leaseMs = options?.leaseMs ?? OPERATION_LEASE_MS;
+    const chunkSize = options?.chunkSize ?? DEFAULT_MANIFEST_CHUNK_SIZE;
+    const intervalLiteral = `${Math.max(1000, Math.floor(leaseMs))} milliseconds`;
+
+    try {
+      return await this.db.$transaction(
+        async (tx) => {
+          const lockedRows = await tx.$queryRaw<
+            Array<AssignmentOperation & { lease_valid: boolean }>
+          >`
+            SELECT *,
+              ("leaseExpiresAt" IS NOT NULL AND "leaseExpiresAt" > timezone('UTC', CURRENT_TIMESTAMP)) AS lease_valid
+            FROM "AssignmentOperation"
+            WHERE "id" = ${claimed.id}
+            FOR UPDATE
+          `;
+          const op = lockedRows[0];
+          if (
+            !op ||
+            op.status !== 'PROCESSING' ||
+            op.leaseOwner !== workerId ||
+            op.fenceToken !== claimed.fenceToken ||
+            !op.lease_valid
+          ) {
+            return {
+              operationId: claimed.id,
+              status: op?.status ?? claimed.status,
+              manifestSealed: op?.manifestSealed ?? claimed.manifestSealed,
+              totalItems: op?.totalItems ?? claimed.totalItems,
+              insertedItems: 0,
+              fenced: true,
+              needsReview: false,
+              completed: false,
+            };
+          }
+          if (op.manifestSealed) {
+            return {
+              operationId: op.id,
+              status: op.status,
+              manifestSealed: true,
+              totalItems: op.totalItems,
+              insertedItems: 0,
+              fenced: false,
+              needsReview: false,
+              completed: false,
+            };
+          }
+
+          if (!op.ruleId) {
+            const paused = await this.pauseForReviewInTx(
+              tx,
+              op,
+              workerId,
+              'RULE_DELETED',
+              'Referenced assignment rule was deleted.',
+            );
+            return {
+              operationId: paused.operationId,
+              status: paused.status,
+              manifestSealed: false,
+              totalItems: op.totalItems,
+              insertedItems: 0,
+              fenced: false,
+              needsReview: true,
+              completed: false,
+            };
+          }
+          const rule = await tx.courseAssignmentRule.findFirst({
+            where: { id: op.ruleId, ...academicRules },
+            select: { id: true, revision: true },
+          });
+          if (!rule) {
+            const paused = await this.pauseForReviewInTx(
+              tx,
+              op,
+              workerId,
+              'RULE_DELETED',
+              'Referenced assignment rule was deleted.',
+            );
+            return {
+              operationId: paused.operationId,
+              status: paused.status,
+              manifestSealed: false,
+              totalItems: op.totalItems,
+              insertedItems: 0,
+              fenced: false,
+              needsReview: true,
+              completed: false,
+            };
+          }
+          if (op.ruleRevision !== null && rule.revision !== op.ruleRevision) {
+            const paused = await this.pauseForReviewInTx(
+              tx,
+              op,
+              workerId,
+              'REVISION_DRIFT',
+              `Rule revision ${rule.revision} diverged from operation revision ${op.ruleRevision}.`,
+            );
+            return {
+              operationId: paused.operationId,
+              status: paused.status,
+              manifestSealed: false,
+              totalItems: op.totalItems,
+              insertedItems: 0,
+              fenced: false,
+              needsReview: true,
+              completed: false,
+            };
+          }
+
+          const authCheck = await this.verifyAndLockAuthorizingActor(tx, op);
+          if ('code' in authCheck) {
+            const paused = await this.pauseForReviewInTx(
+              tx,
+              op,
+              workerId,
+              authCheck.code,
+              authCheck.message,
+            );
+            return {
+              operationId: paused.operationId,
+              status: paused.status,
+              manifestSealed: false,
+              totalItems: op.totalItems,
+              insertedItems: 0,
+              fenced: false,
+              needsReview: true,
+              completed: false,
+            };
+          }
+
+          const proposed = (op.proposedConfig ?? {}) as {
+            courseIds?: string[];
+          };
+          const courseIds = Array.isArray(proposed.courseIds)
+            ? proposed.courseIds
+            : [];
+          const [cursorUserId, cursorCourseId] = op.checkpointCursor
+            ? op.checkpointCursor.split('|')
+            : [null, null];
+
+          const candidates =
+            courseIds.length > 0
+              ? await tx.$queryRaw<
+                  Array<{
+                    id: string;
+                    userId: string;
+                    courseId: string;
+                    dueAt: Date | null;
+                  }>
+                >`
+                  SELECT e."id", e."userId", e."courseId", e."dueAt"
+                  FROM "Enrollment" e
+                  INNER JOIN "Course" c ON c."id" = e."courseId"
+                  WHERE e."courseId" = ANY(${courseIds}::text[])
+                    AND e."status" = 'ACTIVE'
+                    AND c."organizationId" = ${academic}
+                    AND (
+                      ${cursorUserId ?? null}::text IS NULL
+                      OR (e."userId", e."courseId") > (${cursorUserId ?? ''}, ${cursorCourseId ?? ''})
+                    )
+                  ORDER BY e."userId" ASC, e."courseId" ASC
+                  LIMIT ${chunkSize}
+                `
+              : [];
+
+          if (candidates.length > 0) {
+            const candUserIds = candidates.map((c) => c.userId);
+            const candCourseIds = candidates.map((c) => c.courseId);
+            const candEnrollmentIds = candidates.map((c) => c.id);
+            const candDueAts = candidates.map((c) => c.dueAt);
+
+            await tx.$executeRaw`
+              INSERT INTO "AssignmentOperationItem" (
+                "id",
+                "operationId",
+                "organizationId",
+                "userId",
+                "courseId",
+                "enrollmentId",
+                "status",
+                "previousDueAt",
+                "createdAt",
+                "updatedAt"
+              )
+              SELECT
+                gen_random_uuid()::text,
+                ${op.id},
+                ${academic},
+                t.user_id,
+                t.course_id,
+                t.enrollment_id,
+                'PENDING'::"AssignmentOperationItemStatus",
+                t.due_at,
+                timezone('UTC', CURRENT_TIMESTAMP),
+                timezone('UTC', CURRENT_TIMESTAMP)
+              FROM unnest(
+                ${candUserIds}::text[],
+                ${candCourseIds}::text[],
+                ${candEnrollmentIds}::text[],
+                ${candDueAts}::timestamp[]
+              ) AS t(user_id, course_id, enrollment_id, due_at)
+              ON CONFLICT ("operationId", "userId", "courseId") DO NOTHING
+            `;
+          }
+
+          const hasMore = candidates.length === chunkSize;
+          if (hasMore) {
+            const last = candidates[candidates.length - 1];
+            const nextCursor = `${last.userId}|${last.courseId}`;
+            const currentTotal = await tx.assignmentOperationItem.count({
+              where: { operationId: op.id },
+            });
+            await tx.$executeRaw`
+              UPDATE "AssignmentOperation"
+              SET
+                "checkpointCursor" = ${nextCursor},
+                "totalItems" = ${currentTotal},
+                "leaseExpiresAt" = timezone('UTC', CURRENT_TIMESTAMP) + ${intervalLiteral}::interval,
+                "updatedAt" = timezone('UTC', CURRENT_TIMESTAMP)
+              WHERE "id" = ${op.id}
+                AND "leaseOwner" = ${workerId}
+                AND "fenceToken" = ${op.fenceToken}
+                AND "status" = 'PROCESSING'::"AssignmentOperationStatus"
+            `;
+            return {
+              operationId: op.id,
+              status: 'PROCESSING' as AssignmentOperationStatus,
+              manifestSealed: false,
+              totalItems: currentTotal,
+              insertedItems: candidates.length,
+              fenced: false,
+              needsReview: false,
+              completed: false,
+            };
+          }
+
+          const totalItems = await tx.assignmentOperationItem.count({
+            where: { operationId: op.id },
+          });
+          if (totalItems === 0) {
+            await tx.assignmentOperation.update({
+              where: { id: op.id },
+              data: {
+                manifestSealed: true,
+                totalItems: 0,
+                checkpointCursor: null,
+              },
+            });
+            const fin = await this.finalizeOperationInTx(
+              tx,
+              { ...op, manifestSealed: true, totalItems: 0 },
+              workerId,
+              { applied: 0, retained: 0, protected: 0, skipped: 0, failed: 0 },
+            );
+            return {
+              operationId: op.id,
+              status: fin.status,
+              manifestSealed: true,
+              totalItems: 0,
+              insertedItems: candidates.length,
+              fenced: fin.fenced,
+              needsReview: fin.needsReview,
+              completed: fin.completed,
+            };
+          }
+
+          await tx.$executeRaw`
+            UPDATE "AssignmentOperation"
+            SET
+              "manifestSealed" = TRUE,
+              "totalItems" = ${totalItems},
+              "checkpointCursor" = NULL,
+              "leaseExpiresAt" = timezone('UTC', CURRENT_TIMESTAMP) + ${intervalLiteral}::interval,
+              "updatedAt" = timezone('UTC', CURRENT_TIMESTAMP)
+            WHERE "id" = ${op.id}
+              AND "leaseOwner" = ${workerId}
+              AND "fenceToken" = ${op.fenceToken}
+              AND "status" = 'PROCESSING'::"AssignmentOperationStatus"
+          `;
+
+          return {
+            operationId: op.id,
+            status: 'PROCESSING' as AssignmentOperationStatus,
+            manifestSealed: true,
+            totalItems,
+            insertedItems: candidates.length,
+            fenced: false,
+            needsReview: false,
+            completed: false,
+          };
+        },
+        { timeout: 10_000 },
+      );
+    } catch (error) {
+      const transient = this.isTransientDbError(error);
+      const message =
+        error instanceof Error ? error.message : 'Manifest preparation failed';
+      const nextStatus: AssignmentOperationStatus =
+        transient && claimed.attempts < claimed.maxAttempts
+          ? 'RETRY_PENDING'
+          : 'NEEDS_REVIEW';
+      const delayLiteral = `${this.backoffMs(claimed.attempts)} milliseconds`;
+      await this.db.$executeRaw`
+        UPDATE "AssignmentOperation"
+        SET
+          "status" = ${nextStatus}::"AssignmentOperationStatus",
+          "nextRetryAt" = CASE
+            WHEN ${nextStatus} = 'RETRY_PENDING'
+            THEN timezone('UTC', CURRENT_TIMESTAMP) + ${delayLiteral}::interval
+            ELSE NULL
+          END,
+          "leaseOwner" = NULL,
+          "leaseExpiresAt" = NULL,
+          "failureCode" = ${transient ? 'TRANSIENT_MANIFEST_ERROR' : 'PERMANENT_MANIFEST_ERROR'},
+          "failureMessage" = ${message.slice(0, 500)},
+          "updatedAt" = timezone('UTC', CURRENT_TIMESTAMP)
+        WHERE "id" = ${claimed.id}
+          AND "leaseOwner" = ${workerId}
+          AND "fenceToken" = ${claimed.fenceToken}
+          AND "status" = 'PROCESSING'::"AssignmentOperationStatus"
+      `;
+      return {
+        operationId: claimed.id,
+        status: nextStatus,
+        manifestSealed: false,
+        totalItems: claimed.totalItems,
+        insertedItems: 0,
+        fenced: false,
+        needsReview: nextStatus === 'NEEDS_REVIEW',
+        completed: false,
+      };
+    }
+  }
+
+  async releaseLeaseOnShutdown(
+    claimed: AssignmentOperation,
+    workerId = this.workerId,
+  ): Promise<void> {
+    await this.db.$executeRaw`
+      UPDATE "AssignmentOperation"
+      SET
+        "status" = CASE
+          WHEN "manifestSealed" = TRUE THEN 'READY'::"AssignmentOperationStatus"
+          ELSE 'PENDING'::"AssignmentOperationStatus"
+        END,
+        "leaseOwner" = NULL,
+        "leaseExpiresAt" = NULL,
+        "updatedAt" = timezone('UTC', CURRENT_TIMESTAMP)
+      WHERE "id" = ${claimed.id}
+        AND "leaseOwner" = ${workerId}
+        AND "fenceToken" = ${claimed.fenceToken}
+        AND "status" = 'PROCESSING'::"AssignmentOperationStatus"
+    `;
+  }
+
   async processOperationBatch(
     claimed: AssignmentOperation,
     options?: {
@@ -749,8 +1287,12 @@ export class AssignmentOperationsService {
     try {
       result = await this.db.$transaction(
         async (tx) => {
-          const lockedRows = await tx.$queryRaw<AssignmentOperation[]>`
-            SELECT * FROM "AssignmentOperation"
+          const lockedRows = await tx.$queryRaw<
+            Array<AssignmentOperation & { lease_valid: boolean }>
+          >`
+            SELECT *,
+              ("leaseExpiresAt" IS NOT NULL AND "leaseExpiresAt" > timezone('UTC', CURRENT_TIMESTAMP)) AS lease_valid
+            FROM "AssignmentOperation"
             WHERE "id" = ${claimed.id}
             FOR UPDATE
           `;
@@ -760,8 +1302,7 @@ export class AssignmentOperationsService {
             op.status !== 'PROCESSING' ||
             op.leaseOwner !== workerId ||
             op.fenceToken !== claimed.fenceToken ||
-            !op.leaseExpiresAt ||
-            op.leaseExpiresAt.getTime() <= Date.now()
+            !op.lease_valid
           ) {
             return {
               operationId: claimed.id,
@@ -775,50 +1316,8 @@ export class AssignmentOperationsService {
             };
           }
 
-          const pauseForReview = async (code: string, message: string) => {
-            await tx.assignmentOperation.updateMany({
-              where: {
-                id: op.id,
-                leaseOwner: workerId,
-                fenceToken: op.fenceToken,
-                status: 'PROCESSING',
-              },
-              data: {
-                status: 'NEEDS_REVIEW',
-                failureCode: code,
-                failureMessage: message,
-                leaseOwner: null,
-                leaseExpiresAt: null,
-              },
-            });
-            await tx.auditLog.create({
-              data: {
-                actorId: null,
-                resourceId: op.id,
-                resourceType: 'AssignmentOperation',
-                action: 'COURSE_ASSIGNMENT_OPERATION.NEEDS_REVIEW',
-                source: 'SYSTEM',
-                auditScope: 'ACADEMIC',
-                organizationId: academic,
-                metadataJson: {
-                  operationId: op.id,
-                  failureCode: code,
-                  failureMessage: message,
-                  fenceToken: op.fenceToken,
-                },
-              },
-            });
-            return {
-              operationId: op.id,
-              status: 'NEEDS_REVIEW' as AssignmentOperationStatus,
-              processedItems: 0,
-              appliedItems: 0,
-              skippedItems: 0,
-              fenced: false,
-              needsReview: true,
-              completed: false,
-            };
-          };
+          const pauseForReview = (code: string, message: string) =>
+            this.pauseForReviewInTx(tx, op, workerId, code, message);
 
           if (!op.ruleId) {
             return pauseForReview(
@@ -836,44 +1335,22 @@ export class AssignmentOperationsService {
               'Referenced assignment rule was deleted.',
             );
           }
-          if (
-            op.appliedRevision !== null &&
-            rule.revision !== op.appliedRevision
-          ) {
+          if (op.ruleRevision !== null && rule.revision !== op.ruleRevision) {
             return pauseForReview(
               'REVISION_DRIFT',
-              `Rule revision ${rule.revision} diverged from operation revision ${op.appliedRevision}.`,
+              `Rule revision ${rule.revision} diverged from operation revision ${op.ruleRevision}.`,
             );
           }
 
-          if (op.source === 'ADMIN') {
-            if (!op.actorId) {
-              return pauseForReview(
-                'ACTOR_MISSING',
-                'Admin operation has no actor.',
-              );
-            }
-            const actorUser = await tx.user.findFirst({
-              where: {
-                id: op.actorId,
-                active: true,
-                memberships: {
-                  some: { organizationId: academic, active: true },
-                },
-              },
-              include: {
-                userRoles: { include: { role: true } },
-              },
-            });
-            if (
-              !actorUser ||
-              !hasPermission(actorUser, 'course_assignment', 'update')
-            ) {
-              return pauseForReview(
-                'ACTOR_PERMISSION_REVOKED',
-                'Operation actor is inactive, lacks academic membership, or lost course_assignment:update.',
-              );
-            }
+          const initialAuthCheck = await this.verifyAndLockAuthorizingActor(
+            tx,
+            op,
+          );
+          if ('code' in initialAuthCheck) {
+            return pauseForReview(
+              initialAuthCheck.code,
+              initialAuthCheck.message,
+            );
           }
 
           const batchItems = await tx.$queryRaw<
@@ -900,6 +1377,80 @@ export class AssignmentOperationsService {
           `;
 
           if (batchItems.length === 0) {
+            const proposed = (op.proposedConfig ?? {}) as {
+              courseIds?: string[];
+            };
+            const opCourseIds = Array.isArray(proposed.courseIds)
+              ? proposed.courseIds
+              : [];
+            if (opCourseIds.length > 0) {
+              const insertedNew = await tx.$executeRaw`
+                INSERT INTO "AssignmentOperationItem" (
+                  "id",
+                  "operationId",
+                  "organizationId",
+                  "userId",
+                  "courseId",
+                  "enrollmentId",
+                  "status",
+                  "previousDueAt",
+                  "createdAt",
+                  "updatedAt"
+                )
+                SELECT
+                  gen_random_uuid()::text,
+                  ${op.id},
+                  ${academic},
+                  e."userId",
+                  e."courseId",
+                  e."id",
+                  'PENDING'::"AssignmentOperationItemStatus",
+                  e."dueAt",
+                  timezone('UTC', CURRENT_TIMESTAMP),
+                  timezone('UTC', CURRENT_TIMESTAMP)
+                FROM "Enrollment" e
+                INNER JOIN "Course" c ON c."id" = e."courseId"
+                WHERE e."courseId" = ANY(${opCourseIds}::text[])
+                  AND e."status" = 'ACTIVE'
+                  AND c."organizationId" = ${academic}
+                  AND NOT EXISTS (
+                    SELECT 1 FROM "AssignmentOperationItem" existing
+                    WHERE existing."operationId" = ${op.id}
+                      AND existing."userId" = e."userId"
+                      AND existing."courseId" = e."courseId"
+                  )
+                ORDER BY e."userId" ASC, e."courseId" ASC
+                LIMIT ${batchSize}
+                ON CONFLICT ("operationId", "userId", "courseId") DO NOTHING
+              `;
+              if (insertedNew > 0) {
+                const newTotal = await tx.assignmentOperationItem.count({
+                  where: { operationId: op.id },
+                });
+                await tx.$executeRaw`
+                  UPDATE "AssignmentOperation"
+                  SET
+                    "totalItems" = ${newTotal},
+                    "leaseExpiresAt" = timezone('UTC', CURRENT_TIMESTAMP) + ${intervalLiteral}::interval,
+                    "updatedAt" = timezone('UTC', CURRENT_TIMESTAMP)
+                  WHERE "id" = ${op.id}
+                    AND "leaseOwner" = ${workerId}
+                    AND "fenceToken" = ${op.fenceToken}
+                    AND "status" = 'PROCESSING'::"AssignmentOperationStatus"
+                `;
+                return {
+                  operationId: op.id,
+                  status: 'PROCESSING' as AssignmentOperationStatus,
+                  processedItems: 0,
+                  appliedItems: 0,
+                  skippedItems: 0,
+                  fenced: false,
+                  needsReview: false,
+                  completed: false,
+                };
+              }
+            }
+
             const counts = await this.recomputeCounts(tx, op.id);
             if (
               counts.failed > 0 ||
@@ -934,51 +1485,7 @@ export class AssignmentOperationsService {
               };
             }
 
-            await tx.$executeRaw`
-              UPDATE "AssignmentOperation"
-              SET
-                "status" = 'COMPLETED'::"AssignmentOperationStatus",
-                "appliedCount" = ${counts.applied},
-                "retainedCount" = ${counts.retained},
-                "protectedCount" = ${counts.protected},
-                "skippedCount" = ${counts.skipped},
-                "failedCount" = ${counts.failed},
-                "leaseOwner" = NULL,
-                "leaseExpiresAt" = NULL,
-                "completedAt" = timezone('UTC', CURRENT_TIMESTAMP),
-                "updatedAt" = timezone('UTC', CURRENT_TIMESTAMP)
-              WHERE "id" = ${op.id}
-                AND "leaseOwner" = ${workerId}
-                AND "fenceToken" = ${op.fenceToken}
-                AND "status" = 'PROCESSING'::"AssignmentOperationStatus"
-            `;
-            await tx.auditLog.create({
-              data: {
-                actorId: op.actorId,
-                resourceId: op.id,
-                resourceType: 'AssignmentOperation',
-                action: 'COURSE_ASSIGNMENT_OPERATION.COMPLETED',
-                source: 'SYSTEM',
-                auditScope: 'ACADEMIC',
-                organizationId: academic,
-                metadataJson: {
-                  operationId: op.id,
-                  ruleId: op.ruleId,
-                  totalItems: op.totalItems,
-                  ...counts,
-                },
-              },
-            });
-            return {
-              operationId: op.id,
-              status: 'COMPLETED' as AssignmentOperationStatus,
-              processedItems: 0,
-              appliedItems: 0,
-              skippedItems: 0,
-              fenced: false,
-              needsReview: false,
-              completed: true,
-            };
+            return this.finalizeOperationInTx(tx, op, workerId, counts);
           }
 
           if (options?.hooks?.beforeEffects) {
@@ -986,6 +1493,14 @@ export class AssignmentOperationsService {
               op,
               batchItems.map((i) => i.id),
             );
+          }
+
+          const finalAuthCheck = await this.verifyAndLockAuthorizingActor(
+            tx,
+            op,
+          );
+          if ('code' in finalAuthCheck) {
+            return pauseForReview(finalAuthCheck.code, finalAuthCheck.message);
           }
 
           const itemIds = batchItems.map((i) => i.id);
@@ -1004,6 +1519,13 @@ export class AssignmentOperationsService {
           `;
           void lockedEnrollments;
 
+          const proposedConfig = (op.proposedConfig ?? {}) as {
+            dueAt?: string | null;
+            courseIds?: string[];
+          };
+          const proposedDueAt = proposedConfig.dueAt
+            ? new Date(proposedConfig.dueAt)
+            : null;
           const outcomes = await tx.$queryRaw<
             Array<{
               item_id: string;
@@ -1095,14 +1617,40 @@ export class AssignmentOperationsService {
             applicable_deadlines AS (
               SELECT
                 te.enrollment_id,
-                MIN(r."dueAt") AS min_due_at,
-                (ARRAY_AGG(r."id" ORDER BY r."dueAt" ASC NULLS LAST, r."createdAt" ASC, r."id" ASC))[1] AS primary_rule_id
+                MIN(
+                  CASE
+                    WHEN r."id" = ${op.ruleId} THEN ${proposedDueAt}::timestamptz
+                    WHEN other_aoi."id" IS NOT NULL THEN (other_op."proposedConfig"->>'dueAt')::timestamptz
+                    ELSE r."dueAt"
+                  END
+                ) AS min_due_at,
+                (ARRAY_AGG(
+                  r."id"
+                  ORDER BY
+                    CASE
+                      WHEN r."id" = ${op.ruleId} THEN ${proposedDueAt}::timestamptz
+                      WHEN other_aoi."id" IS NOT NULL THEN (other_op."proposedConfig"->>'dueAt')::timestamptz
+                      ELSE r."dueAt"
+                    END ASC NULLS LAST,
+                    r."createdAt" ASC,
+                    r."id" ASC
+                ))[1] AS primary_rule_id
               FROM target_enrollments te
               INNER JOIN "User" u ON u."id" = te."userId"
               INNER JOIN "Membership" m ON m."userId" = u."id" AND m."organizationId" = ${academic} AND m."active" = TRUE
               JOIN audience a ON a.user_id = te."userId"
               JOIN rule_courses rc ON rc.id = a.rule_id AND rc."courseId" = te."courseId"
               JOIN relevant_rules r ON r.id = a.rule_id
+              LEFT JOIN "AssignmentOperation" other_op
+                ON other_op."ruleId" = r."id"
+               AND other_op."id" <> ${op.id}
+               AND other_op."organizationId" = ${academic}
+               AND other_op."status" IN ('PENDING', 'READY', 'PROCESSING', 'RETRY_PENDING', 'NEEDS_REVIEW')
+              LEFT JOIN "AssignmentOperationItem" other_aoi
+                ON other_aoi."operationId" = other_op."id"
+               AND other_aoi."userId" = te."userId"
+               AND other_aoi."courseId" = te."courseId"
+               AND other_aoi."status" = 'APPLIED'
               WHERE te.enrollment_status = 'ACTIVE'
                 AND u.active = TRUE
                 AND te.course_status IS NOT NULL
@@ -1193,30 +1741,69 @@ export class AssignmentOperationsService {
           }
 
           const counts = await this.recomputeCounts(tx, op.id);
-          const allDone =
+          const allItemsResolved =
             counts.pending === 0 &&
             counts.processing === 0 &&
             counts.retrying === 0 &&
             counts.failed === 0;
-          const nextStatus: AssignmentOperationStatus = allDone
-            ? 'COMPLETED'
-            : 'PROCESSING';
           const lastItemId =
             batchItems[batchItems.length - 1]?.id ?? op.checkpointCursor;
+
+          if (allItemsResolved) {
+            const opCourseIds = Array.isArray(proposedConfig.courseIds)
+              ? proposedConfig.courseIds
+              : [];
+            const missingCount =
+              opCourseIds.length > 0
+                ? await tx.$queryRaw<Array<{ id: string }>>`
+                    SELECT e."id"
+                    FROM "Enrollment" e
+                    INNER JOIN "Course" c ON c."id" = e."courseId"
+                    WHERE e."courseId" = ANY(${opCourseIds}::text[])
+                      AND e."status" = 'ACTIVE'
+                      AND c."organizationId" = ${academic}
+                      AND NOT EXISTS (
+                        SELECT 1 FROM "AssignmentOperationItem" existing
+                        WHERE existing."operationId" = ${op.id}
+                          AND existing."userId" = e."userId"
+                          AND existing."courseId" = e."courseId"
+                      )
+                    LIMIT 1
+                  `
+                : [];
+            if (missingCount.length === 0) {
+              const fin = await this.finalizeOperationInTx(
+                tx,
+                op,
+                workerId,
+                counts,
+              );
+              return {
+                operationId: op.id,
+                status: fin.status,
+                processedItems: batchItems.length,
+                appliedItems: appliedIds.length,
+                skippedItems:
+                  skippedActiveIds.length + skippedInactiveIds.length,
+                fenced: fin.fenced,
+                needsReview: fin.needsReview,
+                completed: fin.completed,
+              };
+            }
+          }
 
           await tx.$executeRaw`
             UPDATE "AssignmentOperation"
             SET
-              "status" = ${nextStatus}::"AssignmentOperationStatus",
+              "status" = 'PROCESSING'::"AssignmentOperationStatus",
               "appliedCount" = ${counts.applied},
               "retainedCount" = ${counts.retained},
               "protectedCount" = ${counts.protected},
               "skippedCount" = ${counts.skipped},
               "failedCount" = ${counts.failed},
               "checkpointCursor" = ${lastItemId},
-              "leaseOwner" = CASE WHEN ${allDone} THEN NULL ELSE ${workerId} END,
-              "leaseExpiresAt" = CASE WHEN ${allDone} THEN NULL ELSE timezone('UTC', CURRENT_TIMESTAMP) + ${intervalLiteral}::interval END,
-              "completedAt" = CASE WHEN ${allDone} THEN timezone('UTC', CURRENT_TIMESTAMP) ELSE NULL END,
+              "leaseOwner" = ${workerId},
+              "leaseExpiresAt" = timezone('UTC', CURRENT_TIMESTAMP) + ${intervalLiteral}::interval,
               "updatedAt" = timezone('UTC', CURRENT_TIMESTAMP)
             WHERE "id" = ${op.id}
               AND "leaseOwner" = ${workerId}
@@ -1224,35 +1811,15 @@ export class AssignmentOperationsService {
               AND "status" = 'PROCESSING'::"AssignmentOperationStatus"
           `;
 
-          if (allDone) {
-            await tx.auditLog.create({
-              data: {
-                actorId: op.actorId,
-                resourceId: op.id,
-                resourceType: 'AssignmentOperation',
-                action: 'COURSE_ASSIGNMENT_OPERATION.COMPLETED',
-                source: 'SYSTEM',
-                auditScope: 'ACADEMIC',
-                organizationId: academic,
-                metadataJson: {
-                  operationId: op.id,
-                  ruleId: op.ruleId,
-                  totalItems: op.totalItems,
-                  ...counts,
-                },
-              },
-            });
-          }
-
           return {
             operationId: op.id,
-            status: nextStatus,
+            status: 'PROCESSING' as AssignmentOperationStatus,
             processedItems: batchItems.length,
             appliedItems: appliedIds.length,
             skippedItems: skippedActiveIds.length + skippedInactiveIds.length,
             fenced: false,
             needsReview: false,
-            completed: allDone,
+            completed: false,
           };
         },
         { timeout: 10_000 },
@@ -1451,28 +2018,17 @@ export class AssignmentOperationsService {
     try {
       const reconciledCount = await this.targets.reconcileAutoEnrollForUser(
         req.userId,
+        {
+          requestId: req.id,
+          workerId,
+          fenceToken: req.fenceToken,
+        },
       );
-      const updated = await this.db.$executeRaw`
-        UPDATE "AssignmentReconciliationRequest"
-        SET
-          "status" = 'COMPLETED'::"AssignmentReconciliationStatus",
-          "reconciledCount" = ${reconciledCount},
-          "lastError" = NULL,
-          "leaseOwner" = NULL,
-          "leaseExpiresAt" = NULL,
-          "completedAt" = timezone('UTC', CURRENT_TIMESTAMP),
-          "updatedAt" = timezone('UTC', CURRENT_TIMESTAMP)
-        WHERE "id" = ${req.id}
-          AND "leaseOwner" = ${workerId}
-          AND "fenceToken" = ${req.fenceToken}
-          AND "status" = 'PROCESSING'::"AssignmentReconciliationStatus"
-          AND "leaseExpiresAt" > timezone('UTC', CURRENT_TIMESTAMP)
-      `;
-      if (updated === 0) {
-        return { completed: false, fenced: true, reconciledCount: 0 };
-      }
       return { completed: true, fenced: false, reconciledCount };
     } catch (error) {
+      if (error instanceof ReconciliationFencedError) {
+        return { completed: false, fenced: true, reconciledCount: 0 };
+      }
       const message =
         error instanceof Error ? error.message : 'HR reconciliation failed';
       const exhausted = req.attempts >= req.maxAttempts;

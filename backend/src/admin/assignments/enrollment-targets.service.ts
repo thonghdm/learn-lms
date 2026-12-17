@@ -44,6 +44,13 @@ const ids = (value: unknown): string[] =>
     ? value.filter((id): id is string => typeof id === 'string')
     : [];
 class TenantLockBusy extends Error {}
+export class ReconciliationFencedError extends Error {}
+
+export interface ReconciliationFencing {
+  requestId: string;
+  workerId: string;
+  fenceToken: number;
+}
 
 @Injectable()
 export class EnrollmentTargetsService {
@@ -51,12 +58,15 @@ export class EnrollmentTargetsService {
 
   constructor(@Optional() private readonly prisma?: PrismaService) {}
 
-  async reconcileAutoEnrollForUser(userId: string): Promise<number> {
+  async reconcileAutoEnrollForUser(
+    userId: string,
+    fencing?: ReconciliationFencing,
+  ): Promise<number> {
     if (!this.prisma) return 0;
     for (let attempt = 1; ; attempt++) {
       try {
         return await this.prisma.$transaction((tx) =>
-          this.reconcileUnderLock(tx, userId),
+          this.reconcileUnderLock(tx, userId, fencing),
         );
       } catch (error) {
         if (!(error instanceof TenantLockBusy) || attempt >= 11) throw error;
@@ -67,6 +77,7 @@ export class EnrollmentTargetsService {
   private async reconcileUnderLock(
     tx: Prisma.TransactionClient,
     userId: string,
+    fencing?: ReconciliationFencing,
   ) {
     await tx.$executeRaw`SET LOCAL lock_timeout = '2s'`;
     try {
@@ -82,7 +93,42 @@ export class EnrollmentTargetsService {
       throw error;
     }
     await tx.$executeRaw`SET LOCAL lock_timeout = DEFAULT`;
-    return this.reconcileLockedUser(tx, userId);
+    if (fencing) {
+      const reqRows = await tx.$queryRaw<Array<{ id: string }>>`
+        SELECT "id"
+        FROM "AssignmentReconciliationRequest"
+        WHERE "id" = ${fencing.requestId}
+          AND "leaseOwner" = ${fencing.workerId}
+          AND "fenceToken" = ${fencing.fenceToken}
+          AND "status" = 'PROCESSING'::"AssignmentReconciliationStatus"
+          AND "leaseExpiresAt" > timezone('UTC', CURRENT_TIMESTAMP)
+        FOR UPDATE
+      `;
+      if (reqRows.length === 0) {
+        throw new ReconciliationFencedError(
+          'HR reconciliation lease expired or was fenced by another worker',
+        );
+      }
+    }
+    const total = await this.reconcileLockedUser(tx, userId);
+    if (fencing) {
+      await tx.$executeRaw`
+        UPDATE "AssignmentReconciliationRequest"
+        SET
+          "status" = 'COMPLETED'::"AssignmentReconciliationStatus",
+          "reconciledCount" = ${total},
+          "lastError" = NULL,
+          "leaseOwner" = NULL,
+          "leaseExpiresAt" = NULL,
+          "completedAt" = timezone('UTC', CURRENT_TIMESTAMP),
+          "updatedAt" = timezone('UTC', CURRENT_TIMESTAMP)
+        WHERE "id" = ${fencing.requestId}
+          AND "leaseOwner" = ${fencing.workerId}
+          AND "fenceToken" = ${fencing.fenceToken}
+          AND "status" = 'PROCESSING'::"AssignmentReconciliationStatus"
+      `;
+    }
+    return total;
   }
 
   private async reconcileLockedUser(

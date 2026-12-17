@@ -104,6 +104,7 @@ export async function mandatoryDeadlines(
       ],
     },
     select: {
+      id: true,
       dueAt: true,
       courseId: true,
       program: {
@@ -116,14 +117,62 @@ export async function mandatoryDeadlines(
       },
     },
   });
+  const ruleIds = rules.map((r) => r.id);
+  const appliedOverrides = new Map<string, Date | null>();
+  if (ruleIds.length > 0) {
+    const appliedItems = await db.assignmentOperationItem.findMany({
+      where: {
+        userId,
+        courseId,
+        status: 'APPLIED',
+        operation: {
+          organizationId: 'default-academic',
+          ruleId: { in: ruleIds },
+          status: {
+            in: [
+              'PENDING',
+              'READY',
+              'PROCESSING',
+              'RETRY_PENDING',
+              'NEEDS_REVIEW',
+            ],
+          },
+        },
+      },
+      select: {
+        courseId: true,
+        operation: {
+          select: {
+            ruleId: true,
+            proposedConfig: true,
+          },
+        },
+      },
+    });
+    for (const item of appliedItems) {
+      if (!item.operation.ruleId) continue;
+      const cfg = item.operation.proposedConfig as {
+        dueAt?: string | null;
+      } | null;
+      const overrideDueAt = cfg?.dueAt ? new Date(cfg.dueAt) : null;
+      appliedOverrides.set(
+        `${item.operation.ruleId}:${item.courseId}`,
+        overrideDueAt,
+      );
+    }
+  }
   for (const rule of rules) {
     const members = rule.courseId
       ? [rule.courseId]
       : (rule.program?.courses.map((c) => c.courseId) ?? []);
     for (const id of members) {
+      const key = `${rule.id}:${id}`;
+      const effectiveDueAt = appliedOverrides.has(key)
+        ? (appliedOverrides.get(key) ?? null)
+        : rule.dueAt;
       const previous = deadlines.get(id);
-      if (!previous || (rule.dueAt && rule.dueAt < previous))
-        deadlines.set(id, rule.dueAt);
+      if (!previous || (effectiveDueAt && effectiveDueAt < previous))
+        deadlines.set(id, effectiveDueAt);
     }
   }
   return deadlines;

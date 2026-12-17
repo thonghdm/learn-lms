@@ -286,11 +286,28 @@ describe('FL-17 V2 Phase 05A — D24 50,000-Pair Scale Gate', () => {
       })
       .expect(201);
     const admissionMs = Math.round(performance.now() - admissionStart);
-    expect(createRes.body.totalItems).toBe(50_000);
-    expect(createRes.body.status).toBe('READY');
+    expect(createRes.body.status).toBe('PENDING');
+    expect(createRes.body.manifestSealed).toBe(false);
+    expect(createRes.body.totalItems).toBe(0);
 
     const claimed = await ops.claimNextOperation('scale-worker', 120_000);
     expect(claimed).not.toBeNull();
+
+    const manifestStart = performance.now();
+    let manifestSealed = claimed!.manifestSealed;
+    let totalPrepared = claimed!.totalItems;
+    while (!manifestSealed) {
+      const prep = await ops.prepareOperationManifest(claimed!, {
+        workerId: 'scale-worker',
+        leaseMs: 120_000,
+      });
+      expect(prep.fenced).toBe(false);
+      expect(prep.needsReview).toBe(false);
+      manifestSealed = prep.manifestSealed;
+      totalPrepared = prep.totalItems;
+    }
+    const manifestPrepMs = Math.round(performance.now() - manifestStart);
+    expect(totalPrepared).toBe(50_000);
 
     const batchDurations: number[] = [];
     const hrDurations: number[] = [];
@@ -360,6 +377,7 @@ describe('FL-17 V2 Phase 05A — D24 50,000-Pair Scale Gate', () => {
       totalItems: finalOp.totalItems,
       status: finalOp.status,
       admissionMs,
+      manifestPrepMs,
       totalExecMs,
       batchCount: batchDurations.length,
       batchP50Ms: percentile(sortedBatches, 50),

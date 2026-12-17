@@ -777,6 +777,7 @@ model AssignmentOperation {
   ruleRevision     Int?
   appliedRevision  Int?
   actorId          String?
+  authorizedById   String?
   idempotencyKey   String?
   payloadHash      String
   proposedConfig   Json
@@ -837,6 +838,7 @@ model AssignmentOperationItem {
 
   @@unique([operationId, userId, courseId])
   @@index([operationId, status, nextRetryAt, id])
+  @@index([userId, courseId, status])
   @@index([enrollmentId])
 }
 

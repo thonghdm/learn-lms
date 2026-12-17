@@ -46,6 +46,6 @@ Evidence from the original audit is retained for R1-AC01–R1-AC05. See [command
 
 ## 3. Phase 05A Gate Criteria (D01–D24)
 
-See [Phase 05A Verification Report](PHASE-05A-VERIFICATION.md) for the full D01–D24 matrix (`fl17-v2-phase05a.e2e-spec.ts` and `fl17-v2-phase05a-scale.e2e-spec.ts`). All 24 scenarios **PASS** on isolated PostgreSQL 16.
+See [Phase 05A Verification Report](PHASE-05A-VERIFICATION.md) and [Phase 05A Hardening Gate](PHASE-05A-HARDENING.md) for the full D01–D24 + H01–H15 matrices (`fl17-v2-phase05a.e2e-spec.ts`, `fl17-v2-phase05a-hardening.e2e-spec.ts`, and `fl17-v2-phase05a-scale.e2e-spec.ts`). All 24 D-scenarios and 15 H-scenarios **PASS** on isolated PostgreSQL 16.
 
 Master scopes retain the repository’s groupings. The checked-in baseline has no individual definitions for all 48 IDs. No new ID-to-requirement mapping is inferred. Phase 05A brings the durable prerequisite forward without changing acceptance meanings. No Smart Revoke scenario is credited.

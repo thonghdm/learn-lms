@@ -89,6 +89,26 @@ export class AssignmentOperationsWorker
         if (!op) break;
         operationsProcessed++;
 
+        let manifestReady = op.manifestSealed;
+        let operationHalted = false;
+        while (!manifestReady && !this.shuttingDown) {
+          const prep = await this.operations.prepareOperationManifest(op, {
+            workerId: this.operations.workerId,
+            leaseMs: options?.leaseMs,
+          });
+          if (prep.completed || prep.fenced || prep.needsReview) {
+            operationHalted = true;
+            break;
+          }
+          manifestReady = prep.manifestSealed;
+        }
+
+        if (operationHalted) continue;
+        if (this.shuttingDown) {
+          await this.operations.releaseLeaseOnShutdown(op);
+          break;
+        }
+
         while (!this.shuttingDown) {
           const batchResult = await this.operations.processOperationBatch(op, {
             workerId: this.operations.workerId,
@@ -103,8 +123,13 @@ export class AssignmentOperationsWorker
             batchResult.needsReview ||
             batchResult.status !== 'PROCESSING'
           ) {
+            operationHalted = true;
             break;
           }
+        }
+
+        if (!operationHalted && this.shuttingDown) {
+          await this.operations.releaseLeaseOnShutdown(op);
         }
       }
 

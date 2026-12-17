@@ -259,10 +259,10 @@ describe('FL-17 V2 Phase 05A — Durable Assignment Operations (D01-D23)', () =>
       .send(payload)
       .expect(201);
 
-    expect(res1.body.status).toBe('READY');
-    expect(res1.body.manifestSealed).toBe(true);
-    expect(res1.body.totalItems).toBe(2);
-    expect(res1.body.appliedRevision).toBe(2);
+    expect(res1.body.status).toBe('PENDING');
+    expect(res1.body.manifestSealed).toBe(false);
+    expect(res1.body.totalItems).toBe(0);
+    expect(res1.body.appliedRevision).toBeNull();
 
     const res2 = await request(app.getHttpServer())
       .post(
@@ -290,7 +290,7 @@ describe('FL-17 V2 Phase 05A — Durable Assignment Operations (D01-D23)', () =>
       .set('x-internal-api-key', process.env.INTERNAL_API_KEY!)
       .set('Authorization', `Bearer ${admin.token}`)
       .send({
-        expectedRevision: 2,
+        expectedRevision: 1,
         dueAt: '2026-12-24T10:00:00.000Z',
         idempotencyKey: `other-${key}`,
       })
@@ -300,7 +300,7 @@ describe('FL-17 V2 Phase 05A — Durable Assignment Operations (D01-D23)', () =>
       .patch(`/admin/course-assignments/${rule.id}`)
       .set('x-internal-api-key', process.env.INTERNAL_API_KEY!)
       .set('Authorization', `Bearer ${admin.token}`)
-      .send({ expectedRevision: 2, note: 'Blocked while reserved' })
+      .send({ expectedRevision: 1, note: 'Blocked while reserved' })
       .expect(409);
 
     await worker.tick({ batchSize: 10 });
@@ -310,6 +310,9 @@ describe('FL-17 V2 Phase 05A — Durable Assignment Operations (D01-D23)', () =>
       .set('Authorization', `Bearer ${admin.token}`)
       .expect(200);
     expect(statusAfter.body.status).toBe('COMPLETED');
+    expect(statusAfter.body.manifestSealed).toBe(true);
+    expect(statusAfter.body.totalItems).toBe(2);
+    expect(statusAfter.body.appliedRevision).toBe(2);
     expect(statusAfter.body.progress.applied).toBe(2);
   });
 
@@ -417,6 +420,7 @@ describe('FL-17 V2 Phase 05A — Durable Assignment Operations (D01-D23)', () =>
     const claim1 = await ops.claimNextOperation('worker-a', 30_000);
     expect(claim1).not.toBeNull();
     expect(claim1!.fenceToken).toBe(1);
+    await ops.prepareOperationManifest(claim1!, { workerId: 'worker-a' });
 
     await expect(
       ops.processOperationBatch(claim1!, {
@@ -538,6 +542,7 @@ describe('FL-17 V2 Phase 05A — Durable Assignment Operations (D01-D23)', () =>
 
     const claim = await ops.claimNextOperation('worker-t', 30_000);
     expect(claim).not.toBeNull();
+    await ops.prepareOperationManifest(claim!, { workerId: 'worker-t' });
     const transientRes = await ops.processOperationBatch(claim!, {
       workerId: 'worker-t',
       batchSize: 1,

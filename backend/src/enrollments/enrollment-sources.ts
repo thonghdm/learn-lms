@@ -176,14 +176,37 @@ export async function recalculateEnrollmentDeadlinesForCourses(
     applicable_deadlines AS (
       SELECT
         te."id" AS enrollment_id,
-        MIN(r."dueAt") AS min_due_at,
-        (ARRAY_AGG(r."id" ORDER BY r."dueAt" ASC NULLS LAST, r."createdAt" ASC, r."id" ASC))[1] AS primary_rule_id
+        MIN(
+          CASE
+            WHEN aoi."id" IS NOT NULL THEN (op."proposedConfig"->>'dueAt')::timestamptz
+            ELSE r."dueAt"
+          END
+        ) AS min_due_at,
+        (ARRAY_AGG(
+          r."id"
+          ORDER BY
+            CASE
+              WHEN aoi."id" IS NOT NULL THEN (op."proposedConfig"->>'dueAt')::timestamptz
+              ELSE r."dueAt"
+            END ASC NULLS LAST,
+            r."createdAt" ASC,
+            r."id" ASC
+        ))[1] AS primary_rule_id
       FROM target_enrollments te
       INNER JOIN "User" u ON u."id" = te."userId"
       INNER JOIN "Membership" m ON m."userId" = u."id" AND m."organizationId" = 'default-academic' AND m."active" = TRUE
       JOIN audience a ON a.user_id = te."userId"
       JOIN rule_courses rc ON rc.id = a.rule_id AND rc."courseId" = te."courseId"
       JOIN relevant_rules r ON r.id = a.rule_id
+      LEFT JOIN "AssignmentOperation" op
+        ON op."ruleId" = r."id"
+       AND op."organizationId" = 'default-academic'
+       AND op."status" IN ('PENDING', 'READY', 'PROCESSING', 'RETRY_PENDING', 'NEEDS_REVIEW')
+      LEFT JOIN "AssignmentOperationItem" aoi
+        ON aoi."operationId" = op."id"
+       AND aoi."userId" = te."userId"
+       AND aoi."courseId" = te."courseId"
+       AND aoi."status" = 'APPLIED'
       WHERE u.active AND te.course_status <> 'ARCHIVED'
       GROUP BY te."id"
     )

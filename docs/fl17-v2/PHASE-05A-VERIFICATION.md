@@ -34,13 +34,16 @@
 | D23 | Cross-organization isolation (`404` on non-`default-academic` operation) | `fl17-v2-phase05a.e2e-spec.ts` | **PASS** |
 | D24 | 50,000-pair deadline reconciliation (1,000 employees × 50 courses + concurrent HR & learner) | `fl17-v2-phase05a-scale.e2e-spec.ts` | **PASS** |
 
-## 2. D24 50,000-Pair Scale Measurements (Local Isolated PostgreSQL 16)
+## 2. D24 50,000-Pair Scale Measurements (Local Isolated PostgreSQL 16 — Post-Hardening)
 
-- **Admission (`POST .../deadline-reconcile`, sealing 50,000 items):** `4,443 ms`
-- **Batch execution (`50` batches × `1,000` items):** `14,348 ms` total
-- **Batch latency:** `p50 = 277 ms`, `p95 = 381 ms`, `p99 = 523 ms`, `max = 523 ms`
-- **Concurrent HR updates (`5` samples during execution):** `p50 = 129 ms`, `max = 463 ms` (`0` timeouts, vs `>5,000 ms` timeout in Release 1)
-- **Concurrent learner progress (`4` samples during execution):** `p50 = 22 ms`, `max = 75 ms` (`0` timeouts)
-- **Outcomes:** `appliedCount = 50,000`, `skippedCount = 0`, `failedCount = 0`, `timeoutCount = 0`, `rssDeltaMb = 72 MB`
+- **Admission (`POST .../deadline-reconcile`, reservation only under `TenantConfig FOR UPDATE`):** `163 ms` (down from `4,443 ms`)
+- **Manifest preparation (`25` bounded keyset chunks × `2,000` items, outside `TenantConfig FOR UPDATE`):** `5,792 ms`
+- **Batch execution (`50` batches × `1,000` items):** `13,573 ms` total
+- **Batch latency:** `p50 = 239 ms`, `p95 = 482 ms`, `p99 = 526 ms`, `max = 526 ms`
+- **Concurrent HR updates (`5` samples during execution):** `p50 = 482 ms`, `max = 526 ms` (`0` timeouts, vs `>5,000 ms` timeout in Release 1)
+- **Concurrent learner progress (`4` samples during execution):** `p50 = 17 ms`, `max = 33 ms` (`0` timeouts)
+- **Outcomes:** `appliedCount = 50,000`, `skippedCount = 0`, `failedCount = 0`, `timeoutCount = 0`, `rssDeltaMb = 90 MB`
+
+See [Phase 05A Hardening Gate (H01–H15)](PHASE-05A-HARDENING.md) for full hardening verification (`fl17-v2-phase05a-hardening.e2e-spec.ts` 7/7 PASS) and the 12-suite PostgreSQL 16 regression gate.
 
 *Note: Measurements are from local isolated PostgreSQL 16 and do not constitute production SLA claims.*
