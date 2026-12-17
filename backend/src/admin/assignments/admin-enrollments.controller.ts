@@ -13,7 +13,7 @@ import {
 import { JwtAuthGuard } from '../../auth/jwt-auth.guard';
 import {
   AcademicAccess,
-  RequirePermission,
+  RequireAnyPermission,
 } from '../../rbac/permissions.decorator';
 import { PermissionsGuard } from '../../rbac/permissions.guard';
 import {
@@ -31,7 +31,10 @@ export class AdminEnrollmentsController {
 
   @Header('Cache-Control', 'private, no-store')
   @Get()
-  @RequirePermission('course_assignment', 'view')
+  @RequireAnyPermission(
+    { module: 'enrollment_management', action: 'view' },
+    { module: 'course_assignment', action: 'view' },
+  )
   listEnrollments(@Req() req, @Query() query: AdminEnrollmentsQueryDto) {
     return this.enrollments.listEnrollments(req.user, query);
   }
@@ -39,7 +42,10 @@ export class AdminEnrollmentsController {
   @Header('Cache-Control', 'private, no-store')
   @Post(':id/cancel')
   @HttpCode(200)
-  @RequirePermission('course_assignment', 'delete')
+  @RequireAnyPermission(
+    { module: 'enrollment_management', action: 'delete' },
+    { module: 'course_assignment', action: 'delete' },
+  )
   cancelEnrollment(
     @Req() req,
     @Param('id') id: string,
@@ -51,7 +57,10 @@ export class AdminEnrollmentsController {
   @Header('Cache-Control', 'private, no-store')
   @Post(':id/reactivate')
   @HttpCode(200)
-  @RequirePermission('course_assignment', 'create')
+  @RequireAnyPermission(
+    { module: 'enrollment_management', action: 'create' },
+    { module: 'course_assignment', action: 'create' },
+  )
   reactivateEnrollment(
     @Req() req,
     @Param('id') id: string,

@@ -33,7 +33,9 @@ function CoursesAccess({ children }: { children: React.ReactNode }) {
     ? "/admin/course-assignments?pageSize=1"
     : tab === "enrollment-requests"
       ? "/admin/enrollment-requests?pageSize=1"
-      : tab === "programs" ? "/admin/programs?pageSize=1" : null;
+      : tab === "enrollments"
+        ? "/admin/enrollments?pageSize=1"
+        : tab === "programs" ? "/admin/programs?pageSize=1" : null;
   return <AdminSession probe={probe}>{children}</AdminSession>;
 }
 

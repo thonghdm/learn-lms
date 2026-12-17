@@ -237,9 +237,6 @@ export function MainNav({
               >
                 <Link href="/auth/signin">{d.signIn}</Link>
               </Button>
-              <Button size="sm" asChild className="h-8 rounded-full px-3.5">
-                <Link href="/auth/signup">{d.getStarted}</Link>
-              </Button>
             </>
           )}
         </div>
@@ -439,13 +436,6 @@ export function MainNav({
                     onClick={() => setMobileMenuOpen(false)}
                   >
                     <Link href="/auth/signin">{d.signIn}</Link>
-                  </Button>
-                  <Button
-                    asChild
-                    className="min-h-11 w-full"
-                    onClick={() => setMobileMenuOpen(false)}
-                  >
-                    <Link href="/auth/signup">{d.getStarted}</Link>
                   </Button>
                 </>
               )}

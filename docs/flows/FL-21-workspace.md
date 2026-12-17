@@ -43,6 +43,8 @@ sequenceDiagram
 
 Mỗi request workspace có deadline 15 giây. Trang chi tiết hủy tải và báo cáo cũ khi rời trang hoặc khi yêu cầu bị thay thế. [B-015](../BUGS.md#b-015).
 
+**Gate 1 (`BIZ-14`):** Phân hệ `/organizations*` mặc định tắt qua `PRIVATE_ORGANIZATIONS_ENABLED` (`404` trên API) và `NEXT_PUBLIC_PRIVATE_ORGANIZATIONS_ENABLED` (UI thông báo tắt), giữ nguyên dữ liệu lịch sử và `NotificationsModule` dùng chung. `OrganizationsService.accept` dùng cập nhật nguyên tử `acceptedAt: null`; `OrganizationAccess`, `TrainingService` và `NotificationsService` kiểm tra đồng thời `User.active` và `Membership.active` (`gate1-policies.e2e-spec.ts`).
+
 ## Checklist QA
 
 - [ ] **Happy path** — Tạo org, mời, join và gắn team.

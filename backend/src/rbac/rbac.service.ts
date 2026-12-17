@@ -136,9 +136,18 @@ export class RbacService {
     work: (db: Db, current: Actor) => Promise<T>,
     timeout?: number,
   ) {
+    return this.mutateAcademicAny(actor, [{ module, action }], work, timeout);
+  }
+
+  mutateAcademicAny<T>(
+    actor: SessionActor,
+    requirements: Array<{ module: RbacModuleKey; action: RbacAction }>,
+    work: (db: Db, current: Actor) => Promise<T>,
+    timeout?: number,
+  ) {
     return this.mutate(async (db) => {
       const current = await this.sessionActor(db, actor);
-      if (!hasPermission(current, module, action))
+      if (!requirements.some((r) => hasPermission(current, r.module, r.action)))
         throw new ForbiddenException('Permission denied');
       return work(db, current);
     }, timeout);

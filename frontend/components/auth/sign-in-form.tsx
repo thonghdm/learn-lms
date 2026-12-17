@@ -1,18 +1,15 @@
 "use client";
 
-import { useSyncExternalStore } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
 import { signIn } from "next-auth/react";
-import Link from "next/link";
 import { AlertCircle } from "lucide-react";
 import { toast } from "sonner";
 import { useSafeMutation } from "@/hooks/useAsyncLifecycle";
 import { ButtonLoading } from "@/components/ui/button";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { AuthCard, AuthField } from "@/components/auth/auth-field";
-import { buildAuthHref, safeCallbackUrl } from "@/lib/callback-url";
 import { useLocale } from "@/lib/i18n/use-locale";
 
 class SignInFailure extends Error {}
@@ -37,16 +34,9 @@ function mapSignInError(
   }
 }
 
-const emptySubscribe = () => () => undefined;
-
 export function SignInForm() {
   const { t } = useLocale();
   const d = t.learningUi;
-  const callbackUrl = useSyncExternalStore(
-    emptySubscribe,
-    () => safeCallbackUrl(window.location.search, window.location.origin),
-    () => null,
-  );
 
   const formSchema = z.object({
     username: z
@@ -93,14 +83,7 @@ export function SignInForm() {
       eyebrow={d.welcome}
       title={d.signIn}
       description={d.signInDescription}
-      footer={
-        <>
-          {d.noAccount}{" "}
-          <Link href={buildAuthHref("/auth/signup", callbackUrl)} className="link">
-            {d.createAccount}
-          </Link>
-        </>
-      }
+      footer={<span>{t.signUpForm.hrProvisionedHint}</span>}
     >
       {formError ? (
         <Alert variant="destructive">

@@ -87,10 +87,12 @@ export class EnrollmentRequestsService {
     approve: boolean,
     dto: ReviewRequestDto,
   ) {
-    return this.rbac.mutateAcademic(
+    return this.rbac.mutateAcademicAny(
       actor,
-      'course_assignment',
-      'update',
+      [
+        { module: 'enrollment_management', action: 'update' },
+        { module: 'course_assignment', action: 'update' },
+      ],
       async (db) => {
         const actorId = actor.id;
         const scope = await reviewScope(db, actorId, 'update');

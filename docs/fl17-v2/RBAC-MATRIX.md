@@ -30,6 +30,6 @@ All FL-17 assignment, program, and enrollment routes operate exclusively on `org
 | `GET /admin/assignment-previews/:previewId` & `/items` *(Phase 05B)* | `JwtAuthGuard`, `PermissionsGuard`, `@AcademicAccess()` | `course_assignment:view` | `default-academic` + `actorId === actor.id` (`403` otherwise) | N/A (read-only) |
 | `POST /admin/assignment-previews/:previewId/validate` *(Phase 05B)* | `JwtAuthGuard`, `PermissionsGuard`, `@AcademicAccess()` | `course_assignment:update` (`EDIT`) / `course_assignment:delete` (`DELETE`) | `default-academic` + `actorId === actor.id` (`403` otherwise) | Read-only (`RepeatableRead`) |
 
-## 3. Release 1 RBAC Decision
+## 3. Release 1 & Gate 1 RBAC Decision
 
-`RBAC_MODULES.course_assignment` (`backend/src/rbac/rbac.constants.ts:8`) already defines `['view', 'create', 'update', 'delete']`. No new RBAC module or action is required for Release 1 `PATCH /admin/course-assignments/:id` — it uses the existing `course_assignment:update` permission.
+`RBAC_MODULES.course_assignment` (`backend/src/rbac/rbac.constants.ts:8`) covers central training administration (`/admin/course-assignments*`, `/admin/assignment-previews*`, `/admin/assignment-operations*`). In Gate 1 (`BIZ-04`), `RBAC_MODULES.enrollment_management` was added for scoped regional/store management (`/admin/enrollment-requests*`, `/admin/enrollments*` within `managedOrgUnitIds`). `EnrollmentRequestsController` and `AdminEnrollmentsController` accept `enrollment_management:<action>` or `course_assignment:<action>` (preserving FL-17 V2 compatibility), while `storeManager` and `regionalManager` role presets use `enrollment_management` so local managers are denied (`403`) on central rule administration.

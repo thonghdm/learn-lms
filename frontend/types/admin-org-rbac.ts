@@ -13,6 +13,7 @@ export type RbacModule =
   | "role"
   | "course"
   | "course_assignment"
+  | "enrollment_management"
   | "course_homework"
   | "quiz"
   | "quiz_assignment"

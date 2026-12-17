@@ -51,5 +51,6 @@ Evidence from the original audit is retained for R1-AC01–R1-AC05. See [command
 - **Phase 06 (S01–S32):** All **PASS** (`fl17-v2-phase06.e2e-spec.ts`, `fl17-v2-phase06-scale.e2e-spec.ts`, Playwright `fl17-v2-phase06-smart-revoke.spec.ts` & `fl17-v2-phase06-live.spec.ts`). See [Phase 06 Verification](PHASE-06-VERIFICATION.md).
 - **Phase 07 (E01–E42):** All **PASS** (`fl17-v2-phase07.e2e-spec.ts`, `fl17-v2-phase07-scale.e2e-spec.ts`, Playwright `fl17-v2-phase07-live.spec.ts`). See [Phase 07 Verification](PHASE-07-VERIFICATION.md).
 - **Phase 08 (G01–G08):** All **PASS** (`fl17-v2-phase08-gate.e2e-spec.ts`, 18-suite final-candidate E2E regression, 50k scale, migration/worker lifecycle, mocked + live Playwright). See [Release 2 Final Gate](RELEASE-2-FINAL-GATE.md).
+- **Gate 1 (`BIZ-01..04`, `BIZ-14`, `M19`):** All **PASS** (`gate1-policies.e2e-spec.ts`, `gate1-m19.e2e-spec.ts`, `fl17-v2-phase08-gate.e2e-spec.ts`). See [Master Hardening Plan §16](../BUG-17122026/LMS-MASTER-HARDENING-IMPLEMENTATION-PLAN.md).
 
 Master scopes retain the repository’s groupings. The checked-in baseline has no individual definitions for all 48 IDs. No new ID-to-requirement mapping is inferred. Phase 05A brings the durable prerequisite forward without changing acceptance meanings; Phase 06–08 Smart Revoke and Edit/Policy execution are verified under `AC21–AC38`.

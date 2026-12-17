@@ -182,10 +182,18 @@ export class OrganizationsService {
   }
   async accept(user: Actor, token: string) {
     return this.db.$transaction(async (tx) => {
+      const actorUser = await tx.user.findUnique({
+        where: { id: user.id },
+        select: { active: true },
+      });
+      if (!actorUser?.active) {
+        throw new ForbiddenException('Account suspended');
+      }
+      const now = new Date();
       const invite = await tx.invitation.findUnique({
         where: { tokenHash: createHash('sha256').update(token).digest('hex') },
       });
-      if (!invite || invite.acceptedAt || invite.expiresAt <= new Date())
+      if (!invite || invite.acceptedAt || invite.expiresAt <= now)
         throw new BadRequestException(
           'Invitation is invalid, expired, or already accepted',
         );
@@ -205,7 +213,19 @@ export class OrganizationsService {
         throw new ForbiddenException(
           'Ask your organization administrator to reactivate your membership',
         );
-      // A stale invitation must never change the privileges of an existing member.
+      const claimed = await tx.invitation.updateMany({
+        where: {
+          id: invite.id,
+          acceptedAt: null,
+          expiresAt: { gt: now },
+        },
+        data: { acceptedAt: now },
+      });
+      if (claimed.count === 0) {
+        throw new BadRequestException(
+          'Invitation is invalid, expired, or already accepted',
+        );
+      }
       if (!membership)
         await tx.membership.create({
           data: {
@@ -214,10 +234,6 @@ export class OrganizationsService {
             role: invite.role,
           },
         });
-      await tx.invitation.update({
-        where: { id: invite.id },
-        data: { acceptedAt: new Date() },
-      });
       return { organizationId: invite.organizationId };
     });
   }

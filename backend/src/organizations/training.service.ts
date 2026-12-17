@@ -15,12 +15,17 @@ export class TrainingService implements OnModuleInit, OnModuleDestroy {
   private readonly logger = new Logger(TrainingService.name);
   constructor(private readonly db: PrismaService, private readonly access: OrganizationAccess, private readonly notifications: NotificationsService, private readonly config: ConfigService) {}
   onModuleInit() {
-    if (this.config.get('TRAINING_WORKER_ENABLED') === 'false') return;
+    if (
+      this.config.get('TRAINING_WORKER_ENABLED') === 'false' ||
+      process.env.PRIVATE_ORGANIZATIONS_ENABLED !== 'true'
+    )
+      return;
     this.timer = setInterval(() => void this.tick().catch(() => this.logger.error('Training worker failed; it will retry next minute')), 60000);
     this.timer.unref();
   }
   onModuleDestroy() { if (this.timer) clearInterval(this.timer); }
   async tick(now = new Date()) {
+    if (process.env.PRIVATE_ORGANIZATIONS_ENABLED !== 'true') return;
     if (this.running) return;
     this.running = true;
     try { await this.openRenewals(now); await this.notifications.generateReminders(now); } finally { this.running = false; }
@@ -45,7 +50,14 @@ export class TrainingService implements OnModuleInit, OnModuleDestroy {
     ids = [...new Set(ids)];
     if (!ids.length) throw new BadRequestException('Select at least one employee or a nonempty team');
     const visible = self ? ids : await this.access.visibleUserIds(ctx);
-    const members = await this.db.membership.findMany({ where: { organizationId: ctx.organization.id, active: true, userId: { in: ids } } });
+    const members = await this.db.membership.findMany({
+      where: {
+        organizationId: ctx.organization.id,
+        active: true,
+        userId: { in: ids },
+        user: { active: true },
+      },
+    });
     if (members.length !== ids.length || ids.some(id => !visible.includes(id))) throw new ForbiddenException('Select active employees within your management scope');
     return this.db.$transaction(async tx => {
       // Acquire overlapping batches in a consistent order.
@@ -135,8 +147,11 @@ export class TrainingService implements OnModuleInit, OnModuleDestroy {
     for (const certificate of certificates) {
       if (!certificate.cycle) continue;
       const { assignment } = certificate.cycle;
-      const member = await this.db.membership.findUnique({ where: { organizationId_userId: { organizationId: assignment.organizationId, userId: assignment.userId } }, include: { organization: true } });
-      if (!member?.active) continue;
+      const member = await this.db.membership.findUnique({
+        where: { organizationId_userId: { organizationId: assignment.organizationId, userId: assignment.userId } },
+        include: { organization: true, user: { select: { active: true } } },
+      });
+      if (!member?.active || !member.user?.active) continue;
       const modules = JSON.parse(member.organization.modules);
       // Renewal uses the prior published requirements; policy edits affect new assignments.
       const snapshot: CourseSnapshot = JSON.parse(certificate.cycle.snapshot);

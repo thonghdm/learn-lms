@@ -296,6 +296,9 @@ export const vi: Messages = {
     itemType: "bài học",
   },
   organizationWorkspace: {
+    moduleDisabledTitle: "Đã tắt không gian tổ chức riêng",
+    moduleDisabledDescription:
+      "Hệ thống hiện chỉ sử dụng danh mục đào tạo học thuật tập trung. Không gian tổ chức riêng hiện đang tắt.",
     created: "Đã tạo tổ chức",
     certMissing: "Không tìm thấy chứng chỉ trong tổ chức này.",
     spaces: "Không gian học tập của bạn",
@@ -2232,6 +2235,8 @@ export const vi: Messages = {
       course: "Quản lý nội dung và trạng thái xuất bản khóa học.",
       course_assignment:
         "Phân công khóa học và chương trình đào tạo cho người học.",
+      enrollment_management:
+        "Duyệt yêu cầu đăng ký và quản lý ghi danh học viên trong phạm vi đơn vị quản lý.",
       course_homework: "Xem và chấm bài tập của người học trong khóa học.",
       personality_question: "Ngân hàng câu hỏi tính cách",
       personality_assessment: "Bộ khảo sát tính cách",
@@ -2285,6 +2290,7 @@ export const vi: Messages = {
       role: "Vai trò và quyền",
       course: "Khóa học",
       course_assignment: "Phân công khóa học",
+      enrollment_management: "Quản lý ghi danh",
       course_homework: "Bài tập khóa học",
       personality_question: "Ngân hàng câu hỏi tính cách",
       personality_assessment: "Bộ khảo sát tính cách",
@@ -4670,6 +4676,11 @@ export const vi: Messages = {
     title: "Tạo tài khoản",
     description:
       "Chỉ mất khoảng một phút. Bạn có thể cập nhật thông tin sau trong hồ sơ.",
+    registrationDisabledTitle: "Đã tắt tự đăng ký tài khoản",
+    registrationDisabledDescription:
+      "Tài khoản học viên được cấp bởi bộ phận Nhân sự hoặc Quản trị đào tạo. Vui lòng đăng nhập bằng tài khoản đã được cấp.",
+    hrProvisionedHint:
+      "Tài khoản được cấp bởi Nhân sự hoặc Quản trị đào tạo.",
     haveAccount: "Bạn đã có tài khoản?",
     firstName: "Tên",
     lastName: "Họ",

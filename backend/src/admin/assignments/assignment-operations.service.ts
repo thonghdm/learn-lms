@@ -1196,6 +1196,11 @@ export class AssignmentOperationsService {
       courseId: string;
       enrollmentId: string | null;
       sessionIds: string[];
+      seats: Array<{
+        sessionId: string;
+        attendanceId: string;
+        updatedAtMs: number;
+      }>;
     }> = [];
     const attendedDriftPairs: Array<{
       userId: string;
@@ -1208,6 +1213,8 @@ export class AssignmentOperationsService {
       const courseIds = [...new Set(remainingItems.map((i) => i.courseId))];
       const attendances = await this.db.$queryRaw<
         Array<{
+          id: string;
+          updatedAt: Date;
           userId: string;
           courseId: string;
           sessionId: string;
@@ -1217,7 +1224,7 @@ export class AssignmentOperationsService {
           learnerSignatureKey: string | null;
         }>
       >`
-        SELECT oa."userId", os."courseId", oa."sessionId", oa."status",
+        SELECT oa."id", oa."updatedAt", oa."userId", os."courseId", oa."sessionId", oa."status",
                oa."checkedInAt", oa."checkedOutAt", oa."learnerSignatureKey"
         FROM "OfflineAttendance" oa
         INNER JOIN "OfflineSession" os ON os."id" = oa."sessionId"
@@ -1226,7 +1233,10 @@ export class AssignmentOperationsService {
           AND oa."status" <> 'CANCELLED'
       `;
 
-      const regByPair = new Map<string, string[]>();
+      const regByPair = new Map<
+        string,
+        Array<{ sessionId: string; attendanceId: string; updatedAtMs: number }>
+      >();
       const attByPair = new Map<string, string[]>();
       for (const oa of attendances) {
         const pk = `${oa.userId}:${oa.courseId}`;
@@ -1237,7 +1247,11 @@ export class AssignmentOperationsService {
           oa.learnerSignatureKey === null
         ) {
           const list = regByPair.get(pk) ?? [];
-          list.push(oa.sessionId);
+          list.push({
+            sessionId: oa.sessionId,
+            attendanceId: oa.id,
+            updatedAtMs: oa.updatedAt.getTime(),
+          });
           regByPair.set(pk, list);
         } else {
           const list = attByPair.get(pk) ?? [];
@@ -1248,7 +1262,11 @@ export class AssignmentOperationsService {
 
       for (const item of remainingItems) {
         const pk = `${item.userId}:${item.courseId}`;
-        const regSessions = [...new Set(regByPair.get(pk) ?? [])].sort();
+        const regSeats = (regByPair.get(pk) ?? []).sort((a, b) =>
+          a.sessionId.localeCompare(b.sessionId) ||
+          a.attendanceId.localeCompare(b.attendanceId),
+        );
+        const regSessions = [...new Set(regSeats.map((s) => s.sessionId))].sort();
         const attSessions = [...new Set(attByPair.get(pk) ?? [])].sort();
         if (attSessions.length > 0) {
           attendedDriftPairs.push({
@@ -1257,9 +1275,9 @@ export class AssignmentOperationsService {
             sessionIds: attSessions,
           });
         }
-        const consentedSet = consentedMap.get(pk);
-        const unconsented = regSessions.filter(
-          (sid) => !op.offlineSeatConsent || !consentedSet?.has(sid),
+        const consentedEntry = consentedMap.get(pk);
+        const unconsented = regSeats.filter(
+          (seat) => !this.hasBoundSeatConsent(op.offlineSeatConsent, consentedEntry, seat),
         );
         if (unconsented.length > 0) {
           newlyAddedOfflineSeats.push({
@@ -1267,6 +1285,7 @@ export class AssignmentOperationsService {
             courseId: item.courseId,
             enrollmentId: item.enrollmentId,
             sessionIds: regSessions,
+            seats: regSeats,
           });
         }
       }
@@ -1403,23 +1422,66 @@ export class AssignmentOperationsService {
               });
             }
             nextOfflineSeatConsent = true;
-            const merged = new Map<string, Set<string>>();
+            const merged = new Map<
+              string,
+              {
+                sessionIds: Set<string>;
+                seats: Map<
+                  string,
+                  {
+                    sessionId: string;
+                    attendanceId: string;
+                    updatedAtMs: number;
+                  }
+                >;
+              }
+            >();
             for (const entry of nextConsentedOfflineSeats) {
-              merged.set(
-                `${entry.userId}:${entry.courseId}`,
-                new Set(entry.sessionIds),
-              );
+              const seatMap = new Map<
+                string,
+                {
+                  sessionId: string;
+                  attendanceId: string;
+                  updatedAtMs: number;
+                }
+              >();
+              for (const s of entry.seats ?? []) {
+                seatMap.set(`${s.sessionId}:${s.attendanceId}:${s.updatedAtMs}`, s);
+              }
+              merged.set(`${entry.userId}:${entry.courseId}`, {
+                sessionIds: new Set(entry.sessionIds),
+                seats: seatMap,
+              });
             }
             for (const seat of remainingPreview.newlyAddedOfflineSeats) {
               const pk = `${seat.userId}:${seat.courseId}`;
-              const set = merged.get(pk) ?? new Set<string>();
-              for (const sid of seat.sessionIds) set.add(sid);
-              merged.set(pk, set);
+              const bucket = merged.get(pk) ?? {
+                sessionIds: new Set<string>(),
+                seats: new Map(),
+              };
+              for (const sid of seat.sessionIds) bucket.sessionIds.add(sid);
+              for (const s of seat.seats) {
+                bucket.seats.set(
+                  `${s.sessionId}:${s.attendanceId}:${s.updatedAtMs}`,
+                  s,
+                );
+              }
+              merged.set(pk, bucket);
             }
             nextConsentedOfflineSeats = [...merged.entries()].map(
-              ([pk, sids]) => {
+              ([pk, bucket]) => {
                 const [userId, courseId] = pk.split(':');
-                return { userId, courseId, sessionIds: [...sids].sort() };
+                return {
+                  userId,
+                  courseId,
+                  sessionIds: [...bucket.sessionIds].sort(),
+                  seats: [...bucket.seats.values()].sort(
+                    (a, b) =>
+                      a.sessionId.localeCompare(b.sessionId) ||
+                      a.attendanceId.localeCompare(b.attendanceId) ||
+                      a.updatedAtMs - b.updatedAtMs,
+                  ),
+                };
               },
             );
           }
@@ -3360,6 +3422,7 @@ export class AssignmentOperationsService {
       tx.$queryRaw<
         Array<{
           id: string;
+          updatedAt: Date;
           userId: string;
           status: string;
           checkedInAt: Date | null;
@@ -3372,6 +3435,7 @@ export class AssignmentOperationsService {
       >`
         SELECT
           oa."id",
+          oa."updatedAt",
           oa."userId",
           oa."status"::text AS "status",
           oa."checkedInAt",
@@ -3466,7 +3530,10 @@ export class AssignmentOperationsService {
     }
 
     const offlineActiveSet = new Set<string>();
-    const offlineRegisteredSessionsMap = new Map<string, string[]>();
+    const offlineRegisteredSeatsMap = new Map<
+      string,
+      Array<{ sessionId: string; attendanceId: string; updatedAtMs: number }>
+    >();
     for (const oa of offlineAttendances) {
       const pk = pair(oa.userId, oa.courseId);
       const hasEvidence =
@@ -3483,9 +3550,13 @@ export class AssignmentOperationsService {
         oa.status === 'REGISTERED' &&
         oa.sessionStatus === 'SCHEDULED'
       ) {
-        const list = offlineRegisteredSessionsMap.get(pk) ?? [];
-        list.push(oa.sessionId);
-        offlineRegisteredSessionsMap.set(pk, list);
+        const list = offlineRegisteredSeatsMap.get(pk) ?? [];
+        list.push({
+          sessionId: oa.sessionId,
+          attendanceId: oa.id,
+          updatedAtMs: oa.updatedAt.getTime(),
+        });
+        offlineRegisteredSeatsMap.set(pk, list);
       }
     }
 
@@ -3550,12 +3621,19 @@ export class AssignmentOperationsService {
         }
       }
 
-      const registeredForPair = offlineRegisteredSessionsMap.get(pk) ?? [];
-      const consentedSessionsForPair = consentedOfflineMap.get(pk);
+      const registeredSeatsForPair = offlineRegisteredSeatsMap.get(pk) ?? [];
+      const registeredForPair = registeredSeatsForPair.map((s) => s.sessionId);
+      const consentedEntryForPair = consentedOfflineMap.get(pk);
       const pairHasBoundOfflineConsent =
         op.offlineSeatConsent &&
-        (registeredForPair.length === 0 ||
-          registeredForPair.every((sid) => consentedSessionsForPair?.has(sid)));
+        (registeredSeatsForPair.length === 0 ||
+          registeredSeatsForPair.every((seat) =>
+            this.hasBoundSeatConsent(
+              op.offlineSeatConsent,
+              consentedEntryForPair,
+              seat,
+            ),
+          ));
 
       let decision = evaluateSmartRevokePairDecision({
         enrollmentStatus: enrollment.status as EnrollmentStatus,
@@ -4359,7 +4437,16 @@ export class AssignmentOperationsService {
     db: Db,
     previewId: string,
   ): Promise<
-    Array<{ userId: string; courseId: string; sessionIds: string[] }>
+    Array<{
+      userId: string;
+      courseId: string;
+      sessionIds: string[];
+      seats: Array<{
+        sessionId: string;
+        attendanceId: string;
+        updatedAtMs: number;
+      }>;
+    }>
   > {
     const items = await db.assignmentChangePreviewItem.findMany({
       where: {
@@ -4373,56 +4460,173 @@ export class AssignmentOperationsService {
       },
       orderBy: [{ userId: 'asc' }, { courseId: 'asc' }],
     });
-    return items
+    const normalized = items
       .map((item) => ({
         userId: item.userId,
         courseId: item.courseId,
         sessionIds: this.sortedStringList(item.offlineSessionIds),
       }))
       .filter((item) => item.sessionIds.length > 0);
+    if (normalized.length === 0) return [];
+
+    const userIds = [...new Set(normalized.map((i) => i.userId))];
+    const sessionIds = [...new Set(normalized.flatMap((i) => i.sessionIds))];
+    const attendances = await db.offlineAttendance.findMany({
+      where: {
+        userId: { in: userIds },
+        sessionId: { in: sessionIds },
+        status: 'REGISTERED',
+        checkedInAt: null,
+        checkedOutAt: null,
+        learnerSignatureKey: null,
+      },
+      select: {
+        id: true,
+        userId: true,
+        sessionId: true,
+        updatedAt: true,
+        session: { select: { courseId: true } },
+      },
+    });
+    const seatMap = new Map<
+      string,
+      Array<{ sessionId: string; attendanceId: string; updatedAtMs: number }>
+    >();
+    for (const oa of attendances) {
+      const pk = `${oa.userId}:${oa.session.courseId}`;
+      const list = seatMap.get(pk) ?? [];
+      list.push({
+        sessionId: oa.sessionId,
+        attendanceId: oa.id,
+        updatedAtMs: oa.updatedAt.getTime(),
+      });
+      seatMap.set(pk, list);
+    }
+
+    return normalized.map((item) => {
+      const allowedSessions = new Set(item.sessionIds);
+      const seats = (seatMap.get(`${item.userId}:${item.courseId}`) ?? [])
+        .filter((s) => allowedSessions.has(s.sessionId))
+        .sort(
+          (a, b) =>
+            a.sessionId.localeCompare(b.sessionId) ||
+            a.attendanceId.localeCompare(b.attendanceId),
+        );
+      return {
+        userId: item.userId,
+        courseId: item.courseId,
+        sessionIds: item.sessionIds,
+        seats,
+      };
+    });
   }
 
   private parseConsentedOfflineSeats(op: AssignmentOperation): Array<{
     userId: string;
     courseId: string;
     sessionIds: string[];
+    seats?: Array<{
+      sessionId: string;
+      attendanceId: string;
+      updatedAtMs: number;
+    }>;
   }> {
     const raw = (
       op as AssignmentOperation & { consentedOfflineSeats?: unknown }
     ).consentedOfflineSeats;
     if (!Array.isArray(raw)) return [];
-    return raw
-      .filter(
-        (
-          entry,
-        ): entry is {
-          userId: string;
-          courseId: string;
-          sessionIds: string[];
-        } =>
-          Boolean(
-            entry &&
-            typeof entry === 'object' &&
-            typeof (entry as { userId?: unknown }).userId === 'string' &&
-            typeof (entry as { courseId?: unknown }).courseId === 'string' &&
-            Array.isArray((entry as { sessionIds?: unknown }).sessionIds),
-          ),
-      )
-      .map((entry) => ({
-        userId: entry.userId,
-        courseId: entry.courseId,
-        sessionIds: [...new Set(entry.sessionIds)].sort(),
-      }));
+    const results: Array<{
+      userId: string;
+      courseId: string;
+      sessionIds: string[];
+      seats?: Array<{
+        sessionId: string;
+        attendanceId: string;
+        updatedAtMs: number;
+      }>;
+    }> = [];
+    for (const item of raw as unknown[]) {
+      if (!item || typeof item !== 'object') continue;
+      const rec = item as Record<string, unknown>;
+      if (
+        typeof rec.userId !== 'string' ||
+        typeof rec.courseId !== 'string' ||
+        !Array.isArray(rec.sessionIds)
+      ) {
+        continue;
+      }
+      const sessionIds = [
+        ...new Set(
+          rec.sessionIds.filter((s): s is string => typeof s === 'string'),
+        ),
+      ].sort();
+      const parsedSeats = Array.isArray(rec.seats)
+        ? rec.seats.filter(
+            (
+              s,
+            ): s is {
+              sessionId: string;
+              attendanceId: string;
+              updatedAtMs: number;
+            } =>
+              Boolean(
+                s &&
+                typeof s === 'object' &&
+                typeof (s as { sessionId?: unknown }).sessionId === 'string' &&
+                typeof (s as { attendanceId?: unknown }).attendanceId ===
+                  'string' &&
+                typeof (s as { updatedAtMs?: unknown }).updatedAtMs ===
+                  'number',
+              ),
+          )
+        : undefined;
+      results.push({
+        userId: rec.userId,
+        courseId: rec.courseId,
+        sessionIds,
+        ...(parsedSeats !== undefined ? { seats: parsedSeats } : {}),
+      });
+    }
+    return results;
   }
 
   private buildConsentedOfflineMap(
     op: AssignmentOperation,
-  ): Map<string, Set<string>> {
-    const map = new Map<string, Set<string>>();
+  ): Map<string, { sessionIds: Set<string>; seatKeys: Set<string> | null }> {
+    const map = new Map<
+      string,
+      { sessionIds: Set<string>; seatKeys: Set<string> | null }
+    >();
     for (const entry of this.parseConsentedOfflineSeats(op)) {
-      map.set(`${entry.userId}:${entry.courseId}`, new Set(entry.sessionIds));
+      map.set(`${entry.userId}:${entry.courseId}`, {
+        sessionIds: new Set(entry.sessionIds),
+        seatKeys:
+          entry.seats !== undefined
+            ? new Set(
+                entry.seats.map(
+                  (s) => `${s.sessionId}:${s.attendanceId}:${s.updatedAtMs}`,
+                ),
+              )
+            : null,
+      });
     }
     return map;
+  }
+
+  private hasBoundSeatConsent(
+    offlineSeatConsent: boolean,
+    consentedEntry:
+      | { sessionIds: Set<string>; seatKeys: Set<string> | null }
+      | undefined,
+    seat: { sessionId: string; attendanceId: string; updatedAtMs: number },
+  ): boolean {
+    if (!offlineSeatConsent || !consentedEntry) return false;
+    if (consentedEntry.seatKeys !== null) {
+      return consentedEntry.seatKeys.has(
+        `${seat.sessionId}:${seat.attendanceId}:${seat.updatedAtMs}`,
+      );
+    }
+    return consentedEntry.sessionIds.has(seat.sessionId);
   }
 
   private async processEditRuleBatchInTx(
@@ -4658,6 +4862,8 @@ export class AssignmentOperationsService {
       }),
       tx.$queryRaw<
         Array<{
+          id: string;
+          updatedAt: Date;
           userId: string;
           courseId: string;
           sessionId: string;
@@ -4667,7 +4873,7 @@ export class AssignmentOperationsService {
           learnerSignatureKey: string | null;
         }>
       >`
-        SELECT oa."userId", os."courseId", oa."sessionId", oa."status",
+        SELECT oa."id", oa."updatedAt", oa."userId", os."courseId", oa."sessionId", oa."status",
                oa."checkedInAt", oa."checkedOutAt", oa."learnerSignatureKey"
         FROM "OfflineAttendance" oa
         INNER JOIN "OfflineSession" os ON os."id" = oa."sessionId"
@@ -4745,7 +4951,10 @@ export class AssignmentOperationsService {
       }
     }
     const offlineActiveSet = new Set<string>();
-    const offlineRegisteredSessionsMap = new Map<string, string[]>();
+    const offlineRegisteredSeatsMap = new Map<
+      string,
+      Array<{ sessionId: string; attendanceId: string; updatedAtMs: number }>
+    >();
     for (const oa of offlineAttendances) {
       const pk = `${oa.userId}:${oa.courseId}`;
       if (
@@ -4756,9 +4965,13 @@ export class AssignmentOperationsService {
       ) {
         offlineActiveSet.add(pk);
       } else {
-        const list = offlineRegisteredSessionsMap.get(pk) ?? [];
-        list.push(oa.sessionId);
-        offlineRegisteredSessionsMap.set(pk, list);
+        const list = offlineRegisteredSeatsMap.get(pk) ?? [];
+        list.push({
+          sessionId: oa.sessionId,
+          attendanceId: oa.id,
+          updatedAtMs: oa.updatedAt.getTime(),
+        });
+        offlineRegisteredSeatsMap.set(pk, list);
       }
     }
     const previewOutcomeMap = new Map(
@@ -4971,13 +5184,18 @@ export class AssignmentOperationsService {
           }
         }
 
-        const registeredForPair = offlineRegisteredSessionsMap.get(pk) ?? [];
-        const consentedSessionsForPair = consentedOfflineMap.get(pk);
+        const registeredSeatsForPair = offlineRegisteredSeatsMap.get(pk) ?? [];
+        const registeredForPair = registeredSeatsForPair.map((s) => s.sessionId);
+        const consentedEntryForPair = consentedOfflineMap.get(pk);
         const pairHasBoundOfflineConsent =
           op.offlineSeatConsent &&
-          (registeredForPair.length === 0 ||
-            registeredForPair.every((sid) =>
-              consentedSessionsForPair?.has(sid),
+          (registeredSeatsForPair.length === 0 ||
+            registeredSeatsForPair.every((seat) =>
+              this.hasBoundSeatConsent(
+                op.offlineSeatConsent,
+                consentedEntryForPair,
+                seat,
+              ),
             ));
 
         let decision = evaluateSmartRevokePairDecision({

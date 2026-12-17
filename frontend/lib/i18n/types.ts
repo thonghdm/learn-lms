@@ -842,6 +842,8 @@ export interface Messages {
     itemType: string;
   };
   organizationWorkspace: {
+    moduleDisabledTitle: string;
+    moduleDisabledDescription: string;
     created: string;
     certMissing: string;
     spaces: string;
@@ -1169,6 +1171,9 @@ export interface Messages {
     success: string;
     errorTitle: string;
     error: string;
+    registrationDisabledTitle: string;
+    registrationDisabledDescription: string;
+    hrProvisionedHint: string;
   };
   learningUi: LearningUiMessages;
   learningCenter: LearningCenterMessages;

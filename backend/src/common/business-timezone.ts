@@ -91,6 +91,22 @@ export function parseBusinessDateRange(
   return { gte, lt, lte };
 }
 
+export function parseBusinessEffectiveDate(
+  raw: string,
+  field = 'leaveDate',
+): Date {
+  const calendar = parseBusinessDateString(raw, field as 'startDate' | 'endDate');
+  if (calendar) {
+    return businessDateStartUtc(calendar.year, calendar.month, calendar.day);
+  }
+  const hasOffset = /(?:Z|[+-]\d{2}:?\d{2})$/i.test(raw);
+  const parsed = new Date(hasOffset ? raw : `${raw}+07:00`);
+  if (Number.isNaN(parsed.getTime())) {
+    throw new BadRequestException(`Invalid ${field}`);
+  }
+  return parsed;
+}
+
 export function formatBusinessDateKey(date: Date): string {
   return new Date(date.getTime() + BUSINESS_UTC_OFFSET_MS)
     .toISOString()

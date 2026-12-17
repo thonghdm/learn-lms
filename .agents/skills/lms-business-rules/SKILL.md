@@ -34,7 +34,8 @@ description: Dùng khi sửa hoặc rà soát đăng ký và phân công chươn
 - Điểm danh QR là tự khai (không phải bằng chứng có mặt tại phòng). Giám thị
   được hủy điểm danh kèm lý do và audit. Điểm danh CHƯA nối vào hoàn thành khóa
   hay chứng chỉ. Nếu sau này nối, buổi đó phải dùng chế độ giám thị xác nhận.
-- /organizations là hệ cũ: giữ nguyên, không đầu tư thêm.
+- /organizations là hệ cũ: mặc định tắt qua `PRIVATE_ORGANIZATIONS_ENABLED` / `NEXT_PUBLIC_PRIVATE_ORGANIZATIONS_ENABLED` (Gate 1 BIZ-14), giữ nguyên dữ liệu và `NotificationsModule`.
+- Gate 1 (`BIZ-01..04`, `M19`): Tắt tự đăng ký công khai (`403 PUBLIC_REGISTRATION_DISABLED`), giữ cấp tài khoản HR/Admin; `leaveDate` áp `00:00 Asia/Ho_Chi_Minh` và `offboardUserInTx` giải phóng chỗ offline `REGISTERED` tương lai, đóng `EnrollmentRequest` `PENDING`, hủy `OrgUnitTransfer` `SCHEDULED` và hủy email chờ (không chuyển `Enrollment` sang `ADMIN_MANUAL`); tách quyền `enrollment_management` (theo `managedOrgUnitIds`) khỏi `course_assignment` trung tâm; `consentedOfflineSeats` ràng buộc theo `{ sessionId, attendanceId, updatedAtMs }`.
 
 # Khi sửa luật
 - Sửa ở MỘT nơi dùng chung rồi kiểm tra mọi nơi gọi (service BE, util tính tiến

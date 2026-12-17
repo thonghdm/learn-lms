@@ -10,7 +10,14 @@ export const PERMISSION_GROUPS = [
   { key: "organization", modules: ["employee", "org_unit", "role"] },
   {
     key: "training",
-    modules: ["course", "course_assignment", "course_homework", "tag", "media"],
+    modules: [
+      "course",
+      "course_assignment",
+      "enrollment_management",
+      "course_homework",
+      "tag",
+      "media",
+    ],
   },
   {
     key: "assessment",
@@ -49,7 +56,7 @@ export const PERMISSION_PRESETS = {
   storeManager: {
     employee: ["view", "update"],
     org_unit: ["view"],
-    course_assignment: ["view", "create", "update"],
+    enrollment_management: ["view", "create", "update"],
     course_homework: ["view", "update"],
     quiz_assignment: ["view", "create"],
     certificate: ["view"],
@@ -59,7 +66,7 @@ export const PERMISSION_PRESETS = {
   regionalManager: {
     employee: ["view", "create", "update"],
     org_unit: ["view", "update"],
-    course_assignment: ["view", "create", "update", "delete"],
+    enrollment_management: ["view", "create", "update", "delete"],
     course_homework: ["view", "update"],
     quiz_assignment: ["view", "create", "delete"],
     certificate: ["view"],

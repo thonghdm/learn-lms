@@ -127,7 +127,7 @@ export class NotificationsService implements OnModuleInit, OnModuleDestroy {
       },
       include: { user: true },
     });
-    if (!member?.active || cycle.completedAt || assignment.cancelledAt) return;
+    if (!member?.active || !member.user.active || cycle.completedAt || assignment.cancelledAt) return;
     const snapshot = JSON.parse(cycle.snapshot);
     const title =
       kind === 'assigned'
@@ -244,11 +244,12 @@ export class NotificationsService implements OnModuleInit, OnModuleDestroy {
             userId: row.userId,
           },
         },
-        include: { organization: true },
+        include: { organization: true, user: { select: { active: true } } },
       }));
     if (
       !member ||
       !member.active ||
+      !member.user?.active ||
       !JSON.parse(member.organization.modules).includes('reminders')
     )
       return false;

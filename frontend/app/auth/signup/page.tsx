@@ -1,9 +1,11 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect } from "react";
 import { useSession } from "next-auth/react";
 import { useRouter } from "next/navigation";
-import { SignUpForm } from "@/components/auth/sign-up-form";
+import { AuthCard } from "@/components/auth/auth-field";
+import { Button } from "@/components/ui/button";
 import { MainNav } from "@/components/layout/main-nav";
 import { callbackDestination } from "@/lib/callback-url";
 import { LoadingRegion, Skeleton } from "@/components/ui/skeleton";
@@ -30,7 +32,16 @@ export default function SignUpPage() {
         className="flex flex-1 items-start justify-center px-4 py-4 sm:py-10 md:items-center md:py-16"
       >
         {status === "unauthenticated" ? (
-          <SignUpForm />
+          <AuthCard
+            eyebrow={t.signUpForm.eyebrow}
+            title={t.signUpForm.registrationDisabledTitle}
+            description={t.signUpForm.registrationDisabledDescription}
+            footer={<span>{t.signUpForm.hrProvisionedHint}</span>}
+          >
+            <Button asChild className="h-10 w-full">
+              <Link href="/auth/signin">{t.learningUi.signIn}</Link>
+            </Button>
+          </AuthCard>
         ) : (
           <LoadingRegion
             label={

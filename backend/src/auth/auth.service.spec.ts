@@ -110,32 +110,73 @@ describe('AuthService', () => {
     );
   });
 
+  it('rejects public self-registration by default (BIZ-01)', async () => {
+    const prev = process.env.PUBLIC_REGISTRATION_ENABLED;
+    delete process.env.PUBLIC_REGISTRATION_ENABLED;
+    try {
+      await expect(
+        service.register({
+          username: 'outsider',
+          email: 'outsider@example.test',
+          password: 'password123',
+        }),
+      ).rejects.toThrow(ForbiddenException);
+      expect(prisma.user.create).not.toHaveBeenCalled();
+    } finally {
+      if (prev === undefined) {
+        delete process.env.PUBLIC_REGISTRATION_ENABLED;
+      } else {
+        process.env.PUBLIC_REGISTRATION_ENABLED = prev;
+      }
+    }
+  });
+
   it('rejects passwords exceeding 72 UTF-8 bytes on register', async () => {
-    const multiByte75 = 'á'.repeat(38);
-    await expect(
-      service.register({
-        username: 'unicodeuser',
-        email: 'unicode@example.test',
-        password: multiByte75,
-      }),
-    ).rejects.toThrow(BadRequestException);
-    expect(prisma.user.create).not.toHaveBeenCalled();
+    const prev = process.env.PUBLIC_REGISTRATION_ENABLED;
+    process.env.PUBLIC_REGISTRATION_ENABLED = 'true';
+    try {
+      const multiByte75 = 'á'.repeat(38);
+      await expect(
+        service.register({
+          username: 'unicodeuser',
+          email: 'unicode@example.test',
+          password: multiByte75,
+        }),
+      ).rejects.toThrow(BadRequestException);
+      expect(prisma.user.create).not.toHaveBeenCalled();
+    } finally {
+      if (prev === undefined) {
+        delete process.env.PUBLIC_REGISTRATION_ENABLED;
+      } else {
+        process.env.PUBLIC_REGISTRATION_ENABLED = prev;
+      }
+    }
   });
 
   it('trims identity fields and maps duplicate error to ConflictException', async () => {
-    prisma.user.findFirst.mockResolvedValue({ id: 'existing' });
-    await expect(
-      service.register({
-        username: '  alice  ',
-        email: '  ALICE@Example.Test ',
-        password: 'password123',
-      }),
-    ).rejects.toThrow(ConflictException);
-    expect(prisma.user.findFirst).toHaveBeenCalledWith({
-      where: {
-        OR: [{ email: 'alice@example.test' }, { username: 'alice' }],
-      },
-    });
+    const prev = process.env.PUBLIC_REGISTRATION_ENABLED;
+    process.env.PUBLIC_REGISTRATION_ENABLED = 'true';
+    try {
+      prisma.user.findFirst.mockResolvedValue({ id: 'existing' });
+      await expect(
+        service.register({
+          username: '  alice  ',
+          email: '  ALICE@Example.Test ',
+          password: 'password123',
+        }),
+      ).rejects.toThrow(ConflictException);
+      expect(prisma.user.findFirst).toHaveBeenCalledWith({
+        where: {
+          OR: [{ email: 'alice@example.test' }, { username: 'alice' }],
+        },
+      });
+    } finally {
+      if (prev === undefined) {
+        delete process.env.PUBLIC_REGISTRATION_ENABLED;
+      } else {
+        process.env.PUBLIC_REGISTRATION_ENABLED = prev;
+      }
+    }
   });
 });
 

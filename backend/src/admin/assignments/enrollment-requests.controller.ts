@@ -13,7 +13,7 @@ import { JwtAuthGuard } from '../../auth/jwt-auth.guard';
 import { PermissionsGuard } from '../../rbac/permissions.guard';
 import {
   AcademicAccess,
-  RequirePermission,
+  RequireAnyPermission,
 } from '../../rbac/permissions.decorator';
 import { EnrollmentRequestsService } from './enrollment-requests.service';
 import { RequestsQueryDto, ReviewRequestDto } from './assignment.dto';
@@ -24,16 +24,27 @@ export class EnrollmentRequestsController {
   constructor(private readonly service: EnrollmentRequestsService) {}
   @Header('Cache-Control', 'private, no-store')
   @Get()
-  @RequirePermission('course_assignment', 'view')
+  @RequireAnyPermission(
+    { module: 'enrollment_management', action: 'view' },
+    { module: 'course_assignment', action: 'view' },
+  )
   list(@Req() req, @Query() query: RequestsQueryDto) {
     return this.service.list(req.user.id, query);
   }
   @Post(':id/approve')
-  @RequirePermission('course_assignment', 'update')
+  @RequireAnyPermission(
+    { module: 'enrollment_management', action: 'update' },
+    { module: 'course_assignment', action: 'update' },
+  )
   approve(@Req() req, @Param('id') id: string, @Body() dto: ReviewRequestDto) {
     return this.service.review(req.user, id, true, dto);
   }
-  @Post(':id/reject') @RequirePermission('course_assignment', 'update') reject(
+  @Post(':id/reject')
+  @RequireAnyPermission(
+    { module: 'enrollment_management', action: 'update' },
+    { module: 'course_assignment', action: 'update' },
+  )
+  reject(
     @Req() req,
     @Param('id') id: string,
     @Body() dto: ReviewRequestDto,

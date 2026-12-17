@@ -1,6 +1,7 @@
 import {
   BadRequestException,
   ConflictException,
+  ForbiddenException,
   Injectable,
   Optional,
 } from '@nestjs/common';
@@ -177,6 +178,29 @@ export class AuthService {
   ) {
     const username = userData.username.trim();
     const email = userData.email.trim().toLowerCase();
+
+    if (process.env.PUBLIC_REGISTRATION_ENABLED !== 'true') {
+      void this.auditService.record({
+        actorEmail: email || null,
+        action: 'AUTH.REGISTER',
+        resourceType: 'User',
+        resourceName: username || null,
+        source: AuditSource.ANONYMOUS,
+        httpMethod: 'POST',
+        path: '/auth/register',
+        ipAddress: ipAddress ?? null,
+        status: AuditStatus.FAILED,
+        auditScope: AuditScope.PLATFORM,
+        organizationId: null,
+        errorMessage: 'Public self-registration is disabled',
+      });
+      throw new ForbiddenException({
+        code: 'PUBLIC_REGISTRATION_DISABLED',
+        message:
+          'Public self-registration is disabled. Please contact your HR or training administrator.',
+      });
+    }
+
     const firstName = userData.firstName?.trim() || undefined;
     const lastName = userData.lastName?.trim() || undefined;
 

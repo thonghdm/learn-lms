@@ -12,6 +12,7 @@ import {
 } from '../../rbac/rbac.service';
 import { NotificationRealtimeService } from '../../learner/notification-realtime.service';
 import { AssignmentOperationsService } from '../assignments/assignment-operations.service';
+import { offboardUserInTx } from './offboarding';
 
 @Injectable()
 export class LeaveDateService implements OnModuleInit, OnModuleDestroy {
@@ -68,6 +69,7 @@ export class LeaveDateService implements OnModuleInit, OnModuleDestroy {
             where: { userId: user.id, revokedAt: null },
             data: { revokedAt: now },
           });
+          await offboardUserInTx(db, user.id, now);
           await this.operations?.enqueueReconciliation(db, {
             userId: user.id,
             triggerType: 'LEAVE_DATE_SUSPEND',

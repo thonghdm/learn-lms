@@ -11,6 +11,8 @@ import { Prisma } from '@prisma/client';
 import * as bcrypt from 'bcrypt';
 import { randomUUID } from 'crypto';
 import { PrismaService } from '../../prisma/prisma.service';
+import { parseBusinessEffectiveDate } from '../../common/business-timezone';
+import { offboardUserInTx } from './offboarding';
 import { assertPasswordByteLimit } from '../../auth/auth.service';
 import { erasePersonalityAccount } from '../../personality/personality-erasure';
 import {
@@ -186,7 +188,9 @@ export class EnterpriseUsersService {
         orgUnitId: orgUnitId ?? hq?.id,
         hireDate: hireDate ? new Date(hireDate) : undefined,
         birthDate: birthDate ? new Date(birthDate) : undefined,
-        leaveDate: leaveDate ? new Date(leaveDate) : undefined,
+        leaveDate: leaveDate
+          ? parseBusinessEffectiveDate(leaveDate, 'leaveDate')
+          : undefined,
         userRoles: { create: roles.map((role) => ({ roleId: role.id })) },
         memberships: {
           create: {
@@ -351,7 +355,7 @@ export class EnterpriseUsersService {
                 ? undefined
                 : leaveDate === null
                   ? null
-                  : new Date(leaveDate),
+                  : parseBusinessEffectiveDate(leaveDate, 'leaveDate'),
           },
           include: profileInclude,
         });
@@ -379,6 +383,9 @@ export class EnterpriseUsersService {
           });
         }
         const deactivated = target.active && !result.active;
+        if (deactivated) {
+          await offboardUserInTx(db, id, new Date(), actorId);
+        }
         const shouldReconcile =
           deactivated ||
           (result.active &&

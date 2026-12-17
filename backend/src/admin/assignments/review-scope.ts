@@ -1,6 +1,6 @@
 import { ForbiddenException } from '@nestjs/common';
 import type { Prisma } from '@prisma/client';
-import { roleInclude } from '../../rbac/rbac.service';
+import { hasPermission, roleInclude } from '../../rbac/rbac.service';
 import {
   activeAcademicUser,
   managedOrgUnitIds,
@@ -37,10 +37,8 @@ export async function reviewScope(
       user: { memberships: activeAcademicUser.memberships },
     };
   if (
-    !actor.canAccessConsole ||
-    !actor.userRoles.some(
-      ({ role }) => role.permissions?.['course_assignment']?.[action] === true,
-    )
+    !hasPermission(actor, 'enrollment_management', action) &&
+    !hasPermission(actor, 'course_assignment', action)
   )
     throw new ForbiddenException('Permission denied');
   const units = await managedOrgUnitIds(db, actorId);

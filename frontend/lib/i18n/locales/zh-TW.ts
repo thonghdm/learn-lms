@@ -280,6 +280,9 @@ export const zhTW: Messages = {
     itemType: "單元",
   },
   organizationWorkspace: {
+    moduleDisabledTitle: "已停用私人組織工作區",
+    moduleDisabledDescription:
+      "本系統目前僅使用集中式學術培訓目錄，私人組織工作區已停用。",
     created: "已建立組織",
     certMissing: "此組織無法提供該證書。",
     spaces: "您的學習空間",
@@ -2082,6 +2085,7 @@ export const zhTW: Messages = {
       role: "設定角色、權限等級與功能存取。",
       course: "管理課程內容與發布狀態。",
       course_assignment: "向學員指派課程與學習計畫。",
+      enrollment_management: "審核所轄單位內的選課申請並管理學員註冊。",
       course_homework: "檢視及批改學員的課程作業。",
       personality_question: "性格題庫",
       personality_assessment: "性格評估版本",
@@ -2133,6 +2137,7 @@ export const zhTW: Messages = {
       role: "角色與權限",
       course: "課程",
       course_assignment: "課程指派",
+      enrollment_management: "註冊管理",
       course_homework: "課程作業",
       personality_question: "性格題庫",
       personality_assessment: "性格評估版本",
@@ -4311,6 +4316,10 @@ export const zhTW: Messages = {
     eyebrow: "開始學習",
     title: "建立帳號",
     description: "只需約一分鐘。你可以稍後在個人資料中更新這些資訊。",
+    registrationDisabledTitle: "已停用公開註冊",
+    registrationDisabledDescription:
+      "學員帳號由人資或培訓管理員統一建立與指派。請使用公司核發的帳號密碼登入。",
+    hrProvisionedHint: "帳號由人資或培訓管理員統一建立與指派。",
     haveAccount: "已經有帳號了嗎？",
     firstName: "名字",
     lastName: "姓氏",

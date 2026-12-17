@@ -12,6 +12,7 @@ import {
 } from '../../enrollments/enrollment-sources';
 import { PrismaService } from '../../prisma/prisma.service';
 import {
+  hasPermission,
   RbacService,
   roleInclude,
   SessionActor,
@@ -53,10 +54,8 @@ export class AdminEnrollmentsService {
       return { isSystemAdmin: true, managedUnits: [] };
     }
     if (
-      !actor.canAccessConsole ||
-      !actor.userRoles.some(
-        ({ role }) => role.permissions?.['course_assignment']?.[action] === true,
-      )
+      !hasPermission(actor, 'enrollment_management', action) &&
+      !hasPermission(actor, 'course_assignment', action)
     ) {
       throw new ForbiddenException('Permission denied');
     }
@@ -338,10 +337,12 @@ export class AdminEnrollmentsService {
       throw new BadRequestException('Cancellation reason is required.');
     }
 
-    return this.rbac.mutateAcademic(
+    return this.rbac.mutateAcademicAny(
       actor,
-      'course_assignment',
-      'delete',
+      [
+        { module: 'enrollment_management', action: 'delete' },
+        { module: 'course_assignment', action: 'delete' },
+      ],
       async (db) => {
         const scope = await this.resolveAcademicEnrollmentScope(
           db,
@@ -589,10 +590,12 @@ export class AdminEnrollmentsService {
       throw new BadRequestException('Reactivation reason is required.');
     }
 
-    return this.rbac.mutateAcademic(
+    return this.rbac.mutateAcademicAny(
       actor,
-      'course_assignment',
-      'create',
+      [
+        { module: 'enrollment_management', action: 'create' },
+        { module: 'course_assignment', action: 'create' },
+      ],
       async (db) => {
         const scope = await this.resolveAcademicEnrollmentScope(
           db,

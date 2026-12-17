@@ -13,6 +13,7 @@ import {
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { OrganizationAccess } from './organization-access.service';
+import { PrivateOrganizationsGuard } from './private-organizations.guard';
 import { OrganizationsService } from './organizations.service';
 import { TrainingService } from './training.service';
 import { PrismaService } from '../prisma/prisma.service';
@@ -35,7 +36,7 @@ import { StudyCoachDto } from '../ai/dto/study-coach.dto';
 @ApiTags('Organizations')
 @ApiBearerAuth()
 @Controller('organizations')
-@UseGuards(JwtAuthGuard)
+@UseGuards(JwtAuthGuard, PrivateOrganizationsGuard)
 export class OrganizationsController {
   constructor(
     private readonly access: OrganizationAccess,

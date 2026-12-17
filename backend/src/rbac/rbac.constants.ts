@@ -6,6 +6,7 @@ export const RBAC_MODULES = {
   role: RBAC_ACTIONS,
   course: RBAC_ACTIONS,
   course_assignment: RBAC_ACTIONS,
+  enrollment_management: RBAC_ACTIONS,
   course_homework: ['view', 'update', 'review', 'delete'],
   quiz: RBAC_ACTIONS,
   quiz_assignment: ['view', 'create', 'delete'],

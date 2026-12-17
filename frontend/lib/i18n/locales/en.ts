@@ -296,6 +296,9 @@ export const en: Messages = {
     itemType: "lesson",
   },
   organizationWorkspace: {
+    moduleDisabledTitle: "Private organizations are disabled",
+    moduleDisabledDescription:
+      "This workspace uses the centralized academic learning catalog. Private organization workspaces are currently turned off.",
     created: "Organization created",
     certMissing: "This certificate is unavailable in this organization.",
     spaces: "Your learning spaces",
@@ -2203,6 +2206,8 @@ export const en: Messages = {
       role: "Configure roles, authority levels and functional access.",
       course: "Manage course content and publication status.",
       course_assignment: "Assign courses and learning programs to learners.",
+      enrollment_management:
+        "Review enrollment requests and manage learner enrollments within managed units.",
       course_homework: "View and grade learner homework within courses.",
       personality_question: "Personality question bank",
       personality_assessment: "Personality assessment versions",
@@ -2256,6 +2261,7 @@ export const en: Messages = {
       role: "Roles and permissions",
       course: "Courses",
       course_assignment: "Course assignments",
+      enrollment_management: "Enrollment management",
       course_homework: "Course homework",
       personality_question: "Personality question bank",
       personality_assessment: "Personality assessment versions",
@@ -4639,6 +4645,11 @@ export const en: Messages = {
     title: "Create an account",
     description:
       "It only takes a minute. You can update these details later from your profile.",
+    registrationDisabledTitle: "Public registration is disabled",
+    registrationDisabledDescription:
+      "Learner accounts are provisioned by HR or your training administrator. Please sign in with your company-issued credentials.",
+    hrProvisionedHint:
+      "Accounts are provisioned by HR or your training administrator.",
     haveAccount: "Already have an account?",
     firstName: "First name",
     lastName: "Last name",
