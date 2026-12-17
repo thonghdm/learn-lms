@@ -731,6 +731,8 @@ model EnrollmentSource {
 
 enum AssignmentOperationType {
   DEADLINE_RECONCILE
+  DELETE_RULE_KEEP_ENROLLMENTS
+  DELETE_RULE_REVOKE_ELIGIBLE
 }
 
 enum AssignmentOperationSource {
@@ -774,12 +776,17 @@ model AssignmentOperation {
   organizationId   String                    @default("default-academic")
   type             AssignmentOperationType
   source           AssignmentOperationSource @default(ADMIN)
-  ruleId           String?
-  ruleRevision     Int?
-  appliedRevision  Int?
-  actorId          String?
-  authorizedById   String?
-  idempotencyKey   String?
+  ruleId             String?
+  targetRuleId       String?
+  ruleRevision       Int?
+  appliedRevision    Int?
+  actorId            String?
+  authorizedById     String?
+  previewId          String?
+  previewHash        String?
+  actionMode         String?
+  offlineSeatConsent Boolean                   @default(false)
+  idempotencyKey     String?
   payloadHash      String
   proposedConfig   Json
   beforeState      Json?
@@ -812,6 +819,7 @@ model AssignmentOperation {
 
   @@index([organizationId, status, nextRetryAt, createdAt])
   @@index([ruleId, status])
+  @@index([previewId])
   @@index([leaseExpiresAt])
 }
 
@@ -823,8 +831,10 @@ model AssignmentOperationItem {
   courseId       String
   enrollmentId   String?
   status         AssignmentOperationItemStatus @default(PENDING)
-  reasonCode     String?
-  attempts       Int                           @default(0)
+  reasonCode           String?
+  actionTaken          String?
+  offlineSeatsReleased Int                           @default(0)
+  attempts             Int                           @default(0)
   nextRetryAt    DateTime?
   lastFenceToken Int                           @default(0)
   previousDueAt  DateTime?
@@ -890,6 +900,7 @@ model AssignmentChangePreview {
   expiresAt           DateTime
   validatedAt         DateTime?
   consumedAt          DateTime?
+  operationId         String?
   createdAt           DateTime                    @default(now())
 
   rule  CourseAssignmentRule?         @relation(fields: [ruleId], references: [id], onDelete: SetNull)
@@ -898,6 +909,7 @@ model AssignmentChangePreview {
   @@index([organizationId, actorId, targetRuleId, createdAt])
   @@index([expiresAt])
   @@index([previewHash])
+  @@index([operationId])
 }
 
 model AssignmentChangePreviewItem {
