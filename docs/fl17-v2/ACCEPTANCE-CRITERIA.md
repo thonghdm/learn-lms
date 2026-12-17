@@ -40,12 +40,16 @@ Evidence from the original audit is retained for R1-AC01–R1-AC05. See [command
 | Master Range | Scope | Status in Release 1 |
 | --- | --- | --- |
 | **AC01 – AC20** | Phase 01 Source Audit, Phase 02 Business Contracts, Phase 03 Provenance & Safe Migration, Phase 04 Basic Metadata Editing | **PARTIAL** (see R1-AC15 and R1-AC27) |
-| **AC21 – AC28** | Diff Preview (`409 PREVIEW_STALE`), Target/Policy Editing, Explicit Admin Cancel/Reactivate | **PARTIAL** (Phase 05B Diff Preview, `409 PREVIEW_STALE`, and confirmation validation **PASS** via P01–P28; target/policy execution & Smart Revoke **DEFERRED**) |
-| **AC29 – AC38** | Smart Revoke Execution (`MANUAL_RETENTION`, FL-06/07/08/10 protection, FL-24 seat confirmation, FL-25 preservation) | **PASS** (Phase 06 S01–S32 **PASS**; see [Phase 06 Verification](PHASE-06-VERIFICATION.md)) |
-| **AC39 – AC48** | Persistent Background Batch/Worker Infrastructure, 50,000-Pair Scale Gate (without `TenantConfig FOR UPDATE` blocking), Advanced AND/OR Targeting, Full-Stack Live E2E | **PARTIAL** (Phase 05A D01–D24, Phase 06 S29/S31 50k + live full-stack **PASS**; AND/OR targeting & policy transitions **DEFERRED**) |
+| **AC21 – AC28** | Diff Preview (`409 PREVIEW_STALE`), Target/Policy Editing, Explicit Admin Cancel/Reactivate | **PASS** (Phase 05B P01–P28 + Phase 07 E01–E42 + Phase 08 G01–G08 **PASS**) |
+| **AC29 – AC38** | Smart Revoke Execution (`MANUAL_RETENTION`, FL-06/07/08/10 protection, FL-24 seat confirmation, FL-25 preservation) | **PASS** (Phase 06 S01–S32 + Phase 07 bound offline seat consent & remaining-preview **PASS**) |
+| **AC39 – AC48** | Persistent Background Batch/Worker Infrastructure, 50,000-Pair Scale Gate (without `TenantConfig FOR UPDATE` blocking), Advanced AND/OR Targeting, Full-Stack Live E2E | **PARTIAL** (Phase 05A D01–D24, Phase 06 S29/S31, Phase 07 E39/E40, and Phase 08 G06–G08 **PASS**; Release 3 AND/OR targeting **DEFERRED**) |
 
-## 3. Phase 05A Gate Criteria (D01–D24)
+## 3. Phase 05A – Phase 08 Gate Criteria
 
-See [Phase 05A Verification Report](PHASE-05A-VERIFICATION.md) and [Phase 05A Hardening Gate](PHASE-05A-HARDENING.md) for the full D01–D24 + H01–H15 matrices (`fl17-v2-phase05a.e2e-spec.ts`, `fl17-v2-phase05a-hardening.e2e-spec.ts`, and `fl17-v2-phase05a-scale.e2e-spec.ts`). All 24 D-scenarios and 15 H-scenarios **PASS** on isolated PostgreSQL 16.
+- **Phase 05A (D01–D24, H01–H15):** All **PASS** (`fl17-v2-phase05a.e2e-spec.ts`, `fl17-v2-phase05a-hardening.e2e-spec.ts`, `fl17-v2-phase05a-scale.e2e-spec.ts`). See [Phase 05A Verification](PHASE-05A-VERIFICATION.md) and [Phase 05A Hardening](PHASE-05A-HARDENING.md).
+- **Phase 05B (P01–P28):** All **PASS** (`fl17-v2-phase05b.e2e-spec.ts`, `fl17-v2-phase05b-scale.e2e-spec.ts`, Playwright `fl17-v2-phase05b-preview.spec.ts`). See [Phase 05B Verification](PHASE-05B-VERIFICATION.md).
+- **Phase 06 (S01–S32):** All **PASS** (`fl17-v2-phase06.e2e-spec.ts`, `fl17-v2-phase06-scale.e2e-spec.ts`, Playwright `fl17-v2-phase06-smart-revoke.spec.ts` & `fl17-v2-phase06-live.spec.ts`). See [Phase 06 Verification](PHASE-06-VERIFICATION.md).
+- **Phase 07 (E01–E42):** All **PASS** (`fl17-v2-phase07.e2e-spec.ts`, `fl17-v2-phase07-scale.e2e-spec.ts`, Playwright `fl17-v2-phase07-live.spec.ts`). See [Phase 07 Verification](PHASE-07-VERIFICATION.md).
+- **Phase 08 (G01–G08):** All **PASS** (`fl17-v2-phase08-gate.e2e-spec.ts`, 18-suite final-candidate E2E regression, 50k scale, migration/worker lifecycle, mocked + live Playwright). See [Release 2 Final Gate](RELEASE-2-FINAL-GATE.md).
 
 Master scopes retain the repository’s groupings. The checked-in baseline has no individual definitions for all 48 IDs. No new ID-to-requirement mapping is inferred. Phase 05A brings the durable prerequisite forward without changing acceptance meanings. No Smart Revoke scenario is credited.

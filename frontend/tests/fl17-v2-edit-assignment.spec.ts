@@ -88,6 +88,24 @@ test.describe("FL-17 V2 Release 1 — Assignment Metadata Editing UI (Mocked BFF
       }),
     );
 
+    await page.route("**/api/bff/admin/org-units*", (route) =>
+      route.fulfill({
+        json: { tree: [], items: [], pagination: { page: 1, pageSize: 1, total: 0, totalPages: 1 } },
+      }),
+    );
+
+    await page.route("**/api/bff/admin/roles*", (route) =>
+      route.fulfill({
+        json: { items: [] },
+      }),
+    );
+
+    await page.route("**/api/bff/admin/users?paginated=true*", (route) =>
+      route.fulfill({
+        json: { items: [], pagination: { page: 1, pageSize: 20, total: 0, totalPages: 1 } },
+      }),
+    );
+
     await page.route("**/api/bff/admin/course-assignments?*", (route) =>
       route.fulfill({
         json: {
@@ -227,6 +245,24 @@ test.describe("FL-17 V2 Release 1 — Assignment Metadata Editing UI (Mocked BFF
     await page.route("**/api/bff/admin/course-assignments/options*", (route) =>
       route.fulfill({
         json: { orgUnits: [], roles: [], users: [], courses: [] },
+      }),
+    );
+
+    await page.route("**/api/bff/admin/org-units*", (route) =>
+      route.fulfill({
+        json: { tree: [], items: [], pagination: { page: 1, pageSize: 1, total: 0, totalPages: 1 } },
+      }),
+    );
+
+    await page.route("**/api/bff/admin/roles*", (route) =>
+      route.fulfill({
+        json: { items: [] },
+      }),
+    );
+
+    await page.route("**/api/bff/admin/users?paginated=true*", (route) =>
+      route.fulfill({
+        json: { items: [], pagination: { page: 1, pageSize: 20, total: 0, totalPages: 1 } },
       }),
     );
     await page.route("**/api/bff/admin/course-assignments?*", (route) =>

@@ -437,7 +437,8 @@ export class AssignmentPreviewService {
       throw new ConflictException({
         code: 'PREVIEW_ALREADY_CONSUMED',
         reason: 'PREVIEW_ALREADY_CONSUMED',
-        message: 'Assignment preview has already been consumed by an operation.',
+        message:
+          'Assignment preview has already been consumed by an operation.',
       });
     }
 
@@ -567,7 +568,7 @@ export class AssignmentPreviewService {
       ruleRevision: preview.ruleRevision,
       actionType: preview.actionType,
       validatedAt,
-      executionEnabled: false,
+      executionEnabled: true,
       summary: preview.summaryJson,
     };
   }

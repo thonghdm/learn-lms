@@ -59,3 +59,14 @@ On isolated PostgreSQL 16 (`127.0.0.1:55497`), `fl17-v2-phase06-scale.e2e-spec.t
 - Total batch execution (`50` batches × `1,000` items): `36,966 ms` (`p50 = 674 ms`, `p95 = 928 ms`, `p99 = 3,757 ms`, `max = 3,757 ms`)
 - Concurrent HR updates (`5` samples): `[32, 21, 38, 17, 27] ms`, `0` timeouts
 - RSS delta: `313 MB`
+
+## Phase 07 / Phase 08 Final-Candidate Mixed Edit + Smart Revoke Gate (E39 — 50,000 Pairs)
+
+On isolated PostgreSQL 16 (`127.0.0.1:55499`), `fl17-v2-phase07-scale.e2e-spec.ts` executed `EDIT_RULE` (`REVOKE_ELIGIBLE`) across `1,000` employees × `50` courses (`400` kept + `400` removed with `50` learning-protected + `200` added with `1` `ADMIN_MANUAL` exclusion = `50,000` pairs) with `dueAt` change and concurrent HR reconciliations, `0` timeouts, `0` deadlocks, and `0` `TenantConfig FOR UPDATE` lock holds during execution:
+- Edit preview planning: `11,339 ms` (`9,219 ms` in standalone run)
+- Operation admission (`POST .../operations/edit`): `279 ms` (`164 ms` standalone)
+- Manifest preparation: `9,503 ms` (`6,833 ms` standalone)
+- Total batch execution (`50` batches × `1,000` items): `p50 = 791 ms`, `p95 = 1,557 ms`, `p99 = 1,602 ms`, `max = 1,602 ms` (`p50 = 860 ms`, `p95 = 1,472 ms` standalone)
+- Concurrent HR updates (`5` samples): `[109, 74, 55, 58, 55] ms`, `0` timeouts
+- Final state: `32,499` `ACTIVE`, `17,500` `SMART_REVOKE`, `1` `ADMIN_MANUAL`
+- RSS delta: `365 MB` (`271 MB` standalone)

@@ -118,6 +118,11 @@ Từ `/admin/courses` chọn tab chương trình, giao khóa, giao chương trì
   - Quản trị ghi danh tường minh: hủy thủ công (`ADMIN_MANUAL`, thu hồi nguồn hiện hành, chặn dữ liệu học tập được bảo vệ) và kích hoạt lại có thẩm quyền (giữ nguyên `Enrollment.id`, ghi nguồn `ADMIN_MANUAL:<actorId>`).
 - **Chi tiết & kiểm chứng:** [Phase 07 Implementation](../fl17-v2/PHASE-07-IMPLEMENTATION.md) · [Phase 07 Verification (E01–E42)](../fl17-v2/PHASE-07-VERIFICATION.md).
 
+## Phase 08 — Cổng nghiệm thu cuối kỳ Release 2
+
+- **Khắc phục & siết cuối kỳ:** Sửa `processEditRuleBatchInTx` để giải quyết `EnrollmentRequest` `PENDING` cấp chương trình xuyên ranh giới lô (`AssignmentOperationItem` `APPLIED` tích lũy + `grantedPairs`), chuẩn hóa tạm dừng `DUPLICATE_ASSIGNMENT_RULE` khi hoàn tất `EDIT_RULE`, và trả `executionEnabled: true` từ `validatePreview`.
+- **Kiểm chứng & vận hành:** [Release 2 Final Gate](../fl17-v2/RELEASE-2-FINAL-GATE.md) · [Release 2 Deployment Runbook](../fl17-v2/RELEASE-2-DEPLOYMENT-RUNBOOK.md). Đã chạy `fl17-v2-phase08-gate.e2e-spec.ts` (3/3), hồi quy 18 suite E2E (111/111), scale/migration/worker (19/19), Playwright mock (4/4) và live full-stack (`fl17-v2-phase07-live.spec.ts` 1/1).
+
 ## D17-07 · Xuất bản và phục hồi ghi danh
 
 Trước khi sửa, giao AUTO_ENROLL theo vai trò lúc nội dung còn DRAFT rồi thêm nhân viên vào vai trò đó. HR bỏ qua bản nháp và xuất bản thành công vẫn thiếu ghi danh đến lần thay đổi nhân sự sau. Gói DRAFT có khóa đã xuất bản còn có thể cấp quyền quá sớm.

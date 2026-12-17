@@ -10,7 +10,12 @@ Release 1 of **FL-17 V2** establishes the multi-source enrollment provenance fou
 
 ## 3. Release Roadmap
 - **Release 1 (This Delivery):** Phase 01 Source Audit, Phase 02 Business Contracts, Phase 03 Enrollment Sources & Safe Migration, Phase 04 Basic Assignment Metadata Editing, Release 1 Hardening.
-- **Release 2 (In Progress):** [Phase 05A — Durable Assignment Operations](fl17-v2/PHASE-05A.md) **Implemented, Hardened & Verified** ([Implementation](fl17-v2/PHASE-05A-IMPLEMENTATION.md), [Verification D01–D24](fl17-v2/PHASE-05A-VERIFICATION.md), [Hardening H01–H15](fl17-v2/PHASE-05A-HARDENING.md)). [Phase 05B — Assignment Diff Preview & Confirmation Foundation](fl17-v2/PHASE-05B-IMPLEMENTATION.md) **Implemented & Verified** ([Verification P01–P28](fl17-v2/PHASE-05B-VERIFICATION.md)): read-only `edit-preview` / `delete-preview`, live source validity, deterministic protection precedence, `previewHash`, `409 PREVIEW_STALE` validation, and Diff Preview UI. Remaining Release 2 scope (Smart Revoke execution, `MANUAL_RETENTION` execution, FL-24 seat confirmation execution, target/policy mutation execution, explicit admin cancel/reactivate) awaits Smart Revoke review.
+- **Release 2 (Completed & Gate-Verified):**
+  - [Phase 05A — Durable Assignment Operations](fl17-v2/PHASE-05A.md) ([Implementation](fl17-v2/PHASE-05A-IMPLEMENTATION.md), [Verification D01–D24](fl17-v2/PHASE-05A-VERIFICATION.md), [Hardening H01–H15](fl17-v2/PHASE-05A-HARDENING.md))
+  - [Phase 05B — Assignment Diff Preview & Confirmation Foundation](fl17-v2/PHASE-05B-IMPLEMENTATION.md) ([Verification P01–P28](fl17-v2/PHASE-05B-VERIFICATION.md))
+  - [Phase 06 — Smart Revoke & Learning Data Protection](fl17-v2/PHASE-06-IMPLEMENTATION.md) ([Verification S01–S32](fl17-v2/PHASE-06-VERIFICATION.md))
+  - [Phase 07 — Full Assignment Editing, Policy Transitions & Admin Enrollment Management](fl17-v2/PHASE-07-IMPLEMENTATION.md) ([Verification E01–E42](fl17-v2/PHASE-07-VERIFICATION.md))
+  - **Phase 08 — Final Integration & Acceptance Gate:** [Release 2 Final Gate](fl17-v2/RELEASE-2-FINAL-GATE.md) · [Release 2 Deployment Runbook](fl17-v2/RELEASE-2-DEPLOYMENT-RUNBOOK.md) — **READY FOR MERGE** (controlled drain required for production rollout).
 - **Release 3 (Deferred):** Advanced AND/OR targeting.
 
 ## 4. Supporting Documentation
