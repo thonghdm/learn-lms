@@ -184,12 +184,13 @@ describe('FL-27 bootstrap, migrations, and background workers', () => {
           app.get(MediaCleanupWorker),
           app.get(OrgUnitTransferService),
           app.get(AnnouncementsService),
-          app.get(PrismaService),
         ];
+        const disconnect = jest.spyOn(app.get(PrismaService), "onApplicationShutdown");
         const spies = workers.map((w) => jest.spyOn(w, 'onModuleDestroy'));
 
         await app.close();
 
+        expect(disconnect).toHaveBeenCalledTimes(1);
         for (const spy of spies) {
           expect(spy).toHaveBeenCalledTimes(1);
         }

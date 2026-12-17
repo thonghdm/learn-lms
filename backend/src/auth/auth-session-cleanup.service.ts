@@ -1,3 +1,4 @@
+import { WorkerDrain } from '../worker-drain';
 import {
   Injectable,
   Logger,
@@ -27,17 +28,20 @@ export class AuthSessionCleanupService
       return;
     }
     this.timer = setInterval(
-      () => void this.cleanupExpiredSessions(),
+      () => void this.drain.run(() => this.cleanupExpiredSessions()),
       AUTH_SESSION_CLEANUP_INTERVAL_MS,
     );
     this.timer.unref();
-    void this.cleanupExpiredSessions();
+    void this.drain.run(() => this.cleanupExpiredSessions());
   }
 
-  onModuleDestroy() {
+  private readonly drain = new WorkerDrain();
+
+  async onModuleDestroy() {
     if (this.timer) {
       clearInterval(this.timer);
     }
+    await this.drain.stop();
   }
 
   async cleanupExpiredSessions(now = new Date()): Promise<number> {

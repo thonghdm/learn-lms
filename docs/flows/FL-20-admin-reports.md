@@ -82,3 +82,7 @@ Khóa không bài có tiến độ 100% từng làm tăng KPI. Kiểm tra tổng
   - Bộ lọc phụ đặt trong panel thu gọn trên desktop (`md:`) và `Sheet side="bottom"` có safe-area footer trên mobile (`< md`), kèm hàng chip xóa nhanh từng bộ lọc.
 - **Checklist QA:**
   - [ ] Mở `/admin` ở desktop và `360px` mobile: `Người dùng hoạt động` mặc định `Theo tuần` với phụ đề `8 tuần gần nhất`; các tab `Báo cáo học tập` không đè chữ; thanh công cụ 1 dòng + mở panel/sheet bộ lọc và xóa từng chip hoạt động bình thường.
+
+## Gate 5 — Kiểm tra hồi quy
+
+Ngày Việt Nam tính theo Asia/Ho_Chi_Minh. Biểu đồ đếm người riêng biệt theo đơn vị lúc phát sinh, kiểm tra quyền hiện tại. Nhân sự theo đơn vị hiện tại. Dữ liệu trước nâng cấp có thể thiếu và không rõ đơn vị. Kiểm tra chuyển đơn vị, xem lại qua nửa đêm, CSV 10.000 và 10.001 dòng, thu hồi quyền khi xuất. [Tổng quan](../PROJECT_OVERVIEW.md)

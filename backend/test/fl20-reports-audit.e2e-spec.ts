@@ -12,7 +12,8 @@ import {
 import { PrismaService } from '../src/prisma/prisma.service';
 import { AuditService } from '../src/audit/audit.service';
 import { csvCell } from '../src/organizations/training-policy';
-import { reportCsv } from '../src/admin/overview/report-data.service';
+import { AdminOverviewController } from '../src/admin/overview/admin-overview.controller';
+import { ReportDataService, reportCsv } from '../src/admin/overview/report-data.service';
 import {
   createIsolatedPostgresTestDb,
   IsolatedPostgresTestDb,
@@ -462,6 +463,51 @@ describe('FL-20 Administrative Reports, Audit Logs & CSV Export E2E', () => {
         },
       ],
     });
+  });
+
+  it('records positive video changes across local midnight, ignoring heartbeats', async () => {
+    const video = await db.videoProgress.findFirstOrThrow({ where: { userId: learnerAId } });
+    const before = new Date('2026-06-01T16:59:59Z');
+    await db.$transaction(async tx => {
+      for (const [seconds, increment] of [[0,1],[1,1],[2,1],[86401,0]]) {
+        if (seconds === 1) await tx.user.update({ where: { id: learnerAId }, data: { orgUnitId: unitBId } });
+        await tx.videoProgress.update({
+          where: { id: video.id },
+          data: { watchTime: { increment }, updatedAt: new Date(+before + seconds * 1000) },
+        });
+      }
+      const rows = await tx.$queryRaw<{ day: string; unit: string }[]>`
+        SELECT "businessDay"::text AS day, "orgUnitId" AS unit FROM "DailyLearningActivity"
+        WHERE "userId" = ${video.userId} AND category = 'VideoProgress'
+        AND "businessDay" BETWEEN '2026-06-01' AND '2026-06-03' ORDER BY 1`;
+      expect(rows.map(row => row.day)).toEqual(['2026-06-01','2026-06-02']);
+      expect(rows.map(row => row.unit)).toEqual([unitAId, unitBId]);
+      throw new Error('rollback fixture');
+    }).catch(error => { if (error.message !== 'rollback fixture') throw error; });
+  });
+
+  it('serves internal readiness', async () => {
+    const res = await fetch(baseUrl + '/ready', { headers: internalHeaders });
+    expect(res.status).toBe(200);
+  });
+
+  it('rejects a finished export if the manager lost scope while it was prepared', async () => {
+    const reports = app.get(ReportDataService);
+    const original = reports.report.bind(reports);
+    const spy = jest.spyOn(reports, 'report').mockImplementationOnce(async (...args) => {
+      const csv = await original(...args);
+      await db.orgUnit.update({ where: { id: unitAId }, data: { managerUserId: null } });
+      return csv;
+    });
+    try {
+      await expect(app.get(AdminOverviewController).progressCsv(
+        { user: { id: managerAId } }, { page: 1, pageSize: 10 },
+      )).rejects.toMatchObject({ status: 403 });
+      expect(spy).toHaveBeenCalledTimes(1);
+    } finally {
+      spy.mockRestore();
+      await db.orgUnit.update({ where: { id: unitAId }, data: { managerUserId: managerAId } });
+    }
   });
 
   afterAll(async () => {

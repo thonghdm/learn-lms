@@ -1,3 +1,4 @@
+import { WorkerDrain } from '../../worker-drain';
 import {
   BadRequestException,
   ConflictException,
@@ -67,13 +68,16 @@ export class OrgUnitTransferService implements OnModuleInit, OnModuleDestroy {
 
   onModuleInit() {
     if (process.env.ORG_UNIT_TRANSFER_WORKER_ENABLED === 'false') return;
-    this.timer = setInterval(() => void this.tick(), 60_000);
+    this.timer = setInterval(() => void this.drain.run(() => this.tick()), 60_000);
     this.timer.unref();
-    void this.tick();
+    void this.drain.run(() => this.tick());
   }
 
-  onModuleDestroy() {
+  private readonly drain = new WorkerDrain();
+
+  async onModuleDestroy() {
     if (this.timer) clearInterval(this.timer);
+    await this.drain.stop();
   }
 
   private async tick() {

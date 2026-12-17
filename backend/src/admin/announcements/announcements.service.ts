@@ -1,3 +1,4 @@
+import { WorkerDrain } from '../../worker-drain';
 import {
   BadRequestException,
   ConflictException,
@@ -86,19 +87,23 @@ export class AnnouncementsService implements OnModuleInit, OnModuleDestroy {
     if (this.config.get('ANNOUNCEMENT_WORKER_ENABLED') === 'false') return;
     this.timer = setInterval(
       () =>
-        void this.syncScheduled().catch((error) =>
+        void this.drain.run(() => this.syncScheduled()).catch((error) =>
           this.logger.error('Scheduled announcement sync failed', error),
         ),
       60_000,
     );
     this.timer.unref();
-    void this.syncScheduled().catch((error) =>
+    void this.drain.run(() => this.syncScheduled()).catch((error) =>
       this.logger.error('Scheduled announcement sync failed', error),
     );
   }
 
-  onModuleDestroy() {
+  private readonly drain = new WorkerDrain();
+
+  async onModuleDestroy() {
+    const drained = this.drain.stop();
     if (this.timer) clearInterval(this.timer);
+    await drained;
   }
 
   private async get(db: Db, id: string) {

@@ -78,3 +78,7 @@ Fixture admin chỉ có role cũ có thể nhận 403 khi tải mẫu. Dùng sys
 - [ ] Kiểm tra 7 lựa chọn ở 320, 360, 767, 768 và 1280px.
 
 [Tổng quan](../PROJECT_OVERVIEW.md) · [Kế hoạch](../FL-29-IMPLEMENTATION.md)
+
+## Gate 5 — Kiểm tra hồi quy
+
+Tháng MBTI theo Asia/Ho_Chi_Minh. Chỉ tính người đồng ý chia sẻ vào phân bố. Ẩn phân bố khi phần còn lại từ 1 đến 9 người. Thử rút đồng ý và kiểm tra lại tháng trước. [Tổng quan](../PROJECT_OVERVIEW.md)

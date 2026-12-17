@@ -52,17 +52,19 @@ export class PersonalityReportService {
       admin ? [] : await this.scope.getManagedOrgUnitIds(userId),
     );
     if (!admin && !managed.size) throw new ForbiddenException();
-    const now = new Date();
+    const offset = 7 * 60 * 60 * 1000;
+    const now = new Date(Date.now() + offset);
     const lastMonth = new Date(
       Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 1, 1),
     );
     const period = month ?? lastMonth.toISOString().slice(0, 7);
     if (!/^20\d{2}-(?:0[1-9]|1[0-2])$/.test(period))
       throw new BadRequestException('invalidMonth');
-    const start = new Date(period + '-01T00:00:00Z');
+    const calendar = new Date(period + '-01T00:00:00Z');
+    const start = new Date(calendar.getTime() - offset);
     if (start > lastMonth) throw new BadRequestException('periodOpen');
     const end = new Date(
-      Date.UTC(start.getUTCFullYear(), start.getUTCMonth() + 1, 1),
+      Date.UTC(calendar.getUTCFullYear(), calendar.getUTCMonth() + 1, 1) - offset,
     );
     const [units, users] = await this.db.$transaction([
       this.db.orgUnit.findMany({
@@ -199,6 +201,7 @@ export class PersonalityReportService {
               },
         personality:
           contributors < minimum ||
+          privateCounts([statuses.completed - contributors, cohort.length - contributors]) ||
           privateCounts([...Object.values(distribution), unknown])
             ? suppressed
             : { suppressed: false as const, distribution, groups, unknown },

@@ -42,6 +42,17 @@ export class AdminOverviewController {
     return scope;
   }
 
+  private async exportReport(actorId: string, name: Parameters<ReportDataService['report']>[0], q: ReportQueryDto) {
+    const before = await this.resolveReportScope(actorId, q.orgUnitId);
+    const csv = await this.reports.report(name, q, true, before, true);
+    const after = await this.resolveReportScope(actorId, q.orgUnitId);
+    const current = new Set(after.allowedOrgUnitIds);
+    if (after.allowedOrgUnitIds && (!before.allowedOrgUnitIds || before.allowedOrgUnitIds.some(id => !current.has(id)))) {
+      throw new ForbiddenException();
+    }
+    return csv;
+  }
+
   @Get('summary')
   @Header('Cache-Control', 'private, no-store')
   summary(@Req() req, @Query() q: OverviewQueryDto) {
@@ -63,13 +74,7 @@ export class AdminOverviewController {
   @Header('Content-Type', 'text/csv; charset=utf-8')
   @Header('Content-Disposition', 'attachment; filename="progress.csv"')
   async progressCsv(@Req() req, @Query() q: ReportQueryDto) {
-    return this.reports.report(
-      'progress',
-      q,
-      true,
-      await this.resolveReportScope(req.user.id, q.orgUnitId),
-      true,
-    );
+    return this.exportReport(req.user.id, 'progress', q);
   }
   @Get('reports/assessments')
   @Header('Cache-Control', 'private, no-store')
@@ -90,13 +95,7 @@ export class AdminOverviewController {
   @Header('Content-Type', 'text/csv; charset=utf-8')
   @Header('Content-Disposition', 'attachment; filename="assessments.csv"')
   async assessmentsCsv(@Req() req, @Query() q: ReportQueryDto) {
-    return this.reports.report(
-      'assessments',
-      q,
-      true,
-      await this.resolveReportScope(req.user.id, q.orgUnitId),
-      true,
-    );
+    return this.exportReport(req.user.id, 'assessments', q);
   }
   @Get('reports/units')
   @Header('Cache-Control', 'private, no-store')
@@ -114,13 +113,7 @@ export class AdminOverviewController {
   @Header('Content-Type', 'text/csv; charset=utf-8')
   @Header('Content-Disposition', 'attachment; filename="units.csv"')
   async unitsCsv(@Req() req, @Query() q: ReportQueryDto) {
-    return this.reports.report(
-      'units',
-      q,
-      true,
-      await this.resolveReportScope(req.user.id, q.orgUnitId),
-      true,
-    );
+    return this.exportReport(req.user.id, 'units', q);
   }
   @Get('reports/repeat-views')
   @Header('Cache-Control', 'private, no-store')
@@ -138,13 +131,7 @@ export class AdminOverviewController {
   @Header('Content-Type', 'text/csv; charset=utf-8')
   @Header('Content-Disposition', 'attachment; filename="repeat-views.csv"')
   async repeat_viewsCsv(@Req() req, @Query() q: ReportQueryDto) {
-    return this.reports.report(
-      'repeat-views',
-      q,
-      true,
-      await this.resolveReportScope(req.user.id, q.orgUnitId),
-      true,
-    );
+    return this.exportReport(req.user.id, 'repeat-views', q);
   }
   @Get('reports/satisfaction')
   @Header('Cache-Control', 'private, no-store')
@@ -162,12 +149,6 @@ export class AdminOverviewController {
   @Header('Content-Disposition', 'attachment; filename="satisfaction.csv"')
   @Header('Cache-Control', 'private, no-store')
   async satisfactionCsv(@Req() req, @Query() q: ReportQueryDto) {
-    return this.reports.report(
-      'satisfaction',
-      q,
-      true,
-      await this.resolveReportScope(req.user.id, q.orgUnitId),
-      true,
-    );
+    return this.exportReport(req.user.id, 'satisfaction', q);
   }
 }

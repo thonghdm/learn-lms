@@ -1,3 +1,4 @@
+import { WorkerDrain } from '../worker-drain';
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, Logger, NotFoundException, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Prisma } from '@prisma/client';
@@ -20,10 +21,15 @@ export class TrainingService implements OnModuleInit, OnModuleDestroy {
       process.env.PRIVATE_ORGANIZATIONS_ENABLED !== 'true'
     )
       return;
-    this.timer = setInterval(() => void this.tick().catch(() => this.logger.error('Training worker failed; it will retry next minute')), 60000);
+    this.timer = setInterval(() => void this.drain.run(() => this.tick()).catch(() => this.logger.error('Training worker failed; it will retry next minute')), 60000);
     this.timer.unref();
   }
-  onModuleDestroy() { if (this.timer) clearInterval(this.timer); }
+  private readonly drain = new WorkerDrain();
+
+  async onModuleDestroy() {
+    if (this.timer) clearInterval(this.timer);
+    await this.drain.stop();
+  }
   async tick(now = new Date()) {
     if (process.env.PRIVATE_ORGANIZATIONS_ENABLED !== 'true') return;
     if (this.running) return;

@@ -95,6 +95,10 @@ async function run() {
     const adminUser = await db.user.create({
       data: {
         username: 'fl12_admin',
+        userRoles: { create: { role: { create: {
+          code: 'FL12_CREATOR', nameI18n: { en: 'Creator' }, level: 50,
+          permissions: { course: { create: true } },
+        } } } },
         email: 'fl12_admin@test.invalid',
         password: 'h',
         role: 'admin',
@@ -510,7 +514,7 @@ async function run() {
 
     await expectError(
       () =>
-        adminService.createCourse({
+        adminService.createCourse(adminUser.id, {
           title: 'Bad Course',
           code: 'BAD-FL12',
           description: 'Desc',
@@ -602,11 +606,7 @@ async function run() {
     assert.equal(fiveAnonReviews.privacy.distributionSuppressed, true);
     assert.equal(fiveAnonReviews.summary.distribution, null);
     const anonRevItem = fiveAnonReviews.items.find((i) => i.anonymous === true);
-    assert.ok(anonRevItem);
-    assert.equal(anonRevItem.id, null);
-    assert.equal(anonRevItem.reviewer, null);
-    assert.equal(anonRevItem.createdAt, null);
-    assert.equal(anonRevItem.updatedAt, null);
+    assert.equal(anonRevItem, undefined);
 
     const filteredStar4 = await reviews.getAdminCourseReviews(course.id, { rating: 4 });
     assert.equal(filteredStar4.privacy.listAnonymousSuppressed, true);
@@ -615,14 +615,8 @@ async function run() {
     const satPage = await reports.report('satisfaction', baseReportQuery, false);
     assert.equal(satPage.privacy.anonymousSuppressed, false);
     const anonItem = satPage.items.find((i) => i.anonymous === true);
-    assert.ok(anonItem);
-    assert.equal(anonItem.id, null);
-    assert.equal(anonItem.userId, null);
-    assert.equal(anonItem.username, null);
-    assert.equal(anonItem.email, null);
-    assert.equal(anonItem.employeeCode, null);
-    assert.equal(anonItem.orgUnitName, null);
-    assert.equal(anonItem.submittedAt, null);
+    assert.equal(anonItem, undefined);
+    assert.ok(satPage.summary.totalResponses > satPage.items.length);
 
     const searchAnonPage = await reports.report('satisfaction', { ...baseReportQuery, search: 'fl12_secret_anon' }, false);
     assert.equal(searchAnonPage.items.length, 0);
@@ -635,9 +629,8 @@ async function run() {
     assert.ok(!satCsv.includes('fl12_secret_anon'));
     assert.ok(!satCsv.includes('EMP-ANON-1'));
     const anonCsvLine = satCsv.split('\r\n').find((line) => line.includes('=SUM(1,2) formula test'));
-    assert.ok(anonCsvLine);
-    assert.ok(!anonCsvLine.includes('Engineering Unit'));
-    assert.ok(satCsv.includes("'=SUM(1,2) formula test"));
+    assert.equal(anonCsvLine, undefined);
+
     assert.ok(satCsv.includes("'+cmd_test"));
 
     const mixedLearner = await db.user.create({

@@ -1,3 +1,4 @@
+import { WorkerDrain } from '../worker-drain';
 import {
   Injectable,
   Logger,
@@ -21,7 +22,7 @@ export class PersonalityRetentionWorker
     if (process.env.PERSONALITY_RETENTION_WORKER_ENABLED === 'false') return;
     this.timer = setInterval(
       () => {
-        void this.purge().catch(() =>
+        void this.drain.run(() => this.purge()).catch(() =>
           this.logger.error('Personality retention run failed'),
         );
       },
@@ -30,8 +31,11 @@ export class PersonalityRetentionWorker
     this.timer.unref();
   }
 
-  onModuleDestroy() {
+  private readonly drain = new WorkerDrain();
+
+  async onModuleDestroy() {
     if (this.timer) clearInterval(this.timer);
+    await this.drain.stop();
   }
 
   async purge(now = new Date()) {
