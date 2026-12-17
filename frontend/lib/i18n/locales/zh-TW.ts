@@ -616,6 +616,15 @@ export const zhTW: Messages = {
     points: "點數",
     tokens: "權杖",
     trend: "最近 7 天",
+    trendPeriod: (period, count) =>
+      period === "day"
+        ? `最近 ${count} 天`
+        : period === "week"
+          ? `最近 ${count} 週`
+          : `最近 ${count} 個月`,
+    filters: "篩選條件",
+    searchPlaceholder: "搜尋姓名、員工編號、Email...",
+    collapse: "收合",
     storage: "媒體儲存",
     streaming: "串流",
     media: "媒體",

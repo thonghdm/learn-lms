@@ -659,6 +659,15 @@ export const vi: Messages = {
     points: "Điểm",
     tokens: "Token",
     trend: "7 ngày gần nhất",
+    trendPeriod: (period, count) =>
+      period === "day"
+        ? `${count} ngày gần nhất`
+        : period === "week"
+          ? `${count} tuần gần nhất`
+          : `${count} tháng gần nhất`,
+    filters: "Bộ lọc",
+    searchPlaceholder: "Tìm tên, mã nhân viên, email...",
+    collapse: "Thu gọn",
     storage: "Dung lượng tài liệu",
     streaming: "Phát nội dung",
     media: "Tài liệu",

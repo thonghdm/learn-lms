@@ -921,6 +921,10 @@ export interface Messages {
     points: string;
     tokens: string;
     trend: string;
+    trendPeriod: (period: "day" | "week" | "month", count: number) => string;
+    filters: string;
+    searchPlaceholder: string;
+    collapse: string;
     storage: string;
     streaming: string;
     media: string;

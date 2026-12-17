@@ -662,6 +662,15 @@ export const en: Messages = {
     points: "Points",
     tokens: "Tokens",
     trend: "Last 7 days",
+    trendPeriod: (period, count) =>
+      period === "day"
+        ? `Last ${count} days`
+        : period === "week"
+          ? `Last ${count} weeks`
+          : `Last ${count} months`,
+    filters: "Filters",
+    searchPlaceholder: "Search name, code, email...",
+    collapse: "Show less",
     storage: "Media storage",
     streaming: "Streaming",
     media: "Media",

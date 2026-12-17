@@ -68,9 +68,13 @@ export function Bars({
 export function ExportButton({
   url,
   filename = "report.csv",
+  variant = "default",
+  size = "default",
 }: {
   url: string;
   filename?: string;
+  variant?: "default" | "outline" | "secondary";
+  size?: "default" | "sm";
 }) {
   const { t } = useLocale();
   const lock = useRef(false);
@@ -107,7 +111,14 @@ export function ExportButton({
     }
   }
   return (
-    <ButtonLoading type="button" loading={busy} loadingText={t.common.loading.exporting} onClick={() => void run()}>
+    <ButtonLoading
+      type="button"
+      variant={variant}
+      size={size}
+      loading={busy}
+      loadingText={t.common.loading.exporting}
+      onClick={() => void run()}
+    >
       <Download aria-hidden="true" className="size-4" />
       {t.overviewLogs.exportCsv}
     </ButtonLoading>

@@ -72,3 +72,13 @@ Khóa không bài có tiến độ 100% từng làm tăng KPI. Kiểm tra tổng
 ## Hạn chế đã ghi nhận (theo dõi riêng)
 
 - **Độ chính xác lịch sử của `activeUsersChart` từ `VideoProgress.updatedAt`:** `activeUsersChart` gộp `VideoProgress.updatedAt`, `AssessmentAttempt.submittedAt` và `HomeworkSubmissionAttempt.submittedAt`. Do `VideoProgress` có khóa duy nhất `@@unique([userId, lessonId])` và `ProgressService.updateVideoProgress` cập nhật ghi đè tại chỗ (`@updatedAt`), việc học viên học lặp lại cùng một bài ở ngày nghiệp vụ sau sẽ ghi đè mốc ngày cũ, có thể làm đếm thiếu người học hoạt động ở ngày/tuần/tháng trước đó nếu học viên không có hoạt động nào khác trong kỳ cũ (`AssessmentAttempt` và `HomeworkSubmissionAttempt` là bảng ghi nối thêm nên không bị ghi đè). FL-20 không mở thêm bảng nhật ký học tập mới; vấn đề này được tách làm hạng mục theo dõi riêng.
+
+## Cải tiến UI Tổng quan & Bộ lọc Báo cáo học tập (`/admin`)
+
+- **Biểu đồ người dùng hoạt động (`OrgAndActivitySection.tsx`):** Mặc định chọn kỳ **Theo tuần** (`week`), phụ đề `trendPeriod(period, rows.length)` cập nhật đúng theo số ngày/tuần/tháng đang xem, bỏ khung nền xám cao bằng chiều cao cột ở các cột `0` và đồng bộ bảng thống kê vai trò/đơn vị & Top đơn vị hoàn thành theo token Brand v2.
+- **Tab & bộ lọc Báo cáo học tập (`LearningReportsPanel.tsx`):**
+  - Thanh tab cuộn ngang trên mobile (`overflow-x-auto` + `shrink-0 whitespace-nowrap`) tránh đè chữ ở `320–430px`.
+  - Gom cụm bộ lọc thành 1 thanh công cụ gọn (`Tìm người học`, `SegmentedControl` Chế độ báo cáo ở tab Tiến độ, nút `Bộ lọc` kèm số bộ lọc đang bật và `ExportButton` `variant="outline"`).
+  - Bộ lọc phụ đặt trong panel thu gọn trên desktop (`md:`) và `Sheet side="bottom"` có safe-area footer trên mobile (`< md`), kèm hàng chip xóa nhanh từng bộ lọc.
+- **Checklist QA:**
+  - [ ] Mở `/admin` ở desktop và `360px` mobile: `Người dùng hoạt động` mặc định `Theo tuần` với phụ đề `8 tuần gần nhất`; các tab `Báo cáo học tập` không đè chữ; thanh công cụ 1 dòng + mở panel/sheet bộ lọc và xóa từng chip hoạt động bình thường.
