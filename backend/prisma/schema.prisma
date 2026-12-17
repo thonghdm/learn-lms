@@ -680,6 +680,7 @@ model Enrollment {
   cancelledById      String?
   progress           Float                         @default(0)
   dueAt              DateTime?
+  independentDueAt   DateTime?
   assignmentRuleId   String?
   user               User                          @relation(fields: [userId], references: [id], onDelete: Cascade)
   course             Course                        @relation(fields: [courseId], references: [id], onDelete: Cascade)
