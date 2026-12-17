@@ -616,6 +616,15 @@ export const zhTW: Messages = {
     points: "點數",
     tokens: "權杖",
     trend: "最近 7 天",
+    trendPeriod: (period, count) =>
+      period === "day"
+        ? `最近 ${count} 天`
+        : period === "week"
+          ? `最近 ${count} 週`
+          : `最近 ${count} 個月`,
+    filters: "篩選條件",
+    searchPlaceholder: "搜尋姓名、員工編號、Email...",
+    collapse: "收合",
     storage: "媒體儲存",
     streaming: "串流",
     media: "媒體",
@@ -1681,12 +1690,18 @@ export const zhTW: Messages = {
         showEmptyUnits: "顯示 0 人單位",
         hiddenEmptyUnits: (count) => `已隱藏 ${count} 個 0 人單位`,
         memberCount: (count) => `${count} 人`,
+        subtreeMemberCount: (total, direct) =>
+          `${total} 人（直屬 ${direct} 人）`,
         selectAllFiltered: (count) => `全選（${count}）`,
         clearSelectedUsers: "清除",
         selectedUsersCount: (count) => `已選 ${count} 人`,
         selectedOnlyUsers: (count) => `僅顯示已選（${count}）`,
         loadMoreUsers: (count) => `載入其餘 ${count} 位學員`,
         includedByParent: "已包含於上層單位",
+        orDivider: "或",
+        bothGroupsTitle: "目前採用「或」條件合併（非交集篩選）",
+        bothGroupsSummary: (unitUsers, roleUsers, totalUsers) =>
+          `已選單位（${unitUsers} 人）＋ 已選角色（${roleUsers} 人）＝ ${totalUsers} 位接收者（已去重）。若僅需指派特定單位內的特定角色，請改用「個人」分頁。`,
         selectedCount: (count) => `已選 ${count} 項`,
         expandAll: "全部展開",
         collapseAll: "全部收合",
@@ -4224,33 +4239,72 @@ export const zhTW: Messages = {
   },
   homeLanding: {
     hero: {
-      eyebrow: "線上學習平台",
-      title: "透過專注且有條理的課程學習實用技能。",
+      title: "企業內部培訓與能力發展入口",
       description:
-        "瀏覽精選課程，跟著清楚的課程步驟學習，並在同一個空間追蹤進度。",
-      browse: "瀏覽課程",
+        "依部門追蹤必修課程與期限、繳交作業、參與實體課程點名，並集中管理完訓證書。",
+      signIn: "登入開始學習",
+      goToDashboard: "前往我的課程",
+      browse: "瀏覽課程目錄",
       createAccount: "建立帳號",
-      learners: "學員",
-      lessons: "單元",
-      access: "存取",
-      currentPath: "目前學習路徑",
-      pathName: "產品設計基礎",
-      researchMethods: "研究方法",
-      complete: "已完成",
-      wireframeSystems: "線框圖設計",
-      duration: "42 分鐘",
-      designCritique: "設計評析",
-      next: "下一步",
-      guidedLearning: "引導式學習",
-      guidedDescription: "集中管理單元、學習進度和課程教材。",
+      pillars: {
+        deadlinesTitle: "明確的完成期限",
+        deadlinesDesc: "依部門與職務指派",
+        assessmentsTitle: "測驗與作業",
+        assessmentsDesc: "限時測驗、評分與補考授權",
+        attendanceTitle: "點名與證書",
+        attendanceDesc: "課堂 QR 掃碼與完訓紀錄",
+      },
+      workspaces: {
+        title: "工作區入口",
+        badge: "內部系統",
+        items: {
+          dashboardTitle: "學員工作區",
+          dashboardDesc: "必修課程、截止期限、待交作業與近期測驗。",
+          catalogTitle: "培訓課程目錄",
+          catalogDesc: "搜尋內部課程與多階段學習路徑。",
+          teamTitle: "團隊中心",
+          teamDesc: "主管追蹤單位完訓進度並審核外部證書。",
+          attendanceTitle: "課程點名",
+          attendanceDesc: "掃描 QR 碼並簽名確認實體培訓出席。",
+        },
+      },
     },
     featured: {
-      eyebrow: "精選課程",
-      title: "從著重實際成果的課程開始",
-      browse: "查看課程目錄",
-      errorTitle: "無法載入精選課程",
-      emptyTitle: "目前尚無課程",
-      emptyDescription: "講師發布課程後，課程會顯示在這裡。",
+      title: "開放報名的課程與培訓項目",
+      description: "已發布並開放員工報名與自主學習的課程。",
+      browse: "查看完整目錄",
+      errorTitle: "無法載入課程列表",
+      emptyTitle: "目前尚無已發布課程",
+      emptyDescription: "管理員或講師發布課程後，將會顯示於此處。",
+    },
+    workflow: {
+      title: "標準化內部培訓流程",
+      description:
+        "從部門課程指派、線上與實體學習，到測驗評量與證書核發，所有環節皆整合於同一流程。",
+      openDashboard: "開啟學員工作區",
+      browseCatalog: "瀏覽課程目錄",
+      steps: {
+        assignTitle: "1. 依單位與職務指派",
+        assignDesc:
+          "系統依部門與職稱自動指派必修課程或學習路徑，並標示清楚的完成期限。",
+        learnTitle: "2. 線上單元與實體課程",
+        learnDesc:
+          "完成影音教材、文件閱讀與實作作業，並於實體課堂透過 QR 碼完成簽到。",
+        assessTitle: "3. 線上測驗與成果評量",
+        assessDesc:
+          "進行限時測驗、追蹤作答次數限制，並查看講師回饋與評分結果。",
+        certifyTitle: "4. 核發證書與單位報表",
+        certifyDesc:
+          "完訓證書自動保存於個人檔案，進度數據同步至團隊中心報表。",
+      },
+    },
+    portalCta: {
+      title: "準備好開始本期培訓了嗎？",
+      description:
+        "請使用內部帳號登入查看指派課程；如需開通權限，請聯繫培訓管理窗口。",
+      signIn: "登入",
+      createAccount: "建立帳號",
+      contact: "聯繫支援",
     },
   },
   signUpForm: {
@@ -4278,6 +4332,9 @@ export const zhTW: Messages = {
     organizations: "組織",
     browse: "瀏覽課程",
     profile: "個人資料",
+    roleAdmin: "管理員",
+    roleManager: "團隊主管",
+    roleLearner: "學員",
     signOut: "登出",
     signIn: "登入",
     getStarted: "開始使用",

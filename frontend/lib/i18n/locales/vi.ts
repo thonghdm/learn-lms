@@ -659,6 +659,15 @@ export const vi: Messages = {
     points: "Điểm",
     tokens: "Token",
     trend: "7 ngày gần nhất",
+    trendPeriod: (period, count) =>
+      period === "day"
+        ? `${count} ngày gần nhất`
+        : period === "week"
+          ? `${count} tuần gần nhất`
+          : `${count} tháng gần nhất`,
+    filters: "Bộ lọc",
+    searchPlaceholder: "Tìm tên, mã nhân viên, email...",
+    collapse: "Thu gọn",
     storage: "Dung lượng tài liệu",
     streaming: "Phát nội dung",
     media: "Tài liệu",
@@ -1117,7 +1126,7 @@ export const vi: Messages = {
     },
     homeworkEnabled: "Bật bài tập",
     homeworkPrompt: "Yêu cầu bài tập",
-    dueAt: "Hạn nộp",
+    dueAt: "Hạn hoàn thành khóa",
     homeworkRequired: "Bắt buộc để hoàn thành",
     allowResubmit: "Cho phép nộp lại trước khi duyệt",
     homeworkStudio: {
@@ -1802,12 +1811,19 @@ export const vi: Messages = {
         showEmptyUnits: "Hiện đơn vị 0 người",
         hiddenEmptyUnits: (count) => `Đã ẩn ${count} đơn vị 0 người`,
         memberCount: (count) => `${count} người`,
+        subtreeMemberCount: (total, direct) =>
+          `${total} người (${direct} trực tiếp)`,
         selectAllFiltered: (count) => `Chọn tất cả (${count})`,
         clearSelectedUsers: "Bỏ chọn",
         selectedUsersCount: (count) => `Đã chọn ${count} người`,
         selectedOnlyUsers: (count) => `Chỉ xem đã chọn (${count})`,
         loadMoreUsers: (count) => `Tải thêm ${count} học viên`,
         includedByParent: "Đã gồm từ đơn vị cha",
+        orDivider: "HOẶC",
+        bothGroupsTitle:
+          "Đang gộp theo điều kiện HOẶC (không phải lọc giao nhau)",
+        bothGroupsSummary: (unitUsers, roleUsers, totalUsers) =>
+          `Đơn vị đã chọn (${unitUsers} người) + Vai trò đã chọn (${roleUsers} người) = ${totalUsers} người nhận (đã loại trùng). Nếu chỉ muốn giao cho vai trò bên trong đơn vị đó, hãy chuyển sang tab Cá nhân.`,
         selectedCount: (count) => `Đã chọn ${count}`,
         expandAll: "Mở rộng tất cả",
         collapseAll: "Thu gọn tất cả",
@@ -4578,35 +4594,75 @@ export const vi: Messages = {
   },
   homeLanding: {
     hero: {
-      eyebrow: "Nền tảng học trực tuyến",
-      title: "Học kỹ năng thực tế qua các khóa học có trọng tâm.",
+      title: "Cổng đào tạo nội bộ & phát triển năng lực",
       description:
-        "Khám phá các khóa học chọn lọc, theo dõi từng bài học và quản lý tiến độ học tập tại một nơi.",
-      browse: "Xem khóa học",
+        "Theo dõi khóa học bắt buộc theo đơn vị, hoàn thành bài tập, tham gia điểm danh buổi học trực tiếp và lưu trữ chứng chỉ tập trung.",
+      signIn: "Đăng nhập để học",
+      goToDashboard: "Vào khóa học của tôi",
+      browse: "Xem danh mục khóa học",
       createAccount: "Tạo tài khoản",
-      learners: "Người học",
-      lessons: "Bài học",
-      access: "Truy cập",
-      currentPath: "Lộ trình hiện tại",
-      pathName: "Nền tảng thiết kế sản phẩm",
-      researchMethods: "Phương pháp nghiên cứu",
-      complete: "Đã hoàn thành",
-      wireframeSystems: "Thiết kế khung giao diện",
-      duration: "42 phút",
-      designCritique: "Đánh giá thiết kế",
-      next: "Tiếp theo",
-      guidedLearning: "Học theo hướng dẫn",
-      guidedDescription:
-        "Bài học, tiến độ và tài liệu khóa học được sắp xếp tại một nơi.",
+      pillars: {
+        deadlinesTitle: "Hạn hoàn thành rõ ràng",
+        deadlinesDesc: "Phân công theo đơn vị và vai trò",
+        assessmentsTitle: "Kiểm tra & bài tập",
+        assessmentsDesc: "Tính giờ, chấm điểm và cấp lượt thi",
+        attendanceTitle: "Điểm danh & chứng chỉ",
+        attendanceDesc: "Quét QR tại lớp và hồ sơ năng lực",
+      },
+      workspaces: {
+        title: "Không gian làm việc",
+        badge: "Nội bộ",
+        items: {
+          dashboardTitle: "Không gian học viên",
+          dashboardDesc:
+            "Khóa bắt buộc, hạn chót, bài tập và bài kiểm tra sắp tới.",
+          catalogTitle: "Danh mục đào tạo",
+          catalogDesc: "Tìm kiếm khóa học nội bộ và lộ trình nhiều giai đoạn.",
+          teamTitle: "Trung tâm nhóm",
+          teamDesc: "Quản lý theo dõi tiến độ đơn vị và duyệt chứng chỉ ngoài.",
+          attendanceTitle: "Điểm danh buổi học",
+          attendanceDesc:
+            "Quét mã QR và ký xác nhận tham gia đào tạo trực tiếp.",
+        },
+      },
     },
     featured: {
-      eyebrow: "Khóa học nổi bật",
-      title: "Bắt đầu với các khóa học hướng đến kết quả thực tế",
-      browse: "Xem danh mục",
-      errorTitle: "Không thể tải khóa học nổi bật",
-      emptyTitle: "Chưa có khóa học",
+      title: "Khóa học & chương trình hiện có",
+      description: "Các khóa học đang mở để nhân sự đăng ký và tự học.",
+      browse: "Xem toàn bộ danh mục",
+      errorTitle: "Không thể tải danh sách khóa học",
+      emptyTitle: "Chưa có khóa học công khai",
       emptyDescription:
-        "Khóa học sẽ xuất hiện tại đây sau khi giảng viên xuất bản.",
+        "Khóa học sẽ xuất hiện tại đây sau khi quản trị viên hoặc giảng viên xuất bản.",
+    },
+    workflow: {
+      title: "Quy trình đào tạo nội bộ chuẩn hóa",
+      description:
+        "Từ lúc phân công khóa học theo phòng ban đến khi hoàn thành kiểm tra, điểm danh và cấp chứng chỉ, mọi bước đều nằm trên một luồng thống nhất.",
+      openDashboard: "Mở không gian học tập",
+      browseCatalog: "Khám phá danh mục",
+      steps: {
+        assignTitle: "1. Phân công theo đơn vị & vai trò",
+        assignDesc:
+          "Nhân sự nhận khóa học bắt buộc hoặc lộ trình theo phòng ban, chức danh kèm mốc thời gian hoàn thành.",
+        learnTitle: "2. Học trực tuyến & buổi học tập trung",
+        learnDesc:
+          "Hoàn thành bài giảng video, tài liệu, bài tập tự luận và điểm danh QR khi tham gia lớp trực tiếp.",
+        assessTitle: "3. Kiểm tra & đánh giá kết quả",
+        assessDesc:
+          "Thực hiện bài kiểm tra có tính giờ, theo dõi số lượt làm bài và nhận phản hồi từ giảng viên.",
+        certifyTitle: "4. Cấp chứng chỉ & báo cáo đơn vị",
+        certifyDesc:
+          "Chứng chỉ hoàn thành được lưu vào hồ sơ cá nhân và đồng bộ tiến độ về Trung tâm nhóm.",
+      },
+    },
+    portalCta: {
+      title: "Bắt đầu kỳ đào tạo của bạn",
+      description:
+        "Đăng nhập bằng tài khoản nội bộ để xem danh sách khóa học được giao, hoặc liên hệ bộ phận đào tạo nếu cần hỗ trợ cấp quyền.",
+      signIn: "Đăng nhập",
+      createAccount: "Tạo tài khoản",
+      contact: "Liên hệ hỗ trợ",
     },
   },
   signUpForm: {
@@ -4635,6 +4691,9 @@ export const vi: Messages = {
     organizations: "Tổ chức",
     browse: "Khám phá khóa học",
     profile: "Hồ sơ",
+    roleAdmin: "Quản trị viên",
+    roleManager: "Quản lý nhóm",
+    roleLearner: "Học viên",
     signOut: "Đăng xuất",
     signIn: "Đăng nhập",
     getStarted: "Bắt đầu",

@@ -5,19 +5,14 @@ import {
   Bell,
   ChevronDown,
   Globe,
-  LogOut,
   Menu,
-  Star,
-  User as UserIcon,
   X,
 } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
-  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { ThemeToggle } from "@/components/theme/theme-toggle";
@@ -27,6 +22,7 @@ import { useLocale } from "@/lib/i18n/use-locale";
 import type { WorkspaceNavItem } from "@/hooks/useWorkspaceNav";
 import { cn } from "@/lib/utils";
 import { SiteBrand } from "@/components/layout/site-brand";
+import { UserAccountMenu } from "@/components/layout/user-account-menu";
 import { WorkspaceTabs } from "@/components/layout/WorkspaceTabs";
 
 export function AdminTopHeader({
@@ -120,7 +116,7 @@ export function AdminTopHeader({
             </DropdownMenuContent>
           </DropdownMenu>
 
-          <ThemeToggle />
+          <ThemeToggle className="size-8 rounded-full" />
 
           <Button
             variant="ghost"
@@ -128,69 +124,24 @@ export function AdminTopHeader({
             asChild
             aria-label={dict.header.notifications}
             title={dict.header.notifications}
-            className="rounded-full"
+            className="rounded-full text-muted-foreground hover:text-foreground"
           >
             <Link href="/admin/audit-logs">
-              <Bell
-                aria-hidden="true"
-                className="size-4 text-muted-foreground"
-              />
+              <Bell aria-hidden="true" className="size-4" />
             </Link>
           </Button>
 
           {user ? (
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <button
-                  type="button"
-                  className="flex items-center gap-2 rounded-lg px-2 py-1 text-left transition-colors hover:bg-surface-hover focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-ring focus-visible:outline-offset-2"
-                >
-                  <div className="hidden min-w-0 flex-col items-end sm:flex">
-                    <div className="flex items-center gap-1.5">
-                      <span className="max-w-32 truncate text-xs font-semibold text-foreground">
-                        {user.name || user.username}
-                      </span>
-                      <Badge variant="warning" className="gap-1 px-1.5 py-0 text-[11px]">
-                        <Star
-                          aria-hidden="true"
-                          className="size-2.5 fill-current"
-                        />
-                        {dict.header.roleAdmin}
-                      </Badge>
-                    </div>
-                    <span className="text-[11px] text-muted-foreground">
-                      {dict.header.headquarters}
-                    </span>
-                  </div>
-                  <span className="flex size-7 items-center justify-center rounded-full bg-primary/10 text-xs font-semibold text-primary sm:hidden">
-                    {user.username.slice(0, 1).toUpperCase()}
-                  </span>
-                  <ChevronDown
-                    aria-hidden="true"
-                    className="size-3.5 text-muted-foreground"
-                  />
-                </button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" className="w-48">
-                <DropdownMenuItem asChild>
-                  <Link href="/profile">
-                    <UserIcon aria-hidden="true" />
-                    {dict.header.profile}
-                  </Link>
-                </DropdownMenuItem>
-                <DropdownMenuSeparator />
-                <DropdownMenuItem
-                  disabled={isLoggingOut}
-                  onSelect={() => {
-                    void logout();
-                  }}
-                  className="text-destructive focus:bg-destructive-soft focus:text-destructive"
-                >
-                  <LogOut aria-hidden="true" />
-                  {dict.header.signOut}
-                </DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
+            <UserAccountMenu
+              displayName={user.name || user.username}
+              roleLabel={dict.header.roleAdmin}
+              email={user.email}
+              profileLabel={dict.header.profile}
+              signOutLabel={dict.header.signOut}
+              signingOutLabel={t.common.loading.signingOut}
+              isSigningOut={isLoggingOut}
+              onSignOut={() => void logout()}
+            />
           ) : null}
         </div>
       </div>

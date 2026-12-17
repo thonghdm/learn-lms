@@ -142,3 +142,11 @@ Khóa nội bộ PUBLISHED vẫn ẩn khỏi danh mục công khai. Người có
 ## Ghi danh một phần trong [FL-04](FL-04-program.md)
 
 Khi có một khóa ACTIVE trong lộ trình nhiều khóa, bộ lọc danh mục vẫn tính đã tham gia. Trước sửa, nhãn đã ghi danh che yêu cầu đang chờ. Kiểm tra cả lưới và danh sách với một khóa ACTIVE và một khóa chưa học. Hiển thị PENDING hoặc REJECTED bằng nhãn bản địa hóa nếu có, còn lại hiển thị số khóa đã ghi danh trên tổng. Đổi tài khoản phải bỏ ngay dữ liệu cá nhân cũ.
+
+## Thiết kế lại trang chủ cổng đào tạo nội bộ
+
+- **Màn hình:** [S-01](../PROJECT_OVERVIEW.md#s-01) (`/`).
+- **Thay đổi:** Bỏ `GrowthFeatures` (`frontend/components/home/growth-features.tsx`, `frontend/lib/growth-features.ts`), số liệu giả lập và eyebrow trên tiêu đề. Thay bằng `HeroSection` (CTA thích ứng theo phiên đăng nhập, 3 trụ cột vận hành và khối điều hướng nhanh 4 không gian làm việc `/dashboard`, `/courses`, `/team-center`, `/attendance/scan`), `FeaturedCourses` (tối đa 6 khóa từ `GET /courses` với skeleton/error/empty), `TrainingWorkflow` (quy trình 4 bước từ phân công theo đơn vị đến cấp chứng chỉ) và `MobileCta` (hiển thị khi chưa đăng nhập). Toàn bộ nhãn hỗ trợ đủ `vi`, `zh-TW`, `en` qua `homeLanding` và tuân thủ token Brand v2 trong [DESIGN.md](../../DESIGN.md).
+- **Checklist QA trang chủ `/`:**
+  - [ ] Mở `/` khi chưa đăng nhập: thấy nút chính dẫn tới `/auth/signin`, nút phụ `/courses`, khối 4 không gian làm việc và dải `MobileCta` ở cuối trang; khi đã đăng nhập: nút chính đổi thành `/dashboard` và ẩn `MobileCta`.
+  - [ ] Kiểm tra trên `360px`, `768px`, `1280px` ở cả Light/Dark và 3 ngôn ngữ `vi`, `zh-TW`, `en`: không tràn ngang, không có eyebrow hoặc chữ tiếng Anh hardcode, `InteractiveRow` đổi nền khi hover và focus bàn phím hiển thị vòng `--ring`.

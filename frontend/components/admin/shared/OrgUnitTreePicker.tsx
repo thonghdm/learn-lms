@@ -32,6 +32,35 @@ export type OrgUnitTreeItem = {
 const MAX_CHIPS = 6;
 const DEFAULT_VISIBLE_MEMBERS = 12;
 
+export function collectDescendantUnitIds<T extends { id: string }>(
+  unitId: string,
+  childrenByParent: Map<string, T[]>,
+): Set<string> {
+  const descendants = new Set<string>();
+  const stack = [...(childrenByParent.get(unitId) ?? [])];
+  while (stack.length) {
+    const child = stack.pop()!;
+    if (descendants.has(child.id) || child.id === unitId) continue;
+    descendants.add(child.id);
+    for (const grandChild of childrenByParent.get(child.id) ?? []) {
+      stack.push(grandChild);
+    }
+  }
+  return descendants;
+}
+
+export function toggleHierarchicalUnitId<T extends { id: string }>(
+  selectedIds: string[],
+  unitId: string,
+  childrenByParent: Map<string, T[]>,
+): string[] {
+  if (selectedIds.includes(unitId)) {
+    return selectedIds.filter((id) => id !== unitId);
+  }
+  const descendants = collectDescendantUnitIds(unitId, childrenByParent);
+  return [...selectedIds.filter((id) => !descendants.has(id)), unitId];
+}
+
 export function OrgUnitTreePicker({
   units,
   selectedIds,
@@ -204,11 +233,8 @@ export function OrgUnitTreePicker({
 
   const toggleId = (id: string) => {
     if (disabled) return;
-    onChange(
-      selectedUnitSet.has(id)
-        ? selectedIds.filter((item) => item !== id)
-        : [...selectedIds, id],
-    );
+    if (!selectedUnitSet.has(id) && inheritedUnitSet.has(id)) return;
+    onChange(toggleHierarchicalUnitId(selectedIds, id, childrenByParent));
   };
 
   const toggleAllUnits = (expand: boolean) => {
@@ -347,6 +373,9 @@ export function OrgUnitTreePicker({
               const isExpanded = expandedUnits.has(unit.id);
               const isSelected = selectedUnitSet.has(unit.id);
               const isInherited = !isSelected && inheritedUnitSet.has(unit.id);
+              const directCount = unit.users
+                ? unit.users.length
+                : (unit.memberCount ?? 0);
               const totalCount = recursiveMemberCounts.get(unit.id) ?? 0;
               const directMembers = unit.users ?? [];
               const membersExpanded =
@@ -408,10 +437,11 @@ export function OrgUnitTreePicker({
 
                     <button
                       type="button"
-                      disabled={disabled}
+                      disabled={disabled || isInherited}
                       aria-pressed={isSelected}
+                      title={isInherited ? copy.includedByParent : undefined}
                       onClick={() => toggleId(unit.id)}
-                      className="flex min-w-0 flex-1 items-center gap-2.5 text-left"
+                      className="flex min-w-0 flex-1 items-center gap-2.5 text-left disabled:cursor-default"
                     >
                       <span
                         aria-hidden="true"
@@ -420,7 +450,7 @@ export function OrgUnitTreePicker({
                           isSelected
                             ? "border-primary bg-primary text-primary-foreground"
                             : isInherited
-                              ? "border-primary/45 bg-primary/15 text-primary"
+                              ? "border-primary/40 bg-primary/12 text-primary"
                               : "border-muted-foreground/35 bg-background",
                         )}
                       >
@@ -428,16 +458,23 @@ export function OrgUnitTreePicker({
                           <Check className="size-3" />
                         ) : null}
                       </span>
-                      <span className="min-w-0 flex-1 truncate text-sm font-medium">
+                      <span
+                        className={cn(
+                          "min-w-0 flex-1 truncate text-sm font-medium",
+                          isInherited && "text-foreground/80",
+                        )}
+                      >
                         {name}
                       </span>
                       {isInherited ? (
-                        <span className="hidden shrink-0 rounded-full bg-primary/10 px-2 py-0.5 text-[11px] text-primary sm:inline">
+                        <span className="inline-flex shrink-0 items-center rounded-full bg-primary/10 px-2 py-0.5 text-[11px] font-medium text-primary">
                           {copy.includedByParent}
                         </span>
                       ) : null}
                       <span className="shrink-0 rounded-full bg-muted px-2 py-0.5 text-xs tabular-nums text-muted-foreground">
-                        {copy.memberCount(totalCount)}
+                        {hasChildren && directCount !== totalCount
+                          ? copy.subtreeMemberCount(totalCount, directCount)
+                          : copy.memberCount(totalCount)}
                       </span>
                     </button>
                   </div>

@@ -662,6 +662,15 @@ export const en: Messages = {
     points: "Points",
     tokens: "Tokens",
     trend: "Last 7 days",
+    trendPeriod: (period, count) =>
+      period === "day"
+        ? `Last ${count} days`
+        : period === "week"
+          ? `Last ${count} weeks`
+          : `Last ${count} months`,
+    filters: "Filters",
+    searchPlaceholder: "Search name, code, email...",
+    collapse: "Show less",
     storage: "Media storage",
     streaming: "Streaming",
     media: "Media",
@@ -1772,12 +1781,18 @@ export const en: Messages = {
         showEmptyUnits: "Show empty units",
         hiddenEmptyUnits: (count) => `${count} empty units hidden`,
         memberCount: (count) => `${count} members`,
+        subtreeMemberCount: (total, direct) =>
+          `${total} members (${direct} direct)`,
         selectAllFiltered: (count) => `Select all (${count})`,
         clearSelectedUsers: "Clear",
         selectedUsersCount: (count) => `${count} selected`,
         selectedOnlyUsers: (count) => `Selected only (${count})`,
         loadMoreUsers: (count) => `Load ${count} more learners`,
         includedByParent: "Included by parent",
+        orDivider: "OR",
+        bothGroupsTitle: "Combining with OR (not an intersection filter)",
+        bothGroupsSummary: (unitUsers, roleUsers, totalUsers) =>
+          `Selected units (${unitUsers}) + selected roles (${roleUsers}) = ${totalUsers} recipients (deduplicated). To target a specific role inside a unit only, switch to the Individual tab.`,
         selectedCount: (count) => `${count} selected`,
         expandAll: "Expand all",
         collapseAll: "Collapse all",
@@ -4550,35 +4565,73 @@ export const en: Messages = {
   },
   homeLanding: {
     hero: {
-      eyebrow: "Online learning platform",
-      title: "Learn practical skills with calm, focused courses.",
+      title: "Internal training & capability portal",
       description:
-        "Browse curated courses, follow clear lessons, and keep your progress in one minimal workspace built for consistent learning.",
-      browse: "Browse courses",
+        "Track mandatory courses by department, submit homework, check in to live sessions, and keep completion certificates in one workspace.",
+      signIn: "Sign in to learn",
+      goToDashboard: "Go to my courses",
+      browse: "Browse catalog",
       createAccount: "Create account",
-      learners: "Learners",
-      lessons: "Lessons",
-      access: "Access",
-      currentPath: "Current path",
-      pathName: "Product design foundations",
-      researchMethods: "Research methods",
-      complete: "Complete",
-      wireframeSystems: "Wireframe systems",
-      duration: "42 min",
-      designCritique: "Design critique",
-      next: "Next",
-      guidedLearning: "Guided learning",
-      guidedDescription:
-        "Lessons, progress, and course materials stay organized.",
+      pillars: {
+        deadlinesTitle: "Clear deadlines",
+        deadlinesDesc: "Assigned by unit and role",
+        assessmentsTitle: "Exams & homework",
+        assessmentsDesc: "Timed tests, grading, and attempt grants",
+        attendanceTitle: "Attendance & certificates",
+        attendanceDesc: "QR check-in and verified records",
+      },
+      workspaces: {
+        title: "Workspaces",
+        badge: "Internal",
+        items: {
+          dashboardTitle: "Learner workspace",
+          dashboardDesc: "Mandatory courses, deadlines, homework, and upcoming exams.",
+          catalogTitle: "Training catalog",
+          catalogDesc: "Search internal courses and multi-stage learning programs.",
+          teamTitle: "Team center",
+          teamDesc: "Monitor unit completion progress and review external certificates.",
+          attendanceTitle: "Session attendance",
+          attendanceDesc: "Scan QR codes and sign off on in-person training attendance.",
+        },
+      },
     },
     featured: {
-      eyebrow: "Featured courses",
-      title: "Start with courses built around real outcomes",
-      browse: "View catalog",
-      errorTitle: "Couldn't load featured courses",
-      emptyTitle: "No courses yet",
+      title: "Available courses & programs",
+      description: "Published courses open for employee enrollment and self-paced study.",
+      browse: "View full catalog",
+      errorTitle: "Couldn't load courses",
+      emptyTitle: "No published courses yet",
       emptyDescription:
-        "Courses will show up here once instructors publish them.",
+        "Courses will appear here once administrators or instructors publish them.",
+    },
+    workflow: {
+      title: "Standardized internal training workflow",
+      description:
+        "From department assignments to assessments, live attendance, and certification, every step runs on one unified workflow.",
+      openDashboard: "Open learner workspace",
+      browseCatalog: "Browse catalog",
+      steps: {
+        assignTitle: "1. Assign by unit & role",
+        assignDesc:
+          "Employees receive mandatory courses or multi-stage programs by department and role with clear due dates.",
+        learnTitle: "2. Online lessons & live sessions",
+        learnDesc:
+          "Complete video lessons, reading materials, written homework, and QR attendance for offline classes.",
+        assessTitle: "3. Proctored exams & evaluation",
+        assessDesc:
+          "Take timed assessments, track attempt limits, and review feedback from instructors.",
+        certifyTitle: "4. Certification & team reporting",
+        certifyDesc:
+          "Issued certificates are stored in employee profiles and completion metrics sync to Team Center.",
+      },
+    },
+    portalCta: {
+      title: "Ready to start your training?",
+      description:
+        "Sign in with your internal account to view assigned courses, or contact training support if you need access.",
+      signIn: "Sign in",
+      createAccount: "Create account",
+      contact: "Contact support",
     },
   },
   signUpForm: {
@@ -4607,6 +4660,9 @@ export const en: Messages = {
     organizations: "Organizations",
     browse: "Browse courses",
     profile: "Profile",
+    roleAdmin: "Administrator",
+    roleManager: "Team manager",
+    roleLearner: "Learner",
     signOut: "Sign out",
     signIn: "Sign in",
     getStarted: "Get started",

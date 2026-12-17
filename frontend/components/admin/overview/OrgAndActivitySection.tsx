@@ -13,7 +13,7 @@ type ActivityPeriod = "day" | "week" | "month";
 export function OrgAndActivitySection({ data }: { data: OverviewSummary }) {
   const { t, locale, intlTag } = useLocale();
   const d = t.overviewLogs;
-  const [period, setPeriod] = useState<ActivityPeriod>("day");
+  const [period, setPeriod] = useState<ActivityPeriod>("week");
   const rows = data.activeUsersChart[period];
   const max = Math.max(1, ...rows.map((row) => row.count));
   const highest = Math.max(...rows.map((row) => row.count));
@@ -23,8 +23,10 @@ export function OrgAndActivitySection({ data }: { data: OverviewSummary }) {
       <article className="surface min-w-0 space-y-5 p-5 lg:col-span-7">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h2 className="font-semibold">{d.activity}</h2>
-            <p className="mt-1 text-sm text-muted-foreground">{d.trend}</p>
+            <h2 className="font-semibold text-foreground">{d.activity}</h2>
+            <p className="mt-0.5 text-xs text-muted-foreground">
+              {d.trendPeriod(period, rows.length)}
+            </p>
           </div>
           <SegmentedControl
             size="sm"
@@ -40,7 +42,7 @@ export function OrgAndActivitySection({ data }: { data: OverviewSummary }) {
         </div>
         <div
           aria-label={d.activity}
-          className="grid h-52 items-end gap-1.5 sm:gap-3"
+          className="grid h-52 items-end gap-2 sm:gap-3"
           role="group"
           style={{
             gridTemplateColumns: `repeat(${rows.length}, minmax(0, 1fr))`,
@@ -49,13 +51,14 @@ export function OrgAndActivitySection({ data }: { data: OverviewSummary }) {
           {rows.map((row, index) => {
             const label = formatBucket(row.label, period, intlTag);
             const tooltip = d.activityTooltip(d[period], label, row.count);
-            const isToday = period === "day" && index === rows.length - 1;
+            const isCurrent = index === rows.length - 1;
             const isHighest = row.count === highest && row.count > 0;
-            const barTone = isToday
-              ? "bg-success"
-              : isHighest
-                ? "bg-primary"
-                : "bg-primary/45";
+            const barTone =
+              period === "day" && isCurrent
+                ? "bg-success"
+                : isHighest
+                  ? "bg-primary"
+                  : "bg-primary/45";
             return (
               <div
                 key={row.label}
@@ -67,20 +70,24 @@ export function OrgAndActivitySection({ data }: { data: OverviewSummary }) {
                 <span className="pointer-events-none absolute bottom-full z-10 mb-2 max-w-48 rounded-md bg-popover px-2.5 py-1.5 text-center text-xs text-popover-foreground opacity-0 shadow-md transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100">
                   {tooltip}
                 </span>
-                <div className="flex h-[78%] w-full flex-col items-center justify-end gap-1 rounded-t-md bg-muted/40">
+                <div className="flex h-[78%] w-full flex-col items-center justify-end gap-1 border-b border-border/70">
                   {row.count > 0 ? (
-                    <span className="text-[11px] font-semibold tabular-nums text-foreground">
-                      {row.count.toLocaleString(intlTag)}
-                    </span>
-                  ) : null}
-                  <div
-                    className={`w-full rounded-t-md transition-[height] ${barTone}`}
-                    style={{
-                      height: `${row.count ? Math.max(8, (row.count / max) * 85) : 0}%`,
-                    }}
-                  />
+                    <>
+                      <span className="text-[11px] font-semibold tabular-nums text-foreground">
+                        {row.count.toLocaleString(intlTag)}
+                      </span>
+                      <div
+                        className={`w-full max-w-12 rounded-t-md transition-[height] ${barTone}`}
+                        style={{
+                          height: `${Math.max(10, (row.count / max) * 84)}%`,
+                        }}
+                      />
+                    </>
+                  ) : (
+                    <div className="h-1 w-full max-w-12 rounded-t-sm bg-muted" />
+                  )}
                 </div>
-                <span className="w-full truncate text-center text-[11px] text-muted-foreground sm:text-xs">
+                <span className="w-full truncate text-center text-[11px] text-muted-foreground">
                   {label}
                 </span>
               </div>
@@ -99,7 +106,7 @@ export function OrgAndActivitySection({ data }: { data: OverviewSummary }) {
             <TabsTrigger value="top-units">{d.topUnits}</TabsTrigger>
           </TabsList>
           <TabsContent value="distribution" className="space-y-4 pt-3">
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 sm:gap-3">
               <DistributionBars
                 label={d.byRole}
                 rows={data.orgSnapshot.byRole.map((row) => ({
@@ -128,56 +135,69 @@ export function OrgAndActivitySection({ data }: { data: OverviewSummary }) {
                   "activeUsers",
                   "suspendedUsers",
                 ] as const
-              ).map((key) => (
-                <div
-                  className="rounded-full bg-muted px-2.5 py-1 text-xs"
-                  key={key}
-                >
-                  <dt className="sr-only">{d[key]}</dt>
-                  <dd>
-                    {d[key]}{" "}
-                    <span className="font-semibold tabular-nums">
-                      {data.orgSnapshot.totals[key]}
-                    </span>
-                  </dd>
-                </div>
-              ))}
+              ).map((key) => {
+                const count = data.orgSnapshot.totals[key];
+                const tone =
+                  key === "activeUsers" && count > 0
+                    ? "bg-success-soft text-success"
+                    : key === "suspendedUsers" && count > 0
+                      ? "bg-destructive-soft text-destructive"
+                      : "bg-muted text-foreground";
+                return (
+                  <div
+                    className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs ${tone}`}
+                    key={key}
+                  >
+                    <dt className="opacity-85">{d[key]}</dt>
+                    <dd className="font-semibold tabular-nums">{count}</dd>
+                  </div>
+                );
+              })}
             </dl>
           </TabsContent>
-          <TabsContent value="top-units" className="space-y-4 pt-3">
-            <p className="text-sm text-muted-foreground">
+          <TabsContent value="top-units" className="space-y-3 pt-3">
+            <p className="text-xs text-muted-foreground">
               {d.unitCompletionHint}
             </p>
             {data.trainingKpis.topUnits.length ? (
-              <ol className="space-y-4">
+              <ol className="divide-y">
                 {data.trainingKpis.topUnits.map((unit, index) => {
                   const tone =
                     unit.completionRate >= 80
                       ? "bg-success"
                       : unit.completionRate >= 40
-                        ? "bg-info"
-                        : "bg-warning";
+                        ? "bg-primary"
+                        : "bg-info";
+                  const rankTone =
+                    index === 0
+                      ? "bg-accent text-accent-foreground"
+                      : "bg-muted text-foreground";
                   return (
-                    <li className="space-y-2" key={unit.id}>
+                    <li className="space-y-1.5 py-2.5 first:pt-0 last:pb-0" key={unit.id}>
                       <div className="flex items-center justify-between gap-3">
                         <div className="flex min-w-0 items-center gap-2">
-                          <span className="grid size-7 shrink-0 place-items-center rounded-full bg-muted text-xs font-semibold tabular-nums">
+                          <span className={`grid size-6 shrink-0 place-items-center rounded-full text-[11px] font-semibold tabular-nums ${rankTone}`}>
                             {d.rank(index + 1)}
                           </span>
-                          <span className="truncate text-sm font-medium">
+                          <span className="truncate text-sm font-medium text-foreground">
                             {resolveMultiLang(unit.nameI18n, locale)}
                           </span>
                         </div>
-                        <span className="shrink-0 text-sm font-semibold tabular-nums">
-                          {unit.completionRate}%
-                        </span>
+                        <div className="flex shrink-0 items-baseline gap-2">
+                          <span className="text-[11px] text-muted-foreground tabular-nums">
+                            {unit.memberCount.toLocaleString(intlTag)} {d.memberCount}
+                          </span>
+                          <span className="w-11 text-right text-xs font-semibold tabular-nums text-foreground">
+                            {unit.completionRate}%
+                          </span>
+                        </div>
                       </div>
                       <div
                         aria-label={d.completionRate}
                         aria-valuemax={100}
                         aria-valuemin={0}
                         aria-valuenow={unit.completionRate}
-                        className="h-2 overflow-hidden rounded-full bg-muted"
+                        className="h-1.5 overflow-hidden rounded-full bg-muted"
                         role="progressbar"
                       >
                         <div
@@ -187,10 +207,6 @@ export function OrgAndActivitySection({ data }: { data: OverviewSummary }) {
                           }}
                         />
                       </div>
-                      <p className="text-xs text-muted-foreground">
-                        {unit.memberCount.toLocaleString(intlTag)}{" "}
-                        {d.memberCount}
-                      </p>
                     </li>
                   );
                 })}
@@ -216,7 +232,7 @@ function DistributionBars({
   rows: { id: string; label: string; count: number }[];
   color: string;
 }) {
-  const { intlTag } = useLocale();
+  const { t, intlTag } = useLocale();
   const [expanded, setExpanded] = useState(false);
   const sorted = [...rows].sort((a, b) => b.count - a.count);
   const visible = expanded ? sorted : sorted.slice(0, 6);
@@ -224,16 +240,16 @@ function DistributionBars({
   const max = Math.max(1, ...sorted.map((row) => row.count));
   return (
     <section aria-label={label} className="min-w-0 space-y-2.5">
-      <h3 className="text-sm font-medium">{label}</h3>
+      <h3 className="text-xs font-semibold text-foreground">{label}</h3>
       {visible.length ? (
-        <div className="space-y-2.5">
+        <div className="space-y-2">
           {visible.map((row) => (
             <div className="space-y-1" key={row.id}>
               <div className="flex justify-between gap-2 text-xs">
-                <span className="truncate" title={row.label}>
+                <span className="truncate text-foreground" title={row.label}>
                   {row.label}
                 </span>
-                <span className="shrink-0 font-medium tabular-nums">
+                <span className="shrink-0 font-semibold tabular-nums text-foreground">
                   {row.count.toLocaleString(intlTag)}
                 </span>
               </div>
@@ -251,17 +267,15 @@ function DistributionBars({
               onClick={() => setExpanded((prev) => !prev)}
               className="text-xs font-medium text-primary hover:underline"
             >
-              {expanded ? "−" : `+${hiddenCount}`}
+              {expanded ? t.overviewLogs.collapse : `+${hiddenCount}`}
             </button>
           ) : null}
         </div>
-      ) : (
-        <p className="text-xs text-muted-foreground">0</p>
-      )}
+      ) : null}
     </section>
   );
 }
 
-function formatBucket(value: string, period: ActivityPeriod, locale: string) {
-  return formatBusinessBucket(value, period, locale);
+function formatBucket(label: string, period: ActivityPeriod, intlTag: string) {
+  return formatBusinessBucket(label, period, intlTag);
 }
