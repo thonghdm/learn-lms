@@ -31,6 +31,7 @@ const EXPECTED_TABLES = [
   'Department',
   'Enrollment',
   'EnrollmentRequest',
+  'EnrollmentSource',
   'HomeworkAssignment',
   'HomeworkAssignmentAttachment',
   'HomeworkFileDeletion',
