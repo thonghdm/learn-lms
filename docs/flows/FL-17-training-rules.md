@@ -88,6 +88,11 @@ Từ `/admin/courses` chọn tab chương trình, giao khóa, giao chương trì
 - [x] Đưa ID học viên vào GROUP sai cây, đổi đơn vị trong lúc chờ khóa, thu hồi quyền trước khi ghi. Không cấp sai.
 - [x] Giao trực tiếp và qua gói cùng lúc, bảo toàn VideoProgress, hủy một nguồn và kiểm tra hạn kế tiếp.
 - [x] Sửa tiêu đề giữ quota, đổi thứ tự bằng phím, thử gửi hai lần khi mất mạng trên Chrome với API giả lập.
+
+## Phase 05A — Thao tác phân công bền vững (Release 2)
+
+- **Điểm vào & API:** `POST /admin/course-assignments/:id/operations/deadline-reconcile`, `GET /admin/assignment-operations/:id`, `GET /admin/assignment-operations/:id/items`, `POST /admin/assignment-operations/:id/retry`, `POST /admin/assignment-operations/:id/cancel`.
+- **Chi tiết & kiểm chứng:** [Phase 05A Implementation](../fl17-v2/PHASE-05A-IMPLEMENTATION.md) · [Phase 05A Verification (D01–D24)](../fl17-v2/PHASE-05A-VERIFICATION.md). Giữ nguyên giới hạn 500 dòng trên `PATCH /admin/course-assignments/:id` và chưa bật Smart Revoke.
 - [x] Đổi tab lúc options đang chờ và kiểm tra khôi phục gói có hoặc thiếu quyền giao.
 - [ ] QA phát hành kiểm tra đổi tài khoản thực, màn hình nhỏ và hai giao diện sáng/tối.
 

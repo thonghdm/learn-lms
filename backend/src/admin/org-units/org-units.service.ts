@@ -22,6 +22,7 @@ import {
   managedOrgUnitIds,
 } from '../../team-center/team-scope.service';
 import { EnrollmentTargetsService } from '../assignments/enrollment-targets.service';
+import { AssignmentOperationsService } from '../assignments/assignment-operations.service';
 import { EnterpriseUsersService } from '../enterprise-users/enterprise-users.service';
 import { UsersQueryDto } from '../enterprise-users/user.dto';
 import {
@@ -50,6 +51,7 @@ export class OrgUnitsService {
     private readonly users: EnterpriseUsersService,
     private readonly transfers: OrgUnitTransferService,
     @Optional() private readonly targets?: EnrollmentTargetsService,
+    @Optional() private readonly operations?: AssignmentOperationsService,
   ) {}
   async list(query: UsersQueryDto) {
     await this.transfers.sync();
@@ -384,14 +386,34 @@ export class OrgUnitsService {
     if (!dto.nameI18n)
       throw new BadRequestException('nameI18n requires at least one language');
     validateName(dto.nameI18n);
-    return this.rbac.mutate(async (db) => {
-      const actor = await this.requireActor(db, actorId, 'create');
-      return this.createInTransaction(db, actor, dto);
-    }).then(async unit => {
-      if (dto.managerAccount && unit.managerUserId)
-        await this.targets?.reconcileAutoEnrollForUsers([unit.managerUserId]);
-      return unit;
-    });
+    return this.rbac
+      .mutate(async (db) => {
+        const actor = await this.requireActor(db, actorId, 'create');
+        const unit = await this.createInTransaction(db, actor, dto);
+        if (dto.managerAccount && unit.managerUserId) {
+          await this.operations?.enqueueReconciliation(db, {
+            userId: unit.managerUserId,
+            triggerType: 'ORG_UNIT_MANAGER',
+            triggerSource: 'HR_MUTATION',
+            triggerRefId: actorId,
+          });
+        }
+        return unit;
+      })
+      .then(async (unit) => {
+        if (dto.managerAccount && unit.managerUserId) {
+          if (this.operations) {
+            await this.operations.flushPendingReconciliationsForUsers([
+              unit.managerUserId,
+            ]);
+          } else {
+            await this.targets?.reconcileAutoEnrollForUsers([
+              unit.managerUserId,
+            ]);
+          }
+        }
+        return unit;
+      });
   }
 
   private async reconcileMovedSubtree(rootId: string) {
@@ -407,6 +429,21 @@ export class OrgUnitsService {
       this.logger.warn(
         `Subtree move for org unit ${rootId} exceeded ${MAX_SUBTREE_RECONCILE_USERS} active academic users; reconciling first ${MAX_SUBTREE_RECONCILE_USERS} users`,
       );
+    }
+    if (this.operations) {
+      const userIds = users
+        .slice(0, MAX_SUBTREE_RECONCILE_USERS)
+        .map((u) => u.id);
+      for (const userId of userIds) {
+        await this.operations.enqueueReconciliation(this.db, {
+          userId,
+          triggerType: 'ORG_UNIT_SUBTREE_MOVE',
+          triggerSource: 'HR_MUTATION',
+          triggerRefId: rootId,
+        });
+      }
+      await this.operations.flushPendingReconciliationsForUsers(userIds);
+      return;
     }
     await this.targets.reconcileAutoEnrollForUsers(
       users.slice(0, MAX_SUBTREE_RECONCILE_USERS).map((u) => u.id),

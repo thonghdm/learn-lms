@@ -17,6 +17,9 @@ All FL-17 assignment, program, and enrollment routes operate exclusively on `org
 | `GET /admin/enrollment-requests` | `JwtAuthGuard`, `PermissionsGuard`, `@AcademicAccess()` | `course_assignment:view` | `isSystemAdmin`: global; others: `managedOrgUnitIds` (`403` if empty) | N/A (read-only) |
 | `POST /admin/enrollment-requests/:id/approve\|reject` | `JwtAuthGuard`, `PermissionsGuard`, `@AcademicAccess()` | `course_assignment:update` | `isSystemAdmin`: global; others: `managedOrgUnitIds` (`404` outside scope) | Yes (`rbac.mutateAcademic` + `reviewScope`) |
 | `POST /enrollments`, `DELETE /enrollments/:courseId` | `JwtAuthGuard` | Active learner + active `default-academic` `Membership` | Self (`req.user.id`) | Yes (`requireAcademicLearner`) |
+| `POST /admin/course-assignments/:id/operations/deadline-reconcile` *(Phase 05A)* | `JwtAuthGuard`, `PermissionsGuard`, `@AcademicAccess()` | `course_assignment:update` | `default-academic` | Yes (`rbac.mutateAcademic`) |
+| `GET /admin/assignment-operations/:id` & `/items` *(Phase 05A)* | `JwtAuthGuard`, `PermissionsGuard`, `@AcademicAccess()` | `course_assignment:view` | `default-academic` (`404` cross-org) | N/A (read-only) |
+| `POST /admin/assignment-operations/:id/retry\|cancel` *(Phase 05A)* | `JwtAuthGuard`, `PermissionsGuard`, `@AcademicAccess()` | `course_assignment:update` | `default-academic` (`404` cross-org) | Yes (`rbac.mutateAcademic`) |
 
 ## 3. Release 1 RBAC Decision
 

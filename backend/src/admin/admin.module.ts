@@ -29,6 +29,9 @@ import { ProgramsController } from './programs/programs.controller';
 import { ProgramsService } from './programs/programs.service';
 import { AssignmentsController } from './assignments/assignments.controller';
 import { AssignmentsService } from './assignments/assignments.service';
+import { AssignmentOperationsController } from './assignments/assignment-operations.controller';
+import { AssignmentOperationsService } from './assignments/assignment-operations.service';
+import { AssignmentOperationsWorker } from './assignments/assignment-operations.worker';
 import { EnrollmentRequestsController } from './assignments/enrollment-requests.controller';
 import { EnrollmentRequestsService } from './assignments/enrollment-requests.service';
 import { EnrollmentTargetsService } from './assignments/enrollment-targets.service';
@@ -89,6 +92,7 @@ import { StorageInventoryService } from './media/storage-inventory.service';
     CourseBuilderController,
     ProgramsController,
     AssignmentsController,
+    AssignmentOperationsController,
     EnrollmentRequestsController,
     AdminController,
     OrgUnitsController,
@@ -109,6 +113,8 @@ import { StorageInventoryService } from './media/storage-inventory.service';
     CourseBuilderService,
     ProgramsService,
     AssignmentsService,
+    AssignmentOperationsService,
+    AssignmentOperationsWorker,
     EnrollmentRequestsService,
     EnrollmentTargetsService,
     AdminService,

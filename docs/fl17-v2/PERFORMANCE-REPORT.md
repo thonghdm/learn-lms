@@ -30,3 +30,12 @@ PostgreSQL 16.15 on 127.0.0.1 port 55483, disposable schema. The test asserts ea
 These are single observations of HR elapsed time including retries and reconciliation. They do not measure isolated PATCH latency. In the same run HR completed during removal of one course (1,000 pairs, 2,445 ms including an intentional 2,200 ms hold to exercise retry), archive (49,000 pairs, 1,928 ms) and deletion (49,000 pairs, 9,180 ms). Deletion uses a republished fixture with dates restored. Archive and deletion both assert zero residual dated rows. A separate earlier run with an affected user recorded 10,862 ms during deletion. Other writers may still queue. Program additions and restoration have functional coverage only at smaller scale.
 
 The 500-row admission rule counts all ACTIVE enrollments across the courses, including users outside the targeted audience. A probe stops at 501. PostgreSQL statement and Prisma transaction budgets also apply since row count alone cannot bound rule fan-out or IO. Delete, HR and program changes retain their prior APIs. No assertion of production latency or of durable processing at scale is made. See [Phase 05A](PHASE-05A.md).
+
+## Phase 05A Durable Batch Gate (D24 — 50,000 Pairs)
+
+On isolated PostgreSQL 16 (`127.0.0.1:55490`), `fl17-v2-phase05a-scale.e2e-spec.ts` executed `DEADLINE_RECONCILE` across `1,000` employees × `50` courses (`50,000` distinct pairs) in `50` bounded batches of `1,000` items without `TenantConfig FOR UPDATE`:
+- Admission (`POST .../deadline-reconcile`): `4,443 ms`
+- Total batch execution: `14,348 ms` (`p50 = 277 ms`, `p95 = 381 ms`, `p99 = 523 ms`, `max = 523 ms`)
+- Concurrent HR updates (`5` samples): `p50 = 129 ms`, `max = 463 ms`, `0` timeouts
+- Concurrent learner progress (`4` samples): `p50 = 22 ms`, `max = 75 ms`, `0` timeouts
+- Outcomes: `50,000` applied, `0` skipped, `0` failed, `rssDelta = 72 MB`

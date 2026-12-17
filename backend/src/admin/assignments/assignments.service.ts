@@ -9,6 +9,7 @@ import {
   HttpException,
   ServiceUnavailableException,
   NotFoundException,
+  Optional,
 } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
@@ -20,6 +21,7 @@ import {
   UpdateAssignmentMetadataDto,
 } from './assignment.dto';
 import { EnrollmentTargetsService } from './enrollment-targets.service';
+import { AssignmentOperationsService } from './assignment-operations.service';
 const include = {
   course: { select: { id: true, title: true, code: true } },
   program: { select: { id: true, title: true, code: true } },
@@ -30,6 +32,7 @@ export class AssignmentsService {
     private readonly db: PrismaService,
     private readonly rbac: RbacService,
     private readonly targets: EnrollmentTargetsService,
+    @Optional() private readonly operations?: AssignmentOperationsService,
   ) {}
   async options(type: 'course' | 'program' = 'course') {
     const [common, content] = await Promise.all([
@@ -262,7 +265,10 @@ export class AssignmentsService {
         actor,
         'course_assignment',
         'create',
-        (db) => syncRulePage(db, this.targets, actor.id, id, after),
+        async (db) => {
+          await this.operations?.assertNoActiveRuleOperation(db, id);
+          return syncRulePage(db, this.targets, actor.id, id, after);
+        },
       );
     } catch (error) {
       if (error instanceof HttpException) throw error;
@@ -305,6 +311,7 @@ export class AssignmentsService {
           },
         });
         if (!current) throw new NotFoundException('Assignment rule not found');
+        await this.operations?.assertNoActiveRuleOperation(db, id);
         const nextNote =
           dto.note === undefined ? current.note : dto.note?.trim() || null;
         const nextDueAt =
@@ -425,6 +432,7 @@ export class AssignmentsService {
           where: { id },
         });
         if (!rule) throw new NotFoundException('Assignment rule not found');
+        await this.operations?.assertNoActiveRuleOperation(db, id);
         const courseIds = await this.targets.courses(
           db,
           rule.courseId,

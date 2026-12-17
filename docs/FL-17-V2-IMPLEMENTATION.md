@@ -10,7 +10,7 @@ Release 1 of **FL-17 V2** establishes the multi-source enrollment provenance fou
 
 ## 3. Release Roadmap
 - **Release 1 (This Delivery):** Phase 01 Source Audit, Phase 02 Business Contracts, Phase 03 Enrollment Sources & Safe Migration, Phase 04 Basic Assignment Metadata Editing, Release 1 Hardening.
-- **Release 2 (Deferred):** [Phase 05A — Durable Assignment Operations](fl17-v2/PHASE-05A.md) first, then Diff Preview (`409 PREVIEW_STALE`), Smart Revoke execution (with mandatory `EnrollmentSource` live-validity checks and durable batch/chunked execution for 50,000-pair scale), `MANUAL_RETENTION`, FL-24 seat confirmation, target/policy editing, explicit admin cancel/reactivate.
+- **Release 2 (In Progress):** [Phase 05A — Durable Assignment Operations](fl17-v2/PHASE-05A.md) **Implemented & Verified** ([Implementation](fl17-v2/PHASE-05A-IMPLEMENTATION.md), [Verification D01–D24](fl17-v2/PHASE-05A-VERIFICATION.md)). Remaining Release 2 scope (Diff Preview `409 PREVIEW_STALE`, Smart Revoke execution, `MANUAL_RETENTION`, FL-24 seat confirmation, target/policy editing, explicit admin cancel/reactivate) awaits Phase 05B.
 - **Release 3 (Deferred):** Advanced AND/OR targeting.
 
 ## 4. Supporting Documentation

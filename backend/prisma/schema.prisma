@@ -55,6 +55,8 @@ model User {
   personalityPreference PersonalityPreference?
   authSessions AuthSession[]
   cancelledEnrollments Enrollment[] @relation("EnrollmentCancelledBy")
+  lastHrMutationAt DateTime?
+  assignmentOperations AssignmentOperation[] @relation("AssignmentOperationActor")
 
   @@index([orgUnitId])
 }
@@ -603,6 +605,7 @@ model CourseAssignmentRule {
   updatedAt DateTime @default(now()) @updatedAt
   enrollments Enrollment[]
   enrollmentSources EnrollmentSource[]
+  assignmentOperations AssignmentOperation[]
   @@index([courseId])
   @@index([programId])
 }
@@ -723,6 +726,143 @@ model EnrollmentSource {
   @@index([assignmentRuleId, status])
   @@index([programId, status])
   @@index([enrollmentRequestId])
+}
+
+enum AssignmentOperationType {
+  DEADLINE_RECONCILE
+}
+
+enum AssignmentOperationSource {
+  ADMIN
+  SYSTEM
+}
+
+enum AssignmentOperationStatus {
+  PENDING
+  READY
+  PROCESSING
+  RETRY_PENDING
+  NEEDS_REVIEW
+  COMPLETED
+  FAILED
+  CANCELLED
+}
+
+enum AssignmentOperationItemStatus {
+  PENDING
+  PROCESSING
+  RETRY_PENDING
+  APPLIED
+  RETAINED
+  PROTECTED
+  SKIPPED
+  FAILED
+}
+
+enum AssignmentReconciliationStatus {
+  PENDING
+  PROCESSING
+  RETRY_PENDING
+  COMPLETED
+  FAILED
+  SUPERSEDED
+}
+
+model AssignmentOperation {
+  id               String                    @id @default(uuid())
+  organizationId   String                    @default("default-academic")
+  type             AssignmentOperationType
+  source           AssignmentOperationSource @default(ADMIN)
+  ruleId           String?
+  ruleRevision     Int?
+  appliedRevision  Int?
+  actorId          String?
+  idempotencyKey   String?
+  payloadHash      String
+  proposedConfig   Json
+  beforeState      Json?
+  status           AssignmentOperationStatus @default(PENDING)
+  manifestSealed   Boolean                   @default(false)
+  totalItems       Int                       @default(0)
+  appliedCount     Int                       @default(0)
+  retainedCount    Int                       @default(0)
+  protectedCount   Int                       @default(0)
+  skippedCount     Int                       @default(0)
+  failedCount      Int                       @default(0)
+  checkpointCursor String?
+  attempts         Int                       @default(0)
+  maxAttempts      Int                       @default(5)
+  nextRetryAt      DateTime?
+  leaseOwner       String?
+  leaseExpiresAt   DateTime?
+  fenceToken       Int                       @default(0)
+  failureCode      String?
+  failureMessage   String?
+  failureDetails   Json?
+  startedAt        DateTime?
+  completedAt      DateTime?
+  createdAt        DateTime                  @default(now())
+  updatedAt        DateTime                  @updatedAt
+
+  rule  CourseAssignmentRule?     @relation(fields: [ruleId], references: [id], onDelete: SetNull)
+  actor User?                     @relation("AssignmentOperationActor", fields: [actorId], references: [id], onDelete: SetNull)
+  items AssignmentOperationItem[]
+
+  @@index([organizationId, status, nextRetryAt, createdAt])
+  @@index([ruleId, status])
+  @@index([leaseExpiresAt])
+}
+
+model AssignmentOperationItem {
+  id             String                        @id @default(uuid())
+  operationId    String
+  organizationId String                        @default("default-academic")
+  userId         String
+  courseId       String
+  enrollmentId   String?
+  status         AssignmentOperationItemStatus @default(PENDING)
+  reasonCode     String?
+  attempts       Int                           @default(0)
+  nextRetryAt    DateTime?
+  lastFenceToken Int                           @default(0)
+  previousDueAt  DateTime?
+  nextDueAt      DateTime?
+  errorCode      String?
+  errorMessage   String?
+  processedAt    DateTime?
+  createdAt      DateTime                      @default(now())
+  updatedAt      DateTime                      @updatedAt
+
+  operation AssignmentOperation @relation(fields: [operationId], references: [id], onDelete: Cascade)
+
+  @@unique([operationId, userId, courseId])
+  @@index([operationId, status, nextRetryAt, id])
+  @@index([enrollmentId])
+}
+
+model AssignmentReconciliationRequest {
+  id              String                         @id @default(uuid())
+  organizationId  String                         @default("default-academic")
+  userId          String
+  triggerType     String
+  triggerSource   String                         @default("HR_MUTATION")
+  triggerRefId    String?
+  eventTimestamp  DateTime                       @default(now())
+  status          AssignmentReconciliationStatus @default(PENDING)
+  attempts        Int                            @default(0)
+  maxAttempts     Int                            @default(8)
+  nextAttemptAt   DateTime                       @default(now())
+  leaseOwner      String?
+  leaseExpiresAt  DateTime?
+  fenceToken      Int                            @default(0)
+  reconciledCount Int                            @default(0)
+  lastError       String?
+  completedAt     DateTime?
+  createdAt       DateTime                       @default(now())
+  updatedAt       DateTime                       @updatedAt
+
+  @@index([status, nextAttemptAt, createdAt])
+  @@index([userId, status])
 }
 
 model VideoProgress {

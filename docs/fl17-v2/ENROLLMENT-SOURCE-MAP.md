@@ -21,7 +21,8 @@ All runtime, migration, and script paths that create, update, cancel, reactivate
 | Path & Line | Method | Trigger | Auth & Scope | Notes |
 | --- | --- | --- | --- | --- |
 | `backend/src/admin/assignments/assignments.service.ts:148-250` | `AssignmentsService.create` | `POST /admin/course-assignments` | `course_assignment:create` + `mutateAcademic` | Creates rule(s), logs `COURSE_ASSIGNMENT.CREATE`, enrolls if `AUTO_ENROLL`. |
-| `backend/src/admin/assignments/assignments.service.ts:270-285` | `AssignmentsService.remove` | `DELETE /admin/course-assignments/:id` | `course_assignment:delete` + `mutateAcademic` | Hard-deletes rule; `Enrollment.assignmentRuleId` becomes `NULL`. (Smart Revoke deferred to Release 2). |
+| `backend/src/admin/assignments/assignments.service.ts:270-285` | `AssignmentsService.remove` | `DELETE /admin/course-assignments/:id` | `course_assignment:delete` + `mutateAcademic` | Hard-deletes rule (blocked `409 ASSIGNMENT_OPERATION_ACTIVE` while an active `AssignmentOperation` reserves the rule); `Enrollment.assignmentRuleId` becomes `NULL`. (Smart Revoke deferred to Release 2 Phase 05B). |
+| `backend/src/admin/assignments/assignment-operations.service.ts` | `AssignmentOperationsService` | `POST /admin/course-assignments/:id/operations/deadline-reconcile` & `AssignmentOperationsWorker` | `course_assignment:update` + `mutateAcademic` / worker fence | Bounded-batch (`1,000`/tx) deadline recalculation without `TenantConfig FOR UPDATE`, preserving `independentDueAt`, `Enrollment.id`, `progress`, and `ADMIN_MANUAL`. |
 
 ## 3. Seed & Migration Paths
 

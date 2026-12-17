@@ -1,6 +1,6 @@
 # Phase 05A — Durable Assignment Operations
 
-Release 2 design only. Review and prove this foundation before enabling Smart Revoke, bulk deadline changes or target and policy edits. The scale test is 1,000 employees × 50 courses, 50,000 distinct pairs, with HR and learner traffic from separate processes.
+Phase 05A is implemented and verified on `feat/fl-17-v2-edit-smart-revoke` (see [Implementation](PHASE-05A-IMPLEMENTATION.md) and [Verification](PHASE-05A-VERIFICATION.md)). Smart Revoke, Diff Preview UI, and target/policy editing remain deferred to Phase 05B. The scale test is 1,000 employees × 50 courses, 50,000 distinct pairs, with HR and learner traffic.
 
 ## PostgreSQL first
 
