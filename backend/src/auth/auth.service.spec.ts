@@ -358,6 +358,7 @@ describe('AUTH-03 AuthSession lifecycle unit tests', () => {
         lastName: 'Nguyen',
         employeeCode: null,
         active: true,
+        userRoles: [],
       },
     });
     const validated = await strategy.validate({

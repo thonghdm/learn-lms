@@ -399,13 +399,13 @@ test.describe("FL-17 V2 — Business UX Refinement & Pagination Regression", () 
     await expect(page.getByText("Sau thay đổi", { exact: true })).toBeVisible();
     await expect(page.getByText("Loại khỏi phân công")).toBeVisible();
     await expect(
-      page.getByRole("heading", { name: "Danh sách ghi danh bị ảnh hưởng" }),
+      page.getByRole("heading", { name: "Danh sách lượt học bị ảnh hưởng" }),
     ).toBeVisible();
-    await expect(page.getByText(/Hiển thị 1–7 trên 7 ghi danh/i)).toBeVisible();
+    await expect(page.getByText(/Hiển thị 1–7 trên 7 lượt học/i)).toBeVisible();
     await expect(page.getByRole("button", { name: "Trước", exact: true })).toBeDisabled();
     await expect(page.getByRole("button", { name: "Sau", exact: true })).toBeDisabled();
     await expect(page.getByText("Chưa chọn")).toHaveCount(0);
-    await expect(page.getByText(/Ghi danh cũ chưa xác định nguồn: 2/i)).toBeVisible();
+    await expect(page.getByText(/Quyền học từ dữ liệu cũ: 2/i)).toBeVisible();
     await expect(page.getByText("Gia hạn").first()).toBeVisible();
 
     const dialogText = await page.getByRole("dialog").innerText();
@@ -421,9 +421,9 @@ test.describe("FL-17 V2 — Business UX Refinement & Pagination Regression", () 
     }
 
     await page.getByPlaceholder("Tìm theo tên, tài khoản, mã NV hoặc khóa học").fill("no-match-xyz");
-    await expect(page.getByText(/Không có ghi danh nào khớp/i)).toBeVisible();
+    await expect(page.getByText(/Không có lượt học nào phù hợp với điều kiện tìm kiếm hoặc bộ lọc/i)).toBeVisible();
     await page.getByPlaceholder("Tìm theo tên, tài khoản, mã NV hoặc khóa học").fill("");
-    await expect(page.getByText(/Hiển thị 1–7 trên 7 ghi danh/i)).toBeVisible();
+    await expect(page.getByText(/Hiển thị 1–7 trên 7 lượt học/i)).toBeVisible();
 
     for (const width of [320, 360, 390, 768, 1024, 1440]) {
       await page.setViewportSize({ width, height: 900 });
