@@ -1,4 +1,5 @@
 import { reconcileGrants } from '../assignments/assignment-reconciliation';
+import { recalculateEnrollmentDeadlinesForCourses } from '../../enrollments/enrollment-sources';
 import {
   BadRequestException,
   ConflictException,
@@ -332,7 +333,7 @@ export class ProgramsService {
             await db.learningProgramCourse.deleteMany({
               where: { programId: id },
             });
-          return db.learningProgram.update({
+          const saved = await db.learningProgram.update({
             where: { id },
             data: {
               ...data,
@@ -349,6 +350,32 @@ export class ProgramsService {
             },
             include,
           });
+          if (current) {
+            const nextStatus = fields.status ?? current.status;
+            const previousIds = current.courses.map((link) => link.courseId);
+            const nextIds = (courses ?? current.courses).map(
+              (link) => link.courseId,
+            );
+            const prevSet = new Set(previousIds);
+            const nextSet = new Set(nextIds);
+            const removedIds = previousIds.filter((cid) => !nextSet.has(cid));
+            const addedIds = nextIds.filter((cid) => !prevSet.has(cid));
+            const affectedCourseIds =
+              nextStatus !== 'PUBLISHED' && current.status === 'PUBLISHED'
+                ? previousIds
+                : nextStatus === 'PUBLISHED' && current.status !== 'PUBLISHED'
+                  ? nextIds
+                  : nextStatus === 'PUBLISHED'
+                    ? [...removedIds, ...addedIds]
+                    : [];
+            if (affectedCourseIds.length) {
+              await recalculateEnrollmentDeadlinesForCourses(
+                db,
+                affectedCourseIds,
+              );
+            }
+          }
+          return saved;
         }
         return db.learningProgram.create({
           data: {

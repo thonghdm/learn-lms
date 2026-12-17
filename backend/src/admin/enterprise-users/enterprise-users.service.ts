@@ -32,6 +32,7 @@ import {
   validatedRow,
 } from '../import.dto';
 import { EnrollmentTargetsService } from '../assignments/enrollment-targets.service';
+import { AssignmentOperationsService } from '../assignments/assignment-operations.service';
 import { UsersQueryDto } from './user.dto';
 
 const profileInclude = {
@@ -54,6 +55,7 @@ export class EnterpriseUsersService {
     private readonly rbac: RbacService,
     @Optional() private readonly realtime?: NotificationRealtimeService,
     @Optional() private readonly targets?: EnrollmentTargetsService,
+    @Optional() private readonly operations?: AssignmentOperationsService,
   ) {}
 
   async list(query: UsersQueryDto = {}) {
@@ -203,12 +205,35 @@ export class EnterpriseUsersService {
   }
 
   create(actorId: string, dto: CreateUserDto) {
-    return this.rbac.mutate(async (db) =>
-      this.createInTransaction(db, await this.rbac.user(actorId, db), dto),
-    ).then(async profile => {
-      if (profile.active) await this.targets?.reconcileAutoEnrollForUsers([profile.id]);
-      return profile;
-    });
+    return this.rbac
+      .mutate(async (db) => {
+        const profile = await this.createInTransaction(
+          db,
+          await this.rbac.user(actorId, db),
+          dto,
+        );
+        if (profile.active) {
+          await this.operations?.enqueueReconciliation(db, {
+            userId: profile.id,
+            triggerType: 'USER_CREATE',
+            triggerSource: 'HR_MUTATION',
+            triggerRefId: actorId,
+          });
+        }
+        return profile;
+      })
+      .then(async (profile) => {
+        if (profile.active) {
+          if (this.operations) {
+            await this.operations.flushPendingReconciliationsForUsers([
+              profile.id,
+            ]);
+          } else {
+            await this.targets?.reconcileAutoEnrollForUsers([profile.id]);
+          }
+        }
+        return profile;
+      });
   }
 
   private async protectLastAdmin(db: Db, target: Actor) {
@@ -353,12 +378,32 @@ export class EnterpriseUsersService {
             },
           });
         }
+        const deactivated = target.active && !result.active;
+        const shouldReconcile =
+          deactivated ||
+          (result.active &&
+            (changeRoles ||
+              !target.active ||
+              (dto.orgUnitId !== undefined &&
+                dto.orgUnitId !== target.orgUnitId)));
+        if (shouldReconcile) {
+          const triggerType = deactivated
+            ? 'USER_DEACTIVATE'
+            : !target.active
+              ? 'USER_REACTIVATE'
+              : changeRoles
+                ? 'ROLE_CHANGE'
+                : 'ORG_UNIT_TRANSFER';
+          await this.operations?.enqueueReconciliation(db, {
+            userId: id,
+            triggerType,
+            triggerSource: 'HR_MUTATION',
+            triggerRefId: actorId,
+          });
+        }
         return {
           profile: safeProfile(result),
-          reconcile: result.active && (
-            changeRoles || !target.active ||
-            (dto.orgUnitId !== undefined && dto.orgUnitId !== target.orgUnitId)
-          ),
+          reconcile: shouldReconcile,
         };
       })
       .then(async ({ profile, reconcile }) => {
@@ -366,7 +411,11 @@ export class EnterpriseUsersService {
           this.realtime?.invalidateUser(id);
         }
         if (reconcile) {
-          await this.targets?.reconcileAutoEnrollForUsers([id]);
+          if (this.operations) {
+            await this.operations.flushPendingReconciliationsForUsers([id]);
+          } else {
+            await this.targets?.reconcileAutoEnrollForUsers([id]);
+          }
         }
         return profile;
       });
@@ -483,11 +532,23 @@ export class EnterpriseUsersService {
             metadataJson: { sourceUserId: actorId, targetUserId: targetId },
           },
         });
+        for (const userId of revoked) {
+          await this.operations?.enqueueReconciliation(db, {
+            userId,
+            triggerType: 'ADMIN_TRANSFER',
+            triggerSource: 'HR_MUTATION',
+            triggerRefId: actorId,
+          });
+        }
         return { transferred: true, userId: targetId, reauthRequired: true };
       })
       .then(async (result) => {
         for (const userId of revoked) this.realtime?.invalidateUser(userId);
-        await this.targets?.reconcileAutoEnrollForUsers(revoked);
+        if (this.operations) {
+          await this.operations.flushPendingReconciliationsForUsers(revoked);
+        } else {
+          await this.targets?.reconcileAutoEnrollForUsers(revoked);
+        }
         return result;
       });
   }

@@ -88,8 +88,47 @@ Từ `/admin/courses` chọn tab chương trình, giao khóa, giao chương trì
 - [x] Đưa ID học viên vào GROUP sai cây, đổi đơn vị trong lúc chờ khóa, thu hồi quyền trước khi ghi. Không cấp sai.
 - [x] Giao trực tiếp và qua gói cùng lúc, bảo toàn VideoProgress, hủy một nguồn và kiểm tra hạn kế tiếp.
 - [x] Sửa tiêu đề giữ quota, đổi thứ tự bằng phím, thử gửi hai lần khi mất mạng trên Chrome với API giả lập.
+
+## Phase 05A — Thao tác phân công bền vững (Release 2)
+
+- **Điểm vào & API:** `POST /admin/course-assignments/:id/operations/deadline-reconcile`, `GET /admin/assignment-operations/:id`, `GET /admin/assignment-operations/:id/items`, `POST /admin/assignment-operations/:id/retry`, `POST /admin/assignment-operations/:id/cancel`.
+- **Chi tiết & kiểm chứng:** [Phase 05A Implementation](../fl17-v2/PHASE-05A-IMPLEMENTATION.md) · [Phase 05A Verification (D01–D24)](../fl17-v2/PHASE-05A-VERIFICATION.md) · [Phase 05A Hardening (H01–H15)](../fl17-v2/PHASE-05A-HARDENING.md). Giữ nguyên giới hạn 500 dòng trên `PATCH /admin/course-assignments/:id` và chưa bật Smart Revoke.
+
+## Phase 05B — Xem trước tác động phân công & phát hiện bản cũ (Release 2)
+
+- **Điểm vào & API:** `POST /admin/course-assignments/:id/edit-preview`, `POST /admin/course-assignments/:id/delete-preview`, `GET /admin/assignment-previews/:previewId`, `GET /admin/assignment-previews/:previewId/items`, `POST /admin/assignment-previews/:previewId/validate`.
+- **Hành vi:** Chỉ đọc (`RepeatableRead`, 0 ms khóa `TenantConfig`), phân loại đủ cặp người dùng–khóa học, đánh giá tính hợp lệ nguồn độc lập, xếp thứ tự ưu tiên bảo vệ học tập/offline/legacy, tạo `previewHash` tất định, trả `409 PREVIEW_STALE` khi dữ liệu/revision/quyền trôi lệch, và **chưa** bật nút xác nhận thu hồi phá hủy.
+- **Chi tiết & kiểm chứng:** [Phase 05B Implementation](../fl17-v2/PHASE-05B-IMPLEMENTATION.md) · [Phase 05B Verification (P01–P28)](../fl17-v2/PHASE-05B-VERIFICATION.md).
+
+## Phase 06 — Smart Revoke & Bảo vệ dữ liệu học tập (Release 2)
+
+- **Điểm vào & API:** `POST /admin/course-assignments/:id/operations/delete` (yêu cầu `course_assignment:delete`, `previewId`, `previewHash`, `expectedRevision`, `actionMode`, `idempotencyKey`, và `offlineSeatConsent` khi giải phóng chỗ offline). `DELETE /admin/course-assignments/:id` chỉ hỗ trợ xóa giữ ghi danh (`<= 500` dòng active, vô hiệu hóa `EnrollmentSource` và tạo `MANUAL_RETENTION`).
+- **Hành vi:** Mặc định `DELETE_RULE_KEEP_ENROLLMENTS` giữ mọi ghi danh và tạo `MANUAL_RETENTION` khi không còn nguồn hợp lệ khác; `DELETE_RULE_REVOKE_ELIGIBLE` chỉ chuyển `CANCELLED` (`SMART_REVOKE`) với ghi danh chưa bắt đầu học và không có nguồn độc lập, `LEGACY_UNKNOWN`, chứng chỉ, bài nộp, bài kiểm tra, timer, video hay điểm danh offline; giữ nguyên `Enrollment.id`, lịch sử học tập và `ADMIN_MANUAL`; chặn HR/xuất bản/tính hạn khôi phục nguồn đã thu hồi.
+- **Chi tiết & kiểm chứng:** [Phase 06 Implementation](../fl17-v2/PHASE-06-IMPLEMENTATION.md) · [Phase 06 Verification (S01–S32)](../fl17-v2/PHASE-06-VERIFICATION.md).
+- [x] Xác nhận Smart Revoke (`DELETE_RULE_REVOKE_ELIGIBLE`) trên trình duyệt thực (`S31`, `fl17-v2-phase06-live.spec.ts`); các ca giữ ghi danh mặc định, đồng ý chỗ offline, phục hồi `PREVIEW_STALE` và `NEEDS_REVIEW` được kiểm chứng qua Playwright mock (`fl17-v2-phase06-smart-revoke.spec.ts`) và backend E2E (`fl17-v2-phase06.e2e-spec.ts`).
 - [x] Đổi tab lúc options đang chờ và kiểm tra khôi phục gói có hoặc thiếu quyền giao.
 - [ ] QA phát hành kiểm tra đổi tài khoản thực, màn hình nhỏ và hai giao diện sáng/tối.
+
+## Phase 07 — Sửa quy tắc phân công, chuyển đổi chính sách & quản trị ghi danh (Release 2)
+
+- **Điểm vào & API:** `POST /admin/course-assignments/:id/operations/edit`, `GET /admin/assignment-operations/:id/remaining-preview`, `POST /admin/assignment-operations/:id/retry` (hỗ trợ `remainingPreviewHash` & `renewedOfflineSeatConsent`), `GET /admin/enrollments`, `POST /admin/enrollments/:id/cancel`, `POST /admin/enrollments/:id/reactivate`.
+- **Hành vi:**
+  - Siết bàn giao Phase 06: ràng buộc `offlineSeatConsent` theo từng cặp/buổi offline cụ thể (`consentedOfflineSeats`), giới hạn đồng thời preview đa tiến trình qua bảng `AssignmentPreviewSlot`, chặn hồi sinh nguồn đã thu hồi trên `reconcileGrants` và `syncRulePage`.
+  - Cho phép sửa đối tượng (`GROUP`/`INDIVIDUAL`), chính sách (đủ 6 chuyển đổi `AUTO_ENROLL` <-> `SELF_ENROLL` <-> `APPROVAL_REQUIRED`), hạn và ghi chú qua thao tác bền vững; giữ nguyên bản sắc quy tắc (`courseId`/`programId`/`organizationId`), mặc định giữ ghi danh (`RETAIN_ENROLLMENTS`), hỗ trợ Smart Revoke có chọn lọc (`REVOKE_ELIGIBLE`), đồng bộ trạng thái hiệu lực theo cặp (`effective-rule-state.ts`) trước khi hoán đổi `CourseAssignmentRule`, và chỉ tự động duyệt `EnrollmentRequest` `PENDING` sau khi cấp quyền `AUTO_ENROLL` thành công (với `reviewedById: null`, không tạo nguồn `APPROVAL_REQUEST`).
+  - Quản trị ghi danh tường minh: hủy thủ công (`ADMIN_MANUAL`, thu hồi nguồn hiện hành, chặn dữ liệu học tập được bảo vệ) và kích hoạt lại có thẩm quyền (giữ nguyên `Enrollment.id`, ghi nguồn `ADMIN_MANUAL:<actorId>`).
+- **Chi tiết & kiểm chứng:** [Phase 07 Implementation](../fl17-v2/PHASE-07-IMPLEMENTATION.md) · [Phase 07 Verification (E01–E42)](../fl17-v2/PHASE-07-VERIFICATION.md).
+
+## Phase 08 — Cổng nghiệm thu cuối kỳ Release 2
+
+- **Khắc phục & siết cuối kỳ:** Sửa `processEditRuleBatchInTx` để giải quyết `EnrollmentRequest` `PENDING` cấp chương trình xuyên ranh giới lô (`AssignmentOperationItem` `APPLIED` tích lũy đã xác minh `Enrollment` và `EnrollmentSource` hiện đang `ACTIVE` + `grantedPairs`, không tự duyệt nếu ghi danh ở lô trước đã bị hủy sau đó), chuẩn hóa tạm dừng `DUPLICATE_ASSIGNMENT_RULE` khi hoàn tất `EDIT_RULE`, và trả `executionEnabled: true` từ `validatePreview`.
+- **Kiểm chứng & vận hành:** [Release 2 Final Gate](../fl17-v2/RELEASE-2-FINAL-GATE.md) · [Release 2 Deployment Runbook](../fl17-v2/RELEASE-2-DEPLOYMENT-RUNBOOK.md). Đã chạy `fl17-v2-phase08-gate.e2e-spec.ts` (3/3), hồi quy 18 suite E2E (111/111), scale/migration/worker (19/19), Playwright mock (4/4) và live full-stack (`fl17-v2-phase07-live.spec.ts` 1/1).
+
+## Tinh chỉnh UI/UX nghiệp vụ & Sửa lỗi phân trang xem trước
+
+- **Lỗi phân trang đã sửa:** `AssignmentPreviewService.listPreviewItems` (`backend/src/admin/assignments/assignment-preview.service.ts`) truyền nhầm `pagination(total, page, pageSize)` và `pagination(0, page, pageSize)` thay vì `pagination(page, pageSize, total)` / `pagination(page, pageSize, 0)`, làm lệch `page`, `pageSize` (hiển thị `1` thay vì `10`), `total` và `totalPages`. Đã sửa đúng thứ tự tham số và kẹp trang hiện tại trên `AssignmentPreviewPanel.tsx` khi `totalPages` giảm.
+- **Làm rõ bộ đếm bảo vệ:** Giữ nguyên ngữ nghĩa backend (`summary.pairs.protectedBy*` chỉ đếm các ghi danh mất quyền từ quy tắc này và được giữ lại thay vì thu hồi; `summary.protectionBreakdown` đếm lý do bảo vệ ưu tiên cao nhất trên toàn bộ ghi danh bị ảnh hưởng), đồng thời hiển thị rõ phạm vi từng nhóm và thông báo trung thực khi chưa có ghi danh đủ điều kiện thu hồi.
+- **Chuẩn hóa ngôn ngữ nghiệp vụ (`vi` / `en` / `zh-TW`):** Loại bỏ toàn bộ mã enum kỹ thuật (`LEGACY_UNKNOWN`, `ADMIN_MANUAL`, `PENDING`, `ACTIVE`, `MANUAL_RETENTION`, `REVOKE_ELIGIBLE`, `OTHER_ACTIVE_SOURCE`, `SMART_REVOKE`) khỏi giao diện xem trước, xác nhận cập nhật/xóa, theo dõi tiến trình và `EnrollmentsTab`.
+- **Kiểm tra hồi quy:** `fl17-v2-phase05b.e2e-spec.ts` + `fl17-v2-phase08-gate.e2e-spec.ts` + `fl17-v2-phase05b-scale.e2e-spec.ts` (3/3 suite, 8/8 ca trên PG16 độc lập), Playwright (`fl17-v2-edit-assignment`, `fl17-v2-phase05b-preview`, `fl17-v2-phase06-smart-revoke`, `fl17-v2-ux-pagination`: 6/6 ca). Chi tiết tại [Báo cáo tinh chỉnh UI/UX](../fl17-v2/UI-UX-REFINEMENT.md).
 
 ## D17-07 · Xuất bản và phục hồi ghi danh
 
@@ -112,3 +151,26 @@ Dùng thao tác này sau lỗi HR hoặc chuyển cây vượt 100 người. M�
 - [ ] Giao trước rồi thêm hoặc đổi vai trò, chuyển đơn vị, xuất bản khóa và gói lần đầu. Người đã rời nhóm không nhận thêm.
 - [ ] Kiểm 403 khi cần cấp thêm, 409 khi giao trùng, gói lưu trữ hết nghĩa vụ, SELF_ENROLL và APPROVAL_REQUIRED không tự cấp.
 - [ ] Đồng bộ qua mốc 100, đổi đối tượng giữa hai trang và chạy lặp. So ID, tiến độ, phạm vi workspace và AuditLog.
+
+## FL-17 V2 · Release 1 (Nền tảng nguồn ghi danh & sửa metadata)
+
+Xem [Tài liệu triển khai FL-17 V2](../FL-17-V2-IMPLEMENTATION.md) và [Hợp đồng nghiệp vụ](../fl17-v2/BUSINESS-CONTRACTS.md).
+
+- **Nguồn ghi danh độc lập (`EnrollmentSource`):** Mọi đường cấp quyền (`AUTO_ENROLL` trực tiếp/qua gói, tự đăng ký `SELF_ENROLLMENT`, duyệt yêu cầu `APPROVAL_REQUEST`) đều ghi nhận nguồn riêng qua `recordEnrollmentSourcesBatch` (`ON CONFLICT ("enrollmentId", "sourceKey")`), giữ nguyên một `Enrollment` duy nhất theo `(userId, courseId)` và bảo toàn lịch sử khi xóa rule (`onDelete: SetNull`). Ở Release 1, `EnrollmentSource` chỉ phục vụ ghi nhận lịch sử (chưa bật Smart Revoke / vô hiệu hóa nguồn).
+- **Bảo vệ hủy thủ công:** `Enrollment.cancellationReason = 'ADMIN_MANUAL'` yêu cầu thao tác kích hoạt lại tường minh có thẩm quyền (Release 2); mọi đường tự đăng ký, đăng ký gói, duyệt yêu cầu, tạo rule, sync thủ công, đối soát HR hay xuất bản/khôi phục khóa-gói đều không được tự kích hoạt lại.
+- **Sửa metadata quy tắc (`PATCH /admin/course-assignments/:id`):** Yêu cầu `course_assignment:update` trong `default-academic`, `expectedRevision` (`409 ASSIGNMENT_REVISION_CONFLICT` khi xung đột), chỉ cho phép sửa `note` và `dueAt` (từ chối `400` các trường cố định như `courseId`, `programId`, `targetType`, `policy`), tính lại `Enrollment.dueAt` tối thiểu cho các khóa thuộc rule `AUTO_ENROLL` (bảo toàn hạn không xuất phát từ rule, đồng thời đồng bộ khi xóa rule, chuyển đơn vị HR hoặc đổi nội dung/trạng thái gói), và ghi `AuditLog` `COURSE_ASSIGNMENT.UPDATE`.
+- **Phạm vi chưa bật ở Release 1:** Smart Revoke, Diff Preview (`409 PREVIEW_STALE`), đổi đối tượng hoặc đổi chính sách phân công để sang Release 2 (yêu cầu xử lý theo lô bền vững cho quy mô 50.000 cặp).
+
+### QA FL-17 V2 Release 1
+
+- [x] Backfill bảo thủ migration `20261227100000_fl17_v2_enrollment_foundation` + migration hiệu chỉnh `20261228100000_fl17_v2_harden_legacy_provenance` giữ nguyên trạng thái, tiến độ, chứng chỉ và bảo vệ bằng `LEGACY_UNKNOWN`.
+- [x] Đa nguồn `EnrollmentSource` không trùng lặp khi sync hoặc HR reconcile; xóa rule vẫn giữ provenance.
+- [x] Chặn kích hoạt lại `ADMIN_MANUAL` trên mọi đường ghi danh/đồng bộ; `PATCH /admin/course-assignments/:id` kiểm RBAC, 400 trường cấm, 409 xung đột `revision`, tính lại `dueAt` (bảo toàn hạn ngoài rule) và ghi `AuditLog`.
+- [x] Playwright kiểm tra `EditAssignmentDialog` (giữ nháp khi 409, tải lại bản mới nhất, `vi`/`en`/`zh-TW`, sáng/tối, không tràn màn hình 320–1440px).
+
+### Cổng phát hành V2
+
+- Trước sửa, khi PATCH đổi hạn giữ khóa quá 5 giây, HR có thể mất đồng bộ sau khi nhân sự đã lưu. Nay giới hạn giao dịch PATCH 3 giây. Thử 500 ghi danh ACTIVE trên các khóa của rule AUTO_ENROLL rồi thử 5.000, 25.000 và 50.000. Mốc đầu được đổi hạn. Các mốc sau trả 422 ASSIGNMENT_DEADLINE_LIMIT, không đổi ghi chú, revision hay hạn. Khôi phục ngày ban đầu để lưu riêng ghi chú. Đổi hạn lịch không bắt buộc chỉ áp dụng cho lần duyệt sau.
+- Sau khi lấy khóa quản trị phải thấy HR chờ đúng PID. Kiểm tra sửa ghi chú, đổi hạn, bỏ khóa, lưu trữ gói và xóa rule. HR chỉ thử lại khi chưa lấy được khóa. Nếu hết lượt, kiểm tra log theo userId và chạy đồng bộ phân trang cho từng rule còn áp dụng. Xem [giới hạn khôi phục](../fl17-v2/RELEASE-1.md).
+- Duyệt có lịch SELF_ENROLL rồi thêm hạn AUTO_ENROLL sớm hơn. Khi bỏ hạn bắt buộc, hạn lưu phải trở về independentDueAt. Không tạo quyền AUTO_ENROLL từ lịch. Đăng ký trực tiếp rồi qua gói mở giữ cùng id nguồn SELF_ENROLLMENT. Quyền duyệt gói chỉ cấp cho khóa PUBLIC đủ điều kiện.
+- [Tổng quan](../PROJECT_OVERVIEW.md) · [Kết quả tranh chấp](../fl17-v2/PERFORMANCE-REPORT.md)

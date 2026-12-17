@@ -7,7 +7,7 @@
 ## Điều kiện và kết quả
 
 - **Đầu vào** Schema thử nghiệm riêng, cấu hình production/worker và media/DB hợp lệ.
-- **Đầu ra** Cấu hình production (`JWT_SECRET`, `INTERNAL_API_KEY`) được kiểm tra trước khi chạy migration; `runAutoMigrations` áp migration an toàn với retry có giới hạn và che credential; `app.enableShutdownHooks()` kích hoạt `OnModuleDestroy` cho toàn bộ 9 worker và `PrismaService`/`MediaStorageService`.
+- **Đầu ra** Cấu hình production (`JWT_SECRET`, `INTERNAL_API_KEY`) được kiểm tra trước khi chạy migration; `runAutoMigrations` áp migration an toàn với retry có giới hạn và che credential; `app.enableShutdownHooks()` kích hoạt `OnModuleDestroy` cho toàn bộ 10 worker (`AnnouncementsService`, `AssignmentOperationsWorker`, `LeaveDateService`, `MediaCleanupWorker`, `OrgUnitTransferService`, `AuthSessionCleanupService`, `HomeworkFilePurgeWorker`, `NotificationsService`, `TrainingService`, `PersonalityRetentionWorker`) và `PrismaService`/`MediaStorageService`.
 
 ```mermaid
 sequenceDiagram
@@ -15,7 +15,7 @@ sequenceDiagram
   participant C as Config & Secrets
   participant M as Prisma Migrate
   participant D as PostgreSQL
-  participant W as 9 Workers Nest
+  participant W as 10 Workers Nest
   B->>C: Kiểm tra JWT_SECRET & INTERNAL_API_KEY (B-002)
   opt AUTO_MIGRATE bật
     B->>M: runAutoMigrations (validate URL & bounds, redact secrets)
@@ -42,7 +42,7 @@ sequenceDiagram
 | 3 | `TrainingService` mở gia hạn (`30d`) và `NotificationsService` phát nhắc việc/email (`60s`) | Bắt `P2002` từng chứng chỉ khi đua; claim email có lease 5 phút và `DELIVERY_UNCERTAIN`. | `backend/src/organizations/training.service.ts:133-156`, `backend/src/organizations/notifications.service.ts:263-468` |
 | 4 | `LeaveDateService` vô hiệu hóa nhân sự có `leaveDate <= now` (`60s`) | Khóa `TenantConfig FOR UPDATE`, bảo vệ admin cuối, thu hồi `AuthSession` và SSE. | `backend/src/admin/enterprise-users/leave-date.service.ts:31-79` |
 | 5 | `HomeworkFilePurgeWorker` xóa tệp bài tập tới hạn (`60s`) | Claim `PROCESSING` kèm lease fencing (`status: 'PROCESSING', nextAttemptAt: leaseUntil`) ở cả `COMPLETED` và `FAILED`, kiểm tham chiếu 6 bảng, backoff tối đa 24h. | `backend/src/homework/homework-file-purge.worker.ts:40-204` |
-| 6 | Các worker chu kỳ khác (`AuthSessionCleanupService`, `PersonalityRetentionWorker`, `MediaCleanupWorker`, `OrgUnitTransferService`, `AnnouncementsService`) | Mỗi worker có cờ tắt qua env, chống chồng tick cục bộ và dọn timer trong `onModuleDestroy()`. | `backend/src/personality/personality-retention.worker.ts:19-62`, `backend/src/admin/media/media-cleanup.worker.ts:20-60` |
+| 6 | Các worker chu kỳ khác (`AuthSessionCleanupService`, `PersonalityRetentionWorker`, `MediaCleanupWorker`, `OrgUnitTransferService`, `AnnouncementsService`, `AssignmentOperationsWorker`) | Mỗi worker có cờ tắt qua env (`ASSIGNMENT_OPERATIONS_WORKER_ENABLED=false` cho FL-17 V2), chống chồng tick cục bộ, lease fencing (`FOR UPDATE SKIP LOCKED` + `fenceToken`) và dọn timer trong `onModuleDestroy()`. | `backend/src/personality/personality-retention.worker.ts:19-62`, `backend/src/admin/media/media-cleanup.worker.ts:20-60`, `backend/src/admin/assignments/assignment-operations.worker.ts` |
 
 **Dữ liệu biên** Migration đã áp dụng, schema rỗng hoặc seeded, deploy nhiều process trên schema đã tồn tại, quyền DB thấp, lease quá hạn.
 

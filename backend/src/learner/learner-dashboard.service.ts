@@ -10,7 +10,12 @@ import {
   submissionPolicy,
 } from '../homework/submission-policy';
 import { getCourseLocks } from '../progress/course-gate.util';
-import { ancestorIdsFor, applicableRules, courseAudience } from '../enrollments/mandatory-course';
+import {
+  ancestorIdsFor,
+  applicableRules,
+  courseAudience,
+} from '../enrollments/mandatory-course';
+import { resolveEffectiveAppliedRulePairState } from '../admin/assignments/effective-rule-state';
 import { visibleLearningCourse } from '../enrollments/active-enrollment';
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
@@ -209,7 +214,9 @@ export class LearnerDashboardService {
               ],
             },
             applicableRules,
-            learner.memberships.length ? courseAudience(userId, roleIds, ancestorIds) : { id: { in: [] } },
+            learner.memberships.length
+              ? courseAudience(userId, roleIds, ancestorIds)
+              : { id: { in: [] } },
           ],
         },
         select: {
@@ -475,6 +482,60 @@ export class LearnerDashboardService {
 
     const dueByCourse = new Map<string, Date | null>();
     const groups = new Map<string, GroupBuilder>();
+    const activeRuleIds = rules.map((r) => r.id);
+    const appliedOverrides = new Map<string, Date | null>();
+    const withdrawnPairs = new Set<string>();
+    if (activeRuleIds.length > 0) {
+      const appliedItems = await this.db.assignmentOperationItem.findMany({
+        where: {
+          userId,
+          status: { in: ['APPLIED', 'RETAINED', 'PROTECTED'] },
+          operation: {
+            organizationId: 'default-academic',
+            ruleId: { in: activeRuleIds },
+            status: {
+              in: [
+                'PENDING',
+                'READY',
+                'PROCESSING',
+                'RETRY_PENDING',
+                'NEEDS_REVIEW',
+              ],
+            },
+          },
+        },
+        select: {
+          courseId: true,
+          status: true,
+          operation: {
+            select: {
+              type: true,
+              ruleId: true,
+              proposedConfig: true,
+            },
+          },
+        },
+      });
+      for (const item of appliedItems) {
+        if (!item.operation.ruleId) continue;
+        const key = `${item.operation.ruleId}:${item.courseId}`;
+        const effective = resolveEffectiveAppliedRulePairState({
+          operationType: item.operation.type,
+          itemStatus: item.status,
+          proposedConfig: item.operation.proposedConfig,
+          userId,
+          userOrgUnitId: learner.orgUnitId,
+          userRoleIds: roleIds,
+          unitsById,
+        });
+        if (effective.withdrawnFromAutoEnroll) {
+          withdrawnPairs.add(key);
+        } else if (effective.overrideDueAt.hasOverride) {
+          appliedOverrides.set(key, effective.overrideDueAt.dueAt);
+        }
+      }
+    }
+
     for (const rule of rules) {
       const matches = this.ruleSources(
         rule,
@@ -490,13 +551,19 @@ export class LearnerDashboardService {
         ...(rule.program?.courses.map(({ course }) => course) ?? []),
       ];
       for (const course of courses) {
-        if (!dueByCourse.has(course.id)) dueByCourse.set(course.id, rule.dueAt);
+        const key = `${rule.id}:${course.id}`;
+        if (withdrawnPairs.has(key)) continue;
+        const effectiveDueAt = appliedOverrides.has(key)
+          ? (appliedOverrides.get(key) ?? null)
+          : rule.dueAt;
+        if (!dueByCourse.has(course.id))
+          dueByCourse.set(course.id, effectiveDueAt);
         else if (
-          rule.dueAt &&
+          effectiveDueAt &&
           (!dueByCourse.get(course.id) ||
-            rule.dueAt < dueByCourse.get(course.id)!)
+            effectiveDueAt < dueByCourse.get(course.id)!)
         )
-          dueByCourse.set(course.id, rule.dueAt);
+          dueByCourse.set(course.id, effectiveDueAt);
         for (const source of matches) {
           const group = groups.get(source.key) ?? {
             key: source.key,
@@ -672,7 +739,10 @@ export class LearnerDashboardService {
       sourceType: 'ROLE' | 'ORG_UNIT' | 'DIRECT';
       labelI18n: unknown | null;
     }[] = [];
-    if (rule.targetType === 'INDIVIDUAL' && this.stringIds(rule.userIds).includes(userId))
+    if (
+      rule.targetType === 'INDIVIDUAL' &&
+      this.stringIds(rule.userIds).includes(userId)
+    )
       sources.push({ key: 'DIRECT', sourceType: 'DIRECT', labelI18n: null });
     if (rule.targetType === 'INDIVIDUAL') return sources;
     for (const roleId of this.stringIds(rule.roleIds)) {

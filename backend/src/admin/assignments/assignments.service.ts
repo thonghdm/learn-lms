@@ -1,19 +1,31 @@
 import { recordAssignment, syncRulePage } from './assignment-reconciliation';
 import { academicRules } from '../../enrollments/mandatory-course';
 import {
+  recalculateEnrollmentDeadlinesForCourses,
+  recordEnrollmentSourcesBatch,
+} from '../../enrollments/enrollment-sources';
+import { isSourceAuthoritativelyValid } from './smart-revoke-decision';
+import {
+  UnprocessableEntityException,
   BadRequestException,
   ConflictException,
   Injectable,
   HttpException,
   ServiceUnavailableException,
   NotFoundException,
+  Optional,
 } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
 import { RbacService, SessionActor } from '../../rbac/rbac.service';
 import { academic, pagination } from '../courses/course-builder.helpers';
-import { AssignmentsQueryDto, CreateAssignmentDto } from './assignment.dto';
+import {
+  AssignmentsQueryDto,
+  CreateAssignmentDto,
+  UpdateAssignmentMetadataDto,
+} from './assignment.dto';
 import { EnrollmentTargetsService } from './enrollment-targets.service';
+import { AssignmentOperationsService } from './assignment-operations.service';
 const include = {
   course: { select: { id: true, title: true, code: true } },
   program: { select: { id: true, title: true, code: true } },
@@ -24,6 +36,7 @@ export class AssignmentsService {
     private readonly db: PrismaService,
     private readonly rbac: RbacService,
     private readonly targets: EnrollmentTargetsService,
+    @Optional() private readonly operations?: AssignmentOperationsService,
   ) {}
   async options(type: 'course' | 'program' = 'course') {
     const [common, content] = await Promise.all([
@@ -234,6 +247,8 @@ export class AssignmentsService {
             await this.targets.enroll(db, users, pending, {
               dueAt: rule.dueAt,
               assignmentRuleId: rule.id,
+              programId: rule.programId,
+              grantedById: actor.id,
             });
             for (const id of pending) granted.add(id);
           }
@@ -254,7 +269,10 @@ export class AssignmentsService {
         actor,
         'course_assignment',
         'create',
-        (db) => syncRulePage(db, this.targets, actor.id, id, after),
+        async (db) => {
+          await this.operations?.assertNoActiveRuleOperation(db, id);
+          return syncRulePage(db, this.targets, actor.id, id, after);
+        },
       );
     } catch (error) {
       if (error instanceof HttpException) throw error;
@@ -267,19 +285,315 @@ export class AssignmentsService {
       });
     }
   }
+  updateMetadata(
+    actor: SessionActor,
+    id: string,
+    dto: UpdateAssignmentMetadataDto,
+  ) {
+    return this.rbac.mutateAcademic(
+      actor,
+      'course_assignment',
+      'update',
+      async (db) => {
+        await db.$executeRaw`SET LOCAL statement_timeout = '1500ms'`;
+        if (dto.dueAt === undefined && dto.note === undefined) {
+          throw new BadRequestException(
+            'At least one editable field is required',
+          );
+        }
+        const current = await db.courseAssignmentRule.findFirst({
+          where: { id, ...academicRules },
+          include: {
+            program: {
+              select: {
+                courses: {
+                  where: { course: { organizationId: academic } },
+                  select: { courseId: true },
+                },
+              },
+            },
+          },
+        });
+        if (!current) throw new NotFoundException('Assignment rule not found');
+        await this.operations?.assertNoActiveRuleOperation(db, id);
+        const nextNote =
+          dto.note === undefined ? current.note : dto.note?.trim() || null;
+        const nextDueAt =
+          dto.dueAt === undefined
+            ? current.dueAt
+            : dto.dueAt
+              ? new Date(dto.dueAt)
+              : null;
+
+        const sameIds = (a: unknown, b: unknown) => {
+          const left = Array.isArray(a)
+            ? a.filter((v): v is string => typeof v === 'string')
+            : [];
+          const right = Array.isArray(b)
+            ? b.filter((v): v is string => typeof v === 'string')
+            : [];
+          return (
+            left.length === right.length &&
+            right.every((item) => left.includes(item))
+          );
+        };
+        const duplicates = await db.courseAssignmentRule.findMany({
+          where: {
+            id: { not: id },
+            courseId: current.courseId,
+            programId: current.programId,
+            targetType: current.targetType,
+            policy: current.policy,
+            dueAt: nextDueAt,
+            AND: [
+              academicRules,
+              nextNote
+                ? { note: nextNote }
+                : { OR: [{ note: null }, { note: '' }] },
+            ],
+          },
+          select: { orgUnitIds: true, roleIds: true, userIds: true },
+        });
+        if (
+          duplicates.some(
+            (rule) =>
+              sameIds(rule.orgUnitIds, current.orgUnitIds) &&
+              sameIds(rule.roleIds, current.roleIds) &&
+              sameIds(rule.userIds, current.userIds),
+          )
+        ) {
+          throw new ConflictException('Assignment already exists');
+        }
+
+        const updated = await db.courseAssignmentRule.updateMany({
+          where: { id, revision: dto.expectedRevision },
+          data: {
+            note: nextNote,
+            dueAt: nextDueAt,
+            revision: { increment: 1 },
+          },
+        });
+        if (updated.count === 0) {
+          throw new ConflictException({
+            code: 'ASSIGNMENT_REVISION_CONFLICT',
+            message:
+              'Assignment rule was modified by another administrator. Reload and try again.',
+          });
+        }
+
+        const dueAtChanged =
+          (current.dueAt?.getTime() ?? null) !== (nextDueAt?.getTime() ?? null);
+        let recalculatedEnrollments = 0;
+        if (dueAtChanged && current.policy === 'AUTO_ENROLL') {
+          const courseIds = current.courseId
+            ? [current.courseId]
+            : (current.program?.courses.map((c) => c.courseId) ?? []);
+          const candidates = await db.enrollment.findMany({
+            where: { courseId: { in: courseIds }, status: 'ACTIVE' },
+            select: { id: true },
+            take: 501,
+          });
+          if (candidates.length > 500) {
+            throw new UnprocessableEntityException('ASSIGNMENT_DEADLINE_LIMIT');
+          }
+          recalculatedEnrollments =
+            await recalculateEnrollmentDeadlinesForCourses(db, courseIds);
+        }
+
+        await recordAssignment(db, actor.id, id, 'UPDATE', {
+          previousNote: current.note,
+          nextNote,
+          previousDueAt: current.dueAt?.toISOString() ?? null,
+          nextDueAt: nextDueAt?.toISOString() ?? null,
+          previousRevision: dto.expectedRevision,
+          nextRevision: dto.expectedRevision + 1,
+          recalculatedEnrollments,
+        });
+
+        const reloaded = await db.courseAssignmentRule.findUniqueOrThrow({
+          where: { id },
+          include,
+        });
+        const summaries = await this.targets.resolveListTargets(db, [reloaded]);
+        const summary = summaries.get(reloaded.id);
+        return {
+          ...reloaded,
+          ...summary,
+          userIds:
+            summary?.targets.users.map((user: { id: string }) => user.id) ?? [],
+        };
+      },
+      3000,
+    );
+  }
   remove(actor: SessionActor, id: string) {
     return this.rbac.mutateAcademic(
       actor,
       'course_assignment',
       'delete',
       async (db) => {
-        const rule = await db.courseAssignmentRule.findUnique({
-          where: { id },
+        const rule = await db.courseAssignmentRule.findFirst({
+          where: { id, ...academicRules },
         });
         if (!rule) throw new NotFoundException('Assignment rule not found');
-        await this.targets.courses(db, rule.courseId, rule.programId);
+        await this.operations?.assertNoActiveRuleOperation(db, id);
+        const courseIds = await this.targets.courses(
+          db,
+          rule.courseId,
+          rule.programId,
+        );
+        if (courseIds.length > 0) {
+          const probe = await db.enrollment.findMany({
+            where: { courseId: { in: courseIds }, status: 'ACTIVE' },
+            select: { id: true },
+            take: 501,
+          });
+          if (probe.length > 500) {
+            throw new UnprocessableEntityException({
+              code: 'ASSIGNMENT_DELETE_PREVIEW_REQUIRED',
+              message:
+                'Assignment rule affects more than 500 enrollments; use the preview and durable delete operation.',
+            });
+          }
+
+          await db.enrollmentSource.updateMany({
+            where: {
+              assignmentRuleId: id,
+              status: 'ACTIVE',
+              organizationId: academic,
+            },
+            data: {
+              status: 'REVOKED',
+              revokedById: actor.id,
+              revokedAt: new Date(),
+              revokeReason: 'RULE_DELETED_KEEP_ENROLLMENTS',
+            },
+          });
+
+          const affectedEnrollments = await db.enrollment.findMany({
+            where: {
+              courseId: { in: courseIds },
+              status: 'ACTIVE',
+              OR: [
+                { assignmentRuleId: id },
+                { sources: { some: { assignmentRuleId: id } } },
+              ],
+            },
+            include: {
+              course: {
+                select: { id: true, status: true, enrollmentMode: true },
+              },
+              sources: {
+                where: { status: 'ACTIVE' },
+                include: {
+                  assignmentRule: {
+                    include: {
+                      course: { select: { organizationId: true, status: true } },
+                      program: {
+                        select: {
+                          status: true,
+                          courses: { select: { courseId: true } },
+                        },
+                      },
+                    },
+                  },
+                  enrollmentRequest: {
+                    select: {
+                      id: true,
+                      userId: true,
+                      courseId: true,
+                      programId: true,
+                      status: true,
+                    },
+                  },
+                },
+              },
+            },
+          });
+
+          if (affectedEnrollments.length > 0) {
+            const allUnits = await db.orgUnit.findMany({
+              select: { id: true, parentId: true },
+            });
+            const affectedUserIds = [
+              ...new Set(affectedEnrollments.map((e) => e.userId)),
+            ];
+            const users = await db.user.findMany({
+              where: { id: { in: affectedUserIds } },
+              select: {
+                id: true,
+                active: true,
+                orgUnitId: true,
+                memberships: {
+                  where: { organizationId: academic, active: true },
+                  select: { id: true },
+                },
+                userRoles: { select: { roleId: true } },
+              },
+            });
+            const userMetaMap = new Map(
+              users.map((u) => [
+                u.id,
+                {
+                  activeAcademic: u.active && u.memberships.length > 0,
+                  orgUnitId: u.orgUnitId,
+                  roleIds: new Set(u.userRoles.map((r) => r.roleId)),
+                },
+              ]),
+            );
+
+            for (const enrollment of affectedEnrollments) {
+              const userMeta = userMetaMap.get(enrollment.userId);
+              const hasLegacy = enrollment.sources.some(
+                (s) => s.sourceType === 'LEGACY_UNKNOWN',
+              );
+              const hasValidOther = enrollment.sources.some(
+                (s) =>
+                  s.assignmentRuleId !== id &&
+                  isSourceAuthoritativelyValid(
+                    s,
+                    enrollment.userId,
+                    enrollment.course,
+                    userMeta,
+                    allUnits,
+                  ),
+              );
+              if (!hasLegacy && !hasValidOther) {
+                await recordEnrollmentSourcesBatch(db, {
+                  userIds: [enrollment.userId],
+                  courseIds: [enrollment.courseId],
+                  sourceType: 'MANUAL_RETENTION',
+                  sourceKey: `MANUAL_RETENTION:${id}`,
+                  programId: rule.programId,
+                  grantedById: actor.id,
+                });
+              }
+            }
+          }
+        }
+
         await db.courseAssignmentRule.delete({ where: { id } });
-        return { deleted: true };
+        if (rule.policy === 'AUTO_ENROLL' && rule.dueAt && courseIds.length) {
+          await recalculateEnrollmentDeadlinesForCourses(db, courseIds);
+        }
+        await db.auditLog.create({
+          data: {
+            actorId: actor.id,
+            resourceId: id,
+            resourceType: 'CourseAssignmentRule',
+            action: 'COURSE_ASSIGNMENT.DELETE',
+            source: 'HTTP',
+            auditScope: 'ACADEMIC',
+            organizationId: academic,
+            metadataJson: {
+              actionMode: 'DELETE_RULE_KEEP_ENROLLMENTS',
+              policy: rule.policy,
+              courseId: rule.courseId,
+              programId: rule.programId,
+            },
+          },
+        });
+        return { deleted: true, actionMode: 'DELETE_RULE_KEEP_ENROLLMENTS' };
       },
     );
   }

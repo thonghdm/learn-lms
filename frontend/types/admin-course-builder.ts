@@ -277,6 +277,8 @@ export interface AssignmentRule {
   matchedUserCount: number;
   dueAt: string | null;
   note: string | null;
+  revision: number;
+  updatedAt?: string;
 }
 export interface AssignmentPayload {
   courseId?: string;
@@ -317,4 +319,245 @@ export interface AiUsage {
     points: number;
     createdAt: string;
   }[];
+}
+
+export type AssignmentPreviewActionType = "EDIT" | "DELETE";
+
+export type PrimaryProtectionCategory =
+  | "COMPLETED_OR_CERTIFIED"
+  | "OFFLINE_ACTIVE_OR_ATTENDED"
+  | "OFFLINE_REGISTERED_SEAT"
+  | "ACTIVE_ASSESSMENT_TIMER"
+  | "ASSESSMENT_ATTEMPT"
+  | "HOMEWORK_SUBMISSION"
+  | "IN_PROGRESS_LEARNING"
+  | "OTHER_ACTIVE_SOURCE"
+  | "LEGACY_UNKNOWN"
+  | "ADMIN_MANUAL_EXCLUDED";
+
+export type PairOutcome =
+  | "POTENTIAL_NEW_GRANT"
+  | "REVOKE_CANDIDATE"
+  | "PROTECTED_OTHER_SOURCE"
+  | "PROTECTED_LEGACY_UNKNOWN"
+  | "PROTECTED_LEARNING"
+  | "EXCLUDED_ADMIN_MANUAL"
+  | "DEADLINE_CHANGE"
+  | "PENDING_REQUEST_AFFECTED"
+  | "UNCHANGED"
+  | "NO_ACCESS_CHANGE";
+
+export interface AssignmentPreviewSummary {
+  ruleId: string;
+  ruleRevision: number;
+  actionType: AssignmentPreviewActionType;
+  targetContentType: "COURSE" | "PROGRAM";
+  targetContentId: string;
+  targetContentTitle: string;
+  audience: {
+    currentEligibleUsers: number;
+    proposedEligibleUsers: number;
+    addedUsers: number;
+    removedUsers: number;
+    unchangedUsers: number;
+  };
+  courses: {
+    totalCoveredCourses: number;
+    publishedCourses: number;
+    draftCourses: number;
+    archivedCourses: number;
+    addedCourseIds: string[];
+    removedCourseIds: string[];
+  };
+  pairs: {
+    totalAffectedPairs: number;
+    uniqueAffectedEmployees: number;
+    existingActiveEnrollments: number;
+    potentialNewGrants: number;
+    potentiallyRevocable: number;
+    protectedByOtherValidSource: number;
+    protectedByLegacyUnknown: number;
+    protectedByLearning: number;
+    excludedAdminManual: number;
+    effectiveDeadlineChanges: number;
+    affectedPendingRequests: number;
+    unchangedPairs: number;
+  };
+  protectionBreakdown: Record<PrimaryProtectionCategory, number>;
+  sourceBreakdown: {
+    COURSE_ASSIGNMENT: number;
+    PROGRAM_ASSIGNMENT: number;
+    APPROVAL_REQUEST: number;
+    SELF_ENROLLMENT: number;
+    ADMIN_MANUAL: number;
+    MANUAL_RETENTION: number;
+    LEGACY_UNKNOWN: number;
+  };
+  offlineImpact: {
+    registeredSeatPairs: number;
+    activeOrAttendedPairs: number;
+    totalAffectedSessions: number;
+  };
+  requiredConfirmPermissions: string[];
+}
+
+export interface AssignmentChangePreviewResponse {
+  previewId: string;
+  ruleId: string;
+  actionType: AssignmentPreviewActionType;
+  ruleRevision: number;
+  previewHash: string;
+  proposedPayloadHash: string;
+  proposedPayload: Record<string, unknown>;
+  summary: AssignmentPreviewSummary;
+  totalPairs: number;
+  expiresAt: string;
+  validatedAt: string | null;
+  createdAt: string;
+  executionEnabled: boolean;
+}
+
+export type DeleteAssignmentMode =
+  | "DELETE_RULE_KEEP_ENROLLMENTS"
+  | "DELETE_RULE_REVOKE_ELIGIBLE";
+
+export type AssignmentOperationStatus =
+  | "PENDING"
+  | "READY"
+  | "PROCESSING"
+  | "RETRY_PENDING"
+  | "NEEDS_REVIEW"
+  | "COMPLETED"
+  | "FAILED"
+  | "CANCELLED";
+
+export type EditRemovalMode = "RETAIN_ENROLLMENTS" | "REVOKE_ELIGIBLE";
+
+export interface AssignmentOperationResponse {
+  id: string;
+  organizationId: string;
+  type: "DEADLINE_RECONCILE" | DeleteAssignmentMode | "EDIT_RULE";
+  ruleId: string | null;
+  targetRuleId: string | null;
+  previewId: string | null;
+  previewHash: string | null;
+  actionMode: DeleteAssignmentMode | EditRemovalMode | null;
+  offlineSeatConsent: boolean;
+  status: AssignmentOperationStatus;
+  manifestSealed: boolean;
+  totalItems: number;
+  progress: {
+    totalItems: number;
+    resolvedItems: number;
+    pending: number;
+    processing: number;
+    retrying: number;
+    applied: number;
+    retained: number;
+    protected: number;
+    skipped: number;
+    failed: number;
+  };
+  failureCode: string | null;
+  failureMessage: string | null;
+  startedAt: string | null;
+  completedAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface RemainingImpactPreviewResponse {
+  operationId: string;
+  type: string;
+  status: AssignmentOperationStatus;
+  failureCode: string | null;
+  remainingCount: number;
+  remainingPreviewHash: string;
+  requiresRenewedOfflineConsent: boolean;
+  newlyAddedOfflineSeats: Array<{
+    userId: string;
+    courseId: string;
+    enrollmentId: string | null;
+    sessionIds: string[];
+  }>;
+  attendedDriftPairs: Array<{
+    userId: string;
+    courseId: string;
+    sessionIds: string[];
+  }>;
+}
+
+export interface AdminEnrollmentItem {
+  id: string;
+  userId: string;
+  courseId: string;
+  status: "ACTIVE" | "CANCELLED";
+  cancellationReason:
+    | "ADMIN_MANUAL"
+    | "SMART_REVOKE"
+    | "LEARNER_SELF"
+    | "LEGACY_UNKNOWN"
+    | null;
+  cancelledAt: string | null;
+  cancelledById: string | null;
+  progress: number;
+  dueAt: string | null;
+  independentDueAt: string | null;
+  updatedAt: string;
+  user: {
+    id: string;
+    firstName: string | null;
+    lastName: string | null;
+    username: string;
+    email: string;
+    employeeCode: string | null;
+    active: boolean;
+    orgUnit: {
+      id: string;
+      code: string;
+      nameI18n: MultiLangValue;
+    } | null;
+  };
+  course: {
+    id: string;
+    code: string | null;
+    title: string;
+    status: "DRAFT" | "PUBLISHED" | "ARCHIVED";
+    deliveryMode: "ONLINE" | "OFFLINE";
+    enrollmentMode: "PUBLIC" | "ASSIGNED_ONLY" | "APPROVAL_REQUIRED";
+  };
+  activeSources: Array<{
+    id: string;
+    sourceType: string;
+    sourceKey: string;
+    assignmentRuleId: string | null;
+    programId: string | null;
+    grantedAt: string;
+  }>;
+  hasProtectedLearning: boolean;
+  registeredOfflineSessionIds: string[];
+  attendedOfflineSessionIds: string[];
+}
+
+export interface AssignmentPreviewItemRow {
+  userId: string;
+  courseId: string;
+  user: {
+    id: string;
+    username: string;
+    firstName: string;
+    lastName: string;
+    employeeCode: string | null;
+    orgUnit: { id: string; nameI18n: MultiLangValue } | null;
+  } | null;
+  course: { id: string; code: string | null; title: string } | null;
+  pairOutcome: PairOutcome;
+  primaryProtectionCategory: PrimaryProtectionCategory | null;
+  protectionReasons: string[];
+  validOtherSources: string[];
+  currentDueAt: string | null;
+  proposedDueAt: string | null;
+  effectiveDeadlineChanged: boolean;
+  pendingRequestIds: string[];
+  offlineSessionIds: string[];
 }

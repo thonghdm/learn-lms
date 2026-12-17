@@ -20,6 +20,7 @@ import {
 } from '../../rbac/rbac.service';
 import { activeAcademicMembership } from '../../team-center/team-scope.service';
 import { EnrollmentTargetsService } from '../assignments/enrollment-targets.service';
+import { AssignmentOperationsService } from '../assignments/assignment-operations.service';
 import { CreateOrgUnitTransferDto } from './dto/create-org-unit-transfer.dto';
 import {
   hasActiveOrgUnitAncestry,
@@ -61,6 +62,7 @@ export class OrgUnitTransferService implements OnModuleInit, OnModuleDestroy {
   constructor(
     private readonly rbac: RbacService,
     @Optional() private readonly targets?: EnrollmentTargetsService,
+    @Optional() private readonly operations?: AssignmentOperationsService,
   ) {}
 
   onModuleInit() {
@@ -87,6 +89,10 @@ export class OrgUnitTransferService implements OnModuleInit, OnModuleDestroy {
   }
 
   async reconcileMovedUsers(userIds: Iterable<string>) {
+    if (this.operations) {
+      await this.operations.flushPendingReconciliationsForUsers(userIds);
+      return;
+    }
     if (!this.targets) return;
     await this.targets.reconcileAutoEnrollForUsers(userIds);
   }
@@ -253,6 +259,12 @@ export class OrgUnitTransferService implements OnModuleInit, OnModuleDestroy {
           current.orgUnitId,
           dto.toOrgUnitId,
         );
+        await this.operations?.enqueueReconciliation(db, {
+          userId: dto.userId,
+          triggerType: 'ORG_UNIT_TRANSFER',
+          triggerSource: 'HR_MUTATION',
+          triggerRefId: transfer.id,
+        });
         movedUserIds.add(dto.userId);
       }
       await this.audit(db, transfer);
@@ -467,6 +479,13 @@ export class OrgUnitTransferService implements OnModuleInit, OnModuleDestroy {
           returnSkippedReason ? { returnSkippedReason } : undefined,
         );
       }
+    }
+    for (const userId of movedUserIds) {
+      await this.operations?.enqueueReconciliation(db, {
+        userId,
+        triggerType: 'ORG_UNIT_TRANSFER',
+        triggerSource: 'TRANSFER_WORKER',
+      });
     }
     return movedUserIds;
   }

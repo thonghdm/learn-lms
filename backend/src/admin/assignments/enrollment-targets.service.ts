@@ -1,16 +1,26 @@
 import { recordAssignment } from './assignment-reconciliation';
 import {
+  recalculateEnrollmentDeadlinesForCourses,
+  recordEnrollmentSourcesBatch,
+  ruleSourceMeta,
+} from '../../enrollments/enrollment-sources';
+import {
   BadRequestException,
   Injectable,
   Logger,
   NotFoundException,
   Optional,
 } from '@nestjs/common';
-import { AssignmentTargetType } from '@prisma/client';
+import {
+  AssignmentTargetType,
+  EnrollmentSourceType,
+  Prisma,
+} from '@prisma/client';
 import {
   applicableRules,
   assignmentAudience,
 } from '../../enrollments/mandatory-course';
+import { resolveEffectiveAppliedRulePairState } from './effective-rule-state';
 import { PrismaService } from '../../prisma/prisma.service';
 import { Db } from '../../rbac/rbac.service';
 import { activeAcademicUser } from '../../team-center/team-scope.service';
@@ -34,82 +44,279 @@ const ids = (value: unknown): string[] =>
   Array.isArray(value)
     ? value.filter((id): id is string => typeof id === 'string')
     : [];
+class TenantLockBusy extends Error {}
+export class ReconciliationFencedError extends Error {}
+
+export interface ReconciliationFencing {
+  requestId: string;
+  workerId: string;
+  fenceToken: number;
+}
+
 @Injectable()
 export class EnrollmentTargetsService {
   private readonly logger = new Logger(EnrollmentTargetsService.name);
 
   constructor(@Optional() private readonly prisma?: PrismaService) {}
 
-  async reconcileAutoEnrollForUser(userId: string): Promise<number> {
+  async reconcileAutoEnrollForUser(
+    userId: string,
+    fencing?: ReconciliationFencing,
+  ): Promise<number> {
     if (!this.prisma) return 0;
-    return this.prisma.$transaction(async (tx) => {
+    for (let attempt = 1; ; attempt++) {
+      try {
+        return await this.prisma.$transaction((tx) =>
+          this.reconcileUnderLock(tx, userId, fencing),
+        );
+      } catch (error) {
+        if (!(error instanceof TenantLockBusy) || attempt >= 11) throw error;
+      }
+    }
+  }
+
+  private async reconcileUnderLock(
+    tx: Prisma.TransactionClient,
+    userId: string,
+    fencing?: ReconciliationFencing,
+  ) {
+    await tx.$executeRaw`SET LOCAL lock_timeout = '2s'`;
+    try {
       await tx.$queryRaw`SELECT "id" FROM "TenantConfig" WHERE "id" = 'default' FOR SHARE`;
-      const rules = await tx.courseAssignmentRule.findMany({
-        where: {
-          policy: 'AUTO_ENROLL',
-          AND: [applicableRules, await assignmentAudience(tx, userId)],
-        },
-        select: {
-          id: true,
-          courseId: true,
-          programId: true,
-          dueAt: true,
-          course: { select: { id: true, organizationId: true, status: true } },
-          program: {
+    } catch (error) {
+      if (
+        error instanceof Prisma.PrismaClientKnownRequestError &&
+        error.meta?.code === '55P03'
+      )
+        throw new TenantLockBusy('TenantConfig lock wait expired', {
+          cause: error,
+        });
+      throw error;
+    }
+    await tx.$executeRaw`SET LOCAL lock_timeout = DEFAULT`;
+    if (fencing) {
+      const reqRows = await tx.$queryRaw<Array<{ id: string }>>`
+        SELECT "id"
+        FROM "AssignmentReconciliationRequest"
+        WHERE "id" = ${fencing.requestId}
+          AND "leaseOwner" = ${fencing.workerId}
+          AND "fenceToken" = ${fencing.fenceToken}
+          AND "status" = 'PROCESSING'::"AssignmentReconciliationStatus"
+          AND "leaseExpiresAt" > timezone('UTC', CURRENT_TIMESTAMP)
+        FOR UPDATE
+      `;
+      if (reqRows.length === 0) {
+        throw new ReconciliationFencedError(
+          'HR reconciliation lease expired or was fenced by another worker',
+        );
+      }
+    }
+    const total = await this.reconcileLockedUser(tx, userId);
+    if (fencing) {
+      await tx.$executeRaw`
+        UPDATE "AssignmentReconciliationRequest"
+        SET
+          "status" = 'COMPLETED'::"AssignmentReconciliationStatus",
+          "reconciledCount" = ${total},
+          "lastError" = NULL,
+          "leaseOwner" = NULL,
+          "leaseExpiresAt" = NULL,
+          "completedAt" = timezone('UTC', CURRENT_TIMESTAMP),
+          "updatedAt" = timezone('UTC', CURRENT_TIMESTAMP)
+        WHERE "id" = ${fencing.requestId}
+          AND "leaseOwner" = ${fencing.workerId}
+          AND "fenceToken" = ${fencing.fenceToken}
+          AND "status" = 'PROCESSING'::"AssignmentReconciliationStatus"
+      `;
+    }
+    return total;
+  }
+
+  private async reconcileLockedUser(
+    tx: Prisma.TransactionClient,
+    userId: string,
+  ) {
+    const candidateRules = await tx.courseAssignmentRule.findMany({
+      where: {
+        policy: 'AUTO_ENROLL',
+        AND: [applicableRules, await assignmentAudience(tx, userId)],
+      },
+      select: { id: true },
+      orderBy: { id: 'asc' },
+    });
+    const candidateRuleIds = candidateRules.map((r) => r.id);
+    if (candidateRuleIds.length > 0) {
+      await tx.$queryRaw`
+        SELECT "id" FROM "CourseAssignmentRule"
+        WHERE "id" = ANY(${candidateRuleIds}::text[])
+        ORDER BY "id" ASC
+        FOR SHARE
+      `;
+    }
+    const rules =
+      candidateRuleIds.length > 0
+        ? await tx.courseAssignmentRule.findMany({
+            where: { id: { in: candidateRuleIds } },
             select: {
               id: true,
-              status: true,
-              courses: {
+              courseId: true,
+              programId: true,
+              dueAt: true,
+              course: {
+                select: { id: true, organizationId: true, status: true },
+              },
+              program: {
                 select: {
-                  courseId: true,
-                  course: { select: { organizationId: true, status: true } },
+                  id: true,
+                  status: true,
+                  courses: {
+                    select: {
+                      courseId: true,
+                      course: {
+                        select: { organizationId: true, status: true },
+                      },
+                    },
+                  },
                 },
               },
             },
+          })
+        : [];
+
+    const withdrawnPairs = new Set<string>();
+    if (candidateRuleIds.length > 0) {
+      const withdrawnItems = await tx.assignmentOperationItem.findMany({
+        where: {
+          userId,
+          status: { in: ['APPLIED', 'RETAINED', 'PROTECTED'] },
+          operation: {
+            organizationId: 'default-academic',
+            ruleId: { in: candidateRuleIds },
+            type: {
+              in: [
+                'DELETE_RULE_KEEP_ENROLLMENTS',
+                'DELETE_RULE_REVOKE_ELIGIBLE',
+                'EDIT_RULE',
+              ],
+            },
+            status: {
+              in: [
+                'PENDING',
+                'READY',
+                'PROCESSING',
+                'RETRY_PENDING',
+                'NEEDS_REVIEW',
+              ],
+            },
+          },
+        },
+        select: {
+          courseId: true,
+          status: true,
+          operation: {
+            select: { ruleId: true, type: true, proposedConfig: true },
           },
         },
       });
-
-      let total = 0;
-      for (const rule of rules) {
-        const eligibleCourseIds =
-          rule.courseId && rule.course
-            ? rule.course.organizationId === 'default-academic' &&
-              rule.course.status === 'PUBLISHED'
-              ? [rule.course.id]
-              : []
-            : rule.programId &&
-                rule.program &&
-                rule.program.status === 'PUBLISHED'
-              ? rule.program.courses
-                  .filter(
-                    ({ course }) =>
-                      course.organizationId === 'default-academic' &&
-                      course.status === 'PUBLISHED',
-                  )
-                  .map(({ courseId }) => courseId)
-              : [];
-        if (eligibleCourseIds.length) {
-          const changed = await this.enroll(
-            tx,
-            [{ id: userId }],
-            eligibleCourseIds,
-            {
-              dueAt: rule.dueAt,
-              assignmentRuleId: rule.id,
-              onlyMissing: true,
+      const hasEdit = withdrawnItems.some(
+        (i) => i.operation.type === 'EDIT_RULE',
+      );
+      let userOrgUnitId: string | null = null;
+      let userRoleIds: string[] = [];
+      let unitsById = new Map<string, { id: string; parentId: string | null }>();
+      if (hasEdit) {
+        const [u, units] = await Promise.all([
+          tx.user.findUnique({
+            where: { id: userId },
+            select: {
+              orgUnitId: true,
+              userRoles: { select: { roleId: true } },
             },
-          );
-          if (changed)
-            await recordAssignment(tx, null, rule.id, 'RECONCILE', {
-              changed,
-              trigger: 'HR',
-            });
-          total += changed;
+          }),
+          tx.orgUnit.findMany({ select: { id: true, parentId: true } }),
+        ]);
+        userOrgUnitId = u?.orgUnitId ?? null;
+        userRoleIds = u?.userRoles.map((r) => r.roleId) ?? [];
+        unitsById = new Map(units.map((unit) => [unit.id, unit]));
+      }
+      for (const item of withdrawnItems) {
+        if (!item.operation.ruleId) continue;
+        const effective = resolveEffectiveAppliedRulePairState({
+          operationType: item.operation.type,
+          itemStatus: item.status,
+          proposedConfig: item.operation.proposedConfig,
+          userId,
+          userOrgUnitId,
+          userRoleIds,
+          unitsById,
+        });
+        if (effective.withdrawnFromAutoEnroll) {
+          withdrawnPairs.add(`${item.operation.ruleId}:${item.courseId}`);
         }
       }
-      return total;
+    }
+
+    let total = 0;
+    for (const rule of rules) {
+      const rawCourseIds =
+        rule.courseId && rule.course
+          ? rule.course.organizationId === 'default-academic' &&
+            rule.course.status === 'PUBLISHED'
+            ? [rule.course.id]
+            : []
+          : rule.programId &&
+              rule.program &&
+              rule.program.status === 'PUBLISHED'
+            ? rule.program.courses
+                .filter(
+                  ({ course }) =>
+                    course.organizationId === 'default-academic' &&
+                    course.status === 'PUBLISHED',
+                )
+                .map(({ courseId }) => courseId)
+            : [];
+      const eligibleCourseIds = rawCourseIds.filter(
+        (cid) => !withdrawnPairs.has(`${rule.id}:${cid}`),
+      );
+      if (eligibleCourseIds.length) {
+        const source = ruleSourceMeta(rule);
+        const changed = await this.enroll(
+          tx,
+          [{ id: userId }],
+          eligibleCourseIds,
+          {
+            dueAt: rule.dueAt,
+            assignmentRuleId: rule.id,
+            programId: rule.programId,
+            sourceType: source.sourceType,
+            sourceKey: source.sourceKey,
+            onlyMissing: true,
+          },
+        );
+        if (changed)
+          await recordAssignment(tx, null, rule.id, 'RECONCILE', {
+            changed,
+            trigger: 'HR',
+          });
+        total += changed;
+      }
+    }
+    const activeUserEnrollments = await tx.enrollment.findMany({
+      where: {
+        userId,
+        status: 'ACTIVE',
+        course: { organizationId: 'default-academic' },
+      },
+      select: { courseId: true },
     });
+    if (activeUserEnrollments.length) {
+      await recalculateEnrollmentDeadlinesForCourses(
+        tx,
+        activeUserEnrollments.map((e) => e.courseId),
+        [userId],
+      );
+    }
+    return total;
   }
 
   async reconcileAutoEnrollForUsers(
@@ -412,21 +619,41 @@ export class EnrollmentTargetsService {
     options?: {
       dueAt?: Date | null;
       assignmentRuleId?: string | null;
+      programId?: string | null;
+      sourceType?: EnrollmentSourceType;
+      sourceKey?: string;
+      grantedById?: string | null;
+      independentDueAt?: Date | null;
       onlyMissing?: boolean;
     },
   ) {
     if (!users.length || !courses.length) return 0;
     const userIds = [...new Set(users.map((u) => u.id))];
     const courseIds = [...new Set(courses)];
-    return db.$executeRaw`
+    const affected = await db.$executeRaw`
       INSERT INTO "Enrollment" AS e
-        ("id", "userId", "courseId", "status", "dueAt", "assignmentRuleId", "updatedAt")
+        ("id", "userId", "courseId", "status", "dueAt", "independentDueAt", "assignmentRuleId", "updatedAt")
       SELECT gen_random_uuid()::text, u, c, 'ACTIVE', (${options?.dueAt ?? null}::timestamptz AT TIME ZONE 'UTC'),
+             (${options?.independentDueAt ?? null}::timestamptz AT TIME ZONE 'UTC'),
              ${options?.assignmentRuleId ?? null}::text, timezone('UTC', CURRENT_TIMESTAMP)
       FROM unnest(${userIds}::text[]) AS u CROSS JOIN unnest(${courseIds}::text[]) AS c
       ORDER BY u, c
       ON CONFLICT ("userId","courseId") DO UPDATE SET
         "status" = 'ACTIVE',
+        "cancellationReason" = CASE
+          WHEN e."status" <> 'ACTIVE' THEN NULL
+          ELSE e."cancellationReason" END,
+        "cancelledAt" = CASE
+          WHEN e."status" <> 'ACTIVE' THEN NULL
+          ELSE e."cancelledAt" END,
+        "cancelledById" = CASE
+          WHEN e."status" <> 'ACTIVE' THEN NULL
+          ELSE e."cancelledById" END,
+        "independentDueAt" = LEAST(e."independentDueAt", EXCLUDED."independentDueAt",
+          CASE WHEN e."assignmentRuleId" IS NULL AND e."dueAt" IS NOT NULL
+            AND NOT EXISTS (SELECT FROM "EnrollmentSource" s WHERE s."enrollmentId" = e.id
+              AND s."sourceType" IN ('COURSE_ASSIGNMENT','PROGRAM_ASSIGNMENT'))
+            THEN e."dueAt" END),
         "dueAt" = LEAST(e."dueAt", EXCLUDED."dueAt"),
         "assignmentRuleId" = CASE
           WHEN e."assignmentRuleId" IS NULL OR e."dueAt" IS NULL AND EXCLUDED."dueAt" IS NOT NULL
@@ -434,10 +661,40 @@ export class EnrollmentTargetsService {
           THEN COALESCE(EXCLUDED."assignmentRuleId", e."assignmentRuleId")
           ELSE e."assignmentRuleId" END,
         "updatedAt" = timezone('UTC', CURRENT_TIMESTAMP)
-      WHERE e."status" <> 'ACTIVE'
-         OR (${!options?.onlyMissing} AND (e."assignmentRuleId" IS NULL AND EXCLUDED."assignmentRuleId" IS NOT NULL
+      WHERE (e."status" <> 'ACTIVE' AND e."cancellationReason" IS DISTINCT FROM 'ADMIN_MANUAL'::"EnrollmentCancellationReason")
+         OR (e.status = 'ACTIVE' AND e."assignmentRuleId" IS NULL AND e."dueAt" IS NOT NULL
+           AND e."independentDueAt" IS NULL AND EXCLUDED."assignmentRuleId" IS NOT NULL
+           AND NOT EXISTS (SELECT FROM "EnrollmentSource" s WHERE s."enrollmentId" = e.id
+             AND s."sourceType" IN ('COURSE_ASSIGNMENT','PROGRAM_ASSIGNMENT')))
+         OR (e.status = 'ACTIVE' AND EXCLUDED."independentDueAt" IS NOT NULL
+           AND (e."independentDueAt" IS NULL OR EXCLUDED."independentDueAt" < e."independentDueAt"))
+         OR (${!options?.onlyMissing} AND e."status" = 'ACTIVE' AND (e."assignmentRuleId" IS NULL AND EXCLUDED."assignmentRuleId" IS NOT NULL
          OR EXCLUDED."dueAt" IS NOT NULL AND (e."dueAt" IS NULL OR EXCLUDED."dueAt" < e."dueAt")))
     `;
+    const sourceType =
+      options?.sourceType ??
+      (options?.assignmentRuleId && !options.independentDueAt
+        ? options.programId
+          ? EnrollmentSourceType.PROGRAM_ASSIGNMENT
+          : EnrollmentSourceType.COURSE_ASSIGNMENT
+        : undefined);
+    const sourceKey =
+      options?.sourceKey ??
+      (options?.assignmentRuleId && sourceType
+        ? `${sourceType}:${options.assignmentRuleId}`
+        : undefined);
+    if (sourceType && sourceKey) {
+      await recordEnrollmentSourcesBatch(db, {
+        userIds,
+        courseIds,
+        sourceType,
+        sourceKey,
+        assignmentRuleId: options?.assignmentRuleId ?? null,
+        programId: options?.programId ?? null,
+        grantedById: options?.grantedById ?? null,
+      });
+    }
+    return affected;
   }
 
   async enrollApproved(
@@ -445,6 +702,8 @@ export class EnrollmentTargetsService {
     userId: string,
     courseIds: string[],
     programId?: string,
+    enrollmentRequestId?: string,
+    grantedById?: string,
   ) {
     if (!courseIds.length) return;
     const rules = await db.courseAssignmentRule.findMany({
@@ -457,20 +716,128 @@ export class EnrollmentTargetsService {
         ],
       },
       orderBy: [{ dueAt: 'asc' }, { createdAt: 'asc' }, { id: 'asc' }],
-      select: { id: true, courseId: true, dueAt: true },
+      select: { id: true, courseId: true, dueAt: true, policy: true },
     });
+    const ruleIds = rules.map((r) => r.id);
+    const activeEditOverrides = new Map<
+      string,
+      { policy: string; dueAt: Date | null }
+    >();
+    const deletedRulePairs = new Set<string>();
+    if (ruleIds.length > 0) {
+      const opItems = await db.assignmentOperationItem.findMany({
+        where: {
+          userId,
+          courseId: { in: courseIds },
+          status: { in: ['APPLIED', 'RETAINED', 'PROTECTED'] },
+          operation: {
+            organizationId: 'default-academic',
+            ruleId: { in: ruleIds },
+            status: {
+              in: [
+                'PENDING',
+                'READY',
+                'PROCESSING',
+                'RETRY_PENDING',
+                'NEEDS_REVIEW',
+              ],
+            },
+          },
+        },
+        select: {
+          courseId: true,
+          operation: {
+            select: { ruleId: true, type: true, proposedConfig: true },
+          },
+        },
+      });
+      for (const item of opItems) {
+        if (!item.operation.ruleId) continue;
+        const key = `${item.operation.ruleId}:${item.courseId}`;
+        if (
+          item.operation.type === 'DELETE_RULE_KEEP_ENROLLMENTS' ||
+          item.operation.type === 'DELETE_RULE_REVOKE_ELIGIBLE'
+        ) {
+          deletedRulePairs.add(key);
+        } else if (item.operation.type === 'EDIT_RULE') {
+          const cfg = (item.operation.proposedConfig ?? {}) as {
+            policy?: string;
+            dueAt?: string | null;
+          };
+          activeEditOverrides.set(key, {
+            policy: cfg.policy ?? 'AUTO_ENROLL',
+            dueAt: cfg.dueAt ? new Date(cfg.dueAt) : null,
+          });
+        }
+      }
+    }
+    const scheduled = new Set(courseIds);
+    for (const rule of rules) {
+      const ids = (rule.courseId
+        ? [rule.courseId].filter((id) => scheduled.has(id))
+        : [...scheduled]
+      ).filter((cid) => {
+        const key = `${rule.id}:${cid}`;
+        if (deletedRulePairs.has(key)) return false;
+        const effPolicy =
+          activeEditOverrides.get(key)?.policy ?? rule.policy;
+        return effPolicy !== 'AUTO_ENROLL';
+      });
+      if (!ids.length) continue;
+      for (const cid of ids) {
+        const key = `${rule.id}:${cid}`;
+        const effDueAt = activeEditOverrides.has(key)
+          ? (activeEditOverrides.get(key)?.dueAt ?? null)
+          : rule.dueAt;
+        await this.enroll(db, [{ id: userId }], [cid], {
+          dueAt: effDueAt,
+          independentDueAt: effDueAt,
+          assignmentRuleId: rule.id,
+        });
+        scheduled.delete(cid);
+      }
+    }
     const remaining = new Set(courseIds);
     for (const rule of rules) {
-      if (!remaining.size) return;
-      if (rule.courseId && !remaining.has(rule.courseId)) continue;
-      const ids = rule.courseId ? [rule.courseId] : [...remaining];
-      await this.enroll(db, [{ id: userId }], ids, {
-        dueAt: rule.dueAt,
-        assignmentRuleId: rule.id,
-      });
-      for (const id of ids) remaining.delete(id);
+      if (!remaining.size) break;
+      const ids = (rule.courseId ? [rule.courseId] : [...remaining]).filter(
+        (cid) => {
+          if (!remaining.has(cid)) return false;
+          const key = `${rule.id}:${cid}`;
+          if (deletedRulePairs.has(key)) return false;
+          const effPolicy =
+            activeEditOverrides.get(key)?.policy ?? rule.policy;
+          return effPolicy === 'AUTO_ENROLL';
+        },
+      );
+      if (!ids.length) continue;
+      for (const cid of ids) {
+        const key = `${rule.id}:${cid}`;
+        const effDueAt = activeEditOverrides.has(key)
+          ? (activeEditOverrides.get(key)?.dueAt ?? null)
+          : rule.dueAt;
+        await this.enroll(db, [{ id: userId }], [cid], {
+          dueAt: effDueAt,
+          assignmentRuleId: rule.id,
+          programId: rule.courseId ? null : (programId ?? null),
+        });
+        remaining.delete(cid);
+      }
     }
-    if (remaining.size) await this.enroll(db, [{ id: userId }], [...remaining]);
+    const unscheduled = [...remaining].filter((id) => scheduled.has(id));
+    if (unscheduled.length)
+      await this.enroll(db, [{ id: userId }], unscheduled);
+    if (enrollmentRequestId) {
+      await recordEnrollmentSourcesBatch(db, {
+        userIds: [userId],
+        courseIds,
+        sourceType: EnrollmentSourceType.APPROVAL_REQUEST,
+        sourceKey: `APPROVAL_REQUEST:${enrollmentRequestId}`,
+        programId: programId ?? null,
+        enrollmentRequestId,
+        grantedById: grantedById ?? null,
+      });
+    }
   }
   async audienceOptions(db: Db) {
     const [allUnits, orgUnitCounts, roles, roleCounts, users] =

@@ -1,5 +1,13 @@
 import { ConflictException, NotFoundException } from '@nestjs/common';
-import { CourseEnrollmentMode, type Prisma } from '@prisma/client';
+import {
+  CourseEnrollmentMode,
+  EnrollmentSourceType,
+  type Prisma,
+} from '@prisma/client';
+import {
+  NON_ADMIN_MANUAL_CANCELLED,
+  recordEnrollmentSourcesBatch,
+} from './enrollment-sources';
 import {
   ensurePendingEnrollmentRequest,
   lockEnrollmentRequestTarget,
@@ -54,12 +62,28 @@ export async function applyProgramCourseRegistration(
     await grantPublicCourses(selfEnrollIds);
   } else if (selfEnrollIds.length) {
     await db.enrollment.updateMany({
-      where: { userId, courseId: { in: selfEnrollIds }, status: 'CANCELLED' },
-      data: { status: 'ACTIVE' },
+      where: {
+        userId,
+        courseId: { in: selfEnrollIds },
+        ...NON_ADMIN_MANUAL_CANCELLED,
+      },
+      data: {
+        status: 'ACTIVE',
+        cancellationReason: null,
+        cancelledAt: null,
+        cancelledById: null,
+      },
     });
     await db.enrollment.createMany({
       data: selfEnrollIds.map((courseId) => ({ userId, courseId })),
       skipDuplicates: true,
+    });
+    await recordEnrollmentSourcesBatch(db, {
+      userIds: [userId],
+      courseIds: selfEnrollIds,
+      sourceType: EnrollmentSourceType.SELF_ENROLLMENT,
+      sourceKey: 'SELF_ENROLLMENT',
+      grantedById: userId,
     });
   }
   for (const { courseId, enrollmentMode } of courses) {

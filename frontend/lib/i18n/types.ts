@@ -2052,7 +2052,8 @@ export interface CourseBuilderMessages {
     | "programs"
     | "course-assignments"
     | "program-assignments"
-    | "enrollment-requests",
+    | "enrollment-requests"
+    | "enrollments",
     string
   >;
 }
@@ -2236,7 +2237,200 @@ export interface CourseAssignmentsMessages {
   syncIneligible: string;
   syncFailed: string;
   syncResult: (success: number, skipped: number, failed: number) => string;
+  editAction: string;
+  editTitle: string;
+  editSubtitle: string;
+  editReadOnlyHint: string;
+  saveChanges: string;
+  updated: string;
+  deadlineLimit: string;
+  conflictHint: string;
+  reloadLatest: string;
+  clearDueAt: string;
+  preview: {
+    previewChanges: string;
+    deletePreviewTitle: string;
+    deletePreviewSubtitle: string;
+    editPreviewTitle: string;
+    editPreviewSubtitle: string;
+    validateSnapshot: string;
+    refreshPreview: string;
+    backToEdit: string;
+    staleBanner: string;
+    validatedSuccess: string;
+    smartRevokeDisabledHint: string;
+    policyPreviewOnlyHint: string;
+    editExecutionHeading: string;
+    editRetainLabel: string;
+    editRetainHint: string;
+    editRevokeLabel: string;
+    editRevokeHint: string;
+    confirmEditRetainButton: string;
+    confirmEditRevokeButton: string;
+    remainingImpactHeading: string;
+    loadRemainingPreview: string;
+    remainingCountLabel: (count: number) => string;
+    renewedOfflineConsentLabel: (pairs: number) => string;
+    retryWithConsentButton: string;
+    deleteExecutionHeading: string;
+    keepEnrollmentsLabel: string;
+    keepEnrollmentsHint: string;
+    revokeEligibleLabel: string;
+    revokeEligibleHint: string;
+    offlineSeatConsentLabel: (seats: number) => string;
+    confirmDeleteKeepButton: string;
+    confirmSmartRevokeButton: string;
+    operationAcceptedPending: string;
+    operationStatusLabel: string;
+    operationStatuses: Record<
+      | "PENDING"
+      | "READY"
+      | "PROCESSING"
+      | "RETRY_PENDING"
+      | "NEEDS_REVIEW"
+      | "COMPLETED"
+      | "FAILED"
+      | "CANCELLED",
+      string
+    >;
+    operationPartialNotice: string;
+    operationEditCompletedBanner: string;
+    operationProgressLabel: (resolved: number, total: number) => string;
+    operationAppliedLabel: string;
+    operationRetainedLabel: string;
+    operationProtectedLabel: string;
+    operationSkippedLabel: string;
+    operationNeedsReviewBanner: string;
+    operationCompletedBanner: string;
+    operationCancelledBanner: string;
+    retryOperation: string;
+    cancelOperation: string;
+    closeDialog: string;
+    audienceHeading: string;
+    currentAudience: string;
+    proposedAudience: string;
+    addedUsers: string;
+    removedUsers: string;
+    unchangedUsers: string;
+    pairsHeading: string;
+    pairsHelper: string;
+    totalAffectedPairs: string;
+    uniqueEmployees: string;
+    existingActive: string;
+    potentialNewGrants: string;
+    potentiallyRevocable: string;
+    effectiveDeadlineChanges: string;
+    affectedPendingRequests: string;
+    protectionHeading: string;
+    protectionHelper: string;
+    protectionRevokeScopeNote: string;
+    protectionAllAffectedNote: string;
+    noRevocableHint: string;
+    protectedLearning: string;
+    protectedOtherSource: string;
+    protectedLegacyUnknown: string;
+    excludedAdminManual: string;
+    protectedOfflineSeat: string;
+    protectedOfflineAttendance: string;
+    showAllProtections: string;
+    hideZeroProtections: string;
+    offlineWarning: (seats: number, attended: number, sessions: number) => string;
+    affectedItemsHeading: string;
+    paginationSummary: (from: number, to: number, total: number) => string;
+    searchItemsPlaceholder: string;
+    allOutcomes: string;
+    emptyItems: string;
+    deadlineStatus: {
+      extended: string;
+      shortened: string;
+      added: string;
+      removed: string;
+      previousPrefix: string;
+      proposedPrefix: string;
+    };
+    columns: {
+      employee: string;
+      course: string;
+      outcome: string;
+      protection: string;
+      deadline: string;
+    };
+    outcomes: Record<
+      | "POTENTIAL_NEW_GRANT"
+      | "REVOKE_CANDIDATE"
+      | "PROTECTED_OTHER_SOURCE"
+      | "PROTECTED_LEGACY_UNKNOWN"
+      | "PROTECTED_LEARNING"
+      | "EXCLUDED_ADMIN_MANUAL"
+      | "DEADLINE_CHANGE"
+      | "PENDING_REQUEST_AFFECTED"
+      | "UNCHANGED"
+      | "NO_ACCESS_CHANGE",
+      string
+    >;
+    protections: Record<
+      | "COMPLETED_OR_CERTIFIED"
+      | "OFFLINE_ACTIVE_OR_ATTENDED"
+      | "OFFLINE_REGISTERED_SEAT"
+      | "ACTIVE_ASSESSMENT_TIMER"
+      | "ASSESSMENT_ATTEMPT"
+      | "HOMEWORK_SUBMISSION"
+      | "IN_PROGRESS_LEARNING"
+      | "OTHER_ACTIVE_SOURCE"
+      | "LEGACY_UNKNOWN"
+      | "ADMIN_MANUAL_EXCLUDED",
+      string
+    >;
+  };
   policies: Record<"AUTO_ENROLL" | "SELF_ENROLL" | "APPROVAL_REQUIRED", string>;
+  editFullHint: string;
+  enrollments: {
+    title: string;
+    description: string;
+    searchPlaceholder: string;
+    allStatuses: string;
+    activeStatus: string;
+    cancelledStatus: string;
+    allReasons: string;
+    reasons: Record<
+      "ADMIN_MANUAL" | "SMART_REVOKE" | "LEARNER_SELF" | "LEGACY_UNKNOWN",
+      string
+    >;
+    sourceTypes: Record<
+      | "COURSE_ASSIGNMENT"
+      | "PROGRAM_ASSIGNMENT"
+      | "SELF_ENROLLMENT"
+      | "APPROVAL_REQUEST"
+      | "ADMIN_MANUAL"
+      | "MANUAL_RETENTION"
+      | "LEGACY_UNKNOWN",
+      string
+    >;
+    columns: {
+      learner: string;
+      course: string;
+      status: string;
+      sources: string;
+      progress: string;
+      actions: string;
+    };
+    protectedBadge: string;
+    offlineSeatsBadge: (count: number) => string;
+    cancelAction: string;
+    reactivateAction: string;
+    cancelTitle: string;
+    cancelSubtitle: string;
+    reactivateTitle: string;
+    reactivateSubtitle: string;
+    reasonLabel: string;
+    reasonPlaceholder: string;
+    offlineConsentLabel: (count: number) => string;
+    confirmCancel: string;
+    confirmReactivate: string;
+    cancelledToast: string;
+    reactivatedToast: string;
+    empty: string;
+  };
   studio: {
     tabs: {
       create: string;

@@ -10,11 +10,13 @@ import {
   IsDateString,
   IsEnum,
   IsIn,
+  IsInt,
   IsNotEmpty,
   IsOptional,
   ValidateIf,
   IsString,
   MaxLength,
+  Min,
 } from 'class-validator';
 import { PageQueryDto } from '../programs/program.dto';
 export class AssignmentsQueryDto extends PageQueryDto {
@@ -96,4 +98,21 @@ export class SyncAssignmentDto {
   @IsNotEmpty()
   @MaxLength(100)
   after?: string;
+}
+
+export class UpdateAssignmentMetadataDto {
+  @IsInt()
+  @Min(1)
+  expectedRevision: number;
+
+  @IsOptional()
+  @ValidateIf((_object, value) => value !== null && value !== undefined)
+  @IsDateString({ strict: true })
+  dueAt?: string | null;
+
+  @IsOptional()
+  @ValidateIf((_object, value) => value !== null && value !== undefined)
+  @IsString()
+  @MaxLength(10000)
+  note?: string | null;
 }

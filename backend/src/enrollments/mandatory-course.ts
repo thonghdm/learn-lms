@@ -1,4 +1,5 @@
 import { activeAcademicUser } from '../team-center/team-scope.service';
+import { resolveEffectiveAppliedRulePairState } from '../admin/assignments/effective-rule-state';
 import type { Prisma } from '@prisma/client';
 
 export function ancestorIdsFor(
@@ -92,7 +93,7 @@ export async function mandatoryDeadlines(
   const deadlines = new Map<string, Date | null>();
   if (!courseIds.length) return deadlines;
   const courseId = { in: courseIds };
-  const rules = await db.courseAssignmentRule.findMany({
+  const candidateRules = await db.courseAssignmentRule.findMany({
     where: {
       policy: 'AUTO_ENROLL',
       AND: [
@@ -103,27 +104,136 @@ export async function mandatoryDeadlines(
         audience ?? (await assignmentAudience(db, userId)),
       ],
     },
-    select: {
-      dueAt: true,
-      courseId: true,
-      program: {
-        select: {
-          courses: {
-            where: { courseId, course: { status: { not: 'ARCHIVED' } } },
-            select: { courseId: true },
+    select: { id: true },
+    orderBy: { id: 'asc' },
+  });
+  const candidateIds = candidateRules.map((r) => r.id);
+  if (candidateIds.length > 0) {
+    await db.$queryRaw`
+      SELECT "id" FROM "CourseAssignmentRule"
+      WHERE "id" = ANY(${candidateIds}::text[])
+      ORDER BY "id" ASC
+      FOR SHARE
+    `;
+  }
+  const rules =
+    candidateIds.length > 0
+      ? await db.courseAssignmentRule.findMany({
+          where: { id: { in: candidateIds } },
+          select: {
+            id: true,
+            dueAt: true,
+            courseId: true,
+            program: {
+              select: {
+                courses: {
+                  where: { courseId, course: { status: { not: 'ARCHIVED' } } },
+                  select: { courseId: true },
+                },
+              },
+            },
           },
+        })
+      : [];
+  const ruleIds = rules.map((r) => r.id);
+  const appliedOverrides = new Map<string, Date | null>();
+  const withdrawnPairs = new Set<string>();
+  const activeAppliedEditItems = await db.assignmentOperationItem.findMany({
+    where: {
+      userId,
+      courseId,
+      status: { in: ['APPLIED', 'RETAINED', 'PROTECTED'] },
+      operation: {
+        organizationId: 'default-academic',
+        status: {
+          in: [
+            'PENDING',
+            'READY',
+            'PROCESSING',
+            'RETRY_PENDING',
+            'NEEDS_REVIEW',
+          ],
+        },
+        ...(ruleIds.length > 0
+          ? {
+              OR: [{ ruleId: { in: ruleIds } }, { type: 'EDIT_RULE' }],
+            }
+          : { type: 'EDIT_RULE' }),
+      },
+    },
+    select: {
+      courseId: true,
+      status: true,
+      operation: {
+        select: {
+          type: true,
+          ruleId: true,
+          proposedConfig: true,
         },
       },
     },
   });
+
+  const hasEditItems = activeAppliedEditItems.some(
+    (item) => item.operation.type === 'EDIT_RULE',
+  );
+  let editUserOrgUnitId: string | null = null;
+  let editUserRoleIds: string[] = [];
+  let editUnitsById = new Map<string, { id: string; parentId: string | null }>();
+  if (hasEditItems) {
+    const [user, units] = await Promise.all([
+      db.user.findFirst({
+        where: { id: userId, ...activeAcademicUser },
+        select: { orgUnitId: true, userRoles: { select: { roleId: true } } },
+      }),
+      db.orgUnit.findMany({ select: { id: true, parentId: true } }),
+    ]);
+    editUserOrgUnitId = user?.orgUnitId ?? null;
+    editUserRoleIds = user?.userRoles.map((r) => r.roleId) ?? [];
+    editUnitsById = new Map(units.map((u) => [u.id, u]));
+  }
+
+  for (const item of activeAppliedEditItems) {
+    if (!item.operation.ruleId) continue;
+    const key = `${item.operation.ruleId}:${item.courseId}`;
+    const effective = resolveEffectiveAppliedRulePairState({
+      operationType: item.operation.type,
+      itemStatus: item.status,
+      proposedConfig: item.operation.proposedConfig,
+      userId,
+      userOrgUnitId: editUserOrgUnitId,
+      userRoleIds: editUserRoleIds,
+      unitsById: editUnitsById,
+    });
+    if (effective.withdrawnFromAutoEnroll) {
+      withdrawnPairs.add(key);
+    } else if (effective.overrideDueAt.hasOverride) {
+      appliedOverrides.set(key, effective.overrideDueAt.dueAt);
+      if (!ruleIds.includes(item.operation.ruleId)) {
+        const previous = deadlines.get(item.courseId);
+        const effDueAt = effective.overrideDueAt.dueAt;
+        if (
+          !deadlines.has(item.courseId) ||
+          (effDueAt && (!previous || effDueAt < previous))
+        ) {
+          deadlines.set(item.courseId, effDueAt);
+        }
+      }
+    }
+  }
   for (const rule of rules) {
     const members = rule.courseId
       ? [rule.courseId]
       : (rule.program?.courses.map((c) => c.courseId) ?? []);
     for (const id of members) {
+      const key = `${rule.id}:${id}`;
+      if (withdrawnPairs.has(key)) continue;
+      const effectiveDueAt = appliedOverrides.has(key)
+        ? (appliedOverrides.get(key) ?? null)
+        : rule.dueAt;
       const previous = deadlines.get(id);
-      if (!previous || (rule.dueAt && rule.dueAt < previous))
-        deadlines.set(id, rule.dueAt);
+      if (!deadlines.has(id) || (effectiveDueAt && (!previous || effectiveDueAt < previous)))
+        deadlines.set(id, effectiveDueAt);
     }
   }
   return deadlines;

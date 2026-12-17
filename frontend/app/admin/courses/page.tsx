@@ -7,6 +7,7 @@ import { CourseListTab } from "@/components/admin/courses/CourseListTab";
 import { ProgramsTab } from "@/components/admin/courses/ProgramsTab";
 import { CourseAssignmentsTab } from "@/components/admin/courses/CourseAssignmentsTab";
 import { EnrollmentRequestsTab } from "@/components/admin/courses/EnrollmentRequestsTab";
+import { EnrollmentsTab } from "@/components/admin/courses/EnrollmentsTab";
 import { CreateCourseMenu } from "@/components/admin/courses/CreateCourseMenu";
 import {
   tabListClass,
@@ -56,6 +57,9 @@ function CoursesContent() {
         </TabsContent>
         <TabsContent value="enrollment-requests">
           <EnrollmentRequestsTab />
+        </TabsContent>
+        <TabsContent value="enrollments">
+          <EnrollmentsTab />
         </TabsContent>
       </Tabs>
     </div>

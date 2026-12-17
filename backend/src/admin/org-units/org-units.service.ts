@@ -22,6 +22,7 @@ import {
   managedOrgUnitIds,
 } from '../../team-center/team-scope.service';
 import { EnrollmentTargetsService } from '../assignments/enrollment-targets.service';
+import { AssignmentOperationsService } from '../assignments/assignment-operations.service';
 import { EnterpriseUsersService } from '../enterprise-users/enterprise-users.service';
 import { UsersQueryDto } from '../enterprise-users/user.dto';
 import {
@@ -50,6 +51,7 @@ export class OrgUnitsService {
     private readonly users: EnterpriseUsersService,
     private readonly transfers: OrgUnitTransferService,
     @Optional() private readonly targets?: EnrollmentTargetsService,
+    @Optional() private readonly operations?: AssignmentOperationsService,
   ) {}
   async list(query: UsersQueryDto) {
     await this.transfers.sync();
@@ -384,20 +386,40 @@ export class OrgUnitsService {
     if (!dto.nameI18n)
       throw new BadRequestException('nameI18n requires at least one language');
     validateName(dto.nameI18n);
-    return this.rbac.mutate(async (db) => {
-      const actor = await this.requireActor(db, actorId, 'create');
-      return this.createInTransaction(db, actor, dto);
-    }).then(async unit => {
-      if (dto.managerAccount && unit.managerUserId)
-        await this.targets?.reconcileAutoEnrollForUsers([unit.managerUserId]);
-      return unit;
-    });
+    return this.rbac
+      .mutate(async (db) => {
+        const actor = await this.requireActor(db, actorId, 'create');
+        const unit = await this.createInTransaction(db, actor, dto);
+        if (dto.managerAccount && unit.managerUserId) {
+          await this.operations?.enqueueReconciliation(db, {
+            userId: unit.managerUserId,
+            triggerType: 'ORG_UNIT_MANAGER',
+            triggerSource: 'HR_MUTATION',
+            triggerRefId: actorId,
+          });
+        }
+        return unit;
+      })
+      .then(async (unit) => {
+        if (dto.managerAccount && unit.managerUserId) {
+          if (this.operations) {
+            await this.operations.flushPendingReconciliationsForUsers([
+              unit.managerUserId,
+            ]);
+          } else {
+            await this.targets?.reconcileAutoEnrollForUsers([
+              unit.managerUserId,
+            ]);
+          }
+        }
+        return unit;
+      });
   }
 
-  private async reconcileMovedSubtree(rootId: string) {
-    if (!this.targets) return;
-    const { allIds } = await collectSubtreeOrgUnitIds(this.db, rootId);
-    const users = await this.db.user.findMany({
+  private async enqueueSubtreeReconciliationInTx(db: Db, rootId: string) {
+    if (!this.targets && !this.operations) return [];
+    const { allIds } = await collectSubtreeOrgUnitIds(db, rootId);
+    const users = await db.user.findMany({
       where: { orgUnitId: { in: allIds }, ...activeAcademicUser },
       select: { id: true },
       orderBy: { id: 'asc' },
@@ -408,9 +430,29 @@ export class OrgUnitsService {
         `Subtree move for org unit ${rootId} exceeded ${MAX_SUBTREE_RECONCILE_USERS} active academic users; reconciling first ${MAX_SUBTREE_RECONCILE_USERS} users`,
       );
     }
-    await this.targets.reconcileAutoEnrollForUsers(
-      users.slice(0, MAX_SUBTREE_RECONCILE_USERS).map((u) => u.id),
-    );
+    const userIds = users
+      .slice(0, MAX_SUBTREE_RECONCILE_USERS)
+      .map((u) => u.id);
+    if (this.operations) {
+      for (const userId of userIds) {
+        await this.operations.enqueueReconciliation(db, {
+          userId,
+          triggerType: 'ORG_UNIT_SUBTREE_MOVE',
+          triggerSource: 'HR_MUTATION',
+          triggerRefId: rootId,
+        });
+      }
+    }
+    return userIds;
+  }
+
+  private async flushMovedSubtree(userIds: string[]) {
+    if (userIds.length === 0) return;
+    if (this.operations) {
+      await this.operations.flushPendingReconciliationsForUsers(userIds);
+      return;
+    }
+    await this.targets?.reconcileAutoEnrollForUsers(userIds);
   }
 
   private async updateInTransaction(
@@ -550,17 +592,21 @@ export class OrgUnitsService {
         },
       },
     });
-    return { updated, parentChanged };
+    const reconcileUserIds =
+      parentChanged && updated.active
+        ? await this.enqueueSubtreeReconciliationInTx(db, updated.id)
+        : [];
+    return { updated, parentChanged, reconcileUserIds };
   }
 
   async update(actorId: string, id: string, dto: UpdateOrgUnitDto) {
     if (dto.nameI18n !== undefined) validateName(dto.nameI18n);
-    const { updated, parentChanged } = await this.rbac.mutate(async (db) => {
+    const { updated, reconcileUserIds } = await this.rbac.mutate(async (db) => {
       const actor = await this.requireActor(db, actorId, 'update');
       return this.updateInTransaction(db, actor, id, dto);
     });
-    if (parentChanged && updated.active) {
-      await this.reconcileMovedSubtree(updated.id);
+    if (reconcileUserIds.length > 0) {
+      await this.flushMovedSubtree(reconcileUserIds);
     }
     return updated;
   }
@@ -691,31 +737,34 @@ export class OrgUnitsService {
         const dto = await validatedRow(UpdateOrgUnitDto, data);
         if (!dto.code || !dto.nameI18n)
           throw new BadRequestException('Code and nameI18n required');
-        const { unit, parentChanged } = await this.rbac.mutate(async (db) => {
-          const existing = await db.orgUnit.findUnique({
-            where: { code: dto.code },
-          });
-          if (existing) {
-            const actor = await this.requireActor(db, actorId, 'update');
-            const result = await this.updateInTransaction(
-              db,
-              actor,
-              existing.id,
-              dto,
-            );
+        const { unit, reconcileUserIds } = await this.rbac.mutate(
+          async (db) => {
+            const existing = await db.orgUnit.findUnique({
+              where: { code: dto.code },
+            });
+            if (existing) {
+              const actor = await this.requireActor(db, actorId, 'update');
+              const result = await this.updateInTransaction(
+                db,
+                actor,
+                existing.id,
+                dto,
+              );
+              return {
+                unit: result.updated,
+                reconcileUserIds: result.reconcileUserIds,
+              };
+            }
+            const actor = await this.requireActor(db, actorId, 'create');
+            const created = await this.createInTransaction(db, actor, dto);
             return {
-              unit: result.updated,
-              parentChanged: result.parentChanged,
+              unit: created,
+              reconcileUserIds: [] as string[],
             };
-          }
-          const actor = await this.requireActor(db, actorId, 'create');
-          return {
-            unit: await this.createInTransaction(db, actor, dto),
-            parentChanged: false,
-          };
-        });
-        if (parentChanged && unit.active) {
-          await this.reconcileMovedSubtree(unit.id);
+          },
+        );
+        if (reconcileUserIds.length > 0) {
+          await this.flushMovedSubtree(reconcileUserIds);
         }
         results.push({ row: index + 1, success: true, id: unit.id });
       } catch (error) {
