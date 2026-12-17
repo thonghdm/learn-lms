@@ -733,6 +733,7 @@ enum AssignmentOperationType {
   DEADLINE_RECONCILE
   DELETE_RULE_KEEP_ENROLLMENTS
   DELETE_RULE_REVOKE_ELIGIBLE
+  EDIT_RULE
 }
 
 enum AssignmentOperationSource {
@@ -784,9 +785,10 @@ model AssignmentOperation {
   authorizedById     String?
   previewId          String?
   previewHash        String?
-  actionMode         String?
-  offlineSeatConsent Boolean                   @default(false)
-  idempotencyKey     String?
+  actionMode            String?
+  offlineSeatConsent    Boolean                   @default(false)
+  consentedOfflineSeats Json?
+  idempotencyKey        String?
   payloadHash      String
   proposedConfig   Json
   beforeState      Json?
@@ -831,9 +833,11 @@ model AssignmentOperationItem {
   courseId       String
   enrollmentId   String?
   status         AssignmentOperationItemStatus @default(PENDING)
-  reasonCode           String?
-  actionTaken          String?
-  offlineSeatsReleased Int                           @default(0)
+  reasonCode              String?
+  actionTaken             String?
+  pairOutcome             String?
+  offlineSeatsReleased    Int                           @default(0)
+  pendingRequestsResolved Int                           @default(0)
   attempts             Int                           @default(0)
   nextRetryAt    DateTime?
   lastFenceToken Int                           @default(0)
@@ -931,6 +935,17 @@ model AssignmentChangePreviewItem {
 
   @@unique([previewId, userId, courseId])
   @@index([previewId, pairOutcome, userId, courseId])
+}
+
+model AssignmentPreviewSlot {
+  id             String   @id @default(uuid())
+  organizationId String   @default("default-academic")
+  actorId        String
+  expiresAt      DateTime
+  createdAt      DateTime @default(now())
+
+  @@index([organizationId, expiresAt])
+  @@index([actorId, expiresAt])
 }
 
 model VideoProgress {
