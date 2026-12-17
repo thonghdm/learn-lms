@@ -2,6 +2,7 @@ import {
   Body,
   Controller,
   Get,
+  Headers,
   Param,
   Post,
   Req,
@@ -10,6 +11,7 @@ import {
   UseGuards,
   UseInterceptors,
 } from '@nestjs/common';
+import { extractIdempotencyKey } from '../common/idempotency';
 import { FileInterceptor } from '@nestjs/platform-express';
 import type { Response } from 'express';
 import { MediaFilesService } from '../admin/media/media-files.service';
@@ -40,7 +42,7 @@ export class LearnerHomeworkController {
   @Post(':id/homework/assignments/:assignmentId/submissions')
   @UseInterceptors(
     FileInterceptor('file', {
-      limits: { fileSize: MAX_MEDIA_BYTES, files: 1, fields: 2 },
+      limits: { fileSize: MAX_MEDIA_BYTES, files: 1, fields: 4 },
     }),
   )
   submit(
@@ -48,9 +50,22 @@ export class LearnerHomeworkController {
     @Param('assignmentId') assignmentId: string,
     @UploadedFile() file: StorageFile,
     @Body() dto: SubmitHomeworkDto,
+    @Headers('idempotency-key') idempotencyKeyHeader: string | string[] | undefined,
     @Req() req: LearnerRequest,
   ) {
-    return this.homework.submit(courseId, assignmentId, req.user.id, file, dto, req.user.sessionId);
+    const idempotencyKey = extractIdempotencyKey(
+      idempotencyKeyHeader,
+      dto.idempotencyKey,
+    );
+    return this.homework.submit(
+      courseId,
+      assignmentId,
+      req.user.id,
+      file,
+      dto,
+      req.user.sessionId,
+      idempotencyKey,
+    );
   }
 
   @Get(':id/homework/attempts/:attemptId/file')

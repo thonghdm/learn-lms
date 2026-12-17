@@ -1,4 +1,11 @@
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
+import {
+  claimIdempotencyInTx,
+  hashIdempotencyPayload,
+  lookupIdempotencyHit,
+  storeIdempotencyInTx,
+  type IdempotencyTarget,
+} from '../common/idempotency';
 import { submissionPolicy } from './submission-policy';
 import { lockLearningEnrollment } from '../enrollments/active-enrollment';
 import {
@@ -469,8 +476,30 @@ export class HomeworkService {
     inputFile: StorageFile,
     dto: SubmitHomeworkDto,
     sessionId: string,
+    idempotencyKey?: string,
   ) {
     const file = validateHomeworkFile(inputFile);
+    const idempotencyTarget: IdempotencyTarget | null = idempotencyKey
+      ? {
+          scope: 'HOMEWORK_SUBMIT',
+          actorId: userId,
+          resourceId: assignmentId,
+          idempotencyKey,
+          payloadHash: hashIdempotencyPayload({
+            courseId,
+            assignmentId,
+            learnerNote: dto.learnerNote?.trim() || null,
+            fileName: file.originalname,
+            fileMime: file.mimetype,
+            fileSize: file.buffer.length,
+            fileSha256: createHash('sha256').update(file.buffer).digest('hex'),
+          }),
+        }
+      : null;
+    if (idempotencyTarget) {
+      const preHit = await lookupIdempotencyHit(this.db, idempotencyTarget);
+      if (preHit.hit) return preHit.response;
+    }
     const initial = await this.assertCanSubmit(courseId, assignmentId, userId);
     const targetSubmissionId = initial.current?.id ?? randomUUID();
     const stored = await this.media.upload(file, {
@@ -481,11 +510,17 @@ export class HomeworkService {
     });
     let commitPending = false;
     try {
-      return await this.db.$transaction(
+      const outcome = await this.db.$transaction(
         async (tx) => {
           await tx.$queryRaw`SELECT "id" FROM "HomeworkAssignment" WHERE "id" = ${assignmentId} AND "courseId" = ${courseId} FOR UPDATE`;
           await lockLearningEnrollment(tx, userId, courseId);
           const learner = await this.activeSession(tx, userId, sessionId);
+          if (idempotencyTarget) {
+            const txHit = await claimIdempotencyInTx(tx, idempotencyTarget);
+            if (txHit.hit) {
+              return { __idempotentReplay: txHit.response };
+            }
+          }
           const { course, assignment, current } = await this.assertCanSubmit(
             courseId,
             assignmentId,
@@ -584,8 +619,7 @@ export class HomeworkService {
             courseId,
             learner.orgUnitId,
           );
-          commitPending = true;
-          return {
+          const result = {
             submissionId,
             assignmentId,
             currentStatus: 'SUBMITTED',
@@ -593,9 +627,27 @@ export class HomeworkService {
             revision,
             submittedAt: now,
           };
+          if (idempotencyTarget) {
+            await storeIdempotencyInTx(tx, {
+              ...idempotencyTarget,
+              statusCode: 201,
+              responseJson: json(result),
+            });
+          }
+          commitPending = true;
+          return result;
         },
         { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted },
       );
+      if (
+        outcome &&
+        typeof outcome === 'object' &&
+        '__idempotentReplay' in outcome
+      ) {
+        await this.removeUnreferenced(stored).catch(() => undefined);
+        return outcome.__idempotentReplay;
+      }
+      return outcome;
     } catch (error) {
       try {
         if (!this.isAmbiguousTransactionOutcome(error, commitPending)) {

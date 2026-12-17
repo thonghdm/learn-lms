@@ -61,6 +61,7 @@ export async function lockAssessmentStructures(
 
 export async function isAssessmentProtected(db: Db, assessmentIds: string[]) {
   if (!assessmentIds.length) return false;
+  const now = new Date();
   const [attemptCount, activeTimerCount] = await Promise.all([
     db.assessmentAttempt.count({
       where: { assessmentId: { in: assessmentIds } },
@@ -68,7 +69,10 @@ export async function isAssessmentProtected(db: Db, assessmentIds: string[]) {
     db.assessmentTimer.count({
       where: {
         assessmentId: { in: assessmentIds },
-        expiresAt: { gt: new Date() },
+        OR: [
+          { expiresAt: { gt: now } },
+          { mode: 'UNTIMED', sessionId: { not: null } },
+        ],
       },
     }),
   ]);

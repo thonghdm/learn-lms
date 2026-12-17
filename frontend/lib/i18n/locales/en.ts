@@ -1240,6 +1240,17 @@ export const en: Messages = {
         conflict:
           "The submission changed. Your action was not saved. Check the submission after it reloads.",
         grantSuccess: "Additional attempts granted",
+        reopenTitle: "Reopen submission",
+        reopenDueAt: "New resubmission deadline",
+        reopenReason: "Reason for reopening",
+        reopenButton: "Reopen submission",
+        reopenSuccess: "Submission reopened",
+        extendTitle: "Extend resubmission deadline",
+        extendDueAt: "New resubmission deadline",
+        extendReason: "Reason for extending deadline",
+        extendButton: "Extend deadline",
+        extendSuccess: "Deadline extended",
+        futureDeadlineRequired: "Choose a future deadline.",
         previousDecision: "Previous feedback",
       },
       multi: {
@@ -4213,6 +4224,9 @@ export const en: Messages = {
           "Correct answers and explanations are revealed only when you score 100%.",
         hiddenAnswersNever:
           "This assessment does not reveal correct answers after submission.",
+        legacyDetailsUnavailableTitle: "Historical question details unavailable",
+        legacyDetailsUnavailableBody:
+          "This attempt was recorded before immutable assessment snapshots were enabled. Your historical score and pass/fail status are preserved.",
         submissionOnlyHeading: "Your selected answers were recorded",
         backToOverview: "Exam overview",
         reviewAttempt: "Review attempt",
@@ -4294,6 +4308,7 @@ export const en: Messages = {
       artworkInstructor: "Instructor",
       artworkDate: "Date",
       artworkProgress: "Progress",
+      legacyDynamicBadge: "Legacy dynamic render",
     },
     catalog: {
       title: "Registration center",

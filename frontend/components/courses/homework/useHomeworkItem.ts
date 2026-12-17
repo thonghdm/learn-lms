@@ -67,6 +67,7 @@ export function useHomeworkItem({
     return () => { mounted.current = false; };
   }, []);
   const submitLock = useRef(false);
+  const idempotencyRef = useRef<{ signature: string; key: string } | null>(null);
   const [uploadProgress, setUploadProgress] = useState<number | null>(null);
   const [nowTs] = useState(() => Date.now());
 
@@ -95,6 +96,16 @@ export function useHomeworkItem({
     submitLock.current = true;
     setUploadProgress(null);
     setBusy(true);
+    const signature = `${assignment.id}:${file.name}:${file.size}:${file.lastModified}:${note.trim()}`;
+    if (idempotencyRef.current?.signature !== signature) {
+      idempotencyRef.current = {
+        signature,
+        key:
+          typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
+            ? crypto.randomUUID()
+            : `${Date.now()}-${Math.random().toString(36).slice(2)}`,
+      };
+    }
     try {
       await submitCourseHomework(
         courseId,
@@ -103,8 +114,10 @@ export function useHomeworkItem({
         note,
         token,
         (progress) => { if (mounted.current) setUploadProgress(progress); },
+        idempotencyRef.current.key,
       );
       if (!mounted.current) return;
+      idempotencyRef.current = null;
       clearPreview();
       setFile(null);
       setNote("");

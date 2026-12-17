@@ -33,6 +33,7 @@ import {
 import { LearnerWorkService } from './learner-work.service';
 import { CourseReviewService } from './course-review.service';
 import { CourseSurveyService } from './course-survey.service';
+import { CertificateSnapshotService } from '../progress/certificate-snapshot.service';
 import { NotificationRealtimeService } from './notification-realtime.service';
 import {
   CatalogQueryDto,
@@ -63,6 +64,7 @@ export class LearnerDashboardController {
     private readonly reviews: CourseReviewService,
     private readonly surveys: CourseSurveyService,
     private readonly realtime: NotificationRealtimeService,
+    private readonly certificateSnapshots: CertificateSnapshotService,
   ) {}
 
   @UseGuards(OptionalJwtAuthGuard)
@@ -189,6 +191,26 @@ export class LearnerDashboardController {
       buildContentDisposition(file.fileName, file.inline),
     );
     return new StreamableFile(file.stream);
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Get('certificates/:id/snapshot-assets/:assetHash')
+  async getCertificateSnapshotAsset(
+    @Req() request: { user: { id: string; sessionId?: string } },
+    @Param('id') certificateId: string,
+    @Param('assetHash') assetHash: string,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    const asset = await this.certificateSnapshots.getSnapshotAsset(
+      certificateId,
+      assetHash,
+      request.user,
+    );
+    res.setHeader('Cache-Control', 'private, no-store');
+    res.setHeader('Vary', 'Cookie, Authorization');
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('Content-Type', asset.mimeType);
+    return new StreamableFile(asset.buffer);
   }
 
   @UseGuards(JwtAuthGuard)

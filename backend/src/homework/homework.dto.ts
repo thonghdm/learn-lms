@@ -147,6 +147,11 @@ export class SubmitHomeworkDto {
   @IsString()
   @MaxLength(2000)
   learnerNote?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(128)
+  idempotencyKey?: string;
 }
 
 export class CreateHomeworkAttachmentDto {

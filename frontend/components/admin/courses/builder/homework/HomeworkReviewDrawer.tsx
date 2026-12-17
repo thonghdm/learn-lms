@@ -71,6 +71,11 @@ export function HomeworkReviewDrawer({
   const [reviewNote, setReviewNote] = useState(attempt?.reviewNote ?? "");
   const [grantCount, setGrantCount] = useState("1");
   const [reason, setReason] = useState("");
+  const [reopenDueAt, setReopenDueAt] = useState("");
+  const [reopenReason, setReopenReason] = useState("");
+  const [reopenGrantCount, setReopenGrantCount] = useState("1");
+  const [extendDueAt, setExtendDueAt] = useState("");
+  const [extendReason, setExtendReason] = useState("");
   const mounted = useRef(false);
   useEffect(() => {
     mounted.current = true;
@@ -82,7 +87,7 @@ export function HomeworkReviewDrawer({
   type ReviewDecision = "APPROVED" | "RETURNED" | "FAILED";
   const decisionLock = useRef(false);
   const [activeDecision, setActiveDecision] = useState<
-    ReviewDecision | "grant" | null
+    ReviewDecision | "grant" | "reopen" | "extend" | null
   >(null);
   const busy = refreshing || activeDecision !== null;
   const isPdf = attempt?.mimeType === "application/pdf";
@@ -125,8 +130,29 @@ export function HomeworkReviewDrawer({
     timeStyle: "short",
   }).format(new Date(attempt.submittedAt));
 
-  const handleDecision = async (decision: ReviewDecision | "grant") => {
+  const hasReachedLimit = Boolean(
+    submission.maxAttempts != null &&
+      submission.currentAttemptNumber >=
+        submission.maxAttempts + submission.additionalAttemptsGranted,
+  );
+
+  const isFutureDateInput = (value: string) => {
+    if (!value) return false;
+    const parsed = new Date(value);
+    return !Number.isNaN(parsed.getTime()) && parsed.getTime() > Date.now();
+  };
+
+  const handleDecision = async (
+    decision: ReviewDecision | "grant" | "reopen" | "extend",
+  ) => {
     if (refreshing || decisionLock.current) return;
+    if (
+      (decision === "reopen" && !isFutureDateInput(reopenDueAt)) ||
+      (decision === "extend" && !isFutureDateInput(extendDueAt))
+    ) {
+      toast.error(hw.review.futureDeadlineRequired);
+      return;
+    }
     decisionLock.current = true;
     setActiveDecision(decision);
     try {
@@ -141,6 +167,39 @@ export function HomeworkReviewDrawer({
         );
         if (!mounted.current) return;
         toast.success(hw.review.grantSuccess);
+        onReviewed();
+        onClose();
+        return;
+      }
+      if (decision === "reopen") {
+        await api.post(
+          `/admin/courses/${courseId}/homework/submissions/${submission.id}/reopen`,
+          {
+            revision: submission.revision,
+            resubmitDueAt: new Date(reopenDueAt).toISOString(),
+            reason: reopenReason.trim(),
+            ...(hasReachedLimit
+              ? { additionalAttempts: Number(reopenGrantCount) }
+              : {}),
+          },
+        );
+        if (!mounted.current) return;
+        toast.success(hw.review.reopenSuccess);
+        onReviewed();
+        onClose();
+        return;
+      }
+      if (decision === "extend") {
+        await api.post(
+          `/admin/courses/${courseId}/homework/submissions/${submission.id}/extend-deadline`,
+          {
+            revision: submission.revision,
+            resubmitDueAt: new Date(extendDueAt).toISOString(),
+            reason: extendReason.trim(),
+          },
+        );
+        if (!mounted.current) return;
+        toast.success(hw.review.extendSuccess);
         onReviewed();
         onClose();
         return;
@@ -439,6 +498,103 @@ export function HomeworkReviewDrawer({
                     loadingText={t.common.loading.saving}
                   >
                     {hw.review.grantButton}
+                  </ButtonLoading>
+                </form>
+              ) : null}
+              {row.status === "RETURNED" && submission.canReview ? (
+                <form
+                  className="grid min-w-0 gap-3 border-t py-3"
+                  onSubmit={(event) => {
+                    event.preventDefault();
+                    if (extendReason.trim() && extendDueAt)
+                      void handleDecision("extend");
+                  }}
+                >
+                  <p className="font-medium">{hw.review.extendTitle}</p>
+                  <label className="grid min-w-0 gap-1">
+                    {hw.review.extendDueAt}
+                    <Input
+                      type="datetime-local"
+                      required
+                      disabled={busy}
+                      value={extendDueAt}
+                      onChange={(event) => setExtendDueAt(event.target.value)}
+                    />
+                  </label>
+                  <label className="grid min-w-0 gap-1">
+                    {hw.review.extendReason}
+                    <Input
+                      required
+                      maxLength={1000}
+                      disabled={busy}
+                      value={extendReason}
+                      onChange={(event) => setExtendReason(event.target.value)}
+                    />
+                  </label>
+                  <ButtonLoading
+                    type="submit"
+                    disabled={busy || !extendReason.trim() || !extendDueAt}
+                    loading={activeDecision === "extend"}
+                    loadingText={t.common.loading.saving}
+                  >
+                    {hw.review.extendButton}
+                  </ButtonLoading>
+                </form>
+              ) : null}
+              {(row.status === "APPROVED" || row.status === "FAILED") &&
+              submission.canReview ? (
+                <form
+                  className="grid min-w-0 gap-3 border-t py-3"
+                  onSubmit={(event) => {
+                    event.preventDefault();
+                    if (reopenReason.trim() && reopenDueAt)
+                      void handleDecision("reopen");
+                  }}
+                >
+                  <p className="font-medium">{hw.review.reopenTitle}</p>
+                  <label className="grid min-w-0 gap-1">
+                    {hw.review.reopenDueAt}
+                    <Input
+                      type="datetime-local"
+                      required
+                      disabled={busy}
+                      value={reopenDueAt}
+                      onChange={(event) => setReopenDueAt(event.target.value)}
+                    />
+                  </label>
+                  {hasReachedLimit ? (
+                    <label className="grid min-w-0 gap-1">
+                      {hw.review.grantCount}
+                      <Input
+                        type="number"
+                        min={1}
+                        max={500}
+                        required
+                        disabled={busy}
+                        value={reopenGrantCount}
+                        onChange={(event) =>
+                          setReopenGrantCount(event.target.value)
+                        }
+                      />
+                    </label>
+                  ) : null}
+                  <label className="grid min-w-0 gap-1">
+                    {hw.review.reopenReason}
+                    <Input
+                      required
+                      maxLength={1000}
+                      disabled={busy}
+                      value={reopenReason}
+                      onChange={(event) => setReopenReason(event.target.value)}
+                    />
+                  </label>
+                  <ButtonLoading
+                    type="submit"
+                    disabled={busy || !reopenReason.trim() || !reopenDueAt}
+                    loading={activeDecision === "reopen"}
+                    loadingText={t.common.loading.saving}
+                  >
+                    {hw.review.reopenButton}
                   </ButtonLoading>
                 </form>
               ) : null}

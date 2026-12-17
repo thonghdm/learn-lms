@@ -1240,6 +1240,17 @@ export const vi: Messages = {
         conflict:
           "Bài nộp đã thay đổi. Thao tác chưa được lưu. Vui lòng kiểm tra lại sau khi tải lại dữ liệu.",
         grantSuccess: "Đã cấp thêm lượt nộp bài",
+        reopenTitle: "Mở lại bài nộp",
+        reopenDueAt: "Hạn nộp lại mới",
+        reopenReason: "Lý do mở lại",
+        reopenButton: "Mở lại bài",
+        reopenSuccess: "Đã mở lại bài nộp",
+        extendTitle: "Gia hạn nộp lại",
+        extendDueAt: "Hạn nộp lại mới",
+        extendReason: "Lý do gia hạn",
+        extendButton: "Gia hạn",
+        extendSuccess: "Đã gia hạn nộp lại",
+        futureDeadlineRequired: "Vui lòng chọn thời hạn ở tương lai.",
         previousDecision: "Nhận xét đã duyệt",
       },
       multi: {
@@ -4241,6 +4252,9 @@ export const vi: Messages = {
           "Bài thi chỉ hiển thị đáp án và giải thích khi bạn đạt 100% số điểm.",
         hiddenAnswersNever:
           "Bài thi này không công bố đáp án chi tiết sau khi nộp.",
+        legacyDetailsUnavailableTitle: "Chi tiết từng câu không khả dụng",
+        legacyDetailsUnavailableBody:
+          "Lượt thi này được thực hiện trước khi bật ảnh chụp đề bất biến. Điểm số và kết quả đạt/chưa đạt vẫn được bảo toàn.",
         submissionOnlyHeading: "Bài chọn của bạn đã được ghi nhận",
         backToOverview: "Tổng quan bài thi",
         reviewAttempt: "Xem lại bài làm",
@@ -4323,6 +4337,7 @@ export const vi: Messages = {
       artworkInstructor: "Giảng viên",
       artworkDate: "Ngày cấp",
       artworkProgress: "Tiến độ",
+      legacyDynamicBadge: "Bản hiển thị động trước snapshot",
     },
     catalog: {
       title: "Trung tâm đăng ký",

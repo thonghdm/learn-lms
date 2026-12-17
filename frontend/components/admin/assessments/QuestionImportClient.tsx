@@ -65,6 +65,9 @@ export function QuestionImportClient() {
   const [navigating, setNavigating] = useState(false);
   const previewLock = useRef(false);
   const commitLock = useRef(false);
+  const commitIdempotencyRef = useRef<{ signature: string; key: string } | null>(
+    null,
+  );
   const downloadLock = useRef(false);
   const previewAbortRef = useRef<AbortController | null>(null);
   const previewSeqRef = useRef(0);
@@ -215,6 +218,19 @@ export function QuestionImportClient() {
     if (previewLock.current || commitLock.current) return;
     commitLock.current = true;
     setUploadProgress(null);
+    const signature = selectedFile
+      ? `file:${selectedFile.name}:${selectedFile.size}:${selectedFile.lastModified}:${skipDuplicates}`
+      : `csv:${skipDuplicates}:${csvText}`;
+    if (commitIdempotencyRef.current?.signature !== signature) {
+      commitIdempotencyRef.current = {
+        signature,
+        key:
+          typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
+            ? crypto.randomUUID()
+            : `${Date.now()}-${Math.random().toString(36).slice(2)}`,
+      };
+    }
+    const idempotencyKey = commitIdempotencyRef.current.key;
     try {
       let data: QuestionImportCommitResult;
       if (selectedFile) {
@@ -225,7 +241,10 @@ export function QuestionImportClient() {
           "/admin/questions/import/commit-file",
           form,
           {
-            headers: { "Content-Type": "multipart/form-data" },
+            headers: {
+              "Content-Type": "multipart/form-data",
+              "Idempotency-Key": idempotencyKey,
+            },
             onUploadProgress: ({ loaded, total }) => {
               if (total && total > 0) setUploadProgress(Math.round(loaded * 100 / total));
             },
@@ -236,9 +255,11 @@ export function QuestionImportClient() {
         const res = await api.post<QuestionImportCommitResult>(
           "/admin/questions/import/commit",
           { csv: csvText, skipDuplicates },
+          { headers: { "Idempotency-Key": idempotencyKey } },
         );
         data = res.data;
       }
+      commitIdempotencyRef.current = null;
       setCommitResult(data);
       setPreview(null);
       setSelectedFile(null);

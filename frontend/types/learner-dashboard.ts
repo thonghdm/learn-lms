@@ -316,12 +316,15 @@ export interface LearnerAssessmentDetail {
     percent: number;
     passed: boolean;
     revealAnswers?: boolean;
+    legacyDetailsUnavailable?: boolean;
     submittedAt: string;
   }>;
 }
 
 export interface LearnerAssessmentSubmitResult {
   attemptId: string;
+  versionId?: string | null;
+  legacyDetailsUnavailable?: boolean;
   score: number;
   maxScore: number;
   percent: number;

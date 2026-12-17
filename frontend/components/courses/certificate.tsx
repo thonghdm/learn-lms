@@ -28,6 +28,14 @@ import {
   fetchCompletionCertificate,
 } from '@/lib/api';
 
+interface CertificateSnapshotData {
+  learnerDisplayName?: string;
+  courseTitle?: string;
+  instructorName?: string | null;
+  issuedAt?: string | null;
+  renderContractVersion?: string;
+}
+
 interface CertificateRecord {
   id: string;
   courseId: string | null;
@@ -36,6 +44,10 @@ interface CertificateRecord {
   approvalStatus: 'PENDING' | 'APPROVED' | 'REJECTED';
   issuedAt: string | null;
   legacy: boolean;
+  snapshotVersion?: number | null;
+  renderContractVersion?: string | null;
+  snapshot?: CertificateSnapshotData | null;
+  isDynamicLegacyRender?: boolean;
 }
 
 interface CertificateProps {
@@ -99,10 +111,11 @@ export default function Certificate({ courseId }: CertificateProps) {
         return;
       }
       setCertificateData(record);
+      const effectiveIssuedAt = record.snapshot?.issuedAt ?? record.issuedAt;
       setCompletedAt(
-        record.issuedAt
+        effectiveIssuedAt
           ? new Intl.DateTimeFormat(intlTag, { dateStyle: 'long' }).format(
-              new Date(record.issuedAt),
+              new Date(effectiveIssuedAt),
             )
           : '',
       );
@@ -262,9 +275,12 @@ export default function Certificate({ courseId }: CertificateProps) {
           `);
           printWindow.document.close();
           const printFields = {
-            name: learnerName,
-            course: certificateData.courseTitle,
-            instructor: certificateData.instructorName ?? '',
+            name: certificateData.snapshot?.learnerDisplayName || learnerName,
+            course: certificateData.snapshot?.courseTitle || certificateData.courseTitle,
+            instructor:
+              certificateData.snapshot?.instructorName ??
+              certificateData.instructorName ??
+              '',
             date: completedAt,
           };
           for (const [field, value] of Object.entries(printFields)) {
@@ -335,17 +351,24 @@ export default function Certificate({ courseId }: CertificateProps) {
             {t.learningCenter.certificates.title}
           </Link>
         </Button>
-        <Badge variant='success'>
-          <CheckCircle2 aria-hidden='true' />
-          {t.learningCenter.common.statusCompleted}
-        </Badge>
+        <div className='flex flex-wrap items-center gap-2'>
+          {certificateData.isDynamicLegacyRender ? (
+            <Badge variant='secondary'>{copy.legacyDynamicBadge}</Badge>
+          ) : null}
+          <Badge variant='success'>
+            <CheckCircle2 aria-hidden='true' />
+            {t.learningCenter.common.statusCompleted}
+          </Badge>
+        </div>
       </div>
 
       <div className='flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between'>
         <div>
           <h1 className='page-title'>{t.learningCenter.certificates.pageHeading}</h1>
           <p className='page-description mt-2'>
-            {t.learningCenter.certificates.congratsLine(certificateData.courseTitle)}
+            {t.learningCenter.certificates.congratsLine(
+              certificateData.snapshot?.courseTitle || certificateData.courseTitle,
+            )}
           </p>
         </div>
         <ButtonLoading onClick={generateCertificate} loading={isGenerating} loadingText={t.learningCenter.certificates.downloading} size='lg'>
@@ -359,7 +382,7 @@ export default function Certificate({ courseId }: CertificateProps) {
         <div
           ref={certificateRef}
           role='img'
-          aria-label={`${t.learningCenter.certificates.artworkTitle}: ${learnerName} - ${certificateData.courseTitle} (${completedAt}).`}
+          aria-label={`${t.learningCenter.certificates.artworkTitle}: ${certificateData.snapshot?.learnerDisplayName || learnerName} - ${certificateData.snapshot?.courseTitle || certificateData.courseTitle} (${completedAt}).`}
           className='min-w-[36rem] rounded-xl border-4 p-8 text-center sm:p-12'
           style={{
             minHeight: '500px',
@@ -381,18 +404,22 @@ export default function Certificate({ courseId }: CertificateProps) {
             <div className='text-lg' style={{ color: cert.body }}>
               <p className='mb-2'>{t.learningCenter.certificates.artworkCertifies}</p>
               <p className='mb-4 text-2xl font-bold' style={{ color: cert.heading }}>
-                {learnerName}
+                {certificateData.snapshot?.learnerDisplayName || learnerName}
               </p>
               <p className='mb-2'>{t.learningCenter.certificates.artworkCompleted}</p>
               <p className='mb-6 text-2xl font-bold' style={{ color: cert.heading }}>
-                {certificateData.courseTitle}
+                {certificateData.snapshot?.courseTitle || certificateData.courseTitle}
               </p>
             </div>
 
             <div className='flex items-center justify-center gap-8' style={{ color: cert.body }}>
               <div className='text-center'>
                 <p className='font-semibold'>{t.learningCenter.certificates.artworkInstructor}</p>
-                <p>{certificateData.instructorName || ''}</p>
+                <p>
+                  {certificateData.snapshot?.instructorName ??
+                    certificateData.instructorName ??
+                    ''}
+                </p>
               </div>
               <div className='text-center'>
                 <p className='font-semibold'>{t.learningCenter.certificates.artworkDate}</p>

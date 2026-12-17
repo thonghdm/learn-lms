@@ -338,7 +338,22 @@ export function AssessmentResultView({
         </CardContent>
       </Card>
 
-      {!result.revealAnswers ? (
+      {result.legacyDetailsUnavailable ? (
+        <div className="flex items-start gap-3 rounded-xl border border-warning/35 bg-warning-soft/45 px-4 py-3.5 text-xs leading-relaxed text-foreground sm:text-sm">
+          <EyeOff
+            aria-hidden="true"
+            className="mt-0.5 size-4 shrink-0 text-warning"
+          />
+          <div className="space-y-0.5">
+            <p className="font-semibold text-foreground">
+              {ex.legacyDetailsUnavailableTitle}
+            </p>
+            <p className="text-muted-foreground">
+              {ex.legacyDetailsUnavailableBody}
+            </p>
+          </div>
+        </div>
+      ) : !result.revealAnswers ? (
         <div className="flex items-start gap-3 rounded-xl border border-warning/35 bg-warning-soft/45 px-4 py-3.5 text-xs leading-relaxed text-foreground sm:text-sm">
           <EyeOff
             aria-hidden="true"
@@ -353,7 +368,7 @@ export function AssessmentResultView({
         </div>
       ) : null}
 
-      {detail.questions.length > 0 ? (
+      {!result.legacyDetailsUnavailable && detail.questions.length > 0 ? (
         <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_310px]">
           <div className="space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-card px-4 py-3">

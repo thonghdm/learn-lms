@@ -294,6 +294,9 @@ export class EnrollmentsService {
         source: 'COURSE',
         approvalStatus: 'APPROVED',
       },
+      include: {
+        snapshot: true,
+      },
     });
     if (!certificate)
       throw new NotFoundException(
@@ -303,9 +306,14 @@ export class EnrollmentsService {
       where: { id: courseId, organizationId: 'default-academic' },
       select: { author: { select: { username: true } } },
     });
+    const { snapshot, ...certFields } = certificate;
     return {
-      ...certificate,
+      ...certFields,
       instructorName: course?.author?.username ?? '',
+      snapshotVersion: snapshot?.snapshotVersion ?? null,
+      renderContractVersion: snapshot?.renderContractVersion ?? null,
+      snapshot: snapshot?.snapshotJson ?? null,
+      isDynamicLegacyRender: !snapshot,
     };
   }
 

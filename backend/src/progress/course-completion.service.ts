@@ -1,6 +1,7 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Optional } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import type { PrismaService } from '../prisma/prisma.service';
+import { CertificateSnapshotService } from './certificate-snapshot.service';
 
 const ACADEMIC_ORGANIZATION_ID = 'default-academic';
 
@@ -23,6 +24,11 @@ export interface CourseCompletionEvaluation {
 
 @Injectable()
 export class CourseCompletionService {
+  constructor(
+    @Optional()
+    private readonly snapshots?: CertificateSnapshotService,
+  ) {}
+
   async evaluateCourseCompletion(
     db: DbLike,
     userId: string,
@@ -327,10 +333,11 @@ export class CourseCompletionService {
       select: { autoIssueCertificates: true },
     });
     const autoIssue = settings?.autoIssueCertificates ?? true;
-    await tx.certificate.createMany({
+    const certificateId = `academic-${enrollment.id}`;
+    const created = await tx.certificate.createMany({
       data: [
         {
-          id: `academic-${enrollment.id}`,
+          id: certificateId,
           organizationId: ACADEMIC_ORGANIZATION_ID,
           userId: enrollment.user.id,
           courseId: enrollment.course.id,
@@ -341,5 +348,8 @@ export class CourseCompletionService {
       ],
       skipDuplicates: true,
     });
+    if (autoIssue && created.count > 0 && this.snapshots) {
+      await this.snapshots.createSnapshotInTx(tx, certificateId);
+    }
   }
 }

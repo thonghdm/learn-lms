@@ -6,6 +6,12 @@ import {
 import { QuestionType } from '@prisma/client';
 import { randomUUID } from 'node:crypto';
 import { Db, hasPermission, RbacService } from '../../rbac/rbac.service';
+import {
+  claimIdempotencyInTx,
+  hashIdempotencyPayload,
+  storeIdempotencyInTx,
+} from '../../common/idempotency';
+import { academic as ACADEMIC_ORGANIZATION_ID } from '../courses/course-builder.helpers';
 import { PrismaService } from '../../prisma/prisma.service';
 import { aiObject } from '../../ai/ai-json.helpers';
 import type { StorageFile } from '../../media-storage/media-storage.service';
@@ -483,25 +489,52 @@ export class QuestionImportService {
     return this.analyze(this.db, this.parseRowsFromFile(file));
   }
 
-  commit(actorId: string, dto: ImportQuestionsDto) {
+  commit(actorId: string, dto: ImportQuestionsDto, idempotencyKey?: string) {
     const rows = this.parseRowsFromCsv(dto.csv);
-    return this.commitRows(actorId, rows, dto.skipDuplicates !== false);
+    return this.commitRows(
+      actorId,
+      rows,
+      dto.skipDuplicates !== false,
+      idempotencyKey,
+    );
   }
 
-  commitFile(actorId: string, file: StorageFile, skipDuplicates = true) {
+  commitFile(
+    actorId: string,
+    file: StorageFile,
+    skipDuplicates = true,
+    idempotencyKey?: string,
+  ) {
     const rows = this.parseRowsFromFile(file);
-    return this.commitRows(actorId, rows, skipDuplicates);
+    return this.commitRows(actorId, rows, skipDuplicates, idempotencyKey);
   }
 
   private commitRows(
     actorId: string,
     parsedRows: ParsedSpreadsheetRow[],
     skipDuplicates: boolean,
+    idempotencyKey?: string,
   ) {
     return this.rbac.mutate(async (db) => {
       const actor = await this.rbac.user(actorId, db);
       if (!hasPermission(actor, 'quiz', 'create'))
         throw new ForbiddenException('Permission denied');
+      const idempotencyTarget = idempotencyKey
+        ? {
+            scope: 'QUESTION_IMPORT_COMMIT',
+            actorId,
+            resourceId: ACADEMIC_ORGANIZATION_ID,
+            idempotencyKey,
+            payloadHash: hashIdempotencyPayload({
+              skipDuplicates,
+              rows: parsedRows,
+            }),
+          }
+        : null;
+      if (idempotencyTarget) {
+        const hit = await claimIdempotencyInTx(db, idempotencyTarget);
+        if (hit.hit) return hit.response;
+      }
       const result = await this.analyze(db, parsedRows);
       const accepted = result.rows.flatMap((row) =>
         row.valid && row.data && (!skipDuplicates || !row.duplicate)
@@ -552,11 +585,19 @@ export class QuestionImportService {
       const duplicates = result.rows.filter(
         (row) => row.valid && row.duplicate,
       ).length;
-      return {
+      const summary = {
         imported: accepted.length,
         skippedDuplicates: skipDuplicates ? duplicates : 0,
         failed: result.errorCount,
       };
+      if (idempotencyTarget) {
+        await storeIdempotencyInTx(db, {
+          ...idempotencyTarget,
+          statusCode: 201,
+          responseJson: summary,
+        });
+      }
+      return summary;
     });
   }
 

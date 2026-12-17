@@ -591,3 +591,18 @@ Status: **READY FOR REVIEW** — Awaiting owner decisions (`BIZ-01..BIZ-05`, `BI
   - Full 37-suite E2E and Playwright browser matrix remain scheduled for Gate 6.
 - **Status:** **GATE 1 — READY FOR REVIEW**
 
+## 17. GATE 3 — IMPLEMENTATION & VERIFICATION REPORT (`GATE 3 — READY FOR REVIEW`)
+
+- **Branch:** `feat/gate-3-learning-data-integrity` (branched from Gate 2 baseline `e9f11a24b0baf600bbe0803f30fbefb620cef3e2`)
+- **Migration:** `backend/prisma/migrations/20270104100000_gate3_learning_data_integrity/migration.sql` (`OperationIdempotency`, `AssessmentVersion`, `AssessmentVersionQuestion`, `AssessmentTimer.mode`/`versionId`, `AssessmentAttempt.versionId`/`scoreExact`/`maxScoreExact`, `FrozenAsset`, `CertificateSnapshot`, `CertificateSnapshotAsset`).
+- **Implemented Scope & Decisions:**
+  1. **M11 (`BIZ-06`, `BIZ-08`):** Immutable `AssessmentVersion` & `AssessmentVersionQuestion` (`Decimal(12,4)`), server-issued `TIMED` and `UNTIMED` sessions via `POST /learner/assessments/:id/start`, `BIZ-06` stricter intersection of live & snapshot `answerRevealRule`, and `BIZ-08` honest legacy review (`legacyDetailsUnavailable: true` for `versionId = null`).
+  2. **M13 (`BIZ-08`, `BIZ-09`):** `CertificateSnapshot` & `FrozenAsset` created atomically on auto-issuance and manual approval (`CertificatesAdminService.review`), SSRF/magic-bytes staging outside transaction, protected `/learner/certificates/:id/snapshot-assets/:assetHash` (`User.active`, ownership/scope, `Cache-Control: private, no-store`, `lstat`/`realpath`, fail-closed), `RESTRICT` deletion protection, and preserved legacy `APPROVED` certificates (`isDynamicLegacyRender: true`).
+  3. **M10:** `Idempotency-Key` + payload hash binding on `HomeworkService.submit` (`409` on mismatch, replay without duplicate storage) and Reopen / Extend Deadline UI in `HomeworkReviewDrawer.tsx` (`vi`/`zh-TW`/`en`).
+  4. **M12 (Manual Question Import Only):** `Idempotency-Key` + payload hash binding on `QuestionImportService.commit` / `commitFile` and `QuestionImportClient.tsx` (AI workflows untouched/out of scope).
+- **Verification (PG16 `lms-gate3-pg` on `127.0.0.1:55439`, Node `v24.24.0`, pnpm `10.28.2`):**
+  - `gate3-learning-data-integrity.e2e-spec.ts` (3/3 suites PASS), `migration.e2e-spec.ts` (PASS), `fl17-v2-phase08-gate.e2e-spec.ts` (PASS), `gate1-policies.e2e-spec.ts` + `gate1-m19.e2e-spec.ts` (9/9 PASS), `admin-courses.e2e-spec.ts -t "requires and enforces a server session"` (PASS).
+  - Backend unit (`16/16`), `tsc --noEmit`, `nest build` (PASS); Frontend `eslint` (0 errors, 4 pre-existing warnings), `tsc --noEmit`, `next build` (46/46 PASS).
+  - Live Backblaze B2 & full DB+object recovery verification: **BLOCKED** pending isolated staging credentials.
+- **Status:** **GATE 3 — READY FOR REVIEW**
+

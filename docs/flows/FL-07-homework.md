@@ -120,3 +120,9 @@ POST `/admin/courses/:id/homework/submissions/:submissionId/grant-attempts` nh�
 - [ ] Trả lượt cuối không tự cấp lượt. Cấp lượt rồi xem lại phản hồi, tệp và hạn cũ. Nộp thành công mới chuyển SUBMITTED.
 - [ ] Đổi lịch hoặc khóa lại chương khi tải lên. Không tạo lượt, dọn tệp chưa tham chiếu. Lưu trữ bài giữ lịch sử cá nhân và ẩn đề.
 - [ ] Kiểm tra ở 390, 767 và 768 px, đổi tài khoản, xem PDF và gửi lại khi mạng lỗi.
+
+## Cập nhật Gate 3 (M10)
+
+- **Idempotency khi nộp bài (`HomeworkService.submit`):** `POST /courses/:id/homework/assignments/:assignmentId/submissions` nhận `Idempotency-Key` (từ `useHomeworkItem.ts`) gắn theo `(HOMEWORK_SUBMIT, userId, assignmentId, payloadHash)`. Gửi lặp khi mất ACK trả lại kết quả gốc không tạo lượt hay tệp trùng; dùng lại khóa với payload khác trả `409 Conflict`.
+- **UI Mở lại & Gia hạn (`HomeworkReviewDrawer.tsx`):** Bổ sung form Mở lại bài đã `APPROVED`/`FAILED` (`POST .../reopen` kèm hạn tương lai, lý do và cấp thêm lượt nếu đã hết hạn mức) và Gia hạn bài đang `RETURNED` (`POST .../extend-deadline` kèm hạn tương lai và lý do) với khóa `revision` và xử lý `409`.
+- **Hồi quy (`gate3-learning-data-integrity.e2e-spec.ts`):** PASS replay cùng khóa, `409` khi lệch payload, `reopen`, `extend-deadline` và `409` stale revision trên PostgreSQL 16.

@@ -2032,6 +2032,17 @@ export interface CourseBuilderMessages {
       grantButton: string;
       conflict: string;
       grantSuccess: string;
+      reopenTitle: string;
+      reopenDueAt: string;
+      reopenReason: string;
+      reopenButton: string;
+      reopenSuccess: string;
+      extendTitle: string;
+      extendDueAt: string;
+      extendReason: string;
+      extendButton: string;
+      extendSuccess: string;
+      futureDeadlineRequired: string;
       previousDecision: string;
     };
     multi: {
@@ -3991,6 +4002,8 @@ export interface LearningCenterMessages {
       hiddenAnswersAfterPass: string;
       hiddenAnswersAfterPerfect: string;
       hiddenAnswersNever: string;
+      legacyDetailsUnavailableTitle: string;
+      legacyDetailsUnavailableBody: string;
       submissionOnlyHeading: string;
       backToOverview: string;
       reviewAttempt: string;
@@ -4068,6 +4081,7 @@ export interface LearningCenterMessages {
     artworkInstructor: string;
     artworkDate: string;
     artworkProgress: string;
+    legacyDynamicBadge: string;
   };
   catalog: {
     title: string;

@@ -11,9 +11,10 @@ import { AiJsonService } from '../../ai/ai-json.service';
 import { aiArray, aiField, aiObject } from '../../ai/ai-json.helpers';
 import { pagination, validateTags } from '../courses/course-builder.helpers';
 import {
-  assertAssessmentsUnprotected,
+  lockAssessmentStructures,
   validateAssessmentConfig,
 } from './assessment.helpers';
+import { publishAssessmentVersionInTx } from './assessment-snapshot.helper';
 import {
   CreateQuestionDto,
   GenerateQuestionsDto,
@@ -92,41 +93,48 @@ export class QuestionsService {
             JSON.stringify(question.optionsJson)) ||
         (dto.correctIndices !== undefined &&
           JSON.stringify(dto.correctIndices) !==
-            JSON.stringify(question.correctIndicesJson));
-      if (materialChanged) {
-        const links = await db.assessmentQuestion.findMany({
-          where: { questionId: id },
-          select: { assessmentId: true },
-        });
-        await assertAssessmentsUnprotected(
-          db,
-          links.map((link) => link.assessmentId),
-          'Cannot modify a question used in an assessment with attempts or active sessions',
-        );
+            JSON.stringify(question.correctIndicesJson)) ||
+        (dto.explanation !== undefined &&
+          (dto.explanation?.trim() || null) !== (question.explanation ?? null));
+      const linkedPublishedIds = materialChanged
+        ? (
+            await db.assessmentQuestion.findMany({
+              where: {
+                questionId: id,
+                assessment: { status: 'PUBLISHED' },
+              },
+              select: { assessmentId: true },
+            })
+          ).map((link) => link.assessmentId)
+        : [];
+      if (linkedPublishedIds.length) {
+        await lockAssessmentStructures(db, linkedPublishedIds);
       }
       await validateTags(db, dto.tagIds);
       if (dto.tagIds)
         await db.questionTag.deleteMany({ where: { questionId: id } });
-      return questionView(
-        await db.question.update({
-          where: { id },
-          data: {
-            type: dto.type,
-            prompt: dto.prompt?.trim(),
-            optionsJson: dto.options?.map((o) => o.trim()),
-            correctIndicesJson: dto.correctIndices,
-            explanation:
-              dto.explanation === undefined
-                ? undefined
-                : dto.explanation?.trim() || null,
-            language: dto.language,
-            questionTags: dto.tagIds
-              ? { create: dto.tagIds.map((tagId) => ({ tagId })) }
-              : undefined,
-          },
-          include: questionInclude,
-        }),
-      );
+      const updated = await db.question.update({
+        where: { id },
+        data: {
+          type: dto.type,
+          prompt: dto.prompt?.trim(),
+          optionsJson: dto.options?.map((o) => o.trim()),
+          correctIndicesJson: dto.correctIndices,
+          explanation:
+            dto.explanation === undefined
+              ? undefined
+              : dto.explanation?.trim() || null,
+          language: dto.language,
+          questionTags: dto.tagIds
+            ? { create: dto.tagIds.map((tagId) => ({ tagId })) }
+            : undefined,
+        },
+        include: questionInclude,
+      });
+      for (const assessmentId of [...new Set(linkedPublishedIds)]) {
+        await publishAssessmentVersionInTx(db, assessmentId);
+      }
+      return questionView(updated);
     });
   }
   remove(id: string, force: boolean) {
@@ -138,10 +146,9 @@ export class QuestionsService {
       if (links.length && !force)
         throw new ConflictException('Question is linked to an assessment');
       if (links.length) {
-        await assertAssessmentsUnprotected(
+        await lockAssessmentStructures(
           db,
           links.map((link) => link.assessmentId),
-          'Cannot delete a question used in an assessment with attempts or active sessions',
         );
         const totals = await db.assessmentQuestion.groupBy({
           by: ['assessmentId'],
@@ -170,6 +177,11 @@ export class QuestionsService {
         }
       }
       await db.question.delete({ where: { id } });
+      for (const { assessment } of links) {
+        if (assessment.status === 'PUBLISHED') {
+          await publishAssessmentVersionInTx(db, assessment.id);
+        }
+      }
       return { deleted: true };
     });
   }

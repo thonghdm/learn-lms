@@ -70,3 +70,8 @@ Bảng giữ dữ liệu khi đổi bộ lọc. Nhập câu hỏi khóa thao tá
 Chuyển toàn bộ `/admin/assessments` và `/admin/assessments/import` sang Brand v2 (`data-brand="v2"`), bỏ `admin-console-theme`, chuẩn hóa `QuestionTypeBadge` và drawer bài kiểm tra theo token semantic.
 
 - [ ] Kiểm tra Light/Dark, drawer, bảng và import câu hỏi trên trình duyệt ở desktop và mobile (chưa kiểm chứng).
+
+## Cập nhật Gate 3 (M11 & M12)
+
+- **Xuất bản phiên bản đề (`AssessmentsService` / `QuestionsService`):** Khi sửa cấu hình chấm/thời gian/tiêu đề/quy tắc hiển thị đáp án của đề `PUBLISHED`, thay danh sách câu (`replaceQuestions`) hoặc sửa/xóa cưỡng bức `Question` liên kết đề `PUBLISHED`, hệ thống tạo `AssessmentVersion` mới nguyên tử dưới khóa `assessment-structure` mà không làm thay đổi phiên đang chạy hay lịch sử `AssessmentAttempt`. Vẫn chặn `409` khi xóa đề còn attempt/timer (`TIMED` hoặc `UNTIMED` đang mở).
+- **Idempotency nhập câu hỏi thủ công (`M12`):** `POST /admin/questions/import/commit` và `commit-file` hỗ trợ `Idempotency-Key` (`QUESTION_IMPORT_COMMIT`, gắn `actorId` + `payloadHash`), trả kết quả gốc khi lặp và `409 Conflict` khi đổi payload kể cả với `skipDuplicates=false`. `QuestionImportClient.tsx` tự sinh và giữ khóa cho đến khi commit thành công hoặc đổi dữ liệu đầu vào. (AI giữ nguyên ngoài phạm vi Gate 3.)

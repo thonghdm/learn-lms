@@ -1103,6 +1103,7 @@ model Certificate {
   issuedAt DateTime?
   expiresAt DateTime?
   legacy Boolean @default(false)
+  snapshot CertificateSnapshot?
   createdAt DateTime @default(now())
   @@index([organizationId, userId])
   @@index([organizationId, userId, source])
@@ -1293,8 +1294,11 @@ model Assessment {
   passScore Float @default(60)
   answerRevealRule AnswerRevealRule @default(AFTER_PASS)
   allowRetake Boolean @default(true)
+  currentVersionId String?
+  currentVersion AssessmentVersion? @relation("CurrentAssessmentVersion", fields: [currentVersionId], references: [id], onDelete: SetNull)
   createdById String?
   questions AssessmentQuestion[]
+  versions AssessmentVersion[]
   courseLinks CourseAssessmentLink[]
   assignments AssessmentAssignment[]
   attempts AssessmentAttempt[]
@@ -1351,13 +1355,18 @@ model AssessmentAttempt {
   id String @id @default(uuid())
   assessmentId String
   assessment Assessment @relation(fields: [assessmentId], references: [id], onDelete: Restrict)
+  versionId String?
+  version AssessmentVersion? @relation(fields: [versionId], references: [id], onDelete: SetNull)
   userId String
   answersJson Json
   score Float
   maxScore Float
+  scoreExact Decimal? @db.Decimal(12, 4)
+  maxScoreExact Decimal? @db.Decimal(12, 4)
   passed Boolean
   submittedAt DateTime @default(now())
   @@index([assessmentId, userId])
+  @@index([versionId])
 }
 
 model AssessmentTimer {
@@ -1365,6 +1374,9 @@ model AssessmentTimer {
   userId String
   assessment Assessment @relation(fields: [assessmentId], references: [id], onDelete: Cascade)
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  versionId String?
+  version AssessmentVersion? @relation(fields: [versionId], references: [id], onDelete: SetNull)
+  mode AssessmentSessionMode @default(TIMED)
   sessionId String?
   startedAt DateTime?
   expiresAt DateTime?
@@ -1372,6 +1384,7 @@ model AssessmentTimer {
 
   @@id([assessmentId, userId])
   @@index([userId])
+  @@index([versionId])
 }
 
 model AssessmentAttemptGrant {
@@ -1635,4 +1648,107 @@ model AuthSession {
 
   @@index([userId, revokedAt])
   @@index([expiresAt])
+}
+
+enum AssessmentSessionMode {
+  TIMED
+  UNTIMED
+}
+
+enum FrozenAssetStatus {
+  STAGED
+  ACTIVE
+}
+
+model OperationIdempotency {
+  id             String   @id @default(uuid())
+  scope          String
+  actorId        String
+  resourceId     String
+  idempotencyKey String
+  payloadHash    String
+  statusCode     Int
+  responseJson   Json
+  createdAt      DateTime @default(now())
+  expiresAt      DateTime
+
+  @@unique([scope, actorId, resourceId, idempotencyKey])
+  @@index([expiresAt])
+}
+
+model AssessmentVersion {
+  id               String                      @id @default(uuid())
+  assessmentId     String
+  assessment       Assessment                  @relation(fields: [assessmentId], references: [id], onDelete: Cascade)
+  versionNumber    Int
+  title            String
+  graded           Boolean
+  passScore        Decimal                     @db.Decimal(12, 4)
+  totalPoints      Decimal                     @db.Decimal(12, 4)
+  answerRevealRule AnswerRevealRule
+  timeLimitEnabled Boolean
+  timeLimitMinutes Int?
+  publishedAt      DateTime                    @default(now())
+  createdById      String?
+  questions        AssessmentVersionQuestion[]
+  attempts         AssessmentAttempt[]
+  timers           AssessmentTimer[]
+  currentFor       Assessment[]                @relation("CurrentAssessmentVersion")
+
+  @@unique([assessmentId, versionNumber])
+  @@index([assessmentId, versionNumber])
+}
+
+model AssessmentVersionQuestion {
+  id                 String            @id @default(uuid())
+  versionId          String
+  version            AssessmentVersion @relation(fields: [versionId], references: [id], onDelete: Cascade)
+  sourceQuestionId   String?
+  order              Int
+  points             Decimal           @db.Decimal(12, 4)
+  type               QuestionType
+  prompt             String
+  optionsJson        Json
+  correctIndicesJson Json
+  explanation        String?
+
+  @@unique([versionId, order])
+  @@index([versionId])
+}
+
+model FrozenAsset {
+  id            String                     @id @default(uuid())
+  assetHash     String                     @unique
+  storageDriver String
+  storageKey    String
+  mimeType      String
+  sizeBytes     Int
+  status        FrozenAssetStatus          @default(STAGED)
+  createdAt     DateTime                   @default(now())
+  certificates  CertificateSnapshotAsset[]
+
+  @@index([status, createdAt])
+}
+
+model CertificateSnapshot {
+  id                    String                     @id @default(uuid())
+  certificateId         String                     @unique
+  certificate           Certificate                @relation(fields: [certificateId], references: [id], onDelete: Cascade)
+  snapshotVersion       Int                        @default(1)
+  renderContractVersion String
+  snapshotJson          Json
+  createdAt             DateTime                   @default(now())
+  assets                CertificateSnapshotAsset[]
+}
+
+model CertificateSnapshotAsset {
+  id            String              @id @default(uuid())
+  snapshotId    String
+  snapshot      CertificateSnapshot @relation(fields: [snapshotId], references: [id], onDelete: Cascade)
+  frozenAssetId String
+  frozenAsset   FrozenAsset         @relation(fields: [frozenAssetId], references: [id], onDelete: Restrict)
+  role          String
+
+  @@unique([snapshotId, frozenAssetId, role])
+  @@index([frozenAssetId])
 }

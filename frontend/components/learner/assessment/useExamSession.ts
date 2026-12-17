@@ -198,7 +198,7 @@ export function useExamSession(assessmentId: string) {
         if (!mounted.current) return;
         toast.error(
           getLocalizedApiError(error, t, {
-            isCriticalNonIdempotent: !detail.session,
+            isCriticalNonIdempotent: false,
             fallback: d.common.loadError,
           }),
         );
@@ -242,8 +242,8 @@ export function useExamSession(assessmentId: string) {
     if (remainingSeconds <= 0 && detail && !expiredRef.current) {
       const timer = window.setTimeout(() => {
         expiredRef.current = true;
-        toast.error(detail.session ? ex.timedSessionExpired : a.lockedOverdue);
-        if (detail.session) clearExamDraft(userId, detail.id, detail.session.id);
+        toast.error(detail.timeLimitEnabled ? ex.timedSessionExpired : a.lockedOverdue);
+        if (detail.timeLimitEnabled && detail.session) clearExamDraft(userId, detail.id, detail.session.id);
         setSubmitDialogOpen(false);
         setExitDialogOpen(false);
         setPhase("lobby");
@@ -392,7 +392,7 @@ export function useExamSession(assessmentId: string) {
     if (!detail?.canTake || detail.questionCount === 0 || startingRef.current)
       return;
     let exam = detail;
-    if (detail.timeLimitEnabled) {
+    if (detail.timeLimitEnabled || !detail.session) {
       startingRef.current = true;
       setStarting(true);
       try {

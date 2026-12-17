@@ -1,5 +1,14 @@
 import { resultUsers } from './result-scope';
 import { lockTransactionKey } from '../../prisma/transaction-lock';
+import { publishAssessmentVersionInTx } from './assessment-snapshot.helper';
+import {
+  assertAssessmentsUnprotected,
+  checkPassScore,
+  isAssessmentProtected,
+  lockAssessmentStructures,
+  requireAssessment,
+  validateAssessmentConfig,
+} from './assessment.helpers';
 import {
   attemptQuota,
   academicAssessment,
@@ -34,12 +43,6 @@ import {
   GrantAssessmentAttemptsDto,
   UpdateAssessmentDto,
 } from './assessment.dto';
-import {
-  assertAssessmentsUnprotected,
-  isAssessmentProtected,
-  requireAssessment,
-  validateAssessmentConfig,
-} from './assessment.helpers';
 import { AssessmentAssignmentsService } from './assessment-assignments.service';
 import { hasFilter, questionInclude, questionView } from './question.helpers';
 
@@ -209,6 +212,7 @@ export class AssessmentsService {
   }
   update(id: string, dto: UpdateAssessmentDto) {
     return this.rbac.mutate(async (db) => {
+      await lockAssessmentStructures(db, [id]);
       const current = await requireAssessment(db, id);
       const materialChanged =
         (dto.passScore !== undefined && dto.passScore !== current.passScore) ||
@@ -218,13 +222,11 @@ export class AssessmentsService {
         (dto.timeLimitMinutes !== undefined &&
           (dto.timeLimitMinutes ?? null) !==
             (current.timeLimitMinutes ?? null));
-      if (materialChanged) {
-        await assertAssessmentsUnprotected(
-          db,
-          [id],
-          'Cannot modify scoring or timing of an assessment with attempts or active sessions',
-        );
-      }
+      const versionFieldChanged =
+        materialChanged ||
+        (dto.answerRevealRule !== undefined &&
+          dto.answerRevealRule !== current.answerRevealRule) ||
+        (dto.title !== undefined && dto.title.trim() !== current.title);
       const total = await db.assessmentQuestion.aggregate({
         where: { assessmentId: id },
         _count: { _all: true },
@@ -235,7 +237,7 @@ export class AssessmentsService {
         total._count._all,
         total._sum.points ?? 0,
       );
-      return db.assessment.update({
+      const updated = await db.assessment.update({
         where: { id },
         data: {
           ...dto,
@@ -249,6 +251,18 @@ export class AssessmentsService {
             : {}),
         },
       });
+      if (
+        updated.status === 'PUBLISHED' &&
+        (current.status !== 'PUBLISHED' ||
+          !updated.currentVersionId ||
+          versionFieldChanged)
+      ) {
+        const version = await publishAssessmentVersionInTx(db, id);
+        if (version) {
+          return { ...updated, currentVersionId: version.id };
+        }
+      }
+      return updated;
     });
   }
   remove(id: string) {
@@ -265,6 +279,7 @@ export class AssessmentsService {
   }
   replaceQuestions(id: string, { items }: AssessmentQuestionsDto) {
     return this.rbac.mutate(async (db) => {
+      await lockAssessmentStructures(db, [id]);
       const assessment = await requireAssessment(db, id);
       const existing = await db.assessmentQuestion.findMany({
         where: { assessmentId: id },
@@ -279,13 +294,6 @@ export class AssessmentsService {
             item.points !== existing[index]?.points ||
             item.order !== existing[index]?.order,
         );
-      if (changed) {
-        await assertAssessmentsUnprotected(
-          db,
-          [id],
-          'Cannot modify questions of an assessment with attempts or active sessions',
-        );
-      }
       const totalPoints = items.reduce((total, item) => total + item.points, 0);
       validateAssessmentConfig(assessment, items.length, totalPoints);
       if (
@@ -303,6 +311,12 @@ export class AssessmentsService {
         where: { id },
         data: { updatedAt: new Date() },
       });
+      if (
+        assessment.status === 'PUBLISHED' &&
+        (changed || !assessment.currentVersionId)
+      ) {
+        await publishAssessmentVersionInTx(db, id);
+      }
       return { items, totalPoints };
     });
   }

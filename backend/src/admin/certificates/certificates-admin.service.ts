@@ -7,6 +7,7 @@ import {
 import { CertificateApprovalStatus, Prisma } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
 import { CourseCompletionService } from '../../progress/course-completion.service';
+import { CertificateSnapshotService } from '../../progress/certificate-snapshot.service';
 import { Db, hasPermission, isAdmin, RbacService } from '../../rbac/rbac.service';
 import {
   activeAcademicMembership,
@@ -102,6 +103,7 @@ export class CertificatesAdminService {
     private readonly db: PrismaService,
     private readonly rbac: RbacService,
     private readonly completion: CourseCompletionService,
+    private readonly snapshots: CertificateSnapshotService,
   ) {}
   private async resolveAdminCertificateScope(
     db: Db,
@@ -259,6 +261,7 @@ export class CertificatesAdminService {
     const certificate = await this.db.certificate.findFirst({
       where: { id, organizationId: 'default-academic' },
       include: {
+        snapshot: true,
         user: {
           select: {
             ...userSummary,
@@ -294,6 +297,12 @@ export class CertificatesAdminService {
       template,
       approvalStatus: certificate.approvalStatus,
       certificationsEnabled: await isAcademicCertificationsEnabled(this.db),
+      snapshotVersion: certificate.snapshot?.snapshotVersion ?? null,
+      renderContractVersion:
+        certificate.snapshot?.renderContractVersion ?? null,
+      snapshot: certificate.snapshot?.snapshotJson ?? null,
+      isDynamicLegacyRender:
+        certificate.approvalStatus === 'APPROVED' && !certificate.snapshot,
       values: {
         studentName:
           [certificate.user.firstName, certificate.user.lastName]
@@ -309,13 +318,17 @@ export class CertificatesAdminService {
       },
     };
   }
-  review(
+  async review(
     id: string,
     actorId: string,
     status: CertificateApprovalStatus,
     dto: ReviewCertificateDto,
     scope?: CertificateScope,
   ) {
+    const preparedAssets =
+      status === 'APPROVED'
+        ? await this.snapshots.prepareForCertificateId(id)
+        : undefined;
     return this.rbac.mutate(async (db) => {
       await db.$queryRaw`
         SELECT e."id" FROM "Enrollment" e
@@ -447,6 +460,13 @@ export class CertificatesAdminService {
               : certificate.issuedAt,
         },
       });
+      if (status === 'APPROVED') {
+        await this.snapshots.createSnapshotInTx(
+          db,
+          reviewed.id,
+          preparedAssets,
+        );
+      }
       await db.auditLog.create({
         data: {
           actorId,

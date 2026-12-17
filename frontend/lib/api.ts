@@ -562,6 +562,16 @@ export const fetchCompletionCertificate = async (
   approvalStatus: "PENDING" | "APPROVED" | "REJECTED";
   issuedAt: string | null;
   legacy: boolean;
+  snapshotVersion?: number | null;
+  renderContractVersion?: string | null;
+  snapshot?: {
+    learnerDisplayName?: string;
+    courseTitle?: string;
+    instructorName?: string | null;
+    issuedAt?: string | null;
+    renderContractVersion?: string;
+  } | null;
+  isDynamicLegacyRender?: boolean;
 }> => {
   const response = await api.get(`/enrollments/${courseId}/certificate`, {
     signal,
@@ -589,6 +599,7 @@ export const submitCourseHomework = async (
   learnerNote: string,
   token: string,
   onUploadProgress?: (percent: number) => void,
+  idempotencyKey?: string,
 ) => {
   const form = new FormData();
   form.append("file", file);
@@ -600,6 +611,7 @@ export const submitCourseHomework = async (
       headers: {
         "Content-Type": undefined,
         Authorization: `Bearer ${token}`,
+        ...(idempotencyKey ? { "Idempotency-Key": idempotencyKey } : {}),
       },
       onUploadProgress: uploadProgress(onUploadProgress),
     },

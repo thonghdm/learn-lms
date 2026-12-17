@@ -3,6 +3,7 @@ import {
   Controller,
   Delete,
   Get,
+  Headers,
   Param,
   Patch,
   Post,
@@ -13,6 +14,7 @@ import {
   UseGuards,
   UseInterceptors,
 } from '@nestjs/common';
+import { extractIdempotencyKey } from '../../common/idempotency';
 import { FileInterceptor } from '@nestjs/platform-express';
 import type { Response } from 'express';
 import { JwtAuthGuard } from '../../auth/jwt-auth.guard';
@@ -85,8 +87,16 @@ export class QuestionsController {
   }
   @Post('import/commit')
   @RequirePermission('quiz', 'create')
-  commit(@Req() req, @Body() dto: ImportQuestionsDto) {
-    return this.importer.commit(req.user.id, dto);
+  commit(
+    @Req() req,
+    @Body() dto: ImportQuestionsDto,
+    @Headers('idempotency-key') idempotencyKeyHeader?: string | string[],
+  ) {
+    return this.importer.commit(
+      req.user.id,
+      dto,
+      extractIdempotencyKey(idempotencyKeyHeader, dto.idempotencyKey),
+    );
   }
   @Post('import/commit-file')
   @RequirePermission('quiz', 'create')
@@ -99,11 +109,14 @@ export class QuestionsController {
     @Req() req,
     @UploadedFile() file: StorageFile,
     @Body('skipDuplicates') skipDuplicates?: string,
+    @Body('idempotencyKey') idempotencyKeyBody?: string,
+    @Headers('idempotency-key') idempotencyKeyHeader?: string | string[],
   ) {
     return this.importer.commitFile(
       req.user.id,
       file,
       skipDuplicates !== 'false',
+      extractIdempotencyKey(idempotencyKeyHeader, idempotencyKeyBody),
     );
   }
   @Get('ai-status')

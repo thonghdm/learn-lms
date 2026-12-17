@@ -62,6 +62,7 @@ export class UpdateQuestionDto extends PartialType(CreateQuestionDto, {
 export class ImportQuestionsDto {
   @IsString() @MaxLength(10485760) csv: string;
   @IsOptional() @IsBoolean() skipDuplicates?: boolean;
+  @IsOptional() @IsString() @MaxLength(128) idempotencyKey?: string;
 }
 export class GenerateQuestionsDto {
   @IsString() @Matches(/\S/) @MaxLength(300) topic: string;

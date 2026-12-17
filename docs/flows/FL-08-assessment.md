@@ -102,3 +102,10 @@ Khi đạt bài thi đồng thời với hoàn thành bài học, hai giao dịc
 ## Đối chiếu FL-06 ngày 15/12/2026
 
 Khi thi đạt POST_COURSE đồng thời với hoàn thành bài cuối, kiểm tra cả hai kết quả được ghi và chỉ cấp một chứng chỉ nếu đủ điều kiện. Xem [QA bài học](FL-06-lesson.md).
+
+## Cập nhật Gate 3 (M11 · BIZ-06 · BIZ-08)
+
+- **Phiên bản bất biến cho `TIMED` và `UNTIMED`:** `POST /learner/assessments/:id/start` cấp `AssessmentTimer` gắn `mode` (`TIMED` | `UNTIMED`) và `versionId` (`AssessmentVersion`). Phiên đang chạy luôn hiển thị và chấm theo `versionId` đã gắn bằng `Prisma.Decimal(12,4)`, kể cả khi tác giả xuất bản `v2`.
+- **Chính sách tiết lộ đáp án (`BIZ-06`):** `getAttemptReview` và kết quả nộp bài áp dụng giao điểm nghiêm ngặt hơn giữa `assessment.answerRevealRule` hiện hành và `version.answerRevealRule` của snapshot (`NEVER > AFTER_PERFECT > AFTER_PASS > ALWAYS`), không làm thay đổi điểm lịch sử.
+- **Lượt thi cũ (`BIZ-08`):** Các `AssessmentAttempt` có `versionId = null` giữ nguyên dữ liệu đã lưu và trả `legacyDetailsUnavailable: true`, `revealAnswers: false`, `results: []` (UI ẩn danh sách câu hỏi hiện tại).
+- **Hồi quy (`gate3-learning-data-integrity.e2e-spec.ts`, `admin-courses.e2e-spec.ts`):** PASS `G3-01..G3-07` và ca `requires and enforces a server session` trên PostgreSQL 16.

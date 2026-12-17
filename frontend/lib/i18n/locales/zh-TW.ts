@@ -1165,6 +1165,17 @@ export const zhTW: Messages = {
         grantButton: "增加繳交次數",
         conflict: "繳交內容已變更，操作未儲存。請在重新載入後再次確認。",
         grantSuccess: "已增加繳交次數",
+        reopenTitle: "重新開放繳交",
+        reopenDueAt: "新的補交期限",
+        reopenReason: "重新開放原因",
+        reopenButton: "重新開放",
+        reopenSuccess: "已重新開放繳交",
+        extendTitle: "延長補交期限",
+        extendDueAt: "新的補交期限",
+        extendReason: "延長期限原因",
+        extendButton: "延長期限",
+        extendSuccess: "已延長補交期限",
+        futureDeadlineRequired: "請選擇未來的期限。",
         previousDecision: "先前審核意見",
       },
       multi: {
@@ -3929,6 +3940,9 @@ export const zhTW: Messages = {
         hiddenAnswersAfterPerfect:
           "本測驗須獲得 100% 滿分後才會顯示正確答案與解析。",
         hiddenAnswersNever: "本測驗於提交後不公開正確答案與解析。",
+        legacyDetailsUnavailableTitle: "無法顯示歷史題目明細",
+        legacyDetailsUnavailableBody:
+          "此作答紀錄建立於啟用不可變試題快照之前，歷史分數與通過狀態已完整保留。",
         submissionOnlyHeading: "系統已記錄您的作答選擇",
         backToOverview: "返回測驗總覽",
         reviewAttempt: "檢視此次作答",
@@ -4006,6 +4020,7 @@ export const zhTW: Messages = {
       artworkInstructor: "講師",
       artworkDate: "核發日期",
       artworkProgress: "進度",
+      legacyDynamicBadge: "快照前動態呈現",
     },
     catalog: {
       title: "課程註冊中心",
