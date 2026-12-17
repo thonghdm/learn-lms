@@ -113,7 +113,7 @@ export const vi: Messages = {
     certification: "Chứng chỉ",
     cycleLabel: (cycle) => `Chu kỳ ${cycle}`,
     academicEnrollmentPrefix:
-      "Các khóa học bạn đã ghi danh trước đây vẫn truy cập được trong",
+      "Bạn vẫn có thể truy cập các khóa học đã được cấp quyền trước đây tại",
     learnerDashboard: "bảng điều khiển học viên",
     viewCertificateLabel: (course) => `Xem chứng chỉ khóa ${course}`,
     editCourseLabel: (course) => `Chỉnh sửa khóa học ${course}`,
@@ -380,7 +380,7 @@ export const vi: Messages = {
     sessionIntro: "Quản lý lịch học, người phụ trách và điểm danh tại lớp.",
     emptySessions: "Chưa có buổi học",
     emptySessionsHint:
-      "Tạo buổi học, chọn người phụ trách rồi gán học viên đã ghi danh khóa học.",
+      "Tạo buổi học, chọn người phụ trách rồi thêm học viên đã có quyền học vào buổi học.",
     searchSessions: "Tìm buổi học, địa điểm hoặc người phụ trách",
     reorderSession: (title) =>
       `Sắp xếp ${title} bằng cách kéo hoặc dùng phím mũi tên lên và xuống`,
@@ -412,10 +412,10 @@ export const vi: Messages = {
     printHint:
       "Chọn máy in hoặc Lưu dưới dạng PDF trong hộp thoại in của trình duyệt.",
     printError: "Không thể tải đủ bảng điểm danh và chữ ký. Vui lòng thử lại.",
-    enrolledOnly: "Chỉ hiển thị học viên đang ghi danh khóa học.",
+    enrolledOnly: "Chỉ hiển thị học viên đang có quyền học khóa này.",
     assignedLearners: (count) => `Đã gán (${count})`,
     noAssignedLearners: "Chưa có học viên nào được gán vào buổi học này.",
-    unitEnrolledCount: (name, count) => `${name} (${count} học viên ghi danh)`,
+    unitEnrolledCount: (name, count) => `${name} (${count} học viên có quyền học)`,
     assignmentResult: (added, alreadyRegistered) =>
       alreadyRegistered > 0
         ? `Đã gán thêm ${added} học viên (${alreadyRegistered} đã có sẵn).`
@@ -423,7 +423,7 @@ export const vi: Messages = {
     addLearners: "Thêm học viên",
     selectAll: "Chọn tất cả",
     clearSelection: "Bỏ chọn",
-    allAssigned: "Tất cả học viên ghi danh đã được gán vào buổi học này.",
+    allAssigned: "Tất cả học viên có quyền học đã được thêm vào buổi học này.",
     unitRemainingCount: (name, count) => `${name} · Còn ${count} chưa gán`,
     assignSelected: (count) =>
       count > 0 ? `Gán vào buổi học (${count})` : "Gán vào buổi học",
@@ -546,7 +546,7 @@ export const vi: Messages = {
     completionRate: "Tỷ lệ hoàn thành",
     distinctEmployees: "Số nhân viên",
     distinctHint: "Số nhân viên đã loại trùng giữa các đơn vị",
-    totalEnrollments: "Lượt ghi danh đang hoạt động",
+    totalEnrollments: "Tổng lượt học đang hoạt động",
     completedEnrollments: "Đã hoàn thành",
     notCompletedEnrollments: "Chưa hoàn thành",
     overdueEnrollments: "Quá hạn",
@@ -694,7 +694,7 @@ export const vi: Messages = {
     orgUnitId: "Đơn vị tổ chức",
     courseId: "Khóa học",
     assessmentId: "Bài kiểm tra",
-    enrollmentType: "Hình thức ghi danh",
+    enrollmentType: "Hình thức đăng ký học",
     status: "Trạng thái",
     search: "Tìm người học",
     minViews: "Lượt xem tối thiểu",
@@ -815,15 +815,15 @@ export const vi: Messages = {
     basicInfoTitle: "Thông tin cơ bản của khóa học",
     publishStatus: "Trạng thái xuất bản",
     catalogVisibility: "Hiển thị danh mục",
-    visibilityInternalLabel: "Nội bộ (chỉ học viên được ghi danh/phân công)",
+    visibilityInternalLabel: "Nội bộ (chỉ học viên có quyền học)",
     visibilityPublicLabel: "Công khai trên danh mục",
     visibilityHint:
-      "Khóa học mới xuất bản mặc định ở chế độ Nội bộ. Thay đổi hiển thị danh mục không tự động đổi chính sách ghi danh.",
+      "Khóa học mới xuất bản mặc định ở chế độ Nội bộ. Thay đổi hiển thị danh mục không tự động thay đổi chính sách đăng ký học.",
     visibilityDraftHint:
       "Chỉ khóa học đã xuất bản mới có thể hiển thị công khai trên danh mục.",
     structureProtectedTitle: "Cấu trúc nội dung khóa học đang được bảo vệ",
     structureProtectedDescription:
-      "Khóa học này đã có lịch sử học viên nên cấu trúc bài học và yêu cầu hoàn thành hiện không thể thay đổi. Bạn vẫn có thể sửa thông tin mô tả, trạng thái xuất bản/hiển thị, chính sách ghi danh, mẫu khảo sát, chứng chỉ hoặc chấm bài tập. Hãy nhân bản khóa học nếu cần chuẩn bị phiên bản nội dung mới.",
+      "Khóa học này đã có lịch sử học viên nên cấu trúc bài học và yêu cầu hoàn thành hiện không thể thay đổi. Bạn vẫn có thể sửa thông tin mô tả, trạng thái xuất bản/hiển thị, chính sách đăng ký học, mẫu khảo sát, chứng chỉ hoặc chấm bài tập. Hãy nhân bản khóa học nếu cần chuẩn bị phiên bản nội dung mới.",
     structureProtectedDuplicateAction: "Nhân bản khóa học",
     structureProtectedActionDisabled:
       "Đã khóa chỉnh sửa cấu trúc vì khóa học có lịch sử học viên",
@@ -846,7 +846,7 @@ export const vi: Messages = {
     surveyEmptyHint:
       "Chưa có mẫu khảo sát hoạt động. Tạo mẫu tại Bảng điều khiển › Chứng chỉ & khảo sát › Mẫu khảo sát rồi gắn vào đây.",
     surveyHint:
-      "Tùy chọn gắn một biểu mẫu khảo sát riêng cho khóa học. Khi được gắn, học viên đã ghi danh sẽ thấy nút Làm khảo sát riêng biệt.",
+      "Tùy chọn gắn một biểu mẫu khảo sát riêng cho khóa học. Khi được gắn, học viên có quyền học sẽ thấy nút Làm khảo sát riêng biệt.",
     skillTags: "Thẻ kỹ năng",
     selectExistingTag: "Chọn thẻ có sẵn từ ...",
     newTagPlaceholder: "Nhập thẻ rồi nhấn Enter",
@@ -1311,7 +1311,7 @@ export const vi: Messages = {
       "course-assignments": "Phân công khóa học",
       "program-assignments": "Phân công chương trình",
       "enrollment-requests": "Đơn đăng ký",
-      enrollments: "Quản lý ghi danh",
+      enrollments: "Quản lý quyền học",
     },
   },
   programs: {
@@ -1351,7 +1351,8 @@ export const vi: Messages = {
     showMoreAvailableCourses: (count) => `Hiển thị thêm ${count}`,
     noAvailableCourses: "Không có khóa học phù hợp với bộ lọc.",
     removeCourse: (title) => `Xóa ${title}`,
-    publishRequirements: "Thêm ít nhất một khóa học và xuất bản tất cả khóa thành viên trước khi xuất bản chương trình.",
+    publishRequirements:
+      "Thêm ít nhất một khóa học và xuất bản tất cả khóa thành viên trước khi xuất bản chương trình.",
     electiveCreditsRequired: "Số khóa học tự chọn bắt buộc",
     certificateEnabled: "Bật chứng chỉ",
     selectCertificateTemplate: "Chọn mẫu chứng chỉ",
@@ -1361,7 +1362,7 @@ export const vi: Messages = {
       "Mẫu chứng chỉ hiện tại đã ngừng hoạt động. Hãy chọn mẫu đang hoạt động hoặc tắt chứng chỉ.",
     deleteTitle: "Xóa chương trình?",
     deleteHint:
-      "Không thể xóa chương trình đã có phân công hoặc yêu cầu ghi danh. Bạn có thể lưu trữ chương trình.",
+      "Không thể xóa chương trình đã có phân công hoặc yêu cầu đăng ký học. Bạn có thể lưu trữ chương trình.",
     search: "Tìm chương trình",
     count: "Số khóa học",
     searchHint: "Tìm theo tên chương trình, mã hoặc tên khóa học",
@@ -1396,13 +1397,13 @@ export const vi: Messages = {
     saveOrder: "Lưu thứ tự",
   },
   courseDetail: {
-    enrolledBadge: "Đã ghi danh",
-    enrolledTitle: "Bạn đã ghi danh khóa học",
+    enrolledBadge: "Đã tham gia",
+    enrolledTitle: "Bạn đã có quyền học khóa này",
     enrolledSubtitle: "Tiếp tục học ngay từ chỗ bạn đang dừng lại.",
     joinTitle: "Tham gia khóa học này",
     joinSubtitle: "Học theo tiến độ riêng và nhận chứng chỉ khi hoàn thành.",
     byInstructor: "Giảng viên",
-    learnersCount: (count) => `${count} học viên đã ghi danh`,
+    learnersCount: (count) => `${count} học viên tham gia`,
     estimatedMinutes: (minutes) => `Khoảng ${minutes} phút`,
     lessonsCount: (count) => `${count} bài học`,
     tabOverview: "Tổng quan",
@@ -1421,7 +1422,7 @@ export const vi: Messages = {
       `${lessons} bài học · khoảng ${minutes} phút`,
     videoLabel: "Video",
     minutesShort: (minutes) => `${minutes} phút`,
-    lockedSrOnly: "(đã khóa — cần ghi danh để học)",
+    lockedSrOnly: "(Đã khóa — cần có quyền học để truy cập)",
     chapterLockedBadge: "Đang khóa",
     chapterLockedNotice:
       "Hoàn thành điều kiện tiên quyết ở chương trước để mở khóa",
@@ -1433,12 +1434,12 @@ export const vi: Messages = {
     benefitLifetime: "Truy cập không giới hạn thời gian",
     benefitDevices: "Học mượt mà trên máy tính và điện thoại",
     continueLearning: "Tiếp tục học",
-    enrollNow: "Ghi danh ngay",
+    enrollNow: "Đăng ký học ngay",
     enrollSuccess:
-      "Ghi danh thành công! Bạn có thể bắt đầu bài học đầu tiên ngay bây giờ.",
-    alreadyEnrolled: "Bạn đã ghi danh khóa học này rồi.",
-    enrollError: "Không thể ghi danh lúc này. Vui lòng thử lại sau.",
-    rejectedTitle: "Yêu cầu ghi danh đã bị từ chối",
+      "Đăng ký học thành công! Bạn có thể bắt đầu bài học đầu tiên ngay bây giờ.",
+    alreadyEnrolled: "Bạn đã có quyền học khóa này.",
+    enrollError: "Không thể đăng ký học lúc này. Vui lòng thử lại sau.",
+    rejectedTitle: "Yêu cầu đăng ký học đã bị từ chối",
     summaryCardTitle: "Thông tin khóa học",
   },
   courseHomework: {
@@ -1501,66 +1502,81 @@ export const vi: Messages = {
     orgUnits: "Đơn vị (gồm đơn vị con)",
     roles: "Vai trò",
     users: "Người học",
-    policy: "Chính sách ghi danh",
+    policy: "Chính sách đăng ký học",
     note: "Ghi chú",
     matchedUsers: "Người học phù hợp",
     search: "Tìm phân công",
     deleteTitle: "Xóa quy tắc phân công?",
     deleteHint: "Các Lượt đăng ký đã tạo được giữ lại.",
     targetRequired: "Chọn ít nhất một đơn vị, vai trò hoặc người học.",
-    groupUnionHint: "Thuộc đơn vị đã chọn (kể cả đơn vị con) HOẶC có ít nhất một vai trò đã chọn là đủ. Mỗi người chỉ tính một lần.",
+    groupUnionHint:
+      "Thuộc đơn vị đã chọn (kể cả đơn vị con) HOẶC có ít nhất một vai trò đã chọn là đủ. Mỗi người chỉ tính một lần.",
     sync: "Đồng bộ",
     syncNext: "Đồng bộ trang tiếp",
     syncEmpty: "Không còn người phù hợp trên trang này.",
-    syncIneligible: "Quy tắc không tự ghi danh hoặc chưa có nội dung đã xuất bản.",
+    syncIneligible:
+      "Phân công không áp dụng cấp quyền học tự động hoặc nội dung chưa được xuất bản.",
     syncFailed: "Đồng bộ thất bại. Kiểm tra quyền và thử lại trang này.",
-    syncResult: (s, k, f) => `Đã ghi danh ${s}, bỏ qua ${k}, lỗi ${f}.`,
+    syncResult: (s, k, f) => `Đã cấp quyền học cho ${s} lượt, bỏ qua ${k} lượt, lỗi ${f} lượt.`,
     editAction: "Chỉnh sửa",
     editTitle: "Chỉnh sửa phân công",
-    editSubtitle: "Cập nhật hạn hoàn thành hoặc ghi chú cho quy tắc phân công này.",
-    editReadOnlyHint: "Khóa học, chương trình, đối tượng và chính sách ghi danh không thể thay đổi.",
+    editSubtitle:
+      "Cập nhật hạn hoàn thành hoặc ghi chú cho quy tắc phân công này.",
+    editReadOnlyHint:
+      "Khóa học, chương trình, đối tượng và chính sách đăng ký học không thể thay đổi.",
     saveChanges: "Lưu thay đổi",
     updated: "Đã cập nhật phân công",
-    deadlineLimit: "Chỉ sửa được hạn khi các khóa liên quan có tối đa 500 lượt ghi danh đang hoạt động. Khôi phục hạn cũ để chỉ lưu ghi chú.",
-    conflictHint: "Quy tắc này đã được quản trị viên khác thay đổi. Nội dung bạn đang nhập vẫn được giữ; hãy tải lại phiên bản mới nhất trước khi lưu.",
+    deadlineLimit:
+      "Chỉ có thể sửa thời hạn trực tiếp khi các khóa liên quan có tối đa 500 lượt học đang hoạt động. Khôi phục thời hạn cũ nếu chỉ muốn lưu ghi chú.",
+    conflictHint:
+      "Quy tắc này đã được quản trị viên khác thay đổi. Nội dung bạn đang nhập vẫn được giữ; hãy tải lại phiên bản mới nhất trước khi lưu.",
     reloadLatest: "Tải lại bản mới nhất",
     clearDueAt: "Xóa hạn",
     preview: {
       previewChanges: "Xem trước thay đổi",
       deletePreviewTitle: "Xem trước tác động xóa phân công",
-      deletePreviewSubtitle: "Kiểm tra số nhân viên, ghi danh bị ảnh hưởng và các trường hợp được giữ lại trước khi xóa.",
+      deletePreviewSubtitle:
+        "Kiểm tra số nhân viên, quyền học bị ảnh hưởng và các trường hợp được bảo vệ trước khi xóa phân công.",
       editPreviewTitle: "Xem trước thay đổi phân công",
       editPreviewSubtitle: "Kiểm tra tác động trước khi cập nhật phân công.",
       validateSnapshot: "Kiểm tra thay đổi mới",
       refreshPreview: "Cập nhật bản xem trước",
       backToEdit: "Quay lại chỉnh sửa",
-      staleBanner: "Dữ liệu liên quan hoặc phiên bản phân công đã thay đổi. Bản nháp của bạn vẫn được giữ; hãy cập nhật bản xem trước.",
+      staleBanner:
+        "Dữ liệu liên quan hoặc phiên bản phân công đã thay đổi. Bản nháp của bạn vẫn được giữ; hãy cập nhật bản xem trước.",
       validatedSuccess: "Bản xem trước vẫn khớp với dữ liệu hiện tại.",
-      smartRevokeDisabledHint: "Chế độ chỉ xem trước đang bật; chưa có thay đổi nào được áp dụng.",
-      policyPreviewOnlyHint: "Thay đổi đối tượng đào tạo hoặc chính sách ghi danh sẽ được xem trước tác động trước khi xác nhận.",
+      smartRevokeDisabledHint:
+        "Chế độ chỉ xem trước đang bật; chưa có thay đổi nào được áp dụng.",
+      policyPreviewOnlyHint:
+        "Hệ thống sẽ hiển thị tác động của việc thay đổi đối tượng hoặc chính sách đăng ký học trước khi bạn xác nhận.",
       editExecutionHeading: "Xác nhận thay đổi phân công",
       editRetainLabel: "Giữ quyền học hiện tại",
-      editRetainHint: "Nhân viên vẫn có thể tiếp tục học dù không còn thuộc đối tượng phân công.",
+      editRetainHint:
+        "Nhân viên vẫn có thể tiếp tục học dù không còn thuộc đối tượng phân công.",
       editRevokeLabel: "Thu hồi quyền học có điều kiện",
-      editRevokeHint: "Chỉ thu hồi những ghi danh đủ điều kiện. Những trường hợp được bảo vệ bởi hoạt động học tập, nguồn quyền học khác hoặc lịch sử đào tạo sẽ được giữ lại.",
+      editRevokeHint:
+        "Chỉ thu hồi quyền học của những trường hợp đủ điều kiện. Nhân viên có dữ liệu học tập, quyền học từ nguồn khác hoặc lịch sử cần được bảo vệ sẽ được giữ lại quyền học.",
       confirmEditRetainButton: "Xác nhận cập nhật phân công",
       confirmEditRevokeButton: "Xác nhận cập nhật & thu hồi quyền học",
       remainingImpactHeading: "Xem trước phần tác động còn lại",
       loadRemainingPreview: "Tải danh sách phần còn lại",
-      remainingCountLabel: (count) => `Còn ${count} ghi danh chưa xử lý`,
+      remainingCountLabel: (count) => `Còn ${count} lượt học chưa xử lý`,
       renewedOfflineConsentLabel: (pairs) =>
         `Tôi xác nhận giải phóng thêm ${pairs} chỗ học trực tiếp mới phát sinh sau khi xem trước`,
       retryWithConsentButton: "Xác nhận & tiếp tục xử lý",
       deleteExecutionHeading: "Xác nhận xóa phân công",
       keepEnrollmentsLabel: "Giữ quyền học hiện tại",
-      keepEnrollmentsHint: "Nhân viên vẫn có thể tiếp tục học dù quy tắc phân công này được xóa.",
+      keepEnrollmentsHint:
+        "Nhân viên vẫn có thể tiếp tục học dù quy tắc phân công này được xóa.",
       revokeEligibleLabel: "Thu hồi quyền học có điều kiện",
-      revokeEligibleHint: "Chỉ thu hồi những ghi danh đủ điều kiện. Những trường hợp được bảo vệ bởi hoạt động học tập, nguồn quyền học khác hoặc lịch sử đào tạo sẽ được giữ lại.",
+      revokeEligibleHint:
+        "Chỉ thu hồi quyền học của những trường hợp đủ điều kiện. Nhân viên có dữ liệu học tập, quyền học từ nguồn khác hoặc lịch sử cần được bảo vệ sẽ được giữ lại quyền học.",
       offlineSeatConsentLabel: (seats: number) =>
-        `Xác nhận giải phóng ${seats} chỗ đã đăng ký ở các buổi học trực tiếp sắp tới đối với những ghi danh đủ điều kiện thu hồi (dữ liệu điểm danh và chữ ký đã có vẫn được giữ nguyên).`,
+        `Xác nhận giải phóng ${seats} chỗ đã đăng ký trong các buổi học trực tiếp sắp tới đối với những trường hợp đủ điều kiện thu hồi quyền học. Lịch sử điểm danh và chữ ký vẫn được giữ nguyên.`,
       confirmDeleteKeepButton: "Xác nhận xóa phân công",
       confirmSmartRevokeButton: "Xác nhận xóa & thu hồi quyền học",
-      operationAcceptedPending: "Yêu cầu đã được tiếp nhận và đang xử lý theo từng lô.",
+      operationAcceptedPending:
+        "Yêu cầu đã được tiếp nhận và đang xử lý theo từng lô.",
       operationStatusLabel: "Trạng thái xử lý",
       operationStatuses: {
         PENDING: "Đang chuẩn bị",
@@ -1572,17 +1588,20 @@ export const vi: Messages = {
         FAILED: "Xử lý không thành công",
         CANCELLED: "Đã hủy thao tác",
       },
-      operationPartialNotice: "Thao tác được thực hiện theo từng lô. Các ghi danh đã cập nhật trước khi tạm dừng vẫn được giữ nguyên.",
+      operationPartialNotice:
+        "Hệ thống xử lý thay đổi theo từng đợt. Những lượt học đã được cập nhật trước khi tạm dừng vẫn được giữ nguyên kết quả.",
       operationEditCompletedBanner: "Đã hoàn tất cập nhật phân công.",
       operationProgressLabel: (resolved: number, total: number) =>
-        `Đã xử lý ${resolved} / ${total} ghi danh`,
+        `Đã xử lý ${resolved} / ${total} lượt học`,
       operationAppliedLabel: "Đã áp dụng",
       operationRetainedLabel: "Đã giữ quyền học",
       operationProtectedLabel: "Được bảo vệ",
       operationSkippedLabel: "Không thay đổi",
-      operationNeedsReviewBanner: "Quá trình xử lý tạm dừng để kiểm tra lại do dữ liệu thay đổi, cần xác nhận thêm chỗ học trực tiếp hoặc quyền thao tác thay đổi.",
+      operationNeedsReviewBanner:
+        "Quá trình xử lý tạm dừng để kiểm tra lại do dữ liệu thay đổi, cần xác nhận thêm chỗ học trực tiếp hoặc quyền thao tác thay đổi.",
       operationCompletedBanner: "Đã hoàn tất xóa phân công.",
-      operationCancelledBanner: "Thao tác đã được hủy trước khi áp dụng thay đổi.",
+      operationCancelledBanner:
+        "Thao tác đã được hủy trước khi áp dụng thay đổi.",
       retryOperation: "Thử lại",
       cancelOperation: "Hủy thao tác",
       closeDialog: "Đóng",
@@ -1592,36 +1611,42 @@ export const vi: Messages = {
       addedUsers: "Thêm mới",
       removedUsers: "Loại khỏi phân công",
       unchangedUsers: "Giữ nguyên",
-      pairsHeading: "Ghi danh bị ảnh hưởng",
-      pairsHelper: "Một nhân viên có thể có nhiều ghi danh nếu được phân công nhiều khóa học. Ví dụ: 10 nhân viên phân công 5 khóa học có thể tạo ra 50 ghi danh.",
-      totalAffectedPairs: "Tổng số ghi danh bị ảnh hưởng",
+      pairsHeading: "Tác động đến quyền học",
+      pairsHelper:
+        "Mỗi lượt học tương ứng với một nhân viên và một khóa học. Ví dụ: 10 nhân viên được phân công 5 khóa học tương ứng với 50 lượt học.",
+      totalAffectedPairs: "Tổng số lượt học bị ảnh hưởng",
       uniqueEmployees: "Số nhân viên bị ảnh hưởng",
       existingActive: "Đang có quyền học",
-      potentialNewGrants: "Dự kiến ghi danh mới",
+      potentialNewGrants: "Dự kiến cấp quyền học mới",
       potentiallyRevocable: "Có thể thu hồi quyền học",
       effectiveDeadlineChanges: "Thay đổi hạn hoàn thành",
       affectedPendingRequests: "Yêu cầu đăng ký chờ duyệt bị ảnh hưởng",
       protectionHeading: "Bảo vệ quyền học tập",
-      protectionHelper: "Các ghi danh có tiến độ học tập, quyền học từ nguồn khác hoặc dữ liệu lịch sử sẽ được giữ lại khi thu hồi.",
-      protectionRevokeScopeNote: "Số liệu bảo vệ khi thu hồi chỉ đếm các ghi danh sắp mất quyền từ phân công này.",
-      protectionAllAffectedNote: "Phân bổ lý do bảo vệ trên toàn bộ danh sách ghi danh bị ảnh hưởng (mỗi ghi danh chỉ tính theo lý do ưu tiên cao nhất):",
-      noRevocableHint: "Không có ghi danh nào đủ điều kiện thu hồi quyền học trong bản xem trước này. Hệ thống vẫn kiểm tra lại dữ liệu thực tế tại thời điểm xác nhận.",
+      protectionHelper:
+        "Hệ thống bảo vệ quyền học của nhân viên nếu đã phát sinh dữ liệu học tập, còn quyền học từ nguồn khác hoặc có lịch sử cần được giữ lại.",
+      protectionRevokeScopeNote:
+        "Chỉ thống kê những lượt học cần được bảo vệ khi không còn quyền học từ phân công này.",
+      protectionAllAffectedNote:
+        "Thống kê các lý do bảo vệ trong toàn bộ lượt học bị ảnh hưởng. Mỗi lượt học được tính một lần theo lý do bảo vệ chính.",
+      noRevocableHint:
+        "Không có quyền học nào dự kiến đủ điều kiện thu hồi. Hệ thống sẽ kiểm tra lại dữ liệu trước và trong quá trình thực hiện.",
       protectedLearning: "Đã có hoạt động hoặc kết quả học tập",
       protectedOtherSource: "Có quyền học từ nguồn khác",
-      protectedLegacyUnknown: "Ghi danh cũ chưa xác định nguồn",
-      excludedAdminManual: "Đã được quản trị viên hủy ghi danh",
+      protectedLegacyUnknown: "Quyền học từ dữ liệu cũ",
+      excludedAdminManual: "Đã được quản trị viên hủy quyền học",
       protectedOfflineSeat: "Đã đăng ký chỗ học trực tiếp",
-      protectedOfflineAttendance: "Đã điểm danh hoặc ký xác nhận buổi học trực tiếp",
+      protectedOfflineAttendance:
+        "Đã điểm danh hoặc ký xác nhận buổi học trực tiếp",
       showAllProtections: "Xem tất cả hạng mục bảo vệ",
       hideZeroProtections: "Thu gọn hạng mục bằng 0",
       offlineWarning: (seats, attended, sessions) =>
         `Lưu ý buổi học trực tiếp: có ${seats} chỗ đã đăng ký và ${attended} lượt đã điểm danh hoặc đang diễn ra trên ${sessions} buổi học.`,
-      affectedItemsHeading: "Danh sách ghi danh bị ảnh hưởng",
+      affectedItemsHeading: "Danh sách lượt học bị ảnh hưởng",
       paginationSummary: (from, to, total) =>
-        `Hiển thị ${from}–${to} trên ${total} ghi danh`,
+        `Hiển thị ${from}–${to} trên ${total} lượt học`,
       searchItemsPlaceholder: "Tìm theo tên, tài khoản, mã NV hoặc khóa học",
       allOutcomes: "Tất cả kết quả",
-      emptyItems: "Không có ghi danh nào khớp điều kiện tìm kiếm hoặc bộ lọc.",
+      emptyItems: "Không có lượt học nào phù hợp với điều kiện tìm kiếm hoặc bộ lọc.",
       deadlineStatus: {
         extended: "Gia hạn",
         shortened: "Rút ngắn",
@@ -1638,12 +1663,12 @@ export const vi: Messages = {
         deadline: "Hạn hoàn thành dự kiến",
       },
       outcomes: {
-        POTENTIAL_NEW_GRANT: "Dự kiến ghi danh mới",
+        POTENTIAL_NEW_GRANT: "Dự kiến cấp quyền học mới",
         REVOKE_CANDIDATE: "Có thể thu hồi quyền học",
         PROTECTED_OTHER_SOURCE: "Giữ lại do có quyền học từ nguồn khác",
-        PROTECTED_LEGACY_UNKNOWN: "Giữ lại do ghi danh cũ",
+        PROTECTED_LEGACY_UNKNOWN: "Giữ lại quyền học từ dữ liệu cũ",
         PROTECTED_LEARNING: "Giữ lại do đã phát sinh hoạt động học tập",
-        EXCLUDED_ADMIN_MANUAL: "Đã được quản trị viên hủy ghi danh",
+        EXCLUDED_ADMIN_MANUAL: "Đã được quản trị viên hủy quyền học",
         DEADLINE_CHANGE: "Thay đổi hạn hoàn thành",
         PENDING_REQUEST_AFFECTED: "Yêu cầu đăng ký chờ duyệt",
         UNCHANGED: "Không thay đổi",
@@ -1651,38 +1676,41 @@ export const vi: Messages = {
       },
       protections: {
         COMPLETED_OR_CERTIFIED: "Đã hoàn thành hoặc có chứng chỉ",
-        OFFLINE_ACTIVE_OR_ATTENDED: "Đã điểm danh hoặc buổi học trực tiếp đang diễn ra",
+        OFFLINE_ACTIVE_OR_ATTENDED:
+          "Đã điểm danh hoặc buổi học trực tiếp đang diễn ra",
         OFFLINE_REGISTERED_SEAT: "Đã đăng ký chỗ học trực tiếp",
         ACTIVE_ASSESSMENT_TIMER: "Đang làm bài kiểm tra tính giờ",
         ASSESSMENT_ATTEMPT: "Đã có lượt làm bài kiểm tra",
         HOMEWORK_SUBMISSION: "Đã nộp bài tập",
         IN_PROGRESS_LEARNING: "Đang có tiến độ học tập",
         OTHER_ACTIVE_SOURCE: "Có quyền học từ nguồn khác",
-        LEGACY_UNKNOWN: "Ghi danh cũ chưa xác định nguồn",
-        ADMIN_MANUAL_EXCLUDED: "Đã được quản trị viên hủy ghi danh",
+        LEGACY_UNKNOWN: "Quyền học từ dữ liệu cũ",
+        ADMIN_MANUAL_EXCLUDED: "Đã được quản trị viên hủy quyền học",
       },
     },
     unionHint:
       "Người học đang hoạt động thuộc bất kỳ đối tượng đã chọn sẽ được phân công; mỗi người chỉ tính một lần.",
     policies: {
-      AUTO_ENROLL: "Ghi danh ngay khi phân công",
-      SELF_ENROLL: "Mở cho tự ghi danh",
-      APPROVAL_REQUIRED: "Mở ghi danh – cần duyệt",
+      AUTO_ENROLL: "Tự động cấp quyền học",
+      SELF_ENROLL: "Cho phép tự đăng ký học",
+      APPROVAL_REQUIRED: "Đăng ký học cần phê duyệt",
     },
-    editFullHint: "Chỉnh sửa đối tượng, chính sách, hạn hoàn thành hoặc ghi chú. Thay đổi đối tượng hoặc chính sách yêu cầu xem trước tác động và xác nhận.",
+    editFullHint:
+      "Chỉnh sửa đối tượng, chính sách, hạn hoàn thành hoặc ghi chú. Thay đổi đối tượng hoặc chính sách yêu cầu xem trước tác động và xác nhận.",
     enrollments: {
-      title: "Quản lý ghi danh quản trị",
-      description: "Hủy ghi danh trực tiếp bởi quản trị viên hoặc kích hoạt lại có thẩm quyền, tách biệt với từ chối yêu cầu đăng ký và thu hồi quyền học tự động.",
+      title: "Quản lý quyền học của nhân viên",
+      description:
+        "Quản trị viên có thể chủ động hủy hoặc khôi phục quyền học của nhân viên. Các thao tác này độc lập với việc duyệt yêu cầu đăng ký và thu hồi quyền học tự động.",
       searchPlaceholder: "Tìm học viên, mã NV, email hoặc khóa học...",
       allStatuses: "Tất cả trạng thái",
       activeStatus: "Đang có quyền học",
-      cancelledStatus: "Đã hủy ghi danh",
+      cancelledStatus: "Đã hủy quyền học",
       allReasons: "Mọi lý do hủy",
       reasons: {
-        ADMIN_MANUAL: "Quản trị viên hủy ghi danh",
+        ADMIN_MANUAL: "Quản trị viên hủy quyền học",
         SMART_REVOKE: "Thu hồi quyền học có điều kiện",
         LEARNER_SELF: "Học viên tự hủy",
-        LEGACY_UNKNOWN: "Ghi danh cũ chưa xác định nguồn",
+        LEGACY_UNKNOWN: "Quyền học từ dữ liệu cũ",
       },
       sourceTypes: {
         COURSE_ASSIGNMENT: "Phân công khóa học",
@@ -1691,7 +1719,7 @@ export const vi: Messages = {
         APPROVAL_REQUEST: "Yêu cầu được duyệt",
         ADMIN_MANUAL: "Quản trị viên cấp quyền",
         MANUAL_RETENTION: "Giữ quyền học hiện tại",
-        LEGACY_UNKNOWN: "Ghi danh cũ chưa xác định nguồn",
+        LEGACY_UNKNOWN: "Quyền học từ dữ liệu cũ",
       },
       columns: {
         learner: "Học viên",
@@ -1703,20 +1731,23 @@ export const vi: Messages = {
       },
       protectedBadge: "Có dữ liệu học tập được bảo vệ",
       offlineSeatsBadge: (count) => `${count} chỗ trực tiếp`,
-      cancelAction: "Hủy ghi danh",
+      cancelAction: "Hủy quyền học",
       reactivateAction: "Kích hoạt lại",
-      cancelTitle: "Hủy ghi danh bởi quản trị viên",
-      cancelSubtitle: "Chuyển ghi danh sang trạng thái đã hủy. Hệ thống sẽ không tự kích hoạt lại khi đồng bộ nhân sự hoặc quy tắc phân công.",
-      reactivateTitle: "Kích hoạt lại ghi danh",
-      reactivateSubtitle: "Khôi phục quyền học trên cùng hồ sơ ghi danh hiện có và lưu lại lịch sử cấp quyền của quản trị viên.",
+      cancelTitle: "Hủy quyền học của nhân viên",
+      cancelSubtitle:
+        "Sau khi hủy, nhân viên sẽ mất quyền học khóa này. Hệ thống không tự động khôi phục quyền học khi đồng bộ nhân sự hoặc phân công đào tạo.",
+      reactivateTitle: "Khôi phục quyền học",
+      reactivateSubtitle:
+        "Khôi phục quyền học của nhân viên trên hồ sơ học tập hiện có và lưu lại lịch sử thao tác của quản trị viên.",
       reasonLabel: "Lý do bắt buộc",
       reasonPlaceholder: "Nhập lý do nghiệp vụ...",
-      offlineConsentLabel: (count) => `Tôi đồng ý giải phóng ${count} chỗ học trực tiếp đang đăng ký`,
-      confirmCancel: "Xác nhận hủy ghi danh",
+      offlineConsentLabel: (count) =>
+        `Tôi đồng ý giải phóng ${count} chỗ học trực tiếp đang đăng ký`,
+      confirmCancel: "Xác nhận hủy quyền học",
       confirmReactivate: "Xác nhận kích hoạt lại",
-      cancelledToast: "Đã hủy ghi danh.",
-      reactivatedToast: "Đã kích hoạt lại ghi danh.",
-      empty: "Không có bản ghi ghi danh nào khớp bộ lọc.",
+      cancelledToast: "Đã hủy quyền học của nhân viên.",
+      reactivatedToast: "Đã khôi phục quyền học của nhân viên.",
+      empty: "Không có hồ sơ học tập nào phù hợp với bộ lọc.",
     },
     studio: {
       tabs: {
@@ -1811,7 +1842,7 @@ export const vi: Messages = {
         courseLabel: "Khóa học",
         programLabel: "Lộ trình",
         methodLabel: "Phương thức",
-        policyLabel: "Chính sách ghi danh",
+        policyLabel: "Chính sách đăng ký học",
         audienceLabel: "Đối tượng",
         estimatedLabel: "Dự kiến phân công",
         dueAtLabel: "Hạn hoàn thành",
@@ -1841,19 +1872,19 @@ export const vi: Messages = {
       },
       policyDescriptions: {
         AUTO_ENROLL:
-          "Đối tượng được ghi danh trực tiếp, tính vào bắt buộc hoàn thành.",
+          "Nhân viên thuộc đối tượng phân công sẽ tự động được cấp quyền học và có nghĩa vụ hoàn thành khóa học.",
         SELF_ENROLL:
-          "Đối tượng tự ghi danh tại Trung tâm đăng ký, không tính vào bắt buộc.",
+          "Nhân viên thuộc đối tượng phân công có thể chủ động đăng ký tại Trung tâm đăng ký. Khóa học không bắt buộc hoàn thành.",
         APPROVAL_REQUIRED:
-          "Đối tượng tự ghi danh tại Trung tâm đăng ký, cần được duyệt.",
+          "Nhân viên thuộc đối tượng phân công có thể gửi yêu cầu đăng ký tại Trung tâm đăng ký và cần được phê duyệt.",
       },
       programPolicyDescriptions: {
         AUTO_ENROLL:
-          "Đối tượng được ghi danh trực tiếp vào lộ trình và phải hoàn thành.",
+          "Nhân viên thuộc đối tượng phân công sẽ tự động được cấp quyền học lộ trình và có nghĩa vụ hoàn thành.",
         SELF_ENROLL:
-          "Đối tượng tự ghi danh lộ trình tại Trung tâm đăng ký, không tính vào bắt buộc.",
+          "Nhân viên thuộc đối tượng phân công có thể chủ động đăng ký lộ trình tại Trung tâm đăng ký. Lộ trình không bắt buộc hoàn thành.",
         APPROVAL_REQUIRED:
-          "Đối tượng tự ghi danh lộ trình tại Trung tâm đăng ký, cần được duyệt.",
+          "Nhân viên thuộc đối tượng phân công có thể gửi yêu cầu đăng ký lộ trình tại Trung tâm đăng ký và cần được phê duyệt.",
       },
       resultSummary: (items, learners) =>
         `Đã phân công ${items} nội dung cho ${learners} người học duy nhất.`,
@@ -1872,7 +1903,7 @@ export const vi: Messages = {
     approveTitle: "Chấp thuận đơn đăng ký?",
     rejectTitle: "Từ chối đơn đăng ký?",
     reviewHint:
-      "Mỗi đơn chỉ được duyệt một lần. Chấp thuận sẽ ghi danh người học vào các khóa học liên quan.",
+      "Mỗi yêu cầu chỉ được xử lý một lần. Khi được chấp thuận, người học sẽ được cấp quyền học các khóa đủ điều kiện.",
     statuses: {
       PENDING: "Đang chờ",
       APPROVED: "Đã chấp thuận",
@@ -4296,7 +4327,7 @@ export const vi: Messages = {
       approvalRequiredBadge: "Cần duyệt",
       assignedOnlyBadge: "Chỉ phân công",
       partialEnrollment: (active: number, total: number) =>
-        `Đã ghi danh ${active}/${total} khóa`,
+        `Đã có quyền học ${active}/${total} khóa`,
       noVisibleCourses:
         "Hiện chưa có khóa học nào khả dụng trong lộ trình này.",
       pendingApprovalBadge: "Chờ duyệt",
@@ -4434,7 +4465,12 @@ export const vi: Messages = {
       ["Tạo tài khoản", "Bảng điều khiển", "Tìm khóa học", "Thiết lập hồ sơ"],
       ["Đăng ký khóa học", "Cấu trúc khóa học", "Nộp bài tập", "Thảo luận"],
       ["Hồ sơ", "Thông báo", "Quyền riêng tư", "Mật khẩu"],
-      ["Phương thức thanh toán", "Chu kỳ thanh toán", "Chính sách hoàn tiền", "Gói đăng ký"],
+      [
+        "Phương thức thanh toán",
+        "Chu kỳ thanh toán",
+        "Chính sách hoàn tiền",
+        "Gói đăng ký",
+      ],
     ],
     cta: "Sẵn sàng bắt đầu học?",
     intro: "Tạo tài khoản miễn phí, lưu khóa học và tiếp tục từ lần học trước.",
@@ -4800,7 +4836,7 @@ export const vi: Messages = {
       },
       enrollmentApproved: {
         label: "Đơn đăng ký được duyệt",
-        description: "Thông báo học viên khi yêu cầu ghi danh được chấp thuận.",
+        description: "Thông báo cho học viên khi yêu cầu đăng ký học được chấp thuận.",
       },
       enrollmentRejected: {
         label: "Đơn đăng ký bị từ chối",
@@ -5314,7 +5350,7 @@ export const vi: Messages = {
     saveError: "Không thể lưu khảo sát. Vui lòng thử lại.",
     notAttachedError: "Khóa học này hiện chưa được gắn mẫu khảo sát.",
     enrollmentRequiredError:
-      "Bạn cần ghi danh đang hoạt động để gửi khảo sát này.",
+      "Bạn cần có quyền học khóa này để gửi khảo sát.",
     templateChangedError:
       "Mẫu khảo sát của khóa học đã thay đổi. Biểu mẫu đã được làm mới, vui lòng kiểm tra lại.",
     anonymityImmutableError:
