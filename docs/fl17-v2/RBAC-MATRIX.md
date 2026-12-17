@@ -1,0 +1,23 @@
+# FL-17 V2 — RBAC and Scope Matrix
+
+## 1. Academic Isolation Invariant
+
+All FL-17 assignment, program, and enrollment routes operate exclusively on `organizationId = 'default-academic'`. Private `Organization` workspaces use separate `/organizations/:id/*` routes and `TrainingAssignment`.
+
+## 2. Endpoint & Permission Matrix
+
+| Endpoint / Operation | Auth & Guard | Required Permission | Scope | Post-Lock Re-check |
+| --- | --- | --- | --- | --- |
+| `GET /admin/course-assignments/options` | `JwtAuthGuard`, `PermissionsGuard`, `@AcademicAccess()` | `course_assignment:view` | `default-academic` | N/A (read-only) |
+| `GET /admin/course-assignments` | `JwtAuthGuard`, `PermissionsGuard`, `@AcademicAccess()` | `course_assignment:view` | `default-academic` | N/A (read-only) |
+| `POST /admin/course-assignments` | `JwtAuthGuard`, `PermissionsGuard`, `@AcademicAccess()` | `course_assignment:create` | `default-academic` | Yes (`rbac.mutateAcademic`) |
+| `PATCH /admin/course-assignments/:id` *(Release 1)* | `JwtAuthGuard`, `PermissionsGuard`, `@AcademicAccess()` | `course_assignment:update` | `default-academic` | Yes (`rbac.mutateAcademic`) |
+| `POST /admin/course-assignments/:id/sync` | `JwtAuthGuard`, `PermissionsGuard`, `@AcademicAccess()` | `course_assignment:create` | `default-academic` | Yes (`rbac.mutateAcademic`) |
+| `DELETE /admin/course-assignments/:id` | `JwtAuthGuard`, `PermissionsGuard`, `@AcademicAccess()` | `course_assignment:delete` | `default-academic` | Yes (`rbac.mutateAcademic`) |
+| `GET /admin/enrollment-requests` | `JwtAuthGuard`, `PermissionsGuard`, `@AcademicAccess()` | `course_assignment:view` | `isSystemAdmin`: global; others: `managedOrgUnitIds` (`403` if empty) | N/A (read-only) |
+| `POST /admin/enrollment-requests/:id/approve\|reject` | `JwtAuthGuard`, `PermissionsGuard`, `@AcademicAccess()` | `course_assignment:update` | `isSystemAdmin`: global; others: `managedOrgUnitIds` (`404` outside scope) | Yes (`rbac.mutateAcademic` + `reviewScope`) |
+| `POST /enrollments`, `DELETE /enrollments/:courseId` | `JwtAuthGuard` | Active learner + active `default-academic` `Membership` | Self (`req.user.id`) | Yes (`requireAcademicLearner`) |
+
+## 3. Release 1 RBAC Decision
+
+`RBAC_MODULES.course_assignment` (`backend/src/rbac/rbac.constants.ts:8`) already defines `['view', 'create', 'update', 'delete']`. No new RBAC module or action is required for Release 1 `PATCH /admin/course-assignments/:id` — it uses the existing `course_assignment:update` permission.
