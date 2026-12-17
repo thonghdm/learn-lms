@@ -274,13 +274,17 @@ test.describe("FL-20 Admin Overview & Audit Logs UI (mocked API)", () => {
     );
 
     for (const locale of ["vi", "zh-TW", "en"] as const) {
-      await page.addInitScript((loc) => {
-        window.localStorage.setItem("lets-learn-locale", loc);
-      }, locale);
+      if (locale !== "vi") {
+        await page.evaluate((loc) => {
+          window.localStorage.setItem("lets-learn-admin-locale", loc);
+        }, locale);
+      }
       await page.setViewportSize({ width: 1280, height: 800 });
       await page.goto(`${origin}/admin`);
       await expect(page.locator("main")).toBeVisible();
       await expect(page.getByText("60%").first()).toBeVisible();
+      const warning = { vi: "Dữ liệu trước", en: "Data before", "zh-TW": "升級前" }[locale];
+      await expect(page.getByText(warning, { exact: false }).first()).toBeVisible();
 
       await page.setViewportSize({ width: 390, height: 844 });
       const overflow = await page.evaluate(

@@ -662,6 +662,21 @@ async function run() {
         { questionId: 'q-choice', value: 'No' },
       ],
     });
+    const six = await db.courseSurveyResponse.findMany({
+      where: { courseId: course.id, surveyTemplateId: tpl1.id, anonymous: true },
+    });
+    assert.equal(six.length, 6);
+    for (const response of six.slice(0, 5)) {
+      await db.courseSurveyResponse.update({
+        where: { id: response.id },
+        data: { answersJson: [...response.answersJson.filter(a => a.questionId !== 'q-opt'),
+          { questionId: 'q-opt', prompt: 'Notes', type: 'TEXT', value: 'private' }] },
+      });
+    }
+    const residual = await surveys.getAdminCourseSurveyReport(course.id, {});
+    const optional = residual.questionStats.find(q => q.questionId === 'q-opt');
+    assert.equal(optional.suppressed, true);
+    assert.equal(optional.answerCount, 1);
     const mixedSat = await reports.report('satisfaction', baseReportQuery, false);
     const mixedNamedRow = mixedSat.items.find((i) => i.username === 'fl12_mixed');
     assert.ok(mixedNamedRow);

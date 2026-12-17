@@ -16,7 +16,10 @@ it('recovers readiness after database failure and refuses probes on shutdown', a
   const controller = new ReadinessController({ $queryRaw: query } as unknown as PrismaService);
   await expect(controller.ready()).rejects.toMatchObject({ status: 503 });
   await expect(controller.ready()).resolves.toEqual({ status: 'ok' });
+  const pending = controller.ready();
+  controller.beginShutdown();
+  await expect(pending).rejects.toMatchObject({ status: 503 });
   controller.onModuleDestroy();
   await expect(controller.ready()).rejects.toMatchObject({ status: 503 });
-  expect(query).toHaveBeenCalledTimes(2);
+  expect(query).toHaveBeenCalledTimes(3);
 });

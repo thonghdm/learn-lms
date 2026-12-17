@@ -82,3 +82,7 @@ Fixture admin chỉ có role cũ có thể nhận 403 khi tải mẫu. Dùng sys
 ## Gate 5 — Kiểm tra hồi quy
 
 Tháng MBTI theo Asia/Ho_Chi_Minh. Chỉ tính người đồng ý chia sẻ vào phân bố. Ẩn phân bố khi phần còn lại từ 1 đến 9 người. Thử rút đồng ý và kiểm tra lại tháng trước. [Tổng quan](../PROJECT_OVERVIEW.md)
+
+### Rà soát cuối Gate 5
+
+Kiểm tra rút đồng ý trong nhóm 10 người rồi truy vấn lại tháng cũ. Đổi thời gian hoàn thành từ 16:59:59.999 UTC sang 17:00:00 UTC ngày cuối tháng phải chuyển sang tháng Việt Nam kế tiếp.

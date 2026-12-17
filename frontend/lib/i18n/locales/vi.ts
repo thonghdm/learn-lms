@@ -651,7 +651,7 @@ export const vi: Messages = {
     roleAndUnit: "Vai trò & đơn vị",
     distributionTotals: "Tổng nhân sự · Đơn vị · Vai trò · Đang làm · Đình chỉ",
     activityTooltip: (period, label, count) =>
-      `${period}: ${label} · ${count} người hoạt động`,
+      `${period}: ${label} · ${count} người học`,
     employeeCode: "Mã nhân viên",
     orgUnitName: "Đơn vị",
     createSurvey: "Tạo mẫu khảo sát",
@@ -685,7 +685,8 @@ export const vi: Messages = {
     distinctFailedIps24h: "IP đăng nhập thất bại · 24 giờ",
     writeEvents7d: "Thao tác ghi · 7 ngày",
     org: "Cơ cấu tổ chức",
-    activity: "Người dùng hoạt động",
+    activity: "Người học có hoạt động",
+    activityCoverage: "Dữ liệu trước khi nâng cấp có thể thiếu. Hoạt động được tính theo giờ Việt Nam và đơn vị lúc học. Hoạt động chưa rõ đơn vị chỉ tính vào tổng toàn hệ thống. Chỉ tính tài khoản và tư cách thành viên còn hoạt động.",
     day: "Theo ngày",
     week: "Theo tuần",
     month: "Theo tháng",

@@ -670,6 +670,31 @@ describe('FL-29 personality assessment extended verification (PostgreSQL)', () =
       groups: { NF: 10 },
     });
 
+    const participant = unitADirect[0].id;
+    const distribution = async () => {
+      const response = await http().get(reportUrl).set(multiAuth).expect(200);
+      return response.body.rows.find((row: { id: string }) => row.id === unitA.id).personality;
+    };
+    await db.personalityPreference.update({
+      where: { userId: participant }, data: { shareAggregates: false },
+    });
+    expect(await distribution()).toEqual({ suppressed: true });
+    await db.personalityPreference.update({
+      where: { userId: participant }, data: { shareAggregates: true },
+    });
+    for (const [instant, suppressed] of [
+      ['2025-03-31T16:59:59.999Z', false],
+      ['2025-03-31T17:00:00.000Z', true],
+    ] as const) {
+      await db.personalityAttempt.updateMany({
+        where: { userId: participant }, data: { completedAt: new Date(instant) },
+      });
+      expect((await distribution()).suppressed).toBe(suppressed);
+    }
+    await db.personalityAttempt.updateMany({
+      where: { userId: participant }, data: { completedAt: stamp },
+    });
+
     const childRes = await http().get(reportUrl).set(childAuth).expect(200);
     expect(childRes.body.rows).toHaveLength(1);
     expect(childRes.body.rows[0].id).toBe(childA1.id);

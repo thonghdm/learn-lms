@@ -1581,3 +1581,5 @@ Tám ca thất bại gồm 3 kịch bản homework, 1 migration, 1 media, 1 RBAC
 ## Gate 5 — Báo cáo và vận hành
 
 Lưu hoạt động học theo ngày và đơn vị phát sinh trong 24 tháng, tách nhân sự hiện tại, giới hạn dữ liệu ẩn danh, kiểm tra lại phạm vi CSV và chờ worker khi dừng. Xem [FL-06](flows/FL-06-lesson.md), [FL-12](flows/FL-12-feedback.md), [FL-20](flows/FL-20-admin-reports.md), [FL-23](flows/FL-23-team.md), [FL-27](flows/FL-27-startup-jobs.md), [FL-29](flows/FL-29-personality-assessment.md) và [thiết kế](BUG-17122026/GATE-5-DESIGN.md).
+
+Rà soát cuối Gate 5 bổ sung [ẩn nhóm nhỏ suy ra từ tổng](flows/FL-12-feedback.md), [cảnh báo lịch sử ba ngôn ngữ](flows/FL-20-admin-reports.md) và [readiness khi dừng](flows/FL-27-startup-jobs.md).

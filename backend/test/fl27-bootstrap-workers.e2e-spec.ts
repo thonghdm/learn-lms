@@ -172,6 +172,10 @@ describe('FL-27 bootstrap, migrations, and background workers', () => {
 
         const app = moduleRef.createNestApplication();
         app.enableShutdownHooks();
+        let release!: () => void;
+        const blocked = new Promise<void>(resolve => { release = resolve; });
+        const active = jest.spyOn(app.get(LeaveDateService), 'suspendDeparted')
+          .mockImplementationOnce(async () => { await blocked; });
         await app.init();
 
         const workers = [
@@ -188,7 +192,15 @@ describe('FL-27 bootstrap, migrations, and background workers', () => {
         const disconnect = jest.spyOn(app.get(PrismaService), "onApplicationShutdown");
         const spies = workers.map((w) => jest.spyOn(w, 'onModuleDestroy'));
 
-        await app.close();
+        const closing = app.close();
+        await new Promise(resolve => setImmediate(resolve));
+        try {
+          expect(active).toHaveBeenCalledTimes(1);
+          expect(disconnect).not.toHaveBeenCalled();
+        } finally {
+          release();
+          await closing;
+        }
 
         expect(disconnect).toHaveBeenCalledTimes(1);
         for (const spy of spies) {

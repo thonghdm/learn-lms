@@ -717,7 +717,8 @@ export class CourseSurveyService {
       const anonStats = collect(anonCurrent);
       const qAnonSuppressed =
         currentAnonSuppressed ||
-        isAnonymousCohortSuppressed(anonStats.answeredUsers.size);
+        isAnonymousCohortSuppressed(anonStats.answeredUsers.size) ||
+        isAnonymousCohortSuppressed(distinctAnonCurrent - anonStats.answeredUsers.size);
 
       if (qAnonSuppressed) {
         if (idStats.answerCount === 0) {
@@ -759,7 +760,10 @@ export class CourseSurveyService {
       if (q.type === 'SINGLE_CHOICE' || q.type === 'MULTIPLE_CHOICE') {
         if (anonStats.answeredUsers.size >= MIN_ANONYMOUS_COHORT) {
           for (const users of anonStats.optionUsers.values()) {
-            if (isAnonymousCohortSuppressed(users.size)) {
+            if (
+              isAnonymousCohortSuppressed(users.size) ||
+              isAnonymousCohortSuppressed(anonStats.answeredUsers.size - users.size)
+            ) {
               optionBreakdownSuppressed = true;
               break;
             }

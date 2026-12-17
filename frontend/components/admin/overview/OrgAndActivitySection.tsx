@@ -40,6 +40,7 @@ export function OrgAndActivitySection({ data }: { data: OverviewSummary }) {
             }))}
           />
         </div>
+        <p className="text-sm text-muted-foreground">{d.activityCoverage}</p>
         <div
           aria-label={d.activity}
           className="grid h-52 items-end gap-2 sm:gap-3"

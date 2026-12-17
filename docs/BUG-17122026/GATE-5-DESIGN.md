@@ -33,3 +33,24 @@ Worktree độc lập D:/HUIYI/gate5, nhánh feat/gate-5-reporting-operations t�
 - Chưa kiểm chứng trình duyệt, ma trận mọi tổ hợp bộ lọc, tải thực tế, SIGTERM giữa công việc trên máy Linux và toàn bộ suite tích hợp. Không triển khai production. Không thay đổi Gate 3, AI, chứng chỉ, hoàn thành theo điểm danh hoặc realtime nhiều máy.
 
 GATE 5 — READY FOR REVIEW
+
+## Rà soát cuối trước tích hợp
+
+Bắt đầu từ 99ebef3e13da27ede547e5820d5f3cc037395378 trên feat/gate-5-reporting-operations. Node v24.24.0, pnpm 10.28.2, PostgreSQL 16 riêng cổng 55465, schema e2e_* qua TEST_DATABASE_URL. Không thay đổi migration hoặc hợp đồng nguồn.
+
+- M16/M18. backend/test/fl20-reports-audit.e2e-spec.ts xác nhận cùng một người có nhiều nguồn vẫn chỉ tính một lần, chuyển đơn vị không chuyển hoạt động cũ, vô hiệu hóa tài khoản loại khỏi tổng và hoạt động legacy thiếu đơn vị chỉ vào tổng toàn cục. Đây là báo cáo hoạt động của người còn đủ điều kiện, không phải ảnh chụp toàn bộ biên chế quá khứ. Hai lần nộp cùng ngày tạo một dòng thống kê, rollback xóa cả dữ liệu nguồn và thống kê trong giao dịch. Kiểm tra biên lưu 24 tháng và giữ nguồn. Chưa kiểm tra phục hồi dữ liệu đã mất.
+- M17. CourseSurveyService trước đây chỉ xét số người trả lời hoặc chọn, bỏ sót nhóm không chọn. Với 5/6 trả lời, bản gốc trả suppressed=false. Kiểm tra lại sau khi sửa fixture chứa prompt bằng cách nạp riêng service ở 99ebef3 qua TypeScript vào tiến trình kiểm thử. Bản sửa ẩn phần ẩn danh, giữ thống kê định danh. node test/fl12-review-survey.verify.cjs đạt 12/12. Chưa thử mọi tổ hợp nhiều lựa chọn hoặc suy luận qua nhiều thời điểm.
+- M21. Trước đây readiness chỉ chuyển trạng thái khi tới hook của controller, có thể muộn hơn worker trong module phụ thuộc. Đăng ký đánh dấu dừng trước listener của Nest cho SIGINT và SIGTERM. Unit kiểm tra probe đang chờ và phục hồi sau lỗi DB. Kiểm tra app.close() với công việc bị giữ bằng promise. Chưa gửi tín hiệu hệ điều hành giữa tác vụ trên Linux.
+- M23. pnpm test:e2e --runInBand fl20-reports-audit đạt 12/12 trong 30,726 giây. Có thay đổi lượt xem bằng kết nối khác sau bước đếm, kiểm tra snapshot CSV và thu hồi phạm vi trước trả tệp. Kiểm tra giới hạn 10.000/10.001, BOM và công thức. Không đo tải lớn hay mọi loại CSV đồng thời.
+- Backend pnpm --filter lets-learn build và pnpm exec tsc --noEmit thành công. pnpm test --runInBand gate5 worker-drain chạy 18 suite, 79/79 trong 76,469 giây.
+- Frontend pnpm build, pnpm exec tsc --noEmit và pnpm lint thành công với 4 cảnh báo lint. Playwright Chromium trên next start, BFF giả lập, lọc tests/fl20-reports-audit.spec.ts -g "render cleanly" đạt 1/1 trong 7,2 giây. Kiểm tra chú thích ở vi/en/zh-TW, 1280 và tràn ngang 390 px. Fixture cũ dùng sai khóa ngôn ngữ. Chưa thử trình duyệt nối API thật.
+
+### Điều kiện tích hợp Gate 3
+
+Kiểm tra lại việc ghi AssessmentAttempt tại backend/src/learner/learner-work.service.ts và HomeworkSubmissionAttempt tại backend/src/homework/homework.service.ts sau tích hợp. Trigger hiện dựa vào INSERT với submittedAt và liên kết nguồn trong cùng giao dịch. Nếu tạo dòng khi mở phiên rồi UPDATE để nộp, đổi tên bảng, chạy backfill hoặc thay liên kết khóa học, cần kiểm tra lại thời điểm ghi, phạm vi học thuật và đơn vị. Không coi khử trùng thống kê theo ngày là bảo đảm idempotency của lần nộp. Chạy lại replay, rollback, homework và assessment trên SHA tích hợp ở Gate 6.
+
+### Kết quả chạy chung
+
+PRIVATE_ORGANIZATIONS_ENABLED=true, pnpm test:e2e --runInBand fl20-reports-audit fl29-personality-assessment fl27-bootstrap-workers đạt 24/25 trong 165,841 giây. FL-29 đạt, bao gồm rút đồng ý, chuyển đơn vị và biên tháng lúc 17:00 UTC. FL-27 đạt ca đóng app khi đang chạy việc. Ca kiểm tra biến cấu hình production vượt timeout subprocess 15 giây. Chạy lại pnpm test:e2e --runInBand fl27-bootstrap-workers -t "rejects missing or invalid production" đạt 1/1 trong 23,726 giây, giữ nguyên timeout. Chưa xác định nguyên nhân timeout ban đầu.
+
+GATE 5 — READY FOR INTEGRATION

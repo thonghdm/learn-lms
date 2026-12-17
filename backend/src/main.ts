@@ -1,6 +1,7 @@
 import { NestFactory } from '@nestjs/core';
 import { NestExpressApplication } from '@nestjs/platform-express';
 import { registerAdminJsonParsers } from './admin/admin-json-parsers';
+import { ReadinessController } from './readiness.controller';
 import { AppModule } from './app.module';
 import { ValidationPipe } from '@nestjs/common';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
@@ -14,6 +15,9 @@ async function bootstrap() {
   await runAutoMigrations();
 
   const app = await NestFactory.create<NestExpressApplication>(AppModule);
+  const readiness = app.get(ReadinessController);
+  process.once('SIGTERM', readiness.beginShutdown);
+  process.once('SIGINT', readiness.beginShutdown);
   app.enableShutdownHooks();
   if (process.env.TRUST_PROXY === 'true') {
     app.set('trust proxy', 1);

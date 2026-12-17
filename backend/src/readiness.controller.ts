@@ -6,8 +6,14 @@ export class ReadinessController {
   constructor(private readonly db: PrismaService) {}
   private stopping = false;
 
-  onModuleDestroy() {
+  readonly beginShutdown = () => {
     this.stopping = true;
+  };
+
+  onModuleDestroy() {
+    this.beginShutdown();
+    process.off('SIGTERM', this.beginShutdown);
+    process.off('SIGINT', this.beginShutdown);
   }
 
   @Get('ready')
