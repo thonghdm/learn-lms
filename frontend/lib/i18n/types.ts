@@ -1087,32 +1087,65 @@ export interface Messages {
   };
   homeLanding: {
     hero: {
-      eyebrow: string;
       title: string;
       description: string;
+      signIn: string;
+      goToDashboard: string;
       browse: string;
       createAccount: string;
-      learners: string;
-      lessons: string;
-      access: string;
-      currentPath: string;
-      pathName: string;
-      researchMethods: string;
-      complete: string;
-      wireframeSystems: string;
-      duration: string;
-      designCritique: string;
-      next: string;
-      guidedLearning: string;
-      guidedDescription: string;
+      pillars: {
+        deadlinesTitle: string;
+        deadlinesDesc: string;
+        assessmentsTitle: string;
+        assessmentsDesc: string;
+        attendanceTitle: string;
+        attendanceDesc: string;
+      };
+      workspaces: {
+        title: string;
+        badge: string;
+        items: {
+          dashboardTitle: string;
+          dashboardDesc: string;
+          catalogTitle: string;
+          catalogDesc: string;
+          teamTitle: string;
+          teamDesc: string;
+          attendanceTitle: string;
+          attendanceDesc: string;
+        };
+      };
     };
     featured: {
-      eyebrow: string;
       title: string;
+      description: string;
       browse: string;
       errorTitle: string;
       emptyTitle: string;
       emptyDescription: string;
+    };
+    workflow: {
+      title: string;
+      description: string;
+      openDashboard: string;
+      browseCatalog: string;
+      steps: {
+        assignTitle: string;
+        assignDesc: string;
+        learnTitle: string;
+        learnDesc: string;
+        assessTitle: string;
+        assessDesc: string;
+        certifyTitle: string;
+        certifyDesc: string;
+      };
+    };
+    portalCta: {
+      title: string;
+      description: string;
+      signIn: string;
+      createAccount: string;
+      contact: string;
     };
   };
   signUpForm: {
@@ -3315,6 +3348,9 @@ export interface LearningUiMessages {
   organizations: string;
   browse: string;
   profile: string;
+  roleAdmin: string;
+  roleManager: string;
+  roleLearner: string;
   signOut: string;
   signIn: string;
   getStarted: string;

@@ -38,7 +38,7 @@ export function useWorkspaceNav(inAdminConsole = false) {
   }, [status, userId, token]);
 
   const navItems: WorkspaceNavItem[] = [];
-  if (status !== "authenticated") return { navItems, status };
+  if (status !== "authenticated") return { navItems, status, scope: null };
 
   const scope = result && result.userId === userId && result.token === token
     ? result.scope
@@ -60,5 +60,5 @@ export function useWorkspaceNav(inAdminConsole = false) {
   if (inAdminConsole || scope?.canAccessConsole) {
     navItems.push({ name: t.attendance.admin, path: "/admin" });
   }
-  return { navItems, status };
+  return { navItems, status, scope };
 }

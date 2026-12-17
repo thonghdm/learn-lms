@@ -42,8 +42,10 @@ import { ThemeToggle } from "@/components/theme/theme-toggle";
 import { SUPPORTED_LOCALES } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import { useWorkspaceNav } from "@/hooks/useWorkspaceNav";
+import { useAuth } from "@/hooks/useAuth";
 
 import { SiteBrand } from "./site-brand";
+import { UserAccountMenu } from "./user-account-menu";
 import { WorkspaceTabs } from "./WorkspaceTabs";
 import { useLocale } from "@/lib/i18n/use-locale";
 import { useNotificationRealtime } from "@/components/learner/NotificationRealtimeProvider";
@@ -66,7 +68,15 @@ export function MainNav({
     SUPPORTED_LOCALES.find((item) => item.value === locale) ??
     SUPPORTED_LOCALES[0];
   const pathname = usePathname();
-  const { navItems, status } = useWorkspaceNav();
+  const { navItems, status, scope } = useWorkspaceNav();
+  const { user } = useAuth();
+  const displayName = user?.name || user?.username || d.profile;
+  const roleLabel =
+    scope?.canAccessConsole || user?.role?.toUpperCase() === "ADMIN"
+      ? d.roleAdmin
+      : scope?.hasAccess
+        ? d.roleManager
+        : d.roleLearner;
   const [openPath, setOpenPath] = useState<string | null>(null);
   const mobileMenuOpen =
     controlledOpen !== undefined ? controlledOpen : openPath === pathname;
@@ -137,7 +147,7 @@ export function MainNav({
           <WorkspaceTabs items={navItems} label={d.navMain} />
         </div>
 
-        <div className="hidden items-center gap-2 md:flex">
+        <div className="hidden items-center gap-1.5 md:flex lg:gap-2">
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <Button
@@ -177,18 +187,18 @@ export function MainNav({
               ))}
             </DropdownMenuContent>
           </DropdownMenu>
-          <ThemeToggle />
+          <ThemeToggle className="size-8 rounded-full" />
           {status === "loading" ? (
             <LoadingRegion label={t.common.loading.default}>
-              <Skeleton className="h-9 w-40" />
+              <Skeleton className="h-8 w-36 rounded-full" />
             </LoadingRegion>
           ) : status === "authenticated" ? (
             <>
               <Button
                 variant="ghost"
-                size="icon"
+                size="icon-sm"
                 asChild
-                className="relative text-muted-foreground hover:text-foreground"
+                className="relative rounded-full text-muted-foreground hover:text-foreground"
               >
                 <Link
                   href="/dashboard/notifications"
@@ -205,41 +215,29 @@ export function MainNav({
                   ) : null}
                 </Link>
               </Button>
-              <Button
-                variant="ghost"
-                size="icon"
-                asChild
-                className="text-muted-foreground hover:text-foreground"
-              >
-                <Link
-                  href="/profile"
-                  aria-current={isActive("/profile") ? "page" : undefined}
-                >
-                  <User aria-hidden="true" className="size-4" />
-                  <span className="sr-only">{d.profile}</span>
-                </Link>
-              </Button>
-              <ButtonLoading
-                variant="ghost"
-                loading={signOutMutation.pending}
-                loadingText={t.common.loading.signingOut}
-                onClick={() => void handleSignOut()}
-                className="text-muted-foreground hover:text-foreground"
-              >
-                <LogOut aria-hidden="true" />
-                {d.signOut}
-              </ButtonLoading>
+              <UserAccountMenu
+                displayName={displayName}
+                roleLabel={roleLabel}
+                email={user?.email}
+                profileLabel={d.profile}
+                signOutLabel={d.signOut}
+                signingOutLabel={t.common.loading.signingOut}
+                isSigningOut={signOutMutation.pending}
+                onSignOut={() => void handleSignOut()}
+                compactOnMd
+              />
             </>
           ) : (
             <>
               <Button
                 variant="ghost"
+                size="sm"
                 asChild
-                className="text-muted-foreground hover:text-foreground"
+                className="h-8 rounded-full px-3 text-muted-foreground hover:text-foreground"
               >
                 <Link href="/auth/signin">{d.signIn}</Link>
               </Button>
-              <Button asChild>
+              <Button size="sm" asChild className="h-8 rounded-full px-3.5">
                 <Link href="/auth/signup">{d.getStarted}</Link>
               </Button>
             </>
