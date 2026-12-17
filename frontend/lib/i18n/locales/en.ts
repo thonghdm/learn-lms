@@ -1515,6 +1515,15 @@ export const en: Messages = {
     syncIneligible: "This rule is not automatic or has no eligible published content.",
     syncFailed: "Sync failed. Check permissions and retry this page.",
     syncResult: (s, k, f) => `Enrolled ${s}, skipped ${k}, failed ${f}.`,
+    editAction: "Edit",
+    editTitle: "Edit assignment",
+    editSubtitle: "Update completion deadline or note for this assignment rule.",
+    editReadOnlyHint: "Course, program, targets, and enrollment policy cannot be changed.",
+    saveChanges: "Save changes",
+    updated: "Assignment updated",
+    conflictHint: "This rule was modified by another administrator. Your unsaved edits are preserved; reload the latest version before saving.",
+    reloadLatest: "Reload latest",
+    clearDueAt: "Clear deadline",
     unionHint:
       "Active learners matching any selected target are included, with each learner counted once.",
     policies: {

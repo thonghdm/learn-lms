@@ -6,6 +6,7 @@ import {
   Delete,
   Get,
   Param,
+  Patch,
   Post,
   Query,
   Req,
@@ -23,6 +24,7 @@ import {
   AssignmentsQueryDto,
   CreateAssignmentDto,
   SyncAssignmentDto,
+  UpdateAssignmentMetadataDto,
 } from './assignment.dto';
 @Controller('admin/course-assignments')
 @AcademicAccess()
@@ -55,6 +57,15 @@ export class AssignmentsController {
   @RequirePermission('course_assignment', 'create')
   sync(@Req() req, @Param('id') id: string, @Body() dto: SyncAssignmentDto) {
     return this.service.sync(req.user, id, dto?.after);
+  }
+  @Patch(':id')
+  @RequirePermission('course_assignment', 'update')
+  update(
+    @Req() req,
+    @Param('id') id: string,
+    @Body() dto: UpdateAssignmentMetadataDto,
+  ) {
+    return this.service.updateMetadata(req.user, id, dto);
   }
   @Delete(':id') @RequirePermission('course_assignment', 'delete') remove(
     @Req() req,

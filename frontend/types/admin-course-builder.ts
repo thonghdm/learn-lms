@@ -277,6 +277,8 @@ export interface AssignmentRule {
   matchedUserCount: number;
   dueAt: string | null;
   note: string | null;
+  revision: number;
+  updatedAt?: string;
 }
 export interface AssignmentPayload {
   courseId?: string;

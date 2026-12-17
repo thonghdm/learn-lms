@@ -2236,6 +2236,15 @@ export interface CourseAssignmentsMessages {
   syncIneligible: string;
   syncFailed: string;
   syncResult: (success: number, skipped: number, failed: number) => string;
+  editAction: string;
+  editTitle: string;
+  editSubtitle: string;
+  editReadOnlyHint: string;
+  saveChanges: string;
+  updated: string;
+  conflictHint: string;
+  reloadLatest: string;
+  clearDueAt: string;
   policies: Record<"AUTO_ENROLL" | "SELF_ENROLL" | "APPROVAL_REQUIRED", string>;
   studio: {
     tabs: {

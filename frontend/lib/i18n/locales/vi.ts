@@ -1514,6 +1514,15 @@ export const vi: Messages = {
     syncIneligible: "Quy tắc không tự ghi danh hoặc chưa có nội dung đã xuất bản.",
     syncFailed: "Đồng bộ thất bại. Kiểm tra quyền và thử lại trang này.",
     syncResult: (s, k, f) => `Đã ghi danh ${s}, bỏ qua ${k}, lỗi ${f}.`,
+    editAction: "Chỉnh sửa",
+    editTitle: "Chỉnh sửa phân công",
+    editSubtitle: "Cập nhật hạn hoàn thành hoặc ghi chú cho quy tắc phân công này.",
+    editReadOnlyHint: "Khóa học, chương trình, đối tượng và chính sách ghi danh không thể thay đổi.",
+    saveChanges: "Lưu thay đổi",
+    updated: "Đã cập nhật phân công",
+    conflictHint: "Quy tắc này đã được quản trị viên khác thay đổi. Nội dung bạn đang nhập vẫn được giữ; hãy tải lại phiên bản mới nhất trước khi lưu.",
+    reloadLatest: "Tải lại bản mới nhất",
+    clearDueAt: "Xóa hạn",
     unionHint:
       "Người học đang hoạt động thuộc bất kỳ đối tượng đã chọn sẽ được phân công; mỗi người chỉ tính một lần.",
     policies: {

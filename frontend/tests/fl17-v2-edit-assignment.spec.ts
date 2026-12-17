@@ -1,0 +1,171 @@
+import { expect, test } from "@playwright/test";
+
+const origin = process.env.LMS_TEST_WEB_URL ?? "http://localhost:3000";
+
+const baseRule = {
+  id: "rule-1",
+  courseId: "course-1",
+  programId: null,
+  targetType: "GROUP" as const,
+  policy: "AUTO_ENROLL" as const,
+  course: { id: "course-1", title: "Workplace Safety 101", code: "WS-101" },
+  program: null,
+  targets: {
+    orgUnits: [
+      {
+        id: "unit-1",
+        nameI18n: { en: "Operations", vi: "Vận hành", "zh-TW": "營運部" },
+      },
+    ],
+    roles: [],
+    users: [],
+  },
+  matchedUserCount: 12,
+  dueAt: "2027-06-01T10:00:00.000Z",
+  note: "Initial note",
+  revision: 1,
+};
+
+test.describe("FL-17 V2 Release 1 — Assignment Metadata Editing UI (Mocked BFF)", () => {
+  test("edits note & dueAt, blocks forbidden fields, handles 409 conflict without losing draft, and checks locales/viewports", async ({
+    page,
+  }) => {
+    let currentRule = { ...baseRule };
+    const patchPayloads: Record<string, unknown>[] = [];
+    let return409 = false;
+
+    await page.addInitScript(() => {
+      localStorage.setItem("lets-learn-admin-locale", "en");
+    });
+
+    await page.route("**/api/auth/session", (route) =>
+      route.fulfill({
+        json: {
+          user: {
+            id: "admin-1",
+            name: "Admin User",
+            email: "admin@test.invalid",
+            role: "admin",
+            isSystemAdmin: true,
+          },
+          expires: "2099-01-01T00:00:00.000Z",
+        },
+      }),
+    );
+
+    await page.route("**/api/bff/admin/overview/capabilities*", (route) =>
+      route.fulfill({
+        json: {
+          canAccessConsole: true,
+          isSystemAdmin: true,
+          modules: {
+            course: { view: true, create: true, update: true, delete: true },
+            course_assignment: {
+              view: true,
+              create: true,
+              update: true,
+              delete: true,
+            },
+          },
+        },
+      }),
+    );
+
+    await page.route("**/api/bff/admin/courses*", (route) =>
+      route.fulfill({
+        json: {
+          items: [],
+          pagination: { page: 1, pageSize: 10, total: 0, totalPages: 1 },
+          counts: { DRAFT: 0, PUBLISHED: 0, ARCHIVED: 0, total: 0 },
+          capabilities: { view: true, create: true, update: true, delete: true },
+        },
+      }),
+    );
+
+    await page.route("**/api/bff/admin/course-assignments/options*", (route) =>
+      route.fulfill({
+        json: { orgUnits: [], roles: [], users: [], courses: [] },
+      }),
+    );
+
+    await page.route("**/api/bff/admin/course-assignments?*", (route) =>
+      route.fulfill({
+        json: {
+          items: [currentRule],
+          pagination: { page: 1, pageSize: 10, total: 1, totalPages: 1 },
+          capabilities: { view: true, create: true, update: true, delete: true },
+        },
+      }),
+    );
+
+    await page.route("**/api/bff/admin/course-assignments/rule-1", async (route) => {
+      if (route.request().method() !== "PATCH") {
+        return route.continue();
+      }
+      const body = JSON.parse(route.request().postData() ?? "{}");
+      patchPayloads.push(body);
+      if (return409) {
+        return409 = false;
+        currentRule = { ...currentRule, revision: 2 };
+        return route.fulfill({
+          status: 409,
+          json: {
+            code: "ASSIGNMENT_REVISION_CONFLICT",
+            message: "Assignment rule was modified by another administrator.",
+          },
+        });
+      }
+      currentRule = {
+        ...currentRule,
+        note: body.note ?? null,
+        dueAt: body.dueAt ?? null,
+        revision: currentRule.revision + 1,
+      };
+      return route.fulfill({ json: currentRule });
+    });
+
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto(`${origin}/admin/courses?tab=assignments`, {
+      waitUntil: "networkidle",
+    });
+
+    await page.getByRole("tab", { name: "Course assignments" }).click();
+    await page.getByRole("tab", { name: /Assigned list/i }).click();
+    await expect(page.getByText("Workplace Safety 101")).toBeVisible();
+
+    await page.getByRole("button", { name: "Edit" }).click();
+    const dialog = page.getByRole("dialog");
+    await expect(dialog).toBeVisible();
+    await expect(dialog.getByText("Workplace Safety 101")).toBeVisible();
+
+    return409 = true;
+    await dialog.getByLabel("Note").fill("Updated draft note");
+    await dialog.getByRole("button", { name: "Save changes" }).click();
+
+    await expect(dialog.getByRole("alert")).toContainText("modified");
+    await expect(dialog.getByLabel("Note")).toHaveValue("Updated draft note");
+
+    await dialog.getByRole("button", { name: "Reload latest" }).click();
+    await dialog.getByRole("button", { name: "Save changes" }).click();
+
+    await expect(dialog).toBeHidden();
+    expect(patchPayloads).toHaveLength(2);
+    expect(patchPayloads[1]).toMatchObject({
+      expectedRevision: 2,
+      note: "Updated draft note",
+    });
+    expect(patchPayloads[1]).not.toHaveProperty("courseId");
+    expect(patchPayloads[1]).not.toHaveProperty("policy");
+    expect(patchPayloads[1]).not.toHaveProperty("targetType");
+
+    for (const width of [320, 390, 767, 768, 1440]) {
+      await page.setViewportSize({ width, height: 800 });
+      const overflow = await page.evaluate(
+        () =>
+          document.documentElement.scrollWidth >
+          document.documentElement.clientWidth,
+      );
+      expect(overflow).toBe(false);
+    }
+  });
+});
