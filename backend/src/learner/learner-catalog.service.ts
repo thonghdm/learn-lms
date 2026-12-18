@@ -22,6 +22,7 @@ import {
   computeCourseProgress,
   computeProgramProgress,
 } from './learning-progress.util';
+import { fetchQualifyingAttendanceCourseIds } from '../progress/attendance-completion.helper';
 
 const ACADEMIC_ORGANIZATION_ID = 'default-academic';
 
@@ -241,6 +242,8 @@ export class LearnerCatalogService {
                 description: true,
                 imageUrl: true,
                 enrollmentMode: true,
+                deliveryMode: true,
+                requireAttendanceForCompletion: true,
                 lessons: {
                   orderBy: { order: 'asc' },
                   select: { id: true },
@@ -275,6 +278,7 @@ export class LearnerCatalogService {
       videoProgress,
       requiredHomework,
       requiredAssessmentLinks,
+      attendedCourseIds,
     ] =
       userId && courseIds.length > 0
         ? await Promise.all([
@@ -305,8 +309,9 @@ export class LearnerCatalogService {
               },
               select: { courseId: true, assessmentId: true },
             }),
+            fetchQualifyingAttendanceCourseIds(this.db, userId, courseIds),
           ])
-        : [[], [], []];
+        : [[], [], [], new Set<string>()];
 
     const requiredAssessmentIds = [
       ...new Set(requiredAssessmentLinks.map((l) => l.assessmentId)),
@@ -355,6 +360,10 @@ export class LearnerCatalogService {
         requiredHomeworkApproved: hwStats?.approved ?? 0,
         requiredAssessmentsTotal: quizStats?.total ?? 0,
         requiredAssessmentsPassed: quizStats?.passed ?? 0,
+        requireAttendance:
+          course.deliveryMode === 'OFFLINE' &&
+          course.requireAttendanceForCompletion,
+        attendanceCompleted: attendedCourseIds.has(course.id),
       });
 
       const locked = Boolean(
@@ -521,6 +530,8 @@ export class LearnerCatalogService {
               code: true,
               title: true,
               imageUrl: true,
+              deliveryMode: true,
+              requireAttendanceForCompletion: true,
               lessons: { orderBy: { order: 'asc' }, select: { id: true } },
             },
           },
@@ -565,7 +576,12 @@ export class LearnerCatalogService {
     ]);
 
     const enrolledCourseIds = enrollments.map((e) => e.courseId);
-    const [videoProgress, requiredHomework, requiredAssessmentLinks] =
+    const [
+      videoProgress,
+      requiredHomework,
+      requiredAssessmentLinks,
+      attendedCourseIds,
+    ] =
       enrolledCourseIds.length > 0
         ? await Promise.all([
             this.db.videoProgress.findMany({
@@ -599,8 +615,13 @@ export class LearnerCatalogService {
               },
               select: { courseId: true, assessmentId: true },
             }),
+            fetchQualifyingAttendanceCourseIds(
+              this.db,
+              userId,
+              enrolledCourseIds,
+            ),
           ])
-        : [[], [], []];
+        : [[], [], [], new Set<string>()];
 
     const myRequiredAssessmentIds = [
       ...new Set(requiredAssessmentLinks.map((l) => l.assessmentId)),
@@ -644,6 +665,10 @@ export class LearnerCatalogService {
         requiredHomeworkApproved: hwStats?.approved ?? 0,
         requiredAssessmentsTotal: quizStats?.total ?? 0,
         requiredAssessmentsPassed: quizStats?.passed ?? 0,
+        requireAttendance:
+          enrollment.course.deliveryMode === 'OFFLINE' &&
+          enrollment.course.requireAttendanceForCompletion,
+        attendanceCompleted: attendedCourseIds.has(enrollment.courseId),
       });
 
       return {

@@ -3,22 +3,56 @@ import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
 import type { LearnerDashboardStatus } from '../../learner/learner-dashboard.types';
 import { computeCourseProgress } from '../../learner/learning-progress.util';
+import { qualifyingAttendanceWhere } from '../../progress/attendance-completion.helper';
 
 export function canonicalCompletedEnrollmentSql(): Prisma.Sql {
   return Prisma.sql`
-    EXISTS (
-      SELECT 1 FROM "Lesson" l WHERE l."courseId" = e."courseId"
-    )
-    AND NOT EXISTS (
-      SELECT 1 FROM "Lesson" l
-      WHERE l."courseId" = e."courseId"
-        AND NOT EXISTS (
-          SELECT 1 FROM "VideoProgress" vp
-          WHERE vp."userId" = e."userId"
-            AND vp."courseId" = e."courseId"
-            AND vp."lessonId" = l.id
-            AND vp.completed = TRUE
+    (
+      (
+        c."deliveryMode" = 'OFFLINE'
+        AND c."requireAttendanceForCompletion" = TRUE
+        AND EXISTS (
+          SELECT 1 FROM "OfflineAttendance" oa
+          JOIN "OfflineSession" os ON os.id = oa."sessionId"
+          WHERE os."courseId" = e."courseId"
+            AND os.status <> 'CANCELLED'
+            AND oa."userId" = e."userId"
+            AND oa.status <> 'CANCELLED'
+            AND (
+              (os."requireCheckOut" = TRUE AND oa.status = 'CHECKED_OUT')
+              OR (os."requireCheckOut" = FALSE AND oa.status IN ('CHECKED_IN', 'CHECKED_OUT'))
+            )
+            AND (os."requireLearnerSignature" = FALSE OR oa."learnerSignatureKey" IS NOT NULL)
         )
+        AND NOT EXISTS (
+          SELECT 1 FROM "Lesson" l
+          WHERE l."courseId" = e."courseId"
+            AND NOT EXISTS (
+              SELECT 1 FROM "VideoProgress" vp
+              WHERE vp."userId" = e."userId"
+                AND vp."courseId" = e."courseId"
+                AND vp."lessonId" = l.id
+                AND vp.completed = TRUE
+            )
+        )
+      )
+      OR (
+        (c."deliveryMode" <> 'OFFLINE' OR c."requireAttendanceForCompletion" = FALSE)
+        AND EXISTS (
+          SELECT 1 FROM "Lesson" l WHERE l."courseId" = e."courseId"
+        )
+        AND NOT EXISTS (
+          SELECT 1 FROM "Lesson" l
+          WHERE l."courseId" = e."courseId"
+            AND NOT EXISTS (
+              SELECT 1 FROM "VideoProgress" vp
+              WHERE vp."userId" = e."userId"
+                AND vp."courseId" = e."courseId"
+                AND vp."lessonId" = l.id
+                AND vp.completed = TRUE
+            )
+        )
+      )
     )
     AND (
       c."homeworkEnabled" = FALSE
@@ -83,7 +117,7 @@ export class CourseProgressBatchService {
     const userIds = [...new Set(enrollments.map((e) => e.userId))];
     const courseIds = [...new Set(enrollments.map((e) => e.courseId))];
 
-    const [lessons, videoProgress, homework, links] =
+    const [lessons, videoProgress, homework, links, courses, attendances] =
       await Promise.all([
         this.db.lesson.findMany({
           where: { courseId: { in: courseIds } },
@@ -132,6 +166,24 @@ export class CourseProgressBatchService {
             },
           },
         }),
+        this.db.course.findMany({
+          where: { id: { in: courseIds } },
+          select: {
+            id: true,
+            deliveryMode: true,
+            requireAttendanceForCompletion: true,
+          },
+        }),
+        this.db.offlineAttendance.findMany({
+          where: {
+            ...qualifyingAttendanceWhere('', courseIds),
+            userId: { in: userIds },
+          },
+          select: {
+            userId: true,
+            session: { select: { courseId: true } },
+          },
+        }),
       ]);
 
     const lessonsByCourse = new Map<string, string[]>();
@@ -162,6 +214,16 @@ export class CourseProgressBatchService {
       assessmentsByCourse.set(link.courseId, entry);
     }
 
+    const attendanceByPair = new Set(
+      attendances.map((a) => `${a.userId}:${a.session.courseId}`),
+    );
+    const coursePolicyById = new Map(
+      courses.map((c) => [
+        c.id,
+        c.deliveryMode === 'OFFLINE' && c.requireAttendanceForCompletion,
+      ]),
+    );
+
     for (const e of enrollments) {
       const hw = homeworkByCourse.get(e.courseId)?.approvedBy ?? [];
       const quiz = assessmentsByCourse.get(e.courseId)?.passedBy ?? [];
@@ -174,6 +236,8 @@ export class CourseProgressBatchService {
         requiredHomeworkApproved: hw.filter((s) => s.has(e.userId)).length,
         requiredAssessmentsTotal: quiz.length,
         requiredAssessmentsPassed: quiz.filter((s) => s.has(e.userId)).length,
+        requireAttendance: coursePolicyById.get(e.courseId) ?? false,
+        attendanceCompleted: attendanceByPair.has(`${e.userId}:${e.courseId}`),
       });
       result.set(e.id, {
         progress: computed.progress,

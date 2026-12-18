@@ -1,5 +1,6 @@
 import { CourseCompletionService } from '../progress/course-completion.service';
 import { computeCourseProgress } from '../learner/learning-progress.util';
+import { fetchQualifyingAttendanceCourseIds } from '../progress/attendance-completion.helper';
 import { RbacService } from '../rbac/rbac.service';
 import { isMandatoryCourse, mandatoryDeadlines } from './mandatory-course';
 import {
@@ -149,6 +150,8 @@ export class EnrollmentsService {
             title: true,
             description: true,
             imageUrl: true,
+            deliveryMode: true,
+            requireAttendanceForCompletion: true,
             author: {
               select: {
                 id: true,
@@ -177,7 +180,12 @@ export class EnrollmentsService {
       },
     });
     const courseIds = enrollments.map((e) => e.courseId);
-    const [requiredHomework, requiredAssessmentLinks, deadlines] =
+    const [
+      requiredHomework,
+      requiredAssessmentLinks,
+      deadlines,
+      attendedCourseIds,
+    ] =
       courseIds.length > 0
         ? await Promise.all([
             this.prisma.homeworkAssignment.findMany({
@@ -203,8 +211,9 @@ export class EnrollmentsService {
               select: { courseId: true, assessmentId: true },
             }),
             mandatoryDeadlines(this.prisma, userId, courseIds),
+            fetchQualifyingAttendanceCourseIds(this.prisma, userId, courseIds),
           ])
-        : [[], [], new Map<string, Date | null>()];
+        : [[], [], new Map<string, Date | null>(), new Set<string>()];
 
     const requiredAssessmentIds = [
       ...new Set(requiredAssessmentLinks.map((l) => l.assessmentId)),
@@ -261,6 +270,10 @@ export class EnrollmentsService {
         requiredHomeworkApproved: hw?.approved ?? 0,
         requiredAssessmentsTotal: quizIds?.size ?? 0,
         requiredAssessmentsPassed: quizPassed,
+        requireAttendance:
+          course.deliveryMode === 'OFFLINE' &&
+          course.requireAttendanceForCompletion,
+        attendanceCompleted: attendedCourseIds.has(enrollment.courseId),
       });
       return {
         ...enrollment,

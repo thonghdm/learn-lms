@@ -22,6 +22,7 @@ import {
 import { signAttendanceToken } from '../attendance/attendance-qr';
 import { pagination } from '../admin/courses/course-builder.helpers';
 import type { StorageFile } from '../media-storage/media-storage.service';
+import { CourseCompletionService } from '../progress/course-completion.service';
 
 @Injectable()
 export class TeamAttendanceService {
@@ -29,6 +30,7 @@ export class TeamAttendanceService {
     private readonly db: PrismaService,
     private readonly access: AttendanceAccessService,
     private readonly signatures: AttendanceSignaturesService,
+    private readonly completion: CourseCompletionService,
   ) {}
   async list(actorId: string) {
     await this.access.member(this.db, actorId);
@@ -339,14 +341,31 @@ export class TeamAttendanceService {
       row.learnerSignatureKey,
     );
   }
-  manual(
+  async manual(
     actorId: string,
     id: string,
     userId: string,
     dto: ManualAttendanceDto,
     courseId?: string,
   ) {
+    const preSession = await this.access.operator(
+      this.db,
+      id,
+      actorId,
+      courseId,
+      'update',
+      false,
+    );
+    const preparedAssets =
+      dto.status === 'CHECKED_IN' || dto.status === 'CHECKED_OUT'
+        ? await this.completion.prepareCertificateAssets(preSession.courseId)
+        : undefined;
     return this.db.$transaction(async (tx) => {
+      const [lockedEnrollment] = await tx.$queryRaw<Array<{ id: string }>>`
+        SELECT "id" FROM "Enrollment"
+        WHERE "userId" = ${userId} AND "courseId" = ${preSession.courseId} AND "status" = 'ACTIVE'
+        FOR UPDATE
+      `;
       const s = await this.access.operator(
         tx,
         id,
@@ -416,6 +435,16 @@ export class TeamAttendanceService {
           },
         },
       });
+      if (
+        (dto.status === 'CHECKED_IN' || dto.status === 'CHECKED_OUT') &&
+        lockedEnrollment
+      ) {
+        await this.completion.reconcileEnrollment(
+          tx,
+          lockedEnrollment.id,
+          preparedAssets,
+        );
+      }
       return { id: updated.id, status: updated.status };
     });
   }

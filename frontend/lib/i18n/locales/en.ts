@@ -378,6 +378,11 @@ export const en: Messages = {
     trainingHours: "Training hours",
     trainingHoursHint:
       "Training duration used on certificates when available. Leave blank if unknown.",
+    requireAttendance: "Require attendance for completion",
+    requireAttendanceOn: "Qualifying session attendance required",
+    requireAttendanceOff: "Attendance not required for completion",
+    requireAttendanceHint:
+      "Learners must complete at least one qualifying non-cancelled session (including check-out and signature when configured) alongside any configured lessons, homework, and assessments.",
     hoursInvalid: "Enter 0.01–10,000 hours with up to 2 decimal places.",
     language: "Primary language",
     viLanguage: "Vietnamese",

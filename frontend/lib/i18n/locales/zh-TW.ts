@@ -351,6 +351,11 @@ export const zhTW: Messages = {
     configurationHint: "設定實體課程並管理課堂場次。",
     trainingHours: "培訓時數",
     trainingHoursHint: "提供證書使用的培訓時數，尚未確定可留空。",
+    requireAttendance: "完成課程需通過點名",
+    requireAttendanceOn: "須完成至少一場有效場次點名",
+    requireAttendanceOff: "點名不計入課程完成條件",
+    requireAttendanceHint:
+      "學員須於至少一場未取消場次完成有效點名（含依設定之簽退與簽名），並同時完成已設定的章節、作業與測驗。",
     hoursInvalid: "請輸入 0.01 至 10,000 小時，最多 2 位小數。",
     language: "主要語言",
     viLanguage: "越南文",

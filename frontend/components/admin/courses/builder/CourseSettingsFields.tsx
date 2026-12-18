@@ -238,8 +238,34 @@ export function CourseSettingsFields({
             title={o.completionSection}
             hint={offline ? o.completionHint : undefined}
           >
-            <div className="space-y-3">
-              <Label htmlFor={`${id}-certificate`}>{b.autoCertificate}</Label>
+            <div className="space-y-4">
+              {offline ? (
+                <div className="space-y-2">
+                  <Label htmlFor={`${id}-attendance`}>
+                    {o.requireAttendance}
+                  </Label>
+                  <div className="flex items-center gap-3">
+                    <Switch
+                      id={`${id}-attendance`}
+                      checked={value.requireAttendanceForCompletion}
+                      onCheckedChange={(v) =>
+                        set("requireAttendanceForCompletion", v)
+                      }
+                    />
+                    <span className="text-sm text-foreground">
+                      {value.requireAttendanceForCompletion
+                        ? o.requireAttendanceOn
+                        : o.requireAttendanceOff}
+                    </span>
+                  </div>
+                  <p className="text-xs leading-5 text-muted-foreground">
+                    {o.requireAttendanceHint}
+                  </p>
+                </div>
+              ) : null}
+
+              <div className="space-y-3">
+                <Label htmlFor={`${id}-certificate`}>{b.autoCertificate}</Label>
               <div className="flex items-center gap-3">
                 <Switch
                   id={`${id}-certificate`}
@@ -281,6 +307,7 @@ export function CourseSettingsFields({
                   )}
                 </div>
               ) : null}
+              </div>
             </div>
           </SettingsSection>
         </>

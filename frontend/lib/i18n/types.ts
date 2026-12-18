@@ -4881,6 +4881,10 @@ export interface OfflineCourseAdminMessages {
   deliveryHint: string;
   completionSection: string;
   completionHint: string;
+  requireAttendance: string;
+  requireAttendanceOn: string;
+  requireAttendanceOff: string;
+  requireAttendanceHint: string;
   enrichmentSection: string;
   enrichmentHint: string;
   configurationHint: string;

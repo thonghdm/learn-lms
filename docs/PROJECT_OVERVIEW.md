@@ -1511,7 +1511,7 @@ Tám ca thất bại gồm 3 kịch bản homework, 1 migration, 1 media, 1 RBAC
 ### Hành vi bổ sung trên worktree
 
 - `AssessmentTimer` theo cặp assessmentId/userId lưu mã phiên, thời điểm bắt đầu, hết hạn và số lượt timed đã hết hạn. Dữ liệu `AssessmentAttempt` cũ giữ nguyên. Mã phiên đã chấm là ID của `AssessmentAttempt`. [B-004](BUGS.md#b-004).
-- API admin từ chối bật `requireAttendanceForCompletion`. Sửa hồ sơ chỉ đổi tên của chủ phiên. Chứng chỉ vẫn cần bật trên khóa và workspace. [B-017](BUGS.md#b-017), [B-007](BUGS.md#b-007), [B-024](BUGS.md#b-024).
+- (Gate 4 · `BIZ-05`) API admin cho phép bật `requireAttendanceForCompletion` trên khóa `OFFLINE` (khóa `ONLINE` tiếp tục trả `400`) và bảo vệ theo `D16-03` (`409 COURSE_STRUCTURE_PROTECTED`), nối điểm danh hợp lệ vào xét hoàn thành khóa & cấp chứng chỉ đồng bộ với [FL-25](flows/FL-25-attendance.md) và [FL-16](flows/FL-16-course-admin.md). Sửa hồ sơ chỉ đổi tên của chủ phiên. Chứng chỉ vẫn cần bật trên khóa và workspace. [B-017](BUGS.md#b-017), [B-007](BUGS.md#b-007), [B-024](BUGS.md#b-024).
 - Frontend quản trị phân biệt lỗi quyền và lỗi hạ tầng. Trang chi tiết workspace cấp thời hạn 15 giây cho API và hủy các lần tải cũ. [B-014](BUGS.md#b-014), [B-015](BUGS.md#b-015).
 - Danh mục audit snapshot bên trên giữ số liệu ban đầu. Worktree thêm ba API POST start assessment, POST analyze-content và PUT profile, cùng bảng/migration `AssessmentTimer`. Bảng lỗi hiện có 27 mục và giữ ID của từng phát hiện. [Bảng bug](BUGS.md).
 

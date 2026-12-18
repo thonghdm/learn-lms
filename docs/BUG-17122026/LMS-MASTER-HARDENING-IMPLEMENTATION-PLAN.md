@@ -422,12 +422,12 @@ BIZ-01 signups HR-provisioned only; external disabled unless required Yes
 BIZ-02 offboard cutoff Asia/Ho_Chi_Minh, explicit effective date vs last workday; preserve history Yes
 BIZ-03 offboard pending/seat Stop grants/reminders; retain records, define safe release pending seats and request handling Yes
 BIZ-04 roles Central training admin global; store/area manager local review/view only unless explicit delegated policy Yes
-BIZ-05 offline completion Mandatory qualifying attendance AND other configured requirements; no empty-course bypass Yes
+BIZ-05 offline completion Mandatory qualifying attendance AND other configured requirements; no empty-course bypass APPROVED (Gate 4: OFFLINE only, >=1 qualifying non-cancelled session, AND logic, pure offline supported)
 BIZ-06 assessment review No newly forbidden answer disclosure; historic score unchanged Yes
-BIZ-07 course retraining Explicit new learning cycle, no automatic overwrite or forced migration Yes
+BIZ-07 course retraining Explicit new learning cycle, no automatic overwrite or forced migration DEFERRED_APPROVED (Post-Go-Live; preserve D16-03/D16-04)
 BIZ-08 legacy snapshots Label unknown provenance, no fabricated historical content Confirm
 BIZ-09 certificate output Immutable content first; official server PDF/PNG optional Yes if artifact
-BIZ-10 survey participation One response per user/course retained until per-version policy approved Yes for change
+BIZ-10 survey participation One response per user/course retained until per-version policy approved DEFERRED_APPROVED (Post-Go-Live; preserve D12-01..D12-04)
 BIZ-11 historic reporting Current workforce + historical event scope separately; no invented past unit Yes
 BIZ-12 privacy Complementary suppression/restricted overlaps when needed; no universal anonymity claim Yes
 BIZ-13 file retention 7-day temp cleanup only after dry run approval; preserve linked assets Yes
@@ -624,4 +624,30 @@ Status: **READY FOR REVIEW** — Awaiting owner decisions (`BIZ-01..BIZ-05`, `BI
   - Backend unit (`16/16` suites, `76/76` tests PASS), `tsc --noEmit` (PASS), `nest build` (PASS).
   - Frontend `eslint` (0 errors, 4 pre-existing warnings), `tsc --noEmit` (PASS), `next build` (46/46 PASS), Playwright `gate3-workflows.spec.ts` + `fl08-exam.spec.ts` + `fl10-certificates.spec.ts` (10/10 PASS).
 - **Status:** **GATE 3 — READY FOR INTEGRATION** (Live B2 & full DB+object recovery verification remain **BLOCKED**)
+
+## 18. GATE 4 — REDUCED-SCOPE DECISIONS (`2026-12-18`)
+
+- **Branch:** `feat/gate-4-offline-attendance-completion` (branched from frozen Gate 3 baseline `c5db502e8600b95eb581a39d0b7d06a6f81b97db`)
+- **Confirmed Business Decisions:**
+  - **`BIZ-05` (`M07` / `M08`) — `APPROVED`:** Enable `requireAttendanceForCompletion` **only** for `OFFLINE` courses (`ONLINE` continues rejecting `true` with `400`). Require at least one qualifying non-cancelled `OfflineSession` attendance record (`CHECKED_OUT` when `session.requireCheckOut` is true, otherwise `CHECKED_IN` or `CHECKED_OUT`; and `learnerSignatureKey != null` when `session.requireLearnerSignature` is true). Combine attendance, configured lessons (if `totalLessons > 0`), required homework, and required assessments using **AND** logic. Support pure offline courses without lessons (`totalLessons === 0` when `deliveryMode === 'OFFLINE' && requireAttendanceForCompletion === true`). Preserve historical completions and `APPROVED` certificates. Automatically reevaluate completion and issue/snapshot certificates concurrency-safely when qualifying attendance is recorded (`LearnerAttendanceService.submit` and `TeamAttendanceService.manual`).
+  - **`BIZ-07` (`M15`) — `DEFERRED_APPROVED`:** Defer all `CourseVersion` schema/runtime changes and explicit retraining until after Go-Live. Preserve existing `D16-03` structural protection, `D16-04` course duplication, and archive behavior.
+  - **`BIZ-10` (`M14`) — `DEFERRED_APPROVED`:** Defer `SurveyTemplateVersion` schema/runtime changes until after Go-Live. Preserve existing `D12-01`..`D12-04` template protection, `@@unique([userId, courseId])` response uniqueness, anonymity immutability, and cohort privacy rules.
+  - **`M19`:** Preserve existing FL-17 V2 protections and verify compatibility with attendance-based completion (do not reopen FL-17 architecture).
+  - **Exclusions:** Exclude all AI-related features; keep Gate 5 frozen.
+- **Design Document:** `docs/superpowers/specs/2026-12-18-gate4-offline-attendance-completion-design.md` (`APPROVED & IMPLEMENTED`).
+- **Implemented Scope (`M07` / `M08` / `BIZ-05` + `M19`):**
+  - `AdminService.createCourse`, `updateCourse`, `duplicateCourse` + `lockAcademicCourse` (`academic-course-lifecycle.ts`): allow `requireAttendanceForCompletion: true` on `OFFLINE` courses, reject `400` on `ONLINE`, enforce `D16-03` (`409 COURSE_STRUCTURE_PROTECTED`) on toggling `requireAttendanceForCompletion` when learner history exists, and preserve the flag on `OFFLINE` duplication.
+  - `CourseCompletionService`, `CertificateSnapshotService.prepareForCourseId`, `attendance-completion.helper.ts`: shared `hasQualifyingAttendance` predicate (`non-CANCELLED` session, `CHECKED_OUT` when `requireCheckOut` else `CHECKED_IN | CHECKED_OUT`, `learnerSignatureKey != null` when `requireLearnerSignature`), AND logic across attendance + configured lessons (`0`-lesson pure offline allowed) + required homework + required assessments, and concurrency-safe certificate + `CertificateSnapshot` issuance.
+  - `LearnerAttendanceService.submit` & `TeamAttendanceService.manual`: preserve `FL25-R16` lock semantics while staging certificate assets outside transaction locks and invoking `reconcileEnrollment` / `reconcileEnrollmentByUserCourse` after attendance updates.
+  - Cross-surface alignment: `computeCourseProgress`, `EnrollmentsService`, `LearnerCatalogService`, `LearnerDashboardService`, and `CourseProgressBatchService` (`evaluateEnrollments` & `canonicalCompletedEnrollmentSql`).
+  - Frontend: `CourseSettingsFields.tsx` + `admin-course-builder.ts` + `vi`/`zh-TW`/`en` i18n keys for `requireAttendanceForCompletion` on `OFFLINE` courses.
+- **Verification (PG16 `lms-gate4-pg` on `127.0.0.1:55439`, Node `v24.24.0` matching `.nvmrc`, pnpm `10.28.2`):**
+  - `gate4-offline-attendance-completion.e2e-spec.ts` (3/3 PASS), `fl25-attendance.e2e-spec.ts` (14/14 PASS), `admin-courses.e2e-spec.ts` (19/19 PASS), `fl24-offline-sessions.e2e-spec.ts` (19/19 PASS), `fl17-v2-phase08-gate.e2e-spec.ts` (PASS).
+  - Backend unit (`16/16` suites, `76/76` tests PASS), `tsc --noEmit` (PASS), `nest build` (PASS).
+  - Frontend `tsc --noEmit` (PASS), `eslint` (0 errors, 4 pre-existing warnings), `next build` (46/46 PASS).
+- **Remaining Limitations:**
+  - `CourseSettingsFields.tsx` renders the `requireAttendanceForCompletion` switch on course edit (`!creation`), while `/admin/courses/new` creation relies on default `false` (API `POST /admin/courses` supports `true` for `OFFLINE`).
+  - Live browser Playwright verification of the `CourseSettingsFields.tsx` toggle is not run in Gate 4 (scheduled with Gate 6 `M24`).
+  - Gate 2 live Backblaze B2 staging bucket & full DB+object restore drill remain `BLOCKED`; Gate 5 (`M16`, `M17`, `M18`, `M20`, `M21`, `M23`) and AI features (`M26`, `FL-26`) remain frozen/excluded.
+- **Status:** **GATE 4 — READY FOR REVIEW**
 

@@ -972,19 +972,20 @@ describe('admin course management (e2e)', () => {
     }
   });
 
-  it('rejects the inactive attendance gate on offline course create and update', async () => {
+  it('allows attendance completion gate on OFFLINE courses and rejects it on ONLINE courses', async () => {
     const client = request(app.getHttpServer());
     const auth = `Bearer ${adminToken}`;
-    const data = { title: 'Offline course fixture', description: 'Attendance is reported separately', deliveryMode: 'OFFLINE', instructorId };
+    const onlineData = { title: 'Online course fixture', description: 'Attendance is not allowed on online courses', deliveryMode: 'ONLINE', instructorId };
     await client.post('/admin/courses').set('Authorization', auth)
-      .send({ ...data, requireAttendanceForCompletion: true }).expect(400);
+      .send({ ...onlineData, requireAttendanceForCompletion: true }).expect(400);
+    const offlineData = { title: 'Offline course fixture', description: 'Attendance completion enabled', deliveryMode: 'OFFLINE', instructorId };
     const course = await client.post('/admin/courses').set('Authorization', auth)
-      .send({ ...data, requireAttendanceForCompletion: false }).expect(201);
+      .send({ ...offlineData, requireAttendanceForCompletion: false }).expect(201);
     try {
       await client.patch(`/admin/courses/${course.body.id}`).set('Authorization', auth)
-        .send({ requireAttendanceForCompletion: true }).expect(400);
+        .send({ requireAttendanceForCompletion: true }).expect(200);
       expect(await db.course.findUnique({ where: { id: course.body.id }, select: { requireAttendanceForCompletion: true } }))
-        .toEqual({ requireAttendanceForCompletion: false });
+        .toEqual({ requireAttendanceForCompletion: true });
     } finally {
       await db.course.delete({ where: { id: course.body.id } });
     }

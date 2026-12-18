@@ -22,6 +22,7 @@ import {
 import type { StorageFile } from '../media-storage/media-storage.service';
 import { AuditService } from '../audit/audit.service';
 import { AuditScope, AuditStatus } from '@prisma/client';
+import { CourseCompletionService } from '../progress/course-completion.service';
 
 @Injectable()
 export class LearnerAttendanceService {
@@ -30,6 +31,7 @@ export class LearnerAttendanceService {
     private readonly access: AttendanceAccessService,
     private readonly signatures: AttendanceSignaturesService,
     private readonly audit: AuditService,
+    private readonly completion: CourseCompletionService,
   ) {}
   private async resolveIn(
     db: Prisma.TransactionClient,
@@ -122,8 +124,10 @@ export class LearnerAttendanceService {
     let uploaded:
       Awaited<ReturnType<AttendanceSignaturesService['upload']>> | undefined;
     let callbackCompleted = false;
+    let courseId: string | undefined;
+    let result: { status: string; alreadyRecorded: boolean };
     try {
-      return await this.db.$transaction(
+      result = await this.db.$transaction(
         async (tx) => {
           const { session, record, phase } = await this.resolveIn(
             tx,
@@ -131,12 +135,15 @@ export class LearnerAttendanceService {
             token,
             true,
           );
+          courseId = session.courseId;
           if (
             (phase === 'IN' &&
               ['CHECKED_IN', 'CHECKED_OUT'].includes(record.status)) ||
             (phase === 'OUT' && record.status === 'CHECKED_OUT')
-          )
+          ) {
+            callbackCompleted = true;
             return { status: record.status, alreadyRecorded: true };
+          }
           if (phase === 'IN' && record.status !== 'REGISTERED')
             throw new ConflictException(
               'Registration is not available for check-in',
@@ -168,9 +175,8 @@ export class LearnerAttendanceService {
                 : {}),
             },
           });
-          const result = { status: updated.status, alreadyRecorded: false };
           callbackCompleted = true;
-          return result;
+          return { status: updated.status, alreadyRecorded: false };
         },
         { timeout: 30000 },
       );
@@ -185,5 +191,18 @@ export class LearnerAttendanceService {
       }
       throw error;
     }
+    if (courseId) {
+      const preparedAssets =
+        await this.completion.prepareCertificateAssets(courseId);
+      await this.db.$transaction((tx) =>
+        this.completion.reconcileEnrollmentByUserCourse(
+          tx,
+          userId,
+          courseId!,
+          preparedAssets,
+        ),
+      );
+    }
+    return result;
   }
 }

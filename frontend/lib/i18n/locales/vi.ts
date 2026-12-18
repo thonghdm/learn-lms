@@ -375,6 +375,11 @@ export const vi: Messages = {
     trainingHours: "Số giờ học",
     trainingHoursHint:
       "Thời lượng đào tạo, dùng trên chứng chỉ khi có. Để trống nếu chưa xác định.",
+    requireAttendance: "Yêu cầu điểm danh để hoàn thành",
+    requireAttendanceOn: "Bắt buộc điểm danh hợp lệ tối thiểu một buổi học",
+    requireAttendanceOff: "Không bắt buộc điểm danh để hoàn thành",
+    requireAttendanceHint:
+      "Học viên cần hoàn thành ít nhất một buổi học hợp lệ chưa bị hủy (bao gồm check-out và chữ ký nếu cấu hình) cùng các bài học, bài tập và bài kiểm tra bắt buộc.",
     hoursInvalid: "Nhập số giờ từ 0,01 đến 10.000, tối đa 2 chữ số thập phân.",
     language: "Ngôn ngữ chính",
     viLanguage: "Tiếng Việt",

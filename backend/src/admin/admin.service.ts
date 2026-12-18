@@ -409,9 +409,12 @@ export class AdminService {
       ...courseData
     } = createCourseDto;
 
-    if (courseData.requireAttendanceForCompletion)
+    if (
+      courseData.requireAttendanceForCompletion &&
+      courseData.deliveryMode !== 'OFFLINE'
+    )
       throw new BadRequestException(
-        'Attendance-based course completion is not enabled',
+        'Attendance-based course completion is only supported for OFFLINE courses',
       );
     if (
       courseData.trainingHours != null &&
@@ -468,7 +471,10 @@ export class AdminService {
           primaryLanguage: courseData.primaryLanguage,
           trainingHours: courseData.trainingHours,
           certificationEnabled: courseData.certificationEnabled,
-          requireAttendanceForCompletion: false,
+          requireAttendanceForCompletion:
+            courseData.deliveryMode === 'OFFLINE'
+              ? Boolean(courseData.requireAttendanceForCompletion)
+              : false,
           certificateTemplateId: courseData.certificateTemplateId,
           surveyTemplateId: courseData.surveyTemplateId,
           courseTags: { create: (tagIds ?? []).map((tagId) => ({ tagId })) },
@@ -533,10 +539,24 @@ export class AdminService {
 
         if (deliveryMode !== undefined && deliveryMode !== course.deliveryMode)
           throw new BadRequestException('deliveryMode is immutable');
-        if (rest.requireAttendanceForCompletion)
-          throw new BadRequestException(
-            'Attendance-based course completion is not enabled',
-          );
+        const data: Prisma.CourseUpdateInput = {};
+        if (
+          rest.requireAttendanceForCompletion !== undefined &&
+          rest.requireAttendanceForCompletion !==
+            course.requireAttendanceForCompletion
+        ) {
+          if (
+            rest.requireAttendanceForCompletion &&
+            course.deliveryMode !== 'OFFLINE'
+          ) {
+            throw new BadRequestException(
+              'Attendance-based course completion is only supported for OFFLINE courses',
+            );
+          }
+          await assertCourseStructureEditable(db, course);
+          data.requireAttendanceForCompletion =
+            rest.requireAttendanceForCompletion;
+        }
         if (rest.trainingHours != null && course.deliveryMode !== 'OFFLINE')
           throw new BadRequestException(
             'Training hours require an OFFLINE course',
@@ -548,7 +568,6 @@ export class AdminService {
         if (rest.description !== undefined && !rest.description.trim()) {
           throw new BadRequestException('Course description cannot be empty');
         }
-        const data: Prisma.CourseUpdateInput = {};
         if (rest.trainingHours !== undefined)
           data.trainingHours = rest.trainingHours;
         for (const key of [
@@ -909,7 +928,10 @@ export class AdminService {
             primaryLanguage: source.primaryLanguage,
             trainingHours: source.trainingHours,
             certificationEnabled: source.certificationEnabled,
-            requireAttendanceForCompletion: false,
+            requireAttendanceForCompletion:
+              source.deliveryMode === 'OFFLINE'
+                ? source.requireAttendanceForCompletion
+                : false,
             certificateTemplateId:
               certTemplate?.status === 'ACTIVE' ? certTemplate.id : null,
             surveyTemplateId:

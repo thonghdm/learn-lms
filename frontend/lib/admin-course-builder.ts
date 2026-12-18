@@ -77,7 +77,8 @@ export function settingsFor(
     primaryLanguage: course?.primaryLanguage ?? "vi",
     trainingHours: course?.trainingHours ?? null,
     certificationEnabled: course?.certificationEnabled ?? false,
-    requireAttendanceForCompletion: false,
+    requireAttendanceForCompletion:
+      course?.requireAttendanceForCompletion ?? false,
     certificateTemplateId: course?.certificateTemplateId ?? null,
     surveyTemplateId: course?.surveyTemplateId ?? null,
     tagIds: course?.tags.map((tag) => tag.id) ?? [],

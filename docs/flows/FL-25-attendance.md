@@ -47,7 +47,9 @@ sequenceDiagram
 
 ## Hành vi trên worktree
 
-Điểm danh chưa tham gia vào xét hoàn thành. API quản trị từ chối true ở requireAttendanceForCompletion, giữ false cho dữ liệu hiện hữu. [B-017](../BUGS.md#b-017).
+- (Gate 4 · `M07`/`M08`, `BIZ-05`): Khi khóa `OFFLINE` bật `requireAttendanceForCompletion = true`, điểm danh hợp lệ tại ít nhất một buổi không bị hủy (`CHECKED_OUT` nếu `requireCheckOut = true`, ngược lại `CHECKED_IN` hoặc `CHECKED_OUT`; kèm `learnerSignatureKey` nếu `requireLearnerSignature = true`) tham gia xét hoàn thành khóa theo logic `AND` cùng bài học (hỗ trợ khóa thuần offline `0` bài học), bài tập bắt buộc và bài kiểm tra bắt buộc. Khóa `ONLINE` tiếp tục từ chối `requireAttendanceForCompletion = true` (`400`).
+- `LearnerAttendanceService.submit` và `TeamAttendanceService.manual` tải chữ ký / stage tài sản chứng chỉ **ngoài** transaction lock, khóa theo thứ tự `Enrollment FOR UPDATE` → `OfflineSession FOR UPDATE`, rồi gọi `CourseCompletionService.reconcileEnrollment` trong cùng transaction để cấp chứng chỉ + `CertificateSnapshot` an toàn đồng thời.
+- `CourseCompletionService`, `computeCourseProgress`, `CourseProgressBatchService` (`evaluateEnrollments` và `canonicalCompletedEnrollmentSql`), `EnrollmentsService`, `LearnerCatalogService`, `LearnerDashboardService`, `AdminOverviewService` và FL-17 Smart Revoke dùng chung cùng một điều kiện hoàn thành. [B-017](../BUGS.md#b-017).
 
 ## Trạng thái tải ở màn học viên
 

@@ -1,7 +1,11 @@
 import { Injectable, Optional } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import type { PrismaService } from '../prisma/prisma.service';
-import { CertificateSnapshotService } from './certificate-snapshot.service';
+import {
+  CertificateSnapshotService,
+  type PreparedCertificateAssets,
+} from './certificate-snapshot.service';
+import { fetchQualifyingAttendanceCourseIds } from './attendance-completion.helper';
 
 const ACADEMIC_ORGANIZATION_ID = 'default-academic';
 
@@ -14,6 +18,7 @@ export type CourseCompletionFailureReason =
   | 'LESSONS_INCOMPLETE'
   | 'HOMEWORK_INCOMPLETE'
   | 'ASSESSMENTS_INCOMPLETE'
+  | 'ATTENDANCE_INCOMPLETE';
 
 export interface CourseCompletionEvaluation {
   eligible: boolean;
@@ -29,6 +34,21 @@ export class CourseCompletionService {
     private readonly snapshots?: CertificateSnapshotService,
   ) {}
 
+  async prepareCertificateAssets(
+    courseId: string,
+  ): Promise<PreparedCertificateAssets | undefined> {
+    return this.snapshots?.prepareForCourseId(courseId);
+  }
+
+  private async hasQualifyingAttendance(
+    db: DbLike,
+    userId: string,
+    courseId: string,
+  ): Promise<boolean> {
+    const ids = await fetchQualifyingAttendanceCourseIds(db, userId, [courseId]);
+    return ids.has(courseId);
+  }
+
   async evaluateCourseCompletion(
     db: DbLike,
     userId: string,
@@ -43,6 +63,8 @@ export class CourseCompletionService {
       select: {
         id: true,
         homeworkEnabled: true,
+        deliveryMode: true,
+        requireAttendanceForCompletion: true,
       },
     });
     if (!course) {
@@ -105,9 +127,14 @@ export class CourseCompletionService {
       }),
     ]);
 
-    if (
-      (totalLessons === 0 || completedLessons < totalLessons)
-    ) {
+    const attendanceRequired =
+      course.deliveryMode === 'OFFLINE' &&
+      course.requireAttendanceForCompletion;
+    const lessonsIncomplete = attendanceRequired
+      ? totalLessons > 0 && completedLessons < totalLessons
+      : totalLessons === 0 || completedLessons < totalLessons;
+
+    if (lessonsIncomplete) {
       return {
         eligible: false,
         reason: 'LESSONS_INCOMPLETE',
@@ -183,6 +210,18 @@ export class CourseCompletionService {
       }
     }
 
+    if (
+      attendanceRequired &&
+      !(await this.hasQualifyingAttendance(db, userId, courseId))
+    ) {
+      return {
+        eligible: false,
+        reason: 'ATTENDANCE_INCOMPLETE',
+        completedLessons,
+        totalLessons,
+      };
+    }
+
     return {
       eligible: true,
       reason: null,
@@ -191,9 +230,24 @@ export class CourseCompletionService {
     };
   }
 
+  async reconcileEnrollmentByUserCourse(
+    tx: Prisma.TransactionClient,
+    userId: string,
+    courseId: string,
+    preparedAssets?: PreparedCertificateAssets,
+  ): Promise<void> {
+    const enrollment = await tx.enrollment.findUnique({
+      where: { userId_courseId: { userId, courseId } },
+      select: { id: true, status: true },
+    });
+    if (!enrollment || enrollment.status !== 'ACTIVE') return;
+    await this.reconcileEnrollment(tx, enrollment.id, preparedAssets);
+  }
+
   async reconcileEnrollment(
     tx: Prisma.TransactionClient,
     enrollmentId: string,
+    preparedAssets?: PreparedCertificateAssets,
   ): Promise<void> {
     await tx.$queryRaw`SELECT "id" FROM "Enrollment" WHERE "id" = ${enrollmentId} FOR UPDATE`;
     const enrollment = await tx.enrollment.findUnique({
@@ -205,6 +259,8 @@ export class CourseCompletionService {
             title: true,
             organizationId: true,
             homeworkEnabled: true,
+            deliveryMode: true,
+            requireAttendanceForCompletion: true,
             status: true,
             certificationEnabled: true,
             organization: { select: { modules: true } },
@@ -265,12 +321,13 @@ export class CourseCompletionService {
           },
         }),
       ]);
-    if (
-      existingCertificate ||
-      totalLessons === 0 ||
-      completedLessons < totalLessons
-    )
-      return;
+    const attendanceRequired =
+      enrollment.course.deliveryMode === 'OFFLINE' &&
+      enrollment.course.requireAttendanceForCompletion;
+    const lessonsIncomplete = attendanceRequired
+      ? totalLessons > 0 && completedLessons < totalLessons
+      : totalLessons === 0 || completedLessons < totalLessons;
+    if (existingCertificate || lessonsIncomplete) return;
 
     if (enrollment.course.homeworkEnabled) {
       const requiredAssignments = await tx.homeworkAssignment.findMany({
@@ -328,6 +385,17 @@ export class CourseCompletionService {
       }
     }
 
+    if (
+      attendanceRequired &&
+      !(await this.hasQualifyingAttendance(
+        tx,
+        enrollment.user.id,
+        enrollment.course.id,
+      ))
+    ) {
+      return;
+    }
+
     const settings = await tx.siteSettings.findUnique({
       where: { id: 'default' },
       select: { autoIssueCertificates: true },
@@ -349,7 +417,7 @@ export class CourseCompletionService {
       skipDuplicates: true,
     });
     if (autoIssue && created.count > 0 && this.snapshots) {
-      await this.snapshots.createSnapshotInTx(tx, certificateId);
+      await this.snapshots.createSnapshotInTx(tx, certificateId, preparedAssets);
     }
   }
 }

@@ -8,6 +8,8 @@ export interface CourseProgressInput {
   requiredHomeworkApproved?: number;
   requiredAssessmentsTotal?: number;
   requiredAssessmentsPassed?: number;
+  requireAttendance?: boolean;
+  attendanceCompleted?: boolean;
 }
 
 export interface CourseProgressResult {
@@ -55,12 +57,12 @@ export function computeCourseProgress(
   const completedLessonCount = input.lessonIds.filter((id) =>
     input.completedLessonIds.has(id),
   ).length;
-  const rawProgress = lessonCount > 0
-    ? Math.round((completedLessonCount / lessonCount) * 100)
-    : Math.round(input.enrollmentProgress);
-  const progress = Math.max(0, Math.min(100, rawProgress));
-
-  const lessonsDone = lessonCount > 0 && completedLessonCount === lessonCount;
+  const requireAttendance = Boolean(input.requireAttendance);
+  const attendanceDone =
+    !requireAttendance || Boolean(input.attendanceCompleted);
+  const lessonsDone = requireAttendance
+    ? lessonCount === 0 || completedLessonCount === lessonCount
+    : lessonCount > 0 && completedLessonCount === lessonCount;
   const requiredHomeworkTotal = input.requiredHomeworkTotal ?? 0;
   const requiredHomeworkApproved = input.requiredHomeworkApproved ?? 0;
   const homeworkDone =
@@ -73,12 +75,22 @@ export function computeCourseProgress(
     requiredAssessmentsTotal === 0 ||
     requiredAssessmentsPassed >= requiredAssessmentsTotal;
 
-  const completed = lessonsDone && homeworkDone && assessmentsDone;
+  const completed =
+    lessonsDone && homeworkDone && assessmentsDone && attendanceDone;
+  const rawProgress = lessonCount > 0
+    ? Math.round((completedLessonCount / lessonCount) * 100)
+    : requireAttendance
+      ? completed
+        ? 100
+        : 0
+      : Math.round(input.enrollmentProgress);
+  const progress = Math.max(0, Math.min(100, rawProgress));
   const started =
     completedLessonCount > 0 ||
     progress > 0 ||
     requiredHomeworkApproved > 0 ||
-    requiredAssessmentsPassed > 0;
+    requiredAssessmentsPassed > 0 ||
+    Boolean(input.attendanceCompleted);
   const status: LearnerDashboardStatus = completed
     ? 'COMPLETED'
     : started

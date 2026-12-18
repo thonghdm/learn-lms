@@ -310,6 +310,18 @@ export class CertificateSnapshotService {
     return prepared;
   }
 
+  async prepareForCourseId(
+    courseId: string,
+  ): Promise<PreparedCertificateAssets> {
+    const course = await this.db.course.findUnique({
+      where: { id: courseId },
+      select: { certificateTemplateId: true },
+    });
+    return this.prepareTemplateAssetsByTemplateId(
+      course?.certificateTemplateId ?? null,
+    );
+  }
+
   async prepareForCertificateId(
     certificateId: string,
   ): Promise<PreparedCertificateAssets> {

@@ -65,10 +65,11 @@ export async function lockAcademicCourse(
       status: CourseStatus;
       isPublic: boolean;
       deliveryMode: string;
+      requireAttendanceForCompletion: boolean;
       publishedAt: Date | null;
     }>
   >`
-    SELECT "id", "status", "isPublic", "deliveryMode", "publishedAt"
+    SELECT "id", "status", "isPublic", "deliveryMode", "requireAttendanceForCompletion", "publishedAt"
     FROM "Course"
     WHERE "id" = ${id} AND "organizationId" = 'default-academic'
     FOR UPDATE

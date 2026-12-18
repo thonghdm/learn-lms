@@ -28,6 +28,7 @@ import {
   TodayFocusType,
 } from './learner-dashboard.types';
 import { computeCourseProgress } from './learning-progress.util';
+import { fetchQualifyingAttendanceCourseIds } from '../progress/attendance-completion.helper';
 
 const ACADEMIC_ORGANIZATION_ID = 'default-academic';
 const DUE_SOON_DAYS = 7;
@@ -37,6 +38,8 @@ type CourseSnapshot = {
   title: string;
   code: string | null;
   imageUrl: string | null;
+  deliveryMode: string;
+  requireAttendanceForCompletion: boolean;
   lessons: { id: string; title: string; order: number }[];
   courseTags: { tag: { id: string; nameI18n: unknown } }[];
 };
@@ -138,6 +141,8 @@ export class LearnerDashboardService {
               title: true,
               code: true,
               imageUrl: true,
+              deliveryMode: true,
+              requireAttendanceForCompletion: true,
               lessons: {
                 select: { id: true, title: true, order: true },
                 orderBy: { order: 'asc' },
@@ -181,6 +186,7 @@ export class LearnerDashboardService {
       timers,
       certificates,
       unreadNotifications,
+      attendedCourseIds,
     ] = await Promise.all([
       courseIds.length > 0
         ? this.db.videoProgress.findMany({
@@ -232,6 +238,8 @@ export class LearnerDashboardService {
               title: true,
               code: true,
               imageUrl: true,
+              deliveryMode: true,
+              requireAttendanceForCompletion: true,
               lessons: {
                 select: { id: true, title: true, order: true },
                 orderBy: { order: 'asc' },
@@ -414,6 +422,7 @@ export class LearnerDashboardService {
           })
         : Promise.resolve([]),
       this.countVisibleUnreadNotifications(userId),
+      fetchQualifyingAttendanceCourseIds(this.db, userId, courseIds),
     ]);
     const coursesById = new Map<string, CourseSnapshot>();
     for (const enrollment of enrollments)
@@ -475,6 +484,7 @@ export class LearnerDashboardService {
         hw?.approved ?? 0,
         reqQuizIds?.size ?? 0,
         reqQuizPassed,
+        attendedCourseIds.has(courseId),
       );
       statsByCourse.set(courseId, stats);
       return stats;
@@ -789,6 +799,7 @@ export class LearnerDashboardService {
     requiredHomeworkApproved = 0,
     requiredAssessmentsTotal = 0,
     requiredAssessmentsPassed = 0,
+    attendanceCompleted = false,
   ): CourseStats {
     const completedIds = new Set(
       rows.filter((row) => row.completed).map((row) => row.lessonId),
@@ -801,6 +812,10 @@ export class LearnerDashboardService {
       requiredHomeworkApproved,
       requiredAssessmentsTotal,
       requiredAssessmentsPassed,
+      requireAttendance:
+        course?.deliveryMode === 'OFFLINE' &&
+        course?.requireAttendanceForCompletion,
+      attendanceCompleted,
     });
     return {
       progress: result.progress,
