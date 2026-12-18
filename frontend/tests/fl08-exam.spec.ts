@@ -9,10 +9,19 @@ for (const timed of [true, false]) {
     let owner = "alice";
     let posts = 0;
     const started = new Date();
-    const session = timed ? {
-      id: "session-a", startedAt: started.toISOString(),
-      expiresAt: new Date(+started + 300000).toISOString(),
-    } : null;
+    const session = timed
+      ? {
+          id: "session-a",
+          mode: "TIMED",
+          startedAt: started.toISOString(),
+          expiresAt: new Date(+started + 300000).toISOString(),
+        }
+      : {
+          id: "session-u",
+          mode: "UNTIMED",
+          startedAt: started.toISOString(),
+          expiresAt: null,
+        };
     let active = false;
     await page.route("**/api/auth/session", route => route.fulfill({ json: {
       user: { id: owner, name: owner, role: "student" }, accessToken: owner, expires: "2099-01-01T00:00:00Z",
@@ -42,7 +51,7 @@ for (const timed of [true, false]) {
     const start = page.getByRole("button", { name: /Bắt đầu làm bài|Start test/i });
     await start.click({ timeout: 15000 });
     await page.getByText("Alpha08", { exact: true }).click();
-    const key = "lms_exam_draft:alice:exam08" + (timed ? ":session-a" : "");
+    const key = "lms_exam_draft:alice:exam08:" + (timed ? "session-a" : "session-u");
     const draft = () => page.evaluate(k => JSON.parse(localStorage.getItem(k) ?? "null"), key);
     await expect.poll(async () => (await draft())?.answers).toEqual({ q1: [0] });
     const saved = await draft();
@@ -75,6 +84,7 @@ test("FL08 untimed expiration returns to lobby without submit and timed dueAt ca
   let posts = 0;
   let overdue = false;
   let tokenVersion = 1;
+  let activeUntimedExp = false;
   const dueSoon = new Date(Date.now() + 2500).toISOString();
   await page.route("**/api/auth/session", route => route.fulfill({ json: {
     user: { id: "alice", name: "alice", role: "student" },
@@ -88,6 +98,9 @@ test("FL08 untimed expiration returns to lobby without submit and timed dueAt ca
       return route.fulfill({ status: 500, json: {} });
     }
     if (!path.includes("/assessments/")) return route.fulfill({ json: { items: [], counts: { totalUnread: 0 } } });
+    if (path.includes("untimed-exp") && path.endsWith("/start")) {
+      activeUntimedExp = true;
+    }
     if (path.includes("timed-cap")) {
       const now = Date.now();
       return route.fulfill({ json: {
@@ -105,9 +118,10 @@ test("FL08 untimed expiration returns to lobby without submit and timed dueAt ca
       id: "untimed-exp", title: "Untimed Exp", answerRevealRule: "NEVER", graded: true, allowRetake: true,
       totalPoints: 1, passScore: 1, canTake: !overdue, lockedReason: overdue ? "OVERDUE" : null, questionCount: 1,
       timeLimitEnabled: false, timeLimitMinutes: null, dueAt: dueSoon,
-      session: null, serverTime: new Date().toISOString(),
+      session: activeUntimedExp && !overdue ? { id: "s-untimed-exp", mode: "UNTIMED", startedAt: new Date().toISOString(), expiresAt: null } : null,
+      serverTime: new Date().toISOString(),
       attempts: [],
-      questions: [{ id: "q1", type: "SINGLE_CHOICE", prompt: "Exp Q", order: 1, points: 1, options: ["AlphaExp", "BetaExp"] }],
+      questions: activeUntimedExp ? [{ id: "q1", type: "SINGLE_CHOICE", prompt: "Exp Q", order: 1, points: 1, options: ["AlphaExp", "BetaExp"] }] : [],
     } });
   });
   await page.goto(origin + "/dashboard/assessments/untimed-exp");
@@ -116,7 +130,7 @@ test("FL08 untimed expiration returns to lobby without submit and timed dueAt ca
   overdue = true;
   await expect(page.locator("p", { hasText: /Đã quá hạn|Overdue/i })).toBeVisible({ timeout: 10000 });
   expect(posts).toBe(0);
-  const saved = await page.evaluate(() => JSON.parse(localStorage.getItem("lms_exam_draft:alice:untimed-exp") ?? "null"));
+  const saved = await page.evaluate(() => JSON.parse(localStorage.getItem("lms_exam_draft:alice:untimed-exp:s-untimed-exp") ?? "null"));
   expect(saved?.answers).toEqual({ q1: [0] });
 
   await page.goto(origin + "/dashboard/assessments/timed-cap");

@@ -314,7 +314,11 @@ test("FL10 organization certificate loading state fits 320px viewport", async ({
   await page.goto(origin + "/organizations/org-1/certificates/cert-1", {
     waitUntil: "domcontentloaded",
   });
-  await expect(page.locator('[aria-busy="true"]').first()).toBeVisible({ timeout: 15000 });
+  if (process.env.NEXT_PUBLIC_PRIVATE_ORGANIZATIONS_ENABLED === "true") {
+    await expect(page.locator('[aria-busy="true"]').first()).toBeVisible({ timeout: 15000 });
+  } else {
+    await expect(page.getByRole("link", { name: /Khóa học|Courses|課程/i })).toBeVisible({ timeout: 15000 });
+  }
   const overflow = await page.evaluate(
     () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
   );

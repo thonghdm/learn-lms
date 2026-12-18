@@ -664,23 +664,33 @@ describe('admin course management (e2e)', () => {
   });
 
   it('persists profile names for the caller only and maps simultaneous signup conflicts', async () => {
-    const input = { username: 'register-race', email: 'register-race@example.test', password: 'fixture-password' };
-    const client = request(app.getHttpServer());
-    const results = await Promise.all([client.post('/auth/register').send(input), client.post('/auth/register').send(input)]);
-    expect(results.map(({ status }) => status).sort()).toEqual([201, 409]);
-    expect(results.find(({ status }) => status === 409)?.body.message).toBe('Username or email already exists');
+    const prevRegistration = process.env.PUBLIC_REGISTRATION_ENABLED;
+    process.env.PUBLIC_REGISTRATION_ENABLED = 'true';
+    try {
+      const input = { username: 'register-race', email: 'register-race@example.test', password: 'fixture-password' };
+      const client = request(app.getHttpServer());
+      const results = await Promise.all([client.post('/auth/register').send(input), client.post('/auth/register').send(input)]);
+      expect(results.map(({ status }) => status).sort()).toEqual([201, 409]);
+      expect(results.find(({ status }) => status === 409)?.body.message).toBe('Username or email already exists');
 
-    await client.put('/users/profile')
-      .set('Authorization', `Bearer ${studentToken}`)
-      .send({ firstName: '  Learner  ', lastName: 'Example', id: adminId, email: 'changed@example.test', role: 'admin' })
-      .expect(200);
-    const profile = await client.get('/users/profile').set('Authorization', `Bearer ${studentToken}`).expect(200);
-    expect(profile.body).toMatchObject({
-      id: studentId, firstName: 'Learner', lastName: 'Example', role: 'student', email: 'student-e2e@example.test',
-    });
-    expect(await db.user.findUnique({ where: { id: adminId }, select: { firstName: true } }))
-      .toEqual({ firstName: null });
-    await client.put('/users/profile').send({ firstName: 'Anonymous' }).expect(401);
+      await client.put('/users/profile')
+        .set('Authorization', `Bearer ${studentToken}`)
+        .send({ firstName: '  Learner  ', lastName: 'Example', id: adminId, email: 'changed@example.test', role: 'admin' })
+        .expect(200);
+      const profile = await client.get('/users/profile').set('Authorization', `Bearer ${studentToken}`).expect(200);
+      expect(profile.body).toMatchObject({
+        id: studentId, firstName: 'Learner', lastName: 'Example', role: 'student', email: 'student-e2e@example.test',
+      });
+      expect(await db.user.findUnique({ where: { id: adminId }, select: { firstName: true } }))
+        .toEqual({ firstName: null });
+      await client.put('/users/profile').send({ firstName: 'Anonymous' }).expect(401);
+    } finally {
+      if (prevRegistration === undefined) {
+        delete process.env.PUBLIC_REGISTRATION_ENABLED;
+      } else {
+        process.env.PUBLIC_REGISTRATION_ENABLED = prevRegistration;
+      }
+    }
   });
 
   it('deduplicates concurrent approval requests for courses and programs', async () => {

@@ -591,7 +591,7 @@ Status: **READY FOR REVIEW** — Awaiting owner decisions (`BIZ-01..BIZ-05`, `BI
   - Full 37-suite E2E and Playwright browser matrix remain scheduled for Gate 6.
 - **Status:** **GATE 1 — READY FOR REVIEW**
 
-## 17. GATE 3 — IMPLEMENTATION & VERIFICATION REPORT (`GATE 3 — READY FOR REVIEW`)
+## 17. GATE 3 — IMPLEMENTATION & VERIFICATION REPORT (`GATE 3 — READY FOR INTEGRATION`)
 
 - **Branch:** `feat/gate-3-learning-data-integrity` (branched from Gate 2 baseline `e9f11a24b0baf600bbe0803f30fbefb620cef3e2`)
 - **Migration:** `backend/prisma/migrations/20270104100000_gate3_learning_data_integrity/migration.sql` (`OperationIdempotency`, `AssessmentVersion`, `AssessmentVersionQuestion`, `AssessmentTimer.mode`/`versionId`, `AssessmentAttempt.versionId`/`scoreExact`/`maxScoreExact`, `FrozenAsset`, `CertificateSnapshot`, `CertificateSnapshotAsset`).
@@ -600,9 +600,28 @@ Status: **READY FOR REVIEW** — Awaiting owner decisions (`BIZ-01..BIZ-05`, `BI
   2. **M13 (`BIZ-08`, `BIZ-09`):** `CertificateSnapshot` & `FrozenAsset` created atomically on auto-issuance and manual approval (`CertificatesAdminService.review`), SSRF/magic-bytes staging outside transaction, protected `/learner/certificates/:id/snapshot-assets/:assetHash` (`User.active`, ownership/scope, `Cache-Control: private, no-store`, `lstat`/`realpath`, fail-closed), `RESTRICT` deletion protection, and preserved legacy `APPROVED` certificates (`isDynamicLegacyRender: true`).
   3. **M10:** `Idempotency-Key` + payload hash binding on `HomeworkService.submit` (`409` on mismatch, replay without duplicate storage) and Reopen / Extend Deadline UI in `HomeworkReviewDrawer.tsx` (`vi`/`zh-TW`/`en`).
   4. **M12 (Manual Question Import Only):** `Idempotency-Key` + payload hash binding on `QuestionImportService.commit` / `commitFile` and `QuestionImportClient.tsx` (AI workflows untouched/out of scope).
-- **Verification (PG16 `lms-gate3-pg` on `127.0.0.1:55439`, Node `v24.24.0`, pnpm `10.28.2`):**
-  - `gate3-learning-data-integrity.e2e-spec.ts` (3/3 suites PASS), `migration.e2e-spec.ts` (PASS), `fl17-v2-phase08-gate.e2e-spec.ts` (PASS), `gate1-policies.e2e-spec.ts` + `gate1-m19.e2e-spec.ts` (9/9 PASS), `admin-courses.e2e-spec.ts -t "requires and enforces a server session"` (PASS).
-  - Backend unit (`16/16`), `tsc --noEmit`, `nest build` (PASS); Frontend `eslint` (0 errors, 4 pre-existing warnings), `tsc --noEmit`, `next build` (46/46 PASS).
-  - Live Backblaze B2 & full DB+object recovery verification: **BLOCKED** pending isolated staging credentials.
-- **Status:** **GATE 3 — READY FOR REVIEW**
+- **Acceptance Criteria Mapping (`M10`–`M13`, `G3-01`..`G3-25`):**
+  - **M11 (`G3-01`..`G3-08`):**
+    - `G3-01` / `G3-02` / `G3-04` / `G3-05`: `gate3-learning-data-integrity.e2e-spec.ts` (`M11 G3-01..G3-07`) verifies `TIMED` and `UNTIMED` server sessions via `POST /start`, `v1` isolation across shared `Question` edits and `v2` publication, exact `Decimal(12,4)` scoring (`3.3333 + 6.6667 = 10`, `AFTER_PERFECT`), and cross-user `403`.
+    - `G3-03` / `G3-06`: `gate3-learning-data-integrity.e2e-spec.ts` (idempotent submit replay), `admin-courses.e2e-spec.ts` (`requires and enforces a server session before grading a timed assessment`), and `assessment-structure` advisory lock serialization.
+    - `G3-07`: `gate3-learning-data-integrity.e2e-spec.ts` (`BIZ-06` `ALWAYS -> NEVER` intersection; `BIZ-08` `versionId = null` -> `legacyDetailsUnavailable: true`) and Playwright `gate3-workflows.spec.ts` (learner legacy review UI).
+    - `G3-08`: `admin-courses.e2e-spec.ts` (`scopes assessment results, exports and grants to managed descendants`) & `homework.e2e-spec.ts` (`does not issue a certificate while required homework is unapproved`, updated for `POST /start` + `sessionId`).
+  - **M13 (`G3-09`..`G3-16`):**
+    - `G3-09`..`G3-16`: `gate3-learning-data-integrity.e2e-spec.ts` (`M13 G3-09..G3-12`) verifies atomic snapshot creation on approval, immutability across user/course/template edits & archive, `FrozenAsset` `RESTRICT` deletion protection, `Cache-Control: private, no-store`, cross-user `403`, fail-closed `500` on missing asset, SSRF URL safety, and `isDynamicLegacyRender: true` preservation; `homework.e2e-spec.ts` verifies auto-issuance concurrency; `migration.e2e-spec.ts` verifies schema migration; Playwright `gate3-workflows.spec.ts` & `fl10-certificates.spec.ts` verify frozen snapshot UI and certificate center/export.
+  - **M10 (`G3-17`..`G3-21`):**
+    - `G3-17`..`G3-21`: `gate3-learning-data-integrity.e2e-spec.ts` (`M10 & M12`) verifies `Idempotency-Key` replay without duplicate attempts/files, `409` on payload mismatch, `reopen` (`APPROVED -> RETURNED`), and `extend-deadline` (`revision` `409` + valid `201`); `homework.e2e-spec.ts` (5/5) verifies full submission, private file access, attempt grants, and concurrent completion.
+  - **M12 (`G3-22`..`G3-25`, Manual Import Only):**
+    - `G3-22`..`G3-25`: `gate3-learning-data-integrity.e2e-spec.ts` (`M10 & M12`) verifies `POST /admin/questions/import/commit` `Idempotency-Key` replay (`skipDuplicates: false` count = 1) and `409` on payload mismatch; Playwright `gate3-workflows.spec.ts` verifies `QuestionImportClient.tsx` preserves the same `Idempotency-Key` across retry.
+- **Reconciled Fixture Notes:**
+  - `homework.e2e-spec.ts` (5/5 PASS) and `admin-courses.e2e-spec.ts` (19/19 PASS) were updated only for outdated test fixtures (`x-internal-api-key` header, `D16-02` 0-chapter publish, `D16-03` `COURSE_STRUCTURE_PROTECTED`, FL-18 structured upload paths, `M11` `UNTIMED` `/start` session, and `BIZ-01` `PUBLIC_REGISTRATION_ENABLED` for the signup race test); zero business assertions were weakened.
+  - `fl08-exam.spec.ts` (3/3 PASS) and `fl10-certificates.spec.ts` (4/4 PASS) were updated for `M11` server-issued `UNTIMED` sessions and `BIZ-14` `NEXT_PUBLIC_PRIVATE_ORGANIZATIONS_ENABLED` default-off behavior.
+- **Gate 5 `DailyLearningActivity` Integration Risks:**
+  - When Gate 5 (`M18`) introduces `DailyLearningActivity` / append-only learning events, `Idempotency-Key` replays on `HomeworkService.submit` and `LearnerWorkService.submitAssessment` return cached `OperationIdempotency` responses without entering the mutation path—Gate 5 must record `DailyLearningActivity` inside the initial winning transaction only (never on idempotent replay) and derive the `Asia/Ho_Chi_Minh` business day from server-side `submittedAt` without overwriting prior days.
+- **Gate 2 Storage Limitations (Unchanged):**
+  - Live Backblaze B2 staging bucket verification and full DB+object backup/restore drill remain **BLOCKED** pending isolated staging credentials (`.env` production/shared `navi-shop` bucket must not be used for destructive tests). `MediaCleanupWorker` remains disabled (`MEDIA_CLEANUP_WORKER_ENABLED=false`, `MEDIA_CLEANUP_DRY_RUN !== 'false'`). `FrozenAsset` is verified on local storage + PostgreSQL 16 `RESTRICT`.
+- **Verification (PG16 `lms-gate3-pg` on `127.0.0.1:55439`, Node `v24.24.0` matching `.nvmrc`, pnpm `10.28.2`):**
+  - `gate3-learning-data-integrity.e2e-spec.ts` (3/3 PASS), `homework.e2e-spec.ts` (5/5 PASS), `admin-courses.e2e-spec.ts` (19/19 PASS), `migration.e2e-spec.ts` (PASS), `fl17-v2-phase08-gate.e2e-spec.ts` (PASS).
+  - Backend unit (`16/16` suites, `76/76` tests PASS), `tsc --noEmit` (PASS), `nest build` (PASS).
+  - Frontend `eslint` (0 errors, 4 pre-existing warnings), `tsc --noEmit` (PASS), `next build` (46/46 PASS), Playwright `gate3-workflows.spec.ts` + `fl08-exam.spec.ts` + `fl10-certificates.spec.ts` (10/10 PASS).
+- **Status:** **GATE 3 — READY FOR INTEGRATION** (Live B2 & full DB+object recovery verification remain **BLOCKED**)
 
