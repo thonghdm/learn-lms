@@ -1,6 +1,12 @@
-import { Injectable, Optional } from '@nestjs/common';
+import {
+  Injectable,
+  Logger,
+  OnModuleDestroy,
+  OnModuleInit,
+  Optional,
+} from '@nestjs/common';
 import { Prisma } from '@prisma/client';
-import type { PrismaService } from '../prisma/prisma.service';
+import { PrismaService } from '../prisma/prisma.service';
 import {
   CertificateSnapshotService,
   type PreparedCertificateAssets,
@@ -28,11 +34,152 @@ export interface CourseCompletionEvaluation {
 }
 
 @Injectable()
-export class CourseCompletionService {
+export class CourseCompletionService implements OnModuleInit, OnModuleDestroy {
+  private readonly logger = new Logger(CourseCompletionService.name);
+  private recoveryTimer?: NodeJS.Timeout;
+  private recovering = false;
+  private shuttingDown = false;
+  private inFlightRecovery: Promise<unknown> | null = null;
+
   constructor(
     @Optional()
     private readonly snapshots?: CertificateSnapshotService,
+    @Optional()
+    private readonly db?: PrismaService,
   ) {}
+
+  onModuleInit() {
+    if (
+      !this.db ||
+      process.env.NODE_ENV === 'test' ||
+      process.env.ATTENDANCE_COMPLETION_RECOVERY_ENABLED === 'false'
+    ) {
+      return;
+    }
+    this.recoveryTimer = setInterval(
+      () =>
+        void this.recoverPendingAttendanceCompletions().catch((error) =>
+          this.logger.error('Attendance completion recovery failed', error),
+        ),
+      60_000,
+    );
+    this.recoveryTimer.unref();
+  }
+
+  async onModuleDestroy() {
+    this.shuttingDown = true;
+    if (this.recoveryTimer) {
+      clearInterval(this.recoveryTimer);
+      this.recoveryTimer = undefined;
+    }
+    if (this.inFlightRecovery) {
+      await this.inFlightRecovery.catch(() => undefined);
+    }
+  }
+
+  async recoverPendingAttendanceCompletions(limit = 50): Promise<{
+    scanned: number;
+    reconciled: number;
+    failed: number;
+  }> {
+    if (!this.db || this.shuttingDown || this.recovering) {
+      return { scanned: 0, reconciled: 0, failed: 0 };
+    }
+    this.recovering = true;
+    const run = async () => {
+      const pending = await this.db!.$queryRaw<
+        Array<{ enrollmentId: string; courseId: string }>
+      >`
+        SELECT e."id" AS "enrollmentId", e."courseId" AS "courseId"
+        FROM "Enrollment" e
+        JOIN "Course" c ON c."id" = e."courseId"
+        JOIN "User" u ON u."id" = e."userId"
+        JOIN "Membership" m ON m."userId" = u."id"
+          AND m."organizationId" = ${ACADEMIC_ORGANIZATION_ID}
+          AND m."active" = TRUE
+        WHERE e."status" = 'ACTIVE'
+          AND u."active" = TRUE
+          AND c."organizationId" = ${ACADEMIC_ORGANIZATION_ID}
+          AND c."status" = 'PUBLISHED'
+          AND c."deliveryMode" = 'OFFLINE'
+          AND c."requireAttendanceForCompletion" = TRUE
+          AND c."certificationEnabled" = TRUE
+          AND NOT EXISTS (
+            SELECT 1 FROM "Certificate" cert
+            WHERE cert."organizationId" = ${ACADEMIC_ORGANIZATION_ID}
+              AND cert."userId" = e."userId"
+              AND cert."courseId" = e."courseId"
+          )
+          AND EXISTS (
+            SELECT 1 FROM "OfflineAttendance" oa
+            JOIN "OfflineSession" os ON os."id" = oa."sessionId"
+            WHERE os."courseId" = e."courseId"
+              AND os."status" <> 'CANCELLED'
+              AND oa."userId" = e."userId"
+              AND oa."status" <> 'CANCELLED'
+              AND (
+                (os."requireCheckOut" = TRUE AND oa."status" = 'CHECKED_OUT')
+                OR (os."requireCheckOut" = FALSE AND oa."status" IN ('CHECKED_IN', 'CHECKED_OUT'))
+              )
+              AND (os."requireLearnerSignature" = FALSE OR oa."learnerSignatureKey" IS NOT NULL)
+          )
+        ORDER BY e."updatedAt" ASC
+        LIMIT ${limit}
+      `;
+      if (!pending.length) {
+        return { scanned: 0, reconciled: 0, failed: 0 };
+      }
+      const assetsByCourse = new Map<
+        string,
+        PreparedCertificateAssets | undefined
+      >();
+      const failedCourses = new Set<string>();
+      for (const courseId of new Set(pending.map((row) => row.courseId))) {
+        try {
+          assetsByCourse.set(
+            courseId,
+            await this.prepareCertificateAssets(courseId),
+          );
+        } catch (error) {
+          failedCourses.add(courseId);
+          this.logger.warn(
+            `Failed staging certificate assets during recovery for course=${courseId}: ${error instanceof Error ? error.message : String(error)}`,
+          );
+        }
+      }
+      let reconciled = 0;
+      let failed = 0;
+      for (const row of pending) {
+        if (this.shuttingDown) break;
+        if (failedCourses.has(row.courseId)) {
+          failed += 1;
+          continue;
+        }
+        try {
+          await this.db!.$transaction((tx) =>
+            this.reconcileEnrollment(
+              tx,
+              row.enrollmentId,
+              assetsByCourse.get(row.courseId),
+            ),
+          );
+          reconciled += 1;
+        } catch (error) {
+          failed += 1;
+          this.logger.warn(
+            `Failed recovering completion for enrollment=${row.enrollmentId}: ${error instanceof Error ? error.message : String(error)}`,
+          );
+        }
+      }
+      return { scanned: pending.length, reconciled, failed };
+    };
+    const promise = run().finally(() => {
+      this.recovering = false;
+      this.inFlightRecovery = null;
+    });
+    this.inFlightRecovery = promise;
+    return promise;
+  }
 
   async prepareCertificateAssets(
     courseId: string,

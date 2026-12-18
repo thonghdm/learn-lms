@@ -48,7 +48,7 @@ sequenceDiagram
 ## Hành vi trên worktree
 
 - (Gate 4 · `M07`/`M08`, `BIZ-05`): Khi khóa `OFFLINE` bật `requireAttendanceForCompletion = true`, điểm danh hợp lệ tại ít nhất một buổi không bị hủy (`CHECKED_OUT` nếu `requireCheckOut = true`, ngược lại `CHECKED_IN` hoặc `CHECKED_OUT`; kèm `learnerSignatureKey` nếu `requireLearnerSignature = true`) tham gia xét hoàn thành khóa theo logic `AND` cùng bài học (hỗ trợ khóa thuần offline `0` bài học), bài tập bắt buộc và bài kiểm tra bắt buộc. Khóa `ONLINE` tiếp tục từ chối `requireAttendanceForCompletion = true` (`400`).
-- `LearnerAttendanceService.submit` và `TeamAttendanceService.manual` tải chữ ký / stage tài sản chứng chỉ **ngoài** transaction lock, khóa theo thứ tự `Enrollment FOR UPDATE` → `OfflineSession FOR UPDATE`, rồi gọi `CourseCompletionService.reconcileEnrollment` trong cùng transaction để cấp chứng chỉ + `CertificateSnapshot` an toàn đồng thời.
+- `TeamAttendanceService.manual` stage tài sản chứng chỉ ngoài transaction rồi chạy trong một transaction theo thứ tự khóa `Enrollment FOR UPDATE` → `OfflineSession FOR UPDATE` và gọi `CourseCompletionService.reconcileEnrollment`. `LearnerAttendanceService.submit` dùng mô hình hai giao dịch: `TX1` khóa `OfflineSession FOR UPDATE` để ghi nhận `OfflineAttendance` và chữ ký; sau khi `TX1` commit, stage tài sản ngoài lock rồi chạy `TX2` (`CourseCompletionService.reconcileEnrollmentByUserCourse`, khóa `Enrollment FOR UPDATE`) để xét hoàn thành và cấp chứng chỉ kèm `CertificateSnapshot`. Nếu `TX2` lỗi hoặc gián đoạn, `OfflineAttendance` và chữ ký đã commit được giữ nguyên (không rollback chữ ký) và được `CourseCompletionService.recoverPendingAttendanceCompletions` tự động khôi phục bền vững, idempotent mà không cần học viên check-out lại.
 - `CourseCompletionService`, `computeCourseProgress`, `CourseProgressBatchService` (`evaluateEnrollments` và `canonicalCompletedEnrollmentSql`), `EnrollmentsService`, `LearnerCatalogService`, `LearnerDashboardService`, `AdminOverviewService` và FL-17 Smart Revoke dùng chung cùng một điều kiện hoàn thành. [B-017](../BUGS.md#b-017).
 
 ## Trạng thái tải ở màn học viên
@@ -82,7 +82,7 @@ Các ca hồi quy trong [ma trận FL-25](../FL-25-IMPLEMENTATION.md) dùng Post
 - [x] **Phân quyền** — Proctor ngoài buổi/learner chưa đăng ký/RBAC/cross-org/IDOR.
 - [x] **Thao tác lặp** — Double submit/transition hai người và xung đột chéo R16 trên PostgreSQL thật.
 - [x] **Dữ liệu cũ hoặc rỗng** — Buổi cũ và danh sách rỗng.
-- [x] **Ca đặc thù** — Xác nhận self QR và giám thị theo hai đường, attendance không tự cấp chứng chỉ.
+- [x] **Ca đặc thù** — Xác nhận self QR và giám thị theo hai đường; với khóa `OFFLINE` bật `requireAttendanceForCompletion = true`, điểm danh hợp lệ tự động xét hoàn thành khóa và cấp chứng chỉ (kèm khôi phục bền vững nếu `TX2` gián đoạn), còn khóa `requireAttendanceForCompletion = false` không xét điểm danh khi cấp chứng chỉ.
 
 ### Ca hồi quy đã chạy trên worktree
 

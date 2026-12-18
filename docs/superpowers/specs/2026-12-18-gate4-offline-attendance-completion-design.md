@@ -17,7 +17,7 @@ Enable attendance-based course completion for `OFFLINE` courses (`M07` / `M08` u
   - Keep `requireAttendanceForCompletion: true` rejected (`400`) on `ONLINE` courses.
   - Define and enforce qualifying attendance across at least one non-cancelled `OfflineSession` of the course.
   - Combine attendance, configured lessons (when `totalLessons > 0`), required homework, and required assessments with **AND** logic; allow `totalLessons === 0` only when `deliveryMode === 'OFFLINE' && requireAttendanceForCompletion === true`.
-  - Automatically call `CourseCompletionService.reconcileEnrollment` when qualifying attendance is recorded (QR check-in/check-out and proctor/admin manual mark), using strict lock ordering (`Enrollment FOR UPDATE` -> `OfflineSession FOR UPDATE`) to prevent deadlocks and ensure concurrency-safe certificate issuance + `CertificateSnapshot` creation.
+  - Automatically call `CourseCompletionService.reconcileEnrollment` when qualifying attendance is recorded: `TeamAttendanceService.manual` stages certificate assets before opening a single transaction with `Enrollment FOR UPDATE` -> `OfflineSession FOR UPDATE`, while `LearnerAttendanceService.submit` uses a two-transaction boundary (TX1 locks `OfflineSession FOR UPDATE` and commits attendance/signature; TX2 stages certificate assets outside locks and runs `reconcileEnrollmentByUserCourse` under `Enrollment FOR UPDATE`, backed by `CourseCompletionService.recoverPendingAttendanceCompletions` for automatic, durable, idempotent recovery if TX2 fails or crashes without requiring learner re-checkout).
   - Align `computeCourseProgress`, `CourseCompletionService`, `CourseProgressBatchService` (both `evaluateEnrollments` and `canonicalCompletedEnrollmentSql`), `EnrollmentsService`, `LearnerCatalogService`, `LearnerDashboardService`, and `AdminOverviewService` / Team Center reports on the same completion predicate.
 - `M19`:
   - Verify existing FL-17 V2 protections (`Smart Revoke`, `EnrollmentsService.unenroll`, `EnrollmentTargetsService`, `AssignmentOperationsService`) remain intact and compatible with attendance-based completion without reopening FL-17 architecture.
@@ -87,16 +87,15 @@ For an active academic learner with an `ACTIVE` `Enrollment` in a `PUBLISHED` `d
   - For `OFFLINE` with `requireAttendanceForCompletion === true`: allow publishing even with `0` lessons; if `0` non-cancelled `OfflineSession`s exist, publishing is still allowed (sessions can be scheduled before/after publish), and learners remain `ATTENDANCE_INCOMPLETE` until a qualifying session attendance is recorded.
 
 ### 3.4 Lock Ordering & Attendance Reconciliation
-To preserve the canonical lock order `Enrollment -> OfflineSession` (matching `EnrollmentsService.unenroll` and `AssignmentOperationsService`):
-- **`LearnerAttendanceService.submit(userId, token, file)`:**
-  1. Parse `sessionId` from `token` via `parseAttendanceToken(token)`.
-  2. Inside `$transaction`: look up `session.courseId` (without locking `OfflineSession` yet), lock `Enrollment` (`SELECT id FROM "Enrollment" WHERE "userId" = $1 AND "courseId" = $2 AND "status" = 'ACTIVE' FOR UPDATE`), **then** call `resolveIn(tx, userId, token, true)` (which locks `OfflineSession FOR UPDATE`).
-  3. Update `OfflineAttendance`.
-  4. Call `await this.completion.reconcileEnrollment(tx, enrollment.id)` (re-entrant on the already-locked `Enrollment` row, issues certificate + `CertificateSnapshot` if eligible).
-- **`TeamAttendanceService.manual(actorId, id, userId, dto, courseId)`:**
-  1. Inside `$transaction`: look up `session.courseId` (without locking `OfflineSession` yet), lock `Enrollment` for `(userId, courseId)` `FOR UPDATE`, **then** call `this.access.operator(tx, id, actorId, courseId, 'update', true)` (which locks `OfflineSession FOR UPDATE`).
-  2. Update `OfflineAttendance` and write `AuditLog`.
-  3. If `dto.status === 'CHECKED_IN' || dto.status === 'CHECKED_OUT'`, call `await this.completion.reconcileEnrollment(tx, enrollment.id)`.
+To avoid lock-order deadlocks with `EnrollmentsService.unenroll` and FL-17 `AssignmentOperationsService` (`Enrollment -> OfflineSession`):
+- **`LearnerAttendanceService.submit(userId, token, file)` (Two-Transaction + Durable Recovery):**
+  1. **TX1 (Attendance Commit):** Inside `$transaction`, `resolveIn(tx, userId, token, true)` locks `OfflineSession FOR UPDATE`, uploads learner signature if required, updates `OfflineAttendance`, and commits. TX1 never locks `Enrollment`.
+  2. **TX2 (Completion Reconciliation):** After TX1 commits, stage certificate assets outside any DB lock (`prepareCertificateAssets(courseId)`), then inside a second `$transaction` call `reconcileEnrollmentByUserCourse(tx, userId, courseId, preparedAssets)` (which locks `Enrollment FOR UPDATE` without locking `OfflineSession`, and issues `Certificate` + `CertificateSnapshot` if eligible).
+  3. **Durable Idempotent Recovery:** If `prepareCertificateAssets` or TX2 fails or crashes after TX1 commits, committed `OfflineAttendance` and signature files are never rolled back or deleted; `submit` returns the committed attendance status, and `CourseCompletionService.recoverPendingAttendanceCompletions` (periodic sweep + on-demand) durably and idempotently reconciles any active `OFFLINE` `requireAttendanceForCompletion` enrollments that have qualifying attendance and no `Certificate` yet, without requiring the learner to check out again.
+- **`TeamAttendanceService.manual(actorId, id, userId, dto, courseId)` (Single-Transaction Lock-Ordered):**
+  1. Stage certificate assets outside DB locks (`prepareCertificateAssets(preSession.courseId)`) when marking `CHECKED_IN` or `CHECKED_OUT`.
+  2. Inside `$transaction`: lock `Enrollment` for `(userId, courseId)` `FOR UPDATE`, **then** call `this.access.operator(tx, id, actorId, courseId, 'update', true)` (which locks `OfflineSession FOR UPDATE`).
+  3. Update `OfflineAttendance`, write `AuditLog`, and call `await this.completion.reconcileEnrollment(tx, enrollment.id, preparedAssets)`.
 
 ### 3.5 Cross-Surface Consistency & M19 Compatibility
 - Update all `computeCourseProgress` callers (`EnrollmentsService`, `LearnerCatalogService`, `LearnerDashboardService`, `CourseProgressBatchService`) to pass `deliveryMode`, `requireAttendanceForCompletion`, and `attendanceCompleted` (computed in batch via one query on `OfflineAttendance` + `OfflineSession`).

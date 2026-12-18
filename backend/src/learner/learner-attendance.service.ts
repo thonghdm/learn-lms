@@ -2,6 +2,7 @@ import {
   BadRequestException,
   ConflictException,
   Injectable,
+  Logger,
   NotFoundException,
 } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
@@ -26,6 +27,8 @@ import { CourseCompletionService } from '../progress/course-completion.service';
 
 @Injectable()
 export class LearnerAttendanceService {
+  private readonly logger = new Logger(LearnerAttendanceService.name);
+
   constructor(
     private readonly db: PrismaService,
     private readonly access: AttendanceAccessService,
@@ -192,16 +195,22 @@ export class LearnerAttendanceService {
       throw error;
     }
     if (courseId) {
-      const preparedAssets =
-        await this.completion.prepareCertificateAssets(courseId);
-      await this.db.$transaction((tx) =>
-        this.completion.reconcileEnrollmentByUserCourse(
-          tx,
-          userId,
-          courseId!,
-          preparedAssets,
-        ),
-      );
+      try {
+        const preparedAssets =
+          await this.completion.prepareCertificateAssets(courseId);
+        await this.db.$transaction((tx) =>
+          this.completion.reconcileEnrollmentByUserCourse(
+            tx,
+            userId,
+            courseId!,
+            preparedAssets,
+          ),
+        );
+      } catch (error) {
+        this.logger.warn(
+          `Deferred completion reconciliation after attendance commit for user=${userId} course=${courseId}: ${error instanceof Error ? error.message : String(error)}`,
+        );
+      }
     }
     return result;
   }

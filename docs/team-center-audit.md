@@ -223,9 +223,7 @@ hạn/không hợp lệ và lỗi kết nối có nội dung riêng theo locale.
   thái và audit entry phải cùng transaction.
 - Mỗi học viên chỉ check-in một lần và check-out một lần cho mỗi phase. Gửi QR
   lặp lại giữ tính idempotent; thao tác thủ công lặp lại bị từ chối.
-- Điểm danh **không** là điều kiện hoàn tất khóa học hoặc cấp chứng chỉ. Nếu sau
-  này attendance là điều kiện chứng chỉ, session phải dùng chế độ giám thị xác
-  nhận. Chưa triển khai chế độ đó.
+- Với khóa `OFFLINE` không bật `requireAttendanceForCompletion`, điểm danh không là điều kiện hoàn tất khóa học hoặc cấp chứng chỉ. Từ Gate 4 (`BIZ-05`), khi khóa `OFFLINE` bật `requireAttendanceForCompletion = true`, điểm danh hợp lệ tại ít nhất một buổi không bị hủy tham gia xét hoàn thành khóa theo logic `AND` và tự động xét cấp chứng chỉ (`TeamAttendanceService.manual` chạy 1-tx `Enrollment FOR UPDATE -> OfflineSession FOR UPDATE`; `LearnerAttendanceService.submit` chạy 2-tx `OfflineSession FOR UPDATE` rồi `Enrollment FOR UPDATE` kèm khôi phục bền vững `CourseCompletionService.recoverPendingAttendanceCompletions`). Nếu sau này cần chế độ giám thị xác nhận bắt buộc cho QR tự khai, mới xét `requireProctorConfirm`.
 - **Backlog**: thêm cờ per-session `requireProctorConfirm`, mặc định `false`,
   chỉ khi có yêu cầu nghiệp vụ mới cho phép cấu hình xác nhận của giám thị.
 
