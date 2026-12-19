@@ -67,8 +67,8 @@
 | Frontend `lib/` cache files (`team-nav-scope-cache.ts`) | 0 | 1 (`28` LOC, `725` bytes) | +1 |
 | `team-center.ts` / `auth-client.ts` | 40 LOC / 118 LOC | 36 LOC / 118 LOC | -4 LOC |
 | Business timezone TS literals consolidated | 3 | 0 (reused `BUSINESS_TIMEZONE`) | -3 |
-| Wave 4 changed-line `prettier/prettier` findings | 2 (`homework.service.ts:144-145`) | 0 | -2 |
-| Unit test suites / tests | 25 BE (126) + 1 FE (11) | 26 BE (133) + 2 FE (16) | +2 suites / +12 tests |
+| Wave 4 changed-line `prettier/prettier` findings | 4 (`homework.service.ts:144-145` [1 line / 2 msgs] + `gate3-learning-data-integrity.e2e-spec.ts:743,745,815` [3]) | 3 (`gate3-learning-data-integrity.e2e-spec.ts:743,745,815` remaining) | -1 line (-2 msgs) |
+| Unit test suites / tests | 24 BE (119) + 1 FE (11) | 25 BE (126) + 2 FE (16) | +2 suites / +12 tests |
 
 ---
 
@@ -93,7 +93,7 @@
 | Mocked Playwright (`35` tests, `127.0.0.1:3158`) | `fl20-reports-audit.spec.ts` (8/8), `fl23-team-center.spec.ts` (8/8), `dashboard-layout.spec.ts` (18/19 first run + `1/1` re-run on `touch feedback and mark read dark`) | `35/35` passed (with 1 timing re-run) | **PASS** |
 | Live full-stack `fl20-fullstack-smoke.spec.ts` (`55439` / `3148` / `3149`) | `LMS_TEST_WEB_URL="http://127.0.0.1:3149" pnpm --dir frontend exec playwright test tests/fl20-fullstack-smoke.spec.ts --workers=1` | `2/2` passed | **PASS** |
 | Live BFF / CSRF / SSE / Account Switch (`3149`) | `node .../live-bff-check.mjs` (`smoke-sysadmin` → logout → `smoke-mgr`) | `csrfStatus: 403`, `sseAlice: 200`, `afterLogoutBff: 401`, `revokedSse: 401`, `aliceUnitCount: 0`, `bobUnitCount: 1` | **PASS** |
-| Storage inventory (`backend/uploads/`) | Checked before and after (removed 1 synthetic 9-byte PDF created by `fl20-remediation-round2` in `backend/uploads/external-certificates/`) | `uploads_count: 0` before and after cleanup | **PASS** |
+| Storage inventory (`backend/uploads/`) | Checked before and after (`fl20-remediation-round2` created 1 synthetic 9-byte PDF in `backend/uploads/external-certificates/` due to non-isolated `cwd`, subsequently removed; `0` real user files present or lost) | `uploads_count: 0` before and after cleanup (**isolation breach, no user data loss**) | **PARTIAL** (reconciled in B2A) |
 
 ---
 
@@ -126,12 +126,12 @@
 | B1-AC13 | Report CSV and audit behavior preserved | **PASS** |
 | B1-AC14 | Activity retention semantics preserved | **PASS** |
 | B1-AC15 | No schema, SQL-semantic, RBAC, or transaction changes | **PASS** |
-| B1-AC16 | Four known formatting findings resolved within scope (`homework.service.ts:144-145` resolved; `learner-work.service.ts` had 0 changed-line findings) | **PASS** |
+| B1-AC16 | Four known formatting findings resolved within scope (`homework.service.ts:144-145` resolved; `learner-work.service.ts` had 0 changed-line findings; `gate3-learning-data-integrity.e2e-spec.ts:743,745,815` `3` findings remain) | **PARTIAL** (reconciled in B2A) |
 | B1-AC17 | No new lint errors or warnings | **PASS** |
 | B1-AC18 | Backend and frontend TypeScript/build verification | **PASS** |
 | B1-AC19 | Relevant PostgreSQL E2E tests (`7/7` suites, `46/46` tests) | **PASS** |
 | B1-AC20 | Relevant mocked (`35/35`) and live (`2/2`) Playwright verification | **PASS** |
-| B1-AC21 | Original storage inventory unchanged (`uploads_count: 0`) | **PASS** |
+| B1-AC21 | Original storage inventory unchanged (`uploads_count: 0` after cleanup; `fl20-remediation-round2` wrote 1 synthetic 9-byte PDF into `backend/uploads/external-certificates/` — isolation breach, zero user data loss) | **PARTIAL** (reconciled in B2A) |
 | B1-AC22 | AI and protected branches unchanged | **PASS** |
 | B1-AC23 | Flow and `PROJECT_OVERVIEW` documentation synchronized | **PASS** |
 | B1-AC24 | Explicit staging allowlist and remote SHA parity | **PASS** |

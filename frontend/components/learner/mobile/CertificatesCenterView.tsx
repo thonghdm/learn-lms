@@ -1,11 +1,6 @@
 'use client';
 
-import { SegmentedControl } from '@/components/ui/segmented-control';
-import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
-import { useSession } from 'next-auth/react';
-import { toast } from 'sonner';
 import {
   Award,
   Building2,
@@ -28,43 +23,30 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { ErrorState } from '@/components/ui/error-state';
+import { FileDropzone } from '@/components/ui/file-dropzone';
 import { ImageLightbox } from '@/components/ui/image-lightbox';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { ButtonLoading, CardSkeleton, InlineLoading } from '@/components/ui/loading';
 import { PaginationBar } from '@/components/ui/pagination-bar';
-import { CourseListRow } from '../CourseListRow';
-import { CardSkeleton, InlineLoading, ButtonLoading } from '@/components/ui/loading';
-import { FileDropzone } from '@/components/ui/file-dropzone';
-import { useKeyedBusy } from '@/hooks/useAsyncLifecycle';
-import { classifyApiError, getLocalizedApiError, isCanceledError } from '@/lib/api-error';
+import { SegmentedControl } from '@/components/ui/segmented-control';
 import { CourseCover } from '@/components/courses/course-cover';
-import {
-  deleteExternalCertificate,
-  fetchExternalCertificateFile,
-  fetchLearnerCertificates,
-  fetchLearnerDashboard,
-  uploadExternalCertificate,
-} from '@/lib/api';
-import { useAsyncResource } from '@/hooks/useAsyncResource';
-import { useDebouncedValue } from '@/hooks/useDebouncedValue';
-import { openBlobInNewTab } from '@/lib/blob-utils';
-import { useLocale } from '@/lib/i18n/use-locale';
+import { getLocalizedApiError } from '@/lib/api-error';
 import { cn } from '@/lib/utils';
-import type { LearnerCertificateItem } from '@/types/learner-dashboard';
+import { CourseListRow } from '../CourseListRow';
 import { LearningCenterShell } from '../LearningCenterShell';
-
-type SourceFilter = 'ALL' | 'COURSE' | 'EXTERNAL';
-
-const MAX_FILE_BYTES = 10 * 1024 * 1024;
+import {
+  type CertificateSourceFilter,
+  EXTERNAL_CERTIFICATE_ACCEPT,
+  EXTERNAL_CERTIFICATE_MAX_BYTES,
+  getCertificateStatusBadge,
+  type SessionStatus,
+  useCertificatesCenter,
+  useCertificatesCenterSession,
+} from '../useCertificatesCenter';
 
 export function CertificatesCenterView() {
-  const router = useRouter();
-  const { data: session, status: sessionStatus } = useSession();
-  const sessionUserId = session?.user?.id ?? null;
-
-  useEffect(() => {
-    if (sessionStatus === 'unauthenticated') router.replace('/auth/signin');
-  }, [router, sessionStatus]);
+  const { sessionUserId, sessionStatus } = useCertificatesCenterSession();
 
   return (
     <MobileCertificatesCenterContent
@@ -74,218 +56,91 @@ export function CertificatesCenterView() {
   );
 }
 
-function MobileCertificatesCenterContent({
-  sessionStatus,
-}: {
-  sessionStatus: 'loading' | 'authenticated' | 'unauthenticated';
-}) {
-  const { t, intlTag } = useLocale();
-  const d = t.learningCenter;
-  const cert = d.certificates;
-
-  const [query, setQuery] = useState('');
-  const debouncedQuery = useDebouncedValue(query.trim(), 220);
-  const [source, setSource] = useState<SourceFilter>('ALL');
-  const [page, setPage] = useState(1);
-  const [pageSize, setPageSize] = useState(12);
-
-  const [modalOpen, setModalOpen] = useState(false);
-  const [title, setTitle] = useState('');
-  const [issuerName, setIssuerName] = useState('');
-  const [issuedAt, setIssuedAt] = useState('');
-  const [expiresAt, setExpiresAt] = useState('');
-  const [file, setFile] = useState<File | null>(null);
-  const [formError, setFormError] = useState<string | null>(null);
-  const [submitting, setSubmitting] = useState(false);
-  const submitLock = useRef(false);
-  const [uploadProgress, setUploadProgress] = useState<number | null>(null);
-  const { isBusy, runKeyed } = useKeyedBusy();
-  const [deleteTarget, setDeleteTarget] = useState<LearnerCertificateItem | null>(null);
-  const viewControllers = useRef<Set<AbortController>>(new Set());
-
-  const [previewImage, setPreviewImage] = useState<{ url: string; alt: string } | null>(null);
-
-  const enabled = sessionStatus === 'authenticated';
-  const { data, error, loading, isRefreshing, reload } = useAsyncResource(
-    (signal) => fetchLearnerCertificates({ source, q: debouncedQuery || undefined, page, pageSize }, signal),
-    [source, debouncedQuery, page, pageSize],
-    { enabled, keepPreviousData: true },
-  );
-  const { data: dashboard, reload: reloadDashboard } = useAsyncResource(
-    fetchLearnerDashboard,
-    [],
-    { enabled, keepPreviousData: true, preserveDataOnError: true },
-  );
-
-  useEffect(() => {
-    return () => {
-      if (previewImage?.url) URL.revokeObjectURL(previewImage.url);
-    };
-  }, [previewImage]);
-
-  useEffect(() => {
-    const controllers = viewControllers.current;
-    return () => {
-      for (const controller of controllers) {
-        controller.abort();
-      }
-      controllers.clear();
-    };
-  }, []);
-
-  const resetModal = () => {
-    setTitle('');
-    setIssuerName('');
-    setIssuedAt('');
-    setExpiresAt('');
-    setFile(null);
-    setFormError(null);
-    setUploadProgress(null);
-  };
-
-  const handleSubmitExternal = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (submitLock.current) return;
-    setFormError(null);
-    const trimmedTitle = title.trim();
-    const trimmedIssuer = issuerName.trim();
-    const todayUtc = new Date().toISOString().slice(0, 10);
-    if (!trimmedTitle || !trimmedIssuer) {
-      setFormError(cert.metadataRequiredError);
-      return;
-    }
-    if (issuedAt && issuedAt > todayUtc) {
-      setFormError(cert.futureIssuedAtError);
-      return;
-    }
-    if (!file) {
-      setFormError(cert.fileRequiredError);
-      return;
-    }
-    if (file.size === 0) {
-      setFormError(cert.fileEmptyError);
-      return;
-    }
-    if (file.size > MAX_FILE_BYTES) {
-      setFormError(cert.fileTooLargeError);
-      return;
-    }
-    if (expiresAt && issuedAt && expiresAt < issuedAt) {
-      setFormError(cert.dateRangeError);
-      return;
-    }
-    submitLock.current = true;
-    setSubmitting(true);
-    setUploadProgress(null);
-    try {
-      const formData = new FormData();
-      formData.append('title', trimmedTitle);
-      formData.append('issuerName', trimmedIssuer);
-      formData.append('issuedAt', issuedAt);
-      if (expiresAt) formData.append('expiresAt', expiresAt);
-      formData.append('file', file);
-      await uploadExternalCertificate(formData, setUploadProgress);
-      toast.success(cert.submitSuccess);
-      setModalOpen(false);
-      resetModal();
-      setPage(1);
-      reload();
-      reloadDashboard();
-    } catch (error) {
-      const classified = classifyApiError(error);
-      setFormError(
-        getLocalizedApiError(error, t, { isCriticalNonIdempotent: true }),
-      );
-      if (classified.isUncertainOutcome) {
-        reload();
-        reloadDashboard();
-      }
-    } finally {
-      submitLock.current = false;
-      setSubmitting(false);
-      setUploadProgress(null);
-    }
-  };
-
-  const handleViewExternalFile = (item: LearnerCertificateItem) => runKeyed('view:' + item.id, async () => {
-    const controller = new AbortController();
-    viewControllers.current.add(controller);
-    try {
-      const blob = await fetchExternalCertificateFile(item.id, controller.signal);
-      if (controller.signal.aborted) return;
-      if (item.fileMimeType?.startsWith('image/')) {
-        if (previewImage?.url) URL.revokeObjectURL(previewImage.url);
-        setPreviewImage({ url: URL.createObjectURL(blob), alt: item.title });
-      } else {
-        openBlobInNewTab(blob);
-      }
-    } catch (error) {
-      if (isCanceledError(error)) return;
-      toast.error(getLocalizedApiError(error, t));
-    } finally {
-      viewControllers.current.delete(controller);
-    }
-  });
-
-  const handleConfirmDelete = async () => {
-    if (!deleteTarget) return;
-    const targetId = deleteTarget.id;
-    await runKeyed('delete:' + targetId, async () => {
-      await deleteExternalCertificate(targetId);
-      toast.success(cert.deleteSuccess);
-      reload();
-      reloadDashboard();
-    });
-  };
-
-  const items = data?.items ?? [];
-  const pagination = data?.pagination ?? { page: 1, pageSize, total: 0, totalPages: 1 };
-  const counts = data?.counts ?? { all: 0, course: 0, external: 0, pending: 0 };
-  const certificationsDisabled = data?.certificationsEnabled === false;
-  const todayUtc = new Date().toISOString().slice(0, 10);
-  const inProgress = (dashboard?.courseHistory ?? []).filter(
-    (course) => course.status === 'IN_PROGRESS',
-  );
-
-  const filterTabs: { value: SourceFilter; label: string }[] = [
-    { value: 'ALL', label: cert.tabAll },
-    { value: 'COURSE', label: cert.tabCourse },
-    { value: 'EXTERNAL', label: cert.tabExternal },
-  ];
+function MobileCertificatesCenterContent({ sessionStatus }: { sessionStatus: SessionStatus }) {
+  const {
+    t,
+    intlTag,
+    d,
+    cert,
+    query,
+    source,
+    setPage,
+    pageSize,
+    modalOpen,
+    title,
+    setTitle,
+    issuerName,
+    setIssuerName,
+    issuedAt,
+    setIssuedAt,
+    expiresAt,
+    setExpiresAt,
+    file,
+    formError,
+    submitting,
+    submitLock,
+    uploadProgress,
+    isBusy,
+    deleteTarget,
+    setDeleteTarget,
+    previewImage,
+    data,
+    error,
+    loading,
+    isRefreshing,
+    reload,
+    unreadNotifications,
+    items,
+    pagination,
+    counts,
+    certificationsDisabled,
+    todayUtc,
+    inProgress,
+    filterTabs,
+    openImportModal,
+    closeImportModal,
+    handleModalOpenChange,
+    handleQueryChange,
+    handleSourceChange,
+    handleResetFilters,
+    handlePageSizeChange,
+    handleFileReject,
+    handleFileSelect,
+    handleSubmitExternal,
+    handleViewExternalFile,
+    handleConfirmDelete,
+    closePreviewImage,
+  } = useCertificatesCenter(sessionStatus);
 
   return (
-    <LearningCenterShell unreadNotifications={dashboard?.unreadNotifications ?? 0}>
+    <LearningCenterShell unreadNotifications={unreadNotifications}>
       <main aria-busy={loading} id='main-content' className='flex-1'>
         <div className='container-page space-y-4 py-4 sm:py-8'>
           <header className='flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between'>
             <div className='space-y-1'>
-              <h1 className='text-xl font-semibold tracking-tight text-foreground sm:text-3xl'>{cert.title}</h1>
+              <h1 className='text-xl font-semibold tracking-tight text-foreground sm:text-3xl'>
+                {cert.title}
+              </h1>
               <p className='text-sm text-muted-foreground'>
                 {cert.summaryLine(counts.all, counts.course, counts.external)}
               </p>
             </div>
 
             <div className='flex flex-col gap-2.5 sm:flex-row sm:flex-wrap sm:items-center'>
-              <SegmentedControl<SourceFilter>
+              <SegmentedControl<CertificateSourceFilter>
                 surface='line'
                 ariaLabel={cert.title}
                 wrap
                 size='sm'
                 options={filterTabs}
                 value={source}
-                onValueChange={(value) => {
-                  setSource(value);
-                  setPage(1);
-                }}
+                onValueChange={handleSourceChange}
               />
 
               <Button
                 type='button'
                 disabled={certificationsDisabled}
-                onClick={() => {
-                  resetModal();
-                  setModalOpen(true);
-                }}
+                onClick={openImportModal}
                 className='w-full shrink-0 sm:w-auto'
               >
                 <Upload aria-hidden='true' className='size-4' />
@@ -295,7 +150,10 @@ function MobileCertificatesCenterContent({
           </header>
 
           {certificationsDisabled ? (
-            <p role='status' className='rounded-xl border border-warning/30 bg-warning-soft px-4 py-3 text-sm text-foreground'>
+            <p
+              role='status'
+              className='rounded-xl border border-warning/30 bg-warning-soft px-4 py-3 text-sm text-foreground'
+            >
               {cert.moduleDisabledNotice}
             </p>
           ) : null}
@@ -304,58 +162,51 @@ function MobileCertificatesCenterContent({
             aria-label={cert.searchPlaceholder}
             placeholder={cert.searchPlaceholder}
             value={query}
-            onChange={(event) => {
-              setQuery(event.target.value);
-              setPage(1);
-            }}
+            onChange={(event) => handleQueryChange(event.target.value)}
             className='w-full sm:max-w-xs'
           />
           <InlineLoading active={isRefreshing} />
           {sessionStatus !== 'authenticated' || (loading && !data) ? (
             <CardSkeleton count={8} columns={4} />
           ) : error ? (
-            <ErrorState title={cert.title} message={getLocalizedApiError(error, t, { fallback: d.common.loadError })} onRetry={reload} retryLabel={d.common.retry} />
+            <ErrorState
+              title={cert.title}
+              message={getLocalizedApiError(error, t, { fallback: d.common.loadError })}
+              onRetry={reload}
+              retryLabel={d.common.retry}
+            />
           ) : loading && items.length === 0 ? null : items.length === 0 ? (
             <Card className='rounded-xl'>
               <CardContent className='flex flex-col items-center gap-3 py-8 text-center'>
                 <span className='flex size-12 items-center justify-center rounded-xl bg-muted text-muted-foreground'>
                   <Award aria-hidden='true' className='size-6' />
                 </span>
-                <p className='max-w-md text-sm text-muted-foreground'>{source === 'ALL' && !query ? cert.emptyEarned : d.courseHistory.noMatches}</p>
+                <p className='max-w-md text-sm text-muted-foreground'>
+                  {source === 'ALL' && !query ? cert.emptyEarned : d.courseHistory.noMatches}
+                </p>
                 {(source !== 'ALL' || query) && (
-                  <Button
-                    type='button'
-                    variant='outline'
-                    onClick={() => {
-                      setQuery('');
-                      setPage(1);
-                      setSource('ALL');
-                    }}
-                  >
+                  <Button type='button' variant='outline' onClick={handleResetFilters}>
                     {d.catalog.resetFilters}
                   </Button>
                 )}
               </CardContent>
             </Card>
           ) : (
-            <div className={cn('grid gap-3 sm:gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 transition-opacity', loading && 'opacity-60')}>
+            <div
+              className={cn(
+                'grid gap-3 sm:gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 transition-opacity',
+                loading && 'opacity-60',
+              )}
+            >
               {items.map((item) => {
                 const isExternal = item.source === 'EXTERNAL';
                 const dateOptions: Intl.DateTimeFormatOptions = isExternal
                   ? { dateStyle: 'medium', timeZone: 'UTC' }
                   : { dateStyle: 'medium' };
-                const statusBadge =
-                  item.approvalStatus === 'APPROVED'
-                    ? { label: cert.statusApproved, variant: 'success' as const }
-                    : item.approvalStatus === 'REJECTED'
-                      ? { label: cert.statusRejected, variant: 'destructive' as const }
-                      : { label: cert.statusPending, variant: 'warning' as const };
+                const statusBadge = getCertificateStatusBadge(item.approvalStatus, cert);
 
                 return (
-                  <Card
-                    key={item.id}
-                    className='group flex flex-col overflow-hidden rounded-xl'
-                  >
+                  <Card key={item.id} className='group flex flex-col overflow-hidden rounded-xl'>
                     {!isExternal ? (
                       <div className='relative overflow-hidden bg-muted'>
                         <CourseCover
@@ -368,7 +219,10 @@ function MobileCertificatesCenterContent({
                           {cert.tabCourse}
                         </span>
                         {item.approvalStatus !== 'APPROVED' ? (
-                          <Badge variant={statusBadge.variant} className='absolute top-2.5 right-2.5'>
+                          <Badge
+                            variant={statusBadge.variant}
+                            className='absolute top-2.5 right-2.5'
+                          >
                             {statusBadge.label}
                           </Badge>
                         ) : null}
@@ -482,32 +336,26 @@ function MobileCertificatesCenterContent({
             pageSize={pageSize}
             itemCount={items.length}
             onPageChange={setPage}
-            onPageSizeChange={(nextSize) => {
-              setPageSize(nextSize);
-              setPage(1);
-            }}
+            onPageSizeChange={handlePageSizeChange}
             ariaLabel={cert.title}
           />
 
           {inProgress.length > 0 ? (
             <details className='rounded-xl bg-card'>
-              <summary className='cursor-pointer p-4 text-base font-semibold'>{cert.inProgressSection} · {inProgress.length}</summary>
+              <summary className='cursor-pointer p-4 text-base font-semibold'>
+                {cert.inProgressSection} · {inProgress.length}
+              </summary>
               <div className='divide-y border-t'>
-                {inProgress.map((course) => <CourseListRow key={course.courseId} course={course} compact />)}
+                {inProgress.map((course) => (
+                  <CourseListRow key={course.courseId} course={course} compact />
+                ))}
               </div>
             </details>
           ) : null}
         </div>
       </main>
 
-      <Dialog
-        open={modalOpen}
-        onOpenChange={(open) => {
-          if (submitLock.current) return;
-          setModalOpen(open);
-          if (!open) resetModal();
-        }}
-      >
+      <Dialog open={modalOpen} onOpenChange={handleModalOpenChange}>
         <DialogContent
           closeLabel={t.common.admin.close}
           onEscapeKeyDown={(event) => {
@@ -531,7 +379,9 @@ function MobileCertificatesCenterContent({
           <form onSubmit={handleSubmitExternal} className='flex min-h-0 flex-col'>
             <div className='min-h-0 space-y-4 overflow-y-auto p-4'>
               <div className='space-y-1.5'>
-                <Label className='font-semibold text-foreground' htmlFor='ext-cert-title'>{cert.fieldTitle}</Label>
+                <Label className='font-semibold text-foreground' htmlFor='ext-cert-title'>
+                  {cert.fieldTitle}
+                </Label>
                 <Input
                   id='ext-cert-title'
                   disabled={submitting}
@@ -544,7 +394,9 @@ function MobileCertificatesCenterContent({
               </div>
 
               <div className='space-y-1.5'>
-                <Label className='font-semibold text-foreground' htmlFor='ext-cert-issuer'>{cert.fieldIssuer}</Label>
+                <Label className='font-semibold text-foreground' htmlFor='ext-cert-issuer'>
+                  {cert.fieldIssuer}
+                </Label>
                 <Input
                   id='ext-cert-issuer'
                   disabled={submitting}
@@ -558,7 +410,9 @@ function MobileCertificatesCenterContent({
 
               <div className='grid grid-cols-1 gap-3 sm:grid-cols-2'>
                 <div className='space-y-1.5'>
-                  <Label className='font-semibold text-foreground' htmlFor='ext-cert-issued'>{cert.fieldIssuedAt}</Label>
+                  <Label className='font-semibold text-foreground' htmlFor='ext-cert-issued'>
+                    {cert.fieldIssuedAt}
+                  </Label>
                   <Input
                     id='ext-cert-issued'
                     disabled={submitting}
@@ -570,7 +424,9 @@ function MobileCertificatesCenterContent({
                   />
                 </div>
                 <div className='space-y-1.5'>
-                  <Label className='font-semibold text-foreground' htmlFor='ext-cert-expires'>{cert.fieldExpiresAt}</Label>
+                  <Label className='font-semibold text-foreground' htmlFor='ext-cert-expires'>
+                    {cert.fieldExpiresAt}
+                  </Label>
                   <Input
                     id='ext-cert-expires'
                     disabled={submitting}
@@ -584,32 +440,29 @@ function MobileCertificatesCenterContent({
               <div className='space-y-1.5'>
                 <Label className='font-semibold text-foreground'>{cert.fieldFile}</Label>
                 <FileDropzone
-                  accept='application/pdf,image/jpeg,image/png'
-                  maxBytes={MAX_FILE_BYTES}
+                  accept={EXTERNAL_CERTIFICATE_ACCEPT}
+                  maxBytes={EXTERNAL_CERTIFICATE_MAX_BYTES}
                   uploading={submitting}
                   uploadProgress={uploadProgress}
-                  onReject={(reason) => setFormError(reason === 'size' ? cert.fileTooLargeError : cert.invalidFileTypeError)}
-                  onFileSelect={(candidate) => {
-                    if (candidate.size === 0) {
-                      setFile(null);
-                      setFormError(cert.fileEmptyError);
-                      return;
-                    }
-                    setFormError(null);
-                    setFile(candidate);
-                  }}
+                  onReject={handleFileReject}
+                  onFileSelect={handleFileSelect}
                   className='border-2 bg-muted/30 text-center'
                 >
                   <span className='flex min-w-0 flex-col items-center gap-1.5'>
                     <Upload aria-hidden='true' className='size-5 text-muted-foreground' />
-                    <span className='max-w-full truncate text-sm font-medium'>{file?.name ?? cert.dropzoneTitle}</span>
+                    <span className='max-w-full truncate text-sm font-medium'>
+                      {file?.name ?? cert.dropzoneTitle}
+                    </span>
                     <span className='text-xs text-muted-foreground'>{cert.dropzoneHint}</span>
                   </span>
                 </FileDropzone>
               </div>
 
               {formError ? (
-                <p role='alert' className='rounded-lg bg-destructive-soft px-3 py-2 text-xs font-medium text-destructive'>
+                <p
+                  role='alert'
+                  className='rounded-lg bg-destructive-soft px-3 py-2 text-xs font-medium text-destructive'
+                >
                   {formError}
                 </p>
               ) : null}
@@ -620,10 +473,7 @@ function MobileCertificatesCenterContent({
                 type='button'
                 variant='outline'
                 disabled={submitting}
-                onClick={() => {
-                  setModalOpen(false);
-                  resetModal();
-                }}
+                onClick={closeImportModal}
               >
                 {cert.cancel}
               </Button>
@@ -651,10 +501,7 @@ function MobileCertificatesCenterContent({
         key={previewImage?.url ?? 'closed'}
         src={previewImage?.url ?? null}
         alt={previewImage?.alt}
-        onClose={() => {
-          if (previewImage?.url) URL.revokeObjectURL(previewImage.url);
-          setPreviewImage(null);
-        }}
+        onClose={closePreviewImage}
       />
     </LearningCenterShell>
   );

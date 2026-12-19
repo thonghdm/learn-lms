@@ -1,7 +1,7 @@
 # Release B — Master Implementation Plan
 
 **Planning Branch:** `refactor/release-b-deep-architecture` (branched from `3d7de6b2153b4ba277fe2c0dc0f09ac8fd68763c`)  
-**Status:** **WAVE B1 COMPLETE — READY FOR REVIEW (B2+ AWAITING SUBSEQUENT APPROVAL)**
+**Status:** **WAVE B2A COMPLETE — READY FOR REVIEW (B2B–B8 AWAITING SUBSEQUENT APPROVAL)**
 **Non-Negotiable Guardrails:** Zero Prisma schema/migration changes; zero AI (`FL-26`/`M26`) changes; zero feature development; preserve all API routes, JSON shapes, HTTP/error codes, RBAC/OrgUnit scopes, transaction boundaries, isolation levels, lock ordering, and worker leases/fencing.
 
 ---
@@ -11,7 +11,11 @@
 | Wave | Scope | Risk | Dependencies |
 |---|---|---|---|
 | **B1** | Architecture Hygiene (B1-A: FE auth import cycle, B1-B: `BUSINESS_TIMEZONE` consolidation, B1-C: Wave 4 formatting findings; `ACADEMIC_ORGANIZATION_ID` explicitly deferred) | **Low** | **DONE** ([Wave B1](wave-B1.md)) |
-| **B2** | Frontend Modularity (`CertificatesCenterView` desktop/mobile hook, `AssignmentStudioTargetsPicker`, `LearningReportsPanel`, `AssessmentEditDrawer`, `useCourseLessonPlayer`, `useExamSession`, `course-detail-content`) — split into sub-waves B2a/B2b/B2c if desired | **Low-Medium** | B1 |
+| **B2A** | Certificate Center Frontend Modularity (`CertificatesCenterView` desktop/mobile → `useCertificatesCenter.ts`) | **Low** | **DONE** ([Wave B2A](wave-B2A.md)) |
+| **B2B** | Assignment Targets Picker (`AssignmentStudioTargetsPicker` → `useAssignmentTargetsPicker.ts`, `TargetOrgUnitSection.tsx`, `TargetRoleUserSection.tsx`) | **Low-Medium** | B1 |
+| **B2C** | Admin Overview & Assessments (`LearningReportsPanel`, `AssessmentEditDrawer`) | **Low-Medium** | B1 |
+| **B2D** | Lesson Player & Exam Session Hooks (`useCourseLessonPlayer`, `useExamSession`) | **Medium** | B1 |
+| **B2E** | Course Detail Modularity (`course-detail-content.tsx` → `CourseDetailHeader.tsx`, `CourseCurriculumSection.tsx`) | **Low-Medium** | B1 |
 | **B3** | `LearnerWorkService` Decomposition (`assessment-visibility-policy.ts`, `assessment-grading.ts`) | **Medium** | None |
 | **B4** | `HomeworkService` Decomposition (`homework-review-policy.ts`, `homework-file-retention.ts`, `homework-submission-validator.ts`) | **Medium-High** | None |
 | **B5** | `ReportDataService` Decomposition (`satisfaction-cohort-grouping.ts`) | **Medium** | None |
