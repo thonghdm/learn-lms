@@ -93,3 +93,14 @@ Trang đăng nhập và đăng ký sử dụng `MainNav` và `AuthCard`/`AuthFie
 - [x] **Thu hồi phiên theo từng thiết bị (`AUTH-03`)** — `POST /auth/logout` hủy phiên hiện tại (thiết bị khác giữ phiên), đổi mật khẩu/admin reset/khóa tài khoản hủy toàn bộ phiên, từ chối legacy JWT thiếu `jti`, dọn phiên hết hạn qua `AuthSessionCleanupService` (đã kiểm chứng cả Jest E2E và Docker Compose production + Playwright).
 - [x] **Bảo vệ BFF, CSRF, Trusted Proxy & Docker (`AUTH-25`)** — Mutation cross-origin hoặc thiếu header origin trả `403`, request thiếu `X-Internal-API-Key` trả `403`, `backend` gọi được outbound HTTPS qua `egress_net`, `postgres` bị cô lập không có egress.
 - [x] **Tắt tự đăng ký công khai (`BIZ-01` / Gate 1)** — `POST /auth/register` trả `403 PUBLIC_REGISTRATION_DISABLED` khi `PUBLIC_REGISTRATION_ENABLED !== 'true'`; `/auth/signup`, `SignInForm` và `MainNav` ẩn luồng tự đăng ký và giữ nguyên cấp tài khoản HR/Admin (`gate1-policies.e2e-spec.ts`).
+
+## Tái cấu trúc Release B · Wave B1 — Xóa vòng phụ thuộc `auth-client.ts` ↔ `team-center.ts`
+
+1. **Vị trí cũ:** `frontend/lib/auth-client.ts` nhập `clearTeamNavScopeCache` từ `frontend/lib/team-center.ts`, tạo chu trình runtime `auth-client.ts -> team-center.ts -> api.ts -> auth-client.ts`.
+2. **Vị trí mới:** Module lá không phụ thuộc `frontend/lib/team-nav-scope-cache.ts` (chỉ `import type { TeamScopeSummary }`), được `auth-client.ts` nhập trực tiếp để xóa cache trong `clearClientAuthState()`.
+3. **Trách nhiệm di chuyển:** Trạng thái cache `navScope`, TTL `30_000 ms`, `clearTeamNavScopeCache()` và `getOrFetchTeamNavScope()`.
+4. **Hằng số dùng chung:** `TEAM_NAV_SCOPE_TTL_MS = 30_000` (chỉ định nghĩa nội bộ trong `team-nav-scope-cache.ts`).
+5. **Hành vi runtime bảo toàn:** `clearClientAuthState()`, `performSignOut()`, `handleUnauthorizedResponse()`, `resolveAccessToken()`, đồng bộ đăng xuất đa tab và thu hồi phiên/SSE không thay đổi.
+6. **Hợp đồng bảo mật & cô lập:** Xóa cache điều hướng khi đăng xuất/chuyển tài khoản; không rò rỉ scope giữa các tài khoản (`smoke-sysadmin` → `smoke-mgr`); BFF CSRF `403`, thu hồi phiên `401` trên REST và SSE.
+7. **Bằng chứng hồi quy:** Quét chu trình runtime `0/746` tệp; `frontend/lib/team-nav-scope-cache.test.ts` (`5/5` PASS); `auth-fl01.e2e-spec.ts` PASS; kiểm tra BFF/CSRF/SSE/account-switch thật (`csrfStatus: 403`, `sseAlice: 200`, `afterLogoutBff: 401`, `revokedSse: 401`).
+8. **Hạn chế còn lại:** Hợp nhất `'default-academic'` (`ACADEMIC_ORGANIZATION_ID`) được hoãn sang các wave sau theo phạm vi Wave B1. Xem [Báo cáo Wave B1](../refactoring/release-b/wave-B1.md).

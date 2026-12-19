@@ -64,3 +64,9 @@ GET /ready dùng khóa nội bộ khi được cấu hình, trả 503 khi DB l�
 ### Rà soát cuối Gate 5
 
 Nếu một worker chờ hoàn tất trước khi Nest gọi hook của controller, readiness có thể vẫn trả 200 trong lúc dừng. SIGTERM và SIGINT nay đánh dấu dừng ngay khi nhận tín hiệu. Kiểm tra cả truy vấn đang chờ trả 503 và app.close() chờ công việc đã nhận trước khi đóng Prisma.
+
+## Rà soát Release B · Wave B1 — `ActivityRetentionService`
+
+1. **Vị trí cũ / hiện tại:** `backend/src/activity-retention.service.ts:24` (`AT TIME ZONE 'Asia/Ho_Chi_Minh'` trong `$executeRaw`).
+2. **Quyết định B1-B:** Giữ nguyên nguyên văn trong `$executeRaw` (không nội suy `${BUSINESS_TIMEZONE}`) để không làm thay đổi tham số hóa SQL hoặc kế hoạch thực thi của PostgreSQL; giữ nguyên ngưỡng lưu trữ 24 tháng theo ngày Việt Nam, `DISABLE_ACTIVITY_RETENTION=true` và `WorkerDrain`.
+3. **Bằng chứng hồi quy:** `fl27-bootstrap-workers.e2e-spec.ts` và `fl20-reports-audit.e2e-spec.ts` (gồm `ActivityRetentionService.purge()`) PASS trên PostgreSQL 16 (`127.0.0.1:55449`). Xem [Báo cáo Wave B1](../refactoring/release-b/wave-B1.md).

@@ -16,10 +16,10 @@
 - **Auth initialization:** `auth-client.ts` only calls `clearTeamNavScopeCache()` inside `clearClientAuthState()` (on sign-out / 401), not at module top-level. However, `team-center.ts` evaluates `api` at import time, and `api.ts` evaluates `axios.create(...)` and attaches interceptors at import time, creating fragile evaluation-order coupling if any module-level code in `auth-client.ts` or `team-center.ts` is ever added.
 - **Type-only fix sufficient?** No — `clearTeamNavScopeCache()` is a runtime function call.
 
-### Safe Remediation (Wave B1)
-Extract a zero-dependency leaf module `frontend/lib/team-nav-scope-cache.ts` (with only `import type { TeamScopeSummary } from '@/types/team-center'`):
+### Resolved in Wave B1 (0 Runtime Cycles)
+Extracted zero-dependency leaf module `frontend/lib/team-nav-scope-cache.ts` (with only `import type { TeamScopeSummary } from '@/types/team-center'`):
 - `auth-client.ts` → `./team-nav-scope-cache` (`clearTeamNavScopeCache`)
-- `team-center.ts` → `./team-nav-scope-cache` (reads/writes/clears cache; re-exports `clearTeamNavScopeCache` for backward compatibility)
+- `team-center.ts` → `./team-nav-scope-cache` (`clearTeamNavScopeCache`, `getOrFetchTeamNavScope`; re-exports `clearTeamNavScopeCache` for backward compatibility)
 - `api.ts` → `./auth-client`
 
 ```mermaid
@@ -29,7 +29,7 @@ flowchart LR
   AC --> CACHE[team-nav-scope-cache.ts]
   TC --> CACHE
 ```
-Result: **0 runtime import cycles** across the entire repository, with zero changes to BFF auth, `jti` revocation, account switching, or SSE.
+Result: **0 runtime import cycles** across `746` scanned files (`backend/src` + `frontend`), with zero changes to BFF auth, `jti` revocation, account switching, or SSE.
 
 ---
 

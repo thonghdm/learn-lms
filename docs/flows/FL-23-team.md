@@ -99,3 +99,14 @@ Tổng quan: [PROJECT_OVERVIEW.md](../PROJECT_OVERVIEW.md#trạng-thái-tải-v�
 ## Gate 5 — Kiểm tra hồi quy
 
 CSV đọc trong REPEATABLE READ. Kiểm tra lại đơn vị trước khi trả kết quả. Thử thu hẹp quyền trong lúc xuất và xác minh 403. Loại phản hồi ẩn danh khỏi báo cáo giới hạn theo đơn vị. Wave 3 tách tuần tự hóa CSV thuần sang `backend/src/admin/overview/report-csv.ts` nhưng `TeamCenterController` tiếp tục dùng facade `report-data.service.ts` (`REPORT_CSV_MAX_ROWS`, `ReportDataService`) với hành vi và hợp đồng CSV không đổi ([Báo cáo Wave 3](../refactoring/wave-3.md)). [Tổng quan](../PROJECT_OVERVIEW.md)
+
+## Tái cấu trúc Release B · Wave B1 — Tách cache điều hướng Team Center
+
+1. **Vị trí cũ:** Biến cache `navScope`, `clearTeamNavScopeCache()` và logic deduplicate/TTL trong `frontend/lib/team-center.ts`.
+2. **Vị trí mới:** Module lá `frontend/lib/team-nav-scope-cache.ts`; `team-center.ts` ủy quyền `fetchTeamNavScope` cho `getOrFetchTeamNavScope` và re-export `clearTeamNavScopeCache`.
+3. **Trách nhiệm di chuyển:** Lưu trữ `navScope` theo `userId`, TTL `30_000 ms`, deduplicate Promise đang chạy, tự xóa khi Promise bị từ chối và hàm xóa cache `clearTeamNavScopeCache`.
+4. **Hằng số dùng chung:** `TEAM_NAV_SCOPE_TTL_MS = 30_000`.
+5. **Hành vi runtime bảo toàn:** `fetchTeamNavScope(userId, token, signal)` giữ nguyên bỏ qua cache khi có `AbortSignal`, giữ nguyên endpoint `/team-center/scope`, header `Authorization`, và không thay đổi hành vi `useWorkspaceNav`.
+6. **Hợp đồng bảo mật & cô lập:** Không dùng cache để phân quyền hành động/trang; chuyển tài khoản hoặc đăng xuất xóa cache ngay và không cho phép phản hồi trễ của tài khoản A ghi đè cache tài khoản B.
+7. **Bằng chứng hồi quy:** `frontend/lib/team-nav-scope-cache.test.ts` (`5/5` PASS), `frontend/tests/fl23-team-center.spec.ts` (`8/8` PASS), kiểm tra BFF sống `/api/bff/team-center/scope` (`smoke-sysadmin` → `smoke-mgr`).
+8. **Hạn chế còn lại:** Hợp nhất `'default-academic'` được hoãn sang các wave sau theo phạm vi Wave B1. Xem [Báo cáo Wave B1](../refactoring/release-b/wave-B1.md).

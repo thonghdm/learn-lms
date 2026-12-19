@@ -97,3 +97,14 @@ Biểu đồ cũ thiếu cảnh báo về dữ liệu lịch sử. Kiểm tra ti
 - Tách `serializeReportCsv`, `ReportCsvRowLimitError` và hằng số `REPORT_CSV_MAX_ROWS = 10_000` từ `backend/src/admin/overview/report-data.service.ts` sang module thuần `backend/src/admin/overview/report-csv.ts` (không phụ thuộc NestJS/Prisma/I/O, tái sử dụng `csvCell` và `formatBusinessDateTime`).
 - `report-data.service.ts` giữ nguyên facade tương thích (`reportCsv`, `REPORT_CSV_MAX_ROWS`) cho `ReportDataService`, `AdminLogsService` và `TeamCenterController`, giữ nguyên toàn bộ kiểm tra quyền, `RepeatableRead` (`30_000 ms`), thông báo `413` theo từng caller và bảo vệ CSV Formula Injection.
 - Kiểm chứng: `gate5.spec.ts` B01–B07 (`9/9`), equivalence probe byte-level + SHA-256 `10.000` dòng, PG16 FL-20 E2E (`23/23`), mocked Playwright (`8/8`), live full-stack Playwright (`2/2`). Xem [báo cáo Wave 3](../refactoring/wave-3.md).
+
+## Tái cấu trúc Release B · Wave B1 — Hợp nhất hằng số múi giờ `BUSINESS_TIMEZONE`
+
+1. **Vị trí cũ:** Chuỗi `'Asia/Ho_Chi_Minh'` lặp lại ở `backend/src/admin/overview/admin-overview.service.ts` (L324, L824 cho `activityCoverage.timezone` và L456, L458, L459, L669 trong raw SQL) và `backend/src/audit/audit.service.ts` (L348 cho tiêu đề cột CSV).
+2. **Vị trí mới:** Tái sử dụng `BUSINESS_TIMEZONE` từ `backend/src/common/business-timezone.ts`.
+3. **Trách nhiệm di chuyển:** Không tách module mới; chỉ thay 3 chuỗi literal TypeScript (`admin-overview.service.ts` L324/L824 và `audit.service.ts` L348) sang hằng số dùng chung `BUSINESS_TIMEZONE`.
+4. **Hằng số dùng chung:** `BUSINESS_TIMEZONE = 'Asia/Ho_Chi_Minh'` (`backend/src/common/business-timezone.ts`).
+5. **Hành vi runtime bảo toàn:** Giữ nguyên biên ngày `16:59:59.999Z` / `17:00:00.000Z`, lưu trữ UTC, định dạng CSV `Business Time (Asia/Ho_Chi_Minh)` / `submittedAtBusiness` (`+07:00`), và giữ nguyên `4` chuỗi `'Asia/Ho_Chi_Minh'` trong `Prisma.sql`/`$queryRaw` tại `admin-overview.service.ts` để không đổi tham số hóa SQL.
+6. **Hợp đồng bảo mật & cô lập:** Bảo toàn `AuditScope`, ẩn telemetry theo `capabilities.viewOperationalTelemetry`, `resultScope`, và ngưỡng ẩn danh `< 5`.
+7. **Bằng chứng hồi quy:** `business-timezone.spec.ts` (`7/7` PASS), `gate5.spec.ts` PASS, PG16 E2E (`fl20-reports-audit`, `fl20-remediation-round2`, `fl20-final-remediation`, `audit-logs` PASS), `fl20-reports-audit.spec.ts` (`8/8` PASS), `fl20-fullstack-smoke.spec.ts` (`2/2` PASS).
+8. **Hạn chế còn lại:** `4` chuỗi `'Asia/Ho_Chi_Minh'` nằm trong raw SQL tại `admin-overview.service.ts` được giữ nguyên có chủ đích cho đến khi có seam bảo toàn SQL riêng. Xem [Báo cáo Wave B1](../refactoring/release-b/wave-B1.md).
