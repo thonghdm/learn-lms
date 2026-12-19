@@ -8,6 +8,7 @@ import {
   AssignmentOperationsService,
   BatchExecutionHooks,
 } from './assignment-operations.service';
+import { OPERATION_WORKER_POLL_INTERVAL_MS } from './assignment-operation-lifecycle';
 
 @Injectable()
 export class AssignmentOperationsWorker
@@ -28,7 +29,7 @@ export class AssignmentOperationsWorker
         void this.tick().catch((error) =>
           this.logger.error('Assignment operations worker failed', error),
         ),
-      5_000,
+      OPERATION_WORKER_POLL_INTERVAL_MS,
     );
     this.timer.unref();
   }
