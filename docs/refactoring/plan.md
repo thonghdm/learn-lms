@@ -6,7 +6,7 @@
 
 **Stack** — TypeScript, NestJS, Prisma, PostgreSQL 16, Next.js, Jest and Playwright. One agent. [Audit](audit.md) · [Baseline sizes](inventory.md) · [Graph](graph.md).
 
-**Approval state** — Waves 1, 2, and 3 approved and implemented on `refactor/clean-code-modularity` (Wave 3 starting SHA `c66cfa2725c91bcdac837cc3217d0b98a06618dd`). See [Wave 1](wave-1.md), [Wave 2](wave-2.md), and [Wave 3](wave-3.md) for checks and limitations. Waves 4–7 await approval. Each wave requires explicit approval against its own starting SHA. Wave 1 starts at `6e86e0c611861983715d7a335cd5cc49595af958`. For subsequent waves use the last approved remote tip and confirm no drift. Scope below is a maximum. Each wave stands alone and requires no imports from a previous extraction. Recheck line references after earlier changes.
+**Approval state** — Waves 1, 2, 3, and 4 approved, implemented, and closed on `refactor/clean-code-modularity` (Wave 4 implementation tip `b2a4685f87e792c7f04a42aac89edd3fe8c247dd`; see [Wave 1](wave-1.md), [Wave 2](wave-2.md), [Wave 3](wave-3.md), and [Wave 4](wave-4.md) for checks, storage-isolation procedure, and limitations). Waves 5–7 await approval. Each wave requires explicit approval against its own starting SHA. Wave 1 starts at `6e86e0c611861983715d7a335cd5cc49595af958`. For subsequent waves use the last approved remote tip and confirm no drift. Scope below is a maximum. Each wave stands alone and requires no imports from a previous extraction. Recheck line references after earlier changes.
 
 ## Common procedure for each approved wave
 
@@ -128,7 +128,7 @@ pnpm --dir backend exec tsc --noEmit
 pnpm --filter lets-learn-web-frontend lint
 pnpm --dir frontend exec tsc --noEmit
 pnpm --filter lets-learn-web-frontend build
-pnpm --dir backend run test --runInBand
+pnpm --dir backend run test --runInBand # Isolate external-certificate-safety.spec.ts with temp cwd + MEDIA_LOCAL_DIR per wave-4.md
 ~~~
 
 For each wave set the two regex variables as quoted strings from the rendered table (for example, $dbPattern = 'fl20' and $webPattern = 'fl20-reports-audit') and run the following. Use the existing isolated test web server for mocked specs. Run live suites separately with their documented local fixture accounts and BFF. Verify the environment before pointing tests at it. Skipped live checks are unverified.
