@@ -36,7 +36,11 @@ export function collectAuthoritativeOtherSources(input: {
   withdrawnOtherRulePairs: Set<string>;
   userId: string;
   courseId: string;
-  course: { id: string; status: CourseStatus; enrollmentMode: CourseEnrollmentMode };
+  course: {
+    id: string;
+    status: CourseStatus;
+    enrollmentMode: CourseEnrollmentMode;
+  };
   userMeta: SourceUserMeta | undefined;
   allUnits: Array<{ id: string; parentId: string | null }>;
 }): { validOtherSources: string[]; hasLegacyUnknown: boolean } {
@@ -118,8 +122,7 @@ export function planSmartRevokeBatchPair(input: {
     hasActiveAssessmentTimer: input.hasActiveAssessmentTimer,
     hasAssessmentAttempt: input.hasAssessmentAttempt,
     hasHomeworkSubmission: input.hasHomeworkSubmission,
-    hasInProgressLearning:
-      input.hasInProgressLearning || input.progress > 0,
+    hasInProgressLearning: input.hasInProgressLearning || input.progress > 0,
   });
 
   if (decision.requiresFreshConsent) {

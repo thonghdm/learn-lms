@@ -111,16 +111,15 @@ export function parseConsentedOfflineSeats(
     }
     const sessionIds = sortedStringIds(rec.sessionIds);
     const parsedSeats = Array.isArray(rec.seats)
-      ? rec.seats.filter(
-          (s): s is BoundOfflineSeat =>
-            Boolean(
-              s &&
-                typeof s === 'object' &&
-                typeof (s as { sessionId?: unknown }).sessionId === 'string' &&
-                typeof (s as { attendanceId?: unknown }).attendanceId ===
-                  'string' &&
-                Number.isFinite((s as { updatedAtMs?: unknown }).updatedAtMs),
-            ),
+      ? rec.seats.filter((s): s is BoundOfflineSeat =>
+          Boolean(
+            s &&
+            typeof s === 'object' &&
+            typeof (s as { sessionId?: unknown }).sessionId === 'string' &&
+            typeof (s as { attendanceId?: unknown }).attendanceId ===
+              'string' &&
+            Number.isFinite((s as { updatedAtMs?: unknown }).updatedAtMs),
+          ),
         )
       : undefined;
     results.push({

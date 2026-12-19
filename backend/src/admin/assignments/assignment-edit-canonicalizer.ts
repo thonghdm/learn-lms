@@ -141,7 +141,10 @@ export function canonicalizeEditRulePayload(
     if (rawPayload.dueAt === null) {
       dueAt = null;
     } else if (typeof rawPayload.dueAt === 'string') {
-      if (options?.requireTimezoneOffset && !hasTimezoneOffset(rawPayload.dueAt)) {
+      if (
+        options?.requireTimezoneOffset &&
+        !hasTimezoneOffset(rawPayload.dueAt)
+      ) {
         throw new BadRequestException(
           'dueAt must be an ISO-8601 timestamp with timezone offset.',
         );
