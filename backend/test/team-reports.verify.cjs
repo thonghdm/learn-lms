@@ -203,32 +203,23 @@ async function run() {
     }
     r = await get(mgrN, '/team-center/reports/satisfaction');
     assert.equal(r.status, 200);
-    assert.equal(r.json.privacy.anonymousSuppressed, false);
-    assert.equal(r.json.summary.totalResponses, 6);
-    const anon = r.json.items.find((i) => i.anonymous);
-    assert.ok(anon);
-    assert.equal(anon.id, null);
-    assert.equal(anon.username, null);
-    assert.equal(anon.email, null);
-    assert.equal(anon.employeeCode, null);
-    assert.equal(anon.userId, null);
-    assert.equal(anon.orgUnitName, null);
-    assert.equal(anon.submittedAt, null);
+    assert.equal(r.json.privacy.anonymousSuppressed, true);
+    assert.equal(r.json.summary.totalResponses, 1);
+    assert.equal(r.json.items.some((i) => i.anonymous), false);
     r = await get(mgrN, '/team-center/reports/satisfaction/export.csv');
     assert.equal(r.bom, true);
-    assert.ok(r.text.includes('secret'));
+    assert.ok(!r.text.includes('secret') && !r.text.includes('anon_'));
     assert.ok(!r.text.includes('n_u2') && !r.text.includes('s_u3'));
-    pass('satisfaction enforces <5 suppression and >=5 redacted anonymous reporting in JSON & CSV');
+    pass('satisfaction enforces <5 suppression and scoped OrgUnit anonymous restriction in JSON & CSV');
 
     const reports = app.get(ReportDataService);
-    const originalRows = reports.rows;
-    const originalRepeatCount = reports.repeatViewsCount;
-    const originalSatisfactionReport = reports.satisfactionReport;
+    const originalRows = ReportDataService.prototype.rows;
+    const originalRepeatCount = ReportDataService.prototype.repeatViewsCount;
     let countScope;
-    reports.rows = async () => {
+    ReportDataService.prototype.rows = async function () {
       throw new Error('CSV rows were materialized before enforcing the limit');
     };
-    reports.repeatViewsCount = async (query, scope) => {
+    ReportDataService.prototype.repeatViewsCount = async function (query, scope) {
       countScope = { query, scope };
       return REPORT_CSV_MAX_ROWS + 1;
     };
@@ -237,14 +228,15 @@ async function run() {
     assert.match(r.text, /10,000/);
     assert.equal(countScope.query.minViews, 5);
     assert.ok(countScope.scope.allowedOrgUnitIds.includes(store1.id));
-    reports.repeatViewsCount = originalRepeatCount;
-    reports.rows = originalRows;
-    reports.repeatViewsCount = async () => REPORT_CSV_MAX_ROWS;
+    ReportDataService.prototype.repeatViewsCount = originalRepeatCount;
+    ReportDataService.prototype.rows = originalRows;
+    ReportDataService.prototype.repeatViewsCount = async function () {
+      return REPORT_CSV_MAX_ROWS;
+    };
     r = await get(mgrN, '/team-center/reports/repeat-views/export.csv?minViews=5');
     assert.equal(r.status, 200, 'exactly 10,000 rows stays exportable');
     assert.equal(r.bom, true);
-    reports.repeatViewsCount = originalRepeatCount;
-    reports.satisfactionReport = originalSatisfactionReport;
+    ReportDataService.prototype.repeatViewsCount = originalRepeatCount;
     pass('repeat-view export enforces 10,000-row limit and remains exportable at the boundary');
 
     const q = { page: 1, pageSize: 50, mode: 'course', minViews: 2 };
@@ -253,7 +245,7 @@ async function run() {
     assert.ok(units.tree.length >= 2 && units.summary.distinctEmployees === 7);
     const sat = await reports.report('satisfaction', q);
     assert.equal(sat.summary.totalResponses, 7);
-    assert.equal(sat.pagination.total ?? sat.pagination.totalItems ?? 7, 7);
+    assert.equal(sat.pagination.total ?? sat.pagination.totalItems ?? 2, 2);
     pass('Admin report contract preserved ({summary, items, pagination}) with units tree and real satisfaction');
 
     await db.orgUnit.update({

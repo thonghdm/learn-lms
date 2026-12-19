@@ -1,5 +1,6 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import type * as BffModule from "./bff";
 
 const {
@@ -183,5 +184,15 @@ describe("validateBffRedirectLocation", () => {
       ),
       "http://localhost:3000/login?next=/admin",
     );
+  });
+});
+
+describe("BFF idempotency-key forwarding", () => {
+  it("retains idempotency-key in FORWARDED_REQUEST_HEADERS", () => {
+    const routeSource = readFileSync(
+      new URL("../app/api/bff/[...path]/route.ts", import.meta.url),
+      "utf8",
+    );
+    assert.match(routeSource, /FORWARDED_REQUEST_HEADERS\s*=\s*\[[\s\S]*?"idempotency-key"/);
   });
 });
