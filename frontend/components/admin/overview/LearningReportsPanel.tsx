@@ -35,6 +35,11 @@ import {
   Metric,
   type CopyKey,
 } from "./OverviewPrimitives";
+import {
+  projectReportFilters,
+  type ReportFilterKey,
+  type ReportFilterValues,
+} from "./report-filter-chips";
 
 const tabs: ReportTab[] = [
   "progress",
@@ -111,7 +116,7 @@ const allowedFilterKeys: Record<ReportTab, readonly string[]> = {
   satisfaction: ["courseId"],
 };
 
-const INITIAL_FILTERS = {
+const INITIAL_FILTERS: ReportFilterValues = {
   mode: "course",
   orgUnitId: "",
   courseId: "",
@@ -122,7 +127,7 @@ const INITIAL_FILTERS = {
   minViews: "2",
 };
 
-type FilterKey = keyof typeof INITIAL_FILTERS;
+type FilterKey = ReportFilterKey;
 
 export function LearningReportsPanel({ data }: { data: OverviewSummary }) {
   const { t } = useLocale();
@@ -217,88 +222,33 @@ function ReportContent({
     setPage(1);
   };
 
-  const unitLabelMap = new Map(
-    data.orgSnapshot.byUnit.map((u) => [
-      u.unitId,
-      resolveMultiLang(u.unitNameI18n, locale),
-    ]),
-  );
-  const courseLabelMap = new Map(
-    (courses.data?.items ?? []).map((c) => [c.id, c.title]),
-  );
-  const assessmentLabelMap = new Map(
-    (assessments.data?.items ?? []).map((a) => [a.id, a.title]),
-  );
-
-  const secondaryFilterKeys: FilterKey[] = (
-    [
-      tab !== "satisfaction" ? "orgUnitId" : null,
-      tab !== "units" && tab !== "satisfaction" ? "courseId" : null,
-      tab === "assessments" ? "assessmentId" : null,
-      tab === "progress" ? "enrollmentType" : null,
-      ["progress", "assessments"].includes(tab) ? "status" : null,
-      tab === "repeat-views" ? "minViews" : null,
-    ] as (FilterKey | null)[]
-  ).filter((k): k is FilterKey => k !== null);
-
-  const activeSecondaryCount = secondaryFilterKeys.filter(
-    (key) => filters[key] !== INITIAL_FILTERS[key],
-  ).length;
-
-  const activeChips: { key: FilterKey; label: string; value: string }[] = [];
-  if (filters.orgUnitId && tab !== "satisfaction") {
-    activeChips.push({
-      key: "orgUnitId",
-      label: d.orgUnitId,
-      value: unitLabelMap.get(filters.orgUnitId) ?? filters.orgUnitId,
-    });
-  }
-  if (filters.courseId && tab !== "units") {
-    activeChips.push({
-      key: "courseId",
-      label: d.courseId,
-      value: courseLabelMap.get(filters.courseId) ?? filters.courseId,
-    });
-  }
-  if (filters.assessmentId && tab === "assessments") {
-    activeChips.push({
-      key: "assessmentId",
-      label: d.assessmentId,
-      value:
-        assessmentLabelMap.get(filters.assessmentId) ?? filters.assessmentId,
-    });
-  }
-  if (filters.enrollmentType && tab === "progress") {
-    activeChips.push({
-      key: "enrollmentType",
-      label: d.enrollmentType,
-      value: d[filters.enrollmentType as CopyKey] ?? filters.enrollmentType,
-    });
-  }
-  if (filters.status && ["progress", "assessments"].includes(tab)) {
-    activeChips.push({
-      key: "status",
-      label: d.status,
-      value: d[filters.status as CopyKey] ?? filters.status,
-    });
-  }
-  if (
-    tab === "repeat-views" &&
-    filters.minViews !== INITIAL_FILTERS.minViews
-  ) {
-    activeChips.push({
-      key: "minViews",
-      label: d.minViews,
-      value: filters.minViews,
-    });
-  }
-  if (filters.search && tab !== "satisfaction") {
-    activeChips.push({
-      key: "search",
-      label: d.search,
-      value: filters.search,
-    });
-  }
+  const { activeSecondaryCount, activeChips } = projectReportFilters({
+    tab,
+    filters,
+    defaults: INITIAL_FILTERS,
+    labels: {
+      orgUnitId: d.orgUnitId,
+      courseId: d.courseId,
+      assessmentId: d.assessmentId,
+      enrollmentType: d.enrollmentType,
+      status: d.status,
+      minViews: d.minViews,
+      search: d.search,
+    },
+    units: data.orgSnapshot.byUnit.map((u) => ({
+      id: u.unitId,
+      label: resolveMultiLang(u.unitNameI18n, locale),
+    })),
+    courses: (courses.data?.items ?? []).map((c) => ({
+      id: c.id,
+      label: c.title,
+    })),
+    assessments: (assessments.data?.items ?? []).map((a) => ({
+      id: a.id,
+      label: a.title,
+    })),
+    resolveEnumLabel: (rawValue) => d[rawValue as CopyKey] ?? rawValue,
+  });
 
   function renderSelect(
     key: FilterKey,

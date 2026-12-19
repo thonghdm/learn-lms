@@ -6,7 +6,7 @@
 
 **Stack** — TypeScript, NestJS, Prisma, PostgreSQL 16, Next.js, Jest and Playwright. One agent. [Audit](audit.md) · [Baseline sizes](inventory.md) · [Graph](graph.md).
 
-**Approval state** — Wave 1 approved and implemented. See the [verification record](wave-1.md) for checks and limitations. Waves 2–7 await approval. Each wave requires explicit approval against its own starting SHA. Wave 1 starts at `6e86e0c611861983715d7a335cd5cc49595af958`. For subsequent waves use the last approved remote tip and confirm no drift. Scope below is a maximum. Each wave stands alone and requires no imports from a previous extraction. Recheck line references after earlier changes.
+**Approval state** — Waves 1 and 2 approved and implemented. See [Wave 1](wave-1.md) and [Wave 2](wave-2.md) for checks and limitations. Waves 3–7 await approval. Each wave requires explicit approval against its own starting SHA. Wave 1 starts at `6e86e0c611861983715d7a335cd5cc49595af958`. For subsequent waves use the last approved remote tip and confirm no drift. Scope below is a maximum. Each wave stands alone and requires no imports from a previous extraction. Recheck line references after earlier changes.
 
 ## Common procedure for each approved wave
 
@@ -45,8 +45,8 @@ frontend/
   tests/fl20-reports-audit.spec.ts        edit
 ~~~
 
-- [ ] Capture all five tabs, draft vs applied filters, clearing one chip, reset, page reset, delayed lookups and CSV query parameters. Check keyboard focus, mobile width, loading, error and empty states in vi/en/zh-TW.
-- [ ] Move only L220–302 label lookup and chip/count derivation into one typed projection. Keep current order, raw ID fallback and tab differences. Satisfaction can show a course chip even though the secondary count excludes course. Preserve this distinction. Keep hooks, requests, translations, DOM, keys and handlers in ReportContent. No new state or effects.
+- [x] Capture all five tabs, draft vs applied filters, clearing one chip, reset, page reset, delayed lookups and CSV query parameters. Check keyboard focus, mobile width, loading, error and empty states in vi/en/zh-TW.
+- [x] Move only L220–302 label lookup and chip/count derivation into one typed projection. Keep current order, raw ID fallback and tab differences. Satisfaction can show a course chip even though the secondary count excludes course. Preserve this distinction. Keep hooks, requests, translations, DOM, keys and handlers in ReportContent. No new state or effects.
 
 ## Wave 3 · Admin CSV serialization
 

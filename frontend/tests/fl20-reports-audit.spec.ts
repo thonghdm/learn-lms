@@ -472,4 +472,346 @@ test.describe("FL-20 Admin Overview & Audit Logs UI (mocked API)", () => {
     await expect(page.locator('main a[href*="AUTH.LOGIN_FAILED"]')).toHaveCount(0);
     await expect(page.locator('main a[href="/admin/audit-logs"]')).toHaveCount(0);
   });
+
+  test("characterizes progress tab draft vs applied filters, chip order, badge count, single clear, reset, page reset, and CSV params", async ({
+    page,
+  }) => {
+    await mockAdminBase(page);
+
+    const reportUrls: string[] = [];
+    const exportUrls: string[] = [];
+    const unitB = {
+      unitId: "u2",
+      unitNameI18n: { vi: "Đơn vị B", en: "Unit B", "zh-TW": "單位 B" },
+      count: 4,
+    };
+
+    await page.route("**/api/bff/admin/overview/summary**", (route) =>
+      route.fulfill({
+        json: {
+          ...OVERVIEW_SUMMARY,
+          orgSnapshot: {
+            ...OVERVIEW_SUMMARY.orgSnapshot,
+            byUnit: [...OVERVIEW_SUMMARY.orgSnapshot.byUnit, unitB],
+          },
+        },
+      }),
+    );
+
+    await page.route("**/api/bff/admin/courses**", (route) =>
+      route.fulfill({
+        json: {
+          items: [
+            { id: "c1", title: "Course One" },
+            { id: "c2", title: "Course Two" },
+          ],
+          pagination: { page: 1, pageSize: 50, total: 2, totalPages: 1 },
+        },
+      }),
+    );
+
+    await page.unroute("**/api/bff/admin/overview/reports/**");
+    await page.route("**/api/bff/admin/overview/reports/**", (route) => {
+      const url = route.request().url();
+      if (url.includes("export.csv")) {
+        exportUrls.push(url);
+        return route.fulfill({
+          status: 200,
+          headers: {
+            "content-type": "text/csv; charset=utf-8",
+            "content-disposition": 'attachment; filename="progress-report.csv"',
+          },
+          body: "\ufeffusername,progress\nlearner1,100\n",
+        });
+      }
+      reportUrls.push(url);
+      return route.fulfill({
+        json: {
+          summary: { total: 25, completed: 10, averageProgress: 40 },
+          items: [
+            {
+              enrollmentId: "e1",
+              userId: "u1",
+              username: "learner1",
+              email: "learner1@test.invalid",
+              employeeCode: "EMP-1",
+              orgUnitName: { vi: "Đơn vị A", en: "Unit A", "zh-TW": "單位 A" },
+              courseId: "c1",
+              courseTitle: "Course One",
+              enrollmentType: "PUBLIC",
+              chapterId: null,
+              chapterTitle: null,
+              progress: 100,
+              status: "COMPLETED",
+              watchTime: 120,
+            },
+          ],
+          pagination: { page: url.includes("page=2") ? 2 : 1, pageSize: 10, total: 25, totalPages: 3 },
+        },
+      });
+    });
+
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.addInitScript(() => {
+      window.localStorage.setItem("lets-learn-locale", "en");
+      window.localStorage.setItem("lets-learn-admin-locale", "en");
+    });
+
+    await page.goto(`${origin}/admin`);
+    await expect(page.getByRole("cell", { name: "learner1", exact: true })).toBeVisible();
+
+    const nextPageBtn = page.getByRole("button", { name: /Sau|Next|下一頁/i }).first();
+    await nextPageBtn.click();
+    await expect.poll(() => reportUrls.some((u) => u.includes("page=2"))).toBe(true);
+
+    const callsBeforeDraft = reportUrls.length;
+    const reports = page.locator("main section").filter({ has: page.getByRole("tablist") });
+    const filterToggle = reports.getByRole("button", { name: /^(Filters|Bộ lọc|篩選)/i });
+    await filterToggle.click();
+    await expect(filterToggle).toHaveAttribute("aria-expanded", "true");
+
+    await page.locator("#report-orgUnitId").click();
+    await page.getByRole("option", { name: "Unit A" }).click();
+    await page.locator("#report-courseId").click();
+    await page.getByRole("option", { name: "Course Two" }).click();
+    await page.locator("#report-enrollmentType").click();
+    await page.getByRole("option", { name: "Public" }).click();
+    await page.locator("#report-status").click();
+    await page.getByRole("option", { name: "Completed" }).click();
+
+    await page.waitForTimeout(100);
+    expect(reportUrls.length).toBe(callsBeforeDraft);
+
+    await page.getByRole("button", { name: /^(Áp dụng|Apply|套用)/i }).click();
+    await expect
+      .poll(() =>
+        reportUrls.some(
+          (u) =>
+            u.includes("orgUnitId=u1") &&
+            u.includes("courseId=c2") &&
+            u.includes("enrollmentType=PUBLIC") &&
+            u.includes("status=COMPLETED") &&
+            u.includes("page=1"),
+        ),
+      )
+      .toBe(true);
+
+    await page.fill("#report-search", "alice");
+    await page.locator("#report-search").press("Enter");
+    await expect
+      .poll(() => reportUrls.some((u) => u.includes("search=alice") && u.includes("page=1")))
+      .toBe(true);
+
+    await expect(filterToggle).toContainText("4");
+
+    const chipButtons = reports.locator('button[aria-label^="Reset "], button[aria-label^="Clear "], button[aria-label^="Xóa "], button[aria-label^="清除 "]');
+    const labels = await chipButtons.evaluateAll((els) =>
+      els.map((el) => el.getAttribute("aria-label") ?? ""),
+    );
+    expect(labels.length).toBeGreaterThanOrEqual(5);
+    expect(labels.slice(-5)).toEqual([
+      expect.stringMatching(/Org|Đơn vị|單位/i),
+      expect.stringMatching(/Course|Khóa học|課程/i),
+      expect.stringMatching(/Enrollment|Đăng ký|註冊|報名/i),
+      expect.stringMatching(/Status|Trạng thái|狀態/i),
+      expect.stringMatching(/Search|Tìm|搜尋/i),
+    ]);
+
+    const exportBtn = page.getByRole("button", { name: /CSV/i });
+    const [dl] = await Promise.all([
+      page.waitForEvent("download"),
+      exportBtn.click(),
+    ]);
+    expect(dl.suggestedFilename()).toBe("progress-report.csv");
+    const lastExport = exportUrls[exportUrls.length - 1]!;
+    expect(lastExport).toContain("orgUnitId=u1");
+    expect(lastExport).toContain("courseId=c2");
+    expect(lastExport).toContain("enrollmentType=PUBLIC");
+    expect(lastExport).toContain("status=COMPLETED");
+    expect(lastExport).toContain("search=alice");
+    expect(lastExport).not.toContain("page=");
+    expect(lastExport).not.toContain("pageSize=");
+
+    await reports.getByRole("button", { name: /^(Clear filters|Xóa bộ lọc|清除篩選) (Course|Khóa học|課程)/i }).click();
+    await expect(filterToggle).toContainText("3");
+    await expect
+      .poll(() => {
+        const last = reportUrls[reportUrls.length - 1]!;
+        return !last.includes("courseId=") && last.includes("orgUnitId=u1") && last.includes("search=alice");
+      })
+      .toBe(true);
+
+    await reports.getByRole("button", { name: /^(Clear filters|Xóa bộ lọc|清除篩選)$/i }).last().click();
+    await expect
+      .poll(() => {
+        const last = reportUrls[reportUrls.length - 1]!;
+        return (
+          !last.includes("orgUnitId=") &&
+          !last.includes("enrollmentType=") &&
+          !last.includes("status=") &&
+          !last.includes("search=") &&
+          last.includes("page=1")
+        );
+      })
+      .toBe(true);
+  });
+
+  test("characterizes satisfaction course chip with zero secondary count, assessments delayed lookup raw ID fallback, and repeat-views minViews chip", async ({
+    page,
+  }) => {
+    await mockAdminBase(page);
+
+    let releaseAssessments!: () => void;
+    const assessmentsGate = new Promise<void>((resolve) => {
+      releaseAssessments = resolve;
+    });
+    const reportUrls: string[] = [];
+
+    await page.route("**/api/bff/admin/courses**", (route) =>
+      route.fulfill({
+        json: {
+          items: [{ id: "c-sat-1", title: "Satisfaction Course" }],
+          pagination: { page: 1, pageSize: 50, total: 1, totalPages: 1 },
+        },
+      }),
+    );
+
+    await page.route("**/api/bff/admin/assessments**", async (route) => {
+      await assessmentsGate;
+      await route.fulfill({
+        json: {
+          items: [{ id: "a-delayed-1", title: "Delayed Assessment Title" }],
+          pagination: { page: 1, pageSize: 100, total: 1, totalPages: 1 },
+        },
+      });
+    });
+
+    await page.unroute("**/api/bff/admin/overview/reports/**");
+    await page.route("**/api/bff/admin/overview/reports/**", (route) => {
+      const url = route.request().url();
+      reportUrls.push(url);
+      if (url.includes("/reports/satisfaction")) {
+        return route.fulfill({
+          json: {
+            summary: { averageRating: null, npsScore: null, totalResponses: null },
+            privacy: { minimumCohortSize: 5, anonymousSuppressed: true, reason: "COHORT_TOO_SMALL" },
+            items: [],
+            pagination: { page: 1, pageSize: 10, total: 0, totalPages: 1 },
+          },
+        });
+      }
+      return route.fulfill({
+        json: {
+          summary: { total: 0, completed: 0, averageProgress: 0 },
+          items: [],
+          pagination: { page: 1, pageSize: 10, total: 0, totalPages: 1 },
+        },
+      });
+    });
+
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.addInitScript(() => {
+      window.localStorage.setItem("lets-learn-locale", "en");
+      window.localStorage.setItem("lets-learn-admin-locale", "en");
+    });
+
+    await page.goto(`${origin}/admin`);
+    await page.getByRole("tab", { name: /Satisfaction|Mức độ hài lòng|滿意度/i }).click();
+    await expect(page.locator("#report-courseId")).toBeVisible();
+    await page.locator("#report-courseId").click();
+    await page.getByRole("option", { name: "Satisfaction Course" }).click();
+
+    const reports = page.locator("main section").filter({ has: page.getByRole("tablist") });
+    await expect(page.getByText("Satisfaction Course").first()).toBeVisible();
+    await expect(reports.getByRole("button", { name: /^(Filters|Bộ lọc|篩選)/i })).toHaveCount(0);
+    await expect
+      .poll(() => reportUrls.some((u) => u.includes("/reports/satisfaction") && u.includes("courseId=c-sat-1")))
+      .toBe(true);
+    await expect(page.locator('[role="status"]').first()).toBeVisible();
+
+    await page.getByRole("tab", { name: /Repeat views|Lượt xem lại|重複觀看/i }).click();
+    const rvToggle = reports.getByRole("button", { name: /^(Filters|Bộ lọc|篩選)/i });
+    await rvToggle.click();
+    await page.fill("#report-minViews", "5");
+    await page.getByRole("button", { name: /^(Apply|Áp dụng|套用)/i }).click();
+    await expect(rvToggle).toContainText("1");
+    await expect(page.getByText("5", { exact: true }).first()).toBeVisible();
+    await expect
+      .poll(() => reportUrls.some((u) => u.includes("/reports/repeat-views") && u.includes("minViews=5")))
+      .toBe(true);
+
+    await page.getByRole("tab", { name: /Assessments|Bài kiểm tra|測驗/i }).click();
+    const aToggle = reports.getByRole("button", { name: /^(Filters|Bộ lọc|篩選)/i });
+    await aToggle.click();
+    releaseAssessments();
+    await expect(page.locator("#report-assessmentId")).toBeVisible();
+    await page.locator("#report-assessmentId").click();
+    await page.getByRole("option", { name: "Delayed Assessment Title" }).click();
+    await page.getByRole("button", { name: /^(Apply|Áp dụng|套用)/i }).click();
+    await expect(page.getByText("Delayed Assessment Title").first()).toBeVisible();
+    await expect(aToggle).toContainText("1");
+    await expect
+      .poll(() =>
+        reportUrls.some((u) => u.includes("/reports/assessments") && u.includes("assessmentId=a-delayed-1")),
+      )
+      .toBe(true);
+  });
+
+  test("characterizes raw ID fallback when assessment lookup fails and responsive layouts at 320/390/768/1440px in vi/zh-TW/en", async ({
+    page,
+  }) => {
+    await mockAdminBase(page);
+
+    await page.route("**/api/bff/admin/assessments**", (route) =>
+      route.fulfill({ status: 500, json: { message: "Lookup failed" } }),
+    );
+    await page.unroute("**/api/bff/admin/overview/reports/**");
+    await page.route("**/api/bff/admin/overview/reports/**", (route) =>
+      route.fulfill({
+        json: {
+          summary: { totalAttempts: 0, passed: 0, averageScore: 0 },
+          items: [],
+          pagination: { page: 1, pageSize: 10, total: 0, totalPages: 1 },
+        },
+      }),
+    );
+
+    await page.addInitScript(() => {
+      window.localStorage.setItem("lets-learn-locale", "en");
+      window.localStorage.setItem("lets-learn-admin-locale", "en");
+    });
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto(`${origin}/admin`);
+
+    await page.getByRole("tab", { name: /Assessments|Bài kiểm tra|測驗/i }).click();
+    const reports = page.locator("main section").filter({ has: page.getByRole("tablist") });
+    const toggle = reports.getByRole("button", { name: /^(Filters|Bộ lọc|篩選)/i });
+    await toggle.click();
+    await page.fill("#report-assessmentId", "raw-assess-42");
+    await page.getByRole("button", { name: /^(Apply|Áp dụng|套用)/i }).click();
+    await expect(page.getByText("raw-assess-42").first()).toBeVisible();
+    await expect(toggle).toContainText("1");
+
+    for (const width of [320, 390, 768, 1440]) {
+      await page.setViewportSize({ width, height: 900 });
+      const overflow = await page.evaluate(
+        () => document.documentElement.scrollWidth > window.innerWidth + 2,
+      );
+      expect(overflow).toBe(false);
+    }
+
+    for (const locale of ["vi", "zh-TW", "en"] as const) {
+      await page.evaluate((loc) => {
+        window.localStorage.setItem("lets-learn-locale", loc);
+        window.localStorage.setItem("lets-learn-admin-locale", loc);
+      }, locale);
+      await page.setViewportSize({ width: 390, height: 844 });
+      await page.reload();
+      await expect(page.locator("main")).toBeVisible();
+      const overflow = await page.evaluate(
+        () => document.documentElement.scrollWidth > window.innerWidth + 2,
+      );
+      expect(overflow).toBe(false);
+    }
+  });
 });

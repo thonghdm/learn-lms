@@ -76,10 +76,11 @@ Khóa không bài có tiến độ 100% từng làm tăng KPI. Kiểm tra tổng
 ## Cải tiến UI Tổng quan & Bộ lọc Báo cáo học tập (`/admin`)
 
 - **Biểu đồ người dùng hoạt động (`OrgAndActivitySection.tsx`):** Mặc định chọn kỳ **Theo tuần** (`week`), phụ đề `trendPeriod(period, rows.length)` cập nhật đúng theo số ngày/tuần/tháng đang xem, bỏ khung nền xám cao bằng chiều cao cột ở các cột `0` và đồng bộ bảng thống kê vai trò/đơn vị & Top đơn vị hoàn thành theo token Brand v2.
-- **Tab & bộ lọc Báo cáo học tập (`LearningReportsPanel.tsx`):**
+- **Tab & bộ lọc Báo cáo học tập (`LearningReportsPanel.tsx` & `report-filter-chips.ts`):**
   - Thanh tab cuộn ngang trên mobile (`overflow-x-auto` + `shrink-0 whitespace-nowrap`) tránh đè chữ ở `320–430px`.
   - Gom cụm bộ lọc thành 1 thanh công cụ gọn (`Tìm người học`, `SegmentedControl` Chế độ báo cáo ở tab Tiến độ, nút `Bộ lọc` kèm số bộ lọc đang bật và `ExportButton` `variant="outline"`).
   - Bộ lọc phụ đặt trong panel thu gọn trên desktop (`md:`) và `Sheet side="bottom"` có safe-area footer trên mobile (`< md`), kèm hàng chip xóa nhanh từng bộ lọc.
+  - **Tái cấu trúc Wave 2 (chỉ đổi cấu trúc, không đổi hành vi):** Tách phần tạo `Map` nhãn, đếm bộ lọc phụ (`activeSecondaryCount`) và dựng chip đang bật (`activeChips`) từ `LearningReportsPanel.tsx` sang module thuần có kiểu `frontend/components/admin/overview/report-filter-chips.ts` (`projectReportFilters`, chỉ dùng `import type { ReportTab }`, không phụ thuộc React/mạng/state). `ReportContent` tiếp tục sở hữu toàn bộ state (`draft`/`filters`/`page`/`pageSize`), hooks, bản dịch, API query, xuất CSV và DOM. Giữ nguyên thứ tự chip, fallback raw ID và khác biệt tab `satisfaction` (hiện chip `courseId` nhưng loại `courseId` khỏi `activeSecondaryCount`). Đối soát bằng probe 25.920 tổ hợp (`EQUIVALENCE_CHECKS_PASSED=25920`), `fl20-reports-audit.spec.ts` (8/8 PASS), `fl20-fullstack-smoke.spec.ts` (2/2 PASS) và PG16 FL-20 E2E (23/23 PASS). Xem [báo cáo Wave 2](../refactoring/wave-2.md).
 - **Checklist QA:**
   - [ ] Mở `/admin` ở desktop và `360px` mobile: `Người dùng hoạt động` mặc định `Theo tuần` với phụ đề `8 tuần gần nhất`; các tab `Báo cáo học tập` không đè chữ; thanh công cụ 1 dòng + mở panel/sheet bộ lọc và xóa từng chip hoạt động bình thường.
 
