@@ -88,6 +88,7 @@ export interface OverviewSummary {
       suspendedUsers: number;
     };
   };
+  activityCoverage: { timezone: string; legacy: string; attribution: string };
   activeUsersChart: Record<ActivityPeriod, ActivityChart>;
   trainingKpis: {
     totalEnrollments: number;
@@ -320,6 +321,7 @@ export class AdminOverviewService {
           suspendedUsers: 0,
         },
       },
+      activityCoverage: { timezone: 'Asia/Ho_Chi_Minh', legacy: 'PARTIAL_UNKNOWN_UNIT', attribution: 'EVENT_UNIT' },
       activeUsersChart,
       trainingKpis: {
         totalEnrollments: 0,
@@ -442,7 +444,7 @@ export class AdminOverviewService {
             WHERE u.active = TRUE
               AND m."organizationId" = ${academic}
               AND m.active = TRUE
-              AND u."orgUnitId" IN (${Prisma.join(unitIds)})`
+              AND act."orgUnitId" IN (${Prisma.join(unitIds)})`
         : Prisma.sql`
             JOIN "User" u ON u.id = act."userId"
             JOIN "Membership" m ON m."userId" = u.id
@@ -457,30 +459,11 @@ export class AdminOverviewService {
             : Prisma.sql`to_char(date_trunc('month', act."activityAt" AT TIME ZONE 'UTC' AT TIME ZONE 'Asia/Ho_Chi_Minh'), 'YYYY-MM-DD')`;
       return this.db.$queryRaw<ActivityRow[]>`
         WITH activity_events AS (
-          SELECT vp."userId" AS "userId", vp."updatedAt" AS "activityAt"
-          FROM "VideoProgress" vp
-          JOIN "Course" c ON c.id = vp."courseId" AND c."organizationId" = ${academic}
-          WHERE vp."updatedAt" >= ${rangeStart}
-            AND vp."updatedAt" < ${rangeEnd}
-          UNION ALL
-          SELECT aa."userId" AS "userId", aa."submittedAt" AS "activityAt"
-          FROM "AssessmentAttempt" aa
-          WHERE aa."submittedAt" >= ${rangeStart}
-            AND aa."submittedAt" < ${rangeEnd}
-            AND NOT EXISTS (
-              SELECT 1 FROM "CourseAssessmentLink" cal
-              JOIN "Course" c ON c.id = cal."courseId"
-              WHERE cal."assessmentId" = aa."assessmentId"
-                AND c."organizationId" <> ${academic}
-            )
-          UNION ALL
-          SELECT hs."userId" AS "userId", hsa."submittedAt" AS "activityAt"
-          FROM "HomeworkSubmissionAttempt" hsa
-          JOIN "HomeworkSubmission" hs ON hs.id = hsa."submissionId"
-          JOIN "HomeworkAssignment" ha ON ha.id = hs."assignmentId"
-          JOIN "Course" c ON c.id = ha."courseId" AND c."organizationId" = ${academic}
-          WHERE hsa."submittedAt" >= ${rangeStart}
-            AND hsa."submittedAt" < ${rangeEnd}
+          SELECT "userId", "occurredAt" AS "activityAt", "orgUnitId"
+          FROM "DailyLearningActivity"
+          WHERE "organizationId" = ${academic}
+            AND "occurredAt" >= ${rangeStart}
+            AND "occurredAt" < ${rangeEnd}
         )
         SELECT ${bucketExpr} AS bucket,
           COUNT(DISTINCT act."userId")::int AS count
@@ -838,6 +821,7 @@ export class AdminOverviewService {
           suspendedUsers: activeCounts.get(false) ?? 0,
         },
       },
+      activityCoverage: { timezone: 'Asia/Ho_Chi_Minh', legacy: 'PARTIAL_UNKNOWN_UNIT', attribution: 'EVENT_UNIT' },
       activeUsersChart,
       trainingKpis: {
         totalEnrollments: enrollments._count._all,

@@ -8,6 +8,7 @@ import {
   Post,
   Query,
   Req,
+  ForbiddenException,
   UseGuards,
 } from '@nestjs/common';
 import { CertificatesAdminService } from '../admin/certificates/certificates-admin.service';
@@ -247,12 +248,17 @@ export class TeamCenterController {
         )
       : req.managedOrgUnitIds;
     // The subtree is already resolved; drop orgUnitId so it is not applied twice.
-    return this.reports.report(
+    const result = await this.reports.report(
       name,
       { ...q, orgUnitId: undefined },
       exportCsv,
       { allowedOrgUnitIds },
       true,
     );
+    if (exportCsv) {
+      const current = new Set(await this.scope.getManagedOrgUnitIds(req.user.id));
+      if (allowedOrgUnitIds.some(id => !current.has(id))) throw new ForbiddenException();
+    }
+    return result;
   }
 }

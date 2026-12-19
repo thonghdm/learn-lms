@@ -659,7 +659,7 @@ export const en: Messages = {
     roleAndUnit: "Roles & units",
     distributionTotals: "Employees · Units · Roles · Active · Suspended",
     activityTooltip: (period, label, count) =>
-      `${period}: ${label} · ${count} active users`,
+      `${period}: ${label} · ${count} learners`,
     employeeCode: "Employee code",
     orgUnitName: "Organization unit",
     createSurvey: "Create a survey template",
@@ -693,7 +693,8 @@ export const en: Messages = {
     distinctFailedIps24h: "Failed IP addresses · 24h",
     writeEvents7d: "Write events · 7 days",
     org: "Organization snapshot",
-    activity: "Active users",
+    activity: "Active learners",
+    activityCoverage: "Data before the upgrade may be incomplete. Activity uses Vietnam time and the learner’s unit at the time of learning. Activity with no known unit counts only in the overall total. Only active accounts with active membership are included.",
     day: "Daily",
     week: "Weekly",
     month: "Monthly",

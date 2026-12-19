@@ -942,6 +942,7 @@ export interface Messages {
     writeEvents7d: string;
     org: string;
     activity: string;
+    activityCoverage: string;
     day: string;
     week: string;
     month: string;

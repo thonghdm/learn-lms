@@ -106,3 +106,11 @@ Video chỉ hoàn thành khi ngưỡng tính được dương. Khi chưa có ng�
 ## Hồi quy [FL-07](FL-07-homework.md)
 
 Trung tâm bài tập dùng cùng điều kiện chương. Hồi quy SUBMITTED mở chương, RETURNED khóa lại, cấp lượt không tự mở chương.
+
+## Gate 5 — Kiểm tra hồi quy
+
+Khi xem cùng bài qua hai ngày, kiểm tra cả hai ngày còn trên biểu đồ. Chỉ tăng watchTime mới tạo hoạt động, bỏ qua heartbeat. [Tổng quan](../PROJECT_OVERVIEW.md)
+
+### Rà soát cuối Gate 5
+
+Kiểm tra ghi tăng qua nửa đêm, rollback giao dịch và hạn lưu. Dọn các ngày trước mốc 24 tháng, giữ chính ngày mốc và không sửa bản ghi nguồn.

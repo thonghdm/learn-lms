@@ -1,4 +1,5 @@
 import 'reflect-metadata';
+import { ActivityRetentionService } from '../src/activity-retention.service';
 import { INestApplication, ValidationPipe } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { JwtService } from '@nestjs/jwt';
@@ -12,7 +13,8 @@ import {
 import { PrismaService } from '../src/prisma/prisma.service';
 import { AuditService } from '../src/audit/audit.service';
 import { csvCell } from '../src/organizations/training-policy';
-import { reportCsv } from '../src/admin/overview/report-data.service';
+import { AdminOverviewController } from '../src/admin/overview/admin-overview.controller';
+import { ReportDataService, reportCsv } from '../src/admin/overview/report-data.service';
 import {
   createIsolatedPostgresTestDb,
   IsolatedPostgresTestDb,
@@ -462,6 +464,131 @@ describe('FL-20 Administrative Reports, Audit Logs & CSV Export E2E', () => {
         },
       ],
     });
+  });
+
+  it('records positive video changes across local midnight, ignoring heartbeats', async () => {
+    const video = await db.videoProgress.findFirstOrThrow({ where: { userId: learnerAId } });
+    const before = new Date('2026-06-01T16:59:59Z');
+    await db.$transaction(async tx => {
+      for (const [seconds, increment] of [[0,1],[1,1],[2,1],[86401,0]]) {
+        if (seconds === 1) await tx.user.update({ where: { id: learnerAId }, data: { orgUnitId: unitBId } });
+        await tx.videoProgress.update({
+          where: { id: video.id },
+          data: { watchTime: { increment }, updatedAt: new Date(+before + seconds * 1000) },
+        });
+      }
+      const rows = await tx.$queryRaw<{ day: string; unit: string }[]>`
+        SELECT "businessDay"::text AS day, "orgUnitId" AS unit FROM "DailyLearningActivity"
+        WHERE "userId" = ${video.userId} AND category = 'VideoProgress'
+        AND "businessDay" BETWEEN '2026-06-01' AND '2026-06-03' ORDER BY 1`;
+      expect(rows.map(row => row.day)).toEqual(['2026-06-01','2026-06-02']);
+      expect(rows.map(row => row.unit)).toEqual([unitAId, unitBId]);
+      throw new Error('rollback fixture');
+    }).catch(error => { if (error.message !== 'rollback fixture') throw error; });
+  });
+
+  it('rolls back the source and daily record together and preserves source history during retention', async () => {
+    const submittedAt = new Date('2025-05-05T06:00:00Z');
+    const attempt = { assessmentId, userId: learnerAId, submittedAt, answersJson: [], score: 1, maxScore: 1, passed: true };
+    const where = { userId: learnerAId, category: 'AssessmentAttempt', occurredAt: submittedAt };
+    await expect(db.$transaction(async tx => {
+      await tx.assessmentAttempt.createMany({ data: [attempt, attempt] });
+      expect(await tx.dailyLearningActivity.count({ where })).toBe(1);
+      throw new Error('cancel test write');
+    })).rejects.toThrow('cancel test write');
+    expect(await db.dailyLearningActivity.count({ where })).toBe(0);
+    expect(await db.assessmentAttempt.count({ where: { submittedAt } })).toBe(0);
+    const [{ cutoff }] = await db.$queryRaw<{ cutoff: Date }[]>`
+      SELECT ((CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Ho_Chi_Minh')::date - interval '24 months')::date AS cutoff`;
+    const sources = await db.assessmentAttempt.count();
+    const ids = ['retention-old', 'retention-boundary'];
+    try {
+      await db.dailyLearningActivity.createMany({
+        data: ids.map((id, index) => ({
+          id, userId: learnerAId, organizationId: 'default-academic', category: 'legacy',
+          businessDay: new Date(+cutoff - (1 - index) * 86400000), occurredAt: cutoff,
+        })),
+      });
+      await app.get(ActivityRetentionService).purge();
+      const rows = await db.dailyLearningActivity.findMany({ where: { id: { in: ids } } });
+      expect(rows.map(row => row.id)).toEqual(['retention-boundary']);
+      expect(await db.assessmentAttempt.count()).toBe(sources);
+    } finally {
+      await db.dailyLearningActivity.deleteMany({ where: { id: { in: ids } } });
+    }
+  });
+
+  it('serves internal readiness', async () => {
+    const res = await fetch(baseUrl + '/ready', { headers: internalHeaders });
+    expect(res.status).toBe(200);
+  });
+
+  it('rejects a finished export if the manager lost scope while it was prepared', async () => {
+    const reports = app.get(ReportDataService);
+    const original = reports.report.bind(reports);
+    const spy = jest.spyOn(reports, 'report').mockImplementationOnce(async (...args) => {
+      const csv = await original(...args);
+      await db.orgUnit.update({ where: { id: unitAId }, data: { managerUserId: null } });
+      return csv;
+    });
+    try {
+      await expect(app.get(AdminOverviewController).progressCsv(
+        { user: { id: managerAId } }, { page: 1, pageSize: 10 },
+      )).rejects.toMatchObject({ status: 403 });
+      expect(spy).toHaveBeenCalledTimes(1);
+    } finally {
+      spy.mockRestore();
+      await db.orgUnit.update({ where: { id: unitAId }, data: { managerUserId: managerAId } });
+    }
+  });
+
+  it('counts historical unit activity once and excludes unknown units and inactive accounts from manager totals', async () => {
+    const count = async (actor: string) => {
+      const response = await api('GET', '/admin/overview/summary?days=7&refresh=true', undefined, actor);
+      expect(response.status).toBe(200);
+      expect(response.data.activityCoverage.legacy).toBe('PARTIAL_UNKNOWN_UNIT');
+      return response.data.activeUsersChart.day.at(-1).count;
+    };
+    const initial = await count(managerAId);
+    const global = await count(sysAdminId);
+    expect(initial).toBe(1);
+    try {
+      await db.user.update({ where: { id: learnerAId }, data: { orgUnitId: unitBId } });
+      expect(await count(managerAId)).toBe(initial);
+      await db.user.update({ where: { id: learnerAId }, data: { active: false } });
+      expect(await count(managerAId)).toBe(0);
+      await db.dailyLearningActivity.create({ data: {
+        id: 'unknown-unit', category: 'legacy', userId: managerAId,
+        businessDay: new Date(), occurredAt: new Date(), organizationId: 'default-academic',
+      } });
+      expect(await count(managerAId)).toBe(0);
+      expect(await count(sysAdminId)).toBe(global);
+    } finally {
+      await db.dailyLearningActivity.deleteMany({ where: { id: 'unknown-unit' } });
+      await db.user.update({ where: { id: learnerAId }, data: { active: true, orgUnitId: unitAId } });
+      await count(managerAId);
+      await count(sysAdminId);
+    }
+  });
+
+  it('keeps repeat-view CSV on the snapshot taken before a concurrent update', async () => {
+    const video = await db.videoProgress.findFirstOrThrow({ where: { userId: learnerAId } });
+    const snapshot = db.$extends({ query: { videoProgress: {
+      async count({ args, query }) {
+        const count = await query(args);
+        await db.videoProgress.update({ where: { id: video.id }, data: { viewCount: 1 } });
+        return count;
+      },
+    } } });
+    const reports = Object.create(app.get(ReportDataService));
+    reports.db = snapshot;
+    try {
+      const csv = await reports.report('repeat-views', { page: 1, pageSize: 10, minViews: 2 }, true);
+      expect((await db.videoProgress.findUniqueOrThrow({ where: { id: video.id } })).viewCount).toBe(1);
+      expect(csv).toContain(video.id);
+    } finally {
+      await db.videoProgress.update({ where: { id: video.id }, data: { viewCount: video.viewCount } });
+    }
   });
 
   afterAll(async () => {

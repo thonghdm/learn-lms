@@ -82,3 +82,11 @@ Khóa không bài có tiến độ 100% từng làm tăng KPI. Kiểm tra tổng
   - Bộ lọc phụ đặt trong panel thu gọn trên desktop (`md:`) và `Sheet side="bottom"` có safe-area footer trên mobile (`< md`), kèm hàng chip xóa nhanh từng bộ lọc.
 - **Checklist QA:**
   - [ ] Mở `/admin` ở desktop và `360px` mobile: `Người dùng hoạt động` mặc định `Theo tuần` với phụ đề `8 tuần gần nhất`; các tab `Báo cáo học tập` không đè chữ; thanh công cụ 1 dòng + mở panel/sheet bộ lọc và xóa từng chip hoạt động bình thường.
+
+## Gate 5 — Kiểm tra hồi quy
+
+Ngày Việt Nam tính theo Asia/Ho_Chi_Minh. Biểu đồ đếm người riêng biệt theo đơn vị lúc phát sinh, kiểm tra quyền hiện tại. Nhân sự theo đơn vị hiện tại. Dữ liệu trước nâng cấp có thể thiếu và không rõ đơn vị. Kiểm tra chuyển đơn vị, xem lại qua nửa đêm, CSV 10.000 và 10.001 dòng, thu hồi quyền khi xuất. [Tổng quan](../PROJECT_OVERVIEW.md)
+
+### Rà soát cuối Gate 5
+
+Biểu đồ cũ thiếu cảnh báo về dữ liệu lịch sử. Kiểm tra tiêu đề và chú thích ở vi, en, zh-TW với khóa lets-learn-admin-locale. Hoạt động chưa rõ đơn vị chỉ tính toàn cục. Tài khoản hoặc thành viên ngừng hoạt động bị loại kể cả khỏi số liệu quá khứ. Kiểm tra CSV lượt xem khi dữ liệu thay đổi giữa đếm và đọc, và khi quản lý mất quyền trước khi trả tệp.

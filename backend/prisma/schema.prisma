@@ -1752,3 +1752,16 @@ model CertificateSnapshotAsset {
   @@unique([snapshotId, frozenAssetId, role])
   @@index([frozenAssetId])
 }
+
+model DailyLearningActivity {
+  id String @id @default(uuid())
+  userId String
+  organizationId String
+  businessDay DateTime @db.Date
+  occurredAt DateTime
+  category String
+  orgUnitId String?
+  orgUnitName Json?
+  @@unique([organizationId, businessDay, userId, category, orgUnitId], map: "activity_daily_key")
+  @@index([organizationId, occurredAt])
+}

@@ -1,3 +1,5 @@
+import { ActivityRetentionService } from './activity-retention.service';
+import { ReadinessController } from './readiness.controller';
 import { OrganizationsModule } from './organizations/organizations.module';
 import { APP_GUARD, APP_INTERCEPTOR } from '@nestjs/core';
 import { LegacyAccessInterceptor } from './organizations/legacy-access.interceptor';
@@ -47,8 +49,9 @@ import { PersonalityModule } from './personality/personality.module';
     TeamCenterModule,
     PersonalityModule,
   ],
-  controllers: [AppController],
+  controllers: [AppController, ReadinessController],
   providers: [
+    ActivityRetentionService,
     AppService,
     { provide: APP_GUARD, useClass: InternalApiKeyGuard },
     { provide: APP_INTERCEPTOR, useClass: LegacyAccessInterceptor },

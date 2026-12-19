@@ -1,3 +1,4 @@
+import { WorkerDrain } from '../worker-drain';
 import {
   Injectable,
   Logger,
@@ -25,7 +26,7 @@ export class HomeworkFilePurgeWorker implements OnModuleInit, OnModuleDestroy {
     if (process.env.HOMEWORK_FILE_PURGE_WORKER_ENABLED === 'false') return;
     this.timer = setInterval(
       () =>
-        void this.processPending().catch(() =>
+        void this.drain.run(() => this.processPending()).catch(() =>
           this.logger.error('Homework file purge worker failed'),
         ),
       60_000,
@@ -33,8 +34,11 @@ export class HomeworkFilePurgeWorker implements OnModuleInit, OnModuleDestroy {
     this.timer.unref();
   }
 
-  onModuleDestroy() {
+  private readonly drain = new WorkerDrain();
+
+  async onModuleDestroy() {
     if (this.timer) clearInterval(this.timer);
+    await this.drain.stop();
   }
 
   async processPending(now = new Date()) {

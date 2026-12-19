@@ -43,6 +43,8 @@ const reportLearner = {
   orgUnit: { select: { nameI18n: true } },
 } as const;
 export function reportCsv(rows: Row[], emptyColumns: string[] = []) {
+  if (rows.length > REPORT_CSV_MAX_ROWS)
+    throw new PayloadTooLargeException('CSV row limit exceeded');
   const baseColumns = rows.length
     ? [...new Set(rows.flatMap((row) => Object.keys(row)))]
     : emptyColumns;
@@ -198,6 +200,22 @@ export class ReportDataService {
     };
   }
   async report(
+    name: ReportName,
+    q: ReportQueryDto,
+    exportCsv = false,
+    scope?: ReportScope,
+    strict = false,
+  ) {
+    if (!exportCsv) return this.readReport(name, q, false, scope, strict);
+    return this.db.$transaction(async (tx) => {
+      const db = tx as PrismaService;
+      const progress = new CourseProgressBatchService(db);
+      const tree = new UnitTreeReportService(db, progress);
+      return new ReportDataService(db, tree, progress).readReport(name, q, true, scope, strict);
+    }, { isolationLevel: 'RepeatableRead', timeout: 30000 });
+  }
+
+  private async readReport(
     name: ReportName,
     q: ReportQueryDto,
     exportCsv = false,
@@ -470,13 +488,15 @@ export class ReportDataService {
       firstName: true,
       lastName: true,
     } as const;
+    const restrictAnonymous = Boolean(scope?.allowedOrgUnitIds || filterValue(q.orgUnitId) || search || exportCsv);
+    const privacyWhere = restrictAnonymous ? { anonymous: false } : {};
     const batchSize = 2000;
     const fetchAllReviews = async () => {
       const all = [];
       let cursorId: string | undefined;
       while (true) {
         const batch = await this.db.courseReview.findMany({
-          where: { user: userWhere, course: courseWhere, ...searchWhere },
+          where: { user: userWhere, course: courseWhere, ...privacyWhere, ...searchWhere },
           orderBy: { id: 'asc' },
           take: batchSize,
           ...(cursorId ? { cursor: { id: cursorId }, skip: 1 } : {}),
@@ -494,6 +514,8 @@ export class ReportDataService {
           },
         });
         if (!batch.length) break;
+        if (exportCsv && all.length + batch.length > REPORT_CSV_MAX_ROWS)
+          throw new PayloadTooLargeException('CSV row limit exceeded');
         all.push(...batch);
         if (batch.length < batchSize) break;
         cursorId = batch[batch.length - 1].id;
@@ -505,7 +527,7 @@ export class ReportDataService {
       let cursorId: string | undefined;
       while (true) {
         const batch = await this.db.courseSurveyResponse.findMany({
-          where: { user: userWhere, course: courseWhere, ...searchWhere },
+          where: { user: userWhere, course: courseWhere, ...privacyWhere, ...searchWhere },
           orderBy: { id: 'asc' },
           take: batchSize,
           ...(cursorId ? { cursor: { id: cursorId }, skip: 1 } : {}),
@@ -521,6 +543,8 @@ export class ReportDataService {
           },
         });
         if (!batch.length) break;
+        if (exportCsv && all.length + batch.length > REPORT_CSV_MAX_ROWS)
+          throw new PayloadTooLargeException('CSV row limit exceeded');
         all.push(...batch);
         if (batch.length < batchSize) break;
         cursorId = batch[batch.length - 1].id;
@@ -587,7 +611,7 @@ export class ReportDataService {
         courseId: course.id,
         courseTitle: course.title,
         rating,
-        comment,
+        comment: anonymous ? null : comment,
         npsScore: scale ?? (rating !== null ? rating : null),
         npsCategory:
           scale !== null
@@ -669,24 +693,16 @@ export class ReportDataService {
       bucket.add(entry.userId);
     }
 
-    const eligibleAnonymous = anonymous
-      .filter(
-        (entry) =>
-          distinctAnonOverall >= MIN_ANONYMOUS_COHORT &&
-          !isAnonymousCohortSuppressed(
-            anonUsersByCohort.get(entry.cohortKey)?.size ?? 0,
-          ),
-      )
-      .sort(
-        (a, b) =>
-          a.courseId.localeCompare(b.courseId) ||
-          (b.rating ?? -1) - (a.rating ?? -1) ||
-          a.sortId.localeCompare(b.sortId),
-      );
+    const hasSmallGroup = [...anonUsersByCohort.values()].some(group =>
+      isAnonymousCohortSuppressed(group.size),
+    );
+    const eligibleAnonymous = hasSmallGroup || distinctAnonOverall < MIN_ANONYMOUS_COHORT
+      ? []
+      : anonymous;
 
-    const anonymousSuppressed = eligibleAnonymous.length < anonymous.length;
+    const anonymousSuppressed = restrictAnonymous || eligibleAnonymous.length < anonymous.length;
     const visibleEntries = [...identified, ...eligibleAnonymous];
-    const visibleRows = visibleEntries.map((e) => e.row);
+    const visibleRows = identified.map((e) => e.row);
 
     if (exportCsv) {
       if (visibleRows.length > REPORT_CSV_MAX_ROWS) {
@@ -712,7 +728,7 @@ export class ReportDataService {
             npsScore: null,
             totalResponses: null,
           }
-        : this.satisfactionSummary(visibleRows);
+        : this.satisfactionSummary(visibleEntries.map(entry => entry.row));
 
     const { page, pageSize } = q;
     return {

@@ -1,3 +1,4 @@
+import { WorkerDrain } from '../../worker-drain';
 import {
   Injectable,
   Logger,
@@ -43,15 +44,18 @@ export class MediaCleanupWorker implements OnModuleInit, OnModuleDestroy {
     );
     this.timer = setInterval(
       () =>
-        void this.cleanupExpired({ dryRun }).catch((error) =>
+        void this.drain.run(() => this.cleanupExpired({ dryRun })).catch((error) =>
           this.logger.error('Media cleanup failed', error),
         ),
       CLEANUP_INTERVAL_MS,
     );
     this.timer.unref();
   }
-  onModuleDestroy() {
+  private readonly drain = new WorkerDrain();
+
+  async onModuleDestroy() {
     if (this.timer) clearInterval(this.timer);
+    await this.drain.stop();
   }
   async cleanupExpired(
     options: { dryRun?: boolean } = {},

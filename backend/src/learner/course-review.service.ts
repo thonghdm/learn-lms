@@ -220,7 +220,8 @@ export class CourseReviewService {
     const identified = rows.filter((row) => !row.anonymous);
     const anonymous = rows.filter((row) => row.anonymous);
     const distinctAnonTotal = new Set(anonymous.map((row) => row.userId)).size;
-    const overallAnonSuppressed = isAnonymousCohortSuppressed(distinctAnonTotal);
+    const overallAnonSuppressed = isAnonymousCohortSuppressed(distinctAnonTotal) ||
+      (distinctAnonTotal > 0 && Boolean(scope?.allowedOrgUnitIds));
 
     const buildDistribution = (items: typeof rows) => {
       const dist: Record<'1' | '2' | '3' | '4' | '5', number> = {
@@ -316,7 +317,7 @@ export class CourseReviewService {
     ).size;
     const listAnonymousSuppressed =
       overallAnonSuppressed ||
-      isAnonymousCohortSuppressed(distinctFilteredAnon);
+      distributionSuppressed || isAnonymousCohortSuppressed(distinctFilteredAnon);
 
     const orderedAnon = listAnonymousSuppressed
       ? []
@@ -355,7 +356,7 @@ export class CourseReviewService {
               id: null,
               courseId: row.courseId,
               rating: row.rating,
-              comment: row.comment,
+              comment: null,
               anonymous: true,
               reviewer: null,
               createdAt: null,

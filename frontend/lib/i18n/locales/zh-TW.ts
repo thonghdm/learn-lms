@@ -613,7 +613,7 @@ export const zhTW: Messages = {
     roleAndUnit: "角色與單位",
     distributionTotals: "員工 · 單位 · 角色 · 在職 · 停用",
     activityTooltip: (period, label, count) =>
-      `${period}：${label} · ${count} 位活躍使用者`,
+      `${period}：${label} · ${count} 位學員`,
     employeeCode: "員工編號",
     orgUnitName: "組織單位",
     createSurvey: "建立問卷範本",
@@ -647,7 +647,8 @@ export const zhTW: Messages = {
     distinctFailedIps24h: "失敗 IP · 24 小時",
     writeEvents7d: "寫入事件 · 7 天",
     org: "組織概況",
-    activity: "活躍使用者",
+    activity: "活躍學員",
+    activityCoverage: "升級前的資料可能不完整。學習活動依越南時間及學習當時的所屬單位統計。單位不明的活動僅計入全系統總數。僅計入帳號及成員資格均有效的學員。",
     day: "每日",
     week: "每週",
     month: "每月",

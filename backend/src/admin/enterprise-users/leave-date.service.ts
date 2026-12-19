@@ -1,3 +1,4 @@
+import { WorkerDrain } from '../../worker-drain';
 import {
   Injectable,
   Logger,
@@ -27,12 +28,15 @@ export class LeaveDateService implements OnModuleInit, OnModuleDestroy {
 
   onModuleInit() {
     if (process.env.ENTERPRISE_USER_WORKER_ENABLED === 'false') return;
-    this.timer = setInterval(() => void this.suspendDeparted(), 60000);
+    this.timer = setInterval(() => void this.drain.run(() => this.suspendDeparted()), 60000);
     this.timer.unref();
-    void this.suspendDeparted();
+    void this.drain.run(() => this.suspendDeparted());
   }
-  onModuleDestroy() {
+  private readonly drain = new WorkerDrain();
+
+  async onModuleDestroy() {
     if (this.timer) clearInterval(this.timer);
+    await this.drain.stop();
   }
 
   async suspendDeparted(now = new Date()) {

@@ -1,3 +1,4 @@
+import { WorkerDrain } from '../worker-drain';
 import { sanitizeSmtpResponse } from './smtp-response';
 import {
   Injectable,
@@ -73,7 +74,7 @@ export class NotificationsService implements OnModuleInit, OnModuleDestroy {
     if (this.config.get('TRAINING_WORKER_ENABLED') === 'false') return;
     this.timer = setInterval(
       () =>
-        void this.dispatch().catch(() =>
+        void this.drain.run(() => this.dispatch()).catch(() =>
           this.logger.error(
             'Email worker failed; pending messages will be retried',
           ),
@@ -82,8 +83,11 @@ export class NotificationsService implements OnModuleInit, OnModuleDestroy {
     );
     this.timer.unref();
   }
-  onModuleDestroy() {
+  private readonly drain = new WorkerDrain();
+
+  async onModuleDestroy() {
     if (this.timer) clearInterval(this.timer);
+    await this.drain.stop();
     this.transport?.close();
   }
   async queue(

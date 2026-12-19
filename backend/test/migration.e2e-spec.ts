@@ -10,6 +10,7 @@ import {
 } from './postgres-test-db';
 
 const EXPECTED_TABLES = [
+  'DailyLearningActivity',
   'AiUsageLog',
   'Announcement',
   'Assessment',

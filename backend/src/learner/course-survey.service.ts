@@ -552,8 +552,7 @@ export class CourseSurveyService {
     const identified = allResponses.filter((r) => !r.anonymous);
     const anonymous = allResponses.filter((r) => r.anonymous);
     const distinctAnonTotal = new Set(anonymous.map((r) => r.userId)).size;
-    const overallAnonSuppressed =
-      isAnonymousCohortSuppressed(distinctAnonTotal);
+
 
     const anonByTemplate = new Map<string, Set<string>>();
     for (const row of anonymous) {
@@ -565,6 +564,10 @@ export class CourseSurveyService {
       bucket.add(row.userId);
     }
 
+    const overallAnonSuppressed =
+      isAnonymousCohortSuppressed(distinctAnonTotal) ||
+      (distinctAnonTotal > 0 && Boolean(scope?.allowedOrgUnitIds)) ||
+      [...anonByTemplate.values()].some(group => isAnonymousCohortSuppressed(group.size));
     const currentTemplateId = normalizedTemplate?.id ?? null;
     const distinctAnonCurrent = currentTemplateId
       ? (anonByTemplate.get(currentTemplateId)?.size ?? 0)
@@ -714,7 +717,8 @@ export class CourseSurveyService {
       const anonStats = collect(anonCurrent);
       const qAnonSuppressed =
         currentAnonSuppressed ||
-        isAnonymousCohortSuppressed(anonStats.answeredUsers.size);
+        isAnonymousCohortSuppressed(anonStats.answeredUsers.size) ||
+        isAnonymousCohortSuppressed(distinctAnonCurrent - anonStats.answeredUsers.size);
 
       if (qAnonSuppressed) {
         if (idStats.answerCount === 0) {
@@ -756,7 +760,10 @@ export class CourseSurveyService {
       if (q.type === 'SINGLE_CHOICE' || q.type === 'MULTIPLE_CHOICE') {
         if (anonStats.answeredUsers.size >= MIN_ANONYMOUS_COHORT) {
           for (const users of anonStats.optionUsers.values()) {
-            if (isAnonymousCohortSuppressed(users.size)) {
+            if (
+              isAnonymousCohortSuppressed(users.size) ||
+              isAnonymousCohortSuppressed(anonStats.answeredUsers.size - users.size)
+            ) {
               optionBreakdownSuppressed = true;
               break;
             }
@@ -793,7 +800,7 @@ export class CourseSurveyService {
 
     const eligibleAnonymous = anonymous.filter(
       (row) =>
-        distinctAnonTotal >= MIN_ANONYMOUS_COHORT &&
+        !overallAnonSuppressed && distinctAnonTotal >= MIN_ANONYMOUS_COHORT &&
         (anonByTemplate.get(row.surveyTemplateId)?.size ?? 0) >=
           MIN_ANONYMOUS_COHORT,
     );
@@ -847,7 +854,7 @@ export class CourseSurveyService {
                 ? null
                 : row.surveyTemplateId,
               anonymous: true,
-              answers: normalizeStoredAnswers(row.answersJson),
+              answers: [],
               respondent: null,
               createdAt: null,
               updatedAt: null,

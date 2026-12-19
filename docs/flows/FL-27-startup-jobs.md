@@ -56,3 +56,11 @@ sequenceDiagram
 - [x] **Dữ liệu cũ hoặc rỗng** — Schema rỗng, `AuthSession`, `AssessmentTimer` (B-004), backfill `HQ`/roles, 64 bảng (B-022).
 - [x] **Shutdown & cờ tắt** — `PERSONALITY_RETENTION_WORKER_ENABLED=false` và `app.enableShutdownHooks()` gọi `onModuleDestroy()` khi `app.close()`.
 - [x] **Mốc nghỉ việc `00:00 Asia/Ho_Chi_Minh` & dọn dữ liệu (`BIZ-02`, `BIZ-03` / Gate 1)** — `LeaveDateService.suspendDeparted` và tắt tài khoản qua `EnterpriseUsersService.update` gọi `offboardUserInTx`: giải phóng chỗ `REGISTERED` tương lai, từ chối `EnrollmentRequest` `PENDING`, hủy `OrgUnitTransfer` `SCHEDULED` và hủy email chờ; giữ nguyên tiến độ, bài nộp, điểm danh/chữ ký, chứng chỉ và `Enrollment`; hỗ trợ giá trị `leaveDate` cũ, khóa đồng thời với `TenantConfig FOR UPDATE`, bảo vệ admin cuối và xóa `leaveDate` quá hạn khi tái kích hoạt (`gate1-policies.e2e-spec.ts`).
+
+## Gate 5 — Kiểm tra hồi quy
+
+GET /ready dùng khóa nội bộ khi được cấu hình, trả 503 khi DB lỗi hoặc đang dừng. GET /health giữ nguyên. Kiểm tra dừng trong lúc worker chạy và phục hồi DB. Dọn DailyLearningActivity theo ngày Việt Nam sau 24 tháng, không xóa nguồn. DISABLE_ACTIVITY_RETENTION=true tắt tác vụ này. [Tổng quan](../PROJECT_OVERVIEW.md)
+
+### Rà soát cuối Gate 5
+
+Nếu một worker chờ hoàn tất trước khi Nest gọi hook của controller, readiness có thể vẫn trả 200 trong lúc dừng. SIGTERM và SIGINT nay đánh dấu dừng ngay khi nhận tín hiệu. Kiểm tra cả truy vấn đang chờ trả 503 và app.close() chờ công việc đã nhận trước khi đóng Prisma.

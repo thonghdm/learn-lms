@@ -95,3 +95,7 @@ Checklist hồi quy:
 *(Trạng thái lint toàn cục ngoài phạm vi FL-23: `BASELINE FAILURE` tại `CreateLessonModal.tsx:118` và `EditLessonModal.tsx:125`; tệp FL-23 frontend đạt 0 lỗi/0 cảnh báo, backend FL-23 không phát sinh lỗi mới so với baseline `8783b6e`.)*
 
 Tổng quan: [PROJECT_OVERVIEW.md](../PROJECT_OVERVIEW.md#trạng-thái-tải-và-lỗi-dùng-chung-ở-frontend).
+
+## Gate 5 — Kiểm tra hồi quy
+
+CSV đọc trong REPEATABLE READ. Kiểm tra lại đơn vị trước khi trả kết quả. Thử thu hẹp quyền trong lúc xuất và xác minh 403. Loại phản hồi ẩn danh khỏi báo cáo giới hạn theo đơn vị. [Tổng quan](../PROJECT_OVERVIEW.md)

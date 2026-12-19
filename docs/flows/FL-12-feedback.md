@@ -58,3 +58,11 @@ Báo cáo giữ nội dung khi đổi trang và tạm khóa phân trang (`loadin
 - [ ] **Thao tác lặp** — Gửi lặp một learner.
 - [ ] **Dữ liệu cũ hoặc rỗng** — Template cũ/rỗng.
 - [ ] **Ca đặc thù** — Kiểm CSV/báo cáo với review ẩn danh và survey mẫu cũ.
+
+## Gate 5 — Kiểm tra hồi quy
+
+Kiểm tra nhóm 4 và 5 người, mẫu cũ nhỏ và lọc theo đơn vị. Ẩn nhóm nhỏ và tổng liên quan. Không trả nội dung tự do ẩn danh. Báo cáo hài lòng chỉ đưa phản hồi ẩn danh đủ ngưỡng vào tổng toàn cục, không xuất từng dòng. [Tổng quan](../PROJECT_OVERVIEW.md)
+
+### Rà soát cuối Gate 5
+
+Nếu 5 trong 6 người ẩn danh trả lời một câu tùy chọn, lấy tổng trừ số trả lời sẽ suy ra nhóm một người. Khi nhóm không trả lời hoặc không chọn một phương án có 1–4 người, ẩn thống kê ẩn danh tương ứng. Kiểm tra riêng số câu trả lời có danh tính vẫn được giữ.
