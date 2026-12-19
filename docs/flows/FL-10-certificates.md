@@ -136,3 +136,9 @@ Xem chi tiết phát hiện, bảng chuyển trạng thái và 8 bảng chuẩn 
 
 - **Phạm vi cấu trúc:** Tách `backend/src/progress/certificate-snapshot.service.ts` (`608 → 338` LOC) sang [`certificate-asset-staging.ts`](../../backend/src/progress/certificate-asset-staging.ts) (`221` LOC) và [`certificate-snapshot-payload.ts`](../../backend/src/progress/certificate-snapshot-payload.ts) (`183` LOC), kèm unit test `certificate-asset-staging.spec.ts` (`79` LOC) và `certificate-snapshot-payload.spec.ts` (`114` LOC).
 - **Hành vi được bảo toàn:** Giữ nguyên chống SSRF, kiểm magic bytes, giới hạn `10 MB`, `lstat`/`realpath` containment, staging `FrozenAsset` ngoài lock giao dịch, `createSnapshotInTx` trong giao dịch của caller, `PINNED_FONTS`, chứng chỉ lịch sử (`isDynamicLegacyRender`), và kiểm tra toàn vẹn SHA-256 fail-closed khi phục vụ tài sản. Xem [Báo cáo Wave B5–B6](../refactoring/release-b/wave-B5-B6.md) · [Tổng quan](../PROJECT_OVERVIEW.md).
+
+## Cập nhật Release B · Step 0 — Khôi phục phản hồi nhị phân `StreamableFile` (`4e59b02`)
+
+- **Điều kiện tái hiện:** `GET /learner/certificates/:id/snapshot-assets/:assetHash` trả về JSON `{ options, stream }` thay vì byte ảnh nhị phân do `LegacyAccessInterceptor.redact` duyệt `Object.entries(...)` trên `StreamableFile`.
+- **Hành vi đúng sau khi sửa:** `LegacyAccessInterceptor.redact` bỏ qua `StreamableFile` và `Buffer`; endpoint trả đúng byte ảnh nhị phân, `Content-Type` khớp ảnh, `X-Content-Type-Options: nosniff`, `Cache-Control: private, no-store` và SHA-256 khớp `FrozenAsset.assetHash` (vẫn từ chối `403` ngoài chủ sở hữu/phạm vi và fail-closed `500` khi thiếu/hỏng tệp).
+- **Ca kiểm tra hồi quy:** `backend/test/gate3-learning-data-integrity.e2e-spec.ts` (`5/5` PASS trên PG16 cô lập). Xem [Báo cáo B7A–B7B](../refactoring/release-b/wave-B7A-B7B.md).
