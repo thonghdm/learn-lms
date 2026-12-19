@@ -98,4 +98,4 @@ Tổng quan: [PROJECT_OVERVIEW.md](../PROJECT_OVERVIEW.md#trạng-thái-tải-v�
 
 ## Gate 5 — Kiểm tra hồi quy
 
-CSV đọc trong REPEATABLE READ. Kiểm tra lại đơn vị trước khi trả kết quả. Thử thu hẹp quyền trong lúc xuất và xác minh 403. Loại phản hồi ẩn danh khỏi báo cáo giới hạn theo đơn vị. [Tổng quan](../PROJECT_OVERVIEW.md)
+CSV đọc trong REPEATABLE READ. Kiểm tra lại đơn vị trước khi trả kết quả. Thử thu hẹp quyền trong lúc xuất và xác minh 403. Loại phản hồi ẩn danh khỏi báo cáo giới hạn theo đơn vị. Wave 3 tách tuần tự hóa CSV thuần sang `backend/src/admin/overview/report-csv.ts` nhưng `TeamCenterController` tiếp tục dùng facade `report-data.service.ts` (`REPORT_CSV_MAX_ROWS`, `ReportDataService`) với hành vi và hợp đồng CSV không đổi ([Báo cáo Wave 3](../refactoring/wave-3.md)). [Tổng quan](../PROJECT_OVERVIEW.md)

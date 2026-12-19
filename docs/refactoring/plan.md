@@ -6,7 +6,7 @@
 
 **Stack** — TypeScript, NestJS, Prisma, PostgreSQL 16, Next.js, Jest and Playwright. One agent. [Audit](audit.md) · [Baseline sizes](inventory.md) · [Graph](graph.md).
 
-**Approval state** — Waves 1 and 2 approved, implemented, and closed (Phase 0 files `audit.md`, `graph.md`, `inventory.md` committed in `3390717`; Wave 2 implemented in `943ae1f`, accidental upload untracked in `ce4f0c7`, and closure reconciled on `refactor/clean-code-modularity`). See [Wave 1](wave-1.md) and [Wave 2](wave-2.md) for checks and limitations. Waves 3–7 await approval. Each wave requires explicit approval against its own starting SHA. Wave 1 starts at `6e86e0c611861983715d7a335cd5cc49595af958`. For subsequent waves use the last approved remote tip and confirm no drift. Scope below is a maximum. Each wave stands alone and requires no imports from a previous extraction. Recheck line references after earlier changes.
+**Approval state** — Waves 1, 2, and 3 approved and implemented on `refactor/clean-code-modularity` (Wave 3 starting SHA `c66cfa2725c91bcdac837cc3217d0b98a06618dd`). See [Wave 1](wave-1.md), [Wave 2](wave-2.md), and [Wave 3](wave-3.md) for checks and limitations. Waves 4–7 await approval. Each wave requires explicit approval against its own starting SHA. Wave 1 starts at `6e86e0c611861983715d7a335cd5cc49595af958`. For subsequent waves use the last approved remote tip and confirm no drift. Scope below is a maximum. Each wave stands alone and requires no imports from a previous extraction. Recheck line references after earlier changes.
 
 ## Common procedure for each approved wave
 
@@ -57,8 +57,8 @@ backend/src/admin/overview/
   gate5.spec.ts                           edit
 ~~~
 
-- [ ] Characterize reportCsv via existing import with empty headings, heterogeneous object keys, Unicode, formulas, object values, Date and explicit submittedAtBusiness, 10,000 and 10,001 rows.
-- [ ] Move L45–82 and the existing limit together. Re-export both existing names from the facade. Preserve first-seen order, BOM, CRLF, csvCell, date conversion and distinct caller-specific 413 messages. Keep scope recheck, transaction and data fetch unchanged. Media and notification I/O remain deferred per audit.
+- [x] Characterize reportCsv via existing import with empty headings, heterogeneous object keys, Unicode, formulas, object values, Date and explicit submittedAtBusiness, 10,000 and 10,001 rows.
+- [x] Move L45–82 and the existing limit together. Re-export both existing names from the facade. Preserve first-seen order, BOM, CRLF, csvCell, date conversion and distinct caller-specific 413 messages. Keep scope recheck, transaction and data fetch unchanged. Media and notification I/O remain deferred per audit.
 
 ## Wave 4 · Homework exports and learner targeting
 

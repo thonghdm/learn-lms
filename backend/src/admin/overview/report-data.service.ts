@@ -13,8 +13,12 @@ import {
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
 import { pagination } from '../courses/course-builder.helpers';
-import { csvCell } from '../../organizations/training-policy';
-import { formatBusinessDateTime } from '../../common/business-timezone';
+import {
+  REPORT_CSV_MAX_ROWS,
+  ReportCsvRow,
+  ReportCsvRowLimitError,
+  serializeReportCsv,
+} from './report-csv';
 import { activeAcademicUser } from '../../team-center/team-scope.service';
 import {
   MIN_ANONYMOUS_COHORT,
@@ -33,10 +37,10 @@ export const academicUser: Prisma.UserWhereInput = {
   memberships: { some: { organizationId: academic } },
 };
 export const filterValue = (v?: string) => !!v && v !== 'ALL';
-export const REPORT_CSV_MAX_ROWS = 10_000;
+export { REPORT_CSV_MAX_ROWS } from './report-csv';
 export type ReportName =
   'progress' | 'assessments' | 'units' | 'repeat-views' | 'satisfaction';
-type Row = Record<string, unknown>;
+type Row = ReportCsvRow;
 const reportLearner = {
   id: true,
   username: true,
@@ -44,49 +48,15 @@ const reportLearner = {
   employeeCode: true,
   orgUnit: { select: { nameI18n: true } },
 } as const;
-export function reportCsv(rows: Row[], emptyColumns: string[] = []) {
-  if (rows.length > REPORT_CSV_MAX_ROWS)
-    throw new PayloadTooLargeException('CSV row limit exceeded');
-  const baseColumns = rows.length
-    ? [...new Set(rows.flatMap((row) => Object.keys(row)))]
-    : emptyColumns;
-  const columns =
-    baseColumns.includes('submittedAt') &&
-    !baseColumns.includes('submittedAtBusiness')
-      ? baseColumns.flatMap((col) =>
-          col === 'submittedAt'
-            ? ['submittedAt', 'submittedAtBusiness']
-            : [col],
-        )
-      : baseColumns;
-  const cell = (v: unknown) =>
-    csvCell(
-      v instanceof Date
-        ? v.toISOString()
-        : v && typeof v === 'object'
-          ? JSON.stringify(v)
-          : v,
-    );
-  const cellForColumn = (row: Row, col: string) => {
-    if (
-      col === 'submittedAtBusiness' &&
-      row.submittedAtBusiness === undefined
-    ) {
-      return cell(
-        row.submittedAt instanceof Date
-          ? formatBusinessDateTime(row.submittedAt)
-          : '',
-      );
+export function reportCsv(rows: Row[], emptyColumns: string[] = []): string {
+  try {
+    return serializeReportCsv(rows, emptyColumns);
+  } catch (error) {
+    if (error instanceof ReportCsvRowLimitError) {
+      throw new PayloadTooLargeException(error.message);
     }
-    return cell(row[col]);
-  };
-  return (
-    '\ufeff' +
-    [
-      columns.map(csvCell).join(','),
-      ...rows.map((row) => columns.map((c) => cellForColumn(row, c)).join(',')),
-    ].join('\r\n')
-  );
+    throw error;
+  }
 }
 @Injectable()
 export class ReportDataService {
