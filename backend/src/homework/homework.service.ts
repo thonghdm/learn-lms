@@ -141,8 +141,11 @@ export class HomeworkService {
     });
     const globalAccess = hasPermission(actor, 'course_homework', action);
     const assigned = (assignment: (typeof assignments)[number]) =>
-      readStringIds(assignment.assignmentKey === 'legacy-default'
-        ? course.homeworkGraderIds : assignment.graderIds).includes(actorId);
+      readStringIds(
+        assignment.assignmentKey === 'legacy-default'
+          ? course.homeworkGraderIds
+          : assignment.graderIds,
+      ).includes(actorId);
     const allowed = globalAccess
       ? assignments
       : action === 'delete'
