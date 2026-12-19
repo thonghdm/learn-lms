@@ -105,3 +105,7 @@ Checklist hồi quy:
 - [x] upload chữ ký hiển thị tiến độ thật khi có byte count và xóa lỗi cũ khi vẽ lại chữ ký.
 
 Tổng quan: [PROJECT_OVERVIEW.md](../PROJECT_OVERVIEW.md#trạng-thái-tải-và-lỗi-dùng-chung-ở-frontend).
+
+## Tái cấu trúc Release B · Wave B6 — Bảo toàn cấp chứng chỉ khi khôi phục điểm danh (`CertificateSnapshotService`)
+
+- **Phạm vi & kiểm chứng:** Sau khi tách [`certificate-asset-staging.ts`](../../backend/src/progress/certificate-asset-staging.ts) và [`certificate-snapshot-payload.ts`](../../backend/src/progress/certificate-snapshot-payload.ts), luồng khôi phục `TX2` (`recoverPendingAttendanceCompletions`) tiếp tục staging tài sản ngoài lock giao dịch và tạo `CertificateSnapshot` nguyên tử trong giao dịch; `gate4-offline-attendance-completion.e2e-spec.ts` và `fl25-attendance.e2e-spec.ts` đều PASS. Xem [Báo cáo Wave B5–B6](../refactoring/release-b/wave-B5-B6.md) · [Tổng quan](../PROJECT_OVERVIEW.md).

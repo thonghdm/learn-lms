@@ -66,3 +66,8 @@ Kiểm tra nhóm 4 và 5 người, mẫu cũ nhỏ và lọc theo đơn vị. �
 ### Rà soát cuối Gate 5
 
 Nếu 5 trong 6 người ẩn danh trả lời một câu tùy chọn, lấy tổng trừ số trả lời sẽ suy ra nhóm một người. Khi nhóm không trả lời hoặc không chọn một phương án có 1–4 người, ẩn thống kê ẩn danh tương ứng. Kiểm tra riêng số câu trả lời có danh tính vẫn được giữ.
+
+## Tái cấu trúc Release B · Wave B5 — Tách gom nhóm ẩn danh báo cáo hài lòng (`ReportDataService`)
+
+- **Phạm vi cấu trúc:** Tách logic gom nhóm ẩn danh, ẩn thống kê và tìm kiếm an toàn từ `backend/src/admin/overview/report-data.service.ts` sang [`satisfaction-cohort-grouping.ts`](../../backend/src/admin/overview/satisfaction-cohort-grouping.ts) (`272` LOC) kèm `satisfaction-cohort-grouping.spec.ts` (`210` LOC).
+- **Hành vi được bảo toàn:** Giữ nguyên ngưỡng `5` học viên ẩn danh riêng biệt, ẩn bù nhóm nhỏ, trả `null` thay `0` khi bị ẩn, chặn tìm PII trên bản ghi ẩn danh, tách review/survey khác chế độ ẩn danh và kiểm chứng `fl12-review-survey.verify.cjs` (`12/12` PASS). Xem [Báo cáo Wave B5–B6](../refactoring/release-b/wave-B5-B6.md) · [Tổng quan](../PROJECT_OVERVIEW.md).

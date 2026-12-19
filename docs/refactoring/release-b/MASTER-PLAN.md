@@ -18,8 +18,8 @@
 | **B2E** | Course Detail Modularity (`course-detail-content.tsx` → `CourseDetailHeader.tsx`, `CourseCurriculumSection.tsx`) | **Low-Medium** | B1 |
 | **B3** | `LearnerWorkService` Decomposition (`assessment-visibility-policy.ts`, `assessment-grading.ts`) | **Medium** | **DONE** ([Wave B3–B4](wave-B3-B4.md)) |
 | **B4** | `HomeworkService` Decomposition (`homework-review-policy.ts`, `homework-file-retention.ts`, `homework-submission-validator.ts`) | **Medium-High** | **DONE** ([Wave B3–B4](wave-B3-B4.md)) |
-| **B5** | `ReportDataService` Decomposition (`satisfaction-cohort-grouping.ts`) | **Medium** | None |
-| **B6** | `CertificateSnapshotService` Decomposition (`certificate-asset-staging.ts`, `certificate-snapshot-payload.ts`) | **Medium** | None |
+| **B5** | `ReportDataService` Decomposition (`satisfaction-cohort-grouping.ts`) | **Medium** | **DONE** ([Wave B5–B6](wave-B5-B6.md)) |
+| **B6** | `CertificateSnapshotService` Decomposition (`certificate-asset-staging.ts`, `certificate-snapshot-payload.ts`) | **Medium** | **DONE** ([Wave B5–B6](wave-B5-B6.md)) |
 | **B7A** | Assignment Pure Planning & Canonicalization (`assignment-edit-canonicalizer.ts`, `assignment-offline-consent.ts`, `assignment-batch-planner.ts`, `enrollment-sources.ts` key reuse) | **Medium-High** | None |
 | **B7B** | Assignment Manifest & Effective-State Coordination (`assignment-manifest.service.ts` / helper) | **High** | B7A |
 | **B7C** | Assignment Batch Execution Decomposition (`assignment-batch-executor.ts` splitting `processEditRuleBatchInTx` & `processDeleteRuleBatchInTx`) | **Very High** | B7A, B7B |

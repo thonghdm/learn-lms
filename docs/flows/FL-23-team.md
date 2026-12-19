@@ -110,3 +110,7 @@ CSV đọc trong REPEATABLE READ. Kiểm tra lại đơn vị trước khi trả
 6. **Hợp đồng bảo mật & cô lập:** Không dùng cache để phân quyền hành động/trang; chuyển tài khoản hoặc đăng xuất xóa cache ngay và không cho phép phản hồi trễ của tài khoản A ghi đè cache tài khoản B.
 7. **Bằng chứng hồi quy:** `frontend/lib/team-nav-scope-cache.test.ts` (`5/5` PASS), `frontend/tests/fl23-team-center.spec.ts` (`8/8` PASS), kiểm tra BFF sống `/api/bff/team-center/scope` (`smoke-sysadmin` → `smoke-mgr`).
 8. **Hạn chế còn lại:** Hợp nhất `'default-academic'` được hoãn sang các wave sau theo phạm vi Wave B1. Xem [Báo cáo Wave B1](../refactoring/release-b/wave-B1.md).
+
+## Tái cấu trúc Release B · Wave B5 — Bảo toàn báo cáo Team Center (`ReportDataService`)
+
+- **Phạm vi & kiểm chứng:** Sau khi tách [`satisfaction-cohort-grouping.ts`](../../backend/src/admin/overview/satisfaction-cohort-grouping.ts) khỏi `ReportDataService`, phạm vi `OrgUnit` quản lý (`allowedOrgUnitIds`), `restrictAnonymous`, `Cache-Control: private, no-store` và giới hạn CSV `10.000` dòng được giữ nguyên trên `/team-center/reports/*`. Xem [Báo cáo Wave B5–B6](../refactoring/release-b/wave-B5-B6.md) · [Tổng quan](../PROJECT_OVERVIEW.md).
