@@ -18,6 +18,7 @@ const FORWARDED_REQUEST_HEADERS = [
   "accept",
   "accept-language",
   "content-type",
+  "idempotency-key",
   "range",
   "if-none-match",
   "if-modified-since",

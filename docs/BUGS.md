@@ -327,3 +327,8 @@ B-014, B-022, B-026 giữ nguyên trạng thái đã sửa. Các phát hiện b�
 - **M25 (An toàn tệp dùng chung, bảo toàn lịch sử & sao lưu/phục hồi):**
   - `gate2-storage-recovery.e2e-spec.ts` (3/3 PASS trên PG 16 cổng `55439`): Xác minh `dryRun` không xóa tệp, báo `NotFoundException` khi thiếu tệp vật lý (`G2-08`), và bảo toàn 100% dữ liệu + SHA-256 tệp lịch sử (ảnh bìa, tệp bài tập, bài nộp, chứng chỉ ngoài, chữ ký điểm danh) khi hủy ghi danh và lưu trữ khóa học (`G2-11`).
   - Diễn tập sao lưu/phục hồi `pg_dump` + `psql` trên schema cô lập (`gate2_backup_src` -> `gate2_backup_dst`): PASS (`1|1` `MediaAsset`, `6|6` `Role`, `42|42` `_prisma_migrations`), kèm tài liệu [RUNBOOK-BACKUP-RECOVERY.md](RUNBOOK-BACKUP-RECOVERY.md).
+
+## Release B · Sửa lỗi chuyển tiếp `Idempotency-Key` tại BFF (`B4-LIVE`)
+
+- **Phạm vi & nguyên nhân:** `FORWARDED_REQUEST_HEADERS` trong `frontend/app/api/bff/[...path]/route.ts` không có `idempotency-key`, khiến yêu cầu từ trình duyệt qua `/api/bff/courses/:id/homework/assignments/:assignmentId/submissions`, `/api/bff/admin/questions/import/commit` và `/api/bff/admin/questions/import/commit-file` bị rơi header `Idempotency-Key` trước khi tới backend.
+- **Khắc phục & kiểm chứng:** Bổ sung `'idempotency-key'` vào `FORWARDED_REQUEST_HEADERS` (không mở rộng allowlist thừa, giữ nguyên xác thực, CSRF, `INTERNAL_API_KEY`, tenant và phân quyền). Đã tái hiện lỗi trước sửa (`201` thay cho `409` khi đổi payload cùng khóa) và xác minh `9/9` ca hồi quy live qua BFF thật trên PostgreSQL 16 cô lập. Xem [FL-07](flows/FL-07-homework.md) · [FL-09](flows/FL-09-assessment-admin.md) · [OPEN-RISKS.md](refactoring/release-b/OPEN-RISKS.md).
