@@ -1,5 +1,14 @@
 import 'reflect-metadata';
-import { INestApplication, ValidationPipe } from '@nestjs/common';
+import {
+  BadRequestException,
+  INestApplication,
+  ValidationPipe,
+} from '@nestjs/common';
+import { ReportQueryDto } from '../src/admin/overview/overview.dto';
+import {
+  filterValue,
+  ReportDataService,
+} from '../src/admin/overview/report-data.service';
 import { Test } from '@nestjs/testing';
 import { JwtService } from '@nestjs/jwt';
 import { AuditSource, AuditStatus } from '@prisma/client';
@@ -66,7 +75,9 @@ describe('FL-20 Round 2 Remediation E2E', () => {
     const text = Buffer.from(await response.arrayBuffer()).toString('utf8');
     const contentType = response.headers.get('content-type') || '';
     const data =
-      text && contentType.includes('application/json') ? JSON.parse(text) : null;
+      text && contentType.includes('application/json')
+        ? JSON.parse(text)
+        : null;
     return { status: response.status, text, data, headers: response.headers };
   }
 
@@ -123,14 +134,22 @@ describe('FL-20 Round 2 Remediation E2E', () => {
       data: {
         code: 'R2-C1',
         parentId: unitP.id,
-        nameI18n: { vi: 'Đơn vị Con 1', 'zh-TW': '子單位 1', en: 'Child Unit 1' },
+        nameI18n: {
+          vi: 'Đơn vị Con 1',
+          'zh-TW': '子單位 1',
+          en: 'Child Unit 1',
+        },
       },
     });
     const unitC2 = await db.orgUnit.create({
       data: {
         code: 'R2-C2',
         parentId: unitP.id,
-        nameI18n: { vi: 'Đơn vị Con 2', 'zh-TW': '子單位 2', en: 'Child Unit 2' },
+        nameI18n: {
+          vi: 'Đơn vị Con 2',
+          'zh-TW': '子單位 2',
+          en: 'Child Unit 2',
+        },
       },
     });
     unitPId = unitP.id;
@@ -179,7 +198,9 @@ describe('FL-20 Round 2 Remediation E2E', () => {
           password: 'h',
           canAccessConsole: opts.canAccessConsole ?? false,
           orgUnitId: opts.orgUnitId ?? null,
-          ...(opts.roleId ? { userRoles: { create: { roleId: opts.roleId } } } : {}),
+          ...(opts.roleId
+            ? { userRoles: { create: { roleId: opts.roleId } } }
+            : {}),
           memberships: {
             create: {
               organizationId: opts.orgId ?? 'default-academic',
@@ -381,29 +402,113 @@ describe('FL-20 Round 2 Remediation E2E', () => {
 
     await db.enrollment.createMany({
       data: [
-        { userId: uC1A, courseId: cTwoLessons.id, status: 'ACTIVE', progress: 100 },
-        { userId: uC1B, courseId: cTwoLessons.id, status: 'ACTIVE', progress: 100 },
-        { userId: uC1A, courseId: cZeroLessons.id, status: 'ACTIVE', progress: 100 },
+        {
+          userId: uC1A,
+          courseId: cTwoLessons.id,
+          status: 'ACTIVE',
+          progress: 100,
+        },
+        {
+          userId: uC1B,
+          courseId: cTwoLessons.id,
+          status: 'ACTIVE',
+          progress: 100,
+        },
+        {
+          userId: uC1A,
+          courseId: cZeroLessons.id,
+          status: 'ACTIVE',
+          progress: 100,
+        },
         { userId: uC1B, courseId: cHwGate.id, status: 'ACTIVE', progress: 100 },
         { userId: uC1A, courseId: cHwGate.id, status: 'ACTIVE', progress: 100 },
-        { userId: uC2A, courseId: cTwoLessons.id, status: 'ACTIVE', progress: 0 },
+        {
+          userId: uC2A,
+          courseId: cTwoLessons.id,
+          status: 'ACTIVE',
+          progress: 0,
+        },
         { userId: uC2B, courseId: cHwGate.id, status: 'ACTIVE', progress: 100 },
-        { userId: uC2A, courseId: cQuizGate.id, status: 'ACTIVE', progress: 100 },
-        { userId: uC2B, courseId: cQuizGate.id, status: 'ACTIVE', progress: 100 },
-        { userId: uC2B, courseId: cTwoLessons.id, status: 'CANCELLED', progress: 100 },
+        {
+          userId: uC2A,
+          courseId: cQuizGate.id,
+          status: 'ACTIVE',
+          progress: 100,
+        },
+        {
+          userId: uC2B,
+          courseId: cQuizGate.id,
+          status: 'ACTIVE',
+          progress: 100,
+        },
+        {
+          userId: uC2B,
+          courseId: cTwoLessons.id,
+          status: 'CANCELLED',
+          progress: 100,
+        },
       ],
     });
 
     await db.videoProgress.createMany({
       data: [
-        { userId: uC1A, courseId: cTwoLessons.id, lessonId: l1.id, completed: true, watchTime: 30, viewCount: 2 },
-        { userId: uC1B, courseId: cHwGate.id, lessonId: hwLesson.id, completed: true, watchTime: 30 },
-        { userId: uC2A, courseId: cTwoLessons.id, lessonId: l1.id, completed: true, watchTime: 30 },
-        { userId: uC2A, courseId: cTwoLessons.id, lessonId: l2.id, completed: true, watchTime: 30 },
-        { userId: uC2A, courseId: cQuizGate.id, lessonId: quizLesson.id, completed: true, watchTime: 30 },
-        { userId: uC2B, courseId: cQuizGate.id, lessonId: quizLesson.id, completed: true, watchTime: 30 },
-        { userId: uC2B, courseId: cTwoLessons.id, lessonId: l1.id, completed: true, watchTime: 30 },
-        { userId: uC2B, courseId: cTwoLessons.id, lessonId: l2.id, completed: true, watchTime: 30 },
+        {
+          userId: uC1A,
+          courseId: cTwoLessons.id,
+          lessonId: l1.id,
+          completed: true,
+          watchTime: 30,
+          viewCount: 2,
+        },
+        {
+          userId: uC1B,
+          courseId: cHwGate.id,
+          lessonId: hwLesson.id,
+          completed: true,
+          watchTime: 30,
+        },
+        {
+          userId: uC2A,
+          courseId: cTwoLessons.id,
+          lessonId: l1.id,
+          completed: true,
+          watchTime: 30,
+        },
+        {
+          userId: uC2A,
+          courseId: cTwoLessons.id,
+          lessonId: l2.id,
+          completed: true,
+          watchTime: 30,
+        },
+        {
+          userId: uC2A,
+          courseId: cQuizGate.id,
+          lessonId: quizLesson.id,
+          completed: true,
+          watchTime: 30,
+        },
+        {
+          userId: uC2B,
+          courseId: cQuizGate.id,
+          lessonId: quizLesson.id,
+          completed: true,
+          watchTime: 30,
+        },
+        {
+          userId: uC2B,
+          courseId: cTwoLessons.id,
+          lessonId: l1.id,
+          completed: true,
+          watchTime: 30,
+        },
+        {
+          userId: uC2B,
+          courseId: cTwoLessons.id,
+          lessonId: l2.id,
+          completed: true,
+          watchTime: 30,
+        },
       ],
     });
 
@@ -417,9 +522,30 @@ describe('FL-20 Round 2 Remediation E2E', () => {
 
     await db.assessmentAttempt.createMany({
       data: [
-        { assessmentId: optQuiz.id, userId: uC2A, answersJson: [], score: 10, maxScore: 100, passed: false },
-        { assessmentId: reqQuiz.id, userId: uC2A, answersJson: [], score: 30, maxScore: 100, passed: false },
-        { assessmentId: reqQuiz.id, userId: uC2B, answersJson: [], score: 90, maxScore: 100, passed: true },
+        {
+          assessmentId: optQuiz.id,
+          userId: uC2A,
+          answersJson: [],
+          score: 10,
+          maxScore: 100,
+          passed: false,
+        },
+        {
+          assessmentId: reqQuiz.id,
+          userId: uC2A,
+          answersJson: [],
+          score: 30,
+          maxScore: 100,
+          passed: false,
+        },
+        {
+          assessmentId: reqQuiz.id,
+          userId: uC2B,
+          answersJson: [],
+          score: 90,
+          maxScore: 100,
+          passed: true,
+        },
       ],
     });
 
@@ -430,12 +556,42 @@ describe('FL-20 Round 2 Remediation E2E', () => {
       ],
     });
 
-    const sumC1First = await api('GET', '/admin/overview/summary?days=7&refresh=true', undefined, mgrChild1Id);
-    const sumC2AfterC1 = await api('GET', '/admin/overview/summary?days=7', undefined, mgrChild2Id);
-    const sumC1AfterC2 = await api('GET', '/admin/overview/summary?days=7', undefined, mgrChild1Id);
-    const sumParent = await api('GET', '/admin/overview/summary?days=7', undefined, mgrParentId);
-    const sumSys = await api('GET', '/admin/overview/summary?days=7', undefined, sysAdminId);
-    const sumNoUnit = await api('GET', '/admin/overview/summary?days=7', undefined, noUnitUserId);
+    const sumC1First = await api(
+      'GET',
+      '/admin/overview/summary?days=7&refresh=true',
+      undefined,
+      mgrChild1Id,
+    );
+    const sumC2AfterC1 = await api(
+      'GET',
+      '/admin/overview/summary?days=7',
+      undefined,
+      mgrChild2Id,
+    );
+    const sumC1AfterC2 = await api(
+      'GET',
+      '/admin/overview/summary?days=7',
+      undefined,
+      mgrChild1Id,
+    );
+    const sumParent = await api(
+      'GET',
+      '/admin/overview/summary?days=7',
+      undefined,
+      mgrParentId,
+    );
+    const sumSys = await api(
+      'GET',
+      '/admin/overview/summary?days=7',
+      undefined,
+      sysAdminId,
+    );
+    const sumNoUnit = await api(
+      'GET',
+      '/admin/overview/summary?days=7',
+      undefined,
+      noUnitUserId,
+    );
 
     expect(sumC1First.status).toBe(200);
     expect(sumC1First.data.trainingKpis.totalEnrollments).toBe(5);
@@ -450,7 +606,9 @@ describe('FL-20 Round 2 Remediation E2E', () => {
     expect(sumC2AfterC1.data.trainingKpis.completedEnrollments).toBe(2);
     expect(sumC2AfterC1.data.trainingKpis.completionRate).toBe(50);
     expect(sumC2AfterC1.data.actionAlerts.pendingEnrollments).toBe(1);
-    expect(sumC2AfterC1.data.trainingKpis.topUnits.map((u: any) => u.id)).toEqual([unitC2Id]);
+    expect(
+      sumC2AfterC1.data.trainingKpis.topUnits.map((u: any) => u.id),
+    ).toEqual([unitC2Id]);
 
     expect(sumC1AfterC2.data.trainingKpis.totalEnrollments).toBe(5);
     expect(sumC1AfterC2.data.trainingKpis.completedEnrollments).toBe(0);
@@ -467,29 +625,61 @@ describe('FL-20 Round 2 Remediation E2E', () => {
     expect(sumNoUnit.data.trainingKpis.totalEnrollments).toBe(0);
     expect(sumNoUnit.data.trainingKpis.completedEnrollments).toBe(0);
     expect(sumNoUnit.data.orgSnapshot.totals.totalUsers).toBe(0);
-    expect((await api('GET', '/admin/overview/summary', undefined, nonAcademicId)).status).toBe(403);
+    expect(
+      (await api('GET', '/admin/overview/summary', undefined, nonAcademicId))
+        .status,
+    ).toBe(403);
 
-    const progSys = await api('GET', '/admin/overview/reports/progress?pageSize=50', undefined, sysAdminId);
+    const progSys = await api(
+      'GET',
+      '/admin/overview/reports/progress?pageSize=50',
+      undefined,
+      sysAdminId,
+    );
     expect(progSys.status).toBe(200);
     expect(progSys.data.summary.total).toBe(9);
     expect(progSys.data.summary.completed).toBe(2);
 
-    const unitsSys = await api('GET', '/admin/overview/reports/units', undefined, sysAdminId);
+    const unitsSys = await api(
+      'GET',
+      '/admin/overview/reports/units',
+      undefined,
+      sysAdminId,
+    );
     expect(unitsSys.status).toBe(200);
     expect(unitsSys.data.summary.totalEnrollments).toBe(9);
     expect(unitsSys.data.summary.completedEnrollments).toBe(2);
 
-    const progCsv = await api('GET', '/admin/overview/reports/progress/export.csv', undefined, sysAdminId);
+    const progCsv = await api(
+      'GET',
+      '/admin/overview/reports/progress/export.csv',
+      undefined,
+      sysAdminId,
+    );
     expect(progCsv.status).toBe(200);
     expect(progCsv.text.startsWith('\ufeff')).toBe(true);
-    expect(progCsv.headers.get('content-disposition')).toBe('attachment; filename="progress.csv"');
+    expect(progCsv.headers.get('content-disposition')).toBe(
+      'attachment; filename="progress.csv"',
+    );
 
-    const unitCsv = await api('GET', '/admin/overview/reports/units/export.csv', undefined, mgrParentId);
+    const unitCsv = await api(
+      'GET',
+      '/admin/overview/reports/units/export.csv',
+      undefined,
+      mgrParentId,
+    );
     expect(unitCsv.status).toBe(200);
     expect(unitCsv.text.startsWith('\ufeff')).toBe(true);
-    expect(unitCsv.headers.get('content-disposition')).toBe('attachment; filename="units.csv"');
+    expect(unitCsv.headers.get('content-disposition')).toBe(
+      'attachment; filename="units.csv"',
+    );
 
-    const overlapSum = await api('GET', '/admin/overview/summary?days=7&refresh=true', undefined, mgrOverlapId);
+    const overlapSum = await api(
+      'GET',
+      '/admin/overview/summary?days=7&refresh=true',
+      undefined,
+      mgrOverlapId,
+    );
     expect(overlapSum.status).toBe(200);
     expect(overlapSum.data.trainingKpis.totalEnrollments).toBe(0);
   });
@@ -502,8 +692,13 @@ describe('FL-20 Round 2 Remediation E2E', () => {
           resourceType: 'Config',
           source: AuditSource.SYSTEM,
           status: AuditStatus.FAILED,
-          errorMessage: 'Failed with Bearer rawSecretToken999 password=plainSecret',
-          metadataJson: { password: 'oldRawPassword', token: 'oldRawToken', safe: 'visible' },
+          errorMessage:
+            'Failed with Bearer rawSecretToken999 password=plainSecret',
+          metadataJson: {
+            password: 'oldRawPassword',
+            token: 'oldRawToken',
+            safe: 'visible',
+          },
           createdAt: new Date('2026-12-15T16:59:59.999Z'),
         },
         {
@@ -517,7 +712,12 @@ describe('FL-20 Round 2 Remediation E2E', () => {
       ],
     });
 
-    const hist = await api('GET', '/admin/audit-logs?action=HISTORICAL.LEAK', undefined, sysAdminId);
+    const hist = await api(
+      'GET',
+      '/admin/audit-logs?action=HISTORICAL.LEAK',
+      undefined,
+      sysAdminId,
+    );
     expect(hist.status).toBe(200);
     expect(hist.data.items.length).toBe(1);
     expect(hist.data.items[0].errorMessage).not.toContain('rawSecretToken999');
@@ -528,7 +728,12 @@ describe('FL-20 Round 2 Remediation E2E', () => {
     expect(hist.data.items[0].metadataJson.token).toBe('[REDACTED]');
     expect(hist.data.items[0].metadataJson.safe).toBe('visible');
 
-    const histCsv = await api('GET', '/admin/audit-logs/export.csv?action=HISTORICAL.LEAK', undefined, sysAdminId);
+    const histCsv = await api(
+      'GET',
+      '/admin/audit-logs/export.csv?action=HISTORICAL.LEAK',
+      undefined,
+      sysAdminId,
+    );
     expect(histCsv.status).toBe(200);
     expect(histCsv.text).not.toContain('rawSecretToken999');
     expect(histCsv.text).not.toContain('plainSecret');
@@ -553,23 +758,108 @@ describe('FL-20 Round 2 Remediation E2E', () => {
     expect(dec16Hist.data.items.length).toBe(0);
 
     expect(
-      (await api('GET', '/admin/audit-logs?startDate=2026-02-31', undefined, sysAdminId)).status,
+      (
+        await api(
+          'GET',
+          '/admin/audit-logs?startDate=2026-02-31',
+          undefined,
+          sysAdminId,
+        )
+      ).status,
     ).toBe(400);
   });
 
   it('RPT-R04 & RPT-R07: enforces satisfaction anonymity thresholds, >10k completeness/413, and report-specific validation', async () => {
-    expect((await api('GET', '/admin/overview/reports/progress?status=PASS', undefined, sysAdminId)).status).toBe(400);
-    expect((await api('GET', '/admin/overview/reports/progress/export.csv?status=PASS', undefined, sysAdminId)).status).toBe(400);
-    expect((await api('GET', '/admin/overview/reports/assessments?status=COMPLETED', undefined, sysAdminId)).status).toBe(400);
-    expect((await api('GET', '/admin/overview/reports/assessments/export.csv?status=COMPLETED', undefined, sysAdminId)).status).toBe(400);
-    expect((await api('GET', '/admin/overview/reports/units?status=COMPLETED', undefined, sysAdminId)).status).toBe(400);
-    expect((await api('GET', '/admin/overview/reports/repeat-views?mode=chapter', undefined, sysAdminId)).status).toBe(400);
-    expect((await api('GET', '/admin/overview/reports/satisfaction?minViews=2', undefined, sysAdminId)).status).toBe(400);
+    expect(
+      (
+        await api(
+          'GET',
+          '/admin/overview/reports/progress?status=PASS',
+          undefined,
+          sysAdminId,
+        )
+      ).status,
+    ).toBe(400);
+    expect(
+      (
+        await api(
+          'GET',
+          '/admin/overview/reports/progress/export.csv?status=PASS',
+          undefined,
+          sysAdminId,
+        )
+      ).status,
+    ).toBe(400);
+    expect(
+      (
+        await api(
+          'GET',
+          '/admin/overview/reports/assessments?status=COMPLETED',
+          undefined,
+          sysAdminId,
+        )
+      ).status,
+    ).toBe(400);
+    expect(
+      (
+        await api(
+          'GET',
+          '/admin/overview/reports/assessments/export.csv?status=COMPLETED',
+          undefined,
+          sysAdminId,
+        )
+      ).status,
+    ).toBe(400);
+    expect(
+      (
+        await api(
+          'GET',
+          '/admin/overview/reports/units?status=COMPLETED',
+          undefined,
+          sysAdminId,
+        )
+      ).status,
+    ).toBe(400);
+    expect(
+      (
+        await api(
+          'GET',
+          '/admin/overview/reports/repeat-views?mode=chapter',
+          undefined,
+          sysAdminId,
+        )
+      ).status,
+    ).toBe(400);
+    expect(
+      (
+        await api(
+          'GET',
+          '/admin/overview/reports/satisfaction?minViews=2',
+          undefined,
+          sysAdminId,
+        )
+      ).status,
+    ).toBe(400);
 
-    const emptySat = await api('GET', '/admin/overview/reports/satisfaction', undefined, sysAdminId);
+    const emptySat = await api(
+      'GET',
+      '/admin/overview/reports/satisfaction',
+      undefined,
+      sysAdminId,
+    );
     expect(emptySat.status).toBe(200);
     expect(emptySat.data.pagination.total).toBe(0);
-    const emptySatCsv = await api('GET', '/admin/overview/reports/satisfaction/export.csv', undefined, sysAdminId);
+    expect(emptySat.data.summary).toEqual({
+      averageRating: 0,
+      npsScore: 0,
+      totalResponses: 0,
+    });
+    const emptySatCsv = await api(
+      'GET',
+      '/admin/overview/reports/satisfaction/export.csv',
+      undefined,
+      sysAdminId,
+    );
     expect(emptySatCsv.status).toBe(200);
     expect(emptySatCsv.text.startsWith('\ufeff')).toBe(true);
 
@@ -635,10 +925,20 @@ describe('FL-20 Round 2 Remediation E2E', () => {
       },
     });
 
-    const sup4 = await api('GET', `/admin/overview/reports/satisfaction?courseId=${cSat1.id}`, undefined, sysAdminId);
+    const sup4 = await api(
+      'GET',
+      `/admin/overview/reports/satisfaction?courseId=${cSat1.id}`,
+      undefined,
+      sysAdminId,
+    );
     expect(sup4.status).toBe(200);
     expect(sup4.data.privacy.anonymousSuppressed).toBe(true);
     expect(sup4.data.summary.totalResponses).toBeNull();
+    expect(sup4.data.summary).toEqual({
+      averageRating: null,
+      npsScore: null,
+      totalResponses: null,
+    });
     expect(sup4.data.items.length).toBe(0);
 
     await db.courseReview.create({
@@ -652,14 +952,36 @@ describe('FL-20 Round 2 Remediation E2E', () => {
       },
     });
 
-    const vis5 = await api('GET', `/admin/overview/reports/satisfaction?courseId=${cSat1.id}`, undefined, sysAdminId);
+    const vis5 = await api(
+      'GET',
+      `/admin/overview/reports/satisfaction?courseId=${cSat1.id}`,
+      undefined,
+      sysAdminId,
+    );
     expect(vis5.status).toBe(200);
     expect(vis5.data.privacy.anonymousSuppressed).toBe(false);
     expect(vis5.data.summary.totalResponses).toBe(5);
     expect(vis5.data.pagination.total).toBe(0);
     expect(vis5.data.items).toEqual([]);
+    expect(vis5.data.summary).toEqual({
+      averageRating: 4.8,
+      npsScore: 80,
+      totalResponses: 5,
+    });
+    const privateCsv = await api(
+      'GET',
+      `/admin/overview/reports/satisfaction/export.csv?courseId=${cSat1.id}`,
+      undefined,
+      sysAdminId,
+    );
+    expect(privateCsv.text).toBe(emptySatCsv.text);
 
-    const piiSearch = await api('GET', `/admin/overview/reports/satisfaction?search=sat-u-4`, undefined, sysAdminId);
+    const piiSearch = await api(
+      'GET',
+      `/admin/overview/reports/satisfaction?search=sat-u-4`,
+      undefined,
+      sysAdminId,
+    );
     expect(piiSearch.status).toBe(200);
     expect(piiSearch.data.pagination.total).toBe(0);
 
@@ -672,9 +994,21 @@ describe('FL-20 Round 2 Remediation E2E', () => {
         surveyTemplateId: tmpl2.id,
       },
     });
-    const multiTemplate = await api('GET', `/admin/overview/reports/satisfaction?courseId=${cSat2.id}`, undefined, sysAdminId);
+    const multiTemplate = await api(
+      'GET',
+      `/admin/overview/reports/satisfaction?courseId=${cSat2.id}`,
+      undefined,
+      sysAdminId,
+    );
     expect(multiTemplate.data.privacy.anonymousSuppressed).toBe(true);
     expect(multiTemplate.data.items.length).toBe(0);
+    const combined = await api(
+      'GET',
+      '/admin/overview/reports/satisfaction',
+      undefined,
+      sysAdminId,
+    );
+    expect(combined.data.summary.totalResponses).toBeNull();
 
     const bulkCount = 10005;
     const bulkUsers = Array.from({ length: bulkCount }, (_, i) => ({
@@ -721,5 +1055,142 @@ describe('FL-20 Round 2 Remediation E2E', () => {
       sysAdminId,
     );
     expect(satTooLargeCsv.status).toBe(413);
+  });
+
+  it('distinguishes ALL from an assessment ID and preserves filter validation', () => {
+    const reports = app.get(ReportDataService);
+    for (const [status, active] of [
+      [undefined, false],
+      [null, false],
+      ['', false],
+      ['ALL', false],
+      [' ', true],
+      ['COMPLETED', true],
+    ] as const) {
+      expect(filterValue(status)).toBe(active);
+      const validate = () =>
+        reports.validateReportQuery(
+          'satisfaction',
+          Object.assign(new ReportQueryDto(), { status }),
+          true,
+        );
+      if (active) expect(validate).toThrow(BadRequestException);
+      else expect(validate).not.toThrow();
+    }
+    expect(() =>
+      reports.validateReportQuery(
+        'satisfaction',
+        Object.assign(new ReportQueryDto(), { assessmentId: 'ALL' }),
+        true,
+      ),
+    ).toThrow(BadRequestException);
+  });
+
+  it('keeps identified score selection, pagination and CSV aligned after a unit transfer', async () => {
+    const course = await db.course.create({
+      data: {
+        title: 'Scores',
+        authorId: sysAdminId,
+        price: 0,
+        organizationId: 'default-academic',
+        enrollmentMode: 'PUBLIC',
+      },
+    });
+    const template = await db.surveyTemplate.create({
+      data: { nameI18n: { en: 'Scores' }, status: 'ACTIVE', questionsJson: [] },
+    });
+    const cases = [
+      [3, [], 3, 'DETRACTOR'],
+      [4, [], 4, 'PASSIVE'],
+      [5, [], 5, 'PROMOTER'],
+      [5, ['bad', 0, 9], 0, 'DETRACTOR'],
+      [null, [6], 6, 'DETRACTOR'],
+      [null, [' 7 '], 7, 'PASSIVE'],
+      [null, [8], 8, 'PASSIVE'],
+      [null, [9], 9, 'PROMOTER'],
+      [null, ['7.5', '+9'], null, null],
+    ] as const;
+    const expected = [];
+    for (const [
+      i,
+      [rating, values, npsScore, npsCategory],
+    ] of cases.entries()) {
+      const username = `score-user-${i}`;
+      const user = await db.user.create({
+        data: {
+          username,
+          email: username + '@r2.invalid',
+          password: 'h',
+          orgUnitId: unitC1Id,
+          memberships: {
+            create: { organizationId: 'default-academic', active: true },
+          },
+        },
+      });
+      const data = {
+        courseId: course.id,
+        userId: user.id,
+        anonymous: false,
+        surveyTemplateId: template.id,
+        updatedAt: new Date(Date.UTC(2026, 11, 10 - i)),
+      };
+      if (rating !== null) {
+        await db.courseReview.create({
+          data: {
+            ...data,
+            rating,
+            answersJson: values.length ? [{ type: 'SCALE', value: 10 }] : [],
+          },
+        });
+      }
+      if (values.length) {
+        await db.courseSurveyResponse.create({
+          data: {
+            ...data,
+            answersJson: values.map((value) => ({ type: 'SCALE', value })),
+          },
+        });
+      }
+      expected.push({ username, rating, npsScore, npsCategory });
+    }
+    const path = '/admin/overview/reports/satisfaction';
+    const query = `?courseId=${course.id}&orgUnitId=${unitC1Id}&status=ALL&enrollmentType=PUBLIC&search=score-user`;
+    const read = (suffix: string, actor = sysAdminId) =>
+      api('GET', path + suffix, undefined, actor);
+    const list = await read(query);
+    expect(list.status).toBe(200);
+    expect(list.data.items).toMatchObject(expected);
+    expect(list.data.summary).toEqual({
+      averageRating: 4.25,
+      npsScore: -12,
+      totalResponses: 9,
+    });
+    expect((await read(query + '&pageSize=2&page=2')).data.items).toMatchObject(
+      expected.slice(2, 4),
+    );
+    const csv = await read('/export.csv' + query);
+    expect(csv.status).toBe(200);
+    const [header, ...rows] = csv.text.split('\r\n');
+    expect(header).toBe(
+      '\ufeff"id","userId","username","email","employeeCode","orgUnitName","anonymous","courseId","courseTitle","rating","comment","npsScore","npsCategory","submittedAt","submittedAtBusiness"',
+    );
+    expect(rows).toHaveLength(cases.length);
+    expected.forEach(({ username, rating, npsScore, npsCategory }, index) => {
+      expect(rows[index]).toContain(`"${username}"`);
+      expect(rows[index]).toContain(
+        `"${rating ?? ''}","","${npsScore ?? ''}","${npsCategory ?? ''}"`,
+      );
+    });
+    await db.user.update({
+      where: { username: 'score-user-0' },
+      data: { orgUnitId: unitC2Id },
+    });
+    for (const prefix of ['', '/export.csv']) {
+      expect((await read(prefix + query, mgrChild2Id)).status).toBe(403);
+      const scoped = await read(prefix + query, mgrChild1Id);
+      expect(scoped.status).toBe(200);
+      expect(scoped.text).toContain('score-user-1');
+      expect(scoped.text).not.toContain('score-user-0');
+    }
   });
 });

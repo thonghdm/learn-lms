@@ -1,3 +1,9 @@
+import {
+  ratingNpsCategory,
+  satisfactionSummary,
+  scaleNpsCategory,
+  scaleValue,
+} from './satisfaction-metrics';
 import { academicAssessment } from '../../learner/assessment-policy';
 import {
   BadRequestException,
@@ -22,10 +28,6 @@ export interface ReportScope {
   allowedOrgUnitIds?: string[];
 }
 
-const scaleNpsCategory = (value: number) =>
-  value >= 9 ? 'PROMOTER' : value >= 7 ? 'PASSIVE' : 'DETRACTOR';
-const ratingNpsCategory = (rating: number) =>
-  rating >= 5 ? 'PROMOTER' : rating === 4 ? 'PASSIVE' : 'DETRACTOR';
 export const academic = 'default-academic';
 export const academicUser: Prisma.UserWhereInput = {
   memberships: { some: { organizationId: academic } },
@@ -48,11 +50,15 @@ export function reportCsv(rows: Row[], emptyColumns: string[] = []) {
   const baseColumns = rows.length
     ? [...new Set(rows.flatMap((row) => Object.keys(row)))]
     : emptyColumns;
-  const columns = baseColumns.includes('submittedAt') && !baseColumns.includes('submittedAtBusiness')
-    ? baseColumns.flatMap((col) =>
-        col === 'submittedAt' ? ['submittedAt', 'submittedAtBusiness'] : [col],
-      )
-    : baseColumns;
+  const columns =
+    baseColumns.includes('submittedAt') &&
+    !baseColumns.includes('submittedAtBusiness')
+      ? baseColumns.flatMap((col) =>
+          col === 'submittedAt'
+            ? ['submittedAt', 'submittedAtBusiness']
+            : [col],
+        )
+      : baseColumns;
   const cell = (v: unknown) =>
     csvCell(
       v instanceof Date
@@ -62,7 +68,10 @@ export function reportCsv(rows: Row[], emptyColumns: string[] = []) {
           : v,
     );
   const cellForColumn = (row: Row, col: string) => {
-    if (col === 'submittedAtBusiness' && row.submittedAtBusiness === undefined) {
+    if (
+      col === 'submittedAtBusiness' &&
+      row.submittedAtBusiness === undefined
+    ) {
       return cell(
         row.submittedAt instanceof Date
           ? formatBusinessDateTime(row.submittedAt)
@@ -75,9 +84,7 @@ export function reportCsv(rows: Row[], emptyColumns: string[] = []) {
     '\ufeff' +
     [
       columns.map(csvCell).join(','),
-      ...rows.map((row) =>
-        columns.map((c) => cellForColumn(row, c)).join(','),
-      ),
+      ...rows.map((row) => columns.map((c) => cellForColumn(row, c)).join(',')),
     ].join('\r\n')
   );
 }
@@ -90,27 +97,26 @@ export class ReportDataService {
   ) {}
   validateReportQuery(name: ReportName, q: ReportQueryDto, strict = false) {
     const has = (v: unknown) => v !== undefined && v !== '';
-    const hasFilter = (v?: string) => !!v && v !== 'ALL';
     if (name === 'progress') {
       if (has(q.assessmentId) || (strict && q.minViews !== undefined)) {
-        throw new BadRequestException(
-          'Unsupported filter for progress report',
-        );
+        throw new BadRequestException('Unsupported filter for progress report');
       }
       if (
-        hasFilter(q.status) &&
+        filterValue(q.status) &&
         !['NOT_STARTED', 'IN_PROGRESS', 'COMPLETED'].includes(
           q.status!.toUpperCase(),
         )
       ) {
-        throw new BadRequestException('Invalid status filter for progress report');
+        throw new BadRequestException(
+          'Invalid status filter for progress report',
+        );
       }
       return;
     }
     if (name === 'assessments') {
       if (
         (strict && q.mode !== undefined) ||
-        hasFilter(q.enrollmentType) ||
+        filterValue(q.enrollmentType) ||
         (strict && q.minViews !== undefined)
       ) {
         throw new BadRequestException(
@@ -118,7 +124,7 @@ export class ReportDataService {
         );
       }
       if (
-        hasFilter(q.status) &&
+        filterValue(q.status) &&
         !['PASS', 'PASSED', 'FAIL', 'FAILED'].includes(q.status!.toUpperCase())
       ) {
         throw new BadRequestException(
@@ -131,8 +137,8 @@ export class ReportDataService {
       if (
         (strict && q.mode !== undefined) ||
         has(q.assessmentId) ||
-        hasFilter(q.enrollmentType) ||
-        hasFilter(q.status) ||
+        filterValue(q.enrollmentType) ||
+        filterValue(q.status) ||
         (strict && q.minViews !== undefined)
       ) {
         throw new BadRequestException('Unsupported filter for units report');
@@ -143,7 +149,7 @@ export class ReportDataService {
       if (
         (strict && q.mode !== undefined) ||
         has(q.assessmentId) ||
-        hasFilter(q.status)
+        filterValue(q.status)
       ) {
         throw new BadRequestException(
           'Unsupported filter for repeat-views report',
@@ -155,7 +161,7 @@ export class ReportDataService {
       if (
         (strict && q.mode !== undefined) ||
         has(q.assessmentId) ||
-        hasFilter(q.status) ||
+        filterValue(q.status) ||
         (strict && q.minViews !== undefined)
       ) {
         throw new BadRequestException(
@@ -207,12 +213,21 @@ export class ReportDataService {
     strict = false,
   ) {
     if (!exportCsv) return this.readReport(name, q, false, scope, strict);
-    return this.db.$transaction(async (tx) => {
-      const db = tx as PrismaService;
-      const progress = new CourseProgressBatchService(db);
-      const tree = new UnitTreeReportService(db, progress);
-      return new ReportDataService(db, tree, progress).readReport(name, q, true, scope, strict);
-    }, { isolationLevel: 'RepeatableRead', timeout: 30000 });
+    return this.db.$transaction(
+      async (tx) => {
+        const db = tx as PrismaService;
+        const progress = new CourseProgressBatchService(db);
+        const tree = new UnitTreeReportService(db, progress);
+        return new ReportDataService(db, tree, progress).readReport(
+          name,
+          q,
+          true,
+          scope,
+          strict,
+        );
+      },
+      { isolationLevel: 'RepeatableRead', timeout: 30000 },
+    );
   }
 
   private async readReport(
@@ -299,9 +314,7 @@ export class ReportDataService {
   ): Prisma.AssessmentAttemptWhereInput {
     return {
       userId: { in: userIds },
-      ...(filterValue(q.assessmentId)
-        ? { assessmentId: q.assessmentId }
-        : {}),
+      ...(filterValue(q.assessmentId) ? { assessmentId: q.assessmentId } : {}),
       ...(filterValue(q.status) && q.status !== 'ALL'
         ? { passed: ['PASS', 'PASSED'].includes(q.status!.toUpperCase()) }
         : {}),
@@ -465,7 +478,11 @@ export class ReportDataService {
     const searchWhere = search
       ? {
           OR: [
-            { course: { title: { contains: search, mode: 'insensitive' as const } } },
+            {
+              course: {
+                title: { contains: search, mode: 'insensitive' as const },
+              },
+            },
             {
               anonymous: false,
               user: {
@@ -488,7 +505,12 @@ export class ReportDataService {
       firstName: true,
       lastName: true,
     } as const;
-    const restrictAnonymous = Boolean(scope?.allowedOrgUnitIds || filterValue(q.orgUnitId) || search || exportCsv);
+    const restrictAnonymous = Boolean(
+      scope?.allowedOrgUnitIds ||
+      filterValue(q.orgUnitId) ||
+      search ||
+      exportCsv,
+    );
     const privacyWhere = restrictAnonymous ? { anonymous: false } : {};
     const batchSize = 2000;
     const fetchAllReviews = async () => {
@@ -496,7 +518,12 @@ export class ReportDataService {
       let cursorId: string | undefined;
       while (true) {
         const batch = await this.db.courseReview.findMany({
-          where: { user: userWhere, course: courseWhere, ...privacyWhere, ...searchWhere },
+          where: {
+            user: userWhere,
+            course: courseWhere,
+            ...privacyWhere,
+            ...searchWhere,
+          },
           orderBy: { id: 'asc' },
           take: batchSize,
           ...(cursorId ? { cursor: { id: cursorId }, skip: 1 } : {}),
@@ -527,7 +554,12 @@ export class ReportDataService {
       let cursorId: string | undefined;
       while (true) {
         const batch = await this.db.courseSurveyResponse.findMany({
-          where: { user: userWhere, course: courseWhere, ...privacyWhere, ...searchWhere },
+          where: {
+            user: userWhere,
+            course: courseWhere,
+            ...privacyWhere,
+            ...searchWhere,
+          },
           orderBy: { id: 'asc' },
           take: batchSize,
           ...(cursorId ? { cursor: { id: cursorId }, skip: 1 } : {}),
@@ -555,21 +587,6 @@ export class ReportDataService {
       fetchAllReviews(),
       fetchAllSurveys(),
     ]);
-
-    const scaleValue = (answers: unknown): number | null => {
-      if (!Array.isArray(answers)) return null;
-      for (const a of answers as Record<string, unknown>[]) {
-        if (a?.type !== 'SCALE') continue;
-        if (typeof a.value === 'number' && Number.isFinite(a.value)) {
-          return a.value;
-        }
-        if (typeof a.value === 'string' && /^-?[0-9]+$/.test(a.value.trim())) {
-          const parsed = Number(a.value.trim());
-          if (Number.isSafeInteger(parsed)) return parsed;
-        }
-      }
-      return null;
-    };
 
     type SatisfactionEntry = {
       userId: string;
@@ -693,14 +710,16 @@ export class ReportDataService {
       bucket.add(entry.userId);
     }
 
-    const hasSmallGroup = [...anonUsersByCohort.values()].some(group =>
+    const hasSmallGroup = [...anonUsersByCohort.values()].some((group) =>
       isAnonymousCohortSuppressed(group.size),
     );
-    const eligibleAnonymous = hasSmallGroup || distinctAnonOverall < MIN_ANONYMOUS_COHORT
-      ? []
-      : anonymous;
+    const eligibleAnonymous =
+      hasSmallGroup || distinctAnonOverall < MIN_ANONYMOUS_COHORT
+        ? []
+        : anonymous;
 
-    const anonymousSuppressed = restrictAnonymous || eligibleAnonymous.length < anonymous.length;
+    const anonymousSuppressed =
+      restrictAnonymous || eligibleAnonymous.length < anonymous.length;
     const visibleEntries = [...identified, ...eligibleAnonymous];
     const visibleRows = identified.map((e) => e.row);
 
@@ -728,7 +747,7 @@ export class ReportDataService {
             npsScore: null,
             totalResponses: null,
           }
-        : this.satisfactionSummary(visibleEntries.map(entry => entry.row));
+        : satisfactionSummary(visibleEntries.map((entry) => entry.row));
 
     const { page, pageSize } = q;
     return {
@@ -805,28 +824,6 @@ export class ReportDataService {
       items: items.slice((page - 1) * pageSize, page * pageSize),
       pagination: pagination(page, pageSize, items.length),
       tree,
-    };
-  }
-  private satisfactionSummary(rows: Row[]): Record<string, number> {
-    const rated = rows.filter((r) => typeof r.rating === 'number');
-    const categories = rows
-      .map((r) => r.npsCategory)
-      .filter((c): c is string => typeof c === 'string');
-    const count = (c: string) => categories.filter((x) => x === c).length;
-    return {
-      averageRating: rated.length
-        ? Math.round(
-            (rated.reduce((n, r) => n + Number(r.rating), 0) / rated.length) *
-              100,
-          ) / 100
-        : 0,
-      npsScore: categories.length
-        ? Math.round(
-            ((count('PROMOTER') - count('DETRACTOR')) / categories.length) *
-              100,
-          )
-        : 0,
-      totalResponses: rows.length,
     };
   }
   private async rows(
