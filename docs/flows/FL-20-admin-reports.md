@@ -108,3 +108,9 @@ Biểu đồ cũ thiếu cảnh báo về dữ liệu lịch sử. Kiểm tra ti
 6. **Hợp đồng bảo mật & cô lập:** Bảo toàn `AuditScope`, ẩn telemetry theo `capabilities.viewOperationalTelemetry`, `resultScope`, và ngưỡng ẩn danh `< 5`.
 7. **Bằng chứng hồi quy:** `business-timezone.spec.ts` (`7/7` PASS), `gate5.spec.ts` PASS, PG16 E2E (`fl20-reports-audit`, `fl20-remediation-round2`, `fl20-final-remediation`, `audit-logs` PASS), `fl20-reports-audit.spec.ts` (`8/8` PASS), `fl20-fullstack-smoke.spec.ts` (`2/2` PASS).
 8. **Hạn chế còn lại:** `4` chuỗi `'Asia/Ho_Chi_Minh'` nằm trong raw SQL tại `admin-overview.service.ts` được giữ nguyên có chủ đích cho đến khi có seam bảo toàn SQL riêng. Xem [Báo cáo Wave B1](../refactoring/release-b/wave-B1.md).
+
+
+## Tái cấu trúc Release B · Wave B2C — Tách thanh lọc và bảng kết quả báo cáo (`LearningReportsPanel`)
+
+- **Phạm vi cấu trúc:** Tách phần điều khiển lọc/chip/sheet di động và phần hiển thị kết quả/phân trang/thông báo ẩn danh từ `frontend/components/admin/overview/LearningReportsPanel.tsx` (`651 → 223` LOC) sang [`ReportFilterBar.tsx`](../../frontend/components/admin/overview/ReportFilterBar.tsx) (`397` LOC), [`ReportResultsTable.tsx`](../../frontend/components/admin/overview/ReportResultsTable.tsx) (`158` LOC) và unit test `ReportResultsTable.test.ts` (`26` LOC).
+- **Hành vi được bảo toàn:** Giữ nguyên trạng thái `draft` vs `filters`, danh sách trường lọc hợp lệ theo từng tab (`allowedFilterKeys`), ẩn cột `chapterTitle` ở chế độ khóa (`getVisibleReportColumns`), biểu ngữ ẩn danh tab hài lòng (`anonymousSuppressed`), `ExportButton` CSV và trạng thái lỗi/tải lại `EnterpriseState`. Xem [Báo cáo Wave B2B–B2E](../refactoring/release-b/wave-B2B-B2E.md) · [Tổng quan](../PROJECT_OVERVIEW.md).

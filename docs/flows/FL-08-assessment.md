@@ -114,3 +114,10 @@ Khi thi đạt POST_COURSE đồng thời với hoàn thành bài cuối, kiểm
 
 - **Phạm vi cấu trúc:** Hợp nhất hàm lọc mảng chuỗi ID (`readStringIds`) từ `backend/src/learner/learner-work.service.ts` sang module thuần `backend/src/common/string-ids.ts` dùng chung với `HomeworkService`.
 - **Hành vi được bảo toàn:** Giữ nguyên logic đối chiếu `userIds`, `roleIds` và tổ tiên `orgUnitIds` trong `LearnerWorkService` (`listAssessments`, `getAssessment`), bảo toàn xử lý mảng rỗng, phần tử không phải chuỗi, giá trị không phải mảng và thứ tự gốc. Xem [Báo cáo Wave 4](../refactoring/wave-4.md).
+
+
+## Tái cấu trúc Release B · Wave B2D & B2E — Tách biểu mẫu cấu hình, bộ đếm giờ và bản nháp bài kiểm tra
+
+- **Wave B2D (`AssessmentEditDrawer`):** Tách biểu mẫu cài đặt cơ bản từ `frontend/components/admin/assessments/AssessmentEditDrawer.tsx` (`765 → 287` LOC) sang [`AssessmentBasicSettingsForm.tsx`](../../frontend/components/admin/assessments/AssessmentBasicSettingsForm.tsx) (`517` LOC) và unit test `AssessmentBasicSettingsForm.test.ts` (`17` LOC); hợp nhất khung hiển thị 4 tab chi tiết qua `DetailTabPanel` để loại bỏ lặp `SaveRequiredNotice` + `EnterpriseState`.
+- **Wave B2E (`useExamSession`):** Tách bộ đếm thời gian theo giờ máy chủ và quản lý bản nháp theo tài khoản từ `frontend/components/learner/assessment/useExamSession.ts` (`691 → 522` LOC) sang [`useExamTimer.ts`](../../frontend/components/learner/assessment/useExamTimer.ts) (`156` LOC), [`useExamDraft.ts`](../../frontend/components/learner/assessment/useExamDraft.ts) (`219` LOC) và unit test `useExamSession.test.ts` (`72` LOC).
+- **Hành vi được bảo toàn:** Giữ nguyên tính hạn theo `serverTime` / `expiresAt` / `dueAt`, cảnh báo 5 phút / 1 phút, tự động quay về sảnh khi hết giờ mà không tự nộp bài, kiểm tra tính tương thích bản nháp (`isDraftCompatibleWithDetail`) theo `sessionId` và `previousAttemptId`, phím tắt điều hướng và xác nhận nộp bài. Xem [Báo cáo Wave B2B–B2E](../refactoring/release-b/wave-B2B-B2E.md) · [Tổng quan](../PROJECT_OVERVIEW.md).

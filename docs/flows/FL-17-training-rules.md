@@ -183,3 +183,10 @@ Xem [Tài liệu triển khai FL-17 V2](../FL-17-V2-IMPLEMENTATION.md) và [Hợ
 - **Hạn chế còn lại:** `AssignmentOperationsService` (`5.669` LOC) vẫn giữ nguyên phần điều phối ngoài phạm vi Wave 6; 2 kịch bản live Playwright (`fl17-v2-phase06-live`, `fl17-v2-phase07-live`) ở trạng thái `NOT_RUN`.
 - [Tổng quan](../PROJECT_OVERVIEW.md) · [Kết quả tranh chấp](../fl17-v2/PERFORMANCE-REPORT.md)
 - Trên nhánh tích hợp `integration/lms-all-flows`, `frontend/tests/fl17-v2-ux-pagination.spec.ts` đã được đồng bộ theo thuật ngữ `vi` mới (`Danh sách lượt học bị ảnh hưởng`, `lượt học`, `Quyền học từ dữ liệu cũ`) và xác minh đạt 2/2.
+
+
+### Release B · Wave B2B — Tách hook và các phần giao diện chọn đối tượng phân công (`AssignmentStudioTargetsPicker`)
+
+- **Phạm vi cấu trúc:** Tách trạng thái/lọc/cây đơn vị và tính toán ước lượng từ `frontend/components/admin/courses/AssignmentStudioTargetsPicker.tsx` (`882 → 183` LOC) sang [`useAssignmentTargetsPicker.ts`](../../frontend/components/admin/courses/useAssignmentTargetsPicker.ts) (`453` LOC), [`TargetOrgUnitSection.tsx`](../../frontend/components/admin/courses/TargetOrgUnitSection.tsx) (`263` LOC), [`TargetRoleUserSection.tsx`](../../frontend/components/admin/courses/TargetRoleUserSection.tsx) (`337` LOC) và unit test `useAssignmentTargetsPicker.test.ts` (`178` LOC).
+- **Trùng lặp đã loại bỏ:** Hợp nhất hiển thị danh sách chip đã chọn (`SelectedTargetChips` + giới hạn `MAX_CHIPS = 6`) giữa phần chọn đơn vị và học viên cá nhân.
+- **Hành vi & quyền được bảo toàn:** Giữ nguyên luồng chọn `GROUP` / `INDIVIDUAL`, kế thừa đơn vị con (`inheritedUnitSet`), ẩn/hiện đơn vị trống, cảnh báo giao giữa đơn vị và vai trò, phân trang danh sách học viên theo lô `50` mục và ước lượng `estimateAssignmentRecipients` trên `AssignmentForm`, `AssignmentTargetsPicker`, `AssessmentAssignmentsTab`. Xem [Báo cáo Wave B2B–B2E](../refactoring/release-b/wave-B2B-B2E.md) · [Tổng quan](../PROJECT_OVERVIEW.md).

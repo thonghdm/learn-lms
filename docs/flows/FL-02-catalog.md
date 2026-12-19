@@ -150,3 +150,9 @@ Khi có một khóa ACTIVE trong lộ trình nhiều khóa, bộ lọc danh mụ
 - **Checklist QA trang chủ `/`:**
   - [ ] Mở `/` khi chưa đăng nhập: thấy nút chính dẫn tới `/auth/signin`, nút phụ `/courses`, khối 4 không gian làm việc và dải `MobileCta` ở cuối trang; khi đã đăng nhập: nút chính đổi thành `/dashboard` và ẩn `MobileCta`.
   - [ ] Kiểm tra trên `360px`, `768px`, `1280px` ở cả Light/Dark và 3 ngôn ngữ `vi`, `zh-TW`, `en`: không tràn ngang, không có eyebrow hoặc chữ tiếng Anh hardcode, `InteractiveRow` đổi nền khi hover và focus bàn phím hiển thị vòng `--ring`.
+
+
+## Tái cấu trúc Release B · Wave B2D — Tách phần đầu trang và chương trình học chi tiết khóa (`CourseDetailContent`)
+
+- **Phạm vi cấu trúc:** Tách phần đầu trang khóa học và tab mô tả/danh sách bài học từ `frontend/components/courses/course-detail-content.tsx` (`721 → 501` LOC) sang [`CourseDetailHeader.tsx`](../../frontend/components/courses/CourseDetailHeader.tsx) (`90` LOC) và [`CourseCurriculumSection.tsx`](../../frontend/components/courses/CourseCurriculumSection.tsx) (`190` LOC).
+- **Hành vi được bảo toàn:** Giữ nguyên `key` theo `[course.id, userId, accessTokenExpires]`, kiểm tra ghi danh, CTA `CourseEnrollmentActions` trên thẻ và `StickyBottomBar`, khóa chương, bài tập, đánh giá và khảo sát sau khóa. Xem [Báo cáo Wave B2B–B2E](../refactoring/release-b/wave-B2B-B2E.md) · [Tổng quan](../PROJECT_OVERVIEW.md).

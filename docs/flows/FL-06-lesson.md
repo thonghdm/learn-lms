@@ -114,3 +114,9 @@ Khi xem cùng bài qua hai ngày, kiểm tra cả hai ngày còn trên biểu đ
 ### Rà soát cuối Gate 5
 
 Kiểm tra ghi tăng qua nửa đêm, rollback giao dịch và hạn lưu. Dọn các ngày trước mốc 24 tháng, giữ chính ngày mốc và không sửa bản ghi nguồn.
+
+
+## Tái cấu trúc Release B · Wave B2E — Tách đồng bộ phát và điều hướng bài học (`useCourseLessonPlayer`)
+
+- **Phạm vi cấu trúc:** Tách đồng bộ thời gian xem / tự động hoàn thành và điều hướng / khóa chương từ `frontend/hooks/useCourseLessonPlayer.ts` (`760 → 549` LOC) sang [`useLessonPlaybackSync.ts`](../../frontend/hooks/useLessonPlaybackSync.ts) (`216` LOC), [`useLessonNavigation.ts`](../../frontend/hooks/useLessonNavigation.ts) (`162` LOC) và unit test `useCourseLessonPlayer.test.ts` (`88` LOC).
+- **Hành vi được bảo toàn:** Giữ nguyên nhịp heartbeat `15_000 ms`, lưu tạm `sessionStorage` theo tài khoản/khóa/bài (`pendingWatch`, `recordWatch`), đồng bộ khi `visibilitychange`/`pagehide`, ngưỡng hoàn thành video (`videoThreshold`), kiểm tra bài kiểm tra/bài tập bắt buộc trước khi chuyển bài và tự động mở hộp thoại đánh giá cuối khóa. Xem [Báo cáo Wave B2B–B2E](../refactoring/release-b/wave-B2B-B2E.md) · [Tổng quan](../PROJECT_OVERVIEW.md).
