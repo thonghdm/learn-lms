@@ -22,6 +22,6 @@
 
 ## 2. Distinguished Evidence Gaps (Must Be Explicitly Tested in B7D / B8)
 
-1. **`SIGTERM` exit vs active worker draining:** A NestJS process exiting `0` after `SIGTERM` does not by itself prove active worker draining; verification must assert in-flight batch completion (`20 -> 40` items), `leaseOwner` release (`null`), and clean resumption to `COMPLETED`.
-2. **Attendance recovery vs assignment-operation fencing:** Two-OS-process `recoverPendingAttendanceCompletions` fencing does not prove `AssignmentOperation` lease fencing; both `AssignmentOperation` (`fenceToken` increment + `staleFenced`) and `recoverPendingAttendanceCompletions` must be tested independently in B7D/B8.
+1. **`SIGTERM` exit vs active worker draining:** On Windows (`NOT_RUN` for Linux `SIGTERM`), `AssignmentOperationsWorker.onModuleDestroy()` draining was verified in Node (`2 -> 4` retained, `leaseOwner=null`); actual Linux `SIGTERM` process drain remains queued for B8 on Linux.
+2. **Attendance recovery vs assignment-operation fencing:** Two-OS-process `AssignmentOperation` fencing (`fenceToken` `1 -> 2` + `staleFenced=true`) passed in B7C–B7D; independent two-OS-process `recoverPendingAttendanceCompletions` fencing remains queued for B8.
 3. **Partial backlog drain vs starvation-freedom:** Issuing 50 certificates from a 70-enrollment backlog does not by itself prove eventual completion or absence of head-of-line starvation; verification must assert all eligible healthy rows complete despite persistently failing head rows (`failedCourses` skip/cursor).

@@ -22,8 +22,8 @@
 | **B6** | `CertificateSnapshotService` Decomposition (`certificate-asset-staging.ts`, `certificate-snapshot-payload.ts`) | **Medium** | **DONE** ([Wave B5–B6](wave-B5-B6.md)) |
 | **B7A** | Assignment Pure Planning & Canonicalization (`assignment-edit-canonicalizer.ts`, `assignment-offline-consent.ts`, `assignment-batch-planner.ts`, `enrollment-sources.ts` key reuse) | **Medium-High** | **DONE** ([Wave B7A–B7B](wave-B7A-B7B.md)) |
 | **B7B** | Assignment Manifest & Effective-State Coordination (`assignment-manifest.helper.ts`) | **High** | **DONE** ([Wave B7A–B7B](wave-B7A-B7B.md)) |
-| **B7C** | Assignment Batch Execution Decomposition (`assignment-batch-executor.ts` splitting `processEditRuleBatchInTx` & `processDeleteRuleBatchInTx`) | **Very High** | B7A, B7B |
-| **B7D** | Assignment Lifecycle, Lease & Recovery (`assignment-operation-lifecycle.ts`) | **High** | B7C |
+| **B7C** | Assignment Batch Execution Decomposition (`assignment-batch-executor.ts`, `assignment-batch-context.ts`, `assignment-batch-writes.ts`) | **Very High** | **DONE** ([Wave B7C–B7D](wave-B7C-B7D.md)) |
+| **B7D** | Assignment Lifecycle, Lease & Recovery (`assignment-operation-lifecycle.ts`) | **High** | **DONE** ([Wave B7C–B7D](wave-B7C-B7D.md)) |
 | **B8** | Integrated Acceptance (Gate 6 matrix subset + cumulative Release B regression + scale + fencing + drain + backup/restore) | **High** | B1–B7D |
 
 ---
