@@ -1,9 +1,5 @@
-import { readStringIds } from '../common/string-ids';
 import { activeAcademicUser } from '../team-center/team-scope.service';
-import {
-  publishAssessmentVersionInTx,
-  stricterRevealRule,
-} from '../admin/assessments/assessment-snapshot.helper';
+import { publishAssessmentVersionInTx } from '../admin/assessments/assessment-snapshot.helper';
 import {
   accessibleAssessmentIds,
   academicAssessment,
@@ -11,6 +7,19 @@ import {
   expiredTimedAttempts,
   validateExamAnswers,
 } from './assessment-policy';
+import {
+  buildOrgUnitAncestorIds,
+  isAssessmentSessionActive,
+  isAssessmentTargetMatch,
+  projectAssessmentDetail,
+  projectAssessmentListEntry,
+  projectLegacyAttemptReview,
+  resolveAssessmentDueAt,
+} from './assessment-visibility-policy';
+import {
+  projectAttemptReview,
+  scoreAssessmentAttempt,
+} from './assessment-grading';
 import {
   pendingSubmissionIds,
   submissionPolicy,
@@ -21,7 +30,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { AnswerRevealRule, Prisma } from '@prisma/client';
+import { Prisma } from '@prisma/client';
 import { randomUUID } from 'node:crypto';
 import { PrismaService } from '../prisma/prisma.service';
 import {
@@ -77,7 +86,7 @@ export class LearnerWorkService {
       throw new ForbiddenException('Active academic membership required');
     const courseIds = enrollments.map((e) => e.courseId);
     const roleIds = learner?.userRoles.map((r) => r.roleId) ?? [];
-    const ancestorIds = this.ancestorIds(
+    const ancestorIds = buildOrgUnitAncestorIds(
       learner?.orgUnitId ?? null,
       new Map(orgUnits.map((u) => [u.id, u])),
     );
@@ -247,13 +256,9 @@ export class LearnerWorkService {
     }
 
     for (const assignment of assignments) {
-      const matches =
-        readStringIds(assignment.userIds).includes(userId) ||
-        readStringIds(assignment.roleIds).some((id) => roleIds.includes(id)) ||
-        readStringIds(assignment.orgUnitIds).some((id) =>
-          ancestorIds.includes(id),
-        );
-      if (!matches) continue;
+      if (!isAssessmentTargetMatch(assignment, userId, roleIds, ancestorIds)) {
+        continue;
+      }
       accessible.add(assignment.assessment.id);
       const enrolledLinks = assignment.assessment.courseLinks.filter((l) =>
         courseIds.includes(l.courseId),
@@ -293,85 +298,15 @@ export class LearnerWorkService {
       ]),
     );
     const mapped = [...merged.values()]
-      .map(
-        ({
-          assessment,
-          courseId,
-          courseTitle,
-          chapterTitle,
-          sessionTitle,
-          chapterOrder,
-          placement,
-          dueAt,
-        }) => {
-          const list = attemptMap.get(assessment.id) ?? [];
-          const usedAttempts =
-            list.length + (expiredByAssessment.get(assessment.id) ?? 0);
-          const passed = list.some((a) => a.passed);
-          const bestScore = list.length
-            ? Math.round(
-                Math.max(
-                  ...list.map((a) =>
-                    a.maxScore > 0 ? (a.score / a.maxScore) * 100 : 0,
-                  ),
-                ) * 10,
-              ) / 10
-            : null;
-          const additionalAttemptsGranted = grantMap.get(assessment.id) ?? 0;
-          const {
-            isScheduled,
-            overdue,
-            maxAttempts,
-            remainingAttempts,
-            canTake: eligible,
-          } = assessmentEligibility(
-            assessment,
-            dueAt,
-            usedAttempts,
-            additionalAttemptsGranted,
-            now,
-          );
-          const status = isScheduled
-            ? ('SCHEDULED' as const)
-            : passed
-              ? ('PASSED' as const)
-              : usedAttempts > 0
-                ? ('FAILED' as const)
-                : overdue
-                  ? ('OVERDUE' as const)
-                  : ('NOT_STARTED' as const);
-          return {
-            id: assessment.id,
-            title: assessment.title,
-            courseId,
-            courseTitle,
-            chapterTitle,
-            sessionTitle,
-            chapterOrder,
-            placement,
-            status,
-            overdue,
-            canTake: eligible && accessible.has(assessment.id),
-            allowRetake: assessment.allowRetake,
-            attemptCount: list.length,
-            additionalAttemptsGranted,
-            maxAttempts,
-            remainingAttempts,
-            questionCount: assessment._count.questions,
-            totalPoints: assessment.questions.reduce(
-              (sum, q) => sum + q.points,
-              0,
-            ),
-            timeLimitMinutes: assessment.timeLimitEnabled
-              ? assessment.timeLimitMinutes
-              : null,
-            availableFrom: assessment.availableFrom?.toISOString() ?? null,
-            dueAt: dueAt?.toISOString() ?? null,
-            bestScore,
-            passScore: assessment.passScore,
-            graded: assessment.graded,
-          };
-        },
+      .map((entry) =>
+        projectAssessmentListEntry(
+          entry,
+          attemptMap.get(entry.assessment.id) ?? [],
+          expiredByAssessment.get(entry.assessment.id) ?? 0,
+          grantMap.get(entry.assessment.id) ?? 0,
+          accessible.has(entry.assessment.id),
+          now,
+        ),
       )
       .sort((a, b) => {
         if (a.overdue !== b.overdue) return a.overdue ? -1 : 1;
@@ -607,11 +542,14 @@ export class LearnerWorkService {
 
   async getAssessmentForLearner(userId: string, assessmentId: string) {
     let context = await this.loadAccessibleAssessment(userId, assessmentId);
-    if (!context.assessment.currentVersionId && context.assessment.questions.length) {
+    if (
+      !context.assessment.currentVersionId &&
+      context.assessment.questions.length
+    ) {
       await this.ensureAssessmentVersion(assessmentId);
       context = await this.loadAccessibleAssessment(userId, assessmentId);
     }
-    return this.assessmentDetail(context);
+    return projectAssessmentDetail(context);
   }
 
   async startAssessment(userId: string, assessmentId: string) {
@@ -631,22 +569,15 @@ export class LearnerWorkService {
         db,
       );
       const now = new Date();
-      const activeTimed = Boolean(
-        context.timer?.mode === 'TIMED' &&
-          context.timer.sessionId &&
-          context.timer.expiresAt &&
-          context.timer.expiresAt > now,
-      );
-      const activeUntimed = Boolean(
-        context.timer?.mode === 'UNTIMED' &&
-          context.timer.sessionId &&
-          (!context.dueAt || context.dueAt > now),
-      );
-      if (activeTimed || activeUntimed) {
+      if (
+        isAssessmentSessionActive(context.timer, context.dueAt, now).isActive
+      ) {
         if (!context.timer?.version) {
-          throw new ForbiddenException('Assessment session snapshot is missing');
+          throw new ForbiddenException(
+            'Assessment session snapshot is missing',
+          );
         }
-        return this.assessmentDetail(context);
+        return projectAssessmentDetail(context, now);
       }
 
       const version = context.assessment.currentVersion;
@@ -665,7 +596,7 @@ export class LearnerWorkService {
         })),
         {},
       );
-      const detail = this.assessmentDetail(context);
+      const detail = projectAssessmentDetail(context, now);
       if (!detail.canTake)
         throw new ForbiddenException('This assessment is locked');
 
@@ -719,176 +650,8 @@ export class LearnerWorkService {
           },
         },
       });
-      return this.assessmentDetail({ ...context, timer });
+      return projectAssessmentDetail({ ...context, timer });
     });
-  }
-
-  private assessmentDetail(
-    context: Awaited<
-      ReturnType<LearnerWorkService['loadAccessibleAssessment']>
-    >,
-  ) {
-    const {
-      assessment,
-      dueAt,
-      attempts,
-      additionalAttemptsGranted,
-      linkedCourse,
-      timer,
-    } = context;
-    const now = new Date();
-    const activeTimed = Boolean(
-      timer?.mode === 'TIMED' &&
-        timer.sessionId &&
-        timer.startedAt &&
-        timer.expiresAt &&
-        timer.expiresAt > now,
-    );
-    const activeUntimed = Boolean(
-      timer?.mode === 'UNTIMED' &&
-        timer.sessionId &&
-        timer.startedAt &&
-        (!dueAt || dueAt > now),
-    );
-    const activeSession =
-      (activeTimed || activeUntimed) && timer?.version ? timer : null;
-    const usedAttempts = attempts.length + expiredTimedAttempts(timer, now);
-    const { isScheduled, overdue, maxAttempts, remainingAttempts } =
-      assessmentEligibility(
-        assessment,
-        dueAt,
-        usedAttempts,
-        additionalAttemptsGranted,
-        now,
-      );
-    const noRetake = remainingAttempts === 0;
-    const spec = activeSession?.version ?? assessment.currentVersion;
-    const timeLimitEnabled = spec
-      ? spec.timeLimitEnabled
-      : assessment.timeLimitEnabled || activeTimed;
-    const timeLimitMinutes = spec
-      ? spec.timeLimitMinutes
-      : assessment.timeLimitMinutes;
-    const session =
-      activeSession && activeSession.sessionId && activeSession.startedAt
-        ? {
-            id: activeSession.sessionId,
-            mode: activeSession.mode,
-            versionId: activeSession.versionId,
-            startedAt: activeSession.startedAt.toISOString(),
-            expiresAt: activeSession.expiresAt
-              ? activeSession.expiresAt.toISOString()
-              : null,
-          }
-        : null;
-
-    const lockedReason = isScheduled
-      ? ('SCHEDULED' as const)
-      : overdue
-        ? ('OVERDUE' as const)
-        : noRetake
-          ? ('NO_RETAKE' as const)
-          : null;
-
-    const totalPoints = spec
-      ? Number(spec.totalPoints)
-      : assessment.questions.reduce((sum, aq) => sum + aq.points, 0);
-
-    const specQuestions = spec
-      ? spec.questions.map((q) => ({
-          id: q.sourceQuestionId ?? q.id,
-          order: q.order,
-          points: Number(q.points),
-          type: q.type,
-          prompt: q.prompt,
-          options: Array.isArray(q.optionsJson)
-            ? q.optionsJson.map((opt) => String(opt))
-            : [],
-        }))
-      : assessment.questions.map((aq) => ({
-          id: aq.question.id,
-          order: aq.order,
-          points: aq.points,
-          type: aq.question.type,
-          prompt: aq.question.prompt,
-          options: Array.isArray(aq.question.optionsJson)
-            ? aq.question.optionsJson.map((opt) => String(opt))
-            : [],
-        }));
-
-    const questions =
-      isScheduled || (timeLimitEnabled && (lockedReason || !session))
-        ? []
-        : specQuestions;
-
-    const effectivePassScore = spec
-      ? Number(spec.passScore)
-      : assessment.passScore;
-    const effectiveGraded = spec ? spec.graded : assessment.graded;
-    const effectiveTitle = spec ? spec.title : assessment.title;
-    const effectiveRevealRule = spec
-      ? stricterRevealRule(assessment.answerRevealRule, spec.answerRevealRule)
-      : assessment.answerRevealRule;
-
-    return {
-      id: assessment.id,
-      title: effectiveTitle,
-      description: assessment.description,
-      graded: effectiveGraded,
-      passScore: effectivePassScore,
-      totalPoints,
-      allowRetake: assessment.allowRetake,
-      additionalAttemptsGranted,
-      maxAttempts,
-      remainingAttempts,
-      answerRevealRule: effectiveRevealRule,
-      timeLimitEnabled,
-      timeLimitMinutes: timeLimitEnabled ? timeLimitMinutes : null,
-      availableFrom: assessment.availableFrom?.toISOString() ?? null,
-      dueAt: dueAt?.toISOString() ?? null,
-      linkedCourse,
-      lockedReason,
-      canTake: lockedReason === null,
-      session,
-      serverTime: now.toISOString(),
-      questionCount: specQuestions.length,
-      questions,
-      attempts: attempts.map((a) => {
-        const scoreDec = a.scoreExact ?? new Prisma.Decimal(a.score);
-        const maxScoreDec = a.maxScoreExact ?? new Prisma.Decimal(a.maxScore);
-        const scoreNum = Number(scoreDec);
-        const maxScoreNum = Number(maxScoreDec);
-        const percent =
-          maxScoreNum > 0
-            ? Math.round((scoreNum / maxScoreNum) * 1000) / 10
-            : 100;
-        const legacyDetailsUnavailable = !a.versionId || !a.version;
-        const revealRule = a.version
-          ? stricterRevealRule(
-              assessment.answerRevealRule,
-              a.version.answerRevealRule,
-            )
-          : assessment.answerRevealRule;
-        return {
-          id: a.id,
-          versionId: a.versionId,
-          legacyDetailsUnavailable,
-          score: scoreNum,
-          maxScore: maxScoreNum,
-          percent,
-          passed: a.passed,
-          revealAnswers: legacyDetailsUnavailable
-            ? false
-            : this.shouldRevealAnswers(
-                revealRule,
-                a.passed,
-                scoreDec,
-                maxScoreDec,
-              ),
-          submittedAt: a.submittedAt.toISOString(),
-        };
-      }),
-    };
   }
 
   async getAttemptReview(
@@ -928,9 +691,7 @@ export class LearnerWorkService {
     const scoreNum = Number(scoreDec);
     const maxScoreNum = Number(maxScoreDec);
     const percent =
-      maxScoreNum > 0
-        ? Math.round((scoreNum / maxScoreNum) * 1000) / 10
-        : 100;
+      maxScoreNum > 0 ? Math.round((scoreNum / maxScoreNum) * 1000) / 10 : 100;
     const now = new Date();
     const { remainingAttempts, canTake: canRetake } = assessmentEligibility(
       assessment,
@@ -941,24 +702,17 @@ export class LearnerWorkService {
     );
 
     if (!attempt.versionId || !attempt.version) {
-      return {
+      return projectLegacyAttemptReview({
         attemptId: attempt.id,
-        versionId: null,
-        legacyDetailsUnavailable: true,
         score: scoreNum,
         maxScore: maxScoreNum,
         percent,
         passed: attempt.passed,
-        passScore: assessment.passScore,
-        graded: assessment.graded,
-        allowRetake: assessment.allowRetake,
+        submittedAt: attempt.submittedAt,
+        assessment,
         canRetake,
         remainingAttempts,
-        answerRevealRule: assessment.answerRevealRule,
-        revealAnswers: false,
-        submittedAt: attempt.submittedAt.toISOString(),
-        results: [],
-      };
+      });
     }
 
     const answersInput =
@@ -969,54 +723,30 @@ export class LearnerWorkService {
         : {};
 
     const version = attempt.version;
-    const gradedDetails = version.questions.map((q) => {
-      const qKey = q.sourceQuestionId ?? q.id;
-      const correctIndices = this.normalizeIndices(q.correctIndicesJson);
-      const selectedIndices = this.normalizeIndices(answersInput[qKey]);
-      const isCorrect =
-        correctIndices.length === selectedIndices.length &&
-        correctIndices.every((val, idx) => val === selectedIndices[idx]);
-      const pts = Number(q.points);
-      return {
-        questionId: qKey,
-        correct: isCorrect,
-        selectedIndices,
-        correctIndices,
-        explanation: q.explanation ?? null,
-        points: pts,
-        earnedPoints: isCorrect ? pts : 0,
-      };
-    });
-
-    const effectiveRevealRule = stricterRevealRule(
-      assessment.answerRevealRule,
-      version.answerRevealRule,
-    );
-    const revealAnswers = this.shouldRevealAnswers(
-      effectiveRevealRule,
-      attempt.passed,
-      scoreDec,
-      maxScoreDec,
+    const { gradedDetails } = scoreAssessmentAttempt(
+      version.questions,
+      answersInput,
+      version.graded,
+      version.passScore,
     );
 
-    return {
+    return projectAttemptReview({
       attemptId: attempt.id,
       versionId: version.id,
-      legacyDetailsUnavailable: false,
       score: scoreNum,
       maxScore: maxScoreNum,
+      scoreDecimal: scoreDec,
+      maxScoreDecimal: maxScoreDec,
       percent,
       passed: attempt.passed,
-      passScore: Number(version.passScore),
-      graded: version.graded,
+      submittedAt: attempt.submittedAt,
+      assessmentAnswerRevealRule: assessment.answerRevealRule,
       allowRetake: assessment.allowRetake,
+      version,
       canRetake,
       remainingAttempts,
-      answerRevealRule: effectiveRevealRule,
-      revealAnswers,
-      submittedAt: attempt.submittedAt.toISOString(),
-      results: this.formatResultItems(gradedDetails, revealAnswers),
-    };
+      gradedDetails,
+    });
   }
 
   async submitAssessment(
@@ -1026,7 +756,11 @@ export class LearnerWorkService {
   ) {
     try {
       const result = await this.db.$transaction(async (tx) => {
-        await lockTransactionKeyShared(tx, 'assessment-structure', assessmentId);
+        await lockTransactionKeyShared(
+          tx,
+          'assessment-structure',
+          assessmentId,
+        );
         await lockTransactionKey(tx, 'assessment-timer', userId, assessmentId);
         return this.gradeAssessment(tx, userId, assessmentId, dto);
       });
@@ -1059,18 +793,11 @@ export class LearnerWorkService {
       return { replay: sessionId };
 
     const now = new Date();
-    const activeTimed = Boolean(
-      timer?.mode === 'TIMED' && timer.expiresAt && timer.expiresAt > now,
-    );
-    const activeUntimed = Boolean(
-      timer?.mode === 'UNTIMED' &&
-        timer.sessionId &&
-        (!dueAt || dueAt > now),
-    );
+    const { isActive } = isAssessmentSessionActive(timer, dueAt, now);
     if (
       !sessionId ||
       timer?.sessionId !== sessionId ||
-      (!activeTimed && !activeUntimed) ||
+      !isActive ||
       !timer.version
     )
       throw new ForbiddenException(
@@ -1105,37 +832,20 @@ export class LearnerWorkService {
       })),
       answersInput,
     );
-    let scoreDecimal = new Prisma.Decimal(0);
-    let maxScoreDecimal = new Prisma.Decimal(0);
-
-    const gradedDetails = version.questions.map((q) => {
-      const qKey = q.sourceQuestionId ?? q.id;
-      const correctIndices = this.normalizeIndices(q.correctIndicesJson);
-      const selectedIndices = this.normalizeIndices(answersInput[qKey]);
-      const isCorrect =
-        correctIndices.length === selectedIndices.length &&
-        correctIndices.every((val, idx) => val === selectedIndices[idx]);
-      const pts = new Prisma.Decimal(q.points);
-      const earned = isCorrect ? pts : new Prisma.Decimal(0);
-      scoreDecimal = scoreDecimal.plus(earned);
-      maxScoreDecimal = maxScoreDecimal.plus(pts);
-      return {
-        questionId: qKey,
-        correct: isCorrect,
-        selectedIndices,
-        correctIndices,
-        explanation: q.explanation ?? null,
-        points: Number(pts),
-        earnedPoints: Number(earned),
-      };
-    });
-
-    const score = Number(scoreDecimal);
-    const maxScore = Number(maxScoreDecimal);
-    const percent =
-      maxScore > 0 ? Math.round((score / maxScore) * 1000) / 10 : 100;
-    const passed =
-      !version.graded || scoreDecimal.greaterThanOrEqualTo(version.passScore);
+    const {
+      scoreDecimal,
+      maxScoreDecimal,
+      score,
+      maxScore,
+      percent,
+      passed,
+      gradedDetails,
+    } = scoreAssessmentAttempt(
+      version.questions,
+      answersInput,
+      version.graded,
+      version.passScore,
+    );
 
     const attempt = await tx.assessmentAttempt.create({
       data: {
@@ -1186,35 +896,23 @@ export class LearnerWorkService {
       additionalAttemptsGranted,
       now,
     );
-    const effectiveRevealRule = stricterRevealRule(
-      assessment.answerRevealRule,
-      version.answerRevealRule,
-    );
-    const revealAnswers = this.shouldRevealAnswers(
-      effectiveRevealRule,
-      passed,
-      scoreDecimal,
-      maxScoreDecimal,
-    );
-
-    return {
+    return projectAttemptReview({
       attemptId: attempt.id,
       versionId: version.id,
-      legacyDetailsUnavailable: false,
       score,
       maxScore,
+      scoreDecimal,
+      maxScoreDecimal,
       percent,
       passed,
-      passScore: Number(version.passScore),
-      graded: version.graded,
+      submittedAt: attempt.submittedAt,
+      assessmentAnswerRevealRule: assessment.answerRevealRule,
       allowRetake: assessment.allowRetake,
+      version,
       canRetake,
       remainingAttempts,
-      answerRevealRule: effectiveRevealRule,
-      revealAnswers,
-      submittedAt: attempt.submittedAt.toISOString(),
-      results: this.formatResultItems(gradedDetails, revealAnswers),
-    };
+      gradedDetails,
+    });
   }
 
   private async loadAccessibleAssessment(
@@ -1346,7 +1044,7 @@ export class LearnerWorkService {
 
     const courseIds = new Set(enrollments.map((e) => e.courseId));
     const roleIds = learner?.userRoles.map((r) => r.roleId) ?? [];
-    const ancestorIds = this.ancestorIds(
+    const ancestorIds = buildOrgUnitAncestorIds(
       learner?.orgUnitId ?? null,
       new Map(orgUnits.map((u) => [u.id, u])),
     );
@@ -1354,11 +1052,8 @@ export class LearnerWorkService {
     const linkedToEnrolledCourse = assessment.courseLinks.some((l) =>
       courseIds.has(l.courseId),
     );
-    const matchedAssignments = assessment.assignments.filter(
-      (a) =>
-        readStringIds(a.userIds).includes(userId) ||
-        readStringIds(a.roleIds).some((id) => roleIds.includes(id)) ||
-        readStringIds(a.orgUnitIds).some((id) => ancestorIds.includes(id)),
+    const matchedAssignments = assessment.assignments.filter((a) =>
+      isAssessmentTargetMatch(a, userId, roleIds, ancestorIds),
     );
 
     const allowed =
@@ -1419,10 +1114,7 @@ export class LearnerWorkService {
       }
     }
 
-    let dueAt: Date | null = null;
-    for (const a of matchedAssignments) {
-      if (a.dueAt && (!dueAt || a.dueAt < dueAt)) dueAt = a.dueAt;
-    }
+    const dueAt = resolveAssessmentDueAt(matchedAssignments);
 
     const firstEnrolledLink = assessment.courseLinks.find((l) =>
       courseIds.has(l.courseId),
@@ -1448,73 +1140,5 @@ export class LearnerWorkService {
       linkedCourse,
       timer,
     };
-  }
-
-  private shouldRevealAnswers(
-    rule: AnswerRevealRule,
-    passed: boolean,
-    score: number | Prisma.Decimal,
-    maxScore: number | Prisma.Decimal,
-  ): boolean {
-    if (rule === 'ALWAYS') return true;
-    if (rule === 'AFTER_PASS') return passed;
-    if (rule === 'AFTER_PERFECT') {
-      const maxDec = new Prisma.Decimal(maxScore);
-      return maxDec.gt(0) && new Prisma.Decimal(score).equals(maxDec);
-    }
-    return false;
-  }
-
-  private formatResultItems(
-    gradedDetails: Array<{
-      questionId: string;
-      correct: boolean;
-      selectedIndices: number[];
-      correctIndices: number[];
-      explanation: string | null;
-      points: number;
-      earnedPoints: number;
-    }>,
-    revealAnswers: boolean,
-  ) {
-    return gradedDetails.map((item) => ({
-      questionId: item.questionId,
-      selectedIndices: item.selectedIndices,
-      points: item.points,
-      ...(revealAnswers
-        ? {
-            correct: item.correct,
-            earnedPoints: item.earnedPoints,
-            correctIndices: item.correctIndices,
-            explanation: item.explanation,
-          }
-        : {}),
-    }));
-  }
-
-  private normalizeIndices(value: unknown): number[] {
-    if (!Array.isArray(value)) return [];
-    return Array.from(
-      new Set(
-        value
-          .map((item) => Number(item))
-          .filter((num) => Number.isInteger(num) && num >= 0),
-      ),
-    ).sort((a, b) => a - b);
-  }
-
-  private ancestorIds(
-    orgUnitId: string | null,
-    unitsById: Map<string, { id: string; parentId: string | null }>,
-  ) {
-    const ids: string[] = [];
-    const visited = new Set<string>();
-    let current = orgUnitId ? unitsById.get(orgUnitId) : undefined;
-    while (current && !visited.has(current.id)) {
-      visited.add(current.id);
-      ids.push(current.id);
-      current = current.parentId ? unitsById.get(current.parentId) : undefined;
-    }
-    return ids;
   }
 }
