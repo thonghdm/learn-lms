@@ -87,91 +87,118 @@ export class CourseCompletionService implements OnModuleInit, OnModuleDestroy {
     }
     this.recovering = true;
     const run = async () => {
-      const pending = await this.db!.$queryRaw<
-        Array<{ enrollmentId: string; courseId: string }>
-      >`
-        SELECT e."id" AS "enrollmentId", e."courseId" AS "courseId"
-        FROM "Enrollment" e
-        JOIN "Course" c ON c."id" = e."courseId"
-        JOIN "User" u ON u."id" = e."userId"
-        JOIN "Membership" m ON m."userId" = u."id"
-          AND m."organizationId" = ${ACADEMIC_ORGANIZATION_ID}
-          AND m."active" = TRUE
-        WHERE e."status" = 'ACTIVE'
-          AND u."active" = TRUE
-          AND c."organizationId" = ${ACADEMIC_ORGANIZATION_ID}
-          AND c."status" = 'PUBLISHED'
-          AND c."deliveryMode" = 'OFFLINE'
-          AND c."requireAttendanceForCompletion" = TRUE
-          AND c."certificationEnabled" = TRUE
-          AND NOT EXISTS (
-            SELECT 1 FROM "Certificate" cert
-            WHERE cert."organizationId" = ${ACADEMIC_ORGANIZATION_ID}
-              AND cert."userId" = e."userId"
-              AND cert."courseId" = e."courseId"
-          )
-          AND EXISTS (
-            SELECT 1 FROM "OfflineAttendance" oa
-            JOIN "OfflineSession" os ON os."id" = oa."sessionId"
-            WHERE os."courseId" = e."courseId"
-              AND os."status" <> 'CANCELLED'
-              AND oa."userId" = e."userId"
-              AND oa."status" <> 'CANCELLED'
-              AND (
-                (os."requireCheckOut" = TRUE AND oa."status" = 'CHECKED_OUT')
-                OR (os."requireCheckOut" = FALSE AND oa."status" IN ('CHECKED_IN', 'CHECKED_OUT'))
-              )
-              AND (os."requireLearnerSignature" = FALSE OR oa."learnerSignatureKey" IS NOT NULL)
-          )
-        ORDER BY e."updatedAt" ASC
-        LIMIT ${limit}
-      `;
-      if (!pending.length) {
-        return { scanned: 0, reconciled: 0, failed: 0 };
-      }
       const assetsByCourse = new Map<
         string,
         PreparedCertificateAssets | undefined
       >();
       const failedCourses = new Set<string>();
-      for (const courseId of new Set(pending.map((row) => row.courseId))) {
-        try {
-          assetsByCourse.set(
-            courseId,
-            await this.prepareCertificateAssets(courseId),
-          );
-        } catch (error) {
-          failedCourses.add(courseId);
-          this.logger.warn(
-            `Failed staging certificate assets during recovery for course=${courseId}: ${error instanceof Error ? error.message : String(error)}`,
-          );
-        }
-      }
+      const seenEnrollmentIds = new Set<string>();
+      let scanned = 0;
       let reconciled = 0;
       let failed = 0;
-      for (const row of pending) {
+
+      for (let sweep = 0; sweep < 10; sweep += 1) {
         if (this.shuttingDown) break;
-        if (failedCourses.has(row.courseId)) {
-          failed += 1;
-          continue;
+        const excludedCoursesSql = failedCourses.size
+          ? Prisma.sql`AND c."id" NOT IN (${Prisma.join([...failedCourses])})`
+          : Prisma.empty;
+        const excludedEnrollmentsSql = seenEnrollmentIds.size
+          ? Prisma.sql`AND e."id" NOT IN (${Prisma.join([...seenEnrollmentIds])})`
+          : Prisma.empty;
+        const pending = await this.db!.$queryRaw<
+          Array<{ enrollmentId: string; courseId: string }>
+        >`
+          SELECT e."id" AS "enrollmentId", e."courseId" AS "courseId"
+          FROM "Enrollment" e
+          JOIN "Course" c ON c."id" = e."courseId"
+          JOIN "User" u ON u."id" = e."userId"
+          JOIN "Membership" m ON m."userId" = u."id"
+            AND m."organizationId" = ${ACADEMIC_ORGANIZATION_ID}
+            AND m."active" = TRUE
+          WHERE e."status" = 'ACTIVE'
+            AND u."active" = TRUE
+            AND c."organizationId" = ${ACADEMIC_ORGANIZATION_ID}
+            AND c."status" = 'PUBLISHED'
+            AND c."deliveryMode" = 'OFFLINE'
+            AND c."requireAttendanceForCompletion" = TRUE
+            AND c."certificationEnabled" = TRUE
+            ${excludedCoursesSql}
+            ${excludedEnrollmentsSql}
+            AND NOT EXISTS (
+              SELECT 1 FROM "Certificate" cert
+              WHERE cert."organizationId" = ${ACADEMIC_ORGANIZATION_ID}
+                AND cert."userId" = e."userId"
+                AND cert."courseId" = e."courseId"
+            )
+            AND EXISTS (
+              SELECT 1 FROM "OfflineAttendance" oa
+              JOIN "OfflineSession" os ON os."id" = oa."sessionId"
+              WHERE os."courseId" = e."courseId"
+                AND os."status" <> 'CANCELLED'
+                AND oa."userId" = e."userId"
+                AND oa."status" <> 'CANCELLED'
+                AND (
+                  (os."requireCheckOut" = TRUE AND oa."status" = 'CHECKED_OUT')
+                  OR (os."requireCheckOut" = FALSE AND oa."status" IN ('CHECKED_IN', 'CHECKED_OUT'))
+                )
+                AND (os."requireLearnerSignature" = FALSE OR oa."learnerSignatureKey" IS NOT NULL)
+            )
+          ORDER BY e."updatedAt" ASC
+          LIMIT ${limit}
+        `;
+        if (!pending.length) {
+          break;
         }
-        try {
-          await this.db!.$transaction((tx) =>
-            this.reconcileEnrollment(
-              tx,
-              row.enrollmentId,
-              assetsByCourse.get(row.courseId),
-            ),
-          );
-          reconciled += 1;
-        } catch (error) {
-          failed += 1;
-          this.logger.warn(
-            `Failed recovering completion for enrollment=${row.enrollmentId}: ${error instanceof Error ? error.message : String(error)}`,
-          );
+        scanned += pending.length;
+        for (const row of pending) {
+          seenEnrollmentIds.add(row.enrollmentId);
+        }
+        for (const courseId of new Set(pending.map((row) => row.courseId))) {
+          if (assetsByCourse.has(courseId) || failedCourses.has(courseId)) {
+            continue;
+          }
+          try {
+            assetsByCourse.set(
+              courseId,
+              await this.prepareCertificateAssets(courseId),
+            );
+          } catch (error) {
+            failedCourses.add(courseId);
+            this.logger.warn(
+              `Failed staging certificate assets during recovery for course=${courseId}: ${error instanceof Error ? error.message : String(error)}`,
+            );
+          }
+        }
+        let sweepFailed = 0;
+        for (const row of pending) {
+          if (this.shuttingDown) break;
+          if (failedCourses.has(row.courseId)) {
+            failed += 1;
+            sweepFailed += 1;
+            continue;
+          }
+          try {
+            await this.db!.$transaction((tx) =>
+              this.reconcileEnrollment(
+                tx,
+                row.enrollmentId,
+                assetsByCourse.get(row.courseId),
+              ),
+            );
+            reconciled += 1;
+          } catch (error) {
+            failed += 1;
+            sweepFailed += 1;
+            this.logger.warn(
+              `Failed recovering completion for enrollment=${row.enrollmentId}: ${error instanceof Error ? error.message : String(error)}`,
+            );
+          }
+        }
+        if (pending.length < limit || sweepFailed === 0) {
+          break;
         }
       }
-      return { scanned: pending.length, reconciled, failed };
+      return { scanned, reconciled, failed };
     };
     const promise = run().finally(() => {
       this.recovering = false;
