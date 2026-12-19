@@ -14,6 +14,7 @@
 | **Historical Wave 5 synthetic PDF disappearance** (`W5-AC29`) | **Pre-existing Test/Env Observation** (`PARTIAL`) | `backend/uploads/` had `COUNT=0` before & after Wave 7; Wave 5 synthetic PDF disappearance was not reproduced in Wave 7. | Maintain `COUNT=0` storage isolation check before/after every wave. |
 | **Live Backblaze B2 staging (`G6-23`, `OR-01`)** | **Environmental Blocker** (`BLOCKED`) | No isolated staging B2 bucket credentials; shared `navi-shop` bucket prohibited. | Remains `BLOCKED` until owner provisions an isolated staging B2 bucket. |
 | **Physical mobile device verification (`G6-08`, `OR-05`)** | **Environmental Blocker** (`NOT_RUN`) | Headless Chromium `320`–`1440px` PASS; physical iOS/Android devices not attached. | Schedule manual physical-device QA pass at Release B sign-off. |
+| **BFF `Idempotency-Key` header forwarding (`B4-LIVE`)** | **Confirmed BFF Proxy Gap** (`PARTIAL`) | Observed during B3–B4 live check: `frontend/app/api/bff/[...path]/route.ts` `FORWARDED_REQUEST_HEADERS` omits `idempotency-key`, so browser `POST /api/bff/courses/:id/homework/assignments/:assignmentId/submissions` does not forward `Idempotency-Key` to backend. Backend `Idempotency-Key` replay passes directly and in `gate3-learning-data-integrity.e2e-spec.ts`. | Add `"idempotency-key"` to `FORWARDED_REQUEST_HEADERS` in `frontend/app/api/bff/[...path]/route.ts` in a frontend-permitted wave. |
 
 ---
 
