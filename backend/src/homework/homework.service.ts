@@ -8,7 +8,6 @@ import {
   storeIdempotencyInTx,
   type IdempotencyTarget,
 } from '../common/idempotency';
-import { submissionPolicy } from './submission-policy';
 import { lockLearningEnrollment } from '../enrollments/active-enrollment';
 import {
   BadRequestException,
@@ -62,42 +61,40 @@ import { createReadStream } from 'node:fs';
 import type { HomeworkZipFile } from './homework-zip';
 import { safeFilename } from '../admin/media/media-file-policy';
 import { CourseCompletionService } from '../progress/course-completion.service';
+import { getCourseLessonLockChecker } from '../progress/course-gate.util';
 import {
-  assertCoursePrerequisitesMet,
-  getCourseLessonLockChecker,
-  assertPreCourseAssessmentsMet,
-} from '../progress/course-gate.util';
+  ACTIVE_PURGE_STATUSES,
+  cleanupUploadOnError,
+  isAttachmentPurgePending,
+  isSubmissionPurgePending,
+  removeUnreferencedStoredFile,
+} from './homework-file-retention';
+import {
+  assertExtendDeadlineAllowed,
+  assertFutureResubmitDeadline,
+  assertGrantAttemptsAllowed,
+  assertReopenSubmissionAllowed,
+  assertReviewableSubmissionState,
+  computeReviewResubmitDueAt,
+} from './homework-review-policy';
+import {
+  assertCanSubmitHomework,
+  assertValidSchedule,
+  dateValue,
+  hideAssignmentContent,
+  loadLearnerCourse,
+  sameDate,
+  validateCourseGraders,
+  validateCourseLesson,
+} from './homework-submission-validator';
 
 const ACADEMIC_ORGANIZATION_ID = 'default-academic';
-const ACTIVE_PURGE_STATUSES = ['PENDING', 'PROCESSING', 'FAILED'] as const;
 
 type StoredHomeworkZipFile = HomeworkZipFile & {
   id: string;
   storageDriver: string;
   storageKey: string;
 };
-
-function dateValue(value: string | null | undefined) {
-  if (value === undefined) return undefined;
-  return value === null ? null : new Date(value);
-}
-
-function hideAssignmentContent(
-  assignment: { lesson: { order: number } | null; availableFrom: Date | null },
-  submitted: boolean,
-  locked: (order: number) => boolean,
-) {
-  return (
-    locked(assignment.lesson?.order ?? -Infinity) ||
-    (!submitted &&
-      assignment.availableFrom !== null &&
-      assignment.availableFrom.getTime() > Date.now())
-  );
-}
-
-function sameDate(left: Date | null, right: Date | null) {
-  return left?.getTime() === right?.getTime();
-}
 
 @Injectable()
 export class HomeworkService {
@@ -162,116 +159,31 @@ export class HomeworkService {
       throw new ForbiddenException('Managed unit required');
     return {
       course,
-      reviewable: new Set(assignments
-        .filter(item => hasPermission(actor, 'course_homework', 'review') || assigned(item))
-        .map(item => item.id)),
+      reviewable: new Set(
+        assignments
+          .filter(
+            (item) =>
+              hasPermission(actor, 'course_homework', 'review') ||
+              assigned(item),
+          )
+          .map((item) => item.id),
+      ),
       assignmentIds: allowed.map(({ id }) => id),
       visibleOrgUnitIds,
     };
   }
 
-  private async isSubmissionPurgePending(
-    submissionId: string,
-    db: Db = this.db,
-  ) {
-    return this.isPurgePending('HomeworkSubmission', submissionId, db);
-  }
-
-  private async isAttachmentPurgePending(attachmentId: string) {
-    return this.isPurgePending('HomeworkAssignmentAttachment', attachmentId);
-  }
-
-  private async isPurgePending(
-    ownerType: string,
-    ownerId: string,
-    db: Db = this.db,
-  ) {
-    return !!(await db.homeworkFileDeletion.findFirst({
-      where: {
-        ownerType,
-        ownerId,
-        status: { in: [...ACTIVE_PURGE_STATUSES] },
-      },
-      select: { id: true },
-    }));
-  }
-
-  private async learnerCourse(
-    courseId: string,
-    userId: string,
-    db: Db = this.db,
-  ) {
-    const course = await db.course.findFirst({
-      where: {
-        id: courseId,
-        organizationId: ACADEMIC_ORGANIZATION_ID,
-        status: 'PUBLISHED',
-      },
-    });
-    if (!course) throw new NotFoundException('Course not found');
-    const [membership, enrollment] = await Promise.all([
-      db.membership.findUnique({
-        where: {
-          organizationId_userId: {
-            organizationId: ACADEMIC_ORGANIZATION_ID,
-            userId,
-          },
-        },
-        select: { active: true },
-      }),
-      db.enrollment.findUnique({
-        where: { userId_courseId: { userId, courseId } },
-        select: { status: true },
-      }),
-    ]);
-    if (!membership?.active || enrollment?.status !== 'ACTIVE')
-      throw new NotFoundException('Course not found');
-    return course;
-  }
-
-  private async assertCanSubmit(
+  private assertCanSubmit(
     courseId: string,
     assignmentId: string,
     userId: string,
     db: Db = this.db,
   ) {
-    const course = await this.learnerCourse(courseId, userId, db);
-    if (!course.homeworkEnabled)
-      throw new ConflictException('Homework submissions are paused');
-    const assignment = await db.homeworkAssignment.findFirst({
-      where: {
-        id: assignmentId,
-        courseId,
-        status: HomeworkAssignmentStatus.PUBLISHED,
-      },
-      include: { lesson: { select: { order: true } } },
-    });
-    if (!assignment)
-      throw new NotFoundException('Homework assignment not found');
-    if (assignment.lesson) {
-      await assertCoursePrerequisitesMet(
-        db,
-        userId,
-        courseId,
-        assignment.lesson.order,
-      );
-    } else {
-      await assertPreCourseAssessmentsMet(db, userId, courseId);
-    }
-    const submission = await db.homeworkSubmission.findUnique({
-      where: { assignmentId_userId: { assignmentId, userId } },
-      include: { attempts: { orderBy: { attemptNumber: 'desc' }, take: 1 } },
-    });
-    if (submission && (await this.isSubmissionPurgePending(submission.id, db)))
-      throw new ConflictException('Submission file deletion is pending');
-    const { scheduled, reason } = submissionPolicy(assignment, submission, new Date());
-    if (scheduled) throw new ForbiddenException(reason!);
-    if (reason) throw new ConflictException(reason);
-    return { course, assignment, current: submission };
+    return assertCanSubmitHomework(db, courseId, assignmentId, userId);
   }
 
   async learnerAssignments(courseId: string, userId: string) {
-    const course = await this.learnerCourse(courseId, userId);
+    const course = await loadLearnerCourse(this.db, courseId, userId);
     const activePurgeOwners = await this.db.homeworkFileDeletion.findMany({
       where: {
         ownerType: 'HomeworkSubmission',
@@ -370,87 +282,17 @@ export class HomeworkService {
           hideAssignmentContent(assignment, Boolean(submission), locked);
         return {
           ...assignment,
-          locked: locked(assignment.lesson?.order ?? -Infinity) ||
-            purgingSubmissions.some(item => item.assignmentId === assignment.id),
+          locked:
+            locked(assignment.lesson?.order ?? -Infinity) ||
+            purgingSubmissions.some(
+              (item) => item.assignmentId === assignment.id,
+            ),
           prompt: hidden ? '' : assignment.prompt,
           attachments: hidden ? [] : assignment.attachments,
           submission,
         };
       }),
     };
-  }
-
-  private isAmbiguousTransactionOutcome(error: unknown, commitPending: boolean) {
-    if (commitPending) return true;
-    if (
-      error instanceof Prisma.PrismaClientInitializationError ||
-      error instanceof Prisma.PrismaClientRustPanicError
-    ) {
-      return true;
-    }
-    const code = (error as { code?: unknown })?.code;
-    if (
-      typeof code === 'string' &&
-      ['ECONNRESET', 'ETIMEDOUT', 'EPIPE', '57P01', '08006', '08003', '08000'].includes(
-        code,
-      )
-    ) {
-      return true;
-    }
-    return false;
-  }
-
-  private async removeUnreferenced(stored: {
-    storageKey: string;
-    storageDriver: string;
-  }) {
-    const where = {
-      storageKey: stored.storageKey,
-      storageDriver: stored.storageDriver,
-    };
-    const [
-      attempts,
-      attachments,
-      assets,
-      proctorSessions,
-      learnerAttendances,
-      externalCertificates,
-    ] = await Promise.all([
-      this.db.homeworkSubmissionAttempt.count({ where }),
-      this.db.homeworkAssignmentAttachment.count({ where }),
-      this.db.mediaAsset.count({ where }),
-      this.db.offlineSession?.count
-        ? this.db.offlineSession.count({
-            where: {
-              proctorSignatureKey: stored.storageKey,
-              proctorSignatureDriver: stored.storageDriver,
-            },
-          })
-        : Promise.resolve(0),
-      this.db.offlineAttendance?.count
-        ? this.db.offlineAttendance.count({
-            where: {
-              learnerSignatureKey: stored.storageKey,
-              learnerSignatureDriver: stored.storageDriver,
-            },
-          })
-        : Promise.resolve(0),
-      stored.storageDriver === 'local' && this.db.certificate?.count
-        ? this.db.certificate.count({
-            where: { fileStorageKey: stored.storageKey },
-          })
-        : Promise.resolve(0),
-    ]);
-    if (
-      !attempts &&
-      !attachments &&
-      !assets &&
-      !proctorSessions &&
-      !learnerAttendances &&
-      !externalCertificates
-    ) {
-      await this.media.remove(stored);
-    }
   }
 
   private async activeSession(db: Db, userId: string, id: string) {
@@ -643,15 +485,21 @@ export class HomeworkService {
         typeof outcome === 'object' &&
         '__idempotentReplay' in outcome
       ) {
-        await this.removeUnreferenced(stored).catch(() => undefined);
+        await removeUnreferencedStoredFile(this.db, this.media, stored).catch(
+          () => undefined,
+        );
         return outcome.__idempotentReplay;
       }
       return outcome;
     } catch (error) {
       try {
-        if (!this.isAmbiguousTransactionOutcome(error, commitPending)) {
-          await this.removeUnreferenced(stored);
-        }
+        await cleanupUploadOnError(
+          this.db,
+          this.media,
+          stored,
+          error,
+          commitPending,
+        );
       } catch {
         throw new ServiceUnavailableException(
           'Submission failed and its uploaded file could not be removed',
@@ -671,7 +519,7 @@ export class HomeworkService {
     attemptId: string,
     userId: string,
   ) {
-    await this.learnerCourse(courseId, userId);
+    await loadLearnerCourse(this.db, courseId, userId);
     const attempt = await this.db.homeworkSubmissionAttempt.findFirst({
       where: {
         id: attemptId,
@@ -699,7 +547,7 @@ export class HomeworkService {
     });
     if (
       !attempt ||
-      (await this.isSubmissionPurgePending(attempt.submission.id))
+      (await isSubmissionPurgePending(this.db, attempt.submission.id))
     )
       throw new NotFoundException('Homework file not found');
     await this.audit.record({
@@ -723,7 +571,7 @@ export class HomeworkService {
     submissionId: string,
     userId: string,
   ) {
-    await this.learnerCourse(courseId, userId);
+    await loadLearnerCourse(this.db, courseId, userId);
     const submission = await this.db.homeworkSubmission.findFirst({
       where: {
         id: submissionId,
@@ -735,7 +583,7 @@ export class HomeworkService {
       },
       select: { id: true, currentAttemptNumber: true },
     });
-    if (!submission || (await this.isSubmissionPurgePending(submission.id)))
+    if (!submission || (await isSubmissionPurgePending(this.db, submission.id)))
       throw new NotFoundException('Homework file not found');
     return this.learnerAttemptFile(
       courseId,
@@ -773,7 +621,7 @@ export class HomeworkService {
     });
     if (
       !submission ||
-      (await this.isSubmissionPurgePending(submissionId)) ||
+      (await isSubmissionPurgePending(this.db, submissionId)) ||
       (scope.visibleOrgUnitIds &&
         !scope.visibleOrgUnitIds.includes(submission.user.orgUnitId ?? ''))
     )
@@ -813,7 +661,7 @@ export class HomeworkService {
     attachmentId: string,
     userId: string,
   ) {
-    await this.learnerCourse(courseId, userId);
+    await loadLearnerCourse(this.db, courseId, userId);
     const attachment = await this.db.homeworkAssignmentAttachment.findFirst({
       where: {
         id: attachmentId,
@@ -845,7 +693,7 @@ export class HomeworkService {
         Boolean(attachment.assignment.submissions.length),
         await getCourseLessonLockChecker(this.db, userId, courseId),
       ) ||
-      (await this.isAttachmentPurgePending(attachmentId))
+      (await isAttachmentPurgePending(this.db, attachmentId))
     )
       throw new NotFoundException('Homework file not found');
     await this.audit.record({
@@ -958,9 +806,13 @@ export class HomeworkService {
       );
     } catch (error) {
       try {
-        if (!this.isAmbiguousTransactionOutcome(error, commitPending)) {
-          await this.removeUnreferenced(stored);
-        }
+        await cleanupUploadOnError(
+          this.db,
+          this.media,
+          stored,
+          error,
+          commitPending,
+        );
       } catch {
         throw new ServiceUnavailableException(
           'Attachment creation failed and its uploaded file could not be removed',
@@ -1070,7 +922,7 @@ export class HomeworkService {
         assignmentId: true,
       },
     });
-    if (!attachment || (await this.isAttachmentPurgePending(attachmentId)))
+    if (!attachment || (await isAttachmentPurgePending(this.db, attachmentId)))
       throw new NotFoundException('Homework file not found');
     await this.audit.record({
       actorId,
@@ -1085,36 +937,6 @@ export class HomeworkService {
       }),
     });
     return attachment;
-  }
-
-  private async validateLesson(
-    db: Db,
-    courseId: string,
-    lessonId?: string | null,
-  ) {
-    if (
-      lessonId &&
-      !(await db.lesson.findFirst({
-        where: { id: lessonId, courseId },
-        select: { id: true },
-      }))
-    )
-      throw new BadRequestException('Lesson must belong to this course');
-  }
-
-  private async validateGraders(db: Db, graderIds?: string[]) {
-    if (!graderIds?.length) return;
-    const count = await db.user.count({
-      where: {
-        id: { in: graderIds },
-        active: true,
-        memberships: {
-          some: { organizationId: academic, active: true },
-        },
-      },
-    });
-    if (count !== graderIds.length)
-      throw new BadRequestException('Invalid homework grader IDs');
   }
 
   private async auditChange(
@@ -1620,7 +1442,7 @@ export class HomeworkService {
         user: { select: { id: true, orgUnitId: true } },
       },
     });
-    if (!submission || (await this.isSubmissionPurgePending(submissionId, tx)))
+    if (!submission || (await isSubmissionPurgePending(tx, submissionId)))
       throw new NotFoundException('Homework submission not found');
     if (submission.revision !== revision)
       throw new ConflictException('Submission changed; reload and retry');
@@ -1643,13 +1465,10 @@ export class HomeworkService {
         sessionId,
         dto.revision,
       );
-      if (
-        submission.currentStatus !== 'RETURNED' ||
-        submission.assignment.maxAttempts === null
-      )
-        throw new ConflictException(
-          'A returned submission with a finite attempt limit is required',
-        );
+      assertGrantAttemptsAllowed(
+        submission.currentStatus,
+        submission.assignment.maxAttempts,
+      );
       const attempt = await tx.homeworkSubmissionAttempt.findFirst({
         where: {
           submissionId,
@@ -1718,10 +1537,7 @@ export class HomeworkService {
             sessionId,
             dto.revision,
           );
-          if (submission.currentStatus !== 'SUBMITTED')
-            throw new ConflictException(
-              'Only the current submitted attempt can be reviewed',
-            );
+          assertReviewableSubmissionState(submission.currentStatus);
           const attempt = await tx.homeworkSubmissionAttempt.findFirst({
             where: {
               submissionId,
@@ -1733,16 +1549,12 @@ export class HomeworkService {
             throw new ConflictException('Submission changed; reload and retry');
 
           const now = new Date();
-          const resubmitDueAt =
-            dto.status !== 'RETURNED' || !submission.assignment.dueAt
-              ? null
-              : new Date(
-                  Math.max(
-                    submission.assignment.dueAt.getTime(),
-                    now.getTime() +
-                      submission.assignment.resubmitDays * 24 * 60 * 60 * 1000,
-                  ),
-                );
+          const resubmitDueAt = computeReviewResubmitDueAt(
+            dto.status,
+            submission.assignment.dueAt,
+            submission.assignment.resubmitDays,
+            now,
+          );
           const changed = await tx.homeworkSubmission.updateMany({
             where: {
               id: submissionId,
@@ -1837,9 +1649,7 @@ export class HomeworkService {
     dto: ReopenHomeworkDto,
     sessionId: string,
   ) {
-    const resubmitDueAt = new Date(dto.resubmitDueAt);
-    if (resubmitDueAt.getTime() <= Date.now())
-      throw new BadRequestException('Choose a future resubmission deadline');
+    const resubmitDueAt = assertFutureResubmitDeadline(dto.resubmitDueAt);
     try {
       return await this.db.$transaction(
         async (tx) => {
@@ -1851,13 +1661,7 @@ export class HomeworkService {
             sessionId,
             dto.revision,
           );
-          if (
-            submission.currentStatus !== 'APPROVED' &&
-            submission.currentStatus !== 'FAILED'
-          )
-            throw new ConflictException(
-              'Only approved or failed submissions can be reopened',
-            );
+          assertReopenSubmissionAllowed(submission, dto.additionalAttempts);
           const attempt = await tx.homeworkSubmissionAttempt.findFirst({
             where: {
               submissionId,
@@ -1867,27 +1671,6 @@ export class HomeworkService {
           });
           if (!attempt)
             throw new ConflictException('Submission changed; reload and retry');
-
-          const hasReachedLimit =
-            submission.assignment.maxAttempts !== null &&
-            submission.currentAttemptNumber >=
-              submission.assignment.maxAttempts +
-                submission.additionalAttemptsGranted;
-          if (hasReachedLimit && dto.additionalAttempts === undefined)
-            throw new BadRequestException(
-              'Grant additional attempts to reopen this submission',
-            );
-          if (!hasReachedLimit && dto.additionalAttempts !== undefined)
-            throw new BadRequestException(
-              'Additional attempts can only be granted after reaching the configured limit',
-            );
-          if (
-            submission.assignment.maxAttempts === null &&
-            dto.additionalAttempts !== undefined
-          )
-            throw new BadRequestException(
-              'This assignment does not have a configured attempt limit',
-            );
 
           const changed = await tx.homeworkSubmission.updateMany({
             where: {
@@ -1979,9 +1762,7 @@ export class HomeworkService {
     dto: ExtendHomeworkDeadlineDto,
     sessionId: string,
   ) {
-    const resubmitDueAt = new Date(dto.resubmitDueAt);
-    if (resubmitDueAt.getTime() <= Date.now())
-      throw new BadRequestException('Choose a future resubmission deadline');
+    const resubmitDueAt = assertFutureResubmitDeadline(dto.resubmitDueAt);
     try {
       return await this.db.$transaction(
         async (tx) => {
@@ -1993,10 +1774,6 @@ export class HomeworkService {
             sessionId,
             dto.revision,
           );
-          if (submission.currentStatus !== 'RETURNED')
-            throw new ConflictException(
-              'Only returned submissions can have their deadline extended',
-            );
           const attempt = await tx.homeworkSubmissionAttempt.findFirst({
             where: {
               submissionId,
@@ -2004,11 +1781,12 @@ export class HomeworkService {
               status: 'RETURNED',
             },
           });
-          if (
-            !attempt ||
-            (attempt.resubmitDueAt &&
-              resubmitDueAt.getTime() <= attempt.resubmitDueAt.getTime())
-          )
+          assertExtendDeadlineAllowed(
+            submission.currentStatus,
+            attempt?.resubmitDueAt,
+            resubmitDueAt,
+          );
+          if (!attempt)
             throw new BadRequestException(
               'The new deadline must be later than the current deadline',
             );
@@ -2317,7 +2095,10 @@ export class HomeworkService {
       where: { id: file.id },
       select: { submissionId: true },
     });
-    if (!attempt || (await this.isSubmissionPurgePending(attempt.submissionId)))
+    if (
+      !attempt ||
+      (await isSubmissionPurgePending(this.db, attempt.submissionId))
+    )
       throw new NotFoundException('Homework file not found');
     let stream: AsyncIterable<Uint8Array>;
     if (file.storageDriver === 'local') {
@@ -2347,17 +2128,6 @@ export class HomeworkService {
     });
   }
 
-  private assertValidSchedule(
-    availableFrom?: Date | null,
-    dueAt?: Date | null,
-  ) {
-    if (availableFrom && dueAt && availableFrom.getTime() >= dueAt.getTime()) {
-      throw new BadRequestException(
-        'Opening time must be earlier than the due date',
-      );
-    }
-  }
-
   createAssignment(
     courseId: string,
     actorId: string,
@@ -2379,11 +2149,11 @@ export class HomeworkService {
         throw new BadRequestException('Choose a chapter or a session');
       if (dto.sessionId)
         await requireCourseSession(db, courseId, dto.sessionId);
-      await this.validateLesson(db, courseId, dto.lessonId);
-      await this.validateGraders(db, dto.graderIds);
+      await validateCourseLesson(db, courseId, dto.lessonId);
+      await validateCourseGraders(db, dto.graderIds);
       const nextAvailableFrom = dateValue(dto.availableFrom) ?? null;
       const nextDueAt = dateValue(dto.dueAt) ?? null;
-      this.assertValidSchedule(nextAvailableFrom, nextDueAt);
+      assertValidSchedule(nextAvailableFrom, nextDueAt);
       await finalizeTemporaryMediaAssets(
         db,
         actorId,
@@ -2493,8 +2263,8 @@ export class HomeworkService {
         );
       if (dto.sessionId)
         await requireCourseSession(db, courseId, dto.sessionId);
-      await this.validateLesson(db, courseId, dto.lessonId);
-      await this.validateGraders(db, dto.graderIds);
+      await validateCourseLesson(db, courseId, dto.lessonId);
+      await validateCourseGraders(db, dto.graderIds);
 
       const submissionCount = await db.homeworkSubmission.count({
         where: { assignmentId },
@@ -2514,7 +2284,7 @@ export class HomeworkService {
           : (dateValue(dto.availableFrom) ?? null);
       const nextDueAt =
         dto.dueAt === undefined ? assignment.dueAt : dateValue(dto.dueAt)!;
-      this.assertValidSchedule(nextAvailableFrom, nextDueAt);
+      assertValidSchedule(nextAvailableFrom, nextDueAt);
       if (
         submissionCount > 0 &&
         dto.dueAt !== undefined &&
@@ -2537,7 +2307,7 @@ export class HomeworkService {
           'The new assignment deadline must be later than the current deadline',
         );
 
-      this.assertValidSchedule(nextAvailableFrom, nextDueAt);
+      assertValidSchedule(nextAvailableFrom, nextDueAt);
       await finalizeTemporaryMediaAssets(
         db,
         actorId,
@@ -2639,7 +2409,7 @@ export class HomeworkService {
     return this.rbac.mutate(async (db) => {
       const lockedCourse = await lockAcademicCourse(db, courseId);
       const course = await academicCourse(db, courseId);
-      await this.validateGraders(db, dto.homeworkGraderIds);
+      await validateCourseGraders(db, dto.homeworkGraderIds);
       await db.$queryRaw`SELECT "id" FROM "HomeworkAssignment" WHERE "assignmentKey" = 'legacy-default' AND "courseId" = ${courseId} FOR UPDATE`;
       const assignment = await db.homeworkAssignment.findUnique({
         where: {
@@ -2697,7 +2467,7 @@ export class HomeworkService {
         dto.homeworkDueAt === undefined
           ? course.homeworkDueAt
           : dateValue(dto.homeworkDueAt)!;
-      this.assertValidSchedule(nextAvailableFrom, nextDueAt);
+      assertValidSchedule(nextAvailableFrom, nextDueAt);
       if (
         submissionCount > 0 &&
         dto.homeworkDueAt !== undefined &&
