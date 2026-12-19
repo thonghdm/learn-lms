@@ -373,6 +373,8 @@ Evidence: FL-13 F13-06 (single-instance ready, multi-instance realtime not ready
   Gate 5 exit: scope and historic report contract approved; real multireplica tests only if deployment needs it, otherwise explicit deferral; no unauthorized inference known in approved query model, residual risk documented.
 
 9. GATE 6 — UI, INTEGRATED RELEASE & DEPLOYMENT
+   Integrated Acceptance Matrix & Skills: [GATE-6-ACCEPTANCE-MATRIX.md](../lms-master/GATE-6-ACCEPTANCE-MATRIX.md) (`G6-01`..`G6-24`, governed by `lms-business-rules`, `permission-and-leak-audit`, `seed-and-fixtures`, `code-review`, `verification-before-completion`, `git-integration-safety`, `production-readiness-audit`, `performance-load-testing`, `backup-disaster-recovery`, `security-hardening-audit`, and `failure-injection-testing`).
+
    M24 — End-to-end UX and business language
    Evidence: FE_CHECKLIST, FL17 UI-UX-REFINEMENT, multiple flow reports distinguish mocked/live browser. Do not redesign entire UI. Reuse DESIGN.md and existing primitives. Translate with consistent business meaning, not unilateral global string replacement:
 
@@ -395,6 +397,7 @@ Required:
 6. Create docs/lms-master/FINAL-GATE.md, DEPLOYMENT-RUNBOOK.md, DATA-DICTIONARY.md, OPEN-RISKS.md; update relevant existing flow docs/BUGS/overview only for verified changes; preserve historical reports and IDs.
 7. Final git diff review; commit authorized feature branch, push no force, compare local SHA with git ls-remote. No automatic main merge/deploy.
    Tests G6-09–16: clean/seeded/repeat migration; rollback drill (clean pre-upgrade DB + objects); worker shutdown/crash before/after commit; replica claim/fence; 50k operation under HR and learner writes; live BFF permissions/access/connection failure; full suite on one final SHA; exact remote SHA + clean working tree except known pre-existing user files.
+   Tests G6-17–24 (Skill-Integrated Hardening & Gate 4/5 Risks): see [GATE-6-ACCEPTANCE-MATRIX.md](../lms-master/GATE-6-ACCEPTANCE-MATRIX.md) for frozen-branch/AI-exclusion git audit (`git-integration-safety`), kill-switch/secret hygiene & SSRF/containment (`security-hardening-audit` + `permission-and-leak-audit`), `>50` attendance recovery backlog non-starvation & Gate 4/5 reporting consistency (`performance-load-testing`), isolated B2 staging boundary (`backup-disaster-recovery`), and controlled-drain dry-run (`production-readiness-audit`).
 
 Gate exit status: READY FOR REVIEW only if accepted work passes and no confirmed unresolved P0/P1 (unless explicitly documented and launch feature disabled/restricted). READY FOR MERGE requires owner review and full relevant integrated evidence. READY FOR PRODUCTION is separate controlled rollout decision. Use BLOCKED if provider/security/data-loss gates remain unverified plus actual launch depends on them. 10. CROSS-FLOW BUSINESS CONTRACTS TO CONFIRM AND FREEZE
 Contract Required statement
