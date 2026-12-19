@@ -9,6 +9,7 @@ import { AuditScope, AuditSource, AuditStatus, Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { csvCell } from '../organizations/training-policy';
 import {
+  BUSINESS_TIMEZONE,
   formatBusinessDateTime,
   parseBusinessDateRange,
 } from '../common/business-timezone';
@@ -345,7 +346,7 @@ export class AuditService {
 
     const header = [
       'Time',
-      'Business Time (Asia/Ho_Chi_Minh)',
+      `Business Time (${BUSINESS_TIMEZONE})`,
       'Actor',
       'Action',
       'Resource Type',

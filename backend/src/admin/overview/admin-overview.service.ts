@@ -321,7 +321,7 @@ export class AdminOverviewService {
           suspendedUsers: 0,
         },
       },
-      activityCoverage: { timezone: 'Asia/Ho_Chi_Minh', legacy: 'PARTIAL_UNKNOWN_UNIT', attribution: 'EVENT_UNIT' },
+      activityCoverage: { timezone: BUSINESS_TIMEZONE, legacy: 'PARTIAL_UNKNOWN_UNIT', attribution: 'EVENT_UNIT' },
       activeUsersChart,
       trainingKpis: {
         totalEnrollments: 0,
@@ -821,7 +821,7 @@ export class AdminOverviewService {
           suspendedUsers: activeCounts.get(false) ?? 0,
         },
       },
-      activityCoverage: { timezone: 'Asia/Ho_Chi_Minh', legacy: 'PARTIAL_UNKNOWN_UNIT', attribution: 'EVENT_UNIT' },
+      activityCoverage: { timezone: BUSINESS_TIMEZONE, legacy: 'PARTIAL_UNKNOWN_UNIT', attribution: 'EVENT_UNIT' },
       activeUsersChart,
       trainingKpis: {
         totalEnrollments: enrollments._count._all,
