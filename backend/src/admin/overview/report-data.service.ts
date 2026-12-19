@@ -1,9 +1,3 @@
-import {
-  ratingNpsCategory,
-  satisfactionSummary,
-  scaleNpsCategory,
-  scaleValue,
-} from './satisfaction-metrics';
 import { academicAssessment } from '../../learner/assessment-policy';
 import {
   BadRequestException,
@@ -20,12 +14,14 @@ import {
   serializeReportCsv,
 } from './report-csv';
 import { activeAcademicUser } from '../../team-center/team-scope.service';
-import {
-  MIN_ANONYMOUS_COHORT,
-  isAnonymousCohortSuppressed,
-} from '../../learner/feedback-privacy';
 import { CourseProgressBatchService } from './course-progress-batch.service';
 import { ReportQueryDto } from './overview.dto';
+import {
+  SATISFACTION_CSV_EMPTY_COLUMNS,
+  buildSatisfactionEntries,
+  buildSatisfactionSearchWhere,
+  groupAndSuppressSatisfactionCohorts,
+} from './satisfaction-cohort-grouping';
 import { UnitTreeReportService, UnitTreeRow } from './unit-tree-report.service';
 
 export interface ReportScope {
@@ -437,6 +433,26 @@ export class ReportDataService {
       pagination: pagination(q.page, q.pageSize, total),
     };
   }
+  private async fetchCursorBatches<T extends { id: string }>(
+    exportCsv: boolean,
+    fetchPage: (cursorId?: string, take?: number) => Promise<T[]>,
+  ): Promise<T[]> {
+    const batchSize = 2000;
+    const all: T[] = [];
+    let cursorId: string | undefined;
+    while (true) {
+      const batch = await fetchPage(cursorId, batchSize);
+      if (!batch.length) break;
+      if (exportCsv && all.length + batch.length > REPORT_CSV_MAX_ROWS) {
+        throw new PayloadTooLargeException('CSV row limit exceeded');
+      }
+      all.push(...batch);
+      if (batch.length < batchSize) break;
+      cursorId = batch[batch.length - 1].id;
+    }
+    return all;
+  }
+
   private async satisfactionReport(
     q: ReportQueryDto,
     exportCsv: boolean,
@@ -444,32 +460,7 @@ export class ReportDataService {
   ) {
     const userWhere = this.users({ ...q, search: undefined }, scope);
     const courseWhere = this.courses(q);
-    const search = q.search?.trim();
-    const searchWhere = search
-      ? {
-          OR: [
-            {
-              course: {
-                title: { contains: search, mode: 'insensitive' as const },
-              },
-            },
-            {
-              anonymous: false,
-              user: {
-                OR: [
-                  'username',
-                  'email',
-                  'firstName',
-                  'lastName',
-                  'employeeCode',
-                ].map((field) => ({
-                  [field]: { contains: search, mode: 'insensitive' as const },
-                })),
-              },
-            },
-          ],
-        }
-      : {};
+    const searchWhere = buildSatisfactionSearchWhere(q.search);
     const reportUserSelect = {
       ...reportLearner,
       firstName: true,
@@ -478,24 +469,23 @@ export class ReportDataService {
     const restrictAnonymous = Boolean(
       scope?.allowedOrgUnitIds ||
       filterValue(q.orgUnitId) ||
-      search ||
+      q.search?.trim() ||
       exportCsv,
     );
     const privacyWhere = restrictAnonymous ? { anonymous: false } : {};
-    const batchSize = 2000;
-    const fetchAllReviews = async () => {
-      const all = [];
-      let cursorId: string | undefined;
-      while (true) {
-        const batch = await this.db.courseReview.findMany({
-          where: {
-            user: userWhere,
-            course: courseWhere,
-            ...privacyWhere,
-            ...searchWhere,
-          },
+    const baseWhere = {
+      user: userWhere,
+      course: courseWhere,
+      ...privacyWhere,
+      ...searchWhere,
+    };
+
+    const [reviews, surveys] = await Promise.all([
+      this.fetchCursorBatches(exportCsv, (cursorId, take) =>
+        this.db.courseReview.findMany({
+          where: baseWhere,
           orderBy: { id: 'asc' },
-          take: batchSize,
+          take,
           ...(cursorId ? { cursor: { id: cursorId }, skip: 1 } : {}),
           select: {
             id: true,
@@ -509,29 +499,13 @@ export class ReportDataService {
             user: { select: reportUserSelect },
             course: { select: { id: true, title: true } },
           },
-        });
-        if (!batch.length) break;
-        if (exportCsv && all.length + batch.length > REPORT_CSV_MAX_ROWS)
-          throw new PayloadTooLargeException('CSV row limit exceeded');
-        all.push(...batch);
-        if (batch.length < batchSize) break;
-        cursorId = batch[batch.length - 1].id;
-      }
-      return all;
-    };
-    const fetchAllSurveys = async () => {
-      const all = [];
-      let cursorId: string | undefined;
-      while (true) {
-        const batch = await this.db.courseSurveyResponse.findMany({
-          where: {
-            user: userWhere,
-            course: courseWhere,
-            ...privacyWhere,
-            ...searchWhere,
-          },
+        }),
+      ),
+      this.fetchCursorBatches(exportCsv, (cursorId, take) =>
+        this.db.courseSurveyResponse.findMany({
+          where: baseWhere,
           orderBy: { id: 'asc' },
-          take: batchSize,
+          take,
           ...(cursorId ? { cursor: { id: cursorId }, skip: 1 } : {}),
           select: {
             id: true,
@@ -543,155 +517,13 @@ export class ReportDataService {
             user: { select: reportUserSelect },
             course: { select: { id: true, title: true } },
           },
-        });
-        if (!batch.length) break;
-        if (exportCsv && all.length + batch.length > REPORT_CSV_MAX_ROWS)
-          throw new PayloadTooLargeException('CSV row limit exceeded');
-        all.push(...batch);
-        if (batch.length < batchSize) break;
-        cursorId = batch[batch.length - 1].id;
-      }
-      return all;
-    };
-    const [reviews, surveys] = await Promise.all([
-      fetchAllReviews(),
-      fetchAllSurveys(),
+        }),
+      ),
     ]);
 
-    type SatisfactionEntry = {
-      userId: string;
-      courseId: string;
-      cohortKey: string;
-      anonymous: boolean;
-      submittedAt: Date;
-      sortId: string;
-      rating: number | null;
-      row: Row;
-    };
-
-    const toEntry = (
-      id: string,
-      user: (typeof reviews)[number]['user'],
-      course: { id: string; title: string },
-      surveyTemplateId: string | null,
-      anonymous: boolean,
-      rating: number | null,
-      comment: string | null,
-      scale: number | null,
-      submittedAt: Date,
-    ): SatisfactionEntry => ({
-      userId: user.id,
-      courseId: course.id,
-      cohortKey: `${course.id}:${surveyTemplateId ?? '__review__'}`,
-      anonymous,
-      submittedAt,
-      sortId: id,
-      rating,
-      row: {
-        id: anonymous ? null : id,
-        userId: anonymous ? null : user.id,
-        username: anonymous ? null : user.username,
-        email: anonymous ? null : user.email,
-        employeeCode: anonymous ? null : user.employeeCode,
-        orgUnitName: anonymous ? null : (user.orgUnit?.nameI18n ?? null),
-        anonymous,
-        courseId: course.id,
-        courseTitle: course.title,
-        rating,
-        comment: anonymous ? null : comment,
-        npsScore: scale ?? (rating !== null ? rating : null),
-        npsCategory:
-          scale !== null
-            ? scaleNpsCategory(scale)
-            : rating !== null
-              ? ratingNpsCategory(rating)
-              : null,
-        submittedAt: anonymous ? null : submittedAt,
-      },
-    });
-
-    const surveyByKey = new Map(
-      surveys.map((s) => [`${s.userId}:${s.course.id}`, s]),
-    );
-    const combinedSurveyKeys = new Set<string>();
-    const entries: SatisfactionEntry[] = [];
-
-    for (const r of reviews) {
-      const key = `${r.userId}:${r.course.id}`;
-      const survey = surveyByKey.get(key);
-      const samePrivacy = Boolean(survey && survey.anonymous === r.anonymous);
-      if (samePrivacy) {
-        combinedSurveyKeys.add(key);
-      }
-      const scale = samePrivacy
-        ? (scaleValue(survey?.answersJson) ?? scaleValue(r.answersJson))
-        : scaleValue(r.answersJson);
-      entries.push(
-        toEntry(
-          r.id,
-          r.user,
-          r.course,
-          (samePrivacy ? survey?.surveyTemplateId : null) ??
-            r.surveyTemplateId ??
-            null,
-          r.anonymous,
-          r.rating,
-          r.comment,
-          scale,
-          r.updatedAt,
-        ),
-      );
-    }
-
-    for (const s of surveys) {
-      if (combinedSurveyKeys.has(`${s.userId}:${s.course.id}`)) continue;
-      entries.push(
-        toEntry(
-          s.id,
-          s.user,
-          s.course,
-          s.surveyTemplateId,
-          s.anonymous,
-          null,
-          null,
-          scaleValue(s.answersJson),
-          s.updatedAt,
-        ),
-      );
-    }
-
-    const identified = entries
-      .filter((e) => !e.anonymous)
-      .sort(
-        (a, b) =>
-          b.submittedAt.getTime() - a.submittedAt.getTime() ||
-          a.sortId.localeCompare(b.sortId),
-      );
-
-    const anonymous = entries.filter((e) => e.anonymous);
-    const distinctAnonOverall = new Set(anonymous.map((e) => e.userId)).size;
-    const anonUsersByCohort = new Map<string, Set<string>>();
-    for (const entry of anonymous) {
-      let bucket = anonUsersByCohort.get(entry.cohortKey);
-      if (!bucket) {
-        bucket = new Set<string>();
-        anonUsersByCohort.set(entry.cohortKey, bucket);
-      }
-      bucket.add(entry.userId);
-    }
-
-    const hasSmallGroup = [...anonUsersByCohort.values()].some((group) =>
-      isAnonymousCohortSuppressed(group.size),
-    );
-    const eligibleAnonymous =
-      hasSmallGroup || distinctAnonOverall < MIN_ANONYMOUS_COHORT
-        ? []
-        : anonymous;
-
-    const anonymousSuppressed =
-      restrictAnonymous || eligibleAnonymous.length < anonymous.length;
-    const visibleEntries = [...identified, ...eligibleAnonymous];
-    const visibleRows = identified.map((e) => e.row);
+    const entries = buildSatisfactionEntries(reviews, surveys);
+    const { visibleRows, summary, privacy } =
+      groupAndSuppressSatisfactionCohorts(entries, restrictAnonymous);
 
     if (exportCsv) {
       if (visibleRows.length > REPORT_CSV_MAX_ROWS) {
@@ -699,34 +531,13 @@ export class ReportDataService {
           `CSV export exceeds the ${REPORT_CSV_MAX_ROWS.toLocaleString()} row limit. Narrow the filters and try again.`,
         );
       }
-      return reportCsv(visibleRows, [
-        'courseId',
-        'courseTitle',
-        'employeeCode',
-        'orgUnitName',
-        'rating',
-        'npsScore',
-        'submittedAt',
-      ]);
+      return reportCsv(visibleRows, SATISFACTION_CSV_EMPTY_COLUMNS);
     }
-
-    const summary =
-      anonymousSuppressed && visibleRows.length === 0
-        ? {
-            averageRating: null,
-            npsScore: null,
-            totalResponses: null,
-          }
-        : satisfactionSummary(visibleEntries.map((entry) => entry.row));
 
     const { page, pageSize } = q;
     return {
       summary,
-      privacy: {
-        minimumCohortSize: MIN_ANONYMOUS_COHORT,
-        anonymousSuppressed,
-        reason: anonymousSuppressed ? 'COHORT_TOO_SMALL' : null,
-      },
+      privacy,
       items: visibleRows.slice((page - 1) * pageSize, page * pageSize),
       pagination: pagination(page, pageSize, visibleRows.length),
     };
