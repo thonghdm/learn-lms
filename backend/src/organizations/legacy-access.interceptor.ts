@@ -6,6 +6,7 @@ import {
   Injectable,
   NestInterceptor,
   NotFoundException,
+  StreamableFile,
 } from '@nestjs/common';
 import { map } from 'rxjs/operators';
 import { PrismaService } from '../prisma/prisma.service';
@@ -173,9 +174,15 @@ export class LegacyAccessInterceptor implements NestInterceptor {
       return next.handle();
     // Legacy APIs must never expose assessment answer keys, including nested courses.
     const redact = (value: any): any => {
-      if (Array.isArray(value)) return value.map(redact);
-      if (!value || typeof value !== 'object' || value instanceof Date)
+      if (
+        !value ||
+        typeof value !== 'object' ||
+        value instanceof Date ||
+        value instanceof StreamableFile ||
+        Buffer.isBuffer(value)
+      )
         return value;
+      if (Array.isArray(value)) return value.map(redact);
       return Object.fromEntries(
         Object.entries(value)
           .filter(([key]) => !['quizJson', 'password'].includes(key))

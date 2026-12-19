@@ -2,6 +2,7 @@ import { INestApplication, ValidationPipe } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { Test } from '@nestjs/testing';
 import { Prisma } from '@prisma/client';
+import { createHash } from 'node:crypto';
 import { mkdtempSync, rmSync, unlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -516,12 +517,18 @@ describe('Gate 3 Learning Data Integrity (PG16)', () => {
       .set('x-internal-api-key', internalKey()).set('Authorization', `Bearer ${learnerToken}`)
       .expect(200);
     expect(assetOk.headers['cache-control']).toBe('private, no-store');
+    expect(assetOk.headers['x-content-type-options']).toBe('nosniff');
+    expect(assetOk.headers['content-type']).toMatch(/^image\/png\b/i);
+    expect(Buffer.isBuffer(assetOk.body)).toBe(true);
 
     const snapshotLink = await db.certificateSnapshotAsset.findFirst({
       where: { snapshot: { certificateId: pendingCert.id } },
       include: { frozenAsset: true },
     });
     expect(snapshotLink).not.toBeNull();
+    expect(
+      createHash('sha256').update(assetOk.body).digest('hex'),
+    ).toBe(snapshotLink!.frozenAsset.assetHash);
     await expect(
       db.frozenAsset.delete({ where: { id: snapshotLink!.frozenAssetId } }),
     ).rejects.toThrow();
