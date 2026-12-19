@@ -9,6 +9,7 @@
 > - **Backend Static & Unit:** `prisma validate` PASS, `prisma generate` PASS, `tsc --noEmit` PASS, `nest build` PASS, Jest unit `18/18` suites (`79/79` tests) PASS.
 > - **Frontend Static & Build:** `eslint .` PASS (`0` errors, `4` pre-existing warnings), `tsc --noEmit` PASS, `next build` PASS (`46/46` routes).
 > - **Mocked Playwright (`http://localhost:3100`, no live backend):** `25` non-live specs executed (`119` passed, `17` skipped, `47` failed — e.g. `fl08-exam.spec.ts` `3/3` PASS, `fl10-certificates.spec.ts` `4/4` PASS, `fl11-external-certificates.spec.ts` PASS; failures in `fl28-support-contact`, `fl04-program`, `fl15-org-units`, `fl29-personality-assessment`, `dashboard-layout` interactions).
+> - **Phase 1 Integration Audit (`69ef8a1`):** Frozen Gate 1–5 SHAs (`098e56d`, `e9f11a2`, `c5db502`, `ed4382e`, `cb7d515`) verified as ancestors of `HEAD`; AI diff empty; 44 migrations + `migration_lock.toml` valid (`prisma validate` PASS, no ordering conflict on `20270104100000_*`); `.env.example` kill-switches off by default; `0` `$queryRawUnsafe` calls; pre-existing untracked `backend/uploads/external-certificates/c77c65a1-36ae-4a59-8ced-254ce7ac050a.pdf` preserved.
 > - **Environment Blocker:** Docker Desktop (`com.docker.service`) is stopped and no isolated PostgreSQL 16 instance is running (port `5432` forbidden), so all DB-backed E2E, migration, 50k scale, two-OS-process worker fencing, live BFF Playwright, and clean-DB restore checks are `BLOCKED`. Isolated Backblaze B2 staging remains `BLOCKED`.
 >
 > **Scope & Safety Boundaries:**
