@@ -14,18 +14,10 @@ import type {
   LearnerAssessmentDetail,
   LearnerAssessmentSubmitResult,
 } from "@/types/learner-dashboard";
-import {
-  clearExamDraft,
-  computeEffectiveDeadlineMs,
-  loadExamDraft,
-  saveExamDraft,
-} from "@/components/learner/assessment/draft-storage";
-import type {
-  ExamDraft,
-  ExamPageSize,
-  ExamPhase,
-  PaletteFilter,
-} from "@/components/learner/assessment/types";
+import { clearExamDraft } from "@/components/learner/assessment/draft-storage";
+import type { ExamPhase } from "@/components/learner/assessment/types";
+import { useExamDraft } from "@/components/learner/assessment/useExamDraft";
+import { useExamTimer } from "@/components/learner/assessment/useExamTimer";
 
 export function useExamSession(assessmentId: string) {
   const router = useRouter();
@@ -39,57 +31,75 @@ export function useExamSession(assessmentId: string) {
   const [detail, setDetail] = useState<LearnerAssessmentDetail | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
-
   const [phase, setPhase] = useState<ExamPhase>("lobby");
-  const [existingDraft, setExistingDraft] = useState<ExamDraft | null>(null);
-  const [startedAt, setStartedAt] = useState<number | null>(null);
-  const [nowMs, setNowMs] = useState<number>(() => Date.now());
-  const [answers, setAnswers] = useState<Record<string, number[]>>({});
-  const [flaggedIds, setFlaggedIds] = useState<string[]>([]);
-  const [pageSize, setPageSize] = useState<ExamPageSize>(5);
-  const [currentPage, setCurrentPage] = useState(1);
-  const [paletteFilter, setPaletteFilter] = useState<PaletteFilter>("ALL");
-
   const [starting, setStarting] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [submitDialogOpen, setSubmitDialogOpen] = useState(false);
   const [exitDialogOpen, setExitDialogOpen] = useState(false);
   const [mobilePaletteOpen, setMobilePaletteOpen] = useState(false);
-
   const [result, setResult] = useState<LearnerAssessmentSubmitResult | null>(
     null,
   );
   const [elapsedSeconds, setElapsedSeconds] = useState<number | null>(null);
   const [loadingAttemptId, setLoadingAttemptId] = useState<string | null>(null);
 
-  useEffect(() => {
-    mounted.current = true;
-    return () => { mounted.current = false; };
-  }, []);
-
-  const answersRef = useRef(answers);
-  const startedAtRef = useRef(startedAt);
   const submittingRef = useRef(false);
   const startingRef = useRef(false);
   const loadRequest = useRef<AbortController | null>(null);
   const reviewRequest = useRef<AbortController | null>(null);
-  const serverOffset = useRef(0);
   const mounted = useRef(false);
-  const expiredRef = useRef(false);
-  const warned5mRef = useRef(false);
-  const warned1mRef = useRef(false);
 
   useEffect(() => {
-    answersRef.current = answers;
-  }, [answers]);
-
-  useEffect(() => {
-    startedAtRef.current = startedAt;
-  }, [startedAt]);
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
 
   useEffect(() => {
     if (sessionStatus === "unauthenticated") router.replace("/auth/signin");
   }, [router, sessionStatus]);
+
+  const loadRef = useRef<() => Promise<void>>(async () => {});
+
+  const handleTimerExpire = useCallback(
+    (expiredDetail: LearnerAssessmentDetail) => {
+      toast.error(
+        expiredDetail.timeLimitEnabled
+          ? ex.timedSessionExpired
+          : a.lockedOverdue,
+      );
+      if (expiredDetail.timeLimitEnabled && expiredDetail.session) {
+        clearExamDraft(userId, expiredDetail.id, expiredDetail.session.id);
+      }
+      setSubmitDialogOpen(false);
+      setExitDialogOpen(false);
+      setPhase("lobby");
+      void loadRef.current();
+    },
+    [a.lockedOverdue, ex.timedSessionExpired, userId],
+  );
+
+  const timer = useExamTimer({
+    detail,
+    phase,
+    submitting,
+    timeWarning5m: ex.timeWarning5m,
+    timeWarning1m: ex.timeWarning1m,
+    onExpire: handleTimerExpire,
+  });
+
+  const draft = useExamDraft({
+    userId,
+    detail,
+    phase,
+    startedAt: timer.startedAt,
+    submitting,
+    getServerNow: timer.getServerNow,
+  });
+
+  const { syncServerTime } = timer;
+  const { restoreCompatibleDraft } = draft;
 
   const load = useCallback(async () => {
     loadRequest.current?.abort();
@@ -104,27 +114,18 @@ export function useExamSession(assessmentId: string) {
       );
       if (controller.signal.aborted) return;
       setDetail(data);
-      serverOffset.current = data.serverTime
-        ? Date.parse(data.serverTime) - Date.now()
-        : 0;
-      const validIds = new Set(data.questions.map((q) => q.id));
-      const draft = data.canTake
-        ? loadExamDraft(userId, assessmentId, validIds, data.session?.id ?? data.attempts[0]?.id)
-        : null;
-      setExistingDraft(
-        draft && draft.sessionId === data.session?.id &&
-          (data.session || draft.previousAttemptId === data.attempts[0]?.id) &&
-          (!data.timeLimitEnabled || data.session)
-          ? draft
-          : null,
-      );
-      setNowMs(Date.now() + serverOffset.current);
+      syncServerTime(data.serverTime);
+      restoreCompatibleDraft(data, assessmentId);
     } catch {
       if (!controller.signal.aborted) setError(true);
     } finally {
       if (!controller.signal.aborted) setLoading(false);
     }
-  }, [assessmentId, userId]);
+  }, [assessmentId, restoreCompatibleDraft, syncServerTime]);
+
+  useEffect(() => {
+    loadRef.current = load;
+  }, [load]);
 
   useEffect(() => {
     if (sessionStatus !== "authenticated" || userId === "anon") return;
@@ -139,23 +140,6 @@ export function useExamSession(assessmentId: string) {
       reviewRequest.current = null;
     };
   }, [load, sessionStatus, userId]);
-
-  const deadlineInfo = useMemo(() => {
-    if (!detail || startedAt === null) {
-      return { deadlineMs: null, cappedByDueAt: false };
-    }
-    return computeEffectiveDeadlineMs(detail.session?.expiresAt, detail.dueAt);
-  }, [detail, startedAt]);
-
-  const remainingSeconds = useMemo(() => {
-    if (phase !== "taking" || deadlineInfo.deadlineMs === null) return null;
-    return Math.max(0, Math.ceil((deadlineInfo.deadlineMs - nowMs) / 1000));
-  }, [deadlineInfo.deadlineMs, nowMs, phase]);
-
-  const liveElapsedSeconds = useMemo(() => {
-    if (phase !== "taking" || startedAt === null) return 0;
-    return Math.max(0, Math.floor((nowMs - startedAt) / 1000));
-  }, [nowMs, phase, startedAt]);
 
   const submitAnswers = useCallback(
     async (
@@ -174,16 +158,13 @@ export function useExamSession(assessmentId: string) {
         );
         if (!mounted.current) return;
         setSubmitDialogOpen(false);
-        clearExamDraft(userId, detail.id, detail.session?.id ?? detail.attempts[0]?.id);
-        setExistingDraft(null);
+        draft.clearCurrentDraft(detail);
         setResult(res);
         setElapsedSeconds(
           sessionStartMs !== null
             ? Math.max(
                 1,
-                Math.round(
-                  (Date.now() + serverOffset.current - sessionStartMs) / 1000,
-                ),
+                Math.round((timer.getServerNow() - sessionStartMs) / 1000),
               )
             : null,
         );
@@ -207,89 +188,8 @@ export function useExamSession(assessmentId: string) {
         setSubmitting(false);
       }
     },
-    [d.common.loadError, detail, t, userId],
+    [d.common.loadError, detail, draft, t, timer],
   );
-
-  useEffect(() => {
-    if (phase !== "taking") return;
-    const interval = window.setInterval(() => {
-      setNowMs(Date.now() + serverOffset.current);
-    }, 1000);
-    return () => window.clearInterval(interval);
-  }, [phase]);
-
-  useEffect(() => {
-    if (phase !== "taking" || remainingSeconds === null || submitting) return;
-
-    if (
-      remainingSeconds <= 300 &&
-      remainingSeconds > 60 &&
-      !warned5mRef.current
-    ) {
-      warned5mRef.current = true;
-      toast.warning(ex.timeWarning5m);
-    }
-
-    if (
-      remainingSeconds <= 60 &&
-      remainingSeconds > 0 &&
-      !warned1mRef.current
-    ) {
-      warned1mRef.current = true;
-      toast.warning(ex.timeWarning1m);
-    }
-
-    if (remainingSeconds <= 0 && detail && !expiredRef.current) {
-      const timer = window.setTimeout(() => {
-        expiredRef.current = true;
-        toast.error(detail.timeLimitEnabled ? ex.timedSessionExpired : a.lockedOverdue);
-        if (detail.timeLimitEnabled && detail.session) clearExamDraft(userId, detail.id, detail.session.id);
-        setSubmitDialogOpen(false);
-        setExitDialogOpen(false);
-        setPhase("lobby");
-        void load();
-      }, 0);
-      return () => window.clearTimeout(timer);
-    }
-    return undefined;
-  }, [
-    detail,
-    ex.timedSessionExpired,
-    a.lockedOverdue,
-    ex.timeWarning1m,
-    ex.timeWarning5m,
-    load,
-    phase,
-    remainingSeconds,
-    submitting,
-    userId,
-  ]);
-
-  useEffect(() => {
-    if (phase !== "taking" || !detail || startedAt === null) return;
-    const draft: ExamDraft = {
-      version: 1,
-      assessmentId: detail.id,
-      startedAt,
-      sessionId: detail.session?.id,
-      previousAttemptId: detail.attempts[0]?.id,
-      answers,
-      flaggedIds,
-      pageSize,
-      currentPage,
-      updatedAt: Date.now() + serverOffset.current,
-    };
-    saveExamDraft(userId, detail.id, draft);
-  }, [
-    answers,
-    currentPage,
-    detail,
-    flaggedIds,
-    pageSize,
-    phase,
-    startedAt,
-    userId,
-  ]);
 
   useEffect(() => {
     if (phase !== "taking" || submitting) return;
@@ -301,7 +201,10 @@ export function useExamSession(assessmentId: string) {
     return () => window.removeEventListener("beforeunload", handleBeforeUnload);
   }, [phase, submitting]);
 
-  const flaggedSet = useMemo(() => new Set(flaggedIds), [flaggedIds]);
+  const flaggedSet = useMemo(
+    () => new Set(draft.flaggedIds),
+    [draft.flaggedIds],
+  );
 
   const indexedQuestions = useMemo(() => {
     if (!detail) return [];
@@ -310,30 +213,35 @@ export function useExamSession(assessmentId: string) {
 
   const filteredQuestions = useMemo(() => {
     return indexedQuestions.filter(({ question }) => {
-      if (paletteFilter === "UNANSWERED") {
-        return (answers[question.id]?.length ?? 0) === 0;
+      if (draft.paletteFilter === "UNANSWERED") {
+        return (draft.answers[question.id]?.length ?? 0) === 0;
       }
-      if (paletteFilter === "FLAGGED") {
+      if (draft.paletteFilter === "FLAGGED") {
         return flaggedSet.has(question.id);
       }
       return true;
     });
-  }, [answers, flaggedSet, indexedQuestions, paletteFilter]);
+  }, [draft.answers, draft.paletteFilter, flaggedSet, indexedQuestions]);
 
   const totalPages = Math.max(
     1,
-    Math.ceil(filteredQuestions.length / pageSize),
+    Math.ceil(filteredQuestions.length / draft.pageSize),
   );
-  const safePage = Math.min(currentPage, totalPages);
+  const safePage = Math.min(draft.currentPage, totalPages);
   const pageItems = useMemo(
     () =>
-      filteredQuestions.slice((safePage - 1) * pageSize, safePage * pageSize),
-    [filteredQuestions, pageSize, safePage],
+      filteredQuestions.slice(
+        (safePage - 1) * draft.pageSize,
+        safePage * draft.pageSize,
+      ),
+    [draft.pageSize, filteredQuestions, safePage],
   );
   const visibleQuestionIds = useMemo(
     () => new Set(pageItems.map((item) => item.question.id)),
     [pageItems],
   );
+
+  const { pageSize, setCurrentPage, setFlaggedIds } = draft;
 
   useEffect(() => {
     if (
@@ -383,6 +291,8 @@ export function useExamSession(assessmentId: string) {
     pageItems,
     pageSize,
     phase,
+    setCurrentPage,
+    setFlaggedIds,
     submitDialogOpen,
     submitting,
     totalPages,
@@ -402,9 +312,7 @@ export function useExamSession(assessmentId: string) {
           toast.error(d.common.loadError);
           return;
         }
-        serverOffset.current = exam.serverTime
-          ? Date.parse(exam.serverTime) - Date.now()
-          : 0;
+        timer.syncServerTime(exam.serverTime);
         setDetail(exam);
       } catch {
         if (!mounted.current) return;
@@ -416,50 +324,33 @@ export function useExamSession(assessmentId: string) {
         setStarting(false);
       }
     }
-    const now = Date.now() + serverOffset.current;
-    clearExamDraft(userId, detail.id, detail.session?.id ?? detail.attempts[0]?.id);
-    setExistingDraft(null);
-    setAnswers({});
-    setFlaggedIds([]);
-    setPaletteFilter("ALL");
-    setCurrentPage(1);
+    draft.clearCurrentDraft(detail);
+    draft.resetDraftState();
     setResult(null);
     setElapsedSeconds(null);
-    setStartedAt(exam.session ? Date.parse(exam.session.startedAt) : now);
-    setNowMs(now);
-    expiredRef.current = false;
-    warned5mRef.current = false;
-    warned1mRef.current = false;
+    const now = timer.getServerNow();
+    timer.resetTimer(exam.session ? Date.parse(exam.session.startedAt) : now);
     setPhase("taking");
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
   const resumeDraftExam = () => {
-    if (!detail || !existingDraft) return;
-    setAnswers(existingDraft.answers);
-    setFlaggedIds(existingDraft.flaggedIds);
-    setPageSize(existingDraft.pageSize);
-    setCurrentPage(existingDraft.currentPage);
-    setPaletteFilter("ALL");
+    if (!detail || !draft.existingDraft) return;
+    draft.restoreDraftState(draft.existingDraft);
     setResult(null);
     setElapsedSeconds(null);
-    setStartedAt(
+    timer.resetTimer(
       detail.session
         ? Date.parse(detail.session.startedAt)
-        : existingDraft.startedAt,
+        : draft.existingDraft.startedAt,
     );
-    setNowMs(Date.now() + serverOffset.current);
-    expiredRef.current = false;
-    warned5mRef.current = false;
-    warned1mRef.current = false;
     setPhase("taking");
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
   const discardDraft = () => {
     if (!detail) return;
-    clearExamDraft(userId, detail.id, detail.session?.id ?? detail.attempts[0]?.id);
-    setExistingDraft(null);
+    draft.clearCurrentDraft(detail);
   };
 
   const handleReviewAttempt = async (attemptId: string) => {
@@ -489,54 +380,11 @@ export function useExamSession(assessmentId: string) {
     }
   };
 
-  const handleSelectOption = (
-    questionId: string,
-    optionIndex: number,
-    isMultiple: boolean,
-  ) => {
-    if (submitting) return;
-    setAnswers((prev) => {
-      const current = prev[questionId] ?? [];
-      if (!isMultiple) {
-        return { ...prev, [questionId]: [optionIndex] };
-      }
-      const exists = current.includes(optionIndex);
-      const next = exists
-        ? current.filter((idx) => idx !== optionIndex)
-        : [...current, optionIndex].sort((x, y) => x - y);
-      if (next.length === 0) {
-        const rest = { ...prev };
-        delete rest[questionId];
-        return rest;
-      }
-      return { ...prev, [questionId]: next };
-    });
-  };
-
-  const handleClearSelection = (questionId: string) => {
-    if (submitting) return;
-    setAnswers((prev) => {
-      if (!(questionId in prev)) return prev;
-      const rest = { ...prev };
-      delete rest[questionId];
-      return rest;
-    });
-  };
-
-  const handleToggleFlag = (questionId: string) => {
-    if (submitting) return;
-    setFlaggedIds((prev) =>
-      prev.includes(questionId)
-        ? prev.filter((id) => id !== questionId)
-        : [...prev, questionId],
-    );
-  };
-
   const jumpToQuestionIndex = (questionIndex: number) => {
     if (!detail) return;
-    setPaletteFilter("ALL");
-    const targetPage = Math.floor(questionIndex / pageSize) + 1;
-    setCurrentPage(targetPage);
+    draft.setPaletteFilter("ALL");
+    const targetPage = Math.floor(questionIndex / draft.pageSize) + 1;
+    draft.setCurrentPage(targetPage);
     setMobilePaletteOpen(false);
     const targetQ = detail.questions[questionIndex];
     if (targetQ) {
@@ -564,16 +412,19 @@ export function useExamSession(assessmentId: string) {
 
   const answeredCount = useMemo(() => {
     if (!detail) return 0;
-    return detail.questions.filter((q) => (answers[q.id]?.length ?? 0) > 0)
-      .length;
-  }, [answers, detail]);
+    return detail.questions.filter(
+      (q) => (draft.answers[q.id]?.length ?? 0) > 0,
+    ).length;
+  }, [detail, draft.answers]);
 
   const unansweredNumbers = useMemo(() => {
     if (!detail) return [];
     return detail.questions
-      .map((q, idx) => ((answers[q.id]?.length ?? 0) === 0 ? idx + 1 : null))
+      .map((q, idx) =>
+        (draft.answers[q.id]?.length ?? 0) === 0 ? idx + 1 : null,
+      )
       .filter((num): num is number => num !== null);
-  }, [answers, detail]);
+  }, [detail, draft.answers]);
 
   const flaggedNumbers = useMemo(() => {
     if (!detail) return [];
@@ -582,11 +433,6 @@ export function useExamSession(assessmentId: string) {
       .filter((num): num is number => num !== null);
   }, [detail, flaggedSet]);
 
-  const isCriticalTime = remainingSeconds !== null && remainingSeconds <= 60;
-  const isWarningTime =
-    remainingSeconds !== null &&
-    remainingSeconds <= 300 &&
-    remainingSeconds > 60;
   const isFinalAttempt =
     !detail?.allowRetake &&
     detail?.remainingAttempts !== undefined &&
@@ -596,28 +442,13 @@ export function useExamSession(assessmentId: string) {
       ? Math.round((answeredCount / detail.questions.length) * 100)
       : 0;
   const confirmSubmit = () => {
-    void submitAnswers(answersRef.current, startedAtRef.current);
+    void submitAnswers(draft.answersRef.current, timer.startedAtRef.current);
   };
 
   const leaveExam = () => {
-    const exitNow = Date.now() + serverOffset.current;
-    if (detail && startedAt !== null) {
-      const snapshot: ExamDraft = {
-        version: 1,
-        assessmentId: detail.id,
-        startedAt,
-        sessionId: detail.session?.id,
-        previousAttemptId: detail.attempts[0]?.id,
-        answers,
-        flaggedIds,
-        pageSize,
-        currentPage,
-        updatedAt: exitNow,
-      };
-      saveExamDraft(userId, detail.id, snapshot);
-      setExistingDraft(snapshot);
-    }
-    setNowMs(exitNow);
+    const exitNow = timer.getServerNow();
+    draft.saveSnapshotOnLeave(detail, timer.startedAt, exitNow);
+    timer.setNowMs(exitNow);
     setExitDialogOpen(false);
     setPhase("lobby");
     window.scrollTo({ top: 0, behavior: "smooth" });
@@ -633,15 +464,15 @@ export function useExamSession(assessmentId: string) {
     error,
     phase,
     setPhase,
-    existingDraft,
-    nowMs,
-    answers,
-    flaggedIds,
-    pageSize,
-    setPageSize,
-    setCurrentPage,
-    paletteFilter,
-    setPaletteFilter,
+    existingDraft: draft.existingDraft,
+    nowMs: timer.nowMs,
+    answers: draft.answers,
+    flaggedIds: draft.flaggedIds,
+    pageSize: draft.pageSize,
+    setPageSize: draft.setPageSize,
+    setCurrentPage: draft.setCurrentPage,
+    paletteFilter: draft.paletteFilter,
+    setPaletteFilter: draft.setPaletteFilter,
     starting,
     submitting,
     submitDialogOpen,
@@ -655,9 +486,9 @@ export function useExamSession(assessmentId: string) {
     elapsedSeconds,
     loadingAttemptId,
     load,
-    deadlineInfo,
-    remainingSeconds,
-    liveElapsedSeconds,
+    deadlineInfo: timer.deadlineInfo,
+    remainingSeconds: timer.remainingSeconds,
+    liveElapsedSeconds: timer.liveElapsedSeconds,
     flaggedSet,
     totalPages,
     safePage,
@@ -667,16 +498,16 @@ export function useExamSession(assessmentId: string) {
     resumeDraftExam,
     discardDraft,
     handleReviewAttempt,
-    handleSelectOption,
-    handleClearSelection,
-    handleToggleFlag,
+    handleSelectOption: draft.handleSelectOption,
+    handleClearSelection: draft.handleClearSelection,
+    handleToggleFlag: draft.handleToggleFlag,
     jumpToQuestionIndex,
     jumpNextMatching,
     answeredCount,
     unansweredNumbers,
     flaggedNumbers,
-    isCriticalTime,
-    isWarningTime,
+    isCriticalTime: timer.isCriticalTime,
+    isWarningTime: timer.isWarningTime,
     isFinalAttempt,
     confirmSubmit,
     leaveExam,

@@ -22,32 +22,17 @@ import type {
 import { useLocale } from "@/lib/i18n/use-locale";
 import { useSiteSettings } from "@/lib/site-settings-context";
 import { useAdminResource } from "@/hooks/useAdminResource";
-import { useStudyClock } from "@/hooks/useStudyClock";
 import { type WatermarkIdentity } from "@/components/learning/ContentWatermarkOverlay";
 import {
   getLessonPlayerRules,
-  videoThreshold,
   type StudioTab,
 } from "@/components/courses/player/lesson-player-rules";
-
-const HEARTBEAT_MS = 15_000;
-function pendingWatch(key: string) {
-  try {
-    const value = Number(sessionStorage.getItem(key));
-    return Number.isInteger(value) && value > 0 && value <= 86400 ? value : 0;
-  } catch {
-    return 0;
-  }
-}
-
-function recordWatch(key: string, value: number, confirmed = false) {
-  try {
-    if (confirmed) {
-      if (pendingWatch(key) <= value) sessionStorage.removeItem(key);
-    } else if (value > pendingWatch(key))
-      sessionStorage.setItem(key, String(value));
-  } catch {}
-}
+import { useLessonNavigation } from "@/hooks/useLessonNavigation";
+import {
+  pendingWatch,
+  recordWatch,
+  useLessonPlaybackSync,
+} from "@/hooks/useLessonPlaybackSync";
 
 export function useCourseLessonPlayer(courseId: string, lessonId: string) {
   const { data: session, status } = useSession();
@@ -83,24 +68,18 @@ export function useCourseLessonPlayer(courseId: string, lessonId: string) {
   const [overallProgress, setOverallProgress] = useState(0);
   const [isMarkingComplete, setIsMarkingComplete] = useState(false);
   const [loadError, setLoadError] = useState(false);
-  const [videoDuration, setVideoDuration] = useState<number | null>(null);
-  const [videoPlaying, setVideoPlaying] = useState(false);
-  const [audioPlaying, setAudioPlaying] = useState(false);
-  const [scrolledToEnd, setScrolledToEnd] = useState(false);
   const [activeTab, setActiveTab] = useState<StudioTab>("content");
   const [focusMode, setFocusMode] = useState(false);
-  const [pendingTargetLessonId, setPendingTargetLessonId] = useState<
-    string | null
-  >(null);
   const [reviewState, setReviewState] =
     useState<LearnerCourseReviewState | null>(null);
   const [reviewDialogOpen, setReviewDialogOpen] = useState(false);
   const [surveyState, setSurveyState] =
     useState<LearnerCourseSurveyState | null>(null);
   const [surveyDialogOpen, setSurveyDialogOpen] = useState(false);
-  const contentEndRef = useRef<HTMLDivElement | null>(null);
   const autoCompletedRef = useRef(false);
   const autoCompleteRetryAtRef = useRef(0);
+  const totalWatchRef = useRef(0);
+  const effectiveDurationRef = useRef<number | null>(null);
 
   const primaryMedia = currentLesson?.primaryMedia ?? null;
   const hasPrimaryVideoAsset = Boolean(
@@ -119,80 +98,169 @@ export function useCourseLessonPlayer(courseId: string, lessonId: string) {
     currentLesson.videoDurationSeconds > 0
       ? currentLesson.videoDurationSeconds
       : null;
-  const effectiveVideoDuration = dbVideoDuration ?? videoDuration;
 
-  const studySeconds = useStudyClock(
-    Boolean(currentLesson && !currentLesson.locked) &&
-      (hasVideoLesson
-        ? videoPlaying
-        : hasPrimaryAudioAsset
-          ? audioPlaying
-          : true),
+  const maybeAutoOpenReview = useCallback(
+    (state: LearnerCourseReviewState | null) => {
+      if (!state?.eligible || state.review) return false;
+      try {
+        const key = `course-review-prompted:${courseId}`;
+        if (window.sessionStorage.getItem(key)) return false;
+        window.sessionStorage.setItem(key, "1");
+      } catch {}
+      setReviewDialogOpen(true);
+      return true;
+    },
+    [courseId],
   );
-  const serverWatchSeconds = currentLesson?.watchTime ?? 0;
-  const totalSeconds = Math.min(
-    86400,
-    Math.max(serverWatchSeconds, (initialWatch ?? 0) + studySeconds),
+
+  const markAsCompleted = useCallback(
+    async (options?: {
+      suppressAutoPrompt?: boolean;
+    }): Promise<{
+      saved: boolean;
+      approved?: boolean;
+      reviewState: LearnerCourseReviewState | null;
+    }> => {
+      if (!currentLesson || !token || completionLock.current) {
+        return { saved: false, reviewState: null };
+      }
+
+      const request = dataRequest.current;
+      completionLock.current = true;
+      try {
+        setIsMarkingComplete(true);
+        const videoDurationSeconds = effectiveDurationRef.current;
+
+        await updateVideoProgress(
+          {
+            lessonId: currentLesson.id,
+            courseId: courseId,
+            completed: true,
+            watchTime: totalWatchRef.current,
+            ...(hasVideoLesson && videoDurationSeconds
+              ? { videoDurationSeconds: Math.floor(videoDurationSeconds) }
+              : {}),
+          },
+          token,
+        );
+
+        if (request?.signal.aborted) return { saved: false, reviewState: null };
+        recordWatch(watchKey, 86400, true);
+        setCurrentLesson((lesson) =>
+          lesson ? { ...lesson, completed: true } : lesson,
+        );
+        const [refreshed, refreshedReview] = await Promise.all([
+          getCourseVideosProgress(courseId, token).catch(() => null),
+          fetchLearnerCourseReview(courseId, token).catch(() => null),
+        ]);
+        if (request?.signal.aborted) return { saved: false, reviewState: null };
+        setHasCertificate(refreshed?.hasCertificate === true);
+        setCourse((prev) =>
+          prev
+            ? {
+                ...prev,
+                lessons: prev.lessons.map((l) =>
+                  l.id === currentLesson.id ? { ...l, completed: true } : l,
+                ),
+              }
+            : prev,
+        );
+        if (refreshed) setOverallProgress(refreshed.overallProgress);
+        if (refreshedReview) {
+          setReviewState(refreshedReview);
+          if (!options?.suppressAutoPrompt) {
+            maybeAutoOpenReview(refreshedReview);
+          }
+        }
+        autoCompleteRetryAtRef.current = 0;
+        toast.success(d.lessonSaved);
+        return {
+          saved: true,
+          approved: refreshed?.hasCertificate === true,
+          reviewState: refreshedReview,
+        };
+      } catch (error) {
+        if (request?.signal.aborted) return { saved: false, reviewState: null };
+        autoCompletedRef.current = false;
+        autoCompleteRetryAtRef.current = Date.now() + 15_000;
+        console.error("Error marking lesson as completed:", error);
+        const code = (
+          error as { response?: { data?: { code?: string } } } | undefined
+        )?.response?.data?.code;
+        toast.error(
+          code === "ASSESSMENT_REQUIRED_NOT_PASSED"
+            ? d.assessmentRequiredToast
+            : code === "HOMEWORK_REQUIRED_NOT_SUBMITTED"
+              ? d.homeworkRequiredToast
+              : code === "LESSON_CONDITIONS_NOT_MET"
+                ? d.conditionsNotMetToast
+                : d.progressFailed,
+        );
+        return { saved: false, reviewState: null };
+      } finally {
+        completionLock.current = false;
+        setIsMarkingComplete(false);
+      }
+    },
+    [
+      courseId,
+      currentLesson,
+      watchKey,
+      d.assessmentRequiredToast,
+      d.conditionsNotMetToast,
+      d.homeworkRequiredToast,
+      d.lessonSaved,
+      d.progressFailed,
+      hasVideoLesson,
+      maybeAutoOpenReview,
+      token,
+    ],
   );
-  const lessonAlreadyCompleted = Boolean(currentLesson?.completed);
-  const activeLessonId = currentLesson?.id;
 
-  const totalRef = useRef(0);
+  const currentHasUnmetRequiredQuiz = Boolean(
+    currentLesson &&
+    (course?.assessmentLinks ?? []).some(
+      (link) =>
+        link.placement === "CHAPTER" &&
+        link.chapterId === currentLesson.id &&
+        link.requiredForCompletion &&
+        !passedAssessmentIds.has(link.assessmentId),
+    ),
+  );
+  const currentHasUnmetRequiredHw = Boolean(
+    currentLesson &&
+    homework?.homeworkEnabled &&
+    homework.items.some(
+      (item) =>
+        item.lessonId === currentLesson.id &&
+        item.requiredForCompletion &&
+        item.submission?.currentStatus !== "SUBMITTED" &&
+        item.submission?.currentStatus !== "APPROVED",
+    ),
+  );
 
-  useEffect(() => {
-    totalRef.current = totalSeconds;
-  }, [totalSeconds]);
-
-  useEffect(() => {
-    if (
-      !token ||
-      !activeLessonId ||
-      currentLesson?.locked ||
-      lessonAlreadyCompleted
-    )
-      return;
-    let confirmed = serverWatchSeconds;
-    const pending = new Set<number>();
-
-    const flush = () => {
-      const value = totalRef.current;
-      if (value <= confirmed || pending.has(value)) return;
-      recordWatch(watchKey, value);
-      pending.add(value);
-      void updateVideoProgress(
-        { lessonId: activeLessonId, courseId, watchTime: value },
-        token,
-      )
-        .then((row) => {
-          if (!Number.isFinite(row?.watchTime)) return;
-          confirmed = Math.max(confirmed, row.watchTime);
-          recordWatch(watchKey, confirmed, true);
-        })
-        .catch(() => undefined)
-        .finally(() => pending.delete(value));
-    };
-    const onVisibility = () => {
-      if (document.hidden) flush();
-    };
-
-    const timer = window.setInterval(flush, HEARTBEAT_MS);
-    document.addEventListener("visibilitychange", onVisibility);
-    window.addEventListener("pagehide", flush);
-    return () => {
-      window.clearInterval(timer);
-      document.removeEventListener("visibilitychange", onVisibility);
-      window.removeEventListener("pagehide", flush);
-      flush();
-    };
-  }, [
-    watchKey,
+  const playback = useLessonPlaybackSync({
     token,
-    activeLessonId,
-    currentLesson?.locked,
     courseId,
-    serverWatchSeconds,
-    lessonAlreadyCompleted,
-  ]);
+    watchKey,
+    currentLesson,
+    initialWatch,
+    hasPrimaryAudioAsset,
+    hasVideoLesson,
+    dbVideoDuration,
+    currentHasUnmetRequiredQuiz,
+    currentHasUnmetRequiredHw,
+    activeTab,
+    completionLock,
+    autoCompletedRef,
+    autoCompleteRetryAtRef,
+    markAsCompleted,
+  });
+
+  useEffect(() => {
+    totalWatchRef.current = playback.totalSeconds;
+    effectiveDurationRef.current = playback.effectiveVideoDuration;
+  }, [playback.effectiveVideoDuration, playback.totalSeconds]);
 
   const loadCourseData = useCallback(async () => {
     if (!token) return;
@@ -329,336 +397,57 @@ export function useCourseLessonPlayer(courseId: string, lessonId: string) {
     }
   };
 
-  const maybeAutoOpenReview = useCallback(
-    (state: LearnerCourseReviewState | null) => {
-      if (!state?.eligible || state.review) return false;
-      try {
-        const key = `course-review-prompted:${courseId}`;
-        if (window.sessionStorage.getItem(key)) return false;
-        window.sessionStorage.setItem(key, "1");
-      } catch {}
-      setReviewDialogOpen(true);
-      return true;
-    },
-    [courseId],
+  const rules =
+    course && currentLesson
+      ? getLessonPlayerRules({
+          d,
+          course,
+          currentLesson,
+          homework,
+          passedAssessmentIds,
+          scrolledToEnd: playback.scrolledToEnd,
+          activeTab,
+          primaryMedia,
+          hasPrimaryVideoAsset,
+          hasVideoLesson,
+          dbVideoDuration,
+          effectiveVideoDuration: playback.effectiveVideoDuration,
+          totalSeconds: playback.totalSeconds,
+        })
+      : null;
+
+  const certificateReady = Boolean(
+    rules && hasCertificate && rules.certificateReady,
   );
 
-  const markAsCompleted = useCallback(
-    async (options?: {
-      suppressAutoPrompt?: boolean;
-    }): Promise<{
-      saved: boolean;
-      approved?: boolean;
-      reviewState: LearnerCourseReviewState | null;
-    }> => {
-      if (!currentLesson || !token || completionLock.current) {
-        return { saved: false, reviewState: null };
-      }
-
-      const request = dataRequest.current;
-      completionLock.current = true;
-      try {
-        setIsMarkingComplete(true);
-
-        await updateVideoProgress(
-          {
-            lessonId: currentLesson.id,
-            courseId: courseId,
-            completed: true,
-            watchTime: totalRef.current,
-            ...(hasVideoLesson && effectiveVideoDuration
-              ? { videoDurationSeconds: Math.floor(effectiveVideoDuration) }
-              : {}),
-          },
-          token,
-        );
-
-        if (request?.signal.aborted) return { saved: false, reviewState: null };
-        recordWatch(watchKey, 86400, true);
-        setCurrentLesson((lesson) =>
-          lesson ? { ...lesson, completed: true } : lesson,
-        );
-        const [refreshed, refreshedReview] = await Promise.all([
-          getCourseVideosProgress(courseId, token).catch(() => null),
-          fetchLearnerCourseReview(courseId, token).catch(() => null),
-        ]);
-        if (request?.signal.aborted) return { saved: false, reviewState: null };
-        setHasCertificate(refreshed?.hasCertificate === true);
-        setCourse((prev) =>
-          prev
-            ? {
-                ...prev,
-                lessons: prev.lessons.map((l) =>
-                  l.id === currentLesson.id ? { ...l, completed: true } : l,
-                ),
-              }
-            : prev,
-        );
-        if (refreshed) setOverallProgress(refreshed.overallProgress);
-        if (refreshedReview) {
-          setReviewState(refreshedReview);
-          if (!options?.suppressAutoPrompt) {
-            maybeAutoOpenReview(refreshedReview);
-          }
-        }
-        autoCompleteRetryAtRef.current = 0;
-        toast.success(d.lessonSaved);
-        return {
-          saved: true,
-          approved: refreshed?.hasCertificate === true,
-          reviewState: refreshedReview,
-        };
-      } catch (error) {
-        if (request?.signal.aborted) return { saved: false, reviewState: null };
-        autoCompletedRef.current = false;
-        autoCompleteRetryAtRef.current = Date.now() + 15_000;
-        console.error("Error marking lesson as completed:", error);
-        const code = (
-          error as { response?: { data?: { code?: string } } } | undefined
-        )?.response?.data?.code;
-        toast.error(
-          code === "ASSESSMENT_REQUIRED_NOT_PASSED"
-            ? d.assessmentRequiredToast
-            : code === "HOMEWORK_REQUIRED_NOT_SUBMITTED"
-              ? d.homeworkRequiredToast
-              : code === "LESSON_CONDITIONS_NOT_MET"
-                ? d.conditionsNotMetToast
-                : d.progressFailed,
-        );
-        return { saved: false, reviewState: null };
-      } finally {
-        completionLock.current = false;
-        setIsMarkingComplete(false);
-      }
-    },
-    [
-      courseId,
-      currentLesson,
-      watchKey,
-      d.assessmentRequiredToast,
-      d.conditionsNotMetToast,
-      d.homeworkRequiredToast,
-      d.lessonSaved,
-      d.progressFailed,
-      hasVideoLesson,
-      maybeAutoOpenReview,
-      token,
-      effectiveVideoDuration,
-    ],
-  );
-
-  const contentExists = Boolean(currentLesson?.content?.trim());
-  useEffect(() => {
-    const el = contentEndRef.current;
-    if (!el || !contentExists || scrolledToEnd) return;
-    const observer = new IntersectionObserver(
-      (entries) => {
-        if (entries.some((entry) => entry.isIntersecting)) {
-          setScrolledToEnd(true);
-          observer.disconnect();
-        }
-      },
-      { threshold: 0.1 },
-    );
-    observer.observe(el);
-    return () => observer.disconnect();
-  }, [contentExists, scrolledToEnd, activeTab]);
-
-  const currentHasUnmetRequiredQuiz = Boolean(
-    currentLesson &&
-    (course?.assessmentLinks ?? []).some(
-      (link) =>
-        link.placement === "CHAPTER" &&
-        link.chapterId === currentLesson.id &&
-        link.requiredForCompletion &&
-        !passedAssessmentIds.has(link.assessmentId),
-    ),
-  );
-  const currentHasUnmetRequiredHw = Boolean(
-    currentLesson &&
-    homework?.homeworkEnabled &&
-    homework.items.some(
-      (item) =>
-        item.lessonId === currentLesson.id &&
-        item.requiredForCompletion &&
-        item.submission?.currentStatus !== "SUBMITTED" &&
-        item.submission?.currentStatus !== "APPROVED",
-    ),
-  );
-  useEffect(() => {
-    if (
-      !hasVideoLesson ||
-      !currentLesson ||
-      currentLesson.locked ||
-      currentLesson.completed ||
-      currentHasUnmetRequiredQuiz ||
-      currentHasUnmetRequiredHw ||
-      autoCompletedRef.current ||
-      completionLock.current ||
-      Date.now() < autoCompleteRetryAtRef.current
-    ) {
-      return;
-    }
-    const required = videoThreshold(
-      dbVideoDuration,
-      effectiveVideoDuration,
-      currentLesson.videoCompletionPercent ?? 100,
-      currentLesson.minReadMinutes ?? 0,
-    );
-    if (required > 0 && totalSeconds >= required) {
-      const timer = window.setTimeout(() => {
-        if (completionLock.current) return;
-        autoCompletedRef.current = true;
-        void markAsCompleted();
-      }, 0);
-      return () => window.clearTimeout(timer);
-    }
-    return undefined;
-  }, [
-    currentHasUnmetRequiredHw,
-    currentHasUnmetRequiredQuiz,
-    currentLesson,
-    dbVideoDuration,
-    effectiveVideoDuration,
-    hasVideoLesson,
+  const navigation = useLessonNavigation({
+    courseId,
+    lessons: course?.lessons ?? [],
+    currentLessonId: currentLesson?.id,
+    currentLessonCompleted: Boolean(currentLesson?.completed),
+    nextLessonId: rules?.nextLesson?.id,
+    isMarkingComplete,
+    unmetPreCourseCount: rules?.unmetPreCourseAssessments.length ?? 0,
+    firstBlockingChapterIndex: rules?.firstBlockingChapterIndex ?? -1,
+    nextChapterLocked: rules?.nextChapterLocked ?? false,
+    chapterQuizMet: rules?.chapterQuizMet ?? false,
+    chapterHomeworkMet: rules?.chapterHomeworkMet ?? false,
+    canComplete: rules?.canComplete ?? false,
+    certificateReady,
+    certificationEnabled: rules?.certificationEnabled ?? false,
+    incompleteReason: rules?.incompleteReason ?? "",
+    d,
+    router,
+    setActiveTab,
     markAsCompleted,
-    totalSeconds,
-  ]);
+    maybeAutoOpenReview,
+  });
 
   if (isLoading || redirecting) return { status: "loading", d } as const;
   if (loadError) return { status: "error", d, loadCourseData } as const;
-  if (!course || !currentLesson) return { status: "missing", d } as const;
-
-  const {
-    completedLessons,
-    totalLessons,
-    currentIndex,
-    prevLesson,
-    nextLesson,
-    hasNonVideoPrimaryAsset,
-    hasRichContent,
-    attachments,
-    glossaryItems,
-    assessmentLinks,
-    chapterAssessments,
-    chapterRequiredAssessments,
-    courseLevelAssessments,
-    unmetPreCourseAssessments,
-    chapterHomework,
-    workCount,
-    firstBlockingChapterIndex,
-    isBlockedByPreviousChapter,
-    blockingLesson,
-    blockingLessonQuizzes,
-    blockingLessonHomework,
-    blockingReturnedHomework,
-    currentChapterReturnedHomework,
-    nextChapterLocked,
-    rule,
-    chapterHomeworkMet,
-    requireScrollEnd,
-    ruleMet,
-    chapterQuizMet,
-    canComplete,
-    certificationEnabled,
-    requiredHomeworkState,
-    chapterHomeworkState,
-    chapterRequiredAssessmentState,
-    chapterAssessmentState,
-    courseRequiredAssessmentState,
-    certificateReady: meetsRequirements,
-    tabs,
-    effectiveTab,
-    incompleteReason,
-  } = getLessonPlayerRules({
-    d,
-    course,
-    currentLesson,
-    homework,
-    passedAssessmentIds,
-    scrolledToEnd,
-    activeTab,
-    primaryMedia,
-    hasPrimaryVideoAsset,
-    hasVideoLesson,
-    dbVideoDuration,
-    effectiveVideoDuration,
-    totalSeconds,
-  });
-
-  const certificateReady = hasCertificate && meetsRequirements;
-  const handleNavigateToLesson = async (targetLessonId: string) => {
-    if (isMarkingComplete || targetLessonId === currentLesson.id) return;
-    const targetIndex = course.lessons.findIndex(
-      (l) => l.id === targetLessonId,
-    );
-    const targetLocked =
-      targetIndex < 0 ||
-      course.lessons[targetIndex].locked ||
-      unmetPreCourseAssessments.length > 0 ||
-      (firstBlockingChapterIndex >= 0 &&
-        targetIndex > firstBlockingChapterIndex);
-    if (targetLocked) {
-      setActiveTab("work");
-      toast.error(
-        !chapterQuizMet ? d.assessmentRequiredToast : d.homeworkRequiredToast,
-      );
-      return;
-    }
-    if (currentLesson.completed) {
-      router.push(`/courses/${courseId}/lessons/${targetLessonId}`);
-      return;
-    }
-    if (canComplete) {
-      const { saved } = await markAsCompleted();
-      if (!saved) return;
-      router.push(`/courses/${courseId}/lessons/${targetLessonId}`);
-      return;
-    }
-    setPendingTargetLessonId(targetLessonId);
-  };
-
-  const handleProceedNext = async () => {
-    if (isMarkingComplete) return;
-    if (nextChapterLocked || !chapterQuizMet || !chapterHomeworkMet) {
-      setActiveTab("work");
-      toast.error(
-        !chapterQuizMet ? d.assessmentRequiredToast : d.homeworkRequiredToast,
-      );
-      return;
-    }
-    if (currentLesson.completed) {
-      if (nextLesson) {
-        router.push(`/courses/${courseId}/lessons/${nextLesson.id}`);
-      } else if (certificateReady) {
-        router.push(`/courses/${courseId}/certificate`);
-      }
-      return;
-    }
-    if (canComplete) {
-      const {
-        saved,
-        approved,
-        reviewState: latestReview,
-      } = await markAsCompleted({
-        suppressAutoPrompt: true,
-      });
-      if (!saved) return;
-      if (nextLesson) {
-        router.push(`/courses/${courseId}/lessons/${nextLesson.id}`);
-      } else if (maybeAutoOpenReview(latestReview)) {
-        return;
-      } else if (approved && certificationEnabled) {
-        router.push(`/courses/${courseId}/certificate`);
-      }
-      return;
-    }
-    if (nextLesson) {
-      setPendingTargetLessonId(nextLesson.id);
-    } else {
-      toast.error(incompleteReason);
-    }
-  };
+  if (!course || !currentLesson || !rules) {
+    return { status: "missing", d } as const;
+  }
 
   return {
     status: "ready",
@@ -674,15 +463,15 @@ export function useCourseLessonPlayer(courseId: string, lessonId: string) {
     passedAssessmentIds,
     overallProgress,
     isMarkingComplete,
-    setVideoDuration,
-    setVideoPlaying,
-    setAudioPlaying,
-    scrolledToEnd,
+    setVideoDuration: playback.setVideoDuration,
+    setVideoPlaying: playback.setVideoPlaying,
+    setAudioPlaying: playback.setAudioPlaying,
+    scrolledToEnd: playback.scrolledToEnd,
     setActiveTab,
     focusMode,
     setFocusMode,
-    pendingTargetLessonId,
-    setPendingTargetLessonId,
+    pendingTargetLessonId: navigation.pendingTargetLessonId,
+    setPendingTargetLessonId: navigation.setPendingTargetLessonId,
     reviewState,
     setReviewState,
     reviewDialogOpen,
@@ -691,7 +480,7 @@ export function useCourseLessonPlayer(courseId: string, lessonId: string) {
     setSurveyState,
     surveyDialogOpen,
     setSurveyDialogOpen,
-    contentEndRef,
+    contentEndRef: playback.contentEndRef,
     primaryMedia,
     hasPrimaryAudioAsset,
     effectiveVideoUrl,
@@ -710,47 +499,47 @@ export function useCourseLessonPlayer(courseId: string, lessonId: string) {
       );
       if (latest) setSurveyState(latest);
     },
-    completedLessons,
-    totalLessons,
-    currentIndex,
-    prevLesson,
-    nextLesson,
-    hasNonVideoPrimaryAsset,
-    hasRichContent,
-    attachments,
-    glossaryItems,
-    assessmentLinks,
-    chapterAssessments,
-    chapterRequiredAssessments,
-    courseLevelAssessments,
-    unmetPreCourseAssessments,
-    chapterHomework,
-    workCount,
-    firstBlockingChapterIndex,
-    isBlockedByPreviousChapter,
-    blockingLesson,
-    blockingLessonQuizzes,
-    blockingLessonHomework,
-    blockingReturnedHomework,
-    currentChapterReturnedHomework,
-    nextChapterLocked,
-    rule,
-    requireScrollEnd,
-    ruleMet,
-    chapterQuizMet,
-    canComplete,
-    certificationEnabled,
-    requiredHomeworkState,
-    chapterHomeworkState,
-    chapterRequiredAssessmentState,
-    chapterAssessmentState,
-    courseRequiredAssessmentState,
+    completedLessons: rules.completedLessons,
+    totalLessons: rules.totalLessons,
+    currentIndex: rules.currentIndex,
+    prevLesson: rules.prevLesson,
+    nextLesson: rules.nextLesson,
+    hasNonVideoPrimaryAsset: rules.hasNonVideoPrimaryAsset,
+    hasRichContent: rules.hasRichContent,
+    attachments: rules.attachments,
+    glossaryItems: rules.glossaryItems,
+    assessmentLinks: rules.assessmentLinks,
+    chapterAssessments: rules.chapterAssessments,
+    chapterRequiredAssessments: rules.chapterRequiredAssessments,
+    courseLevelAssessments: rules.courseLevelAssessments,
+    unmetPreCourseAssessments: rules.unmetPreCourseAssessments,
+    chapterHomework: rules.chapterHomework,
+    workCount: rules.workCount,
+    firstBlockingChapterIndex: rules.firstBlockingChapterIndex,
+    isBlockedByPreviousChapter: rules.isBlockedByPreviousChapter,
+    blockingLesson: rules.blockingLesson,
+    blockingLessonQuizzes: rules.blockingLessonQuizzes,
+    blockingLessonHomework: rules.blockingLessonHomework,
+    blockingReturnedHomework: rules.blockingReturnedHomework,
+    currentChapterReturnedHomework: rules.currentChapterReturnedHomework,
+    nextChapterLocked: rules.nextChapterLocked,
+    rule: rules.rule,
+    requireScrollEnd: rules.requireScrollEnd,
+    ruleMet: rules.ruleMet,
+    chapterQuizMet: rules.chapterQuizMet,
+    canComplete: rules.canComplete,
+    certificationEnabled: rules.certificationEnabled,
+    requiredHomeworkState: rules.requiredHomeworkState,
+    chapterHomeworkState: rules.chapterHomeworkState,
+    chapterRequiredAssessmentState: rules.chapterRequiredAssessmentState,
+    chapterAssessmentState: rules.chapterAssessmentState,
+    courseRequiredAssessmentState: rules.courseRequiredAssessmentState,
     certificateReady,
-    tabs,
-    effectiveTab,
-    incompleteReason,
-    handleNavigateToLesson,
-    handleProceedNext,
+    tabs: rules.tabs,
+    effectiveTab: rules.effectiveTab,
+    incompleteReason: rules.incompleteReason,
+    handleNavigateToLesson: navigation.handleNavigateToLesson,
+    handleProceedNext: navigation.handleProceedNext,
   } as const;
 }
 
