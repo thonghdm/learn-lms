@@ -76,9 +76,9 @@ backend/
   test/gate3-learning-data-integrity.e2e-spec.ts edit
 ~~~
 
-- [ ] Pin legacy-default grader access, assignment visibility for user, role and ancestor unit, denied users, attempt history, optional fields, 101-row export, exact ten headings, quoting and audit metadata.
-- [ ] Move only the row array construction L2204 area into a typed projection. Preserve 100-row sequential reads, Date versus string handling and audit before final escaping. No changes to upload, purge, attempt grants or review.
-- [ ] Compare both stringIds implementations with null, mixed arrays, duplicates and empty strings. Replace only these two identical filters with a dependency-free reader if shared use justifies the extra file. Keep target interpretation, sorting, scoring and access checks local.
+- [x] Pin legacy-default grader access, assignment visibility for user, role and ancestor unit, denied users, attempt history, optional fields, 101-row export, exact ten headings, quoting and audit metadata.
+- [x] Move only the row array construction L2204 area into a typed projection. Preserve 100-row sequential reads, Date versus string handling and audit before final escaping. No changes to upload, purge, attempt grants or review.
+- [x] Compare both stringIds implementations with null, mixed arrays, duplicates and empty strings. Replace only these two identical filters with a dependency-free reader if shared use justifies the extra file. Keep target interpretation, sorting, scoring and access checks local.
 
 ## Wave 5 · Certificate template references
 

@@ -1,3 +1,4 @@
+import { readStringIds } from '../common/string-ids';
 import { activeAcademicUser } from '../team-center/team-scope.service';
 import {
   publishAssessmentVersionInTx,
@@ -247,9 +248,9 @@ export class LearnerWorkService {
 
     for (const assignment of assignments) {
       const matches =
-        this.stringIds(assignment.userIds).includes(userId) ||
-        this.stringIds(assignment.roleIds).some((id) => roleIds.includes(id)) ||
-        this.stringIds(assignment.orgUnitIds).some((id) =>
+        readStringIds(assignment.userIds).includes(userId) ||
+        readStringIds(assignment.roleIds).some((id) => roleIds.includes(id)) ||
+        readStringIds(assignment.orgUnitIds).some((id) =>
           ancestorIds.includes(id),
         );
       if (!matches) continue;
@@ -1355,9 +1356,9 @@ export class LearnerWorkService {
     );
     const matchedAssignments = assessment.assignments.filter(
       (a) =>
-        this.stringIds(a.userIds).includes(userId) ||
-        this.stringIds(a.roleIds).some((id) => roleIds.includes(id)) ||
-        this.stringIds(a.orgUnitIds).some((id) => ancestorIds.includes(id)),
+        readStringIds(a.userIds).includes(userId) ||
+        readStringIds(a.roleIds).some((id) => roleIds.includes(id)) ||
+        readStringIds(a.orgUnitIds).some((id) => ancestorIds.includes(id)),
     );
 
     const allowed =
@@ -1515,11 +1516,5 @@ export class LearnerWorkService {
       current = current.parentId ? unitsById.get(current.parentId) : undefined;
     }
     return ids;
-  }
-
-  private stringIds(value: unknown) {
-    return Array.isArray(value)
-      ? value.filter((id): id is string => typeof id === 'string')
-      : [];
   }
 }

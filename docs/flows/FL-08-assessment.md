@@ -109,3 +109,8 @@ Khi thi đạt POST_COURSE đồng thời với hoàn thành bài cuối, kiểm
 - **Chính sách tiết lộ đáp án (`BIZ-06`):** `getAttemptReview` và kết quả nộp bài áp dụng giao điểm nghiêm ngặt hơn giữa `assessment.answerRevealRule` hiện hành và `version.answerRevealRule` của snapshot (`NEVER > AFTER_PERFECT > AFTER_PASS > ALWAYS`), không làm thay đổi điểm lịch sử.
 - **Lượt thi cũ (`BIZ-08`):** Các `AssessmentAttempt` có `versionId = null` giữ nguyên dữ liệu đã lưu và trả `legacyDetailsUnavailable: true`, `revealAnswers: false`, `results: []` (UI ẩn danh sách câu hỏi hiện tại).
 - **Hồi quy (`gate3-learning-data-integrity.e2e-spec.ts`, `admin-courses.e2e-spec.ts`):** PASS `G3-01..G3-07` và ca `requires and enforces a server session` trên PostgreSQL 16.
+
+## Cập nhật Wave 4 (Hợp nhất đọc chuỗi ID mục tiêu)
+
+- **Phạm vi cấu trúc:** Hợp nhất hàm lọc mảng chuỗi ID (`readStringIds`) từ `backend/src/learner/learner-work.service.ts` sang module thuần `backend/src/common/string-ids.ts` dùng chung với `HomeworkService`.
+- **Hành vi được bảo toàn:** Giữ nguyên logic đối chiếu `userIds`, `roleIds` và tổ tiên `orgUnitIds` trong `LearnerWorkService` (`listAssessments`, `getAssessment`), bảo toàn xử lý mảng rỗng, phần tử không phải chuỗi, giá trị không phải mảng và thứ tự gốc. Xem [Báo cáo Wave 4](../refactoring/wave-4.md).

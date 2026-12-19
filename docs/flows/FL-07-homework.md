@@ -118,6 +118,11 @@ POST `/admin/courses/:id/homework/submissions/:submissionId/grant-attempts` nh�
 - [ ] Gỡ đơn vị cuối khi đang xem, thử chấm, cấp lượt, tải tệp, CSV và ZIP. Không được thấy dữ liệu ngoài phạm vi.
 - [ ] Giữ hai cửa sổ ở cùng revision. Chấm hai lần hoặc cấp lượt đồng thời chỉ ghi một kết quả. Lý do trắng bị chặn, lỗi giữ nội dung đã nhập.
 - [ ] Trả lượt cuối không tự cấp lượt. Cấp lượt rồi xem lại phản hồi, tệp và hạn cũ. Nộp thành công mới chuyển SUBMITTED.
+
+## Cập nhật Wave 4 (Tách dựng dòng CSV & đọc chuỗi ID)
+
+- **Phạm vi cấu trúc:** Tách dựng mảng 10 cột CSV xuất bài nộp (`projectHomeworkSubmissionCsvRows`, `HOMEWORK_SUBMISSION_CSV_HEADERS`) từ `backend/src/homework/homework.service.ts` sang module thuần `backend/src/homework/submission-csv-rows.ts`, và hợp nhất hàm đọc mảng chuỗi ID (`readStringIds`) sang `backend/src/common/string-ids.ts` dùng chung với `LearnerWorkService`.
+- **Hành vi được bảo toàn:** Giữ nguyên phân quyền `legacy-default` và `OrgUnit`, đọc tuần tự từng trang 100 dòng, 10 tiêu đề cột tiếng Anh cố định, định dạng `Date` ISO / trường tùy chọn, ghi `AuditLog` (`HOMEWORK.SUBMISSIONS_EXPORTED`) trước bước escape `csvCell`, UTF-8 BOM và `\r\n`. Xem [Báo cáo Wave 4](../refactoring/wave-4.md).
 - [ ] Đổi lịch hoặc khóa lại chương khi tải lên. Không tạo lượt, dọn tệp chưa tham chiếu. Lưu trữ bài giữ lịch sử cá nhân và ẩn đề.
 - [ ] Kiểm tra ở 390, 767 và 768 px, đổi tài khoản, xem PDF và gửi lại khi mạng lỗi.
 

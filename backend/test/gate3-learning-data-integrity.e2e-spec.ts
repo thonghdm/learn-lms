@@ -681,4 +681,150 @@ describe('Gate 3 Learning Data Integrity (PG16)', () => {
       .send({ csv: csv + '!', skipDuplicates: false })
       .expect(409);
   });
+
+  it('characterizes assessment assignment targeting for userIds, roleIds, ancestor orgUnitIds, empty targets, and malformed JSON', async () => {
+    const parentUnit = await db.orgUnit.create({
+      data: {
+        code: 'G3-PARENT',
+        nameI18n: { en: 'Parent Unit' },
+        active: true,
+      },
+    });
+    const childUnit = await db.orgUnit.create({
+      data: {
+        code: 'G3-CHILD',
+        nameI18n: { en: 'Child Unit' },
+        parentId: parentUnit.id,
+        active: true,
+      },
+    });
+    const siblingUnit = await db.orgUnit.create({
+      data: {
+        code: 'G3-SIBLING',
+        nameI18n: { en: 'Sibling Unit' },
+        active: true,
+      },
+    });
+    const targetLearner = await seedActor(
+      'g3-target-learner',
+      'g3-target@test.local',
+      'TargetRole',
+      false,
+      {},
+      childUnit.id,
+    );
+    const outsiderLearner = await seedActor(
+      'g3-outsider-learner',
+      'g3-outsider@test.local',
+      'OutsiderRole',
+      false,
+      {},
+      siblingUnit.id,
+    );
+    const targetRole = await db.userRole.findFirstOrThrow({
+      where: { userId: targetLearner.user.id },
+      select: { roleId: true },
+    });
+
+    const createPrivateAssessment = (title: string) =>
+      db.assessment.create({
+        data: {
+          createdById: adminId,
+          title,
+          status: 'PUBLISHED',
+          visibility: 'ASSIGNED_ONLY',
+          graded: true,
+          passScore: 1,
+        },
+      });
+
+    const aUser = await createPrivateAssessment('Target User Assessment');
+    const aRole = await createPrivateAssessment('Target Role Assessment');
+    const aAncestor = await createPrivateAssessment('Target Ancestor Assessment');
+    const aEmpty = await createPrivateAssessment('Target Empty Assessment');
+    const aMalformed = await createPrivateAssessment('Target Malformed Assessment');
+
+    await db.assessmentAssignment.create({
+      data: {
+        assessmentId: aUser.id,
+        targetType: 'INDIVIDUAL',
+        userIds: [targetLearner.user.id, 123, null] as Prisma.InputJsonValue,
+        roleIds: [],
+        orgUnitIds: [],
+      },
+    });
+    await db.assessmentAssignment.create({
+      data: {
+        assessmentId: aRole.id,
+        targetType: 'GROUP',
+        userIds: [],
+        roleIds: [targetRole.roleId, ''] as Prisma.InputJsonValue,
+        orgUnitIds: [],
+      },
+    });
+    await db.assessmentAssignment.create({
+      data: {
+        assessmentId: aAncestor.id,
+        targetType: 'GROUP',
+        userIds: [],
+        roleIds: [],
+        orgUnitIds: [parentUnit.id],
+      },
+    });
+    await db.assessmentAssignment.create({
+      data: {
+        assessmentId: aEmpty.id,
+        targetType: 'GROUP',
+        userIds: [],
+        roleIds: [],
+        orgUnitIds: [],
+      },
+    });
+    await db.assessmentAssignment.create({
+      data: {
+        assessmentId: aMalformed.id,
+        targetType: 'GROUP',
+        userIds: 'not-an-array' as Prisma.InputJsonValue,
+        roleIds: { bad: true } as Prisma.InputJsonValue,
+        orgUnitIds: 42 as Prisma.InputJsonValue,
+      },
+    });
+
+    const targetList = await request(app.getHttpServer())
+      .get('/learner/assessments')
+      .set('x-internal-api-key', internalKey())
+      .set('Authorization', `Bearer ${targetLearner.token}`)
+      .expect(200);
+    const targetIds = (targetList.body.items as Array<{ id: string }>).map(
+      (item) => item.id,
+    );
+    expect(targetIds).toEqual(
+      expect.arrayContaining([aUser.id, aRole.id, aAncestor.id]),
+    );
+    expect(targetIds).not.toContain(aEmpty.id);
+    expect(targetIds).not.toContain(aMalformed.id);
+
+    const outsiderList = await request(app.getHttpServer())
+      .get('/learner/assessments')
+      .set('x-internal-api-key', internalKey())
+      .set('Authorization', `Bearer ${outsiderLearner.token}`)
+      .expect(200);
+    const outsiderIds = (outsiderList.body.items as Array<{ id: string }>).map(
+      (item) => item.id,
+    );
+    for (const id of [aUser.id, aRole.id, aAncestor.id, aEmpty.id, aMalformed.id]) {
+      expect(outsiderIds).not.toContain(id);
+    }
+
+    await request(app.getHttpServer())
+      .get(`/learner/assessments/${aAncestor.id}`)
+      .set('x-internal-api-key', internalKey())
+      .set('Authorization', `Bearer ${targetLearner.token}`)
+      .expect(200);
+    await request(app.getHttpServer())
+      .get(`/learner/assessments/${aAncestor.id}`)
+      .set('x-internal-api-key', internalKey())
+      .set('Authorization', `Bearer ${outsiderLearner.token}`)
+      .expect(403);
+  });
 });

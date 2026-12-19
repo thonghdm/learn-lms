@@ -1753,4 +1753,202 @@ describe('admin course homework assignments (e2e)', () => {
       });
     }
   });
+
+  it('characterizes 101-row homework CSV export, exact ten headings, unicode/formulas, legacy-default grader scope, and audit metadata', async () => {
+    const unit = await db.orgUnit.create({
+      data: {
+        code: 'UNIT-CSV-101',
+        nameI18n: { en: 'CSV 101 Unit' },
+        active: true,
+      },
+    });
+    const passwordHash = await bcrypt.hash('password123', 4);
+    const legacyGrader = await db.user.create({
+      data: {
+        username: 'legacy-grader-101',
+        email: 'legacy-grader-101@example.test',
+        password: passwordHash,
+        role: 'learner',
+        orgUnitId: unit.id,
+        memberships: {
+          create: { organizationId: 'default-academic', role: 'learner' },
+        },
+      },
+    });
+    await db.orgUnit.update({
+      where: { id: unit.id },
+      data: { managerUserId: legacyGrader.id },
+    });
+    const nonGrader = await db.user.create({
+      data: {
+        username: 'non-grader-101',
+        email: 'non-grader-101@example.test',
+        password: passwordHash,
+        role: 'learner',
+        orgUnitId: unit.id,
+        memberships: {
+          create: { organizationId: 'default-academic', role: 'learner' },
+        },
+      },
+    });
+    const jwt = new JwtService({ secret: jwtConstants.secret });
+    const legacyGraderToken = await signSessionToken(db, jwt, {
+      sub: legacyGrader.id,
+    });
+    const nonGraderToken = await signSessionToken(db, jwt, {
+      sub: nonGrader.id,
+    });
+
+    const createdCourse = await request(app.getHttpServer())
+      .post('/admin/courses')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({
+        title: 'CSV 101 Course',
+        description: 'CSV export characterization',
+        price: 0,
+        status: 'DRAFT',
+        instructorId: legacyGrader.id,
+        homeworkEnabled: true,
+        homeworkPrompt: 'Submit CSV test',
+      })
+      .expect(201);
+    const courseId = createdCourse.body.id as string;
+    await db.course.update({
+      where: { id: courseId },
+      data: {
+        status: 'PUBLISHED',
+        isPublic: true,
+        homeworkGraderIds: [legacyGrader.id],
+      },
+    });
+
+    const assignment = await db.homeworkAssignment.findFirstOrThrow({
+      where: { courseId, assignmentKey: 'legacy-default' },
+      select: { id: true },
+    });
+    await db.homeworkAssignment.update({
+      where: { id: assignment.id },
+      data: { status: 'PUBLISHED' },
+    });
+
+    const learnerUsers: Array<{ id: string; username: string }> = [];
+    for (let i = 0; i < 101; i++) {
+      const padded = String(i).padStart(3, '0');
+      const user = await db.user.create({
+        data: {
+          username: `csv-learner-${padded}`,
+          email: `csv-learner-${padded}@example.test`,
+          firstName: i === 0 ? 'Nguyễn' : `First${padded}`,
+          lastName: i === 0 ? 'Trần 測試' : `Last${padded}`,
+          employeeCode: i === 0 ? '=1+1' : `EMP-${padded}`,
+          password: passwordHash,
+          role: 'learner',
+          orgUnitId: unit.id,
+          memberships: {
+            create: { organizationId: 'default-academic', role: 'learner' },
+          },
+        },
+      });
+      learnerUsers.push({ id: user.id, username: user.username });
+    }
+    await db.enrollment.createMany({
+      data: learnerUsers.map((u) => ({
+        userId: u.id,
+        courseId,
+        status: 'ACTIVE',
+      })),
+    });
+
+    const submittedAt1 = new Date('2026-06-01T10:00:00.000Z');
+    const submittedAt2 = new Date('2026-06-02T11:30:00.000Z');
+    const submission = await db.homeworkSubmission.create({
+      data: {
+        assignmentId: assignment.id,
+        userId: learnerUsers[0].id,
+        currentStatus: 'SUBMITTED',
+        currentAttemptNumber: 2,
+        revision: 2,
+      },
+    });
+    await db.homeworkSubmissionAttempt.createMany({
+      data: [
+        {
+          submissionId: submission.id,
+          attemptNumber: 1,
+          status: 'RETURNED',
+          originalName: 'v1.pdf',
+          mimeType: 'application/pdf',
+          size: 10,
+          storageDriver: 'local',
+          storageKey: 'test/v1.pdf',
+          submittedAt: submittedAt1,
+          reviewNote: '=SUM(A1:A2)',
+        },
+        {
+          submissionId: submission.id,
+          attemptNumber: 2,
+          status: 'SUBMITTED',
+          originalName: 'v2.pdf',
+          mimeType: 'application/pdf',
+          size: 12,
+          storageDriver: 'local',
+          storageKey: 'test/v2.pdf',
+          submittedAt: submittedAt2,
+          reviewNote: null,
+        },
+      ],
+    });
+
+    await request(app.getHttpServer())
+      .get(`/admin/courses/${courseId}/homework/submissions/export`)
+      .set('Authorization', `Bearer ${nonGraderToken}`)
+      .expect(403);
+
+    const exportRes = await request(app.getHttpServer())
+      .get(`/admin/courses/${courseId}/homework/submissions/export`)
+      .set('Authorization', `Bearer ${legacyGraderToken}`)
+      .expect(200);
+
+    expect(exportRes.text.startsWith('\ufeff')).toBe(true);
+    const lines = exportRes.text.slice(1).split('\r\n');
+    expect(lines).toHaveLength(102);
+    expect(lines[0]).toBe(
+      '"Assignment","Username","Employee code","First name","Last name","Org unit","Status","Attempt","Submitted at","Review note"',
+    );
+    const exportedUsernames = lines
+      .slice(1)
+      .map((line) => line.split(',')[1]?.replace(/^"|"$/g, ''));
+    expect(new Set(exportedUsernames).size).toBe(101);
+    const firstLearnerLine = lines.find((line) =>
+      line.includes('"csv-learner-000"'),
+    );
+    expect(firstLearnerLine).toBe(
+      `"CSV 101 Course","csv-learner-000","\'=1+1","Nguyễn","Trần 測試","UNIT-CSV-101","SUBMITTED","2","2026-06-02T11:30:00.000Z",""`,
+    );
+
+    const auditLog = await db.auditLog.findFirst({
+      where: {
+        actorId: legacyGrader.id,
+        action: 'HOMEWORK.SUBMISSIONS_EXPORTED',
+        resourceId: courseId,
+      },
+      orderBy: { createdAt: 'desc' },
+    });
+    expect(auditLog).not.toBeNull();
+    expect(auditLog?.metadataJson).toMatchObject({
+      assignmentId: null,
+      status: null,
+      orgUnitId: null,
+      rowCount: 101,
+    });
+
+    const emptyRes = await request(app.getHttpServer())
+      .get(`/admin/courses/${courseId}/homework/submissions/export`)
+      .query({ status: 'APPROVED' })
+      .set('Authorization', `Bearer ${legacyGraderToken}`)
+      .expect(200);
+    expect(emptyRes.text).toBe(
+      '\ufeff"Assignment","Username","Employee code","First name","Last name","Org unit","Status","Attempt","Submitted at","Review note"',
+    );
+  });
 });

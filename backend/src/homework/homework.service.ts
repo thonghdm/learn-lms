@@ -1,3 +1,5 @@
+import { readStringIds } from '../common/string-ids';
+import { projectHomeworkSubmissionCsvRows } from './submission-csv-rows';
 import { createHash, randomUUID } from 'node:crypto';
 import {
   claimIdempotencyInTx,
@@ -109,12 +111,6 @@ export class HomeworkService {
     private readonly completion: CourseCompletionService,
   ) {}
 
-  private stringIds(value: Prisma.JsonValue): string[] {
-    return Array.isArray(value)
-      ? value.filter((id): id is string => typeof id === 'string')
-      : [];
-  }
-
   private async assignmentAccess(
     courseId: string,
     actorId: string,
@@ -145,7 +141,7 @@ export class HomeworkService {
     });
     const globalAccess = hasPermission(actor, 'course_homework', action);
     const assigned = (assignment: (typeof assignments)[number]) =>
-      this.stringIds(assignment.assignmentKey === 'legacy-default'
+      readStringIds(assignment.assignmentKey === 'legacy-default'
         ? course.homeworkGraderIds : assignment.graderIds).includes(actorId);
     const allowed = globalAccess
       ? assignments
@@ -1198,7 +1194,7 @@ export class HomeworkService {
     courseId: string,
     learnerUnit: string | null,
   ) {
-    const graderIds = this.stringIds(
+    const graderIds = readStringIds(
       assignment.assignmentKey === 'legacy-default'
         ? legacyGraderIds
         : assignment.graderIds,
@@ -2201,34 +2197,7 @@ export class HomeworkService {
       });
       items.push(...next.items);
     }
-    const rows = [
-      [
-        'Assignment',
-        'Username',
-        'Employee code',
-        'First name',
-        'Last name',
-        'Org unit',
-        'Status',
-        'Attempt',
-        'Submitted at',
-        'Review note',
-      ],
-      ...items.map((item) => [
-        item.assignment.title,
-        item.learner.username,
-        item.learner.employeeCode,
-        item.learner.firstName,
-        item.learner.lastName,
-        item.learner.orgUnit?.code,
-        item.status,
-        item.submission?.currentAttempt?.attemptNumber,
-        item.submission?.currentAttempt?.submittedAt instanceof Date
-          ? item.submission.currentAttempt.submittedAt.toISOString()
-          : item.submission?.currentAttempt?.submittedAt,
-        item.submission?.currentAttempt?.reviewNote,
-      ]),
-    ];
+    const rows = projectHomeworkSubmissionCsvRows(items);
     await this.audit.record({
       actorId,
       action: 'HOMEWORK.SUBMISSIONS_EXPORTED',
