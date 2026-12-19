@@ -1121,4 +1121,214 @@ describe('FL-17 V2 Phase 08 — Release 2 Acceptance Gate (G02–G05)', () => {
     expect(opAFinal.status).toBe(200);
     expect(opAFinal.body.status).toBe('COMPLETED');
   });
+
+  it('characterizes operation permission derivation across admission, worker revocation, retry, and cancel', async () => {
+    const unit = await db.orgUnit.create({
+      data: {
+        id: uid('unit'),
+        code: uid('U'),
+        nameI18n: { en: 'Char Unit' },
+        active: true,
+      },
+    });
+    const learner = await createActor([], { orgUnitId: unit.id });
+    const learner2 = await createActor([], { orgUnitId: unit.id });
+    const updaterOnly = await createActor([
+      'course_assignment:view',
+      'course_assignment:update',
+    ]);
+    const fullOperator = await createActor([
+      'course_assignment:view',
+      'course_assignment:create',
+      'course_assignment:update',
+      'course_assignment:delete',
+    ]);
+    const course = await db.course.create({
+      data: {
+        id: uid('course'),
+        code: uid('CCRS'),
+        title: 'Char Course',
+        price: 0,
+        authorId: fullOperator.userId,
+        organizationId: 'default-academic',
+        status: 'PUBLISHED',
+        isPublic: false,
+        enrollmentMode: 'ASSIGNED_ONLY',
+      },
+    });
+
+    const rule = await db.courseAssignmentRule.create({
+      data: {
+        id: uid('rule-char'),
+        courseId: course.id,
+        targetType: 'INDIVIDUAL',
+        userIds: [learner.userId],
+        policy: 'AUTO_ENROLL',
+        note: 'Char rule',
+        createdById: fullOperator.userId,
+      },
+    });
+    await db.enrollment.create({
+      data: {
+        id: uid('enr-char'),
+        userId: learner.userId,
+        courseId: course.id,
+        status: 'ACTIVE',
+      },
+    });
+
+    const delPreview = await apiPost(
+      `/admin/course-assignments/${rule.id}/delete-preview`,
+      fullOperator.token,
+    ).send({ expectedRevision: 1 });
+    expect(delPreview.status).toBe(200);
+
+    const delDenied = await apiPost(
+      `/admin/course-assignments/${rule.id}/operations/delete`,
+      updaterOnly.token,
+    ).send({
+      previewId: delPreview.body.previewId,
+      previewHash: delPreview.body.previewHash,
+      expectedRevision: delPreview.body.ruleRevision,
+      actionMode: 'DELETE_RULE_KEEP_ENROLLMENTS',
+      idempotencyKey: uid('idem-del-denied'),
+    });
+    expect(delDenied.status).toBe(403);
+
+    const delOp = await apiPost(
+      `/admin/course-assignments/${rule.id}/operations/delete`,
+      fullOperator.token,
+    ).send({
+      previewId: delPreview.body.previewId,
+      previewHash: delPreview.body.previewHash,
+      expectedRevision: delPreview.body.ruleRevision,
+      actionMode: 'DELETE_RULE_KEEP_ENROLLMENTS',
+      idempotencyKey: uid('idem-del-ok'),
+    });
+    expect(delOp.status).toBe(201);
+
+    const cancelDenied = await apiPost(
+      `/admin/assignment-operations/${delOp.body.id}/cancel`,
+      updaterOnly.token,
+    ).send({});
+    expect(cancelDenied.status).toBe(403);
+
+    const cancelOk = await apiPost(
+      `/admin/assignment-operations/${delOp.body.id}/cancel`,
+      fullOperator.token,
+    ).send({});
+    expect(cancelOk.status).toBe(200);
+    expect(cancelOk.body.status).toBe('CANCELLED');
+
+    const editPreview = await apiPost(
+      `/admin/course-assignments/${rule.id}/edit-preview`,
+      fullOperator.token,
+    ).send({
+      expectedRevision: 1,
+      policy: 'APPROVAL_REQUIRED',
+      targetType: 'INDIVIDUAL',
+      userIds: [learner2.userId],
+      orgUnitIds: [],
+      roleIds: [],
+      note: 'Revoke eligible char',
+    });
+    expect(editPreview.status).toBe(200);
+
+    const editDenied = await apiPost(
+      `/admin/course-assignments/${rule.id}/operations/edit`,
+      updaterOnly.token,
+    ).send({
+      previewId: editPreview.body.previewId,
+      previewHash: editPreview.body.previewHash,
+      expectedRevision: editPreview.body.ruleRevision,
+      removalMode: 'REVOKE_ELIGIBLE',
+      idempotencyKey: uid('idem-edit-denied'),
+      proposedPayload: {
+        policy: 'APPROVAL_REQUIRED',
+        targetType: 'INDIVIDUAL',
+        userIds: [learner2.userId],
+        orgUnitIds: [],
+        roleIds: [],
+        note: 'Revoke eligible char',
+      },
+    });
+    expect(editDenied.status).toBe(403);
+
+    const editOp = await apiPost(
+      `/admin/course-assignments/${rule.id}/operations/edit`,
+      fullOperator.token,
+    ).send({
+      previewId: editPreview.body.previewId,
+      previewHash: editPreview.body.previewHash,
+      expectedRevision: editPreview.body.ruleRevision,
+      removalMode: 'REVOKE_ELIGIBLE',
+      idempotencyKey: uid('idem-edit-ok'),
+      proposedPayload: {
+        policy: 'APPROVAL_REQUIRED',
+        targetType: 'INDIVIDUAL',
+        userIds: [learner2.userId],
+        orgUnitIds: [],
+        roleIds: [],
+        note: 'Revoke eligible char',
+      },
+    });
+    expect(editOp.status).toBe(201);
+
+    await db.role.update({
+      where: { id: fullOperator.roleId },
+      data: {
+        permissions: {
+          course_assignment: { view: true, create: true, update: true },
+        },
+      },
+    });
+
+    await worker.tick();
+
+    const opRevoked = await apiGet(
+      `/admin/assignment-operations/${editOp.body.id}`,
+      fullOperator.token,
+    );
+    expect(opRevoked.status).toBe(200);
+    expect(opRevoked.body.status).toBe('NEEDS_REVIEW');
+    expect(opRevoked.body.failureCode).toBe('ACTOR_PERMISSION_REVOKED');
+    expect(String(opRevoked.body.failureMessage)).toContain(
+      'course_assignment:delete',
+    );
+
+    const retryDenied = await apiPost(
+      `/admin/assignment-operations/${editOp.body.id}/retry`,
+      updaterOnly.token,
+    ).send({});
+    expect(retryDenied.status).toBe(403);
+
+    await db.role.update({
+      where: { id: fullOperator.roleId },
+      data: {
+        permissions: {
+          course_assignment: {
+            view: true,
+            create: true,
+            update: true,
+            delete: true,
+          },
+        },
+      },
+    });
+
+    const retryOk = await apiPost(
+      `/admin/assignment-operations/${editOp.body.id}/retry`,
+      fullOperator.token,
+    ).send({});
+    expect(retryOk.status).toBe(200);
+
+    await worker.tick();
+
+    const opCompleted = await apiGet(
+      `/admin/assignment-operations/${editOp.body.id}`,
+      fullOperator.token,
+    );
+    expect(opCompleted.status).toBe(200);
+    expect(opCompleted.body.status).toBe('COMPLETED');
+  });
 });

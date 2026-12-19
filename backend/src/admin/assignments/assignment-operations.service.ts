@@ -12,7 +12,6 @@ import {
   AssignmentOperation,
   AssignmentOperationItemStatus,
   AssignmentOperationStatus,
-  AssignmentOperationType,
   AssignmentPolicy,
   AssignmentReconciliationRequest,
   AssignmentTargetType,
@@ -52,6 +51,10 @@ import {
   expandOrgUnitTree,
   isSourceAuthoritativelyValid,
 } from './smart-revoke-decision';
+import {
+  isDeleteOperation,
+  requiredActionsForOperation,
+} from './operation-actions';
 
 export const ACTIVE_OPERATION_STATUSES: AssignmentOperationStatus[] = [
   'PENDING',
@@ -145,13 +148,6 @@ export class AssignmentOperationsService {
       return true;
     }
     return false;
-  }
-
-  private isDeleteOperation(type: AssignmentOperationType): boolean {
-    return (
-      type === 'DELETE_RULE_KEEP_ENROLLMENTS' ||
-      type === 'DELETE_RULE_REVOKE_ELIGIBLE'
-    );
   }
 
   async createDeleteRuleOperation(
@@ -1326,7 +1322,7 @@ export class AssignmentOperationsService {
       select: { type: true, proposedConfig: true, actionMode: true },
     });
     const requiredActions = existingMeta
-      ? this.requiredActionsForOperation(existingMeta)
+      ? requiredActionsForOperation(existingMeta)
       : (['update'] as const);
     return this.rbac.mutateAcademic(
       actor,
@@ -1558,7 +1554,7 @@ export class AssignmentOperationsService {
       select: { type: true },
     });
     const requiredAction =
-      existingMeta && this.isDeleteOperation(existingMeta.type)
+      existingMeta && isDeleteOperation(existingMeta.type)
         ? 'delete'
         : 'update';
     return this.rbac.mutateAcademic(
@@ -1819,7 +1815,7 @@ export class AssignmentOperationsService {
         userRoles: { include: { role: true } },
       },
     });
-    const requiredActions = this.requiredActionsForOperation(op);
+    const requiredActions = requiredActionsForOperation(op);
     const missingAction = requiredActions.find(
       (action) =>
         !actorUser || !hasPermission(actorUser, 'course_assignment', action),
@@ -2045,7 +2041,7 @@ export class AssignmentOperationsService {
 
     await this.assertLeaseStillValidInTx(tx, op.id, workerId, op.fenceToken);
 
-    const isDelete = this.isDeleteOperation(op.type);
+    const isDelete = isDeleteOperation(op.type);
     const nextDueAt = proposed.dueAt ? new Date(proposed.dueAt) : null;
     const nextNote = proposed.note ?? null;
     const nextRevision = isDelete ? rule.revision : rule.revision + 1;
@@ -2852,7 +2848,7 @@ export class AssignmentOperationsService {
             op.fenceToken,
           );
 
-          if (this.isDeleteOperation(op.type)) {
+          if (isDeleteOperation(op.type)) {
             return this.processDeleteRuleBatchInTx(
               tx,
               op,
@@ -4218,34 +4214,6 @@ export class AssignmentOperationsService {
       }
     }
     return { reconciled, pendingUserIds };
-  }
-
-  private requiredActionsForOperation(op: {
-    type: AssignmentOperationType;
-    proposedConfig: Prisma.JsonValue;
-    actionMode: string | null;
-  }): Array<'update' | 'create' | 'delete'> {
-    if (this.isDeleteOperation(op.type)) {
-      return ['delete'];
-    }
-    if (op.type === 'EDIT_RULE') {
-      const cfg = (op.proposedConfig ?? {}) as {
-        requiresCreatePermission?: boolean;
-        requiresDeletePermission?: boolean;
-        removalMode?: string;
-      };
-      const actions: Array<'update' | 'create' | 'delete'> = ['update'];
-      if (cfg.requiresCreatePermission) actions.push('create');
-      if (
-        cfg.requiresDeletePermission ||
-        op.actionMode === 'REVOKE_ELIGIBLE' ||
-        cfg.removalMode === 'REVOKE_ELIGIBLE'
-      ) {
-        actions.push('delete');
-      }
-      return actions;
-    }
-    return ['update'];
   }
 
   private sortedStringList(raw: Prisma.JsonValue | undefined): string[] {

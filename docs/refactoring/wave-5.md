@@ -277,5 +277,5 @@ Actual output (`exit 0`):
 | W5-AC26 | PASS | Only approved files changed; zero new dependencies, zero Prisma/migration changes, zero AI changes |
 | W5-AC27 | PASS | Maintainability metrics (§3) and cross-flow impact matrix (§6) completed |
 | W5-AC28 | PASS | `docs/PROJECT_OVERVIEW.md`, `docs/flows/FL-10-certificates.md`, `docs/refactoring/plan.md`, and `docs/refactoring/wave-5.md` synchronized |
-| W5-AC29 | PASS (with pre-test observation) | `backend/uploads/` excluded from git (`0` files post-test; pre-existing 2 files disappeared at `11:51 AM` before isolated unit run); frozen branches & AI exclusions preserved |
+| W5-AC29 | PARTIAL (documented historical exception) | `backend/uploads/` excluded from git (`0` files post-test). During Wave 6 Phase A storage closure, the two pre-existing 9-byte synthetic `.pdf` fixtures (`670f9ed6-...pdf`, `7faa256e-...pdf`, SHA-256 `0716F926...`) were confirmed to originate from Wave 4's non-isolated `external-certificate-safety.spec.ts` run, while the root cause of their `11:51 AM` disappearance before Wave 5 isolated unit tests could not be established from git/repo evidence; `backend/uploads/` remained at `0` files throughout isolated unit and post-change E2E runs |
 | W5-AC30 | PASS | Allowlist staging, commit inspection, push, and remote parity verified |

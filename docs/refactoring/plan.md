@@ -6,7 +6,7 @@
 
 **Stack** — TypeScript, NestJS, Prisma, PostgreSQL 16, Next.js, Jest and Playwright. One agent. [Audit](audit.md) · [Baseline sizes](inventory.md) · [Graph](graph.md).
 
-**Approval state** — Waves 1, 2, 3, and 4 approved, implemented, and closed on `refactor/clean-code-modularity` (Wave 4 implementation tip `b2a4685f87e792c7f04a42aac89edd3fe8c247dd`; see [Wave 1](wave-1.md), [Wave 2](wave-2.md), [Wave 3](wave-3.md), and [Wave 4](wave-4.md) for checks, storage-isolation procedure, and limitations). Waves 5–7 await approval. Each wave requires explicit approval against its own starting SHA. Wave 1 starts at `6e86e0c611861983715d7a335cd5cc49595af958`. For subsequent waves use the last approved remote tip and confirm no drift. Scope below is a maximum. Each wave stands alone and requires no imports from a previous extraction. Recheck line references after earlier changes.
+**Approval state** — Waves 1, 2, 3, 4, 5, and 6 approved, implemented, and closed on `refactor/clean-code-modularity` (Wave 5 implementation tip `f73537bc35a342e5ea825975b67732272427cf50`; see [Wave 1](wave-1.md), [Wave 2](wave-2.md), [Wave 3](wave-3.md), [Wave 4](wave-4.md), [Wave 5](wave-5.md), and [Wave 6](wave-6.md) for checks, storage-isolation procedure, and limitations). Wave 7 awaits approval. Each wave requires explicit approval against its own starting SHA. Wave 1 starts at `6e86e0c611861983715d7a335cd5cc49595af958`. For subsequent waves use the last approved remote tip and confirm no drift. Scope below is a maximum. Each wave stands alone and requires no imports from a previous extraction. Recheck line references after earlier changes.
 
 ## Common procedure for each approved wave
 
@@ -107,9 +107,9 @@ backend/
   test/fl17-v2-phase08-gate.e2e-spec.ts    edit
 ~~~
 
-- [ ] Pin permission changes between request and execution, denied operations, retries, audit outcomes, Smart Revoke and ADMIN_MANUAL survival. Cover both delete variants, edit with create/delete flags, actionMode and config removalMode, null config and fallback update. Preserve update/create/delete order and truthiness.
-- [ ] Move only isDeleteOperation L150 and requiredActionsForOperation L4223 using existing Prisma types. Leave permission enforcement, actor reload, preview hashes, HR reconciliation, batch methods, SQL, locks, fencing and worker lifecycle verbatim. No worker edits.
-- [ ] Repeat Gate 6 scale, two-process stale fencing, shutdown/resume and backlog checks. Compare final operation items, sources and audits. Stop on any unexplained delta.
+- [x] Pin permission changes between request and execution, denied operations, retries, audit outcomes, Smart Revoke and ADMIN_MANUAL survival. Cover both delete variants, edit with create/delete flags, actionMode and config removalMode, null config and fallback update. Preserve update/create/delete order and truthiness.
+- [x] Move only isDeleteOperation L150 and requiredActionsForOperation L4223 using existing Prisma types. Leave permission enforcement, actor reload, preview hashes, HR reconciliation, batch methods, SQL, locks, fencing and worker lifecycle verbatim. No worker edits.
+- [x] Repeat Gate 6 scale, two-process stale fencing, shutdown/resume and backlog checks. Compare final operation items, sources and audits. Stop on any unexplained delta.
 
 ## Verification commands
 
