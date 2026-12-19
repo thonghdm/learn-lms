@@ -1,5 +1,9 @@
 import { downloadBlob, extractFilename } from "./blob-utils";
 import api from './api';
+import {
+  clearTeamNavScopeCache,
+  getOrFetchTeamNavScope,
+} from "./team-nav-scope-cache";
 import type { TeamScopeSummary, TeamFilters, UnitReportResponse, RepeatViewsReportResponse, SatisfactionReportResponse, TeamCertificatesResponse, TeamCertificatePreview, TeamQuery, TeamReportName } from '@/types/team-center';
 
 const config = (token: string, params?: TeamQuery) => ({ headers: { Authorization: `Bearer ${token}` }, params });
@@ -25,16 +29,8 @@ export async function exportTeamReportCsv(token: string, report: TeamReportName,
   downloadBlob(response.data, extractFilename(response.headers["content-disposition"], report + ".csv"));
 }
 
-// Short-lived, bounded cache for navigation mounts; never used to authorize a page/action.
-let navScope: { userId: string; expires: number; request: Promise<TeamScopeSummary> } | undefined;
-export function clearTeamNavScopeCache() {
-  navScope = undefined;
-}
+export { clearTeamNavScopeCache };
 export function fetchTeamNavScope(userId: string, token: string, signal?: AbortSignal) {
   if (signal) return fetchTeamScope(token, signal);
-  if (navScope?.userId === userId && navScope.expires > Date.now()) return navScope.request;
-  const entry = { userId, expires: Date.now() + 30_000, request: fetchTeamScope(token) };
-  navScope = entry;
-  entry.request.catch(() => { if (navScope === entry) navScope = undefined; });
-  return entry.request;
+  return getOrFetchTeamNavScope(userId, () => fetchTeamScope(token));
 }

@@ -1,6 +1,6 @@
 import { getSession, signOut } from "next-auth/react";
 import { buildAuthHref, safeCallbackUrl } from "./callback-url";
-import { clearTeamNavScopeCache } from "./team-center";
+import { clearTeamNavScopeCache } from "./team-nav-scope-cache";
 
 export const AUTH_LOGOUT_STORAGE_KEY = "lets-learn:auth-logout-at";
 
