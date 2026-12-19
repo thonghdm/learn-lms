@@ -1,4 +1,3 @@
-import { createHash } from 'crypto';
 import {
   BadRequestException,
   ConflictException,
@@ -12,8 +11,6 @@ import {
   AssignmentPolicy,
   AssignmentPreviewActionType,
   AssignmentTargetType,
-  CourseEnrollmentMode,
-  CourseStatus,
   Prisma,
 } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
@@ -35,6 +32,15 @@ import {
   PROTECTION_PRECEDENCE,
   sortedStringIds,
 } from './smart-revoke-decision';
+import {
+  assertNoDuplicateAssignmentRule,
+  CANONICAL_DELETE_PAYLOAD_HASH,
+  canonicalizeEditRulePayload,
+  CanonicalProposedPayload,
+  hashCanonicalPayload,
+  normalizeIsoOrNull,
+  resolveRuleContent,
+} from './assignment-edit-canonicalizer';
 
 const PREVIEW_TTL_MS = 15 * 60 * 1000;
 const USER_CHUNK_SIZE = 1_000;
@@ -54,17 +60,6 @@ export type PairOutcome =
   | 'PENDING_REQUEST_AFFECTED'
   | 'UNCHANGED'
   | 'NO_ACCESS_CHANGE';
-
-interface CanonicalProposedPayload {
-  action: 'EDIT' | 'DELETE';
-  targetType: AssignmentTargetType;
-  orgUnitIds: string[];
-  roleIds: string[];
-  userIds: string[];
-  policy: AssignmentPolicy;
-  dueAt: string | null;
-  note: string | null;
-}
 
 interface ComputedPreviewItem {
   userId: string;
@@ -134,24 +129,7 @@ interface PreviewSummary {
   requiredConfirmPermissions: string[];
 }
 
-function sha256(value: unknown): string {
-  return createHash('sha256').update(JSON.stringify(value)).digest('hex');
-}
-
 const sortedIds = sortedStringIds;
-
-function hasTimezoneOffset(value: string): boolean {
-  return /(?:Z|[+-]\d{2}:\d{2})$/i.test(value.trim());
-}
-
-function normalizeIsoOrNull(
-  value: string | Date | null | undefined,
-): string | null {
-  if (value === null || value === undefined) return null;
-  const d = value instanceof Date ? value : new Date(value);
-  if (Number.isNaN(d.getTime())) return null;
-  return d.toISOString();
-}
 
 function minDate(a: Date | null, b: Date | null): Date | null {
   if (!a) return b;
@@ -484,8 +462,8 @@ export class AssignmentPreviewService {
       }
       const candidateHash =
         preview.actionType === 'DELETE'
-          ? sha256({ action: 'DELETE' })
-          : sha256(
+          ? CANONICAL_DELETE_PAYLOAD_HASH
+          : hashCanonicalPayload(
               await this.canonicalizeEditPayload(
                 this.db,
                 rule,
@@ -602,8 +580,8 @@ export class AssignmentPreviewService {
         : storedProposed;
     const proposedHash =
       previous.actionType === 'DELETE'
-        ? sha256({ action: 'DELETE' })
-        : sha256(nextPayload);
+        ? CANONICAL_DELETE_PAYLOAD_HASH
+        : hashCanonicalPayload(nextPayload);
     const computed = await this.db.$transaction(
       (tx) =>
         this.computePreviewInTx(
@@ -675,8 +653,8 @@ export class AssignmentPreviewService {
 
           const proposedPayloadHash =
             actionType === 'DELETE'
-              ? sha256({ action: 'DELETE' })
-              : sha256(canonicalProposed);
+              ? CANONICAL_DELETE_PAYLOAD_HASH
+              : hashCanonicalPayload(canonicalProposed);
 
           return this.computePreviewInTx(
             tx,
@@ -720,130 +698,29 @@ export class AssignmentPreviewService {
     dto: EditAssignmentPreviewDto,
     options?: { skipDbValidation?: boolean },
   ): Promise<CanonicalProposedPayload> {
-    const targetType = dto.targetType ?? rule.targetType;
-    const rawOrgUnitIds =
-      dto.orgUnitIds !== undefined
-        ? dto.orgUnitIds
-        : targetType === 'GROUP'
-          ? sortedIds(rule.orgUnitIds)
-          : [];
-    const rawRoleIds =
-      dto.roleIds !== undefined
-        ? dto.roleIds
-        : targetType === 'GROUP'
-          ? sortedIds(rule.roleIds)
-          : [];
-    const rawUserIds =
-      dto.userIds !== undefined
-        ? dto.userIds
-        : targetType === 'INDIVIDUAL'
-          ? sortedIds(rule.userIds)
-          : [];
-
-    const orgUnitIds = targetType === 'GROUP' ? sortedIds(rawOrgUnitIds) : [];
-    const roleIds = targetType === 'GROUP' ? sortedIds(rawRoleIds) : [];
-    const userIds = targetType === 'INDIVIDUAL' ? sortedIds(rawUserIds) : [];
-
+    const canonical = canonicalizeEditRulePayload(
+      rule,
+      dto as unknown as Record<string, unknown>,
+      { requireTimezoneOffset: !options?.skipDbValidation },
+    );
     if (!options?.skipDbValidation) {
-      if (
-        targetType === 'GROUP' &&
-        rawUserIds.length > 0 &&
-        dto.userIds !== undefined
-      ) {
-        throw new BadRequestException(
-          'GROUP assignments cannot specify individual userIds.',
-        );
-      }
-      if (
-        targetType === 'INDIVIDUAL' &&
-        ((rawOrgUnitIds.length > 0 && dto.orgUnitIds !== undefined) ||
-          (rawRoleIds.length > 0 && dto.roleIds !== undefined))
-      ) {
-        throw new BadRequestException(
-          'INDIVIDUAL assignments cannot specify orgUnitIds or roleIds.',
-        );
-      }
       await this.targets.validate(db, {
-        targetType,
-        orgUnitIds,
-        roleIds,
-        userIds,
+        targetType: canonical.targetType,
+        orgUnitIds: canonical.orgUnitIds,
+        roleIds: canonical.roleIds,
+        userIds: canonical.userIds,
       });
-    }
-
-    const policy = dto.policy ?? rule.policy;
-    let dueAt: string | null;
-    if (dto.dueAt !== undefined) {
-      if (dto.dueAt === null) {
-        dueAt = null;
-      } else {
-        if (!options?.skipDbValidation && !hasTimezoneOffset(dto.dueAt)) {
-          throw new BadRequestException(
-            'dueAt must be an ISO-8601 timestamp with timezone offset.',
-          );
-        }
-        dueAt = normalizeIsoOrNull(dto.dueAt);
-      }
-    } else {
-      dueAt = normalizeIsoOrNull(rule.dueAt);
-    }
-
-    const note =
-      dto.note !== undefined
-        ? dto.note === null
-          ? null
-          : dto.note.trim() || null
-        : rule.note?.trim() || null;
-
-    if (!options?.skipDbValidation && rule.id) {
-      const duplicates = await db.courseAssignmentRule.findMany({
-        where: {
-          id: { not: rule.id },
-          ...(rule.courseId
-            ? { courseId: rule.courseId }
-            : { programId: rule.programId }),
-          targetType,
-          policy,
-          dueAt: dueAt ? new Date(dueAt) : null,
-          AND: [
-            academicRules,
-            note ? { note } : { OR: [{ note: null }, { note: '' }] },
-          ],
-        },
-        select: { orgUnitIds: true, roleIds: true, userIds: true },
-      });
-      const sameSorted = (raw: Prisma.JsonValue, target: string[]) => {
-        const list = sortedIds(raw);
-        return (
-          list.length === target.length &&
-          list.every((id, idx) => id === target[idx])
+      if (rule.id) {
+        await assertNoDuplicateAssignmentRule(
+          db,
+          rule.id,
+          rule.courseId,
+          rule.programId,
+          canonical,
         );
-      };
-      if (
-        duplicates.some(
-          (dup) =>
-            sameSorted(dup.orgUnitIds, orgUnitIds) &&
-            sameSorted(dup.roleIds, roleIds) &&
-            sameSorted(dup.userIds, userIds),
-        )
-      ) {
-        throw new ConflictException({
-          code: 'DUPLICATE_ASSIGNMENT_RULE',
-          message: 'An identical assignment rule already exists.',
-        });
       }
     }
-
-    return {
-      action: 'EDIT',
-      targetType,
-      orgUnitIds,
-      roleIds,
-      userIds,
-      policy,
-      dueAt,
-      note,
-    };
+    return canonical;
   }
 
   private async computePreviewInTx(
@@ -866,7 +743,7 @@ export class AssignmentPreviewService {
     proposedPayload: CanonicalProposedPayload,
     proposedPayloadHash: string,
   ) {
-    const content = await this.resolveRuleContent(tx, rule);
+    const content = await resolveRuleContent(tx, rule);
     const allUnits = await tx.orgUnit.findMany({
       select: { id: true, parentId: true },
     });
@@ -1743,7 +1620,7 @@ export class AssignmentPreviewService {
       requiredConfirmPermissions,
     };
 
-    const previewHash = sha256({
+    const previewHash = hashCanonicalPayload({
       organizationId: academic,
       actorId,
       targetRuleId: rule.id,
@@ -1955,84 +1832,6 @@ export class AssignmentPreviewService {
       createdAt: preview.createdAt,
       executionEnabled: true,
     };
-  }
-
-  private async resolveRuleContent(
-    tx: Prisma.TransactionClient,
-    rule: { courseId: string | null; programId: string | null },
-  ): Promise<{
-    title: string;
-    programStatus: string | null;
-    courses: Array<{
-      id: string;
-      status: CourseStatus;
-      enrollmentMode: CourseEnrollmentMode;
-    }>;
-    isGrantEligibleForCourse: (courseId: string) => boolean;
-  }> {
-    if (rule.courseId) {
-      const course = await tx.course.findFirst({
-        where: { id: rule.courseId, organizationId: academic },
-        select: {
-          id: true,
-          title: true,
-          status: true,
-          enrollmentMode: true,
-        },
-      });
-      if (!course) {
-        throw new NotFoundException('Referenced course not found');
-      }
-      return {
-        title: course.title,
-        programStatus: null,
-        courses: [course],
-        isGrantEligibleForCourse: (cid: string) =>
-          cid === course.id && course.status === 'PUBLISHED',
-      };
-    }
-
-    if (rule.programId) {
-      const program = await tx.learningProgram.findFirst({
-        where: {
-          id: rule.programId,
-          courses: { every: { course: { organizationId: academic } } },
-        },
-        select: {
-          id: true,
-          title: true,
-          status: true,
-          courses: {
-            select: {
-              course: {
-                select: {
-                  id: true,
-                  status: true,
-                  enrollmentMode: true,
-                },
-              },
-            },
-            orderBy: { order: 'asc' },
-          },
-        },
-      });
-      if (!program) {
-        throw new NotFoundException('Referenced program not found');
-      }
-      const courses = program.courses.map((pc) => pc.course);
-      const publishedCourseIds = new Set(
-        courses.filter((c) => c.status === 'PUBLISHED').map((c) => c.id),
-      );
-      return {
-        title: program.title,
-        programStatus: program.status,
-        courses,
-        isGrantEligibleForCourse: (cid: string) =>
-          program.status === 'PUBLISHED' && publishedCourseIds.has(cid),
-      };
-    }
-
-    throw new NotFoundException('Assignment rule has no course or program');
   }
 
   private readonly expandOrgUnits = expandOrgUnitTree;
