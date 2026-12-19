@@ -1,5 +1,4 @@
 import {
-  BadRequestException,
   ForbiddenException,
   Injectable,
   InternalServerErrorException,
@@ -8,260 +7,52 @@ import {
 } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { createHash } from 'node:crypto';
-import { lookup } from 'node:dns/promises';
-import { lstat, mkdir, open, readFile, realpath } from 'node:fs/promises';
-import { isIP } from 'node:net';
-import { dirname, isAbsolute, relative, resolve } from 'node:path';
+import { resolve } from 'node:path';
 import { PrismaService } from '../prisma/prisma.service';
 import { isAdmin, RbacService } from '../rbac/rbac.service';
 import { managedOrgUnitIds } from '../team-center/team-scope.service';
 import {
-  collectTemplateAssetUrls,
-  rewriteLayoutWithFrozenAssets,
-} from './certificate-layout-assets';
+  type CertificateAssetRoots,
+  type PreparedCertificateAssets,
+  type StagedAssetInfo,
+  readSafeLocalAssetFile,
+  stageCertificateAssetUrl,
+} from './certificate-asset-staging';
+import { collectTemplateAssetUrls } from './certificate-layout-assets';
+import {
+  RENDER_CONTRACT_VERSION,
+  buildCourseCertificateSnapshotPayload,
+  buildExternalCertificateSnapshotPayload,
+} from './certificate-snapshot-payload';
 
 const ACADEMIC_ORGANIZATION_ID = 'default-academic';
 
 type Db = PrismaService | Prisma.TransactionClient;
 
-export type StagedAssetInfo = {
-  frozenAssetId: string;
-  assetHash: string;
-  mimeType: string;
-  sizeBytes: number;
-  role: 'BACKGROUND' | 'ELEMENT_IMAGE';
-};
-
-export type PreparedCertificateAssets = Map<string, StagedAssetInfo>;
-
-const MAX_ASSET_BYTES = 10 * 1024 * 1024;
-const RENDER_CONTRACT_VERSION = 'cert-v1';
-const PINNED_FONTS = [
-  { family: 'Inter', weight: '400;600;700', subset: 'latin,vietnamese' },
-  { family: 'Noto Sans TC', weight: '400;600;700', subset: 'chinese-traditional' },
-  { family: 'Playfair Display', weight: '600;700', subset: 'latin,vietnamese' },
-];
-
-function isPrivateOrReservedIp(ip: string): boolean {
-  const normalized = ip.toLowerCase().replace(/^::ffff:/, '');
-  if (isIP(normalized) === 4) {
-    const parts = normalized.split('.').map(Number);
-    const [a, b] = parts;
-    if (a === 0 || a === 10 || a === 127) return true;
-    if (a === 100 && b >= 64 && b <= 127) return true;
-    if (a === 169 && b === 254) return true;
-    if (a === 172 && b >= 16 && b <= 31) return true;
-    if (a === 192 && b === 168) return true;
-    if (a >= 224) return true;
-    return false;
-  }
-  if (normalized === '::' || normalized === '::1') return true;
-  if (
-    normalized.startsWith('fc') ||
-    normalized.startsWith('fd') ||
-    normalized.startsWith('fe80') ||
-    normalized.startsWith('ff')
-  ) {
-    return true;
-  }
-  return false;
-}
-
-function detectImageMagicBytes(
-  buffer: Buffer,
-): { mimeType: 'image/png' | 'image/jpeg' | 'image/webp'; ext: string } | null {
-  if (
-    buffer.length >= 8 &&
-    buffer[0] === 0x89 &&
-    buffer[1] === 0x50 &&
-    buffer[2] === 0x4e &&
-    buffer[3] === 0x47 &&
-    buffer[4] === 0x0d &&
-    buffer[5] === 0x0a &&
-    buffer[6] === 0x1a &&
-    buffer[7] === 0x0a
-  ) {
-    return { mimeType: 'image/png', ext: 'png' };
-  }
-  if (
-    buffer.length >= 3 &&
-    buffer[0] === 0xff &&
-    buffer[1] === 0xd8 &&
-    buffer[2] === 0xff
-  ) {
-    return { mimeType: 'image/jpeg', ext: 'jpg' };
-  }
-  if (
-    buffer.length >= 12 &&
-    buffer.subarray(0, 4).toString('ascii') === 'RIFF' &&
-    buffer.subarray(8, 12).toString('ascii') === 'WEBP'
-  ) {
-    return { mimeType: 'image/webp', ext: 'webp' };
-  }
-  return null;
-}
-
-function formatDisplayName(user: {
-  firstName?: string | null;
-  lastName?: string | null;
-  username: string;
-}): string {
-  const full = [user.firstName, user.lastName].filter(Boolean).join(' ').trim();
-  return full || user.username;
-}
+export type { PreparedCertificateAssets, StagedAssetInfo };
 
 @Injectable()
 export class CertificateSnapshotService {
   private readonly logger = new Logger(CertificateSnapshotService.name);
-  private readonly localRoot: string;
-  private readonly frontendPublicRoot: string;
+  private readonly roots: CertificateAssetRoots;
 
   constructor(
     private readonly db: PrismaService,
     private readonly rbac: RbacService,
   ) {
-    this.localRoot = resolve(
-      process.env.MEDIA_LOCAL_DIR || resolve(process.cwd(), 'uploads'),
-    );
-    this.frontendPublicRoot = resolve(
-      process.cwd(),
-      '..',
-      'frontend',
-      'public',
-    );
-  }
-
-  private async readSafeLocalFile(root: string, relPath: string): Promise<Buffer> {
-    const cleaned = relPath.replace(/^\/+/, '');
-    const target = resolve(root, cleaned);
-    const rel = relative(root, target);
-    if (!rel || rel.startsWith('..') || isAbsolute(rel)) {
-      throw new BadRequestException('Invalid local asset path');
-    }
-    const stat = await lstat(target);
-    if (!stat.isFile() || stat.isSymbolicLink()) {
-      throw new BadRequestException('Invalid local asset file');
-    }
-    const realRoot = await realpath(root);
-    const realTarget = await realpath(target);
-    const realRel = relative(realRoot, realTarget);
-    if (!realRel || realRel.startsWith('..') || isAbsolute(realRel)) {
-      throw new BadRequestException('Invalid local asset path');
-    }
-    if (stat.size <= 0 || stat.size > MAX_ASSET_BYTES) {
-      throw new BadRequestException('Invalid certificate asset size');
-    }
-    return readFile(realTarget);
-  }
-
-  private async fetchSafeRemoteAsset(url: string): Promise<Buffer> {
-    let parsed: URL;
-    try {
-      parsed = new URL(url);
-    } catch {
-      throw new BadRequestException('Invalid certificate asset URL');
-    }
-    if (
-      parsed.protocol !== 'https:' ||
-      parsed.username ||
-      parsed.password
-    ) {
-      throw new BadRequestException('Unsupported certificate asset URL scheme');
-    }
-    const resolved = await lookup(parsed.hostname, { all: true });
-    if (
-      !resolved.length ||
-      resolved.some((entry) => isPrivateOrReservedIp(entry.address))
-    ) {
-      throw new BadRequestException('Blocked private or invalid asset host');
-    }
-    const res = await fetch(parsed.toString(), {
-      redirect: 'error',
-      signal: AbortSignal.timeout(5000),
-    });
-    if (!res.ok) {
-      throw new BadRequestException('Unable to fetch certificate asset');
-    }
-    const contentLength = Number(res.headers.get('content-length') ?? '0');
-    if (contentLength > MAX_ASSET_BYTES) {
-      throw new BadRequestException('Certificate asset exceeds size limit');
-    }
-    const arrayBuffer = await res.arrayBuffer();
-    const buffer = Buffer.from(arrayBuffer);
-    if (!buffer.length || buffer.length > MAX_ASSET_BYTES) {
-      throw new BadRequestException('Invalid certificate asset size');
-    }
-    return buffer;
-  }
-
-  private async loadAssetBuffer(url: string): Promise<Buffer> {
-    if (url.startsWith('/images/')) {
-      return this.readSafeLocalFile(this.frontendPublicRoot, url);
-    }
-    if (url.startsWith('/uploads/') || url.startsWith('/media/')) {
-      const stripped = url.replace(/^\/(uploads|media)\//, '');
-      return this.readSafeLocalFile(this.localRoot, stripped);
-    }
-    if (url.startsWith('https://')) {
-      return this.fetchSafeRemoteAsset(url);
-    }
-    throw new BadRequestException('Unsupported certificate asset URL');
+    this.roots = {
+      localRoot: resolve(
+        process.env.MEDIA_LOCAL_DIR || resolve(process.cwd(), 'uploads'),
+      ),
+      frontendPublicRoot: resolve(process.cwd(), '..', 'frontend', 'public'),
+    };
   }
 
   async stageAssetUrl(
     url: string,
     role: 'BACKGROUND' | 'ELEMENT_IMAGE',
   ): Promise<StagedAssetInfo> {
-    const buffer = await this.loadAssetBuffer(url);
-    const detected = detectImageMagicBytes(buffer);
-    if (!detected) {
-      throw new BadRequestException(
-        'Unsupported or invalid certificate image asset',
-      );
-    }
-    const assetHash = createHash('sha256').update(buffer).digest('hex');
-    const storageKey = `certificate-snapshots/${assetHash}.${detected.ext}`;
-    const fullPath = resolve(this.localRoot, storageKey);
-    await mkdir(dirname(fullPath), { recursive: true });
-    try {
-      const handle = await open(fullPath, 'wx');
-      try {
-        await handle.writeFile(buffer);
-      } finally {
-        await handle.close();
-      }
-    } catch (error) {
-      if ((error as { code?: string })?.code !== 'EEXIST') {
-        throw error;
-      }
-    }
-
-    const existing = await this.db.frozenAsset.findUnique({
-      where: { assetHash },
-      select: { id: true },
-    });
-    const record = existing
-      ? existing
-      : await this.db.frozenAsset.upsert({
-          where: { assetHash },
-          create: {
-            assetHash,
-            storageDriver: 'local',
-            storageKey,
-            mimeType: detected.mimeType,
-            sizeBytes: buffer.length,
-            status: 'STAGED',
-          },
-          update: {},
-          select: { id: true },
-        });
-    return {
-      frozenAssetId: record.id,
-      assetHash,
-      mimeType: detected.mimeType,
-      sizeBytes: buffer.length,
-      role,
-    };
+    return stageCertificateAssetUrl(this.db, this.roots, url, role);
   }
 
   async prepareTemplateAssetsByTemplateId(
@@ -358,47 +149,29 @@ export class CertificateSnapshotService {
           certificateId: cert.id,
           snapshotVersion: 1,
           renderContractVersion: 'external-v1',
-          snapshotJson: {
-            schemaVersion: 1,
-            renderContractVersion: 'external-v1',
-            certificateId: cert.id,
-            source: 'EXTERNAL',
-            organizationId: cert.organizationId,
-            learnerDisplayName: formatDisplayName(cert.user),
-            username: cert.user.username,
-            employeeCode: cert.user.employeeCode ?? null,
-            orgUnitId: cert.user.orgUnit?.id ?? null,
-            orgUnitCode: cert.user.orgUnit?.code ?? null,
-            orgUnitNameI18n: cert.user.orgUnit?.nameI18n ?? null,
-            courseTitle: cert.courseTitle,
-            issuerName: cert.issuerName ?? null,
-            issuedAt: cert.issuedAt?.toISOString() ?? null,
-            expiresAt: cert.expiresAt?.toISOString() ?? null,
-            reviewedAt: cert.reviewedAt?.toISOString() ?? null,
-            approvedById: approver?.id ?? cert.approvedById ?? null,
-            approvedByDisplayName: approver
-              ? formatDisplayName(approver)
-              : null,
-            reviewNote: cert.reviewNote ?? null,
-            fileStorageKey: cert.fileStorageKey ?? null,
-            fileName: cert.fileName ?? null,
-            fileMimeType: cert.fileMimeType ?? null,
-            fileSizeBytes: cert.fileSizeBytes ?? null,
-          } as Prisma.InputJsonValue,
+          snapshotJson: buildExternalCertificateSnapshotPayload({
+            cert,
+            approver,
+          }),
         },
       });
     }
 
     const course = cert.courseId
       ? await tx.course.findFirst({
-          where: { id: cert.courseId, organizationId: ACADEMIC_ORGANIZATION_ID },
+          where: {
+            id: cert.courseId,
+            organizationId: ACADEMIC_ORGANIZATION_ID,
+          },
           select: {
             id: true,
             title: true,
             code: true,
             trainingHours: true,
             certificateTemplateId: true,
-            author: { select: { username: true, firstName: true, lastName: true } },
+            author: {
+              select: { username: true, firstName: true, lastName: true },
+            },
           },
         })
       : null;
@@ -423,63 +196,20 @@ export class CertificateSnapshotService {
       }
     }
 
-    const bgInfo =
-      template?.backgroundUrl && assetMap.has(template.backgroundUrl.trim())
-        ? assetMap.get(template.backgroundUrl.trim())!
-        : null;
-    const frozenBackgroundUrl = bgInfo
-      ? `/learner/certificates/${cert.id}/snapshot-assets/${bgInfo.assetHash}`
-      : template?.backgroundUrl ?? null;
-
-    const layoutConfig = template
-      ? rewriteLayoutWithFrozenAssets(cert.id, template.configJson, assetMap)
-      : {};
-
-    const snapshotJson = {
-      schemaVersion: 1,
-      renderContractVersion: RENDER_CONTRACT_VERSION,
-      pinnedFonts: PINNED_FONTS,
-      certificateId: cert.id,
-      source: 'COURSE',
-      organizationId: cert.organizationId,
-      learnerDisplayName: formatDisplayName(cert.user),
-      username: cert.user.username,
-      employeeCode: cert.user.employeeCode ?? null,
-      orgUnitId: cert.user.orgUnit?.id ?? null,
-      orgUnitCode: cert.user.orgUnit?.code ?? null,
-      orgUnitNameI18n: cert.user.orgUnit?.nameI18n ?? null,
-      courseId: cert.courseId ?? null,
-      courseTitle: course?.title ?? cert.courseTitle,
-      courseCode: course?.code ?? null,
-      trainingHours: course?.trainingHours ?? null,
-      instructorName: course?.author
-        ? formatDisplayName(course.author)
-        : null,
-      completedAt: cert.createdAt.toISOString(),
-      issuedAt: cert.issuedAt?.toISOString() ?? null,
-      expiresAt: cert.expiresAt?.toISOString() ?? null,
-      reviewedAt: cert.reviewedAt?.toISOString() ?? null,
-      approvedById: approver?.id ?? cert.approvedById ?? null,
-      approvedByDisplayName: approver ? formatDisplayName(approver) : null,
-      reviewNote: cert.reviewNote ?? null,
-      templateId: template?.id ?? null,
-      templateNameI18n: template?.nameI18n ?? null,
-      backgroundUrl: frozenBackgroundUrl,
-      layoutConfig,
-      frozenAssetHashes: [...assetMap.values()].map((a) => ({
-        assetHash: a.assetHash,
-        role: a.role,
-        mimeType: a.mimeType,
-        sizeBytes: a.sizeBytes,
-      })),
-    };
+    const snapshotJson = buildCourseCertificateSnapshotPayload({
+      cert,
+      course,
+      template,
+      approver,
+      assetMap,
+    });
 
     const snapshot = await tx.certificateSnapshot.create({
       data: {
         certificateId: cert.id,
         snapshotVersion: 1,
         renderContractVersion: RENDER_CONTRACT_VERSION,
-        snapshotJson: snapshotJson as Prisma.InputJsonValue,
+        snapshotJson,
       },
     });
 
@@ -553,8 +283,8 @@ export class CertificateSnapshotService {
 
     let buffer: Buffer;
     try {
-      buffer = await this.readSafeLocalFile(
-        this.localRoot,
+      buffer = await readSafeLocalAssetFile(
+        this.roots.localRoot,
         link.frozenAsset.storageKey,
       );
     } catch {
