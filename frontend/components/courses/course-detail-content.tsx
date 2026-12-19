@@ -5,25 +5,10 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useSession } from "next-auth/react";
 import { toast } from "sonner";
-import {
-  ArrowLeft,
-  Award,
-  BookOpen,
-  ClipboardList,
-  Clock,
-  ListVideo,
-  Lock,
-  PlayCircle,
-  Star,
-  User,
-  Users,
-} from "lucide-react";
+import { ArrowLeft, Award, BookOpen, ClipboardList, Star } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { StickyBottomBar } from "@/components/ui/sticky-bottom-bar";
-import { EmptyState } from "@/components/ui/empty-state";
-import { SafeRichText } from "@/components/ui/safe-rich-text";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
   enrollInCourse,
   checkEnrollmentStatus,
@@ -34,7 +19,11 @@ import {
 import { getLocalizedApiError } from "@/lib/api-error";
 import { buildAuthHref } from "@/lib/callback-url";
 import { useLocale } from "@/lib/i18n/use-locale";
-import { CourseCover } from "@/components/courses/course-cover";
+import {
+  CourseCurriculumSection,
+  type CourseDetailLesson,
+} from "@/components/courses/CourseCurriculumSection";
+import { CourseDetailHeader } from "@/components/courses/CourseDetailHeader";
 import { CourseEnrollmentActions } from "@/components/courses/CourseEnrollmentActions";
 import { CourseHomeworkPanel } from "@/components/courses/CourseHomeworkPanel";
 import { CourseReviewDialog } from "@/components/courses/CourseReviewDialog";
@@ -43,17 +32,6 @@ import type {
   LearnerCourseReviewState,
   LearnerCourseSurveyState,
 } from "@/types/course-review";
-
-interface Lesson {
-  id: string;
-  title: string;
-  order: number;
-  videoUrl?: string | null;
-  hasVideo?: boolean;
-  locked?: boolean;
-  content?: string | null;
-  minReadMinutes?: number;
-}
 
 interface Course {
   imageUrl?: string | null;
@@ -66,7 +44,7 @@ interface Course {
     id: string;
     username: string;
   };
-  lessons: Lesson[];
+  lessons: CourseDetailLesson[];
   _count: {
     enrollments: number;
   };
@@ -120,7 +98,7 @@ function CourseDetailSession({
   }, []);
   const [lessonsOverride, setLessonsOverride] = useState<{
     courseId: string;
-    lessons: Lesson[];
+    lessons: CourseDetailLesson[];
   } | null>(null);
   const [reviewState, setReviewState] =
     useState<LearnerCourseReviewState | null>(null);
@@ -272,222 +250,24 @@ function CourseDetailSession({
 
       <div className="grid gap-4 sm:gap-7 lg:grid-cols-[minmax(0,2fr)_minmax(19rem,1fr)] lg:gap-10">
         <div className="min-w-0 space-y-4 sm:space-y-6">
-          <div className="overflow-hidden rounded-xl border bg-card">
-            <div className="relative">
-              <CourseCover
-                src={course.imageUrl}
-                title={course.title}
-                className="aspect-[16/7] w-full rounded-none border-0"
-              />
-              {effectiveIsEnrolled ? (
-                <div className="absolute top-3.5 left-3.5">
-                  <Badge
-                    variant="success"
-                    dot
-                    className="bg-card px-3 py-1 text-xs font-semibold"
-                  >
-                    {cd.enrolledBadge}
-                  </Badge>
-                </div>
-              ) : null}
-            </div>
+          <CourseDetailHeader
+            title={course.title}
+            imageUrl={course.imageUrl}
+            authorUsername={course.author.username}
+            enrollmentCount={course._count.enrollments}
+            lessonsCount={lessons.length}
+            totalMinutes={totalMinutes}
+            isEnrolled={effectiveIsEnrolled}
+          />
 
-            <div className="space-y-3 p-4 sm:space-y-4 sm:p-6">
-              <h1 className="text-2xl font-semibold tracking-tight text-foreground sm:text-3xl">
-                {course.title}
-              </h1>
-
-              <div className="grid grid-cols-2 gap-2 text-xs sm:flex sm:flex-wrap sm:items-center">
-                <span className="inline-flex items-center gap-1.5 rounded-lg border bg-muted/40 px-2.5 py-1.5 font-medium text-foreground">
-                  <User
-                    aria-hidden="true"
-                    className="size-3.5 shrink-0 text-muted-foreground"
-                  />
-                  <span className="min-w-0 [overflow-wrap:anywhere]">
-                    <span className="text-muted-foreground">
-                      {cd.byInstructor}:{" "}
-                    </span>
-                    {course.author.username}
-                  </span>
-                </span>
-                <span className="inline-flex items-center gap-1.5 rounded-lg border bg-muted/40 px-2.5 py-1.5 font-medium text-foreground">
-                  <Users
-                    aria-hidden="true"
-                    className="size-3.5 text-muted-foreground"
-                  />
-                  <span>{cd.learnersCount(course._count.enrollments)}</span>
-                </span>
-                <span className="inline-flex items-center gap-1.5 rounded-lg border bg-muted/40 px-2.5 py-1.5 font-medium text-foreground">
-                  <BookOpen
-                    aria-hidden="true"
-                    className="size-3.5 text-muted-foreground"
-                  />
-                  <span>{cd.lessonsCount(lessons.length)}</span>
-                </span>
-                <span className="inline-flex items-center gap-1.5 rounded-lg border bg-muted/40 px-2.5 py-1.5 font-medium text-foreground">
-                  <Clock
-                    aria-hidden="true"
-                    className="size-3.5 text-muted-foreground"
-                  />
-                  <span>{cd.estimatedMinutes(totalMinutes)}</span>
-                </span>
-              </div>
-            </div>
-          </div>
-
-          <Tabs defaultValue="overview" className="w-full">
-            <TabsList className="min-h-11 h-auto w-full items-stretch rounded-xl border border-border p-1 sm:w-fit">
-              <TabsTrigger
-                value="overview"
-                className="min-w-0 rounded-lg px-2 text-sm font-medium sm:px-5"
-              >
-                {cd.tabOverview}
-              </TabsTrigger>
-              <TabsTrigger
-                value="curriculum"
-                className="min-w-0 gap-1.5 rounded-lg px-2 text-sm font-medium sm:gap-2 sm:px-5"
-              >
-                <span>{cd.tabCurriculum}</span>
-                <Badge
-                  variant="secondary"
-                  className="h-5 min-w-5 justify-center px-1.5 text-[11px] tabular-nums"
-                >
-                  {lessons.length}
-                </Badge>
-              </TabsTrigger>
-            </TabsList>
-
-            <TabsContent value="overview" className="mt-5 space-y-5">
-              <section className="rounded-xl border bg-card p-5 sm:p-6">
-                <h2 className="text-base font-semibold tracking-tight text-foreground">
-                  {cd.aboutTitle}
-                </h2>
-                <SafeRichText
-                  html={course.description}
-                  fallback={cd.noDescription}
-                  className="mt-3 text-sm leading-relaxed text-muted-foreground"
-                />
-              </section>
-            </TabsContent>
-
-            <TabsContent value="curriculum" className="mt-5">
-              <div className="overflow-hidden rounded-xl border bg-card">
-                <div className="flex flex-wrap items-center justify-between gap-2 border-b bg-muted/25 px-5 py-4">
-                  <h2 className="text-base font-semibold text-foreground">
-                    {cd.courseContentTitle}
-                  </h2>
-                  <p className="text-xs font-medium text-muted-foreground">
-                    {cd.courseContentSummary(lessons.length, totalMinutes)}
-                  </p>
-                </div>
-
-                {lessons.length > 0 ? (
-                  <ol className="divide-y">
-                    {lessons.map((lesson, index) => {
-                      const chapterLocked =
-                        effectiveIsEnrolled && lesson.locked === true;
-                      const body = (
-                        <>
-                          <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-muted text-xs font-semibold tabular-nums text-muted-foreground">
-                            {index + 1}
-                          </span>
-                          <span className="min-w-0 flex-1">
-                            <span className="flex items-center gap-2">
-                              <span className="truncate text-sm font-medium text-foreground">
-                                {lesson.title}
-                              </span>
-                              {chapterLocked ? (
-                                <Badge
-                                  variant="outline"
-                                  className="h-5 shrink-0 px-1.5 text-[11px]"
-                                >
-                                  {cd.chapterLockedBadge}
-                                </Badge>
-                              ) : null}
-                            </span>
-                            <span className="mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs text-muted-foreground">
-                              {lesson.hasVideo || lesson.videoUrl ? (
-                                <span className="inline-flex items-center gap-1 rounded bg-muted px-1.5 py-0.5 text-[11px] font-medium">
-                                  <PlayCircle
-                                    aria-hidden="true"
-                                    className="size-3"
-                                  />
-                                  {cd.videoLabel}
-                                </span>
-                              ) : null}
-                              <span>
-                                {cd.minutesShort(
-                                  lesson.minReadMinutes &&
-                                    lesson.minReadMinutes > 0
-                                    ? lesson.minReadMinutes
-                                    : MINUTES_PER_LESSON,
-                                )}
-                              </span>
-                              {chapterLocked ? (
-                                <span>· {cd.chapterLockedNotice}</span>
-                              ) : null}
-                            </span>
-                          </span>
-                          {effectiveIsEnrolled ? (
-                            chapterLocked ? (
-                              <>
-                                <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-muted text-muted-foreground">
-                                  <Lock aria-hidden="true" className="size-4" />
-                                </span>
-                                <span className="sr-only">
-                                  {cd.chapterLockedBadge}
-                                </span>
-                              </>
-                            ) : (
-                              <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-accent/80 text-accent-foreground transition-colors group-hover:bg-primary group-hover:text-primary-foreground">
-                                <PlayCircle
-                                  aria-hidden="true"
-                                  className="size-4"
-                                />
-                              </span>
-                            )
-                          ) : (
-                            <>
-                              <Lock
-                                aria-hidden="true"
-                                className="size-4 shrink-0 text-muted-foreground"
-                              />
-                              <span className="sr-only">{cd.lockedSrOnly}</span>
-                            </>
-                          )}
-                        </>
-                      );
-                      return (
-                        <li key={lesson.id}>
-                          {effectiveIsEnrolled ? (
-                            <Link
-                              href={`/courses/${course.id}/lessons/${lesson.id}`}
-                              className="interactive-row group flex items-center gap-3.5 px-5 py-3.5 focus-visible:-outline-offset-2"
-                            >
-                              {body}
-                            </Link>
-                          ) : (
-                            <div className="flex items-center gap-3.5 px-5 py-3.5">
-                              {body}
-                            </div>
-                          )}
-                        </li>
-                      );
-                    })}
-                  </ol>
-                ) : (
-                  <div className="p-6">
-                    <EmptyState
-                      size="sm"
-                      icon={ListVideo}
-                      title={cd.noLessonsTitle}
-                      description={cd.noLessonsDescription}
-                    />
-                  </div>
-                )}
-              </div>
-            </TabsContent>
-          </Tabs>
+          <CourseCurriculumSection
+            courseId={course.id}
+            description={course.description}
+            lessons={lessons}
+            totalMinutes={totalMinutes}
+            minutesPerLesson={MINUTES_PER_LESSON}
+            isEnrolled={effectiveIsEnrolled}
+          />
         </div>
 
         <aside
