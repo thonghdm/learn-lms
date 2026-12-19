@@ -774,7 +774,7 @@ for (const theme of ["light", "dark"] as const) {
     await page.goto(origin + "/dashboard/notifications");
     const notice = page.locator("main .interactive-row").first();
     await checkRowButton(notice, notice.locator('[data-slot="button"]'));
-    for (const path of ["/dashboard", "/dashboard/courses", "/organizations", "/courses"]) {
+    for (const path of ["/dashboard", "/dashboard/courses", "/courses"]) {
       await page.goto(origin + path);
       const card = page.locator("main .interactive-card").first();
       await expect(card).toBeVisible();

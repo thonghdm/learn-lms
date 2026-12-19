@@ -218,6 +218,7 @@ describe('FL-27 bootstrap, migrations, and background workers', () => {
       const setIntervalSpy = jest.spyOn(global, 'setInterval');
       try {
         process.env.DATABASE_URL = testDb.databaseUrl;
+        process.env.PRIVATE_ORGANIZATIONS_ENABLED = 'true';
         process.env.TRAINING_WORKER_ENABLED = 'false';
         process.env.ENTERPRISE_USER_WORKER_ENABLED = 'false';
         process.env.HOMEWORK_FILE_PURGE_WORKER_ENABLED = 'false';
@@ -291,7 +292,9 @@ describe('FL-27 bootstrap, migrations, and background workers', () => {
     it('enforces 30-day renewal boundary, active membership, and P2002-safe concurrent ticks', async () => {
       const testDb = createIsolatedPostgresTestDb('training_renewal');
       const prevDbUrl = process.env.DATABASE_URL;
+      const prevPrivateOrgs = process.env.PRIVATE_ORGANIZATIONS_ENABLED;
       process.env.DATABASE_URL = testDb.databaseUrl;
+      process.env.PRIVATE_ORGANIZATIONS_ENABLED = 'true';
       process.env.TRAINING_WORKER_ENABLED = 'false';
       try {
         const db = testDb.db;
@@ -397,6 +400,8 @@ describe('FL-27 bootstrap, migrations, and background workers', () => {
       } finally {
         if (prevDbUrl === undefined) delete process.env.DATABASE_URL;
         else process.env.DATABASE_URL = prevDbUrl;
+        if (prevPrivateOrgs === undefined) delete process.env.PRIVATE_ORGANIZATIONS_ENABLED;
+        else process.env.PRIVATE_ORGANIZATIONS_ENABLED = prevPrivateOrgs;
         await testDb.cleanup();
       }
     }, 30000);
@@ -404,7 +409,9 @@ describe('FL-27 bootstrap, migrations, and background workers', () => {
     it('handles SMTP failures, DELIVERY_UNCERTAIN, and stale sending leases safely', async () => {
       const testDb = createIsolatedPostgresTestDb('email_dispatch');
       const prevDbUrl = process.env.DATABASE_URL;
+      const prevPrivateOrgs = process.env.PRIVATE_ORGANIZATIONS_ENABLED;
       process.env.DATABASE_URL = testDb.databaseUrl;
+      process.env.PRIVATE_ORGANIZATIONS_ENABLED = 'true';
       process.env.TRAINING_WORKER_ENABLED = 'false';
       process.env.EMAIL_ENABLED = 'true';
       process.env.SMTP_HOST = 'smtp.test.invalid';

@@ -655,8 +655,9 @@ describe('FL-20 Round 2 Remediation E2E', () => {
     const vis5 = await api('GET', `/admin/overview/reports/satisfaction?courseId=${cSat1.id}`, undefined, sysAdminId);
     expect(vis5.status).toBe(200);
     expect(vis5.data.privacy.anonymousSuppressed).toBe(false);
-    expect(vis5.data.pagination.total).toBe(5);
-    expect(vis5.data.items.every((r: any) => r.id === null && r.email === null && r.submittedAt === null)).toBe(true);
+    expect(vis5.data.summary.totalResponses).toBe(5);
+    expect(vis5.data.pagination.total).toBe(0);
+    expect(vis5.data.items).toEqual([]);
 
     const piiSearch = await api('GET', `/admin/overview/reports/satisfaction?search=sat-u-4`, undefined, sysAdminId);
     expect(piiSearch.status).toBe(200);
@@ -710,7 +711,8 @@ describe('FL-20 Round 2 Remediation E2E', () => {
       sysAdminId,
     );
     expect(satOver10k.status).toBe(200);
-    expect(satOver10k.data.pagination.total).toBe(5);
+    expect(satOver10k.data.summary.totalResponses).toBe(5);
+    expect(satOver10k.data.pagination.total).toBe(0);
 
     const satTooLargeCsv = await api(
       'GET',

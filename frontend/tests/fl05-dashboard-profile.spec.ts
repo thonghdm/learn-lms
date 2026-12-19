@@ -246,7 +246,7 @@ test("FL-05 desktop dashboard survives my-courses 500 error", async ({
   const programsTab = page.getByRole("button", { name: /programs/i });
   await expect(programsTab).not.toContainText("0");
   await programsTab.click();
-  const retryButton = page.getByRole("button", { name: /retry/i });
+  const retryButton = page.getByRole("button", { name: /retry|try again/i });
   await expect(retryButton).toBeVisible();
   await expect(page.getByText("Program One")).toHaveCount(0);
 

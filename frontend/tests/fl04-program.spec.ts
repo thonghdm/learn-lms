@@ -22,6 +22,9 @@ for (const width of [390, 767, 768, 1280]) {
       json: { user: { id: "student", name: "Learner", role: "student" }, expires: "2099-01-01T00:00:00Z" },
     }));
     await page.route("**/api/bff/**", route => route.fulfill({ json: {} }));
+    await page.route("**/api/bff/site-settings/public", route => route.fulfill({
+      json: { myCoursesDefaultTab: "COURSES" },
+    }));
     await page.route("**/learner/my-courses*", route => {
       const params = new URL(route.request().url()).searchParams;
       if (params.get("q") === "missing") {
@@ -87,6 +90,7 @@ test("FL-04 admin locks the program row until pin settles", async ({ page }) => 
       requiredCount: 0, electiveCount: 0, totalCourses: 0, updatedAt: "2026-12-01T00:00:00Z" }],
     counts: { total: 1, DRAFT: 0, PUBLISHED: 1, ARCHIVED: 0 },
     pagination: { page: 1, totalPages: 1, pageSize: 10, total: 1 },
+    capabilities: { create: true, update: true, delete: true },
   } }));
   let release = () => {};
   const pending = new Promise<void>(resolve => { release = resolve; });
@@ -121,6 +125,9 @@ test("P04-02 isolates My Courses during an account switch with a late response",
     json: { user: { id: account, name: account, role: "student" }, expires: "2099-01-01T00:00:00Z" },
   }));
   await page.route("**/api/bff/**", route => route.fulfill({ json: {} }));
+  await page.route("**/api/bff/site-settings/public", route => route.fulfill({
+    json: { myCoursesDefaultTab: "COURSES" },
+  }));
   await page.route("**/learner/my-courses*", async route => {
     const owner = account;
     const delayed = owner === "alice" && new URL(route.request().url()).searchParams.get("q") === "slow";

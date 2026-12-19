@@ -155,7 +155,7 @@ test.describe("FL-15 OrgUnits & Transfer UI", () => {
     });
 
     await page.goto(`${origin}/admin/org-units`, { waitUntil: "domcontentloaded" });
-    await expect(page.getByText("Headquarters")).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByText("Headquarters").first()).toBeVisible({ timeout: 15_000 });
     await expect(page.getByText("Sales Team")).toBeVisible();
 
     const searchInput = page.getByRole("textbox").first();

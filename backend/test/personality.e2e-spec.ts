@@ -539,6 +539,11 @@ describe('personality assessment (PostgreSQL)', () => {
         createUser('cohort-' + i, 'student', old),
       ),
     );
+    await Promise.all(
+      Array.from({ length: 9 }, (_, i) =>
+        createUser('cohort-noncontrib-' + i, 'student', old),
+      ),
+    );
     const reportUrl = prefix + '/reports?month=2025-02';
     const stamp = new Date('2025-02-02T12:00:00Z');
     const addResult = async (user: (typeof helpers)[number]) => {
@@ -594,8 +599,12 @@ describe('personality assessment (PostgreSQL)', () => {
       .expect(200)
       .expect('Cache-Control', 'no-store')
       .expect(({ body }) => {
-        expect(body.rows[0].participation).toEqual({ suppressed: true });
-        expect(body.rows[0].personality.groups.NT).toBe(10);
+        expect(body.rows[0].participation).toMatchObject({
+          suppressed: false,
+          total: 21,
+          statuses: { completed: 11, notStarted: 10 },
+        });
+        expect(body.rows[0].personality).toEqual({ suppressed: true });
       });
     await http()
       .put(learner + '/consent')

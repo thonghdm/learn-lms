@@ -7,6 +7,10 @@ import request from 'supertest';
 import { AppModule } from '../src/app.module';
 import { jwtConstants } from '../src/auth/constants';
 import { PrismaService } from '../src/prisma/prisma.service';
+import {
+  INTERNAL_API_KEY_HEADER,
+  resolveInternalApiKey,
+} from '../src/auth/internal-api-key.guard';
 import { createIsolatedPostgresTestDb, IsolatedPostgresTestDb } from './postgres-test-db';
 
 describe('admin audit logs (e2e)', () => {
@@ -16,8 +20,23 @@ describe('admin audit logs (e2e)', () => {
   let adminToken: string;
   let studentToken: string;
   let adminId: string;
+  let prevInternalApiKey: string | undefined;
+
+  const api = () => {
+    const server = request(app.getHttpServer());
+    const key = resolveInternalApiKey();
+    const withKey = (req: request.Test) =>
+      key ? req.set(INTERNAL_API_KEY_HEADER, key) : req;
+    return {
+      get: (path: string) => withKey(server.get(path)),
+      post: (path: string) => withKey(server.post(path)),
+    };
+  };
 
   beforeAll(async () => {
+    prevInternalApiKey = process.env.INTERNAL_API_KEY;
+    process.env.INTERNAL_API_KEY =
+      process.env.INTERNAL_API_KEY || 'test-internal-api-key-audit-logs';
     process.env.TRAINING_WORKER_ENABLED = 'false';
     process.env.EMAIL_ENABLED = 'false';
     testDb = createIsolatedPostgresTestDb('audit_logs');
@@ -41,6 +60,8 @@ describe('admin audit logs (e2e)', () => {
         email: 'audit-admin@example.test',
         password,
         role: 'admin',
+        canAccessConsole: true,
+        userRoles: { create: { role: { connect: { code: 'system_admin' } } } },
         memberships: { create: { organizationId: 'default-academic', role: 'admin' } },
       },
     });
@@ -62,22 +83,22 @@ describe('admin audit logs (e2e)', () => {
   afterAll(async () => {
     await app?.close();
     await testDb?.cleanup();
+    if (prevInternalApiKey === undefined) delete process.env.INTERNAL_API_KEY;
+    else process.env.INTERNAL_API_KEY = prevInternalApiKey;
   });
 
   it('rejects non-admin access and records admin mutations + failed logins', async () => {
-    await request(app.getHttpServer())
+    await api()
       .get('/admin/audit-logs')
       .set('Authorization', `Bearer ${studentToken}`)
       .expect(403);
 
-    // Failed login -> ANONYMOUS + FAILED
-    await request(app.getHttpServer())
+    await api()
       .post('/auth/login')
       .send({ username: 'audit-admin', password: 'wrong-password' })
       .expect(401);
 
-    // Admin course creation -> HTTP + SUCCESS
-    await request(app.getHttpServer())
+    await api()
       .post('/admin/courses')
       .set('Authorization', `Bearer ${adminToken}`)
       .send({
@@ -89,10 +110,9 @@ describe('admin audit logs (e2e)', () => {
       })
       .expect(201);
 
-    // Allow async fire-and-forget audit writes to flush
     await new Promise(resolve => setTimeout(resolve, 200));
 
-    const logs = await request(app.getHttpServer())
+    const logs = await api()
       .get('/admin/audit-logs?page=1&pageSize=20')
       .set('Authorization', `Bearer ${adminToken}`)
       .expect(200);
@@ -104,7 +124,7 @@ describe('admin audit logs (e2e)', () => {
       r.action === 'COURSE.CREATE' && r.resourceType === 'Course' && r.status === 'SUCCESS',
     )).toBe(true);
 
-    const csv = await request(app.getHttpServer())
+    const csv = await api()
       .get('/admin/audit-logs/export.csv')
       .set('Authorization', `Bearer ${adminToken}`)
       .expect(200);

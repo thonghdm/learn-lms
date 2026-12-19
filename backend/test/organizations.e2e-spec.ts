@@ -21,6 +21,8 @@ describe('organization learning workflows', () => {
   let app: INestApplication; let db: PrismaService; let testDb: IsolatedPostgresTestDb | undefined;
   let orgId: string; let otherOrgId: string; let admin: string; let employee: string; let manager: string; let outsider: string;
   let courseId: string; let cycleId: string; let assignmentId: string;
+  let prevPrivateOrgs: string | undefined;
+  let prevPublicReg: string | undefined;
   const tokens: Record<string, string> = {};
   const pub = (method: string, path: string, body?: unknown) => {
     const req = request(app.getHttpServer())[method](path);
@@ -44,6 +46,10 @@ describe('organization learning workflows', () => {
   const course = (renewalMode = 'full') => ({ title: '=Safety training', description: 'Annual safety training', lessons: [{ title: 'Safety basics', content: 'Always use protective equipment.' }], quiz: { passPercent: 80, maxAttempts: 3, questions: [{ type: 'boolean', prompt: 'Use protective equipment?', options: ['True', 'False'], correctIndex: 0 }] }, certificationEnabled: true, validityMonths: 12, renewalMode });
 
   beforeAll(async () => {
+    prevPrivateOrgs = process.env.PRIVATE_ORGANIZATIONS_ENABLED;
+    prevPublicReg = process.env.PUBLIC_REGISTRATION_ENABLED;
+    process.env.PRIVATE_ORGANIZATIONS_ENABLED = 'true';
+    process.env.PUBLIC_REGISTRATION_ENABLED = 'true';
     process.env.TRAINING_WORKER_ENABLED = 'false'; process.env.EMAIL_ENABLED = 'false';
     testDb = createIsolatedPostgresTestDb('organizations');
     db = testDb.db;
@@ -51,12 +57,32 @@ describe('organization learning workflows', () => {
     app = module.createNestApplication(); app.useGlobalPipes(new ValidationPipe({ whitelist: true, transform: true })); await app.init();
     const password = await bcrypt.hash('password123', 4);
     for (const name of ['admin', 'employee', 'manager', 'outsider']) {
-      const user = await db.user.create({ data: { username: name, email: `${name}@example.test`, password, role: name === 'admin' ? 'admin' : 'student', memberships: { create: { organizationId: 'default-academic', role: name === 'admin' ? 'admin' : 'learner' } } } });
+      const user = await db.user.create({
+        data: {
+          username: name,
+          email: `${name}@example.test`,
+          password,
+          role: name === 'admin' ? 'admin' : 'student',
+          canAccessConsole: name === 'admin',
+          userRoles:
+            name === 'admin'
+              ? { create: { role: { connect: { code: 'system_admin' } } } }
+              : undefined,
+          memberships: { create: { organizationId: 'default-academic', role: name === 'admin' ? 'admin' : 'learner' } },
+        },
+      });
       tokens[name] = await signSessionToken(db, new JwtService({ secret: jwtConstants.secret }), { sub: user.id });
       if (name === 'admin') admin = user.id; if (name === 'employee') employee = user.id; if (name === 'manager') manager = user.id; if (name === 'outsider') outsider = user.id;
     }
   }, 30000);
-  afterAll(async () => { await app?.close(); await testDb?.cleanup(); });
+  afterAll(async () => {
+    await app?.close();
+    await testDb?.cleanup();
+    if (prevPrivateOrgs === undefined) delete process.env.PRIVATE_ORGANIZATIONS_ENABLED;
+    else process.env.PRIVATE_ORGANIZATIONS_ENABLED = prevPrivateOrgs;
+    if (prevPublicReg === undefined) delete process.env.PUBLIC_REGISTRATION_ENABLED;
+    else process.env.PUBLIC_REGISTRATION_ENABLED = prevPublicReg;
+  });
 
   it('creates organizations only for platform administrators and preserves academic membership', async () => {
     await call('employee', 'post', '/organizations', { name: 'No', mode: 'professional' }).expect(403);

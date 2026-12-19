@@ -15,8 +15,8 @@ Follows [Release 2 Deployment Runbook](../fl17-v2/RELEASE-2-DEPLOYMENT-RUNBOOK.m
 1. **Drain Old Writers & Workers:** Stop all old backend API instances and background workers (`AssignmentOperationsWorker`, `TrainingService`, `OrgUnitTransferService`, `AnnouncementsService`, `MediaCleanupWorker`, `CourseCompletionService` recovery).
 2. **Consistent Backup:** Run `pg_dump --format=custom --no-owner --no-privileges` on PostgreSQL and archive `MEDIA_LOCAL_DIR`, `uploads/external-certificates/`, and offline signatures with a SHA-256 manifest (`checksums_<ts>.sha256`).
 3. **Database Migration:** Run `pnpm --filter lets-learn exec prisma migrate deploy` and verify `pnpm --filter lets-learn exec prisma migrate status` reports zero pending migrations.
-4. **Build & Start:** Run `prisma generate`, backend `nest build`, and frontend `next build` (with `NEXT_PUBLIC_SUPPORT_EMAIL` if support form is enabled). Start backend (`AUTO_MIGRATE=false` on secondary replicas) and frontend BFF.
-5. **Smoke Verification:** Verify `/health`, `/ready`, real login, BFF CSRF rejection, and worker readiness before opening traffic.
+4. **Build & Start:** Run `prisma generate`, backend `nest build`, and frontend `next build` (with `NEXT_PUBLIC_SUPPORT_EMAIL` if support form is enabled). Start backend (`AUTO_MIGRATE=false` on secondary replicas) and frontend BFF. Note: single-instance SSE (`GET /learner/notifications/stream`) requires sticky sessions or `pg` `LISTEN/NOTIFY` before horizontal multi-instance scaling (`OR-02`); keep `MEDIA_STORAGE_DRIVER=local` until an isolated B2 staging bucket is verified (`OR-01`).
+5. **Smoke Verification & Graceful Drain:** Verify `/health`, `/ready`, real login, BFF CSRF rejection, and worker readiness before opening traffic. On shutdown, send `SIGTERM` so `AssignmentOperationsWorker` and `CourseCompletionService` drain in-flight batches and release leases cleanly (verified on Linux Node `v24.24.0`).
 
 ## 3. Rollback Procedure
 - **Clean Target Database Only:** Never run `pg_restore --clean` in-place over a migrated database that may retain new-only tables, enums, or `_prisma_migrations` rows.

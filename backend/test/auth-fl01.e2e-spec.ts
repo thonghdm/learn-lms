@@ -20,10 +20,13 @@ describe('FL-01 Authentication Lifecycle (PostgreSQL)', () => {
   let isolated: IsolatedPostgresTestDb;
   let rateLimitGuard: AuthRateLimitGuard;
   let sessionCleanup: AuthSessionCleanupService;
+  let prevPublicRegistration: string | undefined;
 
   const http = () => request(app.getHttpServer());
 
   beforeAll(async () => {
+    prevPublicRegistration = process.env.PUBLIC_REGISTRATION_ENABLED;
+    process.env.PUBLIC_REGISTRATION_ENABLED = 'true';
     process.env.TRAINING_WORKER_ENABLED = 'false';
     process.env.EMAIL_ENABLED = 'false';
     process.env.AUTH_RATE_LIMIT_ENABLED = 'true';
@@ -60,6 +63,11 @@ describe('FL-01 Authentication Lifecycle (PostgreSQL)', () => {
   afterAll(async () => {
     await app?.close();
     await isolated?.cleanup();
+    if (prevPublicRegistration === undefined) {
+      delete process.env.PUBLIC_REGISTRATION_ENABLED;
+    } else {
+      process.env.PUBLIC_REGISTRATION_ENABLED = prevPublicRegistration;
+    }
   });
 
   it('registers, logs in, reads profile, changes password, and logs audit events without secrets', async () => {

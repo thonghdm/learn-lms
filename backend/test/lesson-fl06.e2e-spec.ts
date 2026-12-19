@@ -13,6 +13,10 @@ import * as bcrypt from 'bcrypt';
 import request from 'supertest';
 import { AppModule } from '../src/app.module';
 import { jwtConstants } from '../src/auth/constants';
+import {
+  INTERNAL_API_KEY_HEADER,
+  resolveInternalApiKey,
+} from '../src/auth/internal-api-key.guard';
 import { PrismaService } from '../src/prisma/prisma.service';
 import {
   createIsolatedPostgresTestDb,
@@ -26,8 +30,25 @@ describe('FL-06 lesson (e2e)', () => {
   let testDb: IsolatedPostgresTestDb | undefined;
   let jwt: JwtService;
   let passwordHash: string;
+  let prevInternalApiKey: string | undefined;
+
+  const client = () => {
+    const server = request(app.getHttpServer());
+    const key = resolveInternalApiKey();
+    const withKey = (req: request.Test) =>
+      key ? req.set(INTERNAL_API_KEY_HEADER, key) : req;
+    return {
+      get: (path: string) => withKey(server.get(path)),
+      post: (path: string) => withKey(server.post(path)),
+      put: (path: string) => withKey(server.put(path)),
+      delete: (path: string) => withKey(server.delete(path)),
+    };
+  };
 
   beforeAll(async () => {
+    prevInternalApiKey = process.env.INTERNAL_API_KEY;
+    process.env.INTERNAL_API_KEY =
+      process.env.INTERNAL_API_KEY || 'test-internal-api-key-lesson-fl06';
     process.env.TRAINING_WORKER_ENABLED = 'false';
     process.env.EMAIL_ENABLED = 'false';
     testDb = createIsolatedPostgresTestDb('fl06_dashboard');
@@ -67,6 +88,8 @@ describe('FL-06 lesson (e2e)', () => {
   afterAll(async () => {
     await app?.close();
     await testDb?.cleanup();
+    if (prevInternalApiKey === undefined) delete process.env.INTERNAL_API_KEY;
+    else process.env.INTERNAL_API_KEY = prevInternalApiKey;
   });
 
   async function createLearner(suffix: string, orgUnitId?: string | null) {
@@ -121,7 +144,7 @@ describe('FL-06 lesson (e2e)', () => {
     const courseId = course.id,
       lessonId = course.lessons[0].id;
     const auth = { Authorization: 'Bearer ' + token };
-    const api = request(app.getHttpServer());
+    const api = client();
     const save = (data: object) =>
       api
         .put('/progress/video')
@@ -221,11 +244,13 @@ describe('FL-06 lesson (e2e)', () => {
       },
     });
     const work = app.get(LearnerWorkService);
+    const started = await work.startAssessment(userId, assessment.id);
     const { results, waiting } = await db.$transaction(async (tx) => {
       await tx.$queryRaw`SELECT id FROM "Enrollment" WHERE "courseId" = ${courseId} FOR UPDATE`;
       const results = Promise.allSettled([
         save({ completed: true }).expect(200),
         work.submitAssessment(userId, assessment.id, {
+          sessionId: started.session!.id,
           answers: { [question.id]: [1] },
         }),
       ]);

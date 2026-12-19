@@ -91,6 +91,7 @@ test("switches the dashboard at the same breakpoint as mobile navigation", async
 });
 
 test("Phase 3 keeps the organization invitation usable across the mobile breakpoint", async ({ page }) => {
+  test.skip(process.env.NEXT_PUBLIC_PRIVATE_ORGANIZATIONS_ENABLED !== "true", "Disabled by BIZ-14");
   await page.goto(origin + "/organizations/join");
   const main = page.getByRole("main");
   await expect
