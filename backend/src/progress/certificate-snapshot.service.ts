@@ -15,6 +15,10 @@ import { dirname, isAbsolute, relative, resolve } from 'node:path';
 import { PrismaService } from '../prisma/prisma.service';
 import { isAdmin, RbacService } from '../rbac/rbac.service';
 import { managedOrgUnitIds } from '../team-center/team-scope.service';
+import {
+  collectTemplateAssetUrls,
+  rewriteLayoutWithFrozenAssets,
+} from './certificate-layout-assets';
 
 const ACADEMIC_ORGANIZATION_ID = 'default-academic';
 
@@ -104,35 +108,6 @@ function formatDisplayName(user: {
 }): string {
   const full = [user.firstName, user.lastName].filter(Boolean).join(' ').trim();
   return full || user.username;
-}
-
-function collectTemplateAssetUrls(template: {
-  backgroundUrl?: string | null;
-  configJson: Prisma.JsonValue;
-}): Array<{ url: string; role: 'BACKGROUND' | 'ELEMENT_IMAGE' }> {
-  const urls: Array<{ url: string; role: 'BACKGROUND' | 'ELEMENT_IMAGE' }> = [];
-  if (template.backgroundUrl?.trim()) {
-    urls.push({ url: template.backgroundUrl.trim(), role: 'BACKGROUND' });
-  }
-  const config =
-    template.configJson &&
-    typeof template.configJson === 'object' &&
-    !Array.isArray(template.configJson)
-      ? (template.configJson as Record<string, unknown>)
-      : null;
-  if (config && Array.isArray(config.elements)) {
-    for (const el of config.elements) {
-      if (!el || typeof el !== 'object') continue;
-      const item = el as Record<string, unknown>;
-      for (const key of ['src', 'imageUrl', 'url']) {
-        const val = item[key];
-        if (typeof val === 'string' && val.trim()) {
-          urls.push({ url: val.trim(), role: 'ELEMENT_IMAGE' });
-        }
-      }
-    }
-  }
-  return urls;
 }
 
 @Injectable()
@@ -341,35 +316,6 @@ export class CertificateSnapshotService {
     );
   }
 
-  private rewriteLayoutWithFrozenAssets(
-    certificateId: string,
-    configJson: Prisma.JsonValue,
-    assetMap: Map<string, StagedAssetInfo>,
-  ): Prisma.JsonValue {
-    if (!configJson || typeof configJson !== 'object' || Array.isArray(configJson)) {
-      return configJson;
-    }
-    const clone = JSON.parse(JSON.stringify(configJson)) as Record<
-      string,
-      unknown
-    >;
-    if (Array.isArray(clone.elements)) {
-      clone.elements = clone.elements.map((el) => {
-        if (!el || typeof el !== 'object') return el;
-        const item = { ...(el as Record<string, unknown>) };
-        for (const key of ['src', 'imageUrl', 'url']) {
-          const val = item[key];
-          if (typeof val === 'string' && assetMap.has(val.trim())) {
-            const info = assetMap.get(val.trim())!;
-            item[key] = `/learner/certificates/${certificateId}/snapshot-assets/${info.assetHash}`;
-          }
-        }
-        return item;
-      });
-    }
-    return clone as Prisma.JsonValue;
-  }
-
   async createSnapshotInTx(
     tx: Db,
     certificateId: string,
@@ -486,7 +432,7 @@ export class CertificateSnapshotService {
       : template?.backgroundUrl ?? null;
 
     const layoutConfig = template
-      ? this.rewriteLayoutWithFrozenAssets(cert.id, template.configJson, assetMap)
+      ? rewriteLayoutWithFrozenAssets(cert.id, template.configJson, assetMap)
       : {};
 
     const snapshotJson = {

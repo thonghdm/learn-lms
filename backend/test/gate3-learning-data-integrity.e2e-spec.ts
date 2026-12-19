@@ -827,4 +827,329 @@ describe('Gate 3 Learning Data Integrity (PG16)', () => {
       .set('Authorization', `Bearer ${outsiderLearner.token}`)
       .expect(403);
   });
+
+  it('M13 characterization: preserves snapshot JSON, element key order, trimming, duplicates, malformed layouts, and missing asset failure', async () => {
+    const bgPng = Buffer.from([
+      0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00, 0x00, 0x0d,
+      0x49, 0x48, 0x44, 0x52, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01,
+      0x08, 0x06, 0x00, 0x00, 0x00, 0x1f, 0x15, 0xc4, 0x89, 0x00, 0x00, 0x00,
+      0x0a, 0x49, 0x44, 0x41, 0x54, 0x78, 0x9c, 0x63, 0x00, 0x01, 0x00, 0x00,
+      0x05, 0x00, 0x01, 0x0d, 0x0a, 0x2d, 0xb4, 0x00, 0x00, 0x00, 0x00, 0x49,
+      0x45, 0x4e, 0x44, 0xae, 0x42, 0x60, 0x82,
+    ]);
+    const elPng = Buffer.from([
+      0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00, 0x00, 0x0d,
+      0x49, 0x48, 0x44, 0x52, 0x00, 0x00, 0x00, 0x02, 0x00, 0x00, 0x00, 0x01,
+      0x08, 0x06, 0x00, 0x00, 0x00, 0xf4, 0x22, 0x7f, 0x8a, 0x00, 0x00, 0x00,
+      0x0c, 0x49, 0x44, 0x41, 0x54, 0x78, 0x9c, 0x63, 0x60, 0x60, 0x60, 0x00,
+      0x00, 0x00, 0x09, 0x00, 0x01, 0x0b, 0xaa, 0x00, 0x00, 0x00, 0x00, 0x49,
+      0x45, 0x4e, 0x44, 0xae, 0x42, 0x60, 0x82,
+    ]);
+    writeFileSync(join(uploadDir, 'char-bg.png'), bgPng);
+    writeFileSync(join(uploadDir, 'char-el.png'), elPng);
+
+    const tpl = await db.certificateTemplate.create({
+      data: {
+        nameI18n: { en: 'Char Template' },
+        isDefault: false,
+        status: 'ACTIVE',
+        backgroundUrl: '  /uploads/char-bg.png  ',
+        configJson: {
+          meta: { width: 1200, nested: { keep: true } },
+          elements: [
+            null,
+            42,
+            {
+              id: 'e1',
+              type: 'image',
+              src: ' /uploads/char-bg.png ',
+              imageUrl: '/uploads/char-el.png',
+              url: '  ',
+              customUrl: '/uploads/ignored.png',
+            },
+            {
+              id: 'e2',
+              type: 'image',
+              url: '/uploads/char-el.png',
+              src: 123,
+            },
+            {
+              id: 'e3',
+              type: 'text',
+              text: 'Congratulations',
+              src: '',
+            },
+          ],
+        } as Prisma.InputJsonValue,
+      },
+    });
+
+    const course = await db.course.create({
+      data: {
+        organizationId: 'default-academic',
+        authorId: adminId,
+        title: 'Char Snapshot Course',
+        description: 'Desc',
+        price: 0,
+        status: 'PUBLISHED',
+        isPublic: true,
+        certificationEnabled: true,
+        certificateTemplateId: tpl.id,
+      },
+    });
+    const lesson = await db.lesson.create({
+      data: {
+        courseId: course.id,
+        title: 'L1',
+        order: 1,
+        content: 'Content',
+        minReadMinutes: 1,
+      },
+    });
+    const enrollment = await db.enrollment.create({
+      data: {
+        userId: learnerId,
+        courseId: course.id,
+        status: 'ACTIVE',
+      },
+    });
+    await db.videoProgress.create({
+      data: {
+        userId: learnerId,
+        courseId: course.id,
+        lessonId: lesson.id,
+        watchTime: 60,
+        completed: true,
+      },
+    });
+    const cert = await db.certificate.create({
+      data: {
+        id: `academic-${enrollment.id}`,
+        organizationId: 'default-academic',
+        userId: learnerId,
+        courseId: course.id,
+        courseTitle: course.title,
+        approvalStatus: 'PENDING',
+        issuedAt: null,
+      },
+    });
+
+    await request(app.getHttpServer())
+      .post(`/admin/certificates/approvals/${cert.id}/approve`)
+      .set('x-internal-api-key', internalKey())
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ reviewNote: 'Char approved' })
+      .expect(201);
+
+    const persisted = await db.certificateSnapshot.findUnique({
+      where: { certificateId: cert.id },
+      include: { assets: { include: { frozenAsset: true } } },
+    });
+    expect(persisted).not.toBeNull();
+    const snapshotJson = persisted!.snapshotJson as Record<string, unknown>;
+    const frozenHashes = snapshotJson.frozenAssetHashes as Array<{
+      assetHash: string;
+      role: string;
+    }>;
+    expect(frozenHashes).toHaveLength(2);
+    expect(frozenHashes[0].role).toBe('BACKGROUND');
+    expect(frozenHashes[1].role).toBe('ELEMENT_IMAGE');
+    const bgPath = `/learner/certificates/${cert.id}/snapshot-assets/${frozenHashes[0].assetHash}`;
+    const elPath = `/learner/certificates/${cert.id}/snapshot-assets/${frozenHashes[1].assetHash}`;
+    expect(snapshotJson.backgroundUrl).toBe(bgPath);
+    expect(snapshotJson.layoutConfig).toEqual({
+      meta: { width: 1200, nested: { keep: true } },
+      elements: [
+        null,
+        42,
+        {
+          id: 'e1',
+          type: 'image',
+          src: bgPath,
+          imageUrl: elPath,
+          url: '  ',
+          customUrl: '/uploads/ignored.png',
+        },
+        {
+          id: 'e2',
+          type: 'image',
+          url: elPath,
+          src: 123,
+        },
+        {
+          id: 'e3',
+          type: 'text',
+          text: 'Congratulations',
+          src: '',
+        },
+      ],
+    });
+    expect(persisted!.assets).toHaveLength(2);
+
+    await db.certificateTemplate.update({
+      where: { id: tpl.id },
+      data: {
+        backgroundUrl: '/uploads/does-not-exist.png',
+        configJson: {
+          elements: [{ id: 'changed', src: '/uploads/other.png' }],
+        },
+      },
+    });
+
+    const afterEditRes = await request(app.getHttpServer())
+      .get(`/enrollments/${course.id}/certificate`)
+      .set('x-internal-api-key', internalKey())
+      .set('Authorization', `Bearer ${learnerToken}`)
+      .expect(200);
+    expect(afterEditRes.body.snapshot.backgroundUrl).toBe(bgPath);
+    expect(afterEditRes.body.snapshot.layoutConfig).toEqual(
+      snapshotJson.layoutConfig,
+    );
+    expect(afterEditRes.body.snapshot.frozenAssetHashes).toEqual(frozenHashes);
+
+    const malformedTpl = await db.certificateTemplate.create({
+      data: {
+        nameI18n: { en: 'Malformed Template' },
+        isDefault: false,
+        status: 'ACTIVE',
+        backgroundUrl: null,
+        configJson: ['malformed'] as Prisma.InputJsonValue,
+      },
+    });
+    const malformedCourse = await db.course.create({
+      data: {
+        organizationId: 'default-academic',
+        authorId: adminId,
+        title: 'Malformed Layout Course',
+        description: 'Desc',
+        price: 0,
+        status: 'PUBLISHED',
+        isPublic: true,
+        certificationEnabled: true,
+        certificateTemplateId: malformedTpl.id,
+      },
+    });
+    const malformedLesson = await db.lesson.create({
+      data: {
+        courseId: malformedCourse.id,
+        title: 'L1',
+        order: 1,
+        content: 'Content',
+        minReadMinutes: 1,
+      },
+    });
+    const malformedEnrollment = await db.enrollment.create({
+      data: {
+        userId: learnerId,
+        courseId: malformedCourse.id,
+        status: 'ACTIVE',
+      },
+    });
+    await db.videoProgress.create({
+      data: {
+        userId: learnerId,
+        courseId: malformedCourse.id,
+        lessonId: malformedLesson.id,
+        watchTime: 60,
+        completed: true,
+      },
+    });
+    const malformedCert = await db.certificate.create({
+      data: {
+        id: `academic-${malformedEnrollment.id}`,
+        organizationId: 'default-academic',
+        userId: learnerId,
+        courseId: malformedCourse.id,
+        courseTitle: malformedCourse.title,
+        approvalStatus: 'PENDING',
+        issuedAt: null,
+      },
+    });
+    await request(app.getHttpServer())
+      .post(`/admin/certificates/approvals/${malformedCert.id}/approve`)
+      .set('x-internal-api-key', internalKey())
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ reviewNote: 'Malformed layout approved' })
+      .expect(201);
+    const malformedSnap = await db.certificateSnapshot.findUnique({
+      where: { certificateId: malformedCert.id },
+    });
+    expect(malformedSnap).not.toBeNull();
+    const malformedJson = malformedSnap!.snapshotJson as Record<
+      string,
+      unknown
+    >;
+    expect(malformedJson.backgroundUrl).toBeNull();
+    expect(malformedJson.layoutConfig).toEqual(['malformed']);
+    expect(malformedJson.frozenAssetHashes).toEqual([]);
+
+    const missingTpl = await db.certificateTemplate.create({
+      data: {
+        nameI18n: { en: 'Missing Asset Template' },
+        isDefault: false,
+        status: 'ACTIVE',
+        backgroundUrl: '/uploads/missing-asset.png',
+        configJson: { elements: [] },
+      },
+    });
+    const missingCourse = await db.course.create({
+      data: {
+        organizationId: 'default-academic',
+        authorId: adminId,
+        title: 'Missing Asset Course',
+        description: 'Desc',
+        price: 0,
+        status: 'PUBLISHED',
+        isPublic: true,
+        certificationEnabled: true,
+        certificateTemplateId: missingTpl.id,
+      },
+    });
+    const missingLesson = await db.lesson.create({
+      data: {
+        courseId: missingCourse.id,
+        title: 'L1',
+        order: 1,
+        content: 'Content',
+        minReadMinutes: 1,
+      },
+    });
+    const missingEnrollment = await db.enrollment.create({
+      data: {
+        userId: learnerId,
+        courseId: missingCourse.id,
+        status: 'ACTIVE',
+      },
+    });
+    await db.videoProgress.create({
+      data: {
+        userId: learnerId,
+        courseId: missingCourse.id,
+        lessonId: missingLesson.id,
+        watchTime: 60,
+        completed: true,
+      },
+    });
+    const missingCert = await db.certificate.create({
+      data: {
+        id: `academic-${missingEnrollment.id}`,
+        organizationId: 'default-academic',
+        userId: learnerId,
+        courseId: missingCourse.id,
+        courseTitle: missingCourse.title,
+        approvalStatus: 'PENDING',
+        issuedAt: null,
+      },
+    });
+    await request(app.getHttpServer())
+      .post(`/admin/certificates/approvals/${missingCert.id}/approve`)
+      .set('x-internal-api-key', internalKey())
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ reviewNote: 'Should fail on missing asset' })
+      .expect(500);
+    const missingSnap = await db.certificateSnapshot.findUnique({
+      where: { certificateId: missingCert.id },
+    });
+    expect(missingSnap).toBeNull();
+  });
 });

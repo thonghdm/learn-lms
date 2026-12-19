@@ -92,8 +92,8 @@ backend/
   test/gate3-learning-data-integrity.e2e-spec.ts edit
 ~~~
 
-- [ ] Pin stored snapshot JSON, hash references, old certificate reads after template edits, malformed layouts, repeated URLs, blank values and missing staged assets.
-- [ ] Move collectTemplateAssetUrls and rewriteLayoutWithFrozenAssets together. Share only the ordered src/imageUrl/url key tuple. Keep background first, trimming, duplicates, deep clone and exact snapshot path. Use a minimal read-only map view with assetHash. Leave remote safety, staging, createSnapshotInTx, completion, attendance recovery and grading untouched.
+- [x] Pin stored snapshot JSON, hash references, old certificate reads after template edits, malformed layouts, repeated URLs, blank values and missing staged assets.
+- [x] Move collectTemplateAssetUrls and rewriteLayoutWithFrozenAssets together. Share only the ordered src/imageUrl/url key tuple. Keep background first, trimming, duplicates, deep clone and exact snapshot path. Use a minimal read-only map view with assetHash. Leave remote safety, staging, createSnapshotInTx, completion, attendance recovery and grading untouched.
 
 ## Wave 6 · Assignment operation actions
 
