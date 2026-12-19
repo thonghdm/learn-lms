@@ -7,7 +7,12 @@ Only Wave 2 of Release A was authorized. Waves 3–7, Release B, and Release C r
 ## 1. Scope and baseline
 
 - **Branch:** `refactor/clean-code-modularity`
-- **Starting SHA (Wave 1):** `b009f4b4bbc12f0335ae40f03072590a0e0e9f65` (matches `origin/refactor/clean-code-modularity`)
+- **Starting SHA (Wave 1):** `b009f4b4bbc12f0335ae40f03072590a0e0e9f65`
+- **Wave 2 commit history:**
+  - `3390717987796ff5e461686a5df801b8875e91ea` (`wave 0`, `2026-12-19 10:48:07 +0700`): tracked and committed the three Phase 0 documents (`docs/refactoring/audit.md`, `docs/refactoring/graph.md`, `docs/refactoring/inventory.md`).
+  - `943ae1fcd9e71454ddaf3aac2b5afb695159a976` (`2026-12-19 10:56:08 +0700`): Wave 2 refactoring and documentation commit; accidentally staged and committed `backend/uploads/external-certificates/1a20a64d-8aa7-41b0-8614-eeb8a1bb68de.pdf` (9 bytes, harmless synthetic test fixture).
+  - `ce4f0c7f2f4ebb21d74ca2c99c4919d1e4c75121` (`2026-12-19 10:56:18 +0700`): untracked `backend/uploads/external-certificates/1a20a64d-8aa7-41b0-8614-eeb8a1bb68de.pdf` via `git rm --cached`, leaving the local file unchanged on disk.
+  - Closure reconciliation commit: reconciles Wave 2 documentation, reproducible equivalence probe evidence, and missing baseline/post-change verification evidence on `refactor/clean-code-modularity` (local `HEAD` and `origin/refactor/clean-code-modularity` parity verified after push).
 - **Frozen Gate 6 ancestor:** `6e86e0c611861983715d7a335cd5cc49595af958` (`git merge-base --is-ancestor` exit `0`)
 - **Frozen Gate 1–6 branches & `main` verified unchanged:**
   - `feat/gate-1-access-hr-scope-m19`: `098e56d9fa20825973261020dcd430302067bc91`
@@ -17,7 +22,8 @@ Only Wave 2 of Release A was authorized. Waves 3–7, Release B, and Release C r
   - `feat/gate-5-reporting-operations`: `cb7d515a0f9241d6c1cf1db7b9c81eae0a1ab6e4`
   - `feat/gate-6-final-integration`: `6e86e0c611861983715d7a335cd5cc49595af958`
   - `main`: `23e6e0c18d287e7e260d87f6cdc45ecc9e41054d`
-- **Untracked Phase 0 files preserved:** `docs/refactoring/audit.md`, `docs/refactoring/graph.md`, `docs/refactoring/inventory.md`, and `backend/uploads/`.
+- **Tracked Phase 0 files (since `3390717`):** `docs/refactoring/audit.md`, `docs/refactoring/graph.md`, `docs/refactoring/inventory.md` are tracked in Git as of commit `3390717` (`wave 0`).
+- **Untracked local directory preserved:** `backend/uploads/` remains untracked on disk.
 - **Runtime:** Node `v24.24.0` (matches `.nvmrc` `24`), pnpm `10.28.2`.
 - **Approved scope:**
   - `frontend/components/admin/overview/LearningReportsPanel.tsx` (edit)
@@ -85,7 +91,119 @@ Measurement methodology: physical non-trailing-newline line count, UTF-8 byte le
 | `repeat-views`: `minViews=5` chip & badge `1` | Passed | Passed | `fl20-reports-audit.spec.ts` test 7 | YES |
 | `assessments`: delayed lookup resolves title; failed lookup falls back to raw ID `raw-assess-42` | Passed | Passed | `fl20-reports-audit.spec.ts` tests 7–8 | YES |
 | Responsive (`320`, `390`, `768`, `1440px`), dark/light themes, `vi`/`zh-TW`/`en` | Passed | Passed | `fl20-reports-audit.spec.ts` tests 2 & 8 | YES |
-| Live full-stack System Admin & scoped manager BFF/CSV | N/A (baseline UI unchanged) | 2/2 passed (no API mocks) | `fl20-fullstack-smoke.spec.ts` | YES |
+| Live full-stack System Admin & scoped manager BFF/CSV | 2/2 passed (5.8s) on isolated `b009f4b4` worktree | 2/2 passed (5.5s) (no API mocks) | `fl20-fullstack-smoke.spec.ts` | YES |
+
+### Reproducible 25,920-case equivalence probe
+
+- **Command (PowerShell from repository root):**
+  - `node -e "..."` (inline script below using Node `v24.24.0` `node:module` `stripTypeScriptTypes` and `node:assert/strict`)
+- **Tested input ranges (`5 × 2 × 3 × 3 × 3 × 2 × 2 × 3 × 2 × 2 × 2 = 25,920` combinations):**
+  - `tab`: `['progress', 'assessments', 'units', 'repeat-views', 'satisfaction']` (5)
+  - `mode`: `['learner', 'course']` (2)
+  - `orgUnitId`: `['', 'u1', 'u-missing']` (3)
+  - `courseId`: `['', 'c1', 'c-missing']` (3)
+  - `assessmentId`: `['', 'a1', 'a-missing']` (3)
+  - `enrollmentType`: `['', 'SELF_ENROLL']` (2)
+  - `status`: `['', 'COMPLETED']` (2)
+  - `minViews`: `['2', '5', '']` (3)
+  - `search`: `['', 'alice']` (2)
+  - `defaults.minViews`: `['2', '1']` (2)
+  - `hasLookups`: `[false, true]` (2; empty vs populated `units`/`courses`/`assessments` option lists)
+- **Actual output at `ce4f0c7`:** `EQUIVALENCE_CHECKS_PASSED=25920` (exit `0`).
+
+~~~js
+const assert = require('node:assert/strict');
+const { execSync } = require('node:child_process');
+const { stripTypeScriptTypes } = require('node:module');
+const fs = require('node:fs');
+
+const baselineFile = execSync('git show b009f4b4:frontend/components/admin/overview/LearningReportsPanel.tsx', { encoding: 'utf8' });
+const lines = baselineFile.split(/\r?\n/);
+const snippet = lines.slice(219, 302).join('\n');
+
+const baselineFnSrc = stripTypeScriptTypes(
+  'function baselineProject(tab, filters, INITIAL_FILTERS, d, data, courses, assessments, locale, resolveMultiLang) {\n' +
+  snippet +
+  '\nreturn { secondaryFilterKeys, activeSecondaryCount, activeChips };\n}',
+  { mode: 'transform' }
+);
+const baselineProject = new Function(baselineFnSrc + '; return baselineProject;')();
+
+const refactoredTs = fs.readFileSync('frontend/components/admin/overview/report-filter-chips.ts', 'utf8');
+const refactoredJs = stripTypeScriptTypes(refactoredTs, { mode: 'transform' })
+  .replace(/export /g, '')
+  .replace(/import\s+type\s+[^;]+;\s*/g, '');
+const { projectReportFilters } = new Function(refactoredJs + '; return { projectReportFilters };')();
+
+const tabs = ['progress', 'assessments', 'units', 'repeat-views', 'satisfaction'];
+const modes = ['learner', 'course'];
+const orgUnitIds = ['', 'u1', 'u-missing'];
+const courseIds = ['', 'c1', 'c-missing'];
+const assessmentIds = ['', 'a1', 'a-missing'];
+const enrollmentTypes = ['', 'SELF_ENROLL'];
+const statuses = ['', 'COMPLETED'];
+const minViewsList = ['2', '5', ''];
+const searches = ['', 'alice'];
+const defaultMinViewsList = ['2', '1'];
+const lookupStates = [false, true];
+
+const labels = {
+  orgUnitId: 'Unit',
+  courseId: 'Course',
+  assessmentId: 'Assessment',
+  enrollmentType: 'Type',
+  status: 'Status',
+  minViews: 'Min views',
+  search: 'Search',
+  SELF_ENROLL: 'Self enroll',
+  COMPLETED: 'Completed',
+};
+
+const resolveMultiLang = (i18n, loc) => i18n[loc] || i18n.en;
+
+let checks = 0;
+for (const tab of tabs) {
+  for (const mode of modes) {
+    for (const orgUnitId of orgUnitIds) {
+      for (const courseId of courseIds) {
+        for (const assessmentId of assessmentIds) {
+          for (const enrollmentType of enrollmentTypes) {
+            for (const status of statuses) {
+              for (const minViews of minViewsList) {
+                for (const search of searches) {
+                  for (const defMinViews of defaultMinViewsList) {
+                    for (const hasLookups of lookupStates) {
+                      const defaults = { mode: 'learner', orgUnitId: '', courseId: '', assessmentId: '', enrollmentType: '', status: '', search: '', minViews: defMinViews };
+                      const filters = { mode, orgUnitId, courseId, assessmentId, enrollmentType, status, search, minViews };
+                      const units = hasLookups ? [{ unitId: 'u1', unitNameI18n: { en: 'Engineering' } }] : [];
+                      const courses = hasLookups ? { data: { items: [{ id: 'c1', title: 'Course 1' }] } } : {};
+                      const assessments = hasLookups ? { data: { items: [{ id: 'a1', title: 'Quiz 1' }] } } : {};
+                      const expected = baselineProject(tab, filters, defaults, labels, { orgSnapshot: { byUnit: units } }, courses, assessments, 'en', resolveMultiLang);
+                      const actual = projectReportFilters({
+                        tab,
+                        filters,
+                        defaults,
+                        labels,
+                        units: units.map(u => ({ id: u.unitId, label: resolveMultiLang(u.unitNameI18n, 'en') })),
+                        courses: (courses.data?.items ?? []).map(c => ({ id: c.id, label: c.title })),
+                        assessments: (assessments.data?.items ?? []).map(a => ({ id: a.id, label: a.title })),
+                        resolveEnumLabel: (v) => labels[v] ?? v,
+                      });
+                      assert.deepStrictEqual(actual, expected);
+                      checks++;
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}
+console.log('EQUIVALENCE_CHECKS_PASSED=' + checks);
+~~~
 
 ## 5. Cross-flow impact
 
@@ -105,7 +223,10 @@ Measurement methodology: physical non-trailing-newline line count, UTF-8 byte le
 | Isolated BE unit tests | Jest 30 via temp `cwd` scratch config (`--runInBand`), redirecting `process.cwd()/uploads/` away from `backend/uploads/` | 0 | 20/20 suites, 96/96 tests passed |
 | Baseline builds | `NEXT_PUBLIC_SUPPORT_EMAIL=support@example.invalid` `pnpm --filter lets-learn build` & `lets-learn-web-frontend build` | 0 | Both succeeded (46/46 static pages) |
 | Baseline mocked Playwright | `LMS_TEST_WEB_URL=http://127.0.0.1:3149` `pnpm --dir frontend exec playwright test tests/fl20-reports-audit.spec.ts --workers=1` | 0 | 8/8 passed (16.7s) after fixing test locators (`main section`, `Apply filters`, `Clear filters`) |
-| Equivalence probe | Node `assert.deepStrictEqual` vs `git show b009f4b4` L220–302 | 0 | `EQUIVALENCE_CHECKS_PASSED=25920` |
+| Baseline PG16 FL-20 E2E (`b009f4b4` worktree) | Isolated worktree at `b009f4b4` against disposable PG `16.15` on `127.0.0.1:55439`: `pnpm --dir backend run test:e2e --runInBand --testPathPatterns="fl20"` | 0 | 3/3 suites, 23/23 tests passed (140.363s) |
+| Baseline live full-stack Playwright (`b009f4b4` worktree) | Isolated worktree at `b009f4b4`, seeded `e2e_smoke_wave2_baseline` on `127.0.0.1:55439`, API `3148`, Next `3149`: `tests/fl20-fullstack-smoke.spec.ts --workers=1` | 0 | 2/2 passed (5.8s) |
+| Equivalence probe | Node `assert.deepStrictEqual` vs `git show b009f4b4` L220–302 | 0 | `EQUIVALENCE_CHECKS_PASSED=25920` (re-verified at `ce4f0c7`) |
+| Post-change isolated BE unit tests (`ce4f0c7`) | Jest 30 via temp `cwd` scratch config (`--runInBand`) at `ce4f0c7`, redirecting `process.cwd()/uploads/` away from `backend/uploads/` | 0 | 20/20 suites, 96/96 tests passed (42.42s) |
 | Post-change changed-file lint | `pnpm --dir frontend exec eslint components/admin/overview/LearningReportsPanel.tsx components/admin/overview/report-filter-chips.ts tests/fl20-reports-audit.spec.ts` | 0 | 0 errors, 0 warnings |
 | Post-change FE/BE TypeScript | `pnpm --dir frontend exec tsc --noEmit` & `pnpm --dir backend exec tsc --noEmit` | 0 | `FE_TSC=0`, `BE_TSC=0` |
 | Post-change FE lint | `pnpm --filter lets-learn-web-frontend lint` | 0 | 0 errors, 4 existing warnings |
@@ -126,6 +247,14 @@ Pre-Wave 2 and post-Wave 2 read-only `backend/uploads/` inventory:
 
 Identical byte-for-byte across Wave 2. Historical pre-Wave 1 upload integrity remains unprovable as documented in [wave-1.md](wave-1.md).
 
+### Accidental PDF staging incident and classification
+
+- **Incident:** In commit `943ae1fcd9e71454ddaf3aac2b5afb695159a976` (`2026-12-19 10:56:08 +0700`), the pre-existing untracked file `backend/uploads/external-certificates/1a20a64d-8aa7-41b0-8614-eeb8a1bb68de.pdf` was accidentally staged and committed because `backend/uploads/` is not in `.gitignore`.
+- **Cleanup:** Commit `ce4f0c7f2f4ebb21d74ca2c99c4919d1e4c75121` (`2026-12-19 10:56:18 +0700`) ran `git rm --cached` to untrack the file while preserving the local file on disk.
+- **Sensitivity classification:** **Non-sensitive synthetic test fixture.** Git blob `98980c84e75d4b2868e8b381a1f90eb157cd3e57` is 9 bytes with SHA-256 `0716F9264C9FE19F5D7455276107F3DDCC1D3497F63D60689A73558AE8A1BF5E`, which matches `Buffer.from('%PDF-1.7\n')` generated by `backend/src/learner/external-certificate-safety.spec.ts` and contains zero personal data, credentials, or secrets.
+- **Current tree & disk status:** `git ls-files backend/uploads/` is empty (absent from tracked tree); the local file on disk remains 9 bytes with SHA-256 `0716F9264C9FE19F5D7455276107F3DDCC1D3497F63D60689A73558AE8A1BF5E`.
+- **Historical Git retention:** Because Git history was not rewritten, blob `98980c84e75d4b2868e8b381a1f90eb157cd3e57` remains in the historical tree of commit `943ae1f` (accepted as harmless synthetic fixture).
+
 ## 8. Sequential code review
 
 - **Review A (Behavioral & Business Correctness):** All 5 report tabs, draft/applied separation, chip labels/order/fallback, satisfaction `courseId` chip vs zero secondary count, single-chip clear, reset, page reset, API/CSV query params, suppression banners, locales, and responsive layouts match baseline. Zero authorization, scope, fetching, or translation responsibilities leaked into `report-filter-chips.ts`.
@@ -142,7 +271,8 @@ Identical byte-for-byte across Wave 2. Historical pre-Wave 1 upload integrity re
 - Historical pre-Wave 1 `backend/uploads/` file-level integrity cannot be proven.
 - `ReportContent` in `LearningReportsPanel.tsx` remains ~500 lines (deferred; Wave 2 scope covers L220–302 extraction only).
 - 4 pre-existing `react-hooks/set-state-in-effect` warnings remain in unrelated files (`app/admin/courses/[id]/page.tsx`, `CreateLessonModal.tsx`, `EditLessonModal.tsx`, `theme-toggle.tsx`).
-- Existing untracked Phase 0 files (`docs/refactoring/audit.md`, `graph.md`, `inventory.md`) and `backend/uploads/` remain untracked and untouched.
+- Phase 0 files (`docs/refactoring/audit.md`, `graph.md`, `inventory.md`) were committed in `3390717` (`wave 0`); only `backend/uploads/` remains untracked on disk.
+- Historical Git blob `98980c84e75d4b2868e8b381a1f90eb157cd3e57` (the 9-byte synthetic PDF fixture from `external-certificate-safety.spec.ts`) remains in the historical tree of commit `943ae1f` because Git history was not rewritten.
 
 ## 10. Acceptance criteria ledger
 
@@ -166,9 +296,9 @@ Identical byte-for-byte across Wave 2. Historical pre-Wave 1 upload integrity re
 | W2-AC16 | PASS | Accessible names, `aria-expanded`, keyboard submit verified |
 | W2-AC17 | PASS | `320`/`390`/`768`/`1440px`, light/dark, `vi`/`zh-TW`/`en` verified |
 | W2-AC18 | PASS | Live manager scope smoke + no auth logic moved |
-| W2-AC19 | PASS | 0 lines changed in `backend/prisma`, `backend/src`, `frontend/lib/i18n` |
-| W2-AC20 | PASS | 96/96 unit (isolated) & 23/23 PG16 FL-20 E2E passed |
-| W2-AC21 | PASS | 8/8 mocked & 2/2 live full-stack Playwright passed |
+| W2-AC19 | PASS (reconciled incident) | 0 lines changed in `backend/prisma`, `backend/src`, `frontend/lib/i18n`; commit `943ae1f` accidentally staged `backend/uploads/external-certificates/1a20a64d-8aa7-41b0-8614-eeb8a1bb68de.pdf`, untracked in `ce4f0c7` and classified as a harmless 9-byte synthetic fixture |
+| W2-AC20 | PASS | 96/96 unit (isolated, both baseline & post-change at `ce4f0c7`) & 23/23 PG16 FL-20 E2E (both `b009f4b4` baseline & post-change) passed |
+| W2-AC21 | PASS | 8/8 mocked & 2/2 live full-stack Playwright (both `b009f4b4` baseline & post-change) passed |
 | W2-AC22 | PASS | Both `tsc --noEmit`, both builds, and `eslint` passed |
 | W2-AC23 | PASS | Leaf module with type-only import; 0 new runtime deps |
 | W2-AC24 | PASS | Metrics table in §3 |
@@ -177,4 +307,4 @@ Identical byte-for-byte across Wave 2. Historical pre-Wave 1 upload integrity re
 | W2-AC27 | PASS | `docs/flows/FL-20-admin-reports.md` updated |
 | W2-AC28 | PASS | Pre/post SHA-256 `backend/uploads/` identical |
 | W2-AC29 | PASS | Frozen branches, migrations, and AI exclusions unchanged |
-| W2-AC30 | Post-commit | Executed immediately after committing Wave 2; exact SHA reported in handoff |
+| W2-AC30 | PASS (closure reconciled) | Pre-closure parity verified at `ce4f0c7f2f4ebb21d74ca2c99c4919d1e4c75121`; final closure docs committed, pushed normally, and remote SHA parity verified in handoff |

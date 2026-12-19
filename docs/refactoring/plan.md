@@ -6,7 +6,7 @@
 
 **Stack** — TypeScript, NestJS, Prisma, PostgreSQL 16, Next.js, Jest and Playwright. One agent. [Audit](audit.md) · [Baseline sizes](inventory.md) · [Graph](graph.md).
 
-**Approval state** — Waves 1 and 2 approved and implemented. See [Wave 1](wave-1.md) and [Wave 2](wave-2.md) for checks and limitations. Waves 3–7 await approval. Each wave requires explicit approval against its own starting SHA. Wave 1 starts at `6e86e0c611861983715d7a335cd5cc49595af958`. For subsequent waves use the last approved remote tip and confirm no drift. Scope below is a maximum. Each wave stands alone and requires no imports from a previous extraction. Recheck line references after earlier changes.
+**Approval state** — Waves 1 and 2 approved, implemented, and closed (Phase 0 files `audit.md`, `graph.md`, `inventory.md` committed in `3390717`; Wave 2 implemented in `943ae1f`, accidental upload untracked in `ce4f0c7`, and closure reconciled on `refactor/clean-code-modularity`). See [Wave 1](wave-1.md) and [Wave 2](wave-2.md) for checks and limitations. Waves 3–7 await approval. Each wave requires explicit approval against its own starting SHA. Wave 1 starts at `6e86e0c611861983715d7a335cd5cc49595af958`. For subsequent waves use the last approved remote tip and confirm no drift. Scope below is a maximum. Each wave stands alone and requires no imports from a previous extraction. Recheck line references after earlier changes.
 
 ## Common procedure for each approved wave
 
@@ -15,7 +15,7 @@
 - [ ] Move one calculation at a time, retain names exported to callers and run focused tests after each move. Add direct cases only where they clarify the new domain interface. Keep raw queries, transaction clients, locks, retries, budgets, errors, permissions, audit payloads and effect order in place.
 - [ ] Compare identical fixture requests including denial paths, status, body, headers, errors, ordering, defaults, pagination, persisted rows, jobs and audit events. Compare CSV bytes and UI keyboard flow where applicable. Check cross-tenant 404, managed sibling denial, unauthorized fields and proctor isolation wherever reachable. Run the command set again.
 - [ ] Review Standards against AGENTS and DESIGN, then Spec against the approved scope and Gate 6. Record test commands, baseline failures, unresolved checks, size and dependency deltas, constants, duplicates and remaining risks in `docs/refactoring/wave-N.md` with N replaced by wave number. No behavior change is expected. If overview or flow docs need correction, identify exact files for owner scope review. Keep defect changes separate.
-- [ ] Stage only listed paths and the wave record, inspect staged diff, commit, push without force to the dedicated branch, verify remote parity, stop for approval. No protected branch updates, merge or deployment.
+- [ ] Before every commit: inspect the entire staging area (`git status --short`, `git diff --cached --name-only`), reject unexpected pre-staged files without silently unstaging unrelated user-owned work, never use broad staging commands (`git add .` or `git add -A`), stage only explicitly approved paths, verify staged paths against the approved allowlist (rejecting uploads, secrets, generated assets, and unrelated changes), inspect the staged diff (`git diff --cached`), commit, verify the resulting commit's actual file list (`git show --stat HEAD`) before pushing, push without force to the dedicated branch, verify remote parity, and stop for approval. No protected branch updates, merge or deployment.
 
 ## Wave 1 · Report calculations
 
